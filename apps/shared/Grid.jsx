@@ -1,5 +1,6 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import {usePlotText} from './locale.jsx';
 import { groupGrid } from './time20.mjs';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
 import { ColumnDialog, WidthHandle } from './Grid17.jsx';
@@ -215,6 +216,7 @@ function TableHistory({client,stats,viewport,disabled}){
 }
 
 function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout, locate, finishLocate }) {
+  const t=usePlotText();
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
@@ -526,10 +528,10 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                     </button>
                     {client.apply&&index<sourceColumns&&page.variables?.[index]&&<button
                       type="button" className="field-type" data-edit-type={field}
-                      aria-label={'Change type of '+field}
-                      title={typeNames[page.variables[index].format.kind]+' · Change type or edit properties'}
+                      aria-label={t('Change type of')+' '+field}
+                      title={t(typeNames[page.variables[index].format.kind])+' · '+t('Change type or edit properties')}
                       onClick={()=>tableAction('properties',index)}>
-                      {{number:'1.2',integer:'123',text:'Abc',datetime:'Date',bool:'T/F',unknown:'?'}[page.variables[index].format.kind]}
+                      {{number:'1.2',integer:'123',text:'Abc',date:t('Date'),time:t('Time'),datetime:'D/T',bool:'T/F',unknown:'?'}[page.variables[index].format.kind]}
                     </button>}
                     <WidthHandle name={field} resize={width=>resize(index,width)}/>
                   </th>

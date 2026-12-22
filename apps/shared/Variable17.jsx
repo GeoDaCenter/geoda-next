@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import {usePlotText} from './locale.jsx';
 import { displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
 import { formats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
 import { InsertPosition } from './Result117.jsx';
@@ -6,31 +7,33 @@ import { insertPosition } from './result117.mjs';
 
 import {affectedViews,viewFields} from './view-state.cjs';
 const studyTitles={matrix:'Scatter Plot Matrix',conditional:'Conditional Plot',hdbscan30:'HDBSCAN',ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
-const iso='%Y-%m-%d %H:%M:%S';
+const storagePatterns={date:'%Y-%m-%d',time:'%H:%M:%S',datetime:'%Y-%m-%d %H:%M:%S'};
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=kind=>['integer','number'].includes(kind);
 
 function ConversionPreview({result}){
-  if(!result)return <p role="status">Checking all records…</p>;
+  const t=usePlotText();
+  if(!result)return <p role="status">{t('Checking all records…')}</p>;
   if(result.error)return <p role="alert">{result.error}</p>;
   const {valid,missing,invalid,rows,examples,problems}=result;
   const show=value=>typeof value==='string'?JSON.stringify(value):String(value);
   return <div className="full variable-preview" data-invalid={invalid} data-rows={rows} aria-live="polite">
-    <strong>Conversion preview</strong>
-    <p>{valid} valid · {missing} missing · {invalid} invalid · {rows} total</p>
-    {invalid>0&&<p role="alert">{problems[0].reason}. No values were changed.</p>}
+    <strong>{t('Conversion preview')}</strong>
+    <p>{valid} {t('valid')} · {missing} {t('missing')} · {invalid} {t('invalid')} · {rows} {t('total')}</p>
+    {invalid>0&&<p role="alert">{t(problems[0].reason)} · {t('No values were changed.')}</p>}
     <div className="conversion-list">
-      <span>Row key</span><span>Current value</span><span>Converted value</span>
+      <span>{t('Row key')}</span><span>{t('Current value')}</span><span>{t('Converted value')}</span>
       {[...problems,...examples].map(({key,before,after,reason})=><React.Fragment key={key}>
         <span title={key}>{key}</span>
         <span title={show(before)}>{show(before)}</span>
-        <span title={reason||show(after)} data-failed={!!reason}>{reason||show(after)}</span>
+        <span title={reason?t(reason):show(after)} data-failed={!!reason}>{reason?t(reason):show(after)}</span>
       </React.Fragment>)}
     </div>
   </div>;
 }
 
 export function VariableDialog({request,page,stats,client,close}) {
+  const t=usePlotText();
   const dialog=useRef(null);
   const fields=page.columns.slice(0,page.sourceColumns);
   const entries=page.variables;
@@ -60,7 +63,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const converting=!add && format.kind!==current.kind;
-  const dateInput=converting && format.kind==='datetime';
+  const dateInput=converting && !!storagePatterns[format.kind];
   const [previewReply,report]=useState(null);
   const options=React.useMemo(()=>converting?{field,format,...(dateInput?{pattern}:{})}:null,
     [converting,field,format,dateInput,pattern,stats.epoch]);
@@ -112,14 +115,16 @@ export function VariableDialog({request,page,stats,client,close}) {
     return ()=>el.close();
   },[]);
   useLayoutEffect(()=>{
-    if(properties)dialog.current.querySelector('[data-property-row][aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+    if(properties)dialog.current.querySelector('.variable-current')?.scrollIntoView({block:'nearest'});
   },[index,properties]);
   function choose(i) {
+    setPattern(Object.keys(formats)[0]);setRemember(false);
     setIndex(i);setName(fields[i]);setFormat(entries[i].format);setConfirm('');setError('');
   }
   function type(kind) {
     setFormat(kind===current.kind && !add ? current : {...initialFormat,kind});
-    if (add) setInput(isNumeric(kind)?'0':kind==='datetime'?'2000-01-01 00:00:00':'');
+    if (add) setInput(isNumeric(kind)?'0':({date:'2000-01-01',time:'00:00:00',datetime:'2000-01-01 00:00:00'})[kind]??'');
+    else if(storagePatterns[current.kind])setPattern(storagePatterns[current.kind]);
   }
   async function submit(e,undo=false) {
     e.preventDefault();
@@ -141,31 +146,55 @@ export function VariableDialog({request,page,stats,client,close}) {
       setBusy(false);
     }
   }
+  const nameInput=<input aria-label={t('Variable name')} id="variable-name" value={name} onChange={e=>setName(e.target.value)}/>;
+  const typeInput=<select aria-label={t('Type')} id="variable-type" value={format.kind} onChange={e=>type(e.target.value)}>
+    {Object.entries(typeNames).map(([id,text])=>
+      (!['unknown','bool'].includes(id) || (!add && current.kind===id)) &&
+      <option value={id} key={id}>{t(text)}</option>)}
+  </select>;
+  const precision=<select aria-label={t('Display decimals')} id="variable-digits" disabled={format.kind!=='number'}
+    value={format.digits??''} onChange={e=>setFormat({...format,digits:e.target.value===''?null:Number(e.target.value)})}>
+    <option value="">{format.kind==='number'?t('Automatic'):'—'}</option>
+    {Array.from({length:16},(_,i)=><option value={i} key={i}>{i}</option>)}
+  </select>;
   return (
     <dialog data-properties={properties} id="variable-dialog" className="grid-columns" aria-labelledby="variable-title" ref={dialog}
       onCancel={e=>{e.preventDefault();if(!busy)close();}}>
       <div className="grid-column-title">
-        <h1 id="variable-title">{cell?'Edit Cell':variableTools[action]}</h1>
-        <span>Table</span>
+        <h1 id="variable-title">{t(cell?'Edit Cell':variableTools[action])}</h1>
+        <span>{t('Table')}</span>
       </div>
       <form onSubmit={submit} onChange={()=>setError('')}>
         <fieldset disabled={busy}>
-          {properties&&<div className="full variable-list" aria-label="Variable properties">
-            <div className="variable-head"><b>Variable name</b><b>Type</b><b>Parent group</b><b>Time</b><b>Missing</b></div>
+          {properties&&<div className="full variable-list" aria-label={t('Variable properties')}>
+            <div className="variable-head">{['Variable name','Type','Parent group','Time','Display decimals','Missing']
+              .map(label=><b key={label}>{t(label)}</b>)}</div>
             {fields.map((f,i)=>{
               const [group,period]=periods.get(f)||[];
-              return <button type="button" key={f} data-property-row={f} aria-pressed={index===i}
-                onClick={()=>choose(i)} title={f}><span>{f}</span><span>{typeNames[entries[i].format.kind]}</span>
-                <span>{group||'—'}</span><span>{period||'—'}</span><span>{entries[i].missing}</span></button>
+              const {kind,digits}=entries[i].format;
+              const context=<><span title={group}>{group||'—'}</span><span title={period}>{period||'—'}</span></>;
+              if(index===i)return <div key={f} className="variable-current" data-property-row={f}>
+                {nameInput}{typeInput}{context}{precision}<span>{entries[i].missing}</span>
+              </div>;
+              return <button type="button" key={f} data-property-row={f} title={f}
+                onClick={e=>{
+                  const part=e.target.dataset.edit;
+                  choose(i);
+                  if(part)requestAnimationFrame(()=>dialog.current?.querySelector('#variable-'+part)?.focus());
+                }}>
+                <span data-edit="name">{f}</span><span data-edit="type">{t(typeNames[kind])}</span>
+                {context}<span data-edit="digits">{kind==='number'?digits??t('Automatic'):'—'}</span>
+                <span>{entries[i].missing}</span>
+              </button>
             })}
           </div>}
-          {drop&&restore&&<div className="full" style={{padding:10,borderRadius:6,background:'#edf6f6'}}>
-            <p>Removed in the last variable edit · {restore.join(', ')}</p>
+          {drop&&restore&&<div className="full variable-restore">
+            <p>{t('Removed in the last variable edit')} · {restore.join(', ')}</p>
             <button id="variable-restore" type="button" onClick={e=>submit(e,true)}
-              style={{marginTop:6,border:0,borderRadius:6,padding:'6px 10px'}}>Undo Deletion</button>
+             >{t('Undo Deletion')}</button>
           </div>}
-          {!cell&&!add&&<label className="full" style={properties||rename&&request.context?{display:'none'}:undefined}>{drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable'}
-            <select id="variable-field" value={drop?marked:index} multiple={drop} style={drop?{height:135}:undefined}
+          {!cell&&!add&&<label className="full" hidden={properties||rename&&request.context}>{t(drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable')}
+            <select id="variable-field" value={drop?marked:index} multiple={drop}
               onChange={e=>{
                 if(!drop)return choose(Number(e.target.value));
                 const selected=Array.from(e.target.selectedOptions,o=>Number(o.value));
@@ -174,57 +203,49 @@ export function VariableDialog({request,page,stats,client,close}) {
               }}>
               {fields.map((f,i)=><option value={i} key={i}
                 disabled={formatOnly&&!isNumeric(entries[i].format.kind)}>
-                {f} · {typeNames[entries[i].format.kind]}
+                {f} · {t(typeNames[entries[i].format.kind])}
               </option>)}
             </select>
           </label>}
-          {!properties&&!add&&!rename && (!drop||targets.length===1) && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{typeNames[current.kind]} · {entries[index].missing} missing of {stats.rows.toLocaleString('en-US')}</p>}
-          {(properties || rename || add) && <label className={rename?'full':''}>{rename?'New variable name':'Name'}
-            <input id="variable-name" value={name} onChange={e=>setName(e.target.value)}/>
-          </label>}
-          {(properties || add) && <label>Type
-            <select id="variable-type" value={format.kind} onChange={e=>type(e.target.value)}>
-              {Object.entries(typeNames).map(([id,text])=>
-                (!['unknown','bool'].includes(id) || (!add && current.kind===id)) &&
-                <option value={id} key={id}>{text}</option>)}
-            </select>
-          </label>}
+          {!properties&&!add&&!rename && (!drop||targets.length===1) && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{t(typeNames[current.kind])} · {entries[index].missing} {t('missing')} / {stats.rows.toLocaleString('en-US')}</p>}
+          {(rename || add) && <label className={rename?'full':''}>{t(rename?'New variable name':'Name')}{nameInput}</label>}
+          {add && <label>{t('Type')}{typeInput}</label>}
           {!add&&!!(linked.length||grouped.length||ids.length||associated.length)&&
             <div className="full variable-deps" data-variable-dependencies="">
               {grouped.map(f=><p key={f}>{f} · Time Editor · {periods.get(f).join(' / ')}</p>)}
               {!!associated.length&&<p>Highlight Association · {associated.join(', ')}</p>}
               {!!ids.length&&<p>Weights ID · {ids.join(', ')}</p>}
               {!!linked.length&&<p>{linked.map(w=>studyTitles[w.kind]+' · '+viewFields(w).join(' × ')).join('   |   ')}</p>}
-              {!drop&&name!==field&&!blocked&&<p>Linked fields will follow the new name.</p>}
-              {blocked&&<strong role="alert">{blocked}</strong>}
+              {!drop&&name!==field&&!blocked&&<p>{t('Linked fields will follow the new name.')}</p>}
+              {blocked&&<strong role="alert">{t(blocked)}</strong>}
             </div>}
 
           {add&&<InsertPosition id="variable-position" fields={fields} position={position} choose={place}/>}
-          {(add || cell) && <label className="full">{add?'Initial value':'Value'}
+          {(add || cell) && <label className="full">{t(add?'Initial value':'Value')}
             <input id="variable-input" disabled={cell&&missing} value={input}
               onChange={e=>setInput(e.target.value)}/>
           </label>}
           {cell && <label className="full check"><input type="checkbox" id="variable-null" checked={missing}
-            onChange={e=>setMissing(e.target.checked)}/>Undefined (missing)</label>}
+            onChange={e=>setMissing(e.target.checked)}/>{t('Undefined (missing)')}</label>}
           {drop && <>
-            <div className="full" id="variable-remove-preview" style={{padding:9,background:'#fff4ed',borderRadius:6}}>
-              <strong>{targets.length} selected · {targets.length*stats.rows} cells</strong>
-              <p>{targets.join(', ')||'Choose a variable above.'}</p>
-              {affectedAxes.length>0&&<p>Plot axes using {affectedAxes.join(', ')} will change.</p>}
+            <div className="full" id="variable-remove-preview" >
+              <strong>{targets.length} {t('selected')} · {targets.length*stats.rows} {t('cells')}</strong>
+              <p>{targets.join(', ')||t('Choose a variable above.')}</p>
+              {affectedAxes.length>0&&<p>{t('Plot axes will change')} · {affectedAxes.join(', ')}</p>}
             </div>
-            {!!required&&<label className="full">Type {required} to confirm removal
+            {!!required&&<label className="full">{t('Type to confirm removal')} · {required}
               <input id="variable-confirm" autoComplete="off" value={confirm} onChange={e=>setConfirm(e.target.value)}/>
             </label>}
-            <p>Use Undo table edit to restore the removed columns in this session.</p>
+            <p>{t('Use Undo table edit to restore the removed columns in this session.')}</p>
           </>}
-          {dateInput && saved.length>0 && <label className="full">Saved input formats
+          {dateInput && saved.length>0 && <label className="full">{t('Saved input formats')}
             <select id="variable-saved" value={saved.includes(pattern)?pattern:''}
               onChange={e=>setPattern(e.target.value)}>
-              <option value="" disabled>Choose a saved format</option>
+              <option value="" disabled>{t('Choose a saved format')}</option>
               {saved.map(p=><option key={p}>{p}</option>)}
             </select>
           </label>}
-          {dateInput && <label className="full">Input format
+          {dateInput && <label className="full">{t('Input format')}
             <input id="variable-pattern" list="variable-patterns" value={pattern} onChange={e=>setPattern(e.target.value)}/>
             <datalist id="variable-patterns">{Object.entries(formats).map(([id,label])=>
               <option value={id} key={id}>{label}</option>)}</datalist>
@@ -233,39 +254,33 @@ export function VariableDialog({request,page,stats,client,close}) {
             <button type="button" id="variable-forget" onClick={()=>{
               const next=readPatterns().filter(f=>f!==pattern);
               if(writePatterns(next)){setSaved(next);setRemember(false);}
-              else setError('Could not update saved formats.');
-            }}>Forget this format</button>:
+              else setError(t('Could not update saved formats.'));
+            }}>{t('Forget this format')}</button>:
             <label className="full check"><input type="checkbox" id="variable-remember" checked={remember&&rememberable}
-              disabled={!rememberable} onChange={e=>setRemember(e.target.checked)}/>Remember after successful conversion</label>)}
-          {format.kind==='datetime' && !drop && !rename && <p>Stored as {iso} in local calendar time. No time zone conversion.</p>}
-          {format.kind==='integer' && (converting || add || cell) && <p>Exact whole numbers only. Numeric conversion removes leading zeros.</p>}
+              disabled={!rememberable} onChange={e=>setRemember(e.target.checked)}/>{t('Remember after successful conversion')}</label>)}
+          {storagePatterns[format.kind] && !drop && !rename && <p>{t('Stored as')} {storagePatterns[format.kind]} · {t('Local calendar time, without time zone conversion.')}</p>}
+          {format.kind==='integer' && (converting || add || cell) && <p>{t('Exact whole numbers only. Numeric conversion removes leading zeros.')}</p>}
           {canFormat && <>
-            <label>Display decimals
-              <select id="variable-digits" disabled={format.kind==='integer'} value={format.digits??''}
-                onChange={e=>setFormat({...format,digits:e.target.value===''?null:Number(e.target.value)})}>
-                <option value="">Automatic</option>
-                {Array.from({length:16},(_,i)=><option value={i} key={i}>{i}</option>)}
-              </select>
-            </label>
-            <label>Number format
+            {!properties&&<label>{t('Display decimals')}{precision}</label>}
+            <label>{t('Number format')}
               <select id="variable-style" value={format.style} onChange={e=>setFormat({...format,style:e.target.value})}>
                 <option value="plain">1234.56</option>
                 <option value="comma">1,234.56</option>
                 <option value="dot">1.234,56</option>
               </select>
             </label>
-            <p>Display only · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
+            <p>{t('Display only')} · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
           </>}
           {converting&&<ConversionPreview result={result}/>}
-          {!converting && !cell && !add && !rename && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
-          <p>{drop?'Removal affects all rows of this project layer. ':''}
-            Save the project to keep changes. Source files and internal row keys stay unchanged.</p>
-          {(error || (problem && !drop && name)) && <p role="alert">{error||problem}</p>}
+          {!converting && !cell && !add && !rename && (!drop||targets.length===1) && preview!=null && <p>{t('Current sample')} · {String(preview)}</p>}
+          <p>{drop?t('Removal affects all rows of this project layer.')+' ':''}
+            {t('Save the project to keep changes. Source files and internal row keys stay unchanged.')}</p>
+          {(error || (problem && !drop && name)) && <p role="alert">{t(error||problem)}</p>}
         </fieldset>
         <div className="grid-column-actions">
-          <button type="button" id="variable-cancel" disabled={busy} onClick={close}>{add||drop?'Close':'Cancel'}</button>
+          <button type="button" id="variable-cancel" disabled={busy} onClick={close}>{t(add||drop?'Close':'Cancel')}</button>
           <button type="submit" id="variable-apply" data-remove={drop} disabled={busy||!!problem||!!blocked||incomplete}>
-            {busy?'Working…':drop?'Delete':add?'Add':rename?'OK':'Apply'}
+            {t(busy?'Working…':drop?'Delete':add?'Add':rename?'OK':'Apply')}
           </button>
         </div>
       </form>

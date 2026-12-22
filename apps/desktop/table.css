@@ -623,14 +623,19 @@ td .cell-problem{position:absolute;z-index:4;display:block;max-width:min(320px,7
   color:#8f3414;border:1px solid #e7bc9e;border-radius:6px;white-space:normal}
 .grid-tools button[data-table-history]{padding:0 4px}
 .grid-tools button[data-table-history]:disabled{opacity:.42;cursor:default}
-#variable-dialog[data-properties=true]{width:min(660px,96%);max-height:min(730px,95vh)}
-.variable-list{border:1px solid #cbd9e1;border-radius:5px;overflow:auto;max-height:clamp(85px,24vh,166px)}
-#variable-dialog .variable-list :is(button,.variable-head){width:100%;min-width:430px;display:grid;
-  grid-template-columns:1.6fr 1fr 1.3fr .85fr .7fr;align-items:center;text-align:left;padding:0 9px;
+#variable-dialog label[hidden]{display:none}
+#variable-dialog #variable-field[multiple]{height:135px}
+#variable-dialog[data-properties=true]{width:min(776px,96%);max-height:min(730px,95vh)}
+.variable-list{border:1px solid #cbd9e1;border-radius:5px;overflow:auto;min-width:0;scroll-padding-top:40px;max-height:clamp(125px,32vh,252px)}
+#variable-dialog .variable-list :is(button,.variable-head,.variable-current){width:100%;min-width:570px;display:grid;
+  grid-template-columns:1.6fr 1.15fr 1.12fr .7fr 1.1fr .65fr;align-items:center;text-align:left;padding:0 9px;
   background:white;gap:7px;height:27px;border-radius:0;border:0;border-bottom:1px solid #edf1f4;color:#29455f;font:12px system-ui}
-#variable-dialog .variable-list .variable-head{position:sticky;top:0;z-index:1;background:#edf3f7;color:#355773}
+#variable-dialog .variable-list .variable-head{height:38px;position:sticky;top:0;z-index:1;background:#edf3f7;color:#355773}
 .variable-list span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #variable-dialog .variable-list button:hover{background:#ecf6fc}
-#variable-dialog .variable-list button[aria-pressed=true]{background:#d6eeeb;color:#025953;font-weight:600}
+#variable-dialog .variable-list .variable-current{height:35px;background:#d6eeeb;color:#025953;font-weight:600}
+#variable-dialog .variable-current :is(input:not([type=checkbox]),select){width:100%;height:26px;font-size:12px;padding:2px 4px}
+#variable-dialog .variable-current select:disabled{opacity:.55}
+#variable-dialog .variable-restore,#variable-remove-preview{padding:10px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent)}
 .variable-deps{background:#f1f6fa;padding:7px 10px;border-left:3px solid #5180a1}
 .variable-deps strong{font-size:12px;color:#953e19}

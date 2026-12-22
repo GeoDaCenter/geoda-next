@@ -6,7 +6,7 @@ export const variableTools={
   format:'Setup Number Formatting',
 };
 export const typeNames={
-  number:'Real', integer:'Integer', text:'String', datetime:'Date/Time',
+  number:'Real', integer:'Integer', text:'String', date:'Date', time:'Time', datetime:'Date/Time',
   bool:'Boolean', unknown:'Undefined',
 };
 const formatters=new Map();

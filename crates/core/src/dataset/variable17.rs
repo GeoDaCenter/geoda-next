@@ -4,7 +4,7 @@ use super::{identifier, Column, Dataset, MAX_COLUMNS};
 use crate::{theme::Theme, Plot};
 use arrow_array::{ArrayRef, RecordBatch, StringArray};
 use arrow_schema::{Field, Schema};
-use chrono::{Datelike, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::HashMap, sync::Arc};
@@ -17,10 +17,26 @@ enum Kind {
     Number,
     Integer,
     Text,
+    Date,
+    Time,
     Datetime,
     Bool,
     Unknown,
 }
+impl Kind {
+    fn temporal(self) -> bool {
+        matches!(self, Self::Date | Self::Time | Self::Datetime)
+    }
+
+    fn pattern(self) -> &'static str {
+        match self {
+            Self::Date => "%Y-%m-%d",
+            Self::Time => "%H:%M:%S",
+            _ => ISO,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy, Default)]
 #[serde(rename_all = "lowercase")]
 enum Style {
@@ -54,7 +70,7 @@ impl Format {
     fn physical(self) -> &'static str {
         match self.kind {
             Kind::Number | Kind::Integer => "number",
-            Kind::Text | Kind::Datetime => "text",
+            Kind::Text | Kind::Date | Kind::Time | Kind::Datetime => "text",
             Kind::Bool => "bool",
             Kind::Unknown => "unknown",
         }
@@ -240,10 +256,36 @@ pub(crate) fn parse_calendar(s: &str, pattern: &str) -> Option<NaiveDateTime> {
     time.filter(|d| (1..=9999).contains(&d.year()))
 }
 
-fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
+// Selecting Date or Time can extract a component from a full timestamp.
+// Never manufacture a date for a clock without a calendar.
+fn temporal_value(s: &str, kind: Kind, pattern: &str) -> Result<String, &'static str> {
     validate_calendar_pattern(pattern)?;
-    let dt = parse_calendar(s, pattern).ok_or("date/time does not match the input format")?;
-    Ok(dt.format(ISO).to_string())
+    let invalid = "date/time does not match the input format";
+    if kind == Kind::Time && !pattern.contains("%Y") && !pattern.contains("%y") {
+        return NaiveTime::parse_from_str(s, pattern)
+            .map(|t| t.format(kind.pattern()).to_string())
+            .map_err(|_| invalid);
+    }
+    if kind == Kind::Time && !pattern.contains("%H") && !pattern.contains("%I") {
+        return Err(invalid);
+    }
+    let dt = parse_calendar(s, pattern).ok_or(invalid)?;
+    Ok(dt.format(kind.pattern()).to_string())
+}
+
+#[test]
+fn civil_date_and_clock_conversions() {
+    let full = "%m/%d/%Y %I:%M:%S %p";
+    let leap = "02/29/2024 11:50:02 PM";
+    assert_eq!(temporal_value(leap, Kind::Date, full).unwrap(), "2024-02-29");
+    assert_eq!(temporal_value(leap, Kind::Time, full).unwrap(), "23:50:02");
+    assert_eq!(temporal_value("12:03 AM", Kind::Time, "%I:%M %p").unwrap(), "00:03:00");
+    for (kind, text) in [(Kind::Date, "2023-02-29"), (Kind::Time, "24:01:00")] {
+        assert!(temporal_value(text, kind, kind.pattern()).is_err());
+    }
+    assert!(temporal_value("23:00:00", Kind::Date, Kind::Time.pattern()).is_err());
+    assert!(temporal_value("2024-03-04", Kind::Time, Kind::Date.pattern()).is_err());
+    assert!(temporal_value("12:00+02:00", Kind::Time, "%H:%M%z").is_err());
 }
 
 fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static str> {
@@ -288,7 +330,7 @@ fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static st
             .ok_or("expected an exact integer in the safe range")?
             .into(),
         Kind::Text => raw.into(),
-        Kind::Datetime => canonical_date(s, pattern)?.into(),
+        Kind::Date | Kind::Time | Kind::Datetime => temporal_value(s, kind, pattern)?.into(),
         Kind::Bool => s
             .parse::<bool>()
             .map_err(|_| "expected true or false")?
@@ -405,11 +447,11 @@ impl Dataset {
             if types[i] != "unknown" && types[i] != f.physical() {
                 return Err("Field format does not match storage".into());
             }
-            if matches!(f.kind, Kind::Integer | Kind::Datetime) {
+            if f.kind == Kind::Integer || f.kind.temporal() {
                 for row in 0..self.keys.len() {
                     let value = self.cell(row, i);
-                    let v = convert(value.clone(), f.kind, ISO)?;
-                    if f.kind == Kind::Datetime && v != value {
+                    let v = convert(value.clone(), f.kind, f.kind.pattern())?;
+                    if f.kind.temporal() && v != value {
                         return Err("Noncanonical datetime".into());
                     }
                 }
@@ -461,13 +503,13 @@ impl Dataset {
         let Request { field, format, pattern } =
             serde_json::from_value(options).map_err(|e| e.to_string())?;
         format.check()?;
-        if format.kind == Kind::Unknown || (pattern.is_some() && format.kind != Kind::Datetime) {
+        if format.kind == Kind::Unknown || (pattern.is_some() && !format.kind.temporal()) {
             return Err("Choose a valid target type and date format".into());
         }
         let i = self.columns.iter().position(|name| name == &field)
             .ok_or("Unknown table field")?;
         let current = self.format_at(i, self.types()[i]);
-        let mut convert = self.converter(i, format.kind, pattern.as_deref().unwrap_or(ISO));
+        let mut convert = self.converter(i, format.kind, pattern.as_deref().unwrap_or(format.kind.pattern()));
         let (mut missing, mut invalid) = (0, 0);
         let mut examples = Vec::new();
         let mut problems = Vec::new();
@@ -640,7 +682,7 @@ impl Dataset {
                 // in per-record size checks, even for a first-column insert.
                 let array = match initial {
                     Initial::Constant(value) => {
-                        self.replacement(names.len(), format.kind, ISO, |_| {
+                        self.replacement(names.len(), format.kind, format.kind.pattern(), |_| {
                             Value::String(value.clone())
                         })?
                     }
@@ -653,16 +695,16 @@ impl Dataset {
                         }
                         let yes = json!(selected);
                         let no = json!(unselected);
-                        convert(yes.clone(), format.kind, ISO)?;
-                        convert(no.clone(), format.kind, ISO)?;
-                        self.replacement(names.len(), format.kind, ISO, |row| {
+                        convert(yes.clone(), format.kind, format.kind.pattern())?;
+                        convert(no.clone(), format.kind, format.kind.pattern())?;
+                        self.replacement(names.len(), format.kind, format.kind.pattern(), |row| {
                             if bits[row] != 0 { yes.clone() } else { no.clone() }
                         })?
                     }
                     Initial::Computed { keys, values } => {
                         let order = self.result_order(&keys)?;
                         let mut values = self.keyed_values(Some(&order), values)?;
-                        self.replacement(names.len(), format.kind, ISO, |slot| values[slot].take())?
+                        self.replacement(names.len(), format.kind, format.kind.pattern(), |slot| values[slot].take())?
                     }
                 };
                 fields.insert(i + 1, field_info(&name, &array));
@@ -756,7 +798,7 @@ impl Dataset {
                     arrays[i + 1] = self.replacement(
                         i,
                         format.kind,
-                        pattern.as_deref().unwrap_or(ISO),
+                        pattern.as_deref().unwrap_or(format.kind.pattern()),
                         |row| self.cell(row, i),
                     )?;
                 }
@@ -782,7 +824,7 @@ impl Dataset {
                     if !side.value.is_null() && (!side.write || !side.value.is_number()) {
                         return Err("Enter a number or leave the value blank.".into());
                     }
-                    convert(side.value.clone(), format.kind, ISO)?;
+                    convert(side.value.clone(), format.kind, format.kind.pattern())?;
                 }
                 let choice = |row: usize| {
                     if bits[row] != 0 {
@@ -794,7 +836,7 @@ impl Dataset {
                 if bits.len() != self.keys.len() || !(0..bits.len()).any(|row| choice(row).write) {
                     return Err("Choose a group with at least one record to update.".into());
                 }
-                let array = self.replacement(i, format.kind, ISO, |row| {
+                let array = self.replacement(i, format.kind, format.kind.pattern(), |row| {
                     let side = choice(row);
                     if side.write {
                         side.value.clone()
@@ -854,7 +896,7 @@ impl Dataset {
                         "Replace numeric fields with numbers or missing values only.".into(),
                     );
                 }
-                let array = self.replacement(i, format.kind, ISO, |slot| values[slot].take())?;
+                let array = self.replacement(i, format.kind, format.kind.pattern(), |slot| values[slot].take())?;
                 assigned = Some((field, i, format, array));
             }
             Edit::Restore { field } => {
@@ -885,7 +927,7 @@ impl Dataset {
                 let i = lookup(&field)?;
                 let slot = self.index(&key).ok_or("Unknown source row")?;
                 let format = self.format_at(i, types[i]);
-                arrays[i + 1] = self.replacement(i, format.kind, ISO, |row| {
+                arrays[i + 1] = self.replacement(i, format.kind, format.kind.pattern(), |row| {
                     if row == slot {
                         input.clone().map_or(Value::Null, Value::String)
                     } else {

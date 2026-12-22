@@ -183,7 +183,7 @@ export const workspaceTools=[
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
-    {epoch,name:string(128),kind:choice('integer','number','text'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
+    {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
@@ -262,8 +262,10 @@ export const workspaceTools=[
     {epoch,table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
+  tool('table_properties','Read a field type, missing count, time group and display settings. Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values.',
+    {epoch,field:string(),digits:integer(0,15),automatic:bool,style:choice('plain','comma','dot')},['epoch','field']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
-    {epoch,field:string(),target:choice('integer','number','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
+    {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
@@ -912,7 +914,7 @@ export async function workspaceCommand(name,args,host){
       if(!format)throw Error('Field format unavailable');
       variable={action:'set',field:args.field,name:args.name,format};
     }else{
-      const {kind='number',initial=kind==='text'?'':'0',before,digits}=args;
+      const {kind='number',initial=({text:'',date:'2000-01-01',time:'00:00:00',datetime:'2000-01-01 00:00:00'})[kind]??'0',before,digits}=args;
       if(digits!=null&&kind!=='number')throw Error('Decimals require a real variable');
       variable={action:'add',name:args.name,initial,position:before?{before}:'first',format:{kind,digits}};
     }
@@ -969,9 +971,24 @@ export async function workspaceCommand(name,args,host){
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,field,from,encoding,changed:preview.summary.changed};
   }
+  if(name==='geoda_table_properties'){
+    const {field,digits,style,automatic=false}=args;
+    const {format,missing}=await host.query(epoch,{model:'field_info',field});
+    current();
+    const group=groupOf(theme.time,field);
+    const info={field,missing,group:group?.name,time:group&&theme.time.labels[group.fields.indexOf(field)]};
+    if(!automatic&&digits==null&&!style)return {epoch,...info,format};
+    if((automatic&&digits!=null)||!['number','integer'].includes(format.kind)||
+       (format.kind!=='number'&&(automatic||digits!=null)))throw Error('Check numeric display settings.');
+    const update={...format,style:style??format.style,digits:automatic?null:digits??format.digits};
+    if(update.style===format.style&&update.digits===format.digits)return {epoch,...info,format};
+    const next=await host.edit(epoch,{variable:{action:'set',field,name:field,format:update}});
+    if(!next||next===epoch)throw Error('No formatting change confirmed');
+    return {epoch:next,...info,format:update};
+  }
   if(name==='geoda_table_type'){
     const {field,target,pattern,action}=args;
-    if(pattern&&target!=='datetime')throw Error('Invalid pattern for '+target);
+    if(pattern&&!['date','time','datetime'].includes(target))throw Error('Invalid pattern for '+target);
     const options={field,format:{kind:target},...(pattern?{pattern}:{})};
     const preview=await host.query(epoch,{model:'conversion_preview',options});
     current();

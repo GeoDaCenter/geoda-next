@@ -15,8 +15,8 @@ export const operations = {
 };
 
 const historyKey='geoda.datePatterns.v1';
-export const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
-  /%[de]/.test(s) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
+export const validPattern=s=>typeof s==='string' && s.length<=128 &&
+  (/%[Yy]/.test(s) ? /%m/.test(s) && /%[de]/.test(s) : /%[HI]/.test(s) && !/%[mde]/.test(s)) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
 export function readPatterns() {
   try {
     return JSON.parse(localStorage.getItem(historyKey)||'[]').filter(validPattern).slice(0,8);
