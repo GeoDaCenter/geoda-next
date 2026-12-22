@@ -41,7 +41,7 @@ async function connect() {
       fields=mapping;
       set=Object.entries(parts).map(([ext,bytes])=>new File([bytes],file.name.slice(0,-3)+ext));
     }
-    const main = set.filter((f) => /\.(shp|geojson|json|csv|tsv|gdan)$/i.test(f.name));
+    const main = set.filter((f) => /\.(shp|geojson|json|arrow|csv|tsv|gdan)$/i.test(f.name));
     if (main.length !== 1)
       throw Error('Select one CSV, TSV, project, GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
     const data = main[0],
@@ -81,7 +81,7 @@ async function connect() {
           ? 'project'
           : /\.[ct]sv$/i.test(data.name)
           ? 'csv'
-          : 'geojson',
+          : /\.arrow$/i.test(data.name)?'arrow':'geojson',
       },
       parts
     );

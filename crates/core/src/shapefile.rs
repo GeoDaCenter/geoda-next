@@ -292,7 +292,7 @@ impl<'a> Dbf<'a> {
 // Recognize the bounded WKT1 dialects emitted by ESRI and GDAL. A
 // projected definition containing a geographic WGS84 clause is not by
 // itself evidence that the coordinates are longitude/latitude.
-fn source_crs(prj: &[u8]) -> Result<u32> {
+pub(crate) fn source_crs(prj: &[u8]) -> Result<u32> {
     let raw = utf8(prj)?.trim_start_matches('\u{feff}').trim();
     if raw.to_ascii_uppercase().starts_with("EPSG:") {
         return crate::projection::named(raw);

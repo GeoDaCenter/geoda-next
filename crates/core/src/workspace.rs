@@ -162,6 +162,7 @@ fn import(
         "project" => return Data::from_project(main),
         "csv" => crate::csv::read(main, &opts.ok_or("Choose CSV fields")?)?,
         "geojson" => Dataset::from_geojson(main)?,
+        "arrow" => crate::dataset::geoarrow::read(main)?,
         "shp" => crate::shapefile::read_mapped(
             main,
             dbf,

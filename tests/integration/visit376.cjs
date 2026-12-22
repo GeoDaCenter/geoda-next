@@ -1,18 +1,18 @@
 // Classic is GeoDa's export of phase207/projected. Next and Time are
 // unchanged Save As results from phases 211 and 328 respectively.
-async function openParquet({call,toolbar,source=toolbar,capture,fixture}){
+async function openColumnar({call,toolbar,source=toolbar,capture,fixture},format){
   const wait=async(f,label)=>{
     for(let i=0;i<450;i++){if(await f())return;await new Promise(r=>setTimeout(r,45))}
-    throw Error('Parquet '+label+' '+await toolbar(()=>document.body.innerText.slice(-450)));
+    throw Error(format+' '+label+' '+await toolbar(()=>document.body.innerText.slice(-450)));
   };
   const ready=()=>toolbar(()=>!!document.querySelector('[data-tool=OPEN]:enabled'));
   await wait(ready,'toolbar');
   if(capture)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
   const evidence={};
   for(const sample of ['Classic','Next','Time']){
-    const filename=sample+'.parquet';
-    await call('geoda_connect_source',{source:'file',format:'parquet'});
-    await wait(()=>source(()=>document.querySelector('#input-file82')?.value==='parquet'),'filter');
+    const filename=sample+'.'+format;
+    await call('geoda_connect_source',{source:'file',format});
+    await wait(async()=>await source(()=>document.querySelector('#input-file82')?.value)===format,'filter');
     if(fixture){
       fixture(filename);
       await source(()=>document.querySelector('#connect-file').click());
@@ -40,4 +40,5 @@ async function openParquet({call,toolbar,source=toolbar,capture,fixture}){
   }
   return evidence;
 }
-module.exports={openParquet};
+const openParquet=host=>openColumnar(host,'parquet');
+module.exports={openParquet,openColumnar};

@@ -6,6 +6,7 @@ const formats=[
   ['json','GeoJSON',['geojson','json']],
   ['gpkg','GeoPackage',['gpkg']],
   ['parquet','GeoParquet',['parquet']],
+  ['arrow','GeoArrow',['arrow']],
   ['sqlite','SQLite/SpatiaLite',['sqlite']],
   ['gml','Geography Markup Language',['gml']],
   ['kml','Keyhole Markup Language',['kml']],

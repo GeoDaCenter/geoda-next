@@ -1,4 +1,8 @@
 {
+  "Open an Arrow IPC file with 2D points, polygons or a table. LZ4 and uncompressed files are supported.": "打开含二维点、多边形或普通表的 Arrow IPC 文件。支持 LZ4 和未压缩文件。",
+  "Invalid or oversized Arrow file": "Arrow 文件无效或过大",
+  "Choose 2D GeoArrow points or polygons": "请选择二维 GeoArrow 点或多边形",
+  "Missing or unsupported GeoArrow projection": "GeoArrow 投影缺失或不支持",
   "Open WKB points or polygons with CRS metadata, or a table of scalar values.": "可打开含坐标系信息的 WKB 点或多边形，也可以打开普通属性表。",
   "Choose a GeoParquet file with one WKB geometry column.": "请选择仅含一个 WKB 几何列的 GeoParquet 文件。",
   "Choose a file with a known geometry CRS.": "请选择几何坐标系已知的文件。",

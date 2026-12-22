@@ -12,7 +12,7 @@ arrow-array = '56.2'
 arrow-buffer = '56.2'
 arrow-schema = '56.2'
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
-arrow-ipc = {version = '56.2', default-features = false}
+arrow-ipc = {version = '56.2', default-features = false, features = ['lz4']}
 libm = { version = "0.2.16", default-features = false }
 crc32fast = "1"
 serde = {version = "1", features = ["derive"]}

@@ -7,7 +7,7 @@ export function datasetFiles(input,desktop=false){
   if(files.some(f=>mapInfo.match(f.name)))return mapInfo.group(files,desktop);
   if(files.length===1&&/\.xls$/i.test(files[0].name)&&files[0].size<512)throw Error(legacy);
   if(files.length===1&&tabular.test(files[0].name))return files;
-  const main=files.filter(f=>/\.(geojson|json|shp|zip|gpkg|sqlite|parquet|fgb|gml|kml|csv|tsv|gdan?)$/i.test(f.name));
+  const main=files.filter(f=>/\.(geojson|json|shp|zip|gpkg|sqlite|parquet|arrow|fgb|gml|kml|csv|tsv|gdan?)$/i.test(f.name));
   if(main.length!==1)throw Error('Drop one dataset or project at a time.');
   const file=main[0];
   if(!/\.shp$/i.test(file.name)){

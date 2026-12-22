@@ -12,6 +12,7 @@ use std::{
 };
 
 mod arrow;
+pub mod geoarrow;
 pub(crate) mod geometry18;
 pub(crate) mod statmaps19;
 pub mod shape17;

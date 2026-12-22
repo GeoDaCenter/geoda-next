@@ -43,7 +43,9 @@ pub fn load_options(
         return Data::from_project(&data);
     }
     let csv = ext.eq_ignore_ascii_case("csv") || ext.eq_ignore_ascii_case("tsv");
-    let ds = if csv {
+    let ds = if ext.eq_ignore_ascii_case("arrow") {
+        geoda_plot_core::dataset::geoarrow::read(&data)?
+    } else if csv {
         geoda_plot_core::csv::read(&data, &options.ok_or("Choose CSV fields")?)?
     } else if path
         .extension()
