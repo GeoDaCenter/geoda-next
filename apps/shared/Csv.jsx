@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React, { useMemo, useState } from 'react';
 import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
 import {columnChoices,inputTypes} from './Csv65.mjs';
@@ -87,6 +88,7 @@ export function CsvDialog(props) {
   return props.prefix?<Encoded {...props}/>:<Fields {...props}/>;
 }
 function Encoded(props){
+  const t=usePlotText();
   const {prefix,truncated,onImport}=props;
   const [encoding,choose]=useState(()=>bom(prefix)||'utf-8');
   const preview=useMemo(()=>{
@@ -94,15 +96,16 @@ function Encoded(props){
     catch(e){return {text:'',problem:e.message};}
   },[prefix,encoding,truncated]);
   return <Fields {...props} {...preview} key={encoding}
-    encoding={<label className="csv-encoding">Encode
+    encoding={<label className="csv-encoding">{t('Encode')}
       <select id="csv-encoding" value={encoding} onChange={e=>choose(e.target.value)}>
-        {Object.entries(labels).map(([id,label])=><option value={id} key={id}>{label}</option>)}
+        {Object.entries(labels).map(([id,label])=><option value={id} key={id}>{t(label)}</option>)}
       </select>
-      {bom(prefix)?'Byte order mark detected.':'Check names and IDs before importing.'}
+      {t(bom(prefix)?'Byte order mark detected.':'Check names and IDs before importing.')}
     </label>}
     onImport={options=>onImport({...options,encoding})}/>;
 }
 function Workbook({book,name,onRead,onImport,onCancel}){
+  const t=usePlotText();
   const [sheet,choose]=useState(book.sheets.find(s=>s.rows>0)?.name||book.sheets[0].name);
   const [preview,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const selected=book.sheets.find(s=>s.name===sheet);
@@ -129,34 +132,36 @@ function Workbook({book,name,onRead,onImport,onCancel}){
       #workbook65 select,#workbook65 button{padding:6px 12px;border-radius:6px;background:white;
         border:1px solid #bacddf;font:inherit;color:inherit}
       #workbook65 select{width:100%;margin:5px 0}
-      #workbook65 button{cursor:pointer;margin-left:7px}
+      #workbook65 button{display:inline-flex;width:auto;cursor:pointer;margin-left:7px}
+      #workbook65 .actions{display:flex;justify-content:flex-end;align-items:center}
       #workbook65 #sheet65-preview:enabled{background:#076f68;color:white}
       #workbook65 [role=alert]{color:#983115;overflow-wrap:anywhere}
     `}</style>
     <fieldset disabled={busy}>
-      <h2 id="workbook65-title">Import {book.driver} · {name}</h2>
-      <label>{book.driver==='DBF'?'Table':'Worksheet'}
+      <h2 id="workbook65-title">{t('Import')} {book.driver} · {name}</h2>
+      <label>{t(book.driver==='DBF'?'Table':'Worksheet')}
         <select id="sheet65-select" value={sheet} onChange={e=>{choose(e.target.value);fail('');}} autoFocus>
           {book.sheets.map(s=><option key={s.name} value={s.name}>
-            {book.driver==='DBF'?name:s.name} · {s.rows.toLocaleString('en-US')} rows
+            {book.driver==='DBF'?name:s.name} · {s.rows.toLocaleString('en-US')} {t('rows')}
           </option>)}
         </select>
       </label>
       <p id="sheet65-info" data-rows={selected.rows} data-columns={selected.columns}>
-        {selected.columns} columns · {selected.rows.toLocaleString('en-US')} records
+        {selected.columns} {t('columns')} · {selected.rows.toLocaleString('en-US')} {t('records')}
       </p>
-      {book.driver!=='DBF'&&<p>Imports one sheet using GDAL cell values. Check date and time fields in the preview. Formulas are not recalculated.</p>}
+      {book.driver!=='DBF'&&<p>{t('Review the saved cell values and date formats. Formulas are not recalculated.')}</p>}
       {error&&<p role="alert">{error}</p>}
-      <div style={{textAlign:'right'}}>
-        <button type="button" onClick={onCancel}>Cancel</button>
+      <div className="actions">
+        <button type="button" onClick={onCancel}>{t('Cancel')}</button>
         <button type="button" id="sheet65-preview" disabled={selected.rows<=0} onClick={read}>
-          {busy?'Reading…':'Preview'}
+          {t(busy?'Reading…':'Preview')}
         </button>
       </div>
     </fieldset>
   </div>;
 }
 function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, problem, adding }) {
+  const t=usePlotText();
   const guess = useMemo(() => preset?infer(text,','):initial(text), [text,preset]);
   const [overrides,setTypes]=useState(preset||{});
   const [options, setOptions] = useState(guess);
@@ -171,9 +176,9 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
   }
   const field = (key, label, empty) => (
     <label>
-      {label}
+      {t(label)}
       <select id={'csv-' + key} value={options[key]} onChange={(e) => update(key, e.target.value)}>
-        <option value="">{empty}</option>
+        <option value="">{t(empty)}</option>
         {fields.map((name, i) => (
           <option key={i} value={name}>
             {name}
@@ -235,22 +240,22 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
         onSubmit={submit}
       >
         <h2 id="csv-title" title={name}>
-          {adding?'Add Table Layer':preset?'Import Table':'Import CSV'} · {name}
+          {t(adding?'Add Table Layer':preset?'Import Table':'Import CSV')} · {name}
         </h2>
         {encoding}
-        <div className="csv-mode" role="group" aria-label="Import as">
+        <div className="csv-mode" role="group" aria-label={t('Import as')}>
           <button type="button" id="csv-table" aria-pressed={mode==='table'}
-            onClick={()=>update('mode','table')}>Table only</button>
+            onClick={()=>update('mode','table')}>{t('Table only')}</button>
           <button type="button" id="csv-points" aria-pressed={mode==='points'}
-            onClick={()=>update('mode','points')}>Points from Table</button>
-          <label>Missing value
-            <input id="csv-missing" maxLength={128} value={missing} placeholder="Blank"
+            onClick={()=>update('mode','points')}>{t('Points from Table')}</button>
+          <label>{t('Missing value')}
+            <input id="csv-missing" maxLength={128} value={missing} placeholder={t('Blank')}
               onChange={e=>update('missing',e.target.value)}/>
           </label>
         </div>
         <div className="csv-fields">
           <label>
-            Separator
+            {t('Separator')}
             <select
               autoFocus
               id="csv-delimiter"
@@ -260,7 +265,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
             >
               {separators.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
@@ -269,7 +274,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
           {field('x', 'X / longitude', 'None')}
           {field('y', 'Y / latitude', 'None')}
           <label>
-            Source CRS
+            {t('Source CRS')}
             <select
               id="csv-epsg"
               value={epsg}
@@ -281,7 +286,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
           </label>
         </div>
         <div className="csv-preview">
-          <table aria-label="CSV preview">
+          <table aria-label={t('CSV preview')}>
             <thead>
               <tr>
                 {fields.map((f, i) => (
@@ -290,12 +295,12 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
                   </th>
                 ))}
               </tr>
-              <tr aria-label="Data Type">
+              <tr aria-label={t('Data Type')}>
                 {cells.map(({field,guess,selected},i)=><td key={i}>
-                  <select data-csv-type={field} aria-label={'Data Type · '+field} value={selected}
+                  <select data-csv-type={field} aria-label={t('Data Type')+' · '+field} value={selected}
                     disabled={field===id} onChange={e=>setTypes({...overrides,[field]:e.target.value})}>
                     {Object.entries(inputTypes).map(([kind,title])=>
-                      <option key={kind} value={kind}>{kind==='auto'&&guess?'Auto · '+guess:title}</option>)}
+                      <option key={kind} value={kind}>{kind==='auto'&&guess?t('Auto')+' · '+t(guess):t(title)}</option>)}
                   </select>
                 </td>)}
               </tr>
@@ -305,7 +310,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
                 <tr key={i}>
                   {fields.map((f, j) => {
                     const absent=missingCell(row[j],f===id ? '' : missing);
-                    return <td key={j} title={row[j] || 'Missing'} className={absent?'csv-null':undefined}
+                    return <td key={j} title={row[j] || t('Missing')} className={absent?'csv-null':undefined}
                       data-axis={f===x?'x':f===y?'y':undefined}>{absent ? '—' : row[j]}</td>;
                   })}
                 </tr>
@@ -314,21 +319,19 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
           </table>
         </div>
         <p>
-          {fields.length} fields · Change Data Type below any column name. Auto checks every record on import.
-          Empty values are missing. IDs stay text. Plots need a
-          numeric field. A single variable appears on both axes.
-          {x && y
-            ? ' Coordinates are transformed to WGS 84. Original columns keep their units.'
-            : ' Open without geometry. Add coordinates later with Tools → Shape → Points from Table.'}
+          {fields.length} {t('fields')} · {t('Change the type below a column name. Auto checks all records. Blank cells are missing and IDs stay text. Plots need a numeric field.')}
+          {' '}{t(x && y
+            ? 'Coordinates are transformed to WGS 84. Original columns keep their units.'
+            : 'Open without geometry. Add coordinates later with Tools → Shape → Points from Table.')}
         </p>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="csv-actions">
-          {onBack&&<button type="button" id="sheet65-back" onClick={onBack}>Change sheet</button>}
+          {onBack&&<button type="button" id="sheet65-back" onClick={onBack}>{t('Change sheet')}</button>}
           <button type="button" id="csv-cancel" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="submit" id="csv-import" disabled={!!invalid}>
-            Import
+            {t('Import')}
           </button>
         </div>
       </form>

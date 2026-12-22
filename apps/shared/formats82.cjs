@@ -19,4 +19,6 @@ function accept(id){
   const list=selected?[selected]:formats;
   return [...new Set(list.flatMap(([, ,primary,extra=[]])=>[...primary,...extra]))].map(s=>'.'+s).join(',');
 }
-module.exports={formats,filter,extensions,accept};
+const tabular=/\.(xlsx|ods|dbf|xls)$/i;
+const legacy='Legacy Excel .xls expects a binary workbook. Save other spreadsheets as .xlsx, .ods or CSV.';
+module.exports={tabular,legacy,formats,filter,extensions,accept};

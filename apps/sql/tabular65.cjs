@@ -2,8 +2,7 @@
 const {directory}=require('../shared/archive82.cjs');
 const limit=64*1024*1024;
 const decoder=new TextDecoder('utf-8',{fatal:true});
-const extensions=/\.(xlsx|ods|dbf|xls)$/i;
-const legacy='Legacy Excel .xls files cannot be read by this build. Save as .xlsx, .ods or CSV first.';
+const {tabular:extensions,legacy}=require('../shared/formats82.cjs');
 
 function archive(bytes,ext){
   const {names,read}=directory(bytes,ext.toUpperCase()+' workbook');
@@ -59,12 +58,13 @@ function dbase(bytes,output){
 async function readTable(files,sheet){
   if(files?.length!==1)throw Error('Choose a single table or workbook.');
   const {name,bytes}=files[0],ext=extensions.exec(name)?.[1].toLowerCase();
-  if(ext==='xls')throw Error(legacy);
+  if(ext==='xls'&&(!(bytes instanceof Uint8Array)||bytes.length<512||![208,207,17,224,161,177,26,225].every((x,i)=>bytes[i]===x)))throw Error(legacy);
   if(!ext||!(bytes instanceof Uint8Array)||bytes.length>limit||bytes.length<32)
-    throw Error('Choose an XLSX, ODS or DBF file up to 64 MiB.');
+    throw Error('Choose an XLS, XLSX, ODS or DBF file up to 64 MiB.');
   const {xlsx,ods,workbook}=require('./workbook65.cjs');
   const {output,finish}=workbook(sheet,limit);
   if(ext==='dbf')dbase(bytes,output);
+  else if(ext==='xls')require('./xls206.cjs').xls(bytes,output);
   else await (ext==='xlsx'?xlsx:ods)(archive(bytes,ext),output);
   return finish(ext);
 }

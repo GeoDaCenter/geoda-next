@@ -30,6 +30,7 @@ async function createEngine() {
     }
     for (const sql of settings(root + '/')) await run(sql);
     return engine({
+      readTable:require('./tabular65.cjs').readTable,
       run,
       stage,
       close,

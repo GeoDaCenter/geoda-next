@@ -222,4 +222,4 @@ async function ods(read,output){
     }});
 }
 
-module.exports={xlsx,ods,workbook};
+module.exports={xlsx,ods,workbook,number,excel};

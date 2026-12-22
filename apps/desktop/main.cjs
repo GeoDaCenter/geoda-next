@@ -528,7 +528,6 @@ async function previewCsv(file, add = false, source) {
     const info = await handle.stat();
     if (!info.isFile() || info.size > 64 * 1024 * 1024) throw Error('Choose a regular file up to 64 MiB.');
     if(tabular65.extensions.test(file)){
-      if(/\.xls$/i.test(file))throw Error(tabular65.legacy);
       loading=true;
       try{
         const bytes=await handle.readFile();

@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
@@ -482,6 +482,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §2.2 文件类型菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File 文件夹 → Keyhole Markup Language → Open 直接打开 points205 地图。Table → Edit Variable Properties 有 Name、description 和 integer count，Calculator → Special → Result 可选 count。原版另列未填的样式字段，未列未声明类型的 code。Next 保留实际提供的文本代码，不生成空样式字段。
 - 同一份三点 KML，Desktop 中文与 Web 英文通过 MCP / WebMCP geoda_connect_source 的 file + format=kml 预选，用户选择文件后交给共享 Rust GeoJSON 路径。Desktop 用临时文件代选系统路径，Web 检查 .kml 过滤并交给文件输入。两端 geoda_table_read 核对实体、中文、整数 7–9、代码 001–003，保存和重开 DuckDB .gda 后键值相同，见 runs/phase205。中文深色窗口另行补拍，截图增加非空检查。
 - kml205.test.cjs 已核对多面内环、闭合、记录键、外部引用、非法坐标和拖放文件筛选。仅支持独立 UTF-8 点、面和多面，二维 WGS 84。暂未实现线、KMZ、样式复刻或按 Folder 分层，时间为原始字符串。
+
+### 1.3　MS Excel · 二进制 .xls · 阶段 206
+
+- 按[卷一 §2.2 菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)在旧版选 MS Excel (*.xls)，使用 xlwt 1.3.0 独立生成的双表工作簿。直接显示第一张 Intro 的 2 条记录。count 表头右键 → Edit Variable Properties，code、City 为 string，count 为 integer，ratio 为 real，显示 6 位小数。另有 Rename Variable、Calculator、Selection Tool、Encode 等。
+- Next 选中首张表，可预览、返回换表。Desktop 中文独立窗口和 Web 英文拖放实测，MCP/WebMCP 预选 workbook，核对第一张表后选「城市」导入，4 列 3 行，保存和重开 .gda 后 geoda_table_read 逐项匹配 001、上海、1.5、null 等，见 runs/phase206。预览显示原值，不固定补足六位。
+- 下载 Calamine 超时。使用锁定的 @e965/xlsx 0.20.3 仅在导入进程解析 BIFF，复用工作表校验、类型提示和 Rust 表格载入。xls206.test.cjs 独测日期、布尔、伪格式、无 Workbook 流及 VBA 存储拒绝。只读取已保存值，不执行宏或重算公式。未验证更早的 Excel 5 文件或密码保护工作簿。
 
 ## 复核依据
 

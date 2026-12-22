@@ -28,7 +28,6 @@ import { Legend, OverviewVariables } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
 import { database, convertSpatial, packageFile, readTable, projectFile } from './database.js';
-import tabular65 from '../sql/tabular65.cjs';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
@@ -111,12 +110,11 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     input.current.click();
   }
   async function pick(files, add, source=add?null:browserSource(files)) {
-    if(files.length===1&&tabular65.extensions.test(files[0].name)){
+    if(files.length===1&&fileTypes.tabular.test(files[0].name)){
       if(opening.current)return;
       opening.current=true;
       setLoading(true);
       try{
-        if(/\.xls$/i.test(files[0].name))throw Error(tabular65.legacy);
         const book=await readTable(files[0]);
         setCsv({files,book,add,source});
         setError('');

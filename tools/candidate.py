@@ -43,7 +43,7 @@ def assemble(folder):
     for module in ("node-api", "node-bindings", "node-bindings-darwin-arm64"):
         folder = Path("node_modules/@duckdb") / module
         shutil.copytree(ROOT / folder, app / folder)
-    for module in ("saxes", "xmlchars"):
+    for module in ("saxes", "xmlchars", "@e965/xlsx"):
         folder = Path("node_modules") / module
         shutil.copytree(ROOT / folder, app / folder)
     samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())

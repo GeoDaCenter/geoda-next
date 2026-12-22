@@ -51,6 +51,8 @@ if (native) {
     copyFileSync(path.join(root, 'node_modules/@duckdb/duckdb-wasm/dist', file), path.join(out, file));
 }
 
+copyFileSync(path.join(root,'node_modules/@e965/xlsx/LICENSE'),path.join(out,'SheetJS-LICENSE.txt'));
+
 // SQLite is instantiated lazily for GeoPackage saves, with no network access.
 const sqlJs = path.join(root,'node_modules/sql.js');
 for (const file of native ? ['sql-wasm.js','sql-wasm.wasm'] : ['sql-wasm-browser.wasm'])

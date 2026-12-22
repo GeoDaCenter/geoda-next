@@ -127,7 +127,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
       {format==='kml'&&<p>{t('Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.')}</p>}
-      {format==='workbook'&&<p>{t('Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.')}</p>}
+      {format==='workbook'&&<p>{t('Read one worksheet from an Excel (.xls, .xlsx) or OpenDocument (.ods) file.')}</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
     </div> : null}
       </section>

@@ -1,3 +1,4 @@
+import {readTable} from './tabular65.cjs';
 import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { LIMIT, literal, value, settings, engine } from './common.cjs';
@@ -33,6 +34,7 @@ export async function createEngine() {
     await run('LOAD spatial');
     for (const sql of settings(dir)) await run(sql);
     return engine({
+      readTable,
       run,
       close,
       sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),

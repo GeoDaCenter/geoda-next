@@ -32,9 +32,8 @@ const settings = (dir) => [
 ];
 
 const {featureLayers}=require('./package45.cjs');
-const {readTable}=require('./tabular65.cjs');
 // Each feature layer carries its own CRS. Never treat projected values as lon/lat.
-function engine({ run, query, stage, sqlite, loadIPC, close }) {
+function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
   async function materialize(name, src, ipc, crs, append = false) {
     const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
     const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
