@@ -32,8 +32,8 @@ export function fresh(theme,facet) {
     return {...existing({title,breaks:theme.breaks,colors:theme.legend.slice(0,labels.length).map(c=>c.color),
       labels:theme.method==='unique'?labels:null,boundary},theme.field),prior:null};
   }
-  return {prior:null,title,field:theme.field,k:4,source:'manual',boundary:'mixed',scheme:'diverging',
-    breaks:null,labels:null,colors:palette('diverging',4)};
+  return {prior:null,title,field:theme.field,k:5,source:'geoquantile',boundary:'mixed',scheme:'sequential',
+    breaks:null,labels:null,colors:palette('sequential',5)};
 }
 // Keep editable text for both bounds, including intermediate blank input.
 // The usual request validator rejects invalid or rounded-together breaks.

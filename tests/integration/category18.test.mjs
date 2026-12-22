@@ -15,7 +15,7 @@ test('New, edit and reuse custom classifications without rescaling thresholds',(
   const draft=fresh(theme,'new');
   assert.equal(draft.title,'Custom Breaks');
   assert.equal(nextTitle([{title:'CUSTOM BREAKS'}]),'Custom Breaks 2');
-  assert.deepEqual(request(draft),{field:'sanitation',method:'geoquantile',k:4});
+  assert.deepEqual(request(draft),{field:'sanitation',method:'geoquantile',k:5});
   const seeded=seed(draft,{theme:{breaks:[.54,.6,.7]},range:[.417,.926]});
   assert.deepEqual(request(seeded).definition.breaks,[.54,.6,.7]);
   assert.deepEqual(request(fresh(theme,'edit')).definition,profile);
@@ -62,7 +62,8 @@ test('Server-render the actual editor, menus, labels and Save Categories without
   assert.match(edit,/value="Custom1"/);
   assert.match(edit,/value="0\.4"/);
   assert.match(edit,/value="Special 2025\.000"/);
-  assert.match(create,/value="Custom Breaks"/);
+  assert.match(create,/value="Custom Breaks \(sanitation\)"/);
+  assert.match(create,/id="category-initial"/);
   assert.match(save,/value="CATEGORIES"/);
   assert.match(unique,/<h2>Unique Values Map<\/h2>/);
   assert.match(sd,/<h2>Standard Deviation Map<\/h2>/);

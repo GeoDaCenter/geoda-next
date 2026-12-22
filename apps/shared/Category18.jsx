@@ -1,7 +1,7 @@
 import {useMapText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
-import {groupedFields} from './time20.mjs';
+import {groupedFields,groupOf} from './time20.mjs';
 import {Project118} from './Project118.jsx';
 import {Projects98} from './Projects98.jsx';
 import {CategoryStyle} from './CategoryStyle18.jsx';
@@ -47,6 +47,22 @@ function intervalWidths(breaks,[min,max]){
   return span>0?edges.slice(1).map((hi,i)=>100*(hi-edges[i])/span):[];
 }
 
+// Format only the visible text. Never round the values used for classification,
+// and don't let distinct cutoffs collapse into the same label.
+function cutFormat(breaks){
+  if(!breaks?.length)return String;
+  for(let digits=3;digits<=10;digits++){
+    const format=v=>Number(v).toFixed(digits);
+    if(new Set(breaks.map(format)).size===breaks.length)return format;
+  }
+  return String;
+}
+function automaticLabel(preview,label){
+  const definition=preview?.options.definition;
+  if(!label||!definition||definition.labels)return label;
+  return label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,cutFormat(definition.breaks));
+}
+
 function Distribution({preview,selected,choose,enabled}){
   const t=useMapText();
   if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
@@ -85,7 +101,7 @@ function Distribution({preview,selected,choose,enabled}){
     </div>:<div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>}
     <div className="cat-legend">
       {legend.map(({color,label,count},i)=><div key={i} title={label}>
-        <i style={{background:color}}/><span>{label==='No data'?t(label):label}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
+        <i style={{background:color}}/><span>{label==='No data'?t(label):automaticLabel(preview,label)}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
       </div>)}
     </div>
   </div>;
@@ -103,8 +119,34 @@ export function MapCategoryDialog({state,field,method,data,close,...props}){
   </dialog>;
 }
 
+// The editor has its own reference period, independent of the Time Player.
+// A saved or imported field can refer to a non-current column in its group.
+function CategoryField({columns,time,field,change,candidates,prompt,submit}){
+  const t=useMapText();
+  const group=!candidates&&groupOf(time,field);
+  const index=group?group.fields.indexOf(field):time?.index;
+  const choices=candidates?candidates.map(v=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
+    groupedFields(columns,time&&{...time,index}).map(([f])=>[f,groupOf(time,f)?.name??f]);
+  return <>
+    <label>{t(prompt?'First Variable (X)':'Assoc. Var.')}
+      <select id={prompt?'category-initial':'category-variable'} value={field} name="variable"
+        {...(prompt?{size:10,autoFocus:true,style:{height:'auto'},onDoubleClick:()=>submit(field)}:{})}
+        onChange={e=>change(e.target.value)}>
+        {choices.map(([f,name])=><option key={f} value={f}>{name}</option>)}
+      </select>
+    </label>
+    {group&&<label>{t('Time')}
+      <select id={prompt?'category-initial-time':'category-period'} value={index}
+        onChange={e=>change(group.fields[+e.target.value])}>
+        {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
+      </select>
+    </label>}
+  </>;
+}
+
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}){
   const t=useMapText();
+  const [focus,focusCut]=useState(null);
   const [selectedCut,selectCut]=useState(0);
   const [saving,saveField]=useState(false);
   const [name,rename]=useState('CATEGORIES');
@@ -120,6 +162,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     for(let n=2;live.profiles?.some(p=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
     return {...d,prior:null,title};
   });
+  const displayCut=cutFormat(draft.breaks);
   const activeCut=Math.min(selectedCut,draft.k-2);
   function startNew(){
     setNaming('new');confirm(false);
@@ -222,14 +265,9 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   function cut(i,value){
     edit({breaks:replace(draft.breaks,i,value),source:'manual',boundary:'mixed'});
   }
-  const variables=<label>{t('Assoc. Var.')}
-    <select id="category-variable" value={draft.field}
-      onChange={e=>edit({field:e.target.value,...(draft.source&&draft.source!=='manual'?{breaks:null}:{})})}>
-      {unique&&candidates?candidates.map(({field,count,integer})=>
-        <option key={field} value={field}>{field} · {integer?'Integer':'Real'} ({count})</option>):
-        groupedFields(live.columns,live.time).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-    </select>
-  </label>;
+  const variables=<CategoryField columns={live.columns} time={live.time} field={draft.field}
+    candidates={unique?candidates:null}
+    change={field=>edit({field,...(draft.source&&draft.source!=='manual'?{breaks:null}:{})})}/>;
   const classes=<label>{t('Categories')}
     <select id="category-k" value={draft.k} disabled={draft.source==='unique'}
       onChange={e=>edit({k:Number(e.target.value),breaks:null,labels:null})}>
@@ -327,16 +365,17 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             const labels=draft.labels;
             const inputs=draft.breaks;
             return <div key={i} className="cat-row">
-              <input type="color" aria-label={'Fill color '+(i+1)} value={color}
+              <input type="color" aria-label={t('Fill color')+' '+(i+1)} value={color}
                 onChange={e=>edit({colors:replace(draft.colors,i,e.target.value),scheme:'custom'})}/>
-              <input aria-label={'Category label '+(i+1)} disabled={!labels}
-                value={labels?.[i]??preview?.theme.legend[i]?.label??''}
+              <input aria-label={t('Category label')+' '+(i+1)} disabled={!labels}
+                value={labels?.[i]??automaticLabel(preview,preview?.theme.legend[i]?.label)??''}
                 onChange={e=>edit({labels:replace(labels,i,e.target.value)})}/>
               {inputs&&i<inputs.length&&<>
-                <label className="cat-index"><input type="radio" aria-label={'Select break '+(i+1)} checked={i===activeCut}
+                <label className="cat-index"><input type="radio" aria-label={t('Select break')+' '+(i+1)} checked={i===activeCut}
                   onChange={()=>selectCut(i)}/> {i+1}</label>
-                <input onFocus={()=>selectCut(i)} id={'category-break-'+i} aria-label={'Break '+(i+1)} inputMode="decimal"
-                  value={inputs[i]} onChange={e=>cut(i,e.target.value)}/>
+                <input onFocus={()=>{selectCut(i);focusCut(i)}} onBlur={()=>focusCut(null)} id={'category-break-'+i} aria-label={t('Break')+' '+(i+1)} inputMode="decimal"
+                  title={inputs[i]} value={focus===i||!inputs[i].trim()||!Number.isFinite(+inputs[i])?inputs[i]:displayCut(inputs[i])}
+                  onChange={e=>cut(i,e.target.value)}/>
               </>}
             </div>;
           })}
@@ -344,7 +383,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           {draft.breaks&&<div className="cat-slider">{draft.breaks.map((text,i)=>{
             const values=draft.breaks.map(Number).filter(Number.isFinite);
             const min=Math.min(range[0],...values),max=Math.max(range[1],...values);
-            return <input key={i} hidden={i!==activeCut} type="range" aria-label={'Adjust break '+(i+1)}
+            return <input key={i} hidden={i!==activeCut} type="range" aria-label={t('Adjust break')+' '+(i+1)}
               min={min} max={max} step="any" value={Number.isFinite(+text)?+text:min}
               onChange={e=>cut(i,compact(Number(e.target.value)))}/>;
           })}</div>}
@@ -361,7 +400,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         </div>
       </fieldset>
       <Distribution {...{preview,choose}} selected={state.selectedSlots} enabled={ready}/>
-      {naming==='variable'?<VariablePrompt fields={live.columns} initial={draft.field} cancel={onClose}
+      {naming==='variable'?<VariablePrompt fields={live.columns} time={live.time} initial={draft.field} cancel={onClose}
         submit={field=>{setDraft({...fresh(live,'new'),field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
         label="Custom Categories Title" initial={naming==='rename'?draft.title:'Custom Breaks ('+draft.field+')'}
         cancel={()=>{if(naming==='initial')onClose();else setNaming(false)}} submit={finishTitle}
@@ -373,7 +412,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   </div>;
 }
 
-function VariablePrompt({fields,initial,cancel,submit}){
+function VariablePrompt({fields,time,initial,cancel,submit}){
   const t=useMapText();
   const ref=useRef(null);
   const [field,pick]=useState(initial);
@@ -384,10 +423,7 @@ function VariablePrompt({fields,initial,cancel,submit}){
     onCancel={e=>{e.preventDefault();cancel()}}>
     <form onSubmit={e=>{e.preventDefault();submit(e.currentTarget.elements.variable.value)}}>
       <h3>{t('Variable Settings')}</h3>
-      <label>{t('First Variable (X)')}<select name="variable" value={field} size={10} autoFocus style={{height:'auto'}}
-        onChange={e=>pick(e.target.value)} onDoubleClick={e=>submit(e.currentTarget.value)}>
-        {fields.map(f=><option key={f}>{f}</option>)}
-      </select></label>
+      <CategoryField columns={fields} {...{time,field,submit}} change={pick} prompt/>
       <div className="cat-actions"><button type="button" onClick={cancel}>{t('Cancel')}</button>
         <button className="main-action" disabled={!field}>{t('OK')}</button></div>
     </form>

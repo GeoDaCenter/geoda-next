@@ -19,7 +19,7 @@
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
-|10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
+|10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
@@ -668,6 +668,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [第一卷 §5.5 图 5.11–5.12](https://lanselin.github.io/introbook_vol1/mapanimation.html)。旧版实操 Oaxaca 的 p_PJOB，三个时期第 1 名分别是第 535、448、1 条，值 7.273、5.995、13.127。2020 点 Play 立即前进到第 453 条 14.815。暂停在第 50 名改选 ppov_10，Time 禁用且保留 2020，对应第 69 条 58。旧版滑块 33 约 0.47 秒一帧，89 约 0.06 秒。
 - 按 DataMovieDlg 的两次整数截断在 50–1000 ms 间计时，沿用共享 Rust 排序；显示保留六位精度供阈值操作。时间组只占一个选项，保持排名、不推进全局时间。geoda_view_open/update 支持 moviePeriod（从 0 开始）、movieSpeed（0–100），与旧 speed（步/秒）互斥；联动选区照旧需 frame 或 cutoff 和 revision。
 - visit236 / runs/phase236，中文 Electron/Metal + MCP 和英文 Chromium + WebMCP 均通过上述行号、数值、静态字段锁定、无效参数及保存恢复。默认 468 ms 实测含联动分别 481、500 ms，89 对应 59 ms，旧 speed=5 对应 200 ms。重开 .gda 保持 2020、第 1 条、1 个已选键和 1000 ms 暂停状态。
+
+### 10.1　Category Editor 分组字段和自动断点 · 阶段 237
+
+- 对照[第一卷 §4.6.1](https://lanselin.github.io/introbook_vol1/customclassification.html#category-editor)界面和本机 GeoDa。Map → Custom Breaks → Create New Custom → Variable Settings → New Categories Title。默认 Quantile、5 类、sequential、Automatic Labels。选择分组字段后出现时期选择器，自动断点随时期重新计算，手改断点即切到 User Defined 并冻结。
+- Oaxaca 的 p_PJOB，旧版 2010 分位数 33.980、39.308、43.356、49.053，等距 19.383、32.771、46.159、59.548。Next 保留 Rust 原始精度，界面三位小数，过近则增加位数，聚焦可编辑原值。把首个等距断点改为 21 后切至 2020，五类 9/54/208/203/96。时间轴不动。
+- visit237 / runs/phase237，桌面中文 + MCP 和 Web 英文 + WebMCP 通过。geoda_custom_breaks 接受 period 和 source/k 生成方案或明确断点配色，拒绝混用与越界。核对预览、实际创建、组名、字段和五类计数。category18 测试核对新建和服务端渲染，修正旧测试中缺少默认字段后缀的预期。
 
 ## 复核依据
 

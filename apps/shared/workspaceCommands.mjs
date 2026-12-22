@@ -15,6 +15,7 @@ import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
 import {conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {circleLayout,cartogramHits} from './statmaps19.mjs';
@@ -210,10 +211,11 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Use 1–9 increasing breaks and one more color than breaks. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
-    {epoch,action:choice('preview','create'),title:string(128),field:string(),breaks:list(1,9,{type:'number'}),
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 1–9 increasing breaks and matching colors, or a source and k to derive fixed breaks. An optional period selects a zero-based time index within the field group. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+    {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),
+      source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(1,9,{type:'number'}),
       colors:list(2,10,color),labels:list(2,10,string(128)),boundary:choice('mixed','lower','upper')},
-    ['epoch','action','title','field','breaks','colors']),
+    ['epoch','action','title','field']),
   tool('cartogram_save','Save Circle Color class codes by row key into a new field. Missing colors remain blank. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
@@ -756,8 +758,25 @@ export async function workspaceCommand(name,args,host){
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }
   if(name==='geoda_custom_breaks'){
-    const {action,title,field,breaks,colors,labels,boundary='mixed'}=args;
-    const definition={title,breaks,colors,labels,boundary};
+    const {action,title,period,source,k=5}=args;
+    const group=groupOf(initial.theme.time,args.field);
+    const field=period===undefined?args.field:group?.fields[period];
+    if(!field)throw Error('Choose an existing period for a grouped variable');
+    let definition;
+    if(source){
+      if(['breaks','colors','labels','boundary'].some(key=>key in args))
+        throw Error('Use a classification source or fixed breaks, not both');
+      const draft={...categoryDraft(initial.theme,'new'),title,field,k,source};
+      const result=await host.query(epoch,{model:'category_preview',options:categoryRequest(draft)});
+      current();
+      definition=categoryRequest(seedCategory(draft,result)).definition;
+    }else{
+      const {breaks,colors,labels,boundary='mixed'}=args;
+      if(!breaks||!colors||colors.length!==breaks.length+1||args.k!==undefined)
+        throw Error('Supply a source and optional k or fixed breaks and one color per category');
+      definition={title,breaks,colors,labels,boundary};
+    }
+    const {colors}=definition;
     const style='custom:'+title;
     const preview=await host.query(epoch,{model:'category_preview',
       options:{method:style,k:colors.length,field,definition}});
@@ -766,7 +785,7 @@ export async function workspaceCommand(name,args,host){
       await host.categories(epoch,{action:'store',definition});
       current();
     }
-    return {epoch,field,style,definition,created:action==='create',legend:preview.theme.legend};
+    return {epoch,field,style,definition,...(group?{group:group.name,period:group.fields.indexOf(field)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
   if(name==='geoda_rate_calculate'){

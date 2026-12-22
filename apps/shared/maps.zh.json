@@ -1,4 +1,12 @@
 {
+  "Time": "时间",
+  "Fill color": "填充色",
+  "Category label": "类别标签",
+  "Select break": "选择断点",
+  "Break": "断点",
+  "Adjust break": "调整断点",
+  "Integer": "整数",
+  "Real": "实数",
   "Up to": "最多",
   "Restore Cartogram": "恢复变形图",
   "circles": "个圆",
