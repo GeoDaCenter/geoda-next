@@ -41,9 +41,20 @@ pub enum Edit {
         labels: Vec<String>,
         groups: Vec<Group>,
     },
+    Period {
+        before: Config,
+        change: PeriodChange,
+    },
     Seek {
         index: usize,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "operation", rename_all = "lowercase", deny_unknown_fields)]
+pub enum PeriodChange {
+    Add { label: String, fields: Vec<String> },
+    Remove { index: usize },
 }
 
 fn valid(s: &str) -> bool {
@@ -162,6 +173,37 @@ impl Data {
                     index,
                 }
             }
+            Edit::Period { before, change } => {
+                let mut next = self.theme.time.clone().ok_or("Create a time group first")?;
+                if before.labels != next.labels || before.groups != next.groups {
+                    return Err("Time groups changed. Review the current periods.".into());
+                }
+                match change {
+                    PeriodChange::Add { label, fields } => {
+                        if fields.len() != next.groups.len() {
+                            return Err("Choose one new variable per group".into());
+                        }
+                        next.labels.push(label);
+                        for (group, field) in next.groups.iter_mut().zip(fields) {
+                            group.fields.push(field);
+                        }
+                    }
+                    PeriodChange::Remove { index } => {
+                        if next.labels.len() <= 2 || index >= next.labels.len() {
+                            return Err("Choose an existing period and keep at least two".into());
+                        }
+                        next.labels.remove(index);
+                        for group in &mut next.groups {
+                            group.fields.remove(index);
+                        }
+                        // Keep the same displayed period when an earlier slot is removed.
+                        if index < next.index || next.index == next.labels.len() {
+                            next.index -= 1;
+                        }
+                    }
+                }
+                next
+            }
             Edit::Seek { index } => {
                 let mut current = self
                     .theme
@@ -174,8 +216,20 @@ impl Data {
         };
         time.validate(self.table.dataset())?;
         let t = &self.theme;
-        let y = time.resolve(&t.y);
-        let field = time.resolve(&t.field);
+        // The removed source column still exists. Resolve the current
+        // virtual group by name if that column has just left its series.
+        let resolve = |source: &str| {
+            if let Some(group) = t.time.as_ref().and_then(|prior| {
+                prior.groups.iter().find(|g| g.fields.iter().any(|f| f == source))
+            }) {
+                if let Some(next) = time.groups.iter().find(|g| g.name == group.name) {
+                    return next.fields[time.index].clone();
+                }
+            }
+            time.resolve(source)
+        };
+        let y = resolve(&t.y);
+        let field = resolve(&t.field);
         // The dependent axis and map follow the player. Independent X
         // remains anchored for the time-lagged scatter in Figure 9.9.
         if y != t.y || field != t.field {

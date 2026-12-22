@@ -93,6 +93,13 @@ function definitionXML({options:{field,definition:d},legend,range}){
   ].join('\n');
 }
 
+export function readTimeGroups(xml){
+  const doc=document98(xml);
+  const result=timeGroups(one(one(doc.documentElement,'layers'),'layer'));
+  if(!result)reject('No time groups found in the project.');
+  return result;
+}
+
 function timeGroups(layer){
   const order=one(layer,'variable_order',false);
   if(!order)return null;

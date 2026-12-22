@@ -1,8 +1,10 @@
 import React,{useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {MatrixRow} from './WeightLab35.jsx';
 import {spaceTimeRow} from './weights32.mjs';
 
 export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}){
+  const t=usePlotText();
   const [stid,set]=useState('1'),[row,show]=useState(),[error,warn]=useState('');
   async function inspect(id){
     warn('');show(null);setBusy(true);set(id);
@@ -10,13 +12,13 @@ export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}){
     catch(e){warn(e.message);}
     finally{setBusy(false);}
   }
-  return <details style={{padding:'6px 10px',background:'white',borderRadius:7}} data-space32="">
-    <summary>Preview Space-Time Table{active?' / GAL · '+active:''}</summary>
+  return <details style={{padding:'6px 10px',background:'inherit',border:'1px solid #8498a9',borderRadius:7}} data-space32="">
+    <summary>{t('Preview Space-Time Table')}{active?' / GAL · '+active:''}</summary>
     <div className="t20-row" style={{margin:'8px 0'}}>
       <label>STID <input id="space32-id" type="number" min={1} max={rows*time.labels.length}
         value={stid} onChange={e=>{set(e.target.value);show(null);warn('');}} style={{width:105}}/></label>
-      <button id="space32-read" disabled={busy} onClick={()=>inspect(stid)}>View row</button>
-      <small>{rows} observations × {time.labels.length} periods · {rows*time.labels.length} rows</small>
+      <button id="space32-read" disabled={busy} onClick={()=>inspect(stid)}>{t('View row')}</button>
+      <small>{rows} {t('observations')} × {time.labels.length} {t('periods')} · {rows*time.labels.length} {t('rows')}</small>
     </div>
     {row&&<div data-space32-id={row.stid} data-space32-neighbors={row.neighbors.join(',')}>
       <div className="t20-row">{time.labels.map((year,i)=>
@@ -26,12 +28,12 @@ export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}){
       <pre style={{overflow:'auto',maxHeight:75}}>{row.csv}</pre>
       {row.gal&&<>
         <pre style={{overflow:'auto',maxHeight:75}}>{row.gal}</pre>
-        <small>GAL repeats binary adjacency within each period. Distances and kernel weights are omitted.</small>
+        <small>{t('GAL repeats binary adjacency within each period. Distances and kernel weights are omitted.')}</small>
       </>}
       <div className="t20-row" style={{marginTop:6}}>
-        <button id="space32-select" onClick={()=>onSelect([row.slot])}>Select observation</button>
+        <button id="space32-select" onClick={()=>onSelect([row.slot])}>{t('Select observation')}</button>
         {row.gal&&<button id="space32-neighbors" disabled={!row.slots.length}
-          onClick={()=>onSelect(row.slots)}>Select neighbors ({row.slots.length})</button>}
+          onClick={()=>onSelect(row.slots)}>{t('Select neighbors')} ({row.slots.length})</button>}
       </div>
     </div>}
     {error&&<div role="alert">{error}</div>}

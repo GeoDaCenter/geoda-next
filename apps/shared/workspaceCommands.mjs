@@ -232,6 +232,8 @@ export const workspaceTools=[
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
     {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
+  tool('time_period','Append a period with label and one new field per group in workspace order, remove an index (zero-based) retaining the original columns, rename all labels, or ungroup one name. At least two periods must remain.',
+    {epoch,operation:choice('add','remove','rename','ungroup'),label:string(128),fields:list(1,128),index:integer(0,4095),labels:list(2,128,string(128)),name:string(128)},['epoch','operation']),
   tool('time_step','Step through the Time Player. The first step always wraps. Supply frames for bounded playback (1–20, up to 8 seconds of delay), reverse, loop and speed 0–100. Returns the visited period indices.',
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
@@ -840,10 +842,21 @@ export async function workspaceCommand(name,args,host){
     }
     return {epoch,time,visited,delay,windows:actual??windows()};
   }
-  if(name==='geoda_time_group'||name==='geoda_time_seek'){
+  if(name==='geoda_time_period'||name==='geoda_time_group'||name==='geoda_time_seek'){
     const t=theme.time;
     let edit;
-    if(name==='geoda_time_group'){
+    if(name==='geoda_time_period'){
+      const {operation,label,fields,index,labels,name:group}=args;
+      const required={add:['label','fields'],remove:['index'],rename:['labels'],ungroup:['name']}[operation];
+      if(!t||required.some(k=>!Object.hasOwn(args,k))||Object.keys(args).some(k=>!['epoch','operation',...required].includes(k)))
+        throw Error('Choose an existing time group and valid arguments for '+operation);
+      if(operation==='rename')edit={action:'define',before:t,labels,groups:t.groups};
+      else if(operation==='ungroup'){
+        const groups=t.groups.filter(g=>g.name!==group);
+        if(groups.length===t.groups.length)throw Error('Choose an existing group');
+        edit={action:'define',before:t,labels:groups.length?t.labels:[],groups};
+      }else edit={action:'period',before:t,change:operation==='add'?{operation,label,fields}:{operation,index}};
+    }else if(name==='geoda_time_group'){
       const {fields,labels,name:group,replace}=args;
       if(fields.length!==labels.length||t&&JSON.stringify(t.labels)!==JSON.stringify(labels))
         throw Error('Time periods must match the labels of every group');

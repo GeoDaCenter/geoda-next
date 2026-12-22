@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {periodDelay,playbackStep,spaceTimeFiles,suggestedGroup} from './time20.mjs';
+import {readTimeGroups,maxXmlBytes} from './project98.mjs';
 import {SpaceTime32} from './WeightsFile32.jsx';
 
 const style=`
@@ -43,6 +44,14 @@ const style=`
 .time20 .t20-playback label{gap:3px}
 .time20 .t20-playback .t20-speed{width:84px}
 .time20 .t20-playback button{min-width:35px;font-size:13px;padding:4px}
+.time20 .t20-list{position:relative}
+.time20 .t20-list tr{cursor:context-menu}
+.time20 .t20-period-menu{display:grid;gap:3px;padding:4px}
+.time20 .t20-period-menu button{text-align:left}
+.time20 .t20-actions{flex-wrap:wrap;display:flex;gap:6px}
+.time20 .t20-dialog{padding:14px;display:grid;gap:10px;overflow:auto;max-height:48vh;border:1px solid #98bbc8;border-radius:8px}
+.time20 .t20-dialog label{justify-content:space-between}
+.time20 .t20-dialog select{min-width:170px;max-width:64%}
 .time20 .t20-end{margin-left:auto}
 `;
 
@@ -54,6 +63,9 @@ function download(blob,name){
 }
 
 function Editor({state,query,onSelect}){
+  const t=usePlotText();
+  const [dialog,prompt]=useState(null),[menu,setMenu]=useState(false);
+  const file=useRef(null);
   const {theme:{time,columns},name:layer,selectedSlots,hasAnalysis}=state;
   const [name,rename]=useState(''),[draft,setDraft]=useState([]);
   const [labels,setLabels]=useState(time?.labels||[]);
@@ -71,7 +83,7 @@ function Editor({state,query,onSelect}){
     const next=fields.filter(f=>available.includes(f));
     if(!next.length)return;
     if(time && draft.length+next.length>time.labels.length){
-      warn('Choose exactly one variable for each of the '+time.labels.length+' time periods.');
+      warn(t('Choose exactly one variable for each period.'));
       return;
     }
     warn('');
@@ -97,16 +109,17 @@ function Editor({state,query,onSelect}){
       pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
     });
   }
-  async function define(nextGroups,after){
+  async function define(nextGroups,after,periods=labels,change=null){
     wait(true);warn('');info('');
     try{
-      const next=await query({model:'time_edit',edit:{action:'define',before:time,groups:nextGroups,
-        labels:nextGroups.length?labels.map(v=>v.trim()):[]}});
+      const edit=change?{action:'period',before:time,change}:
+        {action:'define',before:time,groups:nextGroups,labels:nextGroups.length?periods.map(v=>v.trim()):[]};
+      const next=await query({model:'time_edit',edit});
       const afterTime=next.time;
       setLabels(afterTime?.labels||[]);
       results(null);
       after();
-      info(nextGroups.length+' grouped variables · Save Project to keep your changes.');
+      info(nextGroups.length+' '+t('grouped variables · Save Project to keep your changes.'));
     }catch(e){warn(e.message);}finally{wait(false);}
   }
   async function save(){
@@ -115,34 +128,67 @@ function Editor({state,query,onSelect}){
       const output=await spaceTimeFiles(query,time,selectedSlots,Boolean(hasAnalysis || state.activeWeights));
       results(output);
       download(output.csv,layer+' Space-Time.csv');
-      info(output.total+' rows exported'+(output.gal?' · Download the matching GAL using Save Weights.':'.'));
+      info(output.total+' '+t('rows exported')+(output.gal?' · '+t('Download the matching GAL using Save Weights.'):''));
     }catch(e){warn(e.message);}finally{wait(false);}
   }
+  const editingDefinition=busy||!!editing||!!draft.length||!!dialog;
+  const reset=()=>{prompt(null);select([]);mark(0);pick('');rename('');search('')};
+  async function loadTime(input){
+    const source=input.files[0];input.value='';
+    if(!source)return;
+    wait(true);warn('');info('');
+    try{
+      if(source.size>maxXmlBytes)throw Error('Use a classic XML project up to 2 MiB.');
+      const incoming=readTimeGroups(await source.text());
+      const missing=incoming.groups.flatMap(g=>g.fields).filter(f=>!columns.includes(f));
+      if(missing.length)throw Error(t('Choose existing numeric fields')+' · '+missing.slice(0,5).join(', '));
+      prompt({operation:'load',...incoming});
+    }catch(e){warn(t(e.message))}finally{wait(false)}
+  }
+  function period(operation){
+    setMenu(false);warn('');info('');
+    let n=0;
+    while(labels.includes('time '+n))n++;
+    prompt({operation,index:row,label:'time '+n,fields:groups.map(()=>'')});
+  }
+  const confirm=()=>dialog.operation==='load'?define(dialog.groups,reset,dialog.labels):
+    define(groups,reset,labels,dialog.operation==='remove'?{operation:'remove',index:dialog.index}:
+      {operation:'add',label:dialog.label.trim(),fields:dialog.fields});
   return <>
-    <div className="t20-columns">
+    <div className="t20-columns" inert={!!dialog}>
       <section>
-        <details><summary>Ungrouped Variables</summary><p>Double-click a numeric variable, or select several and choose the arrow.</p></details>
-        <input aria-label="Find ungrouped variables" type="search" value={filter} placeholder="Find variable"
+        <details><summary>{t('Ungrouped Variables')}</summary><p>{t('Double-click a numeric variable, or select several and choose the arrow.')}</p></details>
+        <input aria-label={t('Find ungrouped variables')} type="search" value={filter} placeholder={t('Find variable')}
           onChange={e=>{search(e.target.value);select([]);}}/>
-        <select multiple size={8} aria-label="Ungrouped Variables" value={left}
+        <select multiple size={8} aria-label={t('Ungrouped Variables')} value={left}
           onChange={e=>select(Array.from(e.target.selectedOptions,o=>o.value))}
           onDoubleClick={e=>add([e.currentTarget.value])}
           onKeyDown={e=>{if(e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();add(left);}}}>
           {available.map(field=><option key={field}>{field}</option>)}
         </select>
-        <small>{available.length} available</small>
+        <small>{available.length} {t('available')}</small>
       </section>
       <div>
-        <button aria-label="Include variables" disabled={!left.length||busy} onClick={()=>add(left)}>&gt;</button>
-        <button aria-label="Return variable" disabled={!draft.length||busy} onClick={remove}>&lt;</button>
+        <button aria-label={t('Include variables')} disabled={!left.length||busy} onClick={()=>add(left)}>&gt;</button>
+        <button aria-label={t('Return variable')} disabled={!draft[row]||busy} onClick={remove}>&lt;</button>
       </div>
       <section>
-        <details><summary>{editing?'Edit Group Details':'New Group Details'}</summary><p>Group fields in chronological order. All groups share the same time labels.</p></details>
-        <label>Group name<input type="text" aria-label="Group name" value={name} onChange={e=>rename(e.target.value)}/></label>
-        <small>{draft.length}{time?' / '+labels.length:''} variables to include</small>
-        <div className="t20-list">
-          <table><thead><tr><th>Time</th><th>Name</th></tr></thead>
-            <tbody>{labels.map((label,i)=><tr key={i} aria-selected={row===i && Boolean(draft[i])}>
+        <details><summary>{t(editing?'Edit Group Details':'New Group Details')}</summary><p>{t('Group fields in chronological order. All groups share the same time labels.')}</p></details>
+        <label>{t('Group name')}<input type="text" aria-label={t('Group name')} value={name} onChange={e=>rename(e.target.value)}/></label>
+        <small>{draft.length}{time?' / '+labels.length:''} {t('variables to include')}</small>
+        <div className="t20-list" onContextMenu={e=>{
+          if(!time||editingDefinition)return;
+          e.preventDefault();
+          const slot=e.target.closest('[data-time-row]');
+          if(slot)mark(+slot.dataset.timeRow);
+          setMenu(true);
+        }} onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
+          {menu&&<div role="menu" className="t20-period-menu">
+            <button role="menuitem" id="time-add" onClick={()=>period('add')}>{t('Add Time')}</button>
+            <button role="menuitem" id="time-remove" disabled={labels.length<=2} onClick={()=>period('remove')}>{t('Remove Time')} · {labels[row]}</button>
+          </div>}
+          <table><thead><tr><th>{t('Time')}</th><th>{t('Name')}</th></tr></thead>
+            <tbody>{labels.map((label,i)=><tr key={i} data-time-row={i} aria-selected={row===i} onClick={()=>{mark(i);setMenu(false)}}>
               <td><input aria-label={'Time '+i} value={label}
                 onChange={e=>setLabels(labels.map((v,j)=>i===j?e.target.value:v))}/></td>
               <td><button disabled={!draft[i]} onClick={()=>mark(i)}>{draft[i]||'—'}</button></td>
@@ -150,42 +196,65 @@ function Editor({state,query,onSelect}){
           </table>
         </div>
         <div className="t20-row">
-          <button disabled={busy||!row} onClick={()=>move(-1)}>Move Up</button>
-          <button disabled={busy||row>=draft.length-1} onClick={()=>move(1)}>Move Down</button>
-          {time && <button disabled={busy||labels.join()===time.labels.join()} onClick={()=>define(groups,()=>{})}>Update Labels</button>}
+          <button disabled={busy||!row||!draft[row]} onClick={()=>move(-1)}>{t('Move Up')}</button>
+          <button disabled={busy||row>=draft.length-1} onClick={()=>move(1)}>{t('Move Down')}</button>
+          {time&&<button id="time-menu" aria-expanded={menu} disabled={editingDefinition} onClick={()=>setMenu(!menu)}>{t('Edit periods')}</button>}
+          {time && <button disabled={busy||JSON.stringify(labels)===JSON.stringify(time.labels)} onClick={()=>define(groups,()=>{})}>{t('Update Labels')}</button>}
         </div>
       </section>
       <div>
-        <button aria-label={editing?'Update group':'Create group'} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
-        <button aria-label="Ungroup variable" disabled={!current||busy||!!editing} onClick={()=>define(
+        <button aria-label={t(editing?'Update group':'Create group')} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
+        <button aria-label={t('Ungroup variable')} disabled={!current||busy||!!editing} onClick={()=>define(
           groups.filter(g=>g!==current),()=>{
             pick('');setDraft([]);rename('');mark(0);
           })}>&lt;</button>
       </div>
       <section>
-        <details><summary>Grouped Variables</summary><p>Choose the left arrow to ungroup. This preserves all source fields.</p></details>
-        <select size={7} aria-label="Grouped Variables" disabled={!!editing} value={group} onChange={e=>pick(e.target.value)}>
+        <details><summary>{t('Grouped Variables')}</summary><p>{t('Choose the left arrow to ungroup. This preserves all source fields.')}</p></details>
+        <input type="file" ref={file} id="time-source" hidden accept=".gda,.xml" onChange={e=>loadTime(e.target)}/>
+        <button id="time-load" title={t('Load time definition from project file.')} disabled={editingDefinition}
+          onClick={()=>file.current.click()}>{t('Load time definition…')}</button>
+        <select size={7} aria-label={t('Grouped Variables')} disabled={!!editing} value={group} onChange={e=>pick(e.target.value)}>
           {groups.map(g=><option key={g.name}>{g.name}</option>)}
         </select>
         {editing?<div className="t20-row">
-          <button disabled={!canGroup} onClick={commitGroup}>Apply changes</button>
-          <button disabled={busy} onClick={()=>{editGroup('');rename('');setDraft([]);mark(0);select([]);setLabels(time.labels)}}>Cancel</button>
+          <button disabled={!canGroup} onClick={commitGroup}>{t('Apply changes')}</button>
+          <button disabled={busy} onClick={()=>{editGroup('');rename('');setDraft([]);mark(0);select([]);setLabels(time.labels)}}>{t('Cancel')}</button>
         </div>:<button disabled={!current||busy||!!draft.length} onClick={()=>{
           editGroup(current.name);rename(current.name);setDraft(current.fields.slice());select([]);mark(0);
-        }}>Edit group…</button>}
+        }}>{t('Edit group…')}</button>}
         {current && <div className="t20-list">
           {current.fields.map((f,i)=><p key={i}><b>{time.labels[i]}</b> · {f}</p>)}
         </div>}
       </section>
     </div>
+    {dialog&&<div className="t20-dialog" role="dialog" aria-label={t('Time definition')} onKeyDown={e=>{if(e.key==='Escape'&&!busy)prompt(null)}}>
+      {dialog.operation==='load'?<>
+        <strong>{t(time?'Replace time groups':'Use these time groups')} · {dialog.labels.join(' / ')}</strong>
+        {dialog.groups.map((g,i)=><div key={i}><b>{g.name}</b> · {g.fields.join(' / ')}</div>)}
+      </>:dialog.operation==='remove'?<strong>{t('Remove Time')} · {labels[dialog.index]}</strong>:<>
+        <label>{t('Time label')}<input type="text" id="time-new-label" value={dialog.label}
+          onChange={e=>prompt({...dialog,label:e.target.value})}/></label>
+        {groups.map(({name},i)=><label key={name}>{name}<select data-add-field={i} value={dialog.fields[i]}
+          onChange={e=>prompt({...dialog,fields:dialog.fields.map((v,j)=>j===i?e.target.value:v)})}>
+          <option value="">{t('Choose a variable')}</option>
+          {columns.filter(f=>!used.has(f)).map(f=><option key={f} disabled={dialog.fields.includes(f)&&dialog.fields[i]!==f}>{f}</option>)}
+        </select></label>)}
+      </>}
+      <small>{t('Original columns will be kept.')}</small>
+      <div className="t20-actions">
+        <button id="time-apply" className="primary" onClick={confirm} disabled={busy||dialog.operation==='add'&&(!dialog.label.trim()||dialog.fields.includes(''))}>{t('OK')}</button>
+        <button onClick={()=>{prompt(null);warn('')}} disabled={busy}>{t('Cancel')}</button>
+      </div>
+    </div>}
     {error&&<div role="alert">{error}</div>}
-    {time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
+    {!dialog&&time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
       {...{time,busy,query,onSelect}} setBusy={wait} rows={state.rows}
       active={state.activeWeights||(hasAnalysis?'Analysis weights':'')}/>}
     <footer>
-      <button disabled={!time||busy} onClick={save}>Save Space-Time Table/Weights</button>
-      {files?.gal&&<button onClick={()=>download(files.gal,layer+' Space-Time.gal')}>Save Weights</button>}
-      <output>{busy?'Working…':notice}</output>
+      <button disabled={!time||busy||!!dialog} onClick={save}>{t('Save Space-Time Table/Weights')}</button>
+      {files?.gal&&<button onClick={()=>download(files.gal,layer+' Space-Time.gal')}>{t('Save Weights')}</button>}
+      <output>{busy?t('Working…'):notice}</output>
     </footer>
   </>;
 }
