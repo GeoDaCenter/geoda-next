@@ -64,7 +64,9 @@ function analysisOptions(kind,fields,o){
         settings.mapSpace=o.layer==='core'?'input':o.mapSpace;
       }
       if(['cluster','membership','outlier','core'].includes(o.layer))settings.layer=o.layer;
-      if(['all','tree','condensed','summary'].includes(o.panel))settings.panel=o.panel;
+      if(['rectangle','circle','line'].includes(o.shape))settings.shape=o.shape;
+      if(typeof o.background==='string'&&/^#[0-9a-f]{6}$/i.test(o.background))settings.background=o.background;
+      if(['all','tree','condensed','summary','map','inspect'].includes(o.panel))settings.panel=o.panel;
       if(o.heatRadius!=null){
         if(!Number.isFinite(o.heatRadius)||o.heatRadius<0)return null;
         settings.heatRadius=o.heatRadius;

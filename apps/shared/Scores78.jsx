@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React, {useEffect, useRef, useState} from 'react';
 
 const palettes={
@@ -22,11 +23,12 @@ export function scoreMap(hierarchy,layer){
 }
 
 export function ScoreLegend({score,selected,onSelect,mode}){
+  const t=usePlotText();
   const {bins,name,values}=score;
   const min=Math.min(...values);
   const fmt=v=>Number(v.toPrecision(5));
   return <section className="d30-panel" data-scores78="">
-    <strong>{name}</strong> · Natural Breaks · {bins.length} {bins.length===1?'class':'classes'}
+    <strong>{t(name)}</strong> · {t('Natural Breaks')} · {bins.length} {t(bins.length===1?'class':'classes')}
     <div className="d30-choices">
       {bins.map(({slots,max,color},i)=>{
         const lo=i?bins[i-1].max:min;
@@ -38,13 +40,14 @@ export function ScoreLegend({score,selected,onSelect,mode}){
           {' '}({count?count+' / ':''}{slots.length})</button>;
       })}
     </div>
-    <small>All observations including noise. Select an interval to locate its points in both maps and the tree.</small>
+    <small>{t('Select an interval to locate its points in the map and tree. Noise is included.')}</small>
   </section>;
 }
 
 // Preserve the point under the pointer, even when the SVG is letterboxed.
 // Register a non-passive listener so scrolling magnifies only this view.
 export function ZoomTree({width,children}){
+  const t=usePlotText();
   const ref=useRef(null);
   const [view,set]=useState({z:1,x:0,y:0});
   const zoom=(ratio,at)=>set(old=>{
@@ -71,9 +74,9 @@ export function ZoomTree({width,children}){
   return <>
     <div className="d30-choices" data-zoom78={view.z}>
       <button aria-label="Zoom out" disabled={view.z===1} onClick={()=>zoom(.8)}>−</button>
-      <button aria-label="Reset zoom" onClick={reset}>{Math.round(view.z*100)}% · Reset</button>
+      <button aria-label="Reset zoom" onClick={reset}>{Math.round(view.z*100)}% · {t('Reset')}</button>
       <button aria-label="Zoom in" disabled={view.z===16} onClick={()=>zoom(1.25)}>+</button>
-      <small>Scroll over a branch to zoom in or out around the pointer.</small>
+      <small>{t('Scroll over a branch to zoom in or out around the pointer.')}</small>
     </div>
     <svg data-condensed="" ref={ref} aria-label="Condensed Tree" style={{aspectRatio:width+'/240'}}
       viewBox={[view.x,view.y,width/view.z,240/view.z].join(' ')} onDoubleClick={reset}>{children}</svg>

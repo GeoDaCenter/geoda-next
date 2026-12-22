@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 DBScan、DBScan*|常规聚类、树切割与密度分类可联动，工具可分辨核心点、边界点和噪声|下一项 HDBScan|
+|19|Clusters|操作，已核至 HDBScan|降维、常规与密度聚类，HDBScan 凝聚树与多字段写回已核|下一项 SC K Means|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -309,6 +309,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实操（Oaxaca 副本）普通模式下 Min Cluster Size 禁用，Run 直接显示地图。切到 DBScan*，最小簇大小可改，Run 显示树状图，Save/Show Map 可用。ε=0.5、4/4 保存 DBSTAR 后地图有 538 个成员和 32 个未聚类对象。右键包括保存类别、选择形状、背景色与图像。参考[第一册 §20.3.3](https://lanselin.github.io/introbook_vol1/dbscan.html#implementation-23) 与 [§20.4.2](https://lanselin.github.io/introbook_vol1/dbscanstar.html#implementation-24) 的设置、摘要与树状图截图。
 - Next 普通模式先看地图，星号模式先看带线性相互可达距离轴的树。输入平面与地理位置单独切换，保留分类填色并以描边高亮。摘要右键、地图选区和图像菜单、输出字段与中英文字典已连接。普通 Run 不自动写表，保存由用户显式触发，地图仍在结果页。MCP/WebMCP 可选择结果页、地图空间、角色与样式，cluster_rows 给出 role 和 coreDistance。
 - visit176 在 Electron/Metal 中文和 Chromium 英文通过。ItalyBanks 原始 XKM、YKM，ε=50，MinPts=10，7 簇、136 核心、55 边界、70 噪声。验证边界点填色、地理位置切换、摘要全选、工具读取 70 个噪声点、DBScan* 切点与坐标轴对应（149 个噪声点）。ε=73 时 151/33/13/11，另有 53 个噪声点，工具写入 261 行。扩展检查面板的说明还有英文，剪贴板未单独验证。
+
+### 19.10　HDBScan · 阶段 177
+
+- 旧版实操（Oaxaca 副本）：默认最小簇和最少点均 10，Z、Euclidean。三个变量运行后地图 3 簇，右键含形状、颜色、保存类别及图像。回到设置，切换 Dendrogram、Condensed Tree、Summary。Save 中 HDB_CORE、HDB_PVAL、HDB_OUT 三项默认勾选，可逐个取消。参考[第一册 §20.5.5](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25) 凝聚树及成员概率图。
+- Next 按结果分页。凝聚树 λ 自上而下增加，带宽与颜色随 Rust 输出的退出点变化，显示点数色阶、保留分支、键盘选择、部分命中、缩放及重置。地图可选位置、得分、选择形状与背景色。界面保留显式保存，标签和三项分数可组合保存。geoda_cluster_save 支持 field / coreField / membershipField / outlierField，对重名先拒绝，使用一次表编辑。两端可读取分支及自然断点。
+- visit177 在 Electron 中文和 Chromium 英文通过。ItalyBanks 教材并列边顺序，13 个分支保留 7 个，67/41/22/20/19/13/10，69 个未聚类。核对方向、分支部分选择、字段开关、重名拒绝、成员概率第一档与 GLOSH 切换。写入 261 行四列并对前 100 行逐值复核。当前 GeoDa 的等距边顺序仍是默认值；旧版有独立地图，Next 采用结果页。检查页部分说明仍为英文。
 
 ## 复核依据
 

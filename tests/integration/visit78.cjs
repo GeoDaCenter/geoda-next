@@ -9,7 +9,7 @@ async function drive78(action){
     }
     throw Error('Density score '+action+' '+root()?.innerText.slice(0,250));
   }
-  const selected=s=>all(s+' [data-slot]'+(s==='[data-regions]'?'[data-selected="true"]':'[fill="#ff6313"]')).map(e=>+e.dataset.slot);
+  const selected=s=>all(s+' [data-slot]'+'[data-selected="true"]').map(e=>+e.dataset.slot);
   async function changeMap(target){
     q('[data-lisa-trigger]').click();
     await wait(()=>q('.lisa-actions:not([hidden]) [data-density-space]'));
@@ -50,6 +50,8 @@ async function drive78(action){
   }
   const svg=q('[data-condensed]');
   if(action==='zoom'){
+    q('[data-hdb-panel=condensed]').click();
+    await wait(()=>svg.getBoundingClientRect().width);
     svg.scrollIntoView({block:'center'});
     const prior=svg.getAttribute('viewBox').split(' ').map(Number);
     const p=new DOMPoint(prior[2]*.75,prior[3]*.25).matrixTransform(svg.getScreenCTM());

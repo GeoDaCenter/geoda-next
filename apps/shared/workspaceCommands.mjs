@@ -60,7 +60,7 @@ const perKind={
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
   ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius','mapSpace','panel','shape','background'],
-  hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel'],
+  hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel','shape','background'],
   heat30:['radius','opacity','color','group','coreField']
 };
 const cutList=list(1,9,{type:'number'});
@@ -172,8 +172,8 @@ export const workspaceTools=[
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('analysis_rows','Read bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('cluster_save','Save displayed cluster labels in current legend order to a new table field. Includes zero for noise. Returns a new epoch.',
-    {epoch,id,field:string(64)},['epoch','id','field']),
+  tool('cluster_save','Save displayed labels (field, zero for noise). HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
+    {epoch,id,field:string(64),coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
@@ -373,7 +373,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(o.method==='star')o.roles=false;
     if(patch.minSize==null&&(o.method==='dbscan'||prior?.options.method!=='star'))o.minSize=Math.max(2,o.minPts);
   }
-  if(kind==='hdbscan30'&&['inspect','map'].includes(patch.panel))throw Error('Choose an HDBSCAN result panel');
+  if(kind==='hdbscan30'&&patch.layer&&!patch.panel)o.panel='map';
   if(kind==='heat30'&&(names.length!==2||[o.group,o.coreField].some(f=>f&&!theme.columns.includes(f))))
     throw Error('Choose two projected coordinates and existing heat map fields');
   if(kind==='box'||kind==='HISTOGRAM'){
@@ -856,14 +856,22 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_cluster_save'){
     if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');
-    const field=args.field.trim(),{columns}=await query({});
-    if(!field||columns.some(c=>c.toLowerCase()===field.toLowerCase()))throw Error('Choose a new cluster field');
+    const targets=Object.entries({field:'labels',coreField:'core',membershipField:'membership',outlierField:'outlier'})
+      .filter(([key])=>args[key]!=null).map(([key,source])=>({field:args[key].trim(),source}));
+    if(!targets.length||prior.kind!=='hdbscan30'&&targets.some(t=>t.source!=='labels'))throw Error('Choose a label field or HDBSCAN measures');
+    const {columns}=await query({}),used=new Set(columns.map(c=>c.toLowerCase()));
+    for(const {field} of targets){
+      if(!field||used.has(field.toLowerCase()))throw Error('Choose a new cluster field');
+      used.add(field.toLowerCase());
+    }
     if(JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('Cluster settings changed');
     const out=host.clusterMembers(prior.id);
     if(!out||out.keys.length!==initial.rows||out.labels.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
-    const next=await host.edit(epoch,{keys:out.keys,fields:[{field,values:out.labels}]});
+    const fields=targets.map(({field,source})=>({field,values:out[source]}));
+    if(fields.some(f=>f.values?.length!==initial.rows))throw Error('Incomplete HDBSCAN measures');
+    const next=await host.edit(epoch,{keys:out.keys,fields});
     if(!next||next===epoch)throw Error('No table change confirmed');
-    return {epoch:next,field,rows:initial.rows};
+    return {epoch:next,field:args.field?.trim(),fields:fields.map(f=>f.field),rows:initial.rows};
   }
   if(name==='geoda_cluster_rows'){
     if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');

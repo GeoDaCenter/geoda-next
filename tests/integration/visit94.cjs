@@ -19,6 +19,7 @@ async function border94(task){
   if(task==='small'){
     await click('[data-density-preset="dbscan50-8"]');
     await click('button[type=submit]');
+    await click('[data-db-tab=inspect]');
     await click('[data-border-audit] summary');
   }
   if(task==='reverse')await click('[data-search-order="reverse"]');
