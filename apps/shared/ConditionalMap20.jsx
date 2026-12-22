@@ -51,7 +51,7 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
   const {panels,cols,rows,horizontal,vertical,color}=result;
   const base=useId();
   const {background,paths,cell,h,X,Y,width,height}=useMemo(()=>conditionalPaths(data.geometry,result),[data.geometry,result]);
-  const brush=useMapBrush(paths,{onSelect,onPreview,onCancel,shape});
+  const brush=useMapBrush(paths,{onSelect,onPreview,onCancel,shape,circleSelection:true});
   useLayoutEffect(()=>{
     if(!exportPlot)return;
     exportPlot.current=()=>{
@@ -69,9 +69,9 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
     return ()=>{exportPlot.current=null};
   },[exportPlot,spec,width,height,paper]);
   const active=new Set(selected);
-  if(!paths.some(Boolean))return <p role="alert">Select a layer with coordinates or polygons.</p>;
-  return <div style={{flex:1,minHeight:120,overflow:'auto'}}>
-    <svg ref={ref} {...brush.bind} style={{...brush.bind.style,background:paper,minWidth:width*.62,minHeight:height*.62}} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
+  if(!paths.some(Boolean))return <p role="alert">{t('Select a layer with coordinates or polygons.')}</p>;
+  return <div style={{flex:1,minWidth:0,minHeight:120,overflow:'auto'}}>
+    <svg ref={ref} {...brush.bind} style={{...brush.bind.style,color:fg,background:paper,minWidth:width*.62,minHeight:height*.62}} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
       <defs><path id={base} d={background} fill="#e2e5e8" stroke="#fff" strokeWidth=".38" fillRule="evenodd"/></defs>
       <g fill={fg} fontSize="17" textAnchor="middle">
         {horizontal&&<text fontWeight="600" x={X(cols.length/2)} y={height-13}>{title(horizontal)}</text>}
@@ -82,13 +82,13 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
           <text key={'v'+at} data-vertical={at} transform={'translate(45 '+Y(at)+') rotate(-90)'}>{label}</text>)}
         {panels.map(({slots},j)=>{
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));
-          return <g key={j}><rect x={x} y={y} width={cell} height={h} fill={paper} stroke={options.boundary?fg:"none"}/>
-            {options.boundary&&<use href={'#'+base} x={x} y={y} pointerEvents="none" opacity=".7"/>}
+          return <g key={j}><rect x={x} y={y} width={cell} height={h} fill={paper} stroke="none"/>
+            {options.boundary&&<use href={'#'+base} x={x} y={y} pointerEvents="none" opacity=".36"/>}
             <text fontSize="14" x={x+7} y={y+18} textAnchor="start">n = {slots.length}</text></g>;
         })}
       </g>
       {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke={options.outlines?"#fff":"none"} strokeWidth=".38"
-        data-selected={active.has(i)} opacity={active.size&&!active.has(i)?.28:1}
+        data-selected={active.has(i)} opacity={active.size&&!active.has(i)?.18:1}
         fill={swatch(color,i,point)}>
         <title>{data.keys[i]+' · '+data.columns[spec.theme.field][i]}</title>
       </path>)}

@@ -8,6 +8,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Plot,style} from './Explore.jsx';
+import {LegendDock} from './LegendDock.jsx';
 import {ConditionalMap20} from './ConditionalMap20.jsx';
 import {useCube} from './Cube20.jsx';
 import {Variables68} from './Variables68.jsx';
@@ -58,11 +59,16 @@ display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
   .m20-classified .m20-legend button{font-size:11px;padding:4px 3px;gap:3px}
 }
 .m20[data-explore=pcp] .m20-classified{min-height:calc(var(--min-pcp-height) + 32px)}
-.m20-map{display:flex;min-height:130px;flex:1;overflow:auto;container-type:inline-size}
-.m20-map aside{padding:10px;max-width:28%;overflow:auto;border-right:1px solid #d8e5ed}
-.m20-map .m20-legend{flex-direction:column;padding:8px 0}
-.m20-map .m20-legend button{justify-content:flex-start}
-@container (width < 520px){.m20-map aside{max-width:24%;font-size:11px;padding:3px}}
+.m20-map{display:flex;position:relative;min-height:130px;flex:1;overflow:hidden;--legend-width:min(35%,235px)}
+.m20-map>.legend-dock{width:var(--legend-width);background:var(--legend-paper);color:var(--legend-ink)}
+.m20-map .m20-legend{flex-direction:column;padding:7px 8px 7px 4px;flex:1;min-height:0}
+.m20-map .m20-legend button{justify-content:flex-start;align-items:baseline;flex-wrap:wrap;gap:3px 5px;
+  white-space:normal;text-align:left;background:transparent;color:inherit;border:1px solid transparent;padding:4px}
+.m20-map .m20-legend button:hover,.m20-map .m20-legend button[aria-pressed=true]{border-color:currentColor}
+.m20-map .m20-legend button i{flex:none;align-self:center}
+.m20-map .m20-legend button span{flex:1 1 110px;font-variant-numeric:tabular-nums}
+.m20-map .m20-legend button b{margin-left:auto}
+.m20-map .m20-legend button:disabled{opacity:.75}
 .m20 .m20-error{color:#932e24;padding:2px 14px}
 .m20 .m20-cube{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%;align-items:center;justify-content:space-between}
 .m20 .m20-cube div{display:grid;gap:1px}.m20 .m20-cube label{justify-content:space-between}
@@ -232,6 +238,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const [hk,setHk]=useState(opts?.hk??bins),[vk,setVk]=useState(opts?.vk??bins);
   const [panel,open]=useState('');
   const [display,editDisplay]=useState(()=>({
+    ...(conditional?{legendWidth:opts?.legendWidth,legendPosition:opts?.legendPosition,legendFixed:opts?.legendFixed??false}:{}),
     line:opts?.line??'#8c3998',slopes:opts?.slopes??true,boundary:opts?.boundary??true,
     displayFixed:opts?.displayFixed??(conditional&&initialFacet!=='map'),axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
     background:opts?.background,outlines:opts?.outlines??true,legendBackground:opts?.legendBackground,
@@ -372,7 +379,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const plain=(pc||micromap)&&result&&!classes;
   const spec=(pc||bubble||micromap)&&result?legendSpec(classes??{theme:{field:micromap?names[0]:t('Themeless'),method:'none',
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
-  if(pc&&spec)spec.style.trimZeros=true;
+  if((pc||micromap&&!display.legendFixed)&&spec)spec.style.trimZeros=true;
   const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'})[theme])||methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
   function renderPng(part){
     if(part==='legend'){
@@ -498,11 +505,12 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
         </div>}
         {pc&&standard&&<Outliers32 names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
-        {micromap?<div className="m20-map"><aside style={{background:spec.style.background,color:contrast(spec.style.background)}}
-            onContextMenu={e=>{e.preventDefault();e.stopPropagation();open('legend')}}>
-          <strong>{legendTitle}</strong>
-          {classes?<Legend side spec={spec} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
-          </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec,point,exportPlot}}
+        {micromap?<div className="m20-map" style={{'--legend-paper':spec.style.background,'--legend-ink':contrast(spec.style.background)}}>
+          <LegendDock title={legendTitle} configure={()=>open('legend')} position={display.legendPosition}
+            onPosition={p=>update({legendPosition:p??undefined})} width={display.legendWidth}
+            onWidth={(w,p)=>update({legendWidth:w||undefined,...(p?{legendPosition:p}:{})})}>
+            {classes?<Legend side spec={spec} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
+          </LegendDock><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec,point,exportPlot}}
             options={{...display,digits,background:display.background??background}}/></div>:
           <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
             {cube3&&cube.controls}

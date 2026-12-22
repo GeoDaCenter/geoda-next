@@ -428,7 +428,7 @@ function viewState(kind,fields,options={},rect){
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
   const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
-    kind==='conditional'?['regression','status','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','timeScaleX','timeScaleY','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
+    kind==='conditional'?['regression','status','legendFixed','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','timeScaleX','timeScaleY','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
     for(const key of ['displayDigits','axisDigits'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<=9)view.options[key]=options[key];
@@ -454,8 +454,8 @@ function viewState(kind,fields,options={},rect){
     for(const k of ['labels','rivers','monochrome'])if(typeof options[k]==='boolean')view.options[k]=options[k];
     // The current session's permission to fetch tiles is deliberately absent.
   }
-  if(kind==='mapView'||kind==='cartogram'){
-    const {legendPosition:p,legendOrder:order,legendWidth}=options;
+  if(kind==='mapView'||kind==='cartogram'||kind==='conditional'){
+    const {legendPosition:p,legendWidth}=options;
     if(legendWidth!=null&&legendWidth!==0){
       if(!Number.isInteger(legendWidth)||legendWidth<140||legendWidth>480)return null;
       view.options.legendWidth=legendWidth;
@@ -464,6 +464,9 @@ function viewState(kind,fields,options={},rect){
       if(!Array.isArray(p)||p.length!==2||!p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return null;
       view.options.legendPosition=p.slice();
     }
+  }
+  if(kind==='mapView'||kind==='cartogram'){
+    const order=options.legendOrder;
     if(kind==='mapView'&&Array.isArray(order)&&order.length<=66&&new Set(order).size===order.length&&
        order.every(i=>Number.isInteger(i)&&i>=0&&i<order.length))view.options.legendOrder=order.slice();
     const a=options.appearance;

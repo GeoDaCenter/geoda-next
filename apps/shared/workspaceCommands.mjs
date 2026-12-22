@@ -76,7 +76,7 @@ const perKind={...pairArgs,
     'neighbors','connections','brushCenter','brushSize','clearBox'],
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
-  conditional:[...plotStyle,'showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
+  conditional:[...plotStyle,'legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
@@ -98,7 +98,7 @@ const perKind={...pairArgs,
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
-  legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
+  legendFixed:bool,legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
   cartIterations:integer(1,automaticLimit),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
@@ -209,7 +209,7 @@ export const workspaceTools=[
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','revision','mode']),
-  tool('class_select','For pcp, geoda_view_update fields sets the axis order independently of colorField. summary.legend gives the colors and observed ranges for quantiles. For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records. For one histogram bin, use click or shiftClick to complete a partial bin or deselect a full bin. shiftClick preserves other bins.',
+  tool('class_select','For pcp, geoda_view_update fields sets the axis order independently of colorField. summary.legend gives the colors and observed ranges for quantiles. For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for dividers. Conditional maps use displayDigits and legendFixed for the legend, legendWidth 140–480 or 0 for automatic width, legendPosition [x,y] in 0–1 to float or dockLegend=true to dock. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records. For one histogram bin, use click or shiftClick to complete a partial bin or deselect a full bin. shiftClick preserves other bins.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle','click','shiftClick'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
@@ -597,11 +597,15 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(o.intervals>rows||o.count>(g?.fields.length||0))throw Error('Invalid intervals or period count');
     o.manual=g?g.fields.indexOf(names[0]):0;
   }
-  if(kind==='mapView'||kind==='cartogram'){
+  if(kind==='mapView'||kind==='cartogram'||kind==='conditional'){
+    if(kind==='conditional'&&o.facet!=='map'&&['legendFixed','legendWidth','legendPosition','dockLegend'].some(k=>k in patch))
+      throw Error('Use the map facet to set the conditional legend.');
     if(patch.dockLegend!=null&&(!patch.dockLegend||patch.legendPosition))throw Error('Use dockLegend=true or legendPosition');
     if(patch.dockLegend)delete o.legendPosition;
     if(patch.legendWidth && patch.legendWidth<140)throw Error('Use legendWidth 140–480 or 0 for auto');
     if(patch.legendWidth===0)delete o.legendWidth;
+  }
+  if(kind==='mapView'||kind==='cartogram'){
     if(patch.displayDigits!=null||patch.scientific!=null||patch.legendBackground){
       o.appearance={...o.appearance};
       if(patch.displayDigits!=null)o.appearance.precision=patch.displayDigits;
@@ -1607,7 +1611,10 @@ export async function workspaceCommand(name,args,host){
     }
   }
   if(multiKinds.includes(next.kind)){
-    await host.query(epoch,multiRequest(next.kind,next.fields,next.options,theme.profiles||[]));
+    // Visibility is a saved preference. Only request a graph when one exists.
+    const options=next.kind==='3d'&&!initial.project?.activeWeights&&!initial.hasAnalysis
+      ?{...next.options,neighbors:false}:next.options;
+    await host.query(epoch,multiRequest(next.kind,next.fields,options,theme.profiles||[]));
     current();
   }
   if(next.kind==='conditional'){

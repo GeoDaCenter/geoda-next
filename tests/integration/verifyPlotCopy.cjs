@@ -24,13 +24,13 @@ async function verifyPlotCopy({drive,call,clipboardProbe},epoch,id,step){
     }});
     try{
       const context=el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,button:2,cancelable:true}));
-      context(q('aside'));
+      context(q('.legend-dock')||q('aside'));
       await wait(()=>q('[data-copy-legend]'));
       q('[data-copy-legend]').click();
       if(!window.study)await wait(()=>images.length===1);
       q('dialog button[type=submit]').click();
       await wait(()=>!q('dialog'));
-      context(q('canvas'));
+      context(q('[data-micromap]')||q('canvas'));
       await wait(()=>q('[data-submenu="Save & Export"]'));
       q('[data-submenu="Save & Export"]').click();
       await wait(()=>q('[data-back]'));

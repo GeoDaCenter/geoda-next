@@ -1,4 +1,11 @@
 {
+  "Map legend": "地图图例",
+  "Drag to move · Double-click for Legend Options": "拖动移动图例，双击打开图例选项",
+  "Dock legend on left": "将图例停靠在左侧",
+  "Legend width": "图例宽度",
+  "Drag to resize · Double-click to reset": "拖动调整宽度，双击重置",
+  "pixels": "像素",
+  "Select a layer with coordinates or polygons.": "请选择带有坐标或多边形的图层。",
   "Roll": "翻滚角",
   "Basemap Configuration…": "底图配置…",
   "Change Map Transparency…": "更改地图透明度…",

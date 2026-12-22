@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
 // A second click opens the editor without first brushing the dataset.
@@ -18,6 +19,7 @@ export function useLegendClick(scope){
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
 export function LegendDock({title,configure,children,position,onPosition,width,onWidth}){
+  const t=usePlotText();
   const ref=useRef(null),drag=useRef(null);
   const [preview,setPreview]=useState(undefined);
   const [travel,measure]=useState({top:0,x:0,y:0,width:0});
@@ -124,22 +126,22 @@ export function LegendDock({title,configure,children,position,onPosition,width,o
   const style=floating?{left:sizing?clamp(sizing.fixed-(left?travel.width:0),0,travel.x):
     preview?clamp(anchor[0],0,travel.x):anchor[0]*travel.x,
     top:travel.top+(preview?clamp(anchor[1],0,travel.y):anchor[1]*travel.y)}:undefined;
-  return <div ref={ref} className="legend-dock" role="complementary" aria-label="Map legend"
+  return <div ref={ref} className="legend-dock" role="complementary" aria-label={t('Map legend')}
     data-floating={floating} style={style}
     onDoubleClick={e=>{if(!e.target.closest('button,input'))configure()}}
     onContextMenu={e=>{e.stopPropagation();if(!e.defaultPrevented){e.preventDefault();configure()}}}>
     <style>{css}</style>
     <div className="legend-grip" onPointerDown={start} onPointerMove={move} onPointerUp={end}
-      onLostPointerCapture={cancel} onPointerCancel={cancel} title="Drag to move · Double-click for Legend Options">
+      onLostPointerCapture={cancel} onPointerCancel={cancel} title={t('Drag to move · Double-click for Legend Options')}>
       <span aria-hidden="true">☰</span><strong title={title}>{title}</strong>
-      {floating&&<button type="button" title="Dock legend on left" onClick={()=>commit(null)}>↤</button>}
-      <button type="button" title="Legend Options" onClick={configure}>⋮</button>
+      {floating&&<button type="button" title={t('Dock legend on left')} onClick={()=>commit(null)}>↤</button>}
+      <button type="button" title={t('Legend Options')} onClick={configure}>⋮</button>
     </div>
     {children}
     {onWidth&&<div className="legend-resize" data-left={left} role="separator" tabIndex={0}
-      aria-label="Legend width" aria-orientation="vertical" aria-valuemin={140} aria-valuemax={480}
-      aria-valuenow={clamp(travel.width,140,480)} aria-valuetext={travel.width+' pixels'}
-      title="Drag to resize · Double-click to reset"
+      aria-label={t('Legend width')} aria-orientation="vertical" aria-valuemin={140} aria-valuemax={480}
+      aria-valuenow={clamp(travel.width,140,480)} aria-valuetext={travel.width+' '+t('pixels')}
+      title={t('Drag to resize · Double-click to reset')}
       onPointerDown={beginResize} onPointerMove={updateResize} onPointerUp={finishResize}
       onLostPointerCapture={abortResize} onPointerCancel={abortResize}
       onDoubleClick={e=>{e.stopPropagation();onWidth(0)}}

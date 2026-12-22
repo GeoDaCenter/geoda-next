@@ -51,6 +51,8 @@ export function BubbleSettings({panel,close,style,set,scale,resize,field,rename,
       {panel==='legend'&&<>
         <label>{t('Set Display Precision')}<select data-legend-digits="" value={style.displayDigits}
           onChange={e=>set({displayDigits:+e.target.value})}>{Array.from({length:10},(_,i)=><option key={i}>{i}</option>)}</select></label>
+        {style.legendFixed!=null&&<label><input type="checkbox" data-legend-fixed="" checked={style.legendFixed}
+          disabled={style.scientific} onChange={e=>set({legendFixed:e.target.checked})}/>{t('Always using fixed-point notation')}</label>}
         <label><input type="checkbox" checked={style.scientific} onChange={e=>set({scientific:e.target.checked})}/>{t('Use Scientific Notation')}</label>
         <label>{t('Legend Background Color')}<input type="color" value={style.legendBackground??background}
           onChange={e=>set({legendBackground:e.target.value})}/></label>
