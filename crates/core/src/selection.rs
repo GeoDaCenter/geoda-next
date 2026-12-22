@@ -4,6 +4,8 @@ mod filter;
 use std::{collections::VecDeque, fmt};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Mode {
     Replace,
     Add,
@@ -235,10 +237,37 @@ impl SelectionStore {
         Ok(())
     }
 
+    // TemplateCanvas::UpdateSelectionPoints toggles the hit even on an
+    // unmodified click. Shift retains the other rows, Shift-drag adds.
+    fn map_mask(initial: &[u8], mode: Mode, hits: &[usize], click: bool) -> Result<Vec<u8>, SelectionError> {
+        if !click || !matches!(mode, Mode::Replace | Mode::Add) {
+            return Self::hit(initial, mode, hits);
+        }
+        let mut next = Self::hit(initial, mode, hits)?;
+        for &i in hits {
+            next[i] = initial[i] ^ 1;
+        }
+        Ok(next)
+    }
+
+    pub fn finish_map(&mut self, hits: &[usize], click: bool) -> Outcome {
+        if !click {
+            return self.finish(hits);
+        }
+        let g = self.gesture.as_ref().ok_or(SelectionError::NoGesture)?;
+        let next = Self::map_mask(&g.initial, g.mode, hits, true)?;
+        self.publish(next, false);
+        self.commit_gesture()
+    }
+
     /// Recompute using the release position even when no moves arrived.
     /// A failed final hit leaves the gesture available for cancel or retry.
     pub fn finish(&mut self, indices: &[usize]) -> Outcome {
         self.preview(indices)?;
+        self.commit_gesture()
+    }
+
+    fn commit_gesture(&mut self) -> Outcome {
         let g = self.gesture.take().ok_or(SelectionError::NoGesture)?;
         if self.bits != g.initial {
             self.remember(&g.initial);
@@ -262,6 +291,23 @@ mod tests {
         assert_eq!(s.bits(), expected);
         assert_eq!(s.count(), mask.count_ones() as usize);
         assert_eq!(s.revision(), rev);
+    }
+
+    #[test]
+    fn map_click_uses_press_mask_and_shift_drag_remains_additive() {
+        let mut s = SelectionStore::new(5);
+        s.apply(0, Replace, &[0, 1]).unwrap();
+        s.begin(1, Add).unwrap();
+        s.finish_map(&[1, 1, 2], true).unwrap();
+        check(&s, 5, 2);
+        s.begin(2, Add).unwrap();
+        s.finish_map(&[0, 1], false).unwrap();
+        check(&s, 7, 3);
+        s.begin(3, Replace).unwrap();
+        s.finish_map(&[1], true).unwrap();
+        check(&s, 0, 4);
+        s.undo(4).unwrap();
+        check(&s, 7, 5);
     }
 
     #[test]

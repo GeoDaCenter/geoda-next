@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Maplanguage { zh: bool },
     Appearance { dark: bool },
     Selectionshape {
         epoch: String,
@@ -155,6 +156,15 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Maplanguage { zh } => {
+                if self.base.zh != zh {
+                    self.base.zh = zh;
+                    for v in self.views.iter_mut().filter(|v| v.kind.is_map()) {
+                        v.repaint_legend(&self.gpu, &self.data, &self.base);
+                        v.window.request_redraw();
+                    }
+                }
+            }
             Command::Appearance { dark } => {
                 if self.base.dark != dark {
                     self.base.dark = dark;

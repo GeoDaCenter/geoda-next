@@ -7,6 +7,7 @@ use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 pub struct Base {
     pub dark: bool,
+    pub zh: bool,
     extent: [f64; 4],
     map: Basemap,
     style: Option<BaseStyle>,
@@ -31,7 +32,7 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
+        Self { zh: crate::enabled("GEODA_ZH"), dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
     }
 
     pub fn window_theme(&self) -> Option<winit::window::Theme> {
@@ -375,14 +376,35 @@ impl Base {
         .as_ref().unwrap_or(&self.font)
     }
 
+    // Load a system fallback only if a label needs a missing CJK glyph.
+    // Width, truncation and rasterization must choose the same face.
+    fn glyph_face(&self, c: char, bold: bool) -> &Font {
+        let face = self.face(bold);
+        if c < '\u{3000}' || face.lookup_glyph_index(c) != 0 {
+            return face;
+        }
+        static CJK: std::sync::OnceLock<Option<Font>> = std::sync::OnceLock::new();
+        CJK.get_or_init(|| [
+            "/System/Library/Fonts/STHeiti Light.ttc",
+            "/System/Library/Fonts/Supplemental/Songti.ttc",
+            "C:/Windows/Fonts/msyh.ttc",
+            "C:/Windows/Fonts/simsun.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        ].iter().find_map(|p| Font::from_bytes(fs::read(p).ok()?, Default::default()).ok()))
+        .as_ref().unwrap_or(face)
+    }
+
+    pub(crate) fn chinese(&self) -> bool {
+        self.zh && self.glyph_face('选', false).lookup_glyph_index('选') != 0
+    }
+
     pub(crate) fn measure(&self, label: &str, dpi: f32, size: f32, bold: bool) -> f32 {
-        let font = self.face(bold);
-        label.chars().map(|c| font.metrics(c, size * dpi).advance_width.round()).sum::<f32>() / dpi
+        label.chars().map(|c| self.glyph_face(c, bold).metrics(c, size * dpi).advance_width.round()).sum::<f32>() / dpi
     }
 
     pub(crate) fn fit_text(&self, label: &str, space: f32, dpi: f32, size: f32, bold: bool) -> String {
-        let font = self.face(bold);
-        let width = |c| font.metrics(c, size * dpi).advance_width.round();
+        let width = |c| self.glyph_face(c, bold).metrics(c, size * dpi).advance_width.round();
         let limit = space * dpi;
         let mut used = 0.;
         let mut end = 0;
@@ -406,7 +428,7 @@ impl Base {
                              dpi: f32, size: f32, bold: bool, ink: [u32;3]) {
         let mut left = (x * dpi) as i32;
         for c in name.chars() {
-            let (m, a) = self.face(bold).rasterize(c, size * dpi);
+            let (m, a) = self.glyph_face(c, bold).rasterize(c, size * dpi);
             for j in 0..m.height {
                 for i in 0..m.width {
                     let u = left + i as i32 + m.xmin;
@@ -452,6 +474,24 @@ mod tests {
         assert_eq!(moran_line(l, -2.), vec![[60., 20.], [160., 120.]]);
         assert_eq!(moran_line(l, 0.), vec![[10., 70.], [210., 70.]]);
     }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn chinese_map_status_has_glyphs() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
+        let mut base = Base::load(&d);
+        base.zh = true;
+        for c in "撤销反选清除已并列".chars() {
+            assert_ne!(base.glyph_face(c, false).lookup_glyph_index(c), 0, "{c}");
+        }
+        assert_eq!(base.fit_text("反选", 45., 2., 11., false), "反选");
+        let mut image = Pixmap::new(1160, 60).unwrap();
+        crate::map_bar::paint_status(&mut image, 2., &d, &base);
+        if let Some(path) = std::env::var_os("GEODA_STATUS_CAPTURE") {
+            image.save_png(path).unwrap();
+        }
+    }
+
     #[test]
     fn dark_paper_preserves_class_colors() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");

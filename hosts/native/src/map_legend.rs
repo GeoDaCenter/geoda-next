@@ -290,7 +290,7 @@ impl Legend {
             let label = label(e["label"].as_str().unwrap_or(""), style, &data.theme.method);
             let tied = tied_count(e);
             let ties = if tied > 0 {
-                format!("{tied} tied")
+                if base.chinese() { format!("{tied} 并列") } else { format!("{tied} tied") }
             } else {
                 String::new()
             };

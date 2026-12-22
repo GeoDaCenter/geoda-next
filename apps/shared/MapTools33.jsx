@@ -1,6 +1,7 @@
 // Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
 import React,{useEffect,useState} from 'react';
 import {BaseMap36} from './BaseMap36.jsx';
+import {usePlotText} from './locale.jsx';
 import select from '../../assets/icons/24x24/28.png';
 import invert from '../../assets/icons/24x24/29.png';
 import add from '../../assets/icons/24x24/39.png';
@@ -13,6 +14,7 @@ import basemap from '../../assets/icons/24x24/34.png';
 import refresh from '../../assets/icons/24x24/36.png';
 
 export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
+  const t=usePlotText();
   const {mapTool='select',camera,coverage,background}=project;
   const spatial=project.layers.some(l=>l.epsg);
   const active=project.layers.find(l=>l.active);
@@ -25,12 +27,12 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
   },[spatial]);
   function tool(id,icon,title,action,blocked,pressed,text){
     return <button type="button" id={'layer-'+id}
-      aria-label={title} title={id==='pan'?'Pan · Drag, or hold Space and drag from Select':title} disabled={!!blocked} aria-pressed={pressed}
+      aria-label={t(title)} title={t(id==='pan'?'Pan · Drag, or hold Space and drag from Select':title)} disabled={!!blocked} aria-pressed={pressed}
       onClick={action}><img alt="" src={icon}/>{text}</button>
   }
   const mode=(id,icon,title)=>tool(id,icon,title,()=>change('maptool',id),id!=='select'&&disabled,mapTool===id);
   return <div className="map-tools" data-camera={JSON.stringify(camera)} data-tool={mapTool}
-      role="toolbar" aria-label="Map toolbar" data-opacity={project.mapOpacity??active?.opacity}>
+      role="toolbar" aria-label={t('Map toolbar')} data-opacity={project.mapOpacity??active?.opacity}>
     <style>{`
       .gda-layers .map-tools {display:flex;align-items:center;gap:2px;flex-shrink:0}
       .gda-layers .map-tools button,.gda-layers .map-tools label {position:relative;padding:1px;
@@ -59,8 +61,8 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
     {tool('fit',fit,'Full Extent',()=>change('camera',[.5,.5,1]),!spatial)}
     <hr/>
     {tool('base-options',basemap,'Base Map',()=>setBase(true),!spatial,!!(coverage&&background))}
-    {coverage&&<input type="checkbox" id="layer-background" aria-label="Show base map"
-      checked={!!background} title="Show base map" onChange={e=>change('background',e.target.checked)}/>}
+    {coverage&&<input type="checkbox" id="layer-background" aria-label={t('Show base map')}
+      checked={!!background} title={t('Show base map')} onChange={e=>change('background',e.target.checked)}/>}
     {base&&spatial&&<BaseMap36 {...{project,change}} close={()=>setBase(false)}/>}
     {tool('refresh',refresh,'Refresh',()=>{window.dispatchEvent(new Event('geoda-refresh-map'));change('camera',camera)},!spatial)}
   </div>;

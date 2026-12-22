@@ -251,6 +251,9 @@ export const workspaceTools=[
     {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
   tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period.',
     {epoch,revision:string(24),field:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
+  tool('spatial_select','Select on the active visible map. Bounds [x0,y0,x1,y1] use the full projected data extent from top left [0,0] to bottom right [1,1], independent of pan and zoom. The longer axis spans 1000 logical pixels. Rectangle, circle (center to edge) and line (3 pixel tolerance) test observation centers. Equal endpoints click geometry and toggle hits, clearing other rows unless shift is true. Shift-drag adds.',
+    {epoch,revision:string(24),shape:choice('rectangle','circle','line'),bounds:list(4,4,number(0,1)),shift:bool},
+    ['epoch','revision','shape','bounds']),
   tool('selection_tool','Apply a single Selection Tool edit using the current revision. For new, sub (intersect, or start from all if empty) and append, give field, min and max inclusive. Missing replaces the selection using only field. Neighbors expands one order using optional weights name. Clear and invert take no options. Returns counts and up to 200 selected keys.',
     {epoch,revision:string(24),mode:choice('new','sub','append','missing','invert','clear','neighbors'),field:string(),min:{type:'number'},max:{type:'number'},weights:string(128)},
     ['epoch','revision','mode']),
@@ -885,8 +888,11 @@ export async function workspaceCommand(name,args,host){
     const written=(args.selected===undefined?0:selectedCount)+(args.unselected===undefined?0:rowCount-selectedCount);
     return {epoch:next,field:args.field,index,revision,selectedCount,written};
   }
-  if(name==='geoda_selection_tool'){
-    const {epoch,revision:base,...options}=args;
+  if(name==='geoda_selection_tool'||name==='geoda_spatial_select'){
+    const {epoch,revision:base,...input}=args;
+    const options=name==='geoda_selection_tool'?input:{
+      mode:'spatial',shape:input.shape,bounds:input.bounds,operation:input.shift?'add':'replace'
+    };
     const summary=await host.selectionFilter({epoch,base,options});
     const {revision,selectedCount,selectedKeys}=await query({});
     if(revision!==summary.revision||selectedCount!==summary.total)throw Error('Selection changed. Refresh geoda_workspace_state.');

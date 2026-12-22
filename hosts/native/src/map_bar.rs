@@ -76,7 +76,14 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
     let buttons = status_buttons(w);
     let name = base.fit_text(&data.name, buttons[0].2 - 16., dpi, 12., true);
     base.draw_label(pix, [10., y + 20.], &name, dpi, 12., true, if base.dark { [193, 212, 229] } else { [56, 86, 110] });
-    for (_, label, left) in buttons {
+    let zh = base.chinese();
+    for (id, label, left) in buttons {
+        let label = match (zh, id) {
+            (true, "undo") => "撤销",
+            (true, "invert") => "反选",
+            (true, "clear") => "清除",
+            _ => label,
+        };
         let ink = if status_hit(left, w, data).is_some() {
             if base.dark { [142, 215, 235] } else { [33, 89, 121] }
         } else {
@@ -87,7 +94,7 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
     }
     let selected = crate::map_legend::number(data.table.store.count() as u64);
     let total = crate::map_legend::number(data.rows.len() as u64);
-    let mut summary = format!("{selected} / {total} selected");
+    let mut summary = if zh { format!("已选 {selected} / {total}") } else { format!("{selected} / {total} selected") };
     let available = w - buttons[2].2 - 57.;
     if base.measure(&summary, dpi, 11., true) > available {
         summary = format!("{selected} / {total}");

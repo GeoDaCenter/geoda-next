@@ -4,8 +4,8 @@ const {rateTools} = require('./rates19.cjs');
 const shapes = {rectangle:'Rectangle',circle:'Circle',line:'Line'};
 const mapTools = Object.fromEntries(Object.entries(require('./geometry18.json'))
   .map(([id,{label}])=>[id,[label,id==='centers'?'mean':'display']]));
-function popupTemplate({shape,map,overview,canUndo,profiles=[],mapStyle,pointLayer,activeWeights,neighbors},choose) {
-  return [
+function popupTemplate({shape,map,overview,canUndo,profiles=[],mapStyle,pointLayer,activeWeights,neighbors},choose,language='en') {
+  const items=[
     {label:'Selection Shape',submenu:Object.entries(shapes).map(([id,label])=>({
       id:'brush-'+id,label,type:'radio',checked:shape===id,click:()=>choose(id),
     }))},
@@ -51,5 +51,16 @@ function popupTemplate({shape,map,overview,canUndo,profiles=[],mapStyle,pointLay
       {label:'Save Image As…',click:()=>choose('saveImage')},
     ]:[]),
   ];
+  if(language==='zh'){
+    const maps=require('./maps.zh.json'),plots=require('./plots.zh.json');
+    const translate=item=>{
+      // User-defined category names remain verbatim in every language.
+      if(item.label&&!item.id?.startsWith('brush-custom-'))
+        item.label=Object.hasOwn(plots,item.label)?plots[item.label]:Object.hasOwn(maps,item.label)?maps[item.label]:item.label;
+      item.submenu?.forEach(translate);
+    };
+    items.forEach(translate);
+  }
+  return items;
 }
 module.exports={shapes,mapTools,rateTools,popupTemplate};

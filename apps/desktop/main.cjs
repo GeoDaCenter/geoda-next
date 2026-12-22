@@ -82,6 +82,14 @@ const send = (cmd) => {
 };
 // Only the main renderer owns native chrome. The other windows subscribe
 // to profile changes and use the same resolved color scheme.
+let menuLanguage='en';
+ipcMain.on('map-language',(event,language)=>{
+  if(fullToolbar&&event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
+    ['en','zh'].includes(language)&&menuLanguage!==language){
+    menuLanguage=language;
+    send({op:'maplanguage',zh:language==='zh'});
+  }
+});
 ipcMain.on('appearance',(event,choice)=>{
   if(!fullToolbar||event.sender!==win?.webContents||event.senderFrame!==event.sender.mainFrame||
      !['system','dark','light'].includes(choice))return;
@@ -837,7 +845,7 @@ function selectionMenu(context) {
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
   require('electron').Menu.buildFromTemplate(popupTemplate({...context,canUndo:latest.undo,profiles:latest.theme?.profiles,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
-    activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
+    activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose,menuLanguage)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
   openProject(){
@@ -932,6 +940,7 @@ function startNative(empty){
       stdio: ['pipe', 'pipe', 'inherit'],
       env: {
         ...process.env,
+        GEODA_ZH:menuLanguage==='zh'?'1':'0',
         GEODA_DARK:fullToolbar&&nativeTheme.shouldUseDarkColors?'1':'0',
         GEODA_START_EMPTY:empty?'1':'0',
         GEODA_INITIAL_EPOCH:empty?String(emptyEpoch):'1',

@@ -20,7 +20,11 @@ import scatter from '../../assets/icons/32x32/15.png';
 import invert from '../../assets/icons/24x24/29.png';
 import save from '../../assets/icons/32x32/03.png';
 
+import {useLanguage} from '../shared/locale.jsx';
+
 function Toolbar() {
+  const language=useLanguage();
+  useLayoutEffect(()=>window.geo.mapLanguage(language),[language]);
   const [s, set] = useState(null);
   function showConnect(entry) {
     if(entry)window.geo.connect(entry);

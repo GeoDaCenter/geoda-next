@@ -386,7 +386,11 @@ impl Workspace {
                     let click = matches!(cmd, Request::Finish { click: true, .. });
                     let hits = d.shape_hits(kind, layout, a, b, click, shape);
                     if matches!(cmd, Request::Finish { .. }) {
-                        d.table.store.finish(&hits)
+                        if kind.is_map() {
+                            d.table.store.finish_map(&hits, click)
+                        } else {
+                            d.table.store.finish(&hits)
+                        }
                     } else {
                         d.table.store.preview(&hits)
                     }

@@ -1,7 +1,8 @@
 //! Selection Tool operates on source rows in a single revision-checked edit.
 //! No sort order, SQL session or intermediate row vector crosses the host boundary.
 use super::{Mode, SelectionStore};
-use crate::model::Data;
+use crate::brush17::BrushShape;
+use crate::model::{Data, Kind, Layout};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -13,6 +14,11 @@ enum Filter {
     Append { field: String, min: f64, max: f64 },
     Missing { field: String },
     Neighbors { weights: Option<String> },
+    Spatial {
+        shape: BrushShape,
+        operation: Mode,
+        bounds: [f32; 4],
+    },
     Invert {},
     Clear {},
 }
@@ -78,6 +84,27 @@ impl Data {
                 for (i, bit) in expanded.into_iter().enumerate() {
                     add(i, bit != 0);
                 }
+            }
+            Filter::Spatial { shape, operation, bounds } => {
+                if !self.map_selectable() || !bounds.iter().all(|x| (0.0..=1.0).contains(x)) {
+                    return Err("Use a visible map and normalized coordinates.".into());
+                }
+                // Full data extent, independent of window geometry and camera.
+                let [_, _, dx, dy] = self.extent;
+                let k = 1000. / dx.max(dy);
+                let size = [(dx * k) as f32, (dy * k) as f32];
+                let layout = Layout { size, origin: [0.; 2], scale: size };
+                let [x, y, u, v] = *bounds;
+                let a = layout.point([x, y]);
+                let b = layout.point([u, v]);
+                let click = a == b;
+                let hits = self.shape_hits(Kind::Map, layout, a, b, click, *shape);
+                let mask = SelectionStore::map_mask(bits, *operation, &hits, click)
+                    .map_err(|e| e.to_string())?;
+                for (i, bit) in mask.into_iter().enumerate() {
+                    add(i, bit != 0);
+                }
+                matched = hits.len();
             }
             Filter::Invert {} => {
                 for i in 0..bits.len() {

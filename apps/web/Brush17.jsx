@@ -2,9 +2,12 @@ import React,{useLayoutEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {popupTemplate} from '../shared/Brush17.cjs';
 
+import {useLanguage,usePlotText} from '../shared/locale.jsx';
+
 export function BrushMenu({menu,close,choose}) {
   const ref=useRef(null);
-  const [shape,...commands]=popupTemplate(menu,choose);
+  const [shape,...commands]=popupTemplate(menu,choose,useLanguage());
+  const t=usePlotText();
   useLayoutEffect(()=>{
     const el=ref.current;
     const {width,height}=el.getBoundingClientRect();
@@ -29,7 +32,7 @@ export function BrushMenu({menu,close,choose}) {
     event.preventDefault();
   }
   return createPortal(<div id="brush-menu" ref={ref} role="menu"
-      style={{maxHeight:'calc(100vh - 12px)',overflowY:'auto'}} aria-label={menu.map?'Map options':'Scatter plot options'} onKeyDown={keys}>
+      style={{maxHeight:'calc(100vh - 12px)',overflowY:'auto'}} aria-label={t(menu.map?'Map options':'Scatter plot options')} onKeyDown={keys}>
     <strong>{shape.label}</strong>
     {shape.submenu.map(({id,checked,label,click})=>
       <button id={id} key={id} role="menuitemradio" aria-checked={checked} onClick={click}>{label}</button>)}

@@ -265,7 +265,10 @@ function EmptyWorkspace({core,activate}){
   </>;
 }
 
+import {usePlotText} from '../shared/locale.jsx';
+
 function Workspace({ core, initial, ready, initialViews, close, demo }) {
+  const mapText=usePlotText();
   const [data, setData] = useState(initial),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
@@ -1273,16 +1276,16 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               </div>
             </div>
             {i===0&&mapVisible&&!theme.mapStyle?.hide_status&&(
-              <footer className="map-selection" aria-label="Map selection">
+              <footer className="map-selection" aria-label={mapText('Map selection')}>
                 <b title={name}>{name}</b>
-                <div role="group" aria-label="Linked selection">
+                <div role="group" aria-label={mapText('Linked selection')}>
                   {['Undo','Invert','Clear'].map(label=>
-                    <button type="button" key={label} id={label.toUpperCase()} title={label+' selection'}
+                    <button type="button" key={label} id={label.toUpperCase()} title={mapText(label+' Selection')}
                       disabled={loading||(label==='Undo'&&!data.undo)}
-                      onClick={()=>changeSelection(label.toLowerCase())}>{label}</button>)}
+                      onClick={()=>changeSelection(label.toLowerCase())}>{mapText(label)}</button>)}
                 </div>
                 <div className="metrics" role="status">
-                  <strong>{selected.length.toLocaleString()} / {rowCount.toLocaleString()} selected</strong>
+                  <strong>{selected.length.toLocaleString()} / {rowCount.toLocaleString()} {mapText('selected')}</strong>
                 </div>
               </footer>
             )}
@@ -1307,8 +1310,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       {brushMenu && <BrushMenu menu={brushMenu} close={()=>setBrushMenu(null)} choose={chooseBrush}/>}
       <div className="hintbar">
         {noPlots?<span>Map → Show Map</span>:<span>
-          Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift add · ⌥ subtract · ⌘ toggle ·
-          Esc clear
+          {mapText('Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift-click to toggle on maps · Shift-drag to add · ⌥ subtract · ⌘ toggle · Esc clear')}
         </span>}
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>
       </div>

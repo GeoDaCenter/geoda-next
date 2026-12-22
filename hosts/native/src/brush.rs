@@ -233,7 +233,11 @@ impl App {
             .shape_hits(v.kind, v.layout, a, b, click, v.brush.shape);
         self.data.calls += 1;
         if released {
-            self.data.table.store.finish(&hits).unwrap();
+            if v.kind.is_map() {
+                self.data.table.store.finish_map(&hits, click).unwrap();
+            } else {
+                self.data.table.store.finish(&hits).unwrap();
+            }
         } else {
             self.data.table.store.preview(&hits).unwrap();
         }
