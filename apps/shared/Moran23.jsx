@@ -14,7 +14,7 @@ import commands from './commands.json';
 import {usePlotText} from './locale.jsx';
 import {plotImage,usePlotPng} from './PlotSettings.jsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
-import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,validMoranTime} from './moranViews.cjs';
+import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,moranRequest,validGeography,validMoranTime} from './moranViews.cjs';
 const format=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
 const palette={full:'#593681',selected:'#b52939',other:'#394451'};
 const description={full:'All',selected:'Selected',other:'Unselected'};
@@ -35,7 +35,7 @@ function moranScale(fit){
   const bound=Math.ceil(1.2*mag/unit)*unit;
   const step=Math.floor((bound*2/unit)/5)*unit;
   const ticks=Array.from({length:step*6<=2*bound?7:6},(_,i)=>i*step/(2*bound));
-  return {limits:[-bound,bound],ticks};
+  return {limits:[-bound,bound],ticks,whole:Number.isInteger(bound)&&Number.isInteger(step)};
 }
 
 function moranPng(root,plots,bg){
@@ -73,7 +73,7 @@ function Panel({panel,fit,axis,sharedScale,settings,data,probe,exportPlot,select
   const color=panel==='full'?settings.line??colors.full:colors[panel];
   const options=useMemo(()=>fit&&({
     columns:{[axis[0]]:fit.z,[axis[1]]:fit.lag},kind:'SCATTER',standard:true,contextMenu:true,
-    sharedScale,fixed,axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
+    sharedScale,fixed,axisDigits:sharedScale?.whole?0:axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
   }),[fit,axis,sharedScale,shape,fixed,axisDigits,origin,panel,color,bg,settings.point,night,t]);
   function line(ctx,{x,y,w,h,dx,dy}){
     if(!linear)return;
@@ -235,8 +235,8 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const mask=ids.join();
   usePlotPng(epoch,owner,result&&result.key===key&&result.mask===mask&&result.dynamic===dynamic&&!editing,renderPng);
   const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every(field=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
-    (name===''||name==='@rook'||linkedTitle&&name==='@knn'||weightNames.includes(name));
-  const spec=params=>({model:'weights22',options:{action:'moran',name,params:{kind,fields,...params}}});
+    (name===''||name==='@rook'||name==='@knn'&&validGeography(settings)||weightNames.includes(name));
+  const spec=params=>moranRequest({...settings,weights:name},{kind,fields,...params});
   function reset(){first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
   function update(patch){set(old=>({...old,...patch}));}
@@ -337,6 +337,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     setSaveRows(names.map((field,i)=>({field,label:labels[i],checked:true,output:moranOutputs[i]})));
     show('Save Results');
   }
+  const neighbors=validGeography(settings)?settings.neighborCount+'-NN · '+settings.metric:null;
   const variables=!linkedTitle&&<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
     if(editing)return cancel();
     draft.current={fields,name,revision,result,random,analysis};edit(true);
@@ -352,7 +353,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>{t('Save Results')}…</button>
       <hr/>
         {!linkedTitle&&kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
-        {!linkedTitle&&kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
+        {!linkedTitle&&name!=='@knn'&&kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
     </>}
     pages={{
       'Selection Shape':<>
@@ -401,6 +402,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
         <Moran24 {...{data,time,kind,fields}} onChange={change}/>}
       <label>{t('Weights')}
         <select id="moran23-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
+          {neighbors&&<option value="@knn">{neighbors}</option>}
           <option value="">{t('Queen · first order')}</option>
           {!weightNames.includes('@rook')&&<option value="@rook">{t('Rook · first order')}</option>}
           {weightNames.map(s=><option key={s}>{s}</option>)}
@@ -431,7 +433,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
         {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
       {settings.status&&<footer className="mor-status" data-moran-status="">
-        <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name}</span>
+        <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name==='@knn'?neighbors:name}</span>
         <span>{result.full.n} {t('observations')} · {data.keys.length-result.full.n} {t('missing or isolated')}</span>
         <span>{selected.length} {t('selected')}</span>
         {random&&<span>{t('Pseudo p-value')} = {random.p} · {random.permutations} {t('permutations')}</span>}

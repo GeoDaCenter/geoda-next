@@ -135,13 +135,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
     >
       {linked?(
         <Moran23 {...props} kind={linked.kind} view={linked} owner={owner} epoch={epoch} linkedTitle={state.output.title}
-          weightNames={state.weightNames} run={spec=>{
-            if(state.output.knn&&spec.model==='weights22'){
-              const {options}=spec;
-              return query({...spec,options:{...options,name:'',params:{...options.params,knn:state.output.knn}}});
-            }
-            return query(spec);
-          }}/>
+          weightNames={state.weightNames}/>
       ):kind==='mapOutput'?(
         <OutputMap {...props} state={state} model={state.output} {...{owner,epoch,mapReady}}/>
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (

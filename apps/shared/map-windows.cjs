@@ -45,10 +45,10 @@ function position(area,rect,role){
 function validModel(kind,role,model,n){
   if(model?.moran){
     const {kind:method,fields,options}=model.moran;
-    if(role!=='localScatter'||kind!=='diffLocal'||method!=='moranDiff'||
+    const {scatterKinds,moranOptions}=require('./moranViews.cjs');
+    if(role!=='localScatter'||!Object.hasOwn(scatterKinds,kind)||method!==scatterKinds[kind]||
       !Array.isArray(fields)||!fields.every(f=>typeof f==='string')||
-      !require('./moranViews.cjs').moranOptions(method,fields,options||{})||
-      (options?.weights==='@knn')!==!!model.knn)return false;
+      !moranOptions(method,fields,options||{}))return false;
   }
   if(role==='localParallel'&&model&&(!Array.isArray(model.fields)||model.fields.length<2||model.fields.length>32||
     !model.fields.every(f=>typeof f==='string'&&Array.isArray(model.columns?.[f])&&model.columns[f].length===n)))return false;

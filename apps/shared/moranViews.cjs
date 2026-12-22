@@ -1,13 +1,34 @@
 // Recipes contain inputs to the shared Moran calculation, never arrays of simulated values.
 const moranKinds=['moran','moranBi','moranDiff','moranEB'];
+const scatterKinds={diffLocal:'moranDiff'};
+function scatterRecipe(kind,fields,options){
+  if(!Object.hasOwn(scatterKinds,kind))return null;
+  const {weights,neighborCount,metric,epsg}=options;
+  return {kind:scatterKinds[kind],fields,options:{weights,axisDigits:2,
+    ...(weights==='@knn'?{neighborCount,metric,epsg}:{})}};
+}
+function scatterOnly(view){
+  const o=view?.options;
+  return o?.scatter&&!o.cluster&&!o.significance&&!o.compareKind&&!o.horizontalField&&!o.verticalField?
+    scatterRecipe(view.kind,view.fields,o):null;
+}
+function validGeography({neighborCount,metric,epsg}){
+  return Number.isInteger(neighborCount)&&neighborCount>=1&&['euclidean','mi','km'].includes(metric)&&
+    Number.isInteger(epsg)&&epsg>=1&&epsg<=999999;
+}
 const moranDefaults={linear:true,lowess:false,span:.2,iterations:5,delta:.02,origin:true,fixed:true,
   regimes:false,dynamic:true,shape:'rectangle',digits:3,axisDigits:1,status:true,weights:''};
-const moranArgs=[...Object.keys(moranDefaults),'point','line','background','permutations','seed'];
+const moranArgs=[...Object.keys(moranDefaults),'point','line','background','permutations','seed','neighborCount','metric','epsg'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 function moranOptions(kind,fields,options){
   if(fields.length!==(kind==='moran'?1:2)||new Set(fields).size!==fields.length)return null;
   const o={...moranDefaults};
   for(const key of moranArgs)if(options[key]!==undefined)o[key]=options[key];
+  if(o.weights==='@knn'){
+    if(!validGeography(o))return null;
+  }else{
+    delete o.neighborCount;delete o.metric;delete o.epsg;
+  }
   if(['linear','lowess','origin','fixed','regimes','dynamic','status'].some(key=>typeof o[key]!=='boolean')||
     ['line','point','background'].some(key=>key in o&&(typeof o[key]!=='string'||!/^#[a-f0-9]{6}$/i.test(o[key])))||
     !['rectangle','circle','line'].includes(o.shape)||!integer(o.iterations,0,10)||!integer(o.digits,0,10)||
@@ -19,10 +40,15 @@ function moranOptions(kind,fields,options){
 function validMoranTime(kind,fields,time){
   return !['moranDiff','diffLocal'].includes(kind)||!!time?.groups?.some(g=>fields.every(f=>g.fields.includes(f)));
 }
+function moranRequest(o,params){
+  const {weights:name,neighborCount:k,metric,epsg}=o;
+  return {model:'weights22',options:name==='@knn'?
+    {action:'moran',name:'',params:{...params,knn:{k,metric,epsg}}}:{action:'moran',name,params}};
+}
 function moranSpec({kind,fields,options:o},selected=[],random=false){
-  const {weights:name,lowess,span,iterations,delta,dynamic,seed=123456789,permutations}=o;
-  return {model:'weights22',options:{action:'moran',name,params:{kind,fields,lowess,span,iterations,delta,dynamic,
-    selected:o.regimes?Array.from(selected):[],...(random&&permutations?{seed,permutations}:{})}}};
+  const {lowess,span,iterations,delta,dynamic,seed=123456789,permutations}=o;
+  return moranRequest(o,{kind,fields,lowess,span,iterations,delta,dynamic,
+    selected:o.regimes?Array.from(selected):[],...(random&&permutations?{seed,permutations}:{})});
 }
 const moranOutputs=['standardized','lag','derived'];
 function moranColumns({z,lag,derived},names,outputs,existing){
@@ -40,4 +66,4 @@ function moranColumns({z,lag,derived},names,outputs,existing){
     return {field,values:columns[key]};
   });
 }
-module.exports={moranOutputs,moranColumns,moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};
+module.exports={scatterKinds,scatterRecipe,scatterOnly,validGeography,moranRequest,moranOutputs,moranColumns,moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};

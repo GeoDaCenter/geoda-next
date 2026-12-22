@@ -261,7 +261,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       if(spec?.model==='save_moran')return saveMds(epoch,spec);
       if(spec?.model==='plot_selection')return tableTool('indicator');
     }
-    if (spec?.model==='save_moran' && ['moran','moranDiff','moranBi','moranEB'].includes(v?.kind) &&
+    if (spec?.model==='save_moran' && ['moran','moranDiff','moranBi','moranEB'].includes(v?.settings?.kind??v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='plot_selection' && v?.role==='significance' && v.output?.renderer==='lisa' &&
         v.ready && !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');

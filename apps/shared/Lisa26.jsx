@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {groupOf,groupedFields,lisaPeriods,periodLabel} from './time20.mjs';
-import {validMoranTime} from './moranViews.cjs';
+import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
 import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout} from './lisa-layout.mjs';
@@ -14,7 +14,7 @@ import {Ranking46,Comparison46} from './Comparison46.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';
-import {Variable} from './Moran23.jsx';
+import {Variable,Moran23} from './Moran23.jsx';
 import {Cross92} from './Cross92.jsx';
 import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx';
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
@@ -464,7 +464,14 @@ export function LisaSaveFields({save,rename,rows}){
   </>;
 }
 
-export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Lisa26(props){
+  const [plot,openPlot]=useState(()=>scatterOnly(props.view));
+  if(plot)return <Moran23 {...props} view={plot} kind={plot.kind}
+    record={(fields,options,summary)=>props.record?.(fields,options&&{...options,resultKind:plot.kind},summary)}/>;
+  return <LisaStudy {...props} openPlot={openPlot}/>;
+}
+
+function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
@@ -697,6 +704,10 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
     });
   });
   function calculate(config=null){
+    if(!config&&popup==='What windows to open?'){
+      const plot=scatterOnly({kind,fields,options:{...draftOutputs,...plotWeights}});
+      if(plot){openPlot(plot);return}
+    }
     return execute(async()=>{
       const n=config?.permutations??Number(count==='other'?custom:count);
       const value=config?.seed??(fixed?Number(seed):Date.now());
@@ -869,13 +880,10 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   const titled=sourceGroup||kind==='diffLocal'&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
-  const linkedKind=kind==='diffLocal'?'moranDiff':null;
-  const scatter=linkedKind&&result&&visible.scatter?{
-    renderer:'localScatter',keys:data.keys,
-    title:t(commands.Space[linkedKind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(' - '),
-    moran:{kind:linkedKind,fields:result.fields,options:{weights:name,axisDigits:2}},
-    ...(name==='@knn'?{knn}:{}),
-  }:null;
+  const plotWeights={weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})};
+  const moran=result&&visible.scatter&&scatterRecipe(kind,result.fields,plotWeights);
+  const scatter=moran?{renderer:'localScatter',keys:data.keys,moran,
+    title:t(commands.Space[moran.kind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(' - ')}:null;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);

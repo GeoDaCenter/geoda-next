@@ -14,7 +14,7 @@ const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
-const {moranKinds,moranOptions}=require('./moranViews.cjs');
+const {moranKinds,moranOptions,validGeography}=require('./moranViews.cjs');
 const {pairKinds,pairOptions}=require('./pairViews.cjs');
 const counts={...Object.fromEntries(pairKinds.map(k=>[k,-1])),...Object.fromEntries(moranKinds.map(k=>[k,-1])),...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
@@ -306,10 +306,6 @@ const matchDisplay={connections:true,neighbors:false,hideMap:false,lineColor:'#e
   highlight:'#162f45',neighborColor:'#ffc363',shape:'rectangle',status:true};
 const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
-function validGeography({neighborCount,metric,epsg}){
-  return Number.isInteger(neighborCount)&&neighborCount>=1&&['euclidean','mi','km'].includes(metric)&&
-    Number.isInteger(epsg)&&epsg>=1&&epsg<=999999;
-}
 const matchPanels=['cardinality','graphs','selection','field','gearyMulti'];
 const matchOperators={eq:'=',le:'≤',ge:'≥',lt:'<',gt:'>'};
 function matchOptions(fields,input){
