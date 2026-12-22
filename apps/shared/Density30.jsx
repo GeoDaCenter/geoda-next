@@ -110,7 +110,7 @@ export function densityValues(r,mds){
   if(mds)Object.assign(fields,{V1s:r.points.map(v=>v[0]),V2s:r.points.map(v=>v[1])});
   return fields;
 }
-function Save({result:r,mds,data,run,output,onSaved}){
+function Save({result:r,mds,data,run,output,onSaved,method}){
   const t=usePlotText();
   const values=densityValues(r,mds),fields=Object.keys(values);
   const [local,set]=useState(Object.fromEntries(fields.map(v=>[v,v])));
@@ -119,14 +119,19 @@ function Save({result:r,mds,data,run,output,onSaved}){
   const [checks,tick]=useState(fields);
   const invalid=checks.some(k=>!names[k].trim()||names[k].length>64);
   const duplicate=new Set(checks.map(k=>names[k].trim().toLowerCase())).size!==checks.length;
+  const clusters=checks.includes('CL')&&!!data.geometry?.length;
+  const tooMany=clusters&&r.groups.length+Number(!!r.noise.length)>64;
+  const showMap=clusters&&!tooMany&&r.groups.length>0;
   async function save(){
     wait(true);fail('');
     try{
       if(new Set(checks.map(k=>names[k].trim().toLowerCase())).size!==checks.length)throw Error('Choose distinct field names.');
       const fields=checks.map(k=>({field:names[k].trim(),values:values[k]}));
-      await run({model:'save_mds',keys:data.keys,fields});
+      const resultView=showMap?{kind:'clusterMap',method:method==='hdbscan'?'hdbscan30':'dbscan30',
+        star:method==='star',field:names.CL.trim()}:undefined;
+      await run({model:'save_mds',keys:data.keys,fields,resultView});
       complete(fields.map(f=>f.field).join(', '));
-      onSaved?.();
+      if(!resultView)onSaved?.();
     }catch(e){fail(e.message)}finally{wait(false)}
   }
   return <details className="d30-save d30-panel">
@@ -135,7 +140,8 @@ function Save({result:r,mds,data,run,output,onSaved}){
       <span><input type="checkbox" checked={checks.includes(k)} onChange={e=>tick(e.target.checked?[...checks,k]:checks.filter(x=>x!==k))}/>{t(labels[k])}</span>
       <input data-density-field={k} value={names[k]} disabled={!checks.includes(k)} onChange={e=>k==='CL'&&output?output[1](e.target.value):set({...names,[k]:e.target.value})}/>
     </label>)}
-    <button data-density-save="" disabled={busy||!checks.length||invalid||duplicate} onClick={save}>{t('Save / Show Map')}</button>
+    <button data-density-save="" disabled={busy||!checks.length||invalid||duplicate} onClick={save}>{t(showMap?'Save / Show Map':'Save to Table')}</button>
+    {tooMany&&<p role="status">{t('Unique Values supports up to 64 categories including noise. Only the table will be saved.')}</p>}
     {duplicate&&<p role="alert">{t('Choose distinct field names.')}</p>}
     {saved&&<p role="status">{t('Saved')} {saved}</p>}{error&&<p role="alert">{error}</p>}
   </details>;
@@ -394,7 +400,8 @@ export function DensityResults({output,update,menu,popup,switchLayer,view,record
       </tr></thead><tbody>{r.centers.map((row,i)=><tr key={i}><td>{i+1}</td><td>{r.groups[i].length}</td>
         {row.map((v,j)=><td key={j}>{fmt(v)}</td>)}<td>{fmt(r.within[i])}</td></tr>)}</tbody></table></div>
     </details>}
-    <Save key={db?r.radius:undefined} output={!heat?output:undefined} onSaved={!heat?()=>update({panel:'map'}):undefined} {...{data,run,result:r,mds:o.source==='mds'}}/>
+    {!heat&&!r.groups.length&&<p role="status">{t('No clusters found. Adjust the parameters and run again.')}</p>}
+    <Save method={o.method} key={db?r.radius:undefined} output={!heat?output:undefined} onSaved={!heat?()=>update({panel:'map'}):undefined} {...{data,run,result:r,mds:o.source==='mds'}}/>
   </>;
 }
 
@@ -480,7 +487,8 @@ export function Density30({epoch,view,record,initialFit,kind,data,run,onClose,se
     shortcuts={!heat&&result&&<>{Object.entries(tabs).map(([key,label])=>
       <button key={key} data-db-tab={db?key:undefined} data-hdb-panel={hdb?key:undefined}
         aria-pressed={panel===key} onClick={()=>switchPanel(key)}>{t(label)}</button>)}
-      {hdb&&<button data-hdb-save="" onClick={showSave}>{t('Save')}…</button>}</>}
+      {!heat&&<button data-hdb-save={hdb?'':undefined} data-db-save={db?'':undefined} onClick={showSave}>
+        {t(db?'Save / Show Map':'Save')}…</button>}</>}
     heading={heat?'Heat Map':hdb?'HDBSCAN':methods[o.method]} result={result} settingsLabel={heat?'Bandwidth':'Parameters'} rows={data.keys.length}
     actions={<>
       {!heat&&panel==='summary'&&Object.entries({save:'Save',copy:'Copy',all:'Select All'}).map(([k,label])=>

@@ -12,6 +12,18 @@ import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mj
 
 import {coLegend,schemes} from '../../apps/shared/colocation.cjs';
 
+test('Density maps keep zero distinct, validate display limits and match the label column by name',()=>{
+  const publish=values=>resultViews([],{kind:'clusterMap',method:'hdbscan30',field:'CL'},[
+    {field:'P',values:values.map(()=>.25)},{field:'CL',values}]);
+  assert.throws(()=>publish([0,0]),/No clusters/);
+  assert.throws(()=>publish(Array.from({length:65},(_,i)=>i)),/64 categories/);
+  const [map]=publish([0,1,2,2]);
+  assert.deepEqual(map.fields,['CL']);
+  assert.equal(map.options.colors[0],'#a6cee3');
+  assert.equal(map.options.colors[1],'#1f78b4');
+  assert.equal(map.options.colors[2],'#b2df8a');
+});
+
 test('Ward map rejects stale tree cuts before writing a field',()=>{
   const recipe={kind:'clusterMap',method:'ward',field:'Tree',k:5};
   const publish=values=>resultViews([],recipe,[{field:'Tree',values}]);

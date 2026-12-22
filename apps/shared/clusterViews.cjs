@@ -2,9 +2,11 @@
 // layer, then apply any user-defined legend ordering to the fresh result.
 const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00',
   '#cab2d6','#6a3d9a','#ffff99','#b15928'];
-// Only ordinary categorical outputs with one positive integer per row.
+// Density maps reserve label zero for noise.
+const densityMaps=['dbscan30','hdbscan30'];
 const clusterMapNames={kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
-  pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map'};
+  pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map',
+  dbscan30:'DBScan Cluster Map',hdbscan30:'HDBScan Cluster Map'};
 const clusterMapKinds=Object.keys(clusterMapNames);
 const partitions=['kmeans','kmedians'];
 const {regionKinds}=require('./regionalViews.cjs');
@@ -95,4 +97,4 @@ function clusterPage(members,{category,offset=0,limit=100}){
   }
   return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
 }
-module.exports={clusterMapNames,clusterMapKinds,clusterColors,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};
+module.exports={densityMaps,clusterMapNames,clusterMapKinds,clusterColors,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};

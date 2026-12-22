@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 5 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 8 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -307,14 +307,14 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 19.9　DBScan 与 DBScan* · 阶段 176
 
 - 旧版实操（Oaxaca 副本）普通模式下 Min Cluster Size 禁用，Run 直接显示地图。切到 DBScan*，最小簇大小可改，Run 显示树状图，Save/Show Map 可用。ε=0.5、4/4 保存 DBSTAR 后地图有 538 个成员和 32 个未聚类对象。右键包括保存类别、选择形状、背景色与图像。参考[第一册 §20.3.3](https://lanselin.github.io/introbook_vol1/dbscan.html#implementation-23) 与 [§20.4.2](https://lanselin.github.io/introbook_vol1/dbscanstar.html#implementation-24) 的设置、摘要与树状图截图。
-- Next 普通模式先看地图，星号模式先看带线性相互可达距离轴的树。输入平面与地理位置单独切换，保留分类填色并以描边高亮。摘要右键、地图选区和图像菜单、输出字段与中英文字典已连接。普通 Run 不自动写表，保存由用户显式触发，地图仍在结果页。MCP/WebMCP 可选择结果页、地图空间、角色与样式，cluster_rows 给出 role 和 coreDistance。
+- Next 普通模式先看地图，星号模式先看带线性相互可达距离轴的树。输入平面与地理位置单独切换，保留分类填色并以描边高亮。摘要右键、地图选区和图像菜单、输出字段与中英文字典已连接。普通 Run 不自动写表，显式保存和独立图见 19.9.1。MCP/WebMCP 可选择结果页、地图空间、角色与样式，cluster_rows 给出 role 和 coreDistance。
 - visit176 在 Electron/Metal 中文和 Chromium 英文通过。ItalyBanks 原始 XKM、YKM，ε=50，MinPts=10，7 簇、136 核心、55 边界、70 噪声。验证边界点填色、地理位置切换、摘要全选、工具读取 70 个噪声点、DBScan* 切点与坐标轴对应（149 个噪声点）。ε=73 时 151/33/13/11，另有 53 个噪声点，工具写入 261 行。扩展检查面板的说明还有英文，剪贴板未单独验证。
 
 ### 19.10　HDBScan · 阶段 177
 
 - 旧版实操（Oaxaca 副本）：默认最小簇和最少点均 10，Z、Euclidean。三个变量运行后地图 3 簇，右键含形状、颜色、保存类别及图像。回到设置，切换 Dendrogram、Condensed Tree、Summary。Save 中 HDB_CORE、HDB_PVAL、HDB_OUT 三项默认勾选，可逐个取消。参考[第一册 §20.5.5](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25) 凝聚树及成员概率图。
 - Next 按结果分页。凝聚树 λ 自上而下增加，带宽与颜色随 Rust 输出的退出点变化，显示点数色阶、保留分支、键盘选择、部分命中、缩放及重置。地图可选位置、得分、选择形状与背景色。界面保留显式保存，标签和三项分数可组合保存。geoda_cluster_save 支持 field / coreField / membershipField / outlierField，对重名先拒绝，使用一次表编辑。两端可读取分支及自然断点。
-- visit177 在 Electron 中文和 Chromium 英文通过。ItalyBanks 教材并列边顺序，13 个分支保留 7 个，67/41/22/20/19/13/10，69 个未聚类。核对方向、分支部分选择、字段开关、重名拒绝、成员概率第一档与 GLOSH 切换。写入 261 行四列并对前 100 行逐值复核。当前 GeoDa 的等距边顺序仍是默认值；旧版有独立地图，Next 采用结果页。检查页部分说明仍为英文。
+- visit177 在 Electron 中文和 Chromium 英文通过。ItalyBanks 教材并列边顺序，13 个分支保留 7 个，67/41/22/20/19/13/10，69 个未聚类。核对方向、分支部分选择、字段开关、重名拒绝、成员概率第一档与 GLOSH 切换。写入 261 行四列并对前 100 行逐值复核。当前 GeoDa 的等距边顺序仍是默认值；独立地图和多列保存见 19.10.1。检查页部分说明仍为英文。
 
 ### 19.11　SC K Means · 阶段 178
 
@@ -850,6 +850,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoCCA 三变量，Ward 默认 k=2，Run 后 Save/Show Map 启用。用辅助功能将簇数设为 5 后打开 Summary 再保存，标题显示 5 clusters，图例却仍为 40、37，可能未触发原生下拉框切树事件。右键与 19.4.1 一致。[卷二图 5.14 和 5.16](https://lanselin.github.io/introbook_vol2/implementation-3.html) 使用十变量，五类应为 21/15/15/13/13。
 - Next 保留树或摘要页，另开独立图。标题取实际图例类别数。保存前拒绝簇数不符、跳号的树切割结果，MCP 和 WebMCP 通过 geoda_cluster_save 的 openMap 进入同一校验。没有把切割结果参数当成地图分类边界保存。
 - phase269 中文 Electron/Metal、英文 Chromium 通过。十变量原始 Ward，界面输入从 2 直接改为 5，逐条核对 77 个树叶颜色、写入值和样本 CLhc5，计数匹配教材。工具改为 k=3 后另存为 34/28/15，原五类图仍在。针对错误切割的独立回归断言通过。截图 runs/phase269/ward-map.png。
+
+### 19.9.1 / 19.10.1　密度聚类地图与未聚类记录 · 阶段 270
+
+- 实测旧版 ChicagoCCA，TOT_POP、WHITE、UNEMP。DBScan 自动半径时有 76 个成员，1 条未聚类。DBScan* 的 Min Cluster Size 可编辑，Run 先显示互达距离树，默认切点 1.95881，Save/Show Map 得 75 个成员、2 条未聚类。HDBScan 10/10 提示无簇，改 4/4 后 14、11、9、9，另有 34 条未聚类。三个右键菜单同 19.4.1。
+- 对照第一册 [DBSCAN](https://lanselin.github.io/introbook_vol1/dbscan.html#implementation-23)、[DBSCAN*](https://lanselin.github.io/introbook_vol1/dbscanstar.html#implementation-24)、[HDBSCAN](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25)。独立图例的 0 显示为 Not Clustered，标题不计噪声，表格和工具保留 0。选择类别字段才开独立图，只存分数时只写表。geoda_cluster_save 的 openMap 不能把连续分数当作类别。无簇或超过 64 类时保留表格保存，拒绝错误地图。普通 Run 保留预览，用户显式保存才写表。
+- phase270 中文 Electron/Metal 与英文 Chromium 分别实测 ItalyBanks XKM、YKM，DBSCAN 和星号模式 ε=50、MinPts=10，HDBSCAN 用教材并列边顺序。三张独立图分别为 7、2、7 簇，点击未聚类图例选中 70、149、69 条。三次逐行核对 261 行，HDBSCAN 一次写入类别、核心距离、概率、离群分数。无簇、类别上限与多列顺序另有自动断言。截图 runs/phase270/density-map.png。教材中叠加的图边与边界底图没有随结果自动添加。
 
 ## 复核依据
 

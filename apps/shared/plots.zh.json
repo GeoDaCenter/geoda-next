@@ -1,4 +1,9 @@
 {
+  "DBScan Cluster Map": "DBScan 聚类地图",
+  "DBScan* Cluster Map": "DBScan* 聚类地图",
+  "HDBScan Cluster Map": "HDBScan 聚类地图",
+  "No clusters found. Adjust the parameters and run again.": "未找到聚类。请调整参数后重新运行。",
+  "Unique Values supports up to 64 categories including noise. Only the table will be saved.": "唯一值地图最多支持 64 类（含未聚类记录）。本次仅保存到表格。",
   "Hierarchical Cluster Map": "层次聚类地图",
   "Saved labels do not match the dendrogram cut.": "类别与树状图的切割位置不一致，请重新切树。",
   "KMeans Cluster Map": "KMeans 聚类地图",

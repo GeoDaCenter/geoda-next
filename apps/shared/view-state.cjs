@@ -3,7 +3,7 @@
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
-const {clusterColors,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {densityMaps,clusterColors,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -254,16 +254,24 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 // Carry only a validated recipe across the indicator edit, never a write instruction.
 function resultViews(snapshot,view,fields){
   if(view.kind==='clusterMap'){
-    const values=fields?.[0]?.values;
-    if(!clusterMapKinds.includes(view.method)||fields?.length!==1||!view.field||fields[0].field!==view.field||
-        !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||v<1||v>20))
+    const density=densityMaps.includes(view.method);
+    const values=fields?.find(f=>f.field===view.field)?.values;
+    if(!clusterMapKinds.includes(view.method)||!view.field||fields?.length>(view.method==='hdbscan30'?6:1)||
+        !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||(density?v<0:v<1||v>20)))
       throw Error('Invalid cluster map output');
     const labels=[...new Set(values)].sort((a,b)=>a-b);
+    if(density){
+      if(labels.at(-1)===0)throw Error('No clusters found. Adjust the parameters and run again.');
+      if(labels.length>64)throw Error('Unique Values supports up to 64 categories including noise.');
+    }
     if(view.method==='ward'&&(!Number.isInteger(view.k)||view.k<2||labels.length!==view.k||
         labels.some((value,i)=>value!==i+1)))throw Error('Saved labels do not match the dendrogram cut.');
-    const colors=Object.fromEntries(labels.flatMap((v,i)=>clusterColors[v-1]?[[i,clusterColors[v-1]]]:[]));
+    const colors=Object.fromEntries(labels.flatMap((v,i)=>{
+      const color=clusterColors[density?i:v-1];
+      return color?[[i,color]]:[];
+    }));
     return checkedViews([...snapshot,{kind:'mapView',fields:[view.field],
-      options:{style:'unique',colors,clusterSource:view.method}}]);
+      options:{style:'unique',colors,clusterSource:view.method,star:view.star}}]);
   }
   if(view.kind==='neighborMatch')return checkedViews([...snapshot,view]);
   if(!quantileKinds.includes(view.kind))throw Error('Expected a local result window');
@@ -492,7 +500,10 @@ function viewState(kind,fields,options={},rect){
     }
   }
   if(kind==='mapView'){
-    if(options.style==='unique'&&clusterMapKinds.includes(options.clusterSource))view.options.clusterSource=options.clusterSource;
+    if(options.style==='unique'&&clusterMapKinds.includes(options.clusterSource)){
+      view.options.clusterSource=options.clusterSource;
+      if(options.clusterSource==='dbscan30'&&options.star===true)view.options.star=true;
+    }
     if(options.style==='themeless')view.options.style=options.style;
     if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
       view.options.k=options.k;

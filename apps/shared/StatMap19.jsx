@@ -1,4 +1,4 @@
-import {clusterMapNames} from './clusterViews.cjs';
+import {clusterMapNames,densityMaps} from './clusterViews.cjs';
 import {useDark,displayMap} from './Appearance.jsx';
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 import {LegendOptions,legendLabel,ink} from './Map33.jsx';
@@ -68,8 +68,11 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       style.editCo(all,next.colors);
     }else (changeOrder??reorder)(next.order);
   }
-  const clusterHeading=tools?.clusterSource&&method==='unique'?
-    t(clusterMapNames[tools.clusterSource])+' ('+legend.filter(l=>l.count&&l.label!=='No data').length+' '+t('clusters')+') · '+title+' · '+t('Unique Values'):null;
+  const source=method==='unique'&&tools?.clusterSource;
+  const noise=source&&densityMaps.includes(source)&&legend[0]?.label==='0';
+  const count=source&&legend.filter((l,i)=>l.count&&l.label!=='No data'&&!(noise&&i===0)).length;
+  const clusterHeading=source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source])+
+    ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
     shortcuts={<>
@@ -109,9 +112,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
           onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item,index)=>index===i?e.target.value:item.color)):
             paint({...colors,[i]:e.target.value})}/>}
         <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
-          title={legend[i].label} disabled={!legend[i].count}
+          title={noise&&i===0?t('Not Clustered'):legend[i].label} disabled={!legend[i].count}
           onClick={e=>click.select(e,()=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace'))}>
-          <span>{style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?legend[i].label:
+          <span>{noise&&i===0?t('Not Clustered'):style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?legend[i].label:
             legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
@@ -311,6 +314,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   });
   const opts=state.savedView?.options;
   const clusterSource=opts?.clusterSource&&sources[0]===state.savedView.fields[0]?opts.clusterSource:undefined;
+  const star=clusterSource==='dbscan30'&&opts?.star===true;
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
   const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||match&&sources.length<2));
@@ -365,7 +369,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource}:{}),
+      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource,star}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
@@ -434,7 +438,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,clusterSource,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
