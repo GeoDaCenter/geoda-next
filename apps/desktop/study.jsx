@@ -14,7 +14,8 @@ function View() {
       key={s.epoch} version={s.version}
       kind={s.kind}
       owner={s.owner}
-      mapHost={{closed:s.closedMaps,publish:(role,model,reopen)=>window.study.mapWindow(s.epoch,s.version,role,model,reopen)}}
+      mapHost={{onInference:window.study.onInference,infer:action=>window.study.infer(s.epoch,s.version,action),
+        closed:s.closedMaps,publish:(role,model,reopen)=>window.study.mapWindow(s.epoch,s.version,role,model,reopen)}}
       openSource={field=>window.study.sourceMap(s.epoch,s.version,field)}
       mapReady={()=>window.study.mapReady(s.epoch,s.version)}
       record={(fields,options,summary)=>window.study.record(s.epoch,s.version,fields,options,summary)}

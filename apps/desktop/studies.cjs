@@ -182,6 +182,13 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       else open(kind);
     }
   });
+  function infer(peer,version,action){
+    const source=views.get(peer?.sourceId);
+    if(!peer?.ready||peer.role!=='significance'||peer.output?.renderer!=='lisa'||!peer.output.colors||
+      (peer.version??0)!==version||!source||source.epoch!==state()?.epoch||source.busy||source.active)return false;
+    return require('./renderer-query.cjs')(source.win,'lisa-parent',action,120000);
+  }
+  ipcMain.handle('lisa-infer',(event,epoch,version,action)=>state()?.epoch===epoch&&infer(find(event),version,action));
   ipcMain.on('study-map-ready',(event,epoch,version)=>{
     const v=find(event);
     if(v?.output&&v.epoch===epoch&&(v.version??0)===version)v.ready=true;
@@ -449,6 +456,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       clusterMembers:id=>activeWindow(id).members,
       weights:matrixHost.weights,
       lisaRun:id=>activeWindow(id).lisaRun,
+      infer:(id,version,action)=>infer(activeWindow(id),version,action),
       lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
       show(view,id,allowTiles,lisaRun,movieRevision){
         const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);

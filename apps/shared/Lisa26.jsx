@@ -17,7 +17,7 @@ import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx'
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
-import {lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
+import {inferenceAction,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
 import commands from './commands.json';
 
 const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
@@ -343,7 +343,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=joinKinds.includes(kind),quantile=quantileKinds.includes(kind);
   const portable=localMaps.includes(kind);
-  const hiddenMaps=React.useContext(MapHost)?.closed;
+  const host=React.useContext(MapHost),hiddenMaps=host?.closed;
+  const running=React.useRef(false);
   const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
   const [writeIndicators,setWriteIndicators]=useState(!saved);
@@ -497,12 +498,31 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const request=(action,params)=>run({model:'weights22',options:name==='@knn'?
     {action,name:'',params:{...params,knn}}:{action,name,params}});
   async function execute(fn){
-    if(busy)return;
+    if(busy||running.current)return false;
+    running.current=true;
     wait(true);warn('');
-    try{await fn();setMenu(null);open('');warn('')}catch(e){warn(e.message)}finally{wait(false)}
+    try{await fn();setMenu(null);open('');warn('');return true}
+    catch(e){warn(e.message);return false}
+    finally{running.current=false;wait(false)}
   }
+  React.useLayoutEffect(()=>{
+    if(!portable||!result||!visible.significance)return;
+    return host?.onInference?.(async action=>{
+      if(!inferenceAction(action)||editing||popup||busy||running.current)return false;
+      if(action.threshold!==undefined){
+        if(method==='alpha'&&action.threshold===result.inference.alpha)return 'unchanged';
+        return filter(action.threshold);
+      }
+      const {permutations,seed:nextSeed=result.seed,ranges:nextRanges=result.ranges}=action;
+      if(!await calculate({permutations,seed:nextSeed,ranges:nextRanges}))return false;
+      setCount(repeats.includes(permutations)?String(permutations):'other');
+      setCustom(String(permutations));
+      fix(true);setSeed(String(nextSeed));setRanges(String(nextRanges));
+      return true;
+    });
+  });
   function calculate(config=null){
-    execute(async()=>{
+    return execute(async()=>{
       const n=config?.permutations??Number(count==='other'?custom:count);
       const value=config?.seed??(fixed?Number(seed):Date.now());
       if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
@@ -558,7 +578,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     });
   }
   function filter(value,method='alpha'){
-    execute(async()=>{
+    return execute(async()=>{
       const alpha=Number(value);
       if(alpha!==result.inference.alpha){
         const inference=await request('lisaFilter',{p:result.p,alpha});

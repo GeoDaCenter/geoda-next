@@ -172,6 +172,11 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,output:model,initialRect}];
     });
   }
+  function infer(peer,version,action){
+    const source=views.find(v=>v.id===peer.sourceId);
+    return peer.ready&&peer.role==='significance'&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
+      (peer.version??0)===version&&(source?.onInference?.(action)??false);
+  }
   React.useLayoutEffect(()=>{
     snapshot.current=()=>views.map(snapshotView).filter(Boolean);
     return ()=>{snapshot.current=null};
@@ -192,6 +197,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       analysisRows:id=>analysisRows(lookup(id)),
       clusterMembers:id=>lookup(id).members,
       lisaRun:id=>lookup(id).lisaRun,
+      infer:(id,version,action)=>infer(lookup(id),version,action),
       show(view,id,allowTiles,lisaRun,movieRevision){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,allowTiles,id:prior?.id??++serial.current,
@@ -396,7 +402,8 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
           <FloatingView
             key={v.id}
             item={v}
-            mapHost={{closed:Object.entries(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+            mapHost={{onInference:fn=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
+              infer:action=>infer(v,v.version??0,action),closed:Object.entries(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
               publish:(role,model,reopen)=>publish(v,role,model,reopen)}}
             openSource={field=>{
               if(v.kind==='colocation'&&v.settings?.fields.includes(field))

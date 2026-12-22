@@ -13,7 +13,7 @@ import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
 import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
-import {lisaPartition} from './lisa26.mjs';
+import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
@@ -315,7 +315,7 @@ export const workspaceTools=[
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
-  tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold alone or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without scope, links or cell filters. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
     {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
       rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
@@ -706,6 +706,9 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
+    ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
+      cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,permutations:item.output.result.permutations,
+      seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
     ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
     fields:item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
@@ -1261,6 +1264,19 @@ export async function workspaceCommand(name,args,host){
   }
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
+  if(name==='geoda_view_update'&&prior?.role==='significance'&&prior.kind==='mapOutput'){
+    const {epoch:unused,id,...action}=args;
+    if(!prior.ready||!prior.summary||!inferenceAction(action))throw Error('Choose threshold alone or permutations with optional seed and ranges.');
+    const updated=await host.infer(id,prior.version,action);
+    current();
+    if(!updated)throw Error('Check the source analysis window and try again.');
+    if(updated==='unchanged')return {epoch,view:prior};
+    const view=await waitFor(()=>{
+      const child=windows().find(w=>w.id===id);
+      return child?.ready&&child.version>prior.version&&child;
+    });
+    return {epoch,view};
+  }
   if(name==='geoda_tsne_control'){
     if(prior?.kind!=='tsne')throw Error('Choose an open t-SNE window.');
     const progress=await host.query(epoch,{model:'cluster_tool',method:'tsne',job:{id:prior.id,action:args.action}});

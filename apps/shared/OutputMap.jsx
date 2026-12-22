@@ -11,12 +11,17 @@ import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {usePlotText} from './locale.jsx';
 import {Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {MapHost} from './MapWindow.jsx';
+import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
 export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
+  const host=React.useContext(MapHost);
+  const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
+  const [pending,wait]=useState(false);
   const links={onSelect,onPreview,onCancel};
-  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(false,undefined,undefined,t);
+  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(pending,undefined,undefined,t);
   const controls=React.useRef(null);
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
@@ -69,6 +74,23 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
   const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
+  async function infer(action){
+    dismiss();wait(true);warn('');
+    try{
+      if(!await host.infer(action))warn(t('Check the source analysis window and try again.'));
+    }catch(e){warn(e.message)}
+    finally{wait(false)}
+  }
+  function run(e){
+    e.preventDefault();
+    const form=new FormData(e.currentTarget);
+    infer({permutations:Number(form.get('permutations')),ranges:Number(form.get('ranges')),
+      seed:form.has('fixed')?Number(form.get('seed')):Date.now()});
+  }
+  const back=(label,page='main')=><button data-back="" data-submenu={page}
+    onClick={()=>setMenu({...menu,page})}>‹　{t(label)}</button>;
+  const submenu=(label,page)=><button data-submenu={page}
+    onClick={()=>setMenu({...menu,page})}>{t(label)}</button>;
   function image(action){
     if(display)return controls.current.save(action);
     exportLisaMap(panel,m.type,action,epoch).catch(e=>warn(e.message));
@@ -78,11 +100,32 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {menu?.page==='shape'?<>
-        <button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　Selection Shape</button>
+      {linked&&menu?.page==='random'?<>
+        {back('Randomization')}
+        {[99,199,499,999].map(n=><button key={n} data-repeat={n} aria-pressed={m.result.permutations===n}
+          onClick={()=>infer({permutations:n})}>{n}</button>)}
+        {submenu('Other (up to 99999)…','custom')}
+      </>:linked&&menu?.page==='custom'?<>
+        {back('Other permutations','random')}
+        <form onSubmit={run} data-linked-random="">
+          {[['permutations','Permutations',9,99999],['seed','Random seed',0,Number.MAX_SAFE_INTEGER],['ranges','CPU ranges',1,256]].map(
+            ([name,label,min,max])=><label key={name}>{t(label)}
+              <input required name={name} style={{width:112,marginLeft:'auto'}} type="number" min={min} max={max} defaultValue={m.result[name]}/>
+            </label>)}
+          <label><input type="checkbox" name="fixed" defaultChecked
+            onChange={e=>e.target.form.elements.seed.disabled=!e.target.checked}/>{t('Use specified seed')}</label>
+          <button data-stay="" type="submit">{t('Run')}</button>
+        </form>
+      </>:linked&&menu?.page==='filter'?<>
+        {back('Significance Filter')}
+        {levels.map(threshold=><button key={threshold} data-threshold={threshold} disabled={threshold<m.view.floor}
+          aria-pressed={threshold===m.view.cutoff} onClick={()=>infer({threshold})}>p ≤ {threshold}</button>)}
+      </>:menu?.page==='shape'?<>
+        {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
-        <button data-submenu="shape" onClick={()=>setMenu({...menu,page:'shape'})}>{t('Selection Shape')}</button>
+        {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
+        {submenu('Selection Shape','shape')}
         {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
         {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
         {(m.paired||display)&&<>
@@ -92,6 +135,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         </>}
       </>}
     </LisaMenu>
+    {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
     <div className="lisa-work">
       {m.paired?<PairMap type={m.type} panel={panel}/>:<Panel {...panel} display={display}/>}

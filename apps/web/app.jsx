@@ -542,6 +542,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           },
           weights:changeWeights,
           lisaRun:id=>automation.current.lisaRun(id),
+          infer:(...args)=>automation.current.infer(...args),
           state(){
             const {scene,epoch}=latest.current;
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,selectedSlots:latest.current.selected};

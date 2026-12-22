@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动见 22.1.1，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -916,6 +916,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 21.3 实机中频数图每十组重复，含浅紫与深紫，纵轴 0、198、395、593。Next 改为与直方图共用 GdaConst::qualitative_colors 对应的十色，距离刻度落在组边界，宽度不足时跳过中间标签。参考旧版 GdaSpline 的绘制方式，以相邻中点二次曲线近似，保留 Rust 拟合值和联动。旧版不含图片菜单，Next 在 Save & Export 增加复制和带尺寸、单位及 DPI 的 PNG 保存。geoda_plot_image 复用同一 SVG 导出。
 - visit287 桌面深色中文、Web 英文。核对循环、标尺不重叠、曲线和单位翻译。MCP 与 WebMCP 输出 720 × 390、720 × 393，距离图另存 PNG，桌面解码宽 1000，Web 1000 × 545。截图 runs/phase287/palette.png、dimensions.png。未实测这两个图的系统剪贴板写入。
+
+### 22.1.1　从显著性图更新两张关联地图 · 阶段 288
+
+- 对照 [第 16 章图 16.2–16.3](https://lanselin.github.io/introbook_vol1/local-moran.html)。在旧版 GeoDa 打开 Oaxaca 的 p_PHA 2010、Queen，同时勾选 Cluster 和 Significance。显著性图右键 Randomization → Other 输入 99999，两图一同刷新。聚类图右键 Significance Filter → 0.01，显著性图非显著数从 453 变为 523。
+- 两端的显著性图增加 99 / 199 / 499 / 999、其他次数、指定种子及 CPU 分段和筛选子菜单。自定义参数用同一内嵌表单。通过来源窗口调用已有 Rust 计算和推断，保留窗口 ID 及局部显示状态。MCP 和 WebMCP 的 geoda_view_update 接受显著性子窗口 ID，可单独传 threshold 或传 permutations 及可选 seed、ranges。
+- visit288 在 Electron / Metal 中文与 Chromium 英文通过。999 次初始 454/72/35/9，99999 次聚类 453/42/48/12/15、显著性 453/70/34/11/1/1。0.01 筛选后 523/34/11/1/1，读取第 1 组 34 条。拒绝越界次数和混用两种操作。截图 runs/phase288/significance.png。尚需对照子窗口选择、保存及地图工具。
 
 ## 复核依据
 

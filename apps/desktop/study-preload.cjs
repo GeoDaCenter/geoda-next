@@ -3,6 +3,17 @@ contextBridge.exposeInMainWorld('study', {
   sourceMap:(epoch,version,field)=>ipcRenderer.send('co-source-map',epoch,version,field),
   mapWindow:(epoch,version,role,model,reopen)=>ipcRenderer.send('study-map-window',epoch,version,role,model,reopen),
   mapReady:(epoch,version)=>ipcRenderer.send('study-map-ready',epoch,version),
+  infer:(epoch,version,action)=>ipcRenderer.invoke('lisa-infer',epoch,version,action),
+  onInference(callback){
+    const listener=async(event,action)=>{
+      const [port]=event.ports;
+      try{port.postMessage({result:await callback(action)})}
+      catch(error){port.postMessage({error:error.message})}
+      finally{port.close()}
+    };
+    ipcRenderer.on('lisa-parent',listener);
+    return ()=>ipcRenderer.removeListener('lisa-parent',listener);
+  },
   onLisaMap(callback){
     ipcRenderer.on('lisa-map',async(event,args)=>{
       const [port]=event.ports;

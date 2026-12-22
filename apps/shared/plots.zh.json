@@ -1,4 +1,7 @@
 {
+  "Other (up to 99999)…": "其他（最多 99999 次）…",
+  "Check the source analysis window and try again.": "请检查原分析窗口后重试。",
+  "Updating linked maps…": "正在更新关联地图…",
   "Save Rows (full precision)…": "保存逐行数据（完整精度）…",
   "Restore the original smoothing settings before applying.": "恢复默认平滑参数，点击应用后生效。",
   "Bandwidth controls the local share of observations. Iterations reduce outlier influence. Delta skips nearby fits.": "带宽控制局部拟合使用的观测比例。迭代可以降低异常值的影响。Delta 控制跳过相邻拟合的距离。",

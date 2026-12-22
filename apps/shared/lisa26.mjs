@@ -33,6 +33,17 @@ export function matchGroups(result,cutoff,view){
 
 // One slot per source row, including missing values and islands.
 // Applying another filter never changes the permutation experiment.
+// A linked significance map may change inference, never the source variables or weights.
+export function inferenceAction(action){
+  if(!action||typeof action!=='object'||Array.isArray(action))return false;
+  const keys=Object.keys(action),{threshold,permutations,seed,ranges}=action;
+  if(keys.includes('threshold'))return keys.length===1&&Number.isFinite(threshold)&&threshold>0&&threshold<=1;
+  return keys.every(k=>['permutations','seed','ranges'].includes(k))&&
+    Number.isInteger(permutations)&&permutations>=9&&permutations<=99999&&
+    (seed===undefined||Number.isSafeInteger(seed)&&seed>=0)&&
+    (ranges===undefined||Number.isInteger(ranges)&&ranges>=1&&ranges<=256);
+}
+
 export const levels=[.05,.01,.001,.0001,.00001];
 const greens=['#b9eba3','#7ece84','#42aa61','#168347','#004529','#00321c'];
 const special=[[-1,'Neighborless','#989eac'],[-2,'Undefined','#f5ecd7']];

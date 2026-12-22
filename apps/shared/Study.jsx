@@ -37,7 +37,10 @@ import {OutputMap} from './OutputMap.jsx';
 export function Study({version,...props}) {
   // A new recipe remounts the controls. Keep the report log local to the window.
   const reportLog=React.useMemo(()=>[],[props.owner,props.state.epoch,props.kind]);
-  return <MapHost.Provider value={props.mapHost}><Content key={version} {...props} reportLog={reportLog}/></MapHost.Provider>;
+  // Refresh linked results in place without resetting this window's brush or colors.
+  const output=props.state.output;
+  const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
+  return <MapHost.Provider value={props.mapHost}><Content key={key} {...props} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;
