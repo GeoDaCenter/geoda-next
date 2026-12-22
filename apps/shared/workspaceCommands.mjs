@@ -204,8 +204,10 @@ export const workspaceTools=[
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
     {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
-  tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. hideMap requires showGraph. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
-    {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
+  tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. Set camera [x,y,zoom] with zoom 1–24, legendWidth, legendPosition or dockLegend. Online basemaps require online=true. hideMap requires showGraph. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
+    {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,
+      camera:list(3,3,number(-1,24)),basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
+      legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
@@ -1479,9 +1481,16 @@ export async function workspaceCommand(name,args,host){
     const {id,epoch:unused,...settings}=args;
     const weightsName=settings.weightsName??prior?.options?.weightsName??initial.project.activeWeights;
     if(!initial.project.weightNames?.includes(weightsName))throw Error('Choose an available weights matrix.');
-    const config={...prior?.options,...settings,weightsName};
-    const same=prior?.options?.connectivity===config.connectivity;
-    if(!same)delete config.display;
+    const connectivity=settings.connectivity??prior?.options?.connectivity??'histogram';
+    const same=prior?.options?.connectivity===connectivity;
+    const config={...(same&&prior.options),...settings,weightsName,connectivity};
+    if(connectivity==='histogram'&&['camera','basemap','online','labels','rivers','monochrome','transparency','legendWidth','legendPosition','dockLegend'].some(k=>k in settings))
+      throw Error('Choose a connectivity map or graph.');
+    if(settings.dockLegend&&settings.legendPosition)throw Error('Choose a legend position or dock the legend.');
+    if(settings.dockLegend)delete config.legendPosition;
+    if(Object.hasOwn(onlineThemes,settings.basemap)!==(settings.online===true))throw Error('Online styles require online=true.');
+    if(['labels','rivers','monochrome','transparency'].some(k=>k in settings)&&(!config.basemap||config.basemap==='none'))
+      throw Error('Choose a basemap first.');
     if(settings.display){
       config.display={...(same&&prior?.options?.display),...settings.display};
       if(settings.display.showGraph===false&&settings.display.hideMap===undefined)config.display.hideMap=false;
@@ -1491,7 +1500,7 @@ export async function workspaceCommand(name,args,host){
     const histogram=view.options.connectivity==='histogram'?await host.query(epoch,{model:'weights22',
       options:{action:'connectivity',name:weightsName,intervals:view.options.intervals}}):null;
     current();
-    const target=host.show(view,id);
+    const target=host.show(view,id,settings.online===true);
     const ready=await waitFor(()=>windows().find(w=>w.id===target.id&&w.version===target.version&&w.ready));
     return {epoch,view:ready,...(histogram&&{histogram})};
   }

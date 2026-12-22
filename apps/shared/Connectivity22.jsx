@@ -1,5 +1,7 @@
 import {usePlotText} from './locale.jsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
+import {MapViewport} from './MapViewport.jsx';
+import {LegendDock} from './LegendDock.jsx';
 import {widths} from './LisaConnectivity.jsx';
 import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
@@ -154,10 +156,20 @@ export function layout(geometry,mercator=false){
   return {centers,paths,bounds,...(extent&&{extent})};
 }
 
-function MapView({result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}){
+function ConnectionMap(props){
+  const {data,selected,onSelect,navigation}=props;
+  const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
+  return <MapViewport {...navigation} {...{geo,selected,onSelect}} keys={data.keys}>
+    {viewport=><MapView {...props} viewport={viewport} geo={geo}/>}
+  </MapViewport>;
+}
+
+function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}){
   const graph=display?.showGraph??previewGraph;
   const showNeighbors=display?.showNeighbors??true;
-  const {centers,paths}=useMemo(()=>layout(data.geometry),[data.geometry]);
+  const {centers,paths}=useMemo(()=>geo??layout(data.geometry),[data.geometry,geo]);
+  const {nav,base,stack,redraw}=viewport??{};
+  const canvas=useRef();
   const t=usePlotText();
   const {matrix:{neighbors:rows},ids,colors}=result;
   const [focus,setFocus]=useState(null);
@@ -225,32 +237,42 @@ function MapView({result,data,graph:previewGraph,display,selected,onSelect,onPre
       <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
     </div>}
     {knn&&<LinkRange {...{result,minimum,setMinimum,onSelect}}/>}
-    <div className="wm-viewport">
-      <svg {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
+    <div className={display?'wm-geo':undefined} style={display?undefined:{display:'contents'}} ref={canvas}>
+    {display&&<LegendDock {...legend} title={t('Map')+' – '+data.name}
+      configure={()=>canvas.current.closest('.wm22').querySelector('[data-lisa-trigger]')?.click()}>
+      <div className="wm-key"><i/>({ids.length})</div>
+    </LegendDock>}
+    <div className="wm-viewport" ref={base?.canvas}>
+      <svg key={redraw} {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
         onPointerMove={e=>{brush.bind.onPointerMove(e);over(e)}} onPointerLeave={leave}
         onPointerDown={e=>{
           // Commit a hover through the existing preview transaction. Cancel
           // followed by an immediate click would reuse the pre-cancel revision.
           if(e.button===0){setFocus(null);held.current=false}else leave();
           brush.bind.onPointerDown(e)
-        }}>
-        {!hide&&paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"
+        }} {...nav?.bind}>
+        {base?.layer}
+        {stack?.below.map(v=>v.artwork)}
+        {stack?.visible!==false&&!hide&&paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"
           data-related={showNeighbors&&around.has(i)} strokeWidth={(showNeighbors&&around.has(i))||active.has(i) ? .86 : .44}
           stroke={active.has(i)&&display?display.selectedOutline:showNeighbors&&around.has(i)?outline:display?'#24683b':'#728996'}
           opacity={display&&active.size&&!active.has(i)&&!(showNeighbors&&around.has(i))?.3:1}
-          fillOpacity={display||active.has(i)||around.has(i)?1:opacity/100}
+          fillOpacity={display?(base.opacity??1)*stack.opacity:active.has(i)||around.has(i)?1:opacity/100}
+          vectorEffect="non-scaling-stroke"
           fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':display?'#359f56':'#e2edf2'}>
           <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></path>)}
-        {graph&&<>
-          <path data-connectivity-edges="" d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
+        {graph&&stack?.visible!==false&&<>
+          <path data-connectivity-edges="" vectorEffect="non-scaling-stroke" d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
           {marked&&<path data-links35="" d={marked} fill="none" stroke="#0072d4" strokeWidth="2.4" pointerEvents="none"/>}
           {centers.map((p,i)=>p&&<circle key={i} data-slot={i} data-related={showNeighbors&&around.has(i)} cx={p[0]} cy={p[1]}
             stroke={display&&active.has(i)?display.selectedOutline:undefined}
             r={active.has(i)?4:showNeighbors&&around.has(i)?3:display?1:2} fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:edge}>
             <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></circle>)}
         </>}
-        {brush.overlay}
+        {stack?.above.map(v=>v.artwork)}
+        {nav&&nav.mode!=='select'?nav.overlay:brush.overlay}
       </svg>
+    </div>
     </div>
     <div className="wm-status" data-neighbor-count={around.size}>
       {active.size===1?ids[[...active][0]]:active.size+' '+t('selected')} · {around.size} {t('neighbors')}
@@ -259,5 +281,6 @@ function MapView({result,data,graph:previewGraph,display,selected,onSelect,onPre
   </>;
 }
 export function Connectivity22(props){
-  return props.view==='histogram'?<Histograms108 {...props} Chart={Histogram}/>:<MapView {...props} graph={props.view==='graph'}/>;
+  const Map=props.display?ConnectionMap:MapView;
+  return props.view==='histogram'?<Histograms108 {...props} Chart={Histogram}/>:<Map {...props} graph={props.view==='graph'}/>;
 }

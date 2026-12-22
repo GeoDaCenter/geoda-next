@@ -34,7 +34,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         owner: v.id,
         kind: v.kind,
         output:includeOutput?v.output:undefined,
-        mapLayers:lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer)?layerList(s.project):undefined,
+        mapLayers:v.kind==='weights22'||lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer)?layerList(s.project):undefined,
         closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
         savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
@@ -242,7 +242,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
     if(spec?.model==='lisa_layers'&&v&&v.epoch===epoch&&state()?.epoch===epoch&&
-        (lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer))){
+        (v.kind==='weights22'||lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer))){
       if(spec.action==='snapshot')return requestWorkspace(epoch,{op:'study',spec:{model:'map_image'}}).then(overlayShapes);
       if(spec.action==='add'||spec.action==='settings')return layerTool(spec.action);
     }

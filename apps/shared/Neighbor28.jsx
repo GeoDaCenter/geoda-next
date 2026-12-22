@@ -8,9 +8,8 @@ import {Match84} from './Match84.jsx';
 import {periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
-import {useSvgNavigation} from './CartogramNavigation.jsx';
-import {useLisaBase} from './LisaBase.jsx';
-import {useLisaLayers} from './LisaLayers.jsx';
+import {MapViewport as MatchViewport} from './MapViewport.jsx';
+export {MatchViewport};
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout,layoutImage} from './lisa-layout.mjs';
 import {registerLisaMap} from './lisa-image.mjs';
@@ -135,22 +134,6 @@ export function useMatchImages(epoch,warn){
     <button data-match-export="" onClick={()=>image(false)}>{t('Save Image As…')}</button></>;
   const dialog=preview&&<LisaLayoutPreview scene={preview} close={()=>open(null)} epoch={epoch} type="matches"/>;
   return {actions,dialog,current};
-}
-
-export function MatchViewport({children,geo,epoch,owner,run,warn,keys,selected,onSelect,images,ready=true}){
-  const [camera,setCamera]=useState([.5,.5,1]);
-  const [redraw,refresh]=useState(0);
-  const stack=useLisaLayers({geo},{epoch,run,warn},camera[2]);
-  const base=useLisaBase(geo,camera,epoch,run,false,redraw);
-  const nav=useSvgNavigation(camera,setCamera,owner,()=>{
-    const marked=new Set(selected);
-    onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
-  },()=>refresh(n=>n+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
-  const capture={id:epoch+'/'+owner,images,camera,setCamera,base,stack,ready};
-  return <>
-    {nav.toolbar}{base.prompt}{base.connection}
-    {children({nav,base,stack,redraw,capture})}
-  </>;
 }
 
 export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}){

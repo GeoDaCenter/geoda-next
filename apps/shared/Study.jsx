@@ -147,7 +147,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
       ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (
         <Moran23 {...props} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : kind==='weights22' ? (
-        <Weights22 {...props} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
+        <Weights22 {...props} epoch={epoch} owner={owner} allowTiles={state.allowTiles} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
       ) : ['heat30','dbscan30','hdbscan30'].includes(kind) ? (
         <Density30 epoch={epoch} {...props} initialFit={state.lisaResult?.fit}/>
       ) : kind==='match22' ? (

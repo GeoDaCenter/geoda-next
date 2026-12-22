@@ -508,7 +508,13 @@ function viewState(kind,fields,options={},rect){
       if(Number.isFinite(v)&&v>=min&&v<=max&&(['span','delta'].includes(k)||Number.isInteger(v)))view.options[k]=v;
     }
   }
-  if(kind==='mapView'&&options.basemap!=null){
+  const connectionMap=kind==='weights22'&&!!view.options.display;
+  if(connectionMap){
+    const c=options.camera??[.5,.5,1];
+    if(!Array.isArray(c)||c.length!==3||!c.every(Number.isFinite)||c[0]<-1||c[0]>2||c[1]<-1||c[1]>2||c[2]<1||c[2]>24)return null;
+    view.options.camera=c.slice();
+  }
+  if((kind==='mapView'||connectionMap)&&options.basemap!=null){
     if(!baseSources.includes(options.basemap))return null;
     view.options.basemap=options.basemap;
     if(options.transparency!=null){
@@ -518,7 +524,7 @@ function viewState(kind,fields,options={},rect){
     for(const k of ['labels','rivers','monochrome'])if(typeof options[k]==='boolean')view.options[k]=options[k];
     // The current session's permission to fetch tiles is deliberately absent.
   }
-  if(kind==='mapView'||kind==='cartogram'||kind==='conditional'){
+  if(connectionMap||kind==='mapView'||kind==='cartogram'||kind==='conditional'){
     const {legendPosition:p,legendWidth}=options;
     if(legendWidth!=null&&legendWidth!==0){
       if(!Number.isInteger(legendWidth)||legendWidth<140||legendWidth>480)return null;

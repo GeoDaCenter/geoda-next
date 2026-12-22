@@ -91,7 +91,7 @@ function IntervalDialog({intervals,entry,apply,close}){
   </dialog>;
 }
 
-export function Weights22({view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
   const pinned=savedView?.options?.weightsName;
   const active=pinned||currentWeights;
@@ -109,6 +109,13 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
   const settings=savedView?.options;
   const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
   const [display,configure]=useState(()=>pinned&&view!=='histogram'?connectivityDisplay(view,settings?.display):null);
+  const [navigation,onNavigation]=useState(null);
+  const [legendWidth,setWidth]=useState(settings?.legendWidth);
+  const [position,onPosition]=useState(settings?.legendPosition);
+  const legend={width:legendWidth,position,onPosition,onWidth:(width,anchor)=>{
+    setWidth(width||undefined);
+    if(anchor)onPosition(anchor);
+  }};
   const connection={options:display,configure:patch=>configure(prev=>({
     ...prev,...patch,...(patch.showGraph===false&&{hideMap:false})
   }))};
@@ -256,10 +263,11 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
   const contig=kind==='queen'||kind==='rook';
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
-    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned}),...(display&&{display})},
+    if(display&&!navigation)return;
+    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned}),...(display&&{display,...navigation,legendWidth,legendPosition:position??undefined})},
       {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
     else if(!active||preview)record?.(null,null);
-  },[view,stats,axes,intervals,barColor,active,result,preview,display]);
+  },[view,stats,axes,intervals,barColor,active,result,preview,display,navigation,legendWidth,position]);
   const graph=target||result;
   const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
   const connectivity=<>
@@ -423,6 +431,7 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
           <Isolates {...{result,onSelect}}/></>}
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
+            navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}
             query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={graph=>setSave(graph||true)}/>
           {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
@@ -461,6 +470,16 @@ const style=`
 .wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
 .wm22[data-standalone] .wm-body{display:flex;min-height:0}
 .wm22[data-standalone] main{width:100%;height:100%;border:none;border-radius:0}
+.wm22 .cart-tools{display:flex;gap:3px;padding:3px 7px;border-bottom:1px solid #ccd9e2;flex:none;overflow-x:auto}
+.wm22 .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
+.wm22 .cart-tools img{width:22px;height:22px}
+.wm22 .cart-tools button:nth-child(2){margin-right:8px}
+.wm22 .cart-tools button[aria-pressed=true]{border-color:#52918d;background:#ddf3ef}
+.wm22 .wm-geo{position:relative;flex:1;display:flex;min-height:170px}
+.wm22 .wm-geo .wm-viewport{overflow:hidden;background:transparent;min-width:0;border-radius:0}
+.wm22 .wm-geo .wm-viewport svg{display:block}
+.wm22 .wm-key{padding:10px;display:flex;align-items:center;gap:6px}
+.wm22 .wm-key i{background:#359f56;width:14px;height:14px}
 .wm22[data-standalone]{gap:4px;padding:5px}
 .wm22 [data-open-connectivity] button{flex:1 1 100px}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
