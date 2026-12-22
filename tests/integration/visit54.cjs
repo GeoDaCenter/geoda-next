@@ -23,7 +23,6 @@ async function multi54(kind,step,arg){
   const counts=()=>all('[data-lisa-cluster]').map(b=>+b.dataset.n);
   const selected=n=>+root()?.dataset.count===n;
   const marked=()=>all('[data-lisa-map=cluster]').map(m=>Array.from(m.querySelectorAll('[data-marked=true]'),e=>+e.dataset.slot));
-  const lines=n=>q('canvas[role=img]')?.dataset.selected===String(n);
   if(step==='run'){
     await wait(()=>q('#lisa26-weights')&&q('#lisa28-epsg'));
     if(q('#lisa26-weights').value!=='@knn'||+q('#lisa28-epsg').value!==3435||+q('#lisa28-k').value!==6)throw Error('Chicago weights');
@@ -64,7 +63,7 @@ async function multi54(kind,step,arg){
   }
   if(step==='row'){
     await click('[data-core="599"] button');
-    await wait(()=>selected(1)&&lines(1));
+    await wait(()=>selected(1));
     return marked()[0];
   }
   if(step==='groups'){
@@ -74,20 +73,27 @@ async function multi54(kind,step,arg){
     }
     await set('#groups54',1);
     const n=arg==='either'?4:3;
-    await wait(()=>selected(n)&&lines(n)&&all('[data-core][aria-selected=true]').length===n);
-    const chart=()=>q('canvas[role=img]');
-    await wait(()=>chart()?.geodaPixels&&chart().dataset.renderer==='webgpu');
-    const {orange,ink}=await chart().geodaPixels();
-    if(!orange||!ink)throw Error('Missing PCP frame '+orange+' '+ink);
+    await wait(()=>selected(n)&&all('[data-core][aria-selected=true]').length===n);
     const profiles=all('[data-core]').map(t=>[+t.dataset.core,t.querySelector('button').innerText,
         ...Array.from(t.querySelectorAll('[data-profile]'),v=>+v.dataset.profile)]);
-    return {rendered:orange>0&&ink>0,marks:marked()[0],profiles,sizes:all('#groups54 option').map(o=>+o.dataset.count)};
+    return {marks:marked()[0],profiles,sizes:all('#groups54 option').map(o=>+o.dataset.count)};
   }
 }
 async function visit54(h){
   await h.load('ChicagoSDOH',791);
   let kind='localBi';
-  const ui=(step,arg=null)=>h.study(multi54,kind,step,arg);
+  let firstFrame;
+  const ui=async(step,arg=null)=>{
+    const result=await h.study(multi54,kind,step,arg);
+    if(step==='groups'){
+      const hash=await h.parallel(require('./linked-parallel.cjs'),arg==='either'?4:3,true);
+      if(firstFrame===hash)throw Error('PCP failed to redraw after group selection');
+      firstFrame=hash;
+      result.rendered=true;
+    }
+    if(step==='row')await h.parallel(require('./linked-parallel.cjs'),1);
+    return result;
+  };
   await h.open(kind,'Space');
   const bi={counts:await ui('run'),cross:await ui('swap'),cells:{}};
   for(const [tag,n] of [['1-1',15],['2-2',74],['3-all',15],['all-3',38]]){

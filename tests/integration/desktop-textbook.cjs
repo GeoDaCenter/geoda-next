@@ -86,6 +86,11 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
+    async parallel(...args){
+      const child=await until(()=>[...studies.views.values()].find(v=>v.role==='localParallel'&&v.ready&&
+        studies.views.get(v.sourceId)?.win===study),'linked PCP');
+      return js(child.win,...args);
+    },
     async toolbarWidths(inspect){
       const win=getToolbar(),[width,height]=win.getContentSize();
       win.setResizable(true);

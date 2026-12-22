@@ -35,12 +35,14 @@ export function Knn28({config,change,prefix='lisa28'}){
       onChange={e=>set({epsg:+e.target.value})}/></label>}
   </>;
 }
-export function Variables28({data,time,kind,fields,onChange}){
+export function Variables28({data,time,kind,fields,onChange,expanded=false}){
   const t=usePlotText();
   if(kind==='localBi')return <>
     <Moran24 {...{data,time,fields,onChange}} kind="moranBi"/>
     <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>
   </>;
+  const picker=<VariablePicker id="lisa28-fields" columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;
+  if(expanded)return picker;
   return <details className="vars28" onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}
     onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
     <style>{`
@@ -51,13 +53,14 @@ export function Variables28({data,time,kind,fields,onChange}){
       .xp-root .vars28 input[type=checkbox]{width:14px;padding:0}
       .xp-root .vars28 .vp-list{max-height:28vh}
     `}</style>
-    <summary title={fields.join(', ')}>Variables ({fields.length}) · {fields.join(', ')||'Choose…'}</summary>
-    <VariablePicker id="lisa28-fields" columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>
+    <summary title={fields.join(', ')}>{t('Variables')} ({fields.length}) · {fields.join(', ')||t('Choose…')}</summary>
+    {picker}
   </details>;
 }
 export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,probe}){
-  const options=useMemo(()=>({kind:'pcp',columns:data.columns,names:result.fields,standard:true,shape:'rectangle'}),[result.fields,data.columns]);
-  return <div className="lisa-panel"><h3>Parallel Coordinate Plot</h3>
+  const t=usePlotText();
+  const options=useMemo(()=>({kind:'pcp',t,columns:data.columns,names:result.fields,standard:true,shape:'rectangle'}),[result.fields,data.columns,t]);
+  return <div className="lisa-panel"><h3>{t('Parallel Coordinate Plot')}</h3>
     <Plot {...{options,data,selected,onSelect,onPreview,onCancel,probe}}/>
   </div>;
 }

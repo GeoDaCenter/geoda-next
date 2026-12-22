@@ -10,8 +10,7 @@ async function controls(step){
     throw Error(step+' timed out '+document.body.innerText.slice(-280));
   }
   if(step==='pcp'){
-    await wait(()=>q('.lisa-work .lisa-panel:first-child canvas[role=img]')&&q('[data-lisa-cluster="1"]'));
-    if(!q('.lisa-work .lisa-panel:first-child').textContent.includes('Parallel Coordinate'))throw Error('PCP missing');
+    await wait(()=>q('[data-lisa-cluster="1"]'));
     q('[data-lisa-cluster="2"]').click();
     await wait(()=>+q('[data-lisa-cluster="2"]').dataset.selected>0);
     return +q('[data-lisa-cluster="2"]').dataset.selected;
@@ -64,6 +63,7 @@ module.exports=async function multi(h,invoke){
   if(h.attached)await h.attached('gearyMulti');
   const n=await h.study(controls,'pcp');
   const selected=await h.selected(n);
+  await h.parallel(require('./linked-parallel.cjs'),n);
   const first=await state(),source=first.windows.find(w=>w.kind==='gearyMulti');
   const args={epoch:first.epoch,id:source.id,map:'cluster'};
   const negatives=await invoke('geoda_lisa_map',{...args,output:'rows',category:2});
@@ -137,13 +137,13 @@ module.exports.cores=async function cores(h,invoke){
   await invoke('geoda_selection',{epoch,revision,keys,mode:'replace'});
   const selected=await h.selected(3);
   if(keys.slice().sort().join()!==selected.join())throw Error('Incorrect PCP sites');
+  await h.parallel(require('./linked-parallel.cjs'),3);
   await h.study(async()=>{
     for(let i=0;i<240;i++){
-      const canvas=document.querySelector('[data-study=gearyMulti] canvas[role=img]');
-      if(canvas?.dataset.selected==='3'&&document.querySelector('[data-lisa-cluster="1"]')?.dataset.selected==='3')return true;
+      if(document.querySelector('[data-lisa-cluster="1"]')?.dataset.selected==='3')return;
       await new Promise(r=>setTimeout(r,25));
     }
-    throw Error('PCP and map selections differ');
+    throw Error('Map selection differs');
   });
   await h.capture('connected-geary');
   await invoke('geoda_view_close',{epoch,id});

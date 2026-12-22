@@ -65,7 +65,7 @@ async function run(ctx){
       q('.floating button[title="Close window"]').click();
       await wait(()=>!q('.floating'),'close');
     },
-    toolbar:invoke,study:invoke,table:invoke,
+    toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
     async capture(){},
     async mapFrame(){
       const img=await ctx.read();

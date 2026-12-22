@@ -30,17 +30,17 @@ async function exerciseLisa28(kind,reverse=false){
     await tick();
   }
   const fields=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
-  if(reverse)await click('#lisa28-reverse');
+  if(reverse){await click('#lisa26-options');await click('#lisa-settings');await click('#lisa28-reverse');}
   else{
     if(kind==='localBi'){
       await set('#moran24-variable-0',fields[0]);
       await set('#moran24-variable-1',fields[1]);
     }else{
       await wait(()=>q('#lisa28-fields'));
-      q('#lisa28-fields').closest('details').open=true;
+      if(q('#lisa28-fields').closest('details'))q('#lisa28-fields').closest('details').open=true;
       await click('#lisa28-fields [data-clear-variables]');
       for(const name of fields)await click('#lisa28-fields input[value="'+name+'"]');
-      q('#lisa28-fields').closest('details').open=false;
+      if(q('#lisa28-fields').closest('details'))q('#lisa28-fields').closest('details').open=false;
     }
     if(kind!=='neighborMatch')await set('#lisa26-weights','@knn');
     await set('#lisa28-epsg',3435);
@@ -69,10 +69,10 @@ async function exerciseLisa28(kind,reverse=false){
     await wait(()=>+root().dataset.count===counts[3]);
   }else{
     if(counts.join()!=='293,492,6')throw Error('Multivariate '+JSON.stringify(stats()));
-    await click('#lisa26-show-significance');
+    await click('#lisa26-options');await click('#lisa-display-menu');
     await click('#lisa26-show-scatter');
     await click('[data-lisa-cluster="2"]');
-    await wait(()=>+root().dataset.count===6&&q('canvas[role=img]')?.dataset.selected==='6');
+    await wait(()=>+root().dataset.count===6);
   }
   return stats();
 }
@@ -82,6 +82,7 @@ async function visitLisa28(h){
   for(const [kind,step,n,tag] of [['localBi','forward',34,'lisa-bivariate'],['gearyMulti','multi',6,'lisa-geary-multi'],['neighborMatch','match',10,'neighbor-match']]){
     await h.open(kind,'Space');
     result[step]={...await h.study(exerciseLisa28,kind),keys:await h.selected(n)};
+    if(kind==='gearyMulti')await h.parallel(require('./linked-parallel.cjs'),6);
     await h.capture(tag);
     if(kind==='localBi')result.reverse={...await h.study(exerciseLisa28,kind,true),keys:await h.selected(72)};
     await h.close();

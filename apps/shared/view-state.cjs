@@ -215,12 +215,12 @@ const lisaDefaults={
   clusterColors:['#eeeeee','#ff0000','#0000ff','#9999ff','#ff9999'],
   significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
 };
-const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
 const uniDefaults={...lisaDefaults,significance:false};
 const biDefaults={...uniDefaults,clusterColors:schemes.lisa.colors};
 const localMoranKinds=['lisa26','medianLocal','diffLocal','ebLocal'];
 const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
   significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
+const multiDefaults={...gearyDefaults,clusterColors:[...schemes.multiGeary.colors,schemes.geary.colors[4]]};
 const getisDefaults={...gearyDefaults,clusterColors:schemes.localG.colors,rowStandardized:true};
 function lisaStyle(kind){
   if(kind==='getis'||kind==='getisStar')return getisDefaults;

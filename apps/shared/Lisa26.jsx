@@ -48,6 +48,9 @@ export const css=`
 .lisa-root[data-choosing] .xp-row select{width:300px;max-width:100%}
 .lisa-root[data-choosing] .xp-empty{display:none}
 .lisa-root[data-choosing] .lisa-popup{margin:auto;width:min(360px,96%);position:absolute;inset:0;height:fit-content}
+.lisa-root[data-choosing] .lisa-setup .xp-row label.vp-row{display:flex;flex-direction:row;align-items:center}
+.lisa-root[data-choosing] .variable-picker .vp-list{max-height:30vh}
+.lisa-root[data-choosing] .variable-picker input[type=checkbox]{width:14px;padding:0}
 .lisa-root .lisa-outputs{display:grid;gap:10px;padding:12px 20px 20px}
 .lisa-root .lisa-outputs label{display:flex;gap:6px;align-items:center}
 .lisa-root .xp-row{flex-shrink:0}
@@ -335,7 +338,7 @@ function Axis({axis,value,update,columns}){
 
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
-  const geary=kind==='gearyLocal';
+  const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
@@ -636,7 +639,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   </select>;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
-    (split?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel,t):result&&visible.scatter?t('Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
+    (split?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
   const counts=<label>{t('Permutations')}<select id="lisa26-permutations" value={count} onChange={e=>{
@@ -649,7 +652,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     onChange={e=>{if(!popup)reset(portable);setCustom(e.target.value)}}/>}</label>;
   const views=<>
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
-    {!join&&!getis&&!(median&&chooseOutputs)&&!geary&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
+    {!join&&!getis&&!(median&&chooseOutputs)&&(!geary||multi&&!chooseOutputs)&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
   const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
@@ -671,10 +674,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {!result&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
     <div className="lisa-setup" hidden={!setup}>
-    {chooseOutputs&&<h3>{t(kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
+    {chooseOutputs&&<h3>{t(multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
-        advanced?<Variables28 {...{data,time,kind,fields}} onChange={change}/>:
+        advanced?<Variables28 expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:
         join?<Lisa29 {...{kind,data,time,fields,options}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
         <Lisa27 {...{kind,data,time,fields}} onChange={change}/>}
       <label>{t('Weights')}<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
@@ -787,7 +790,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       </>:<>
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
-      {visible.scatter&&multi&&<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>}
+      {visible.scatter&&multi&&(mapType?<MapWindow role="localParallel"
+        model={{renderer:'localParallel',title:t('Parallel Coordinate Plot')+' · '+result.fields.join(', '),
+          keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
+        track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
         <LinkedLisa role="significance" type="significance" caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:

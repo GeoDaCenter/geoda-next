@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.5，下一项 Multivariate Local Geary|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.6，下一项 Univariate Local Join Count|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -420,6 +420,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Open Project 打开临时 ChicagoSDOH 项目，权重取旧版参考六近邻，按 OBJECTID 与地理键逐行核对。First Variable (X)、Second Variable (Y)、Weights → 默认仅 Cluster Map，可勾选 Significance Map 和 Moran Scatter Plot。实跑 ChldPvt14 w/ EP_CROWD，十个地图按钮，直接右击检查随机化、阈值、选择、图、颜色、状态和导出，打开 Save Results，核对三列默认值并关闭。
 - 对照[第一卷图 18.5](https://lanselin.github.io/introbook_vol1/bivlocalmoran.html)。Next 补两步流程、禁止重复字段、交换顺序、标题和空间滞后 Y 轴、中英文字段标签。完整网络和图层管理控件尚待补齐。
 - visit195，Electron/Metal 中文和 Chromium/Wasm 英文、MCP/WebMCP。999 次 [475,90,154,34,38] 与实机图例一致，点选 Low-High 34 区。99,999 次、阈值 .01，正向 [609,58,95,15,14]、反向 [560,72,119,38,2]，两方向各对照旧版末 91 行，三窗口项目重开后交换字段、保存 791 行。见 runs/phase195。
+
+### 22.6　Multivariate Local Geary · 阶段 196
+
+- 旧版 ChicagoSDOH，Multi-Variable Settings 普通点击只保留最后一项，Shift 可连续选择 ChldPvt14、EP_CROWD、EP_UNINSUR，Chi-SDOH_k6。输出步骤仅两张地图，默认聚类图。实看十按钮，右键检查置换、显著性、选择形状、颜色和导出，Save Results 三列 Geary_I、Geary_CL、Geary_P。
+- 对照[第一卷 §18.4 图 18.9 与 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html)。Next 直接列出候选，按用户偏好点选增删。Map Display 可增开独立平行坐标窗口，项目按 localParallel 保存布局，原有 scatter:true 也适用。传递所选字段，沿用地图的行键及双向选区。旧版右键中的网络和图层细项仍待核查。
+- visit196，Electron/Metal 中文和 Chromium/Wasm 英文、MCP/WebMCP。默认 999 次 [293,492,6] 与实机一致，负相关 6 区对应独立 PCP 中的 6/791 条线。99,999 次、.01 得 [447,342,2]，显著性 [447,155,105,61,23]；最后 91 行对照旧版，三窗口重开，Bonferroni [768,23,0]，写入 791 行。见 runs/phase196。历史教学脚本改为从子窗读 PCP，未重放全套。
 
 ## 复核依据
 
