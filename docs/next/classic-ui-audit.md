@@ -107,8 +107,8 @@
 |6|Zoom Out|以当前中心减半，可小于全图，见 245|
 |7|Pan|拖动平移，空格临时平移，物理触控板待核，见 245|
 |8|Full Extent|双图层复位与项目重开已核，见 245|
-|9|Base Map|打开底图设置，已有覆盖时另有显示开关|
-|10|Refresh|保留当前相机并请求刷新，待核底图重新绘制|
+|9|Base Map|快捷菜单、独立配置、实时透明度、离线和在线主题见 246。旧版自定义瓦片源与缓存清理另列差异|
+|10|Refresh|实际请求与新帧、保留相机和透明度见 247|
 
 补记，旧版地图工具栏共 10 个图标，以 Refresh 结束。Next 两端已移除色带及重复的 Layers & style 按钮。图例上的 ⋮ 和地图右键仍可修改配色。Web 主地图可单独关闭，再用 Map → Show Map 恢复。见测试 153、154。
 
@@ -726,6 +726,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 在旧版 Carjackings 上叠加 ChicagoCCA，对照[卷一 §4.5.2 图 4.10](https://lanselin.github.io/introbook_vol1/mapoptions.html#maptoolbar)。放大单击无变化，拖框放大后点击缩小，参照点从 (599,473) 到 (679,455)，平移到 (489,351)，全图回到 (511,259)。全图以下仍可缩小。另核 TemplateCanvas 与 GdaScaleTrans 的 Shift / Cmd 反向缩小和中心。
 - 共享 Rust 手势按窗口可用宽高拟合框，缩小每次减半，保留光标锚定滚轮、空格平移。Next 限制为 1/16 至 24 倍，属于保护范围。MCP / WebMCP 先 geoda_map_view 选工具，geoda_map_navigate 用归一化端点和可选 frame 执行，拒绝过期工具、无终点平移与非法相机。Web 增补中英文提示。
 - runs/phase245，Rust 定向测试、Electron/Metal 和 Chromium 均通过。两图层、3 行选择，矩形放大 4 倍，反向缩至 2 倍，平移后中心 (0.625,0.25) 连续缩至 1、0.5、0.25，选区版本不变。重开 .gda 仍是 0.25，全图恢复 (0.5,0.5,1)。Web 另用工具栏与指针事件核对反向拖框和 Shift。桌面此轮走原生会话工具，未实测物理触控板。
+
+### 地图窗口 · Base Map 与 Refresh · 阶段 246
+
+- 旧版 Carjackings 地图实点 Base Map、Basemap Configuration、Cancel、OpenStreetMap → Mapnik、Change Map Transparency、Refresh、No Basemap。无底图时透明度无操作。旧版初值 31 对应 0.69，改到 60 即时显示 0.40，Close 后刷新仍为 0.40。参照[卷一 §4.5.3 图 4.11–4.14](https://lanselin.github.io/introbook_vol1/mapoptions.html)，旧版点图右键另有热图透明度，和底图独立。Next 追加右键完整配置入口。
+- 两端快捷菜单直接选离线源、OpenFreeMap 和关闭，另有独立配置、重置、取消和实时透明度。共享 Rust 只改当前专题图透明度，保留图层不透明度和网络许可。geoda_basemap_settings、geoda_map_transparency、geoda_map_refresh 与 geoda_map_state.mapOpacity 两端一致。刷新只重试当前主地图，独立地图不跟随。旧版自定义 URL、供应商密钥和清理持久瓦片缓存未移植，Next 使用受限的在线样式与离线数据。重置只还原当前配置草稿。
+- runs/phase246，真实 Electron/Metal 中文及 Chromium 英文均通过。地球底图 0.69 → 0.40 → 0.19 → 0.40，混合不透明度 0.31 → 0.60 → 0.81 → 0.60。重开项目保持 0.60，关闭底图还原 1。截图 basemap.png。desktop-layout149 --basemap 经原生事件边界驱动 Electron 菜单，快捷选 Atlas、改透明度入口、取消、隐藏均保留工具栏尺寸和进程。两条工具清单与参数校验通过。
+- 阶段 247 独立联网试验（仅公共 Carjackings）。两端 Positron 样式请求首次 1 次，修改透明度仍为 1 次，Web 工具栏和 Desktop MCP 刷新后为 2 次，重新收到 ready，保留 [0.5,0.5,1.5] 与 40%。详见 runs/phase247。
 
 ## 复核依据
 

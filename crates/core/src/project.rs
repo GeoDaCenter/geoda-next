@@ -605,6 +605,11 @@ impl Data {
                     .filter(|v| (0.0..=1.0).contains(v))
                     .ok_or("Invalid opacity")? as f32
             }
+            "refresh" if value.is_null() => {}
+            "transparency" => {
+                let percent = serde_json::from_value(value).map_err(|_| "Invalid map transparency.")?;
+                self.set_map_transparency(percent)?;
+            }
             "basemap" => {
                 let style: crate::tiles::BaseStyle = serde_json::from_value(value).map_err(|_|"Invalid base map style")?;
                 if style.source==crate::tiles::Source::MapLibre && !crate::tiles::covers(self.extent){

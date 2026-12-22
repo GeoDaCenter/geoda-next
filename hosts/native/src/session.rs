@@ -540,7 +540,7 @@ impl App {
                 }
                 let settings = matches!(
                     edit.action.as_str(),
-                    "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
+                    "camera" | "background" | "transparency" | "refresh" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
                 );
                 let previous = self.data.camera;
                 let previous_tool = self.data.map_tool;

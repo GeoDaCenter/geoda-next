@@ -260,7 +260,7 @@ impl Workspace {
                 Request::Layer { edit } => {
                     settings = matches!(
                         edit.action.as_str(),
-                        "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
+                        "camera" | "background" | "transparency" | "refresh" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
                     );
                     if d.edit(edit)? {
                         self.epoch += 1;

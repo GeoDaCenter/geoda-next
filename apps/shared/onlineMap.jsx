@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {onlineThemes} from './mapCommands.mjs';
 
 // One offline-by-default renderer per workspace. Only the style and tile
@@ -10,11 +11,13 @@ export function enableTiles(epoch){
   window.dispatchEvent(new Event('geoda-tiles-enable'));
 }
 let frameId=0;
-const sourceFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.baseMap]):'';
+// Opacity affects the overlay only. Keep the existing tiles during live edits.
+function tileStyle({transparency,...style}){return style}
+const sourceFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap)]):'';
 export function currentFrame(project,preview=false){
   return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
 }
-const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,p.baseMap]):'';
+const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
 function load(){
   if(!engine)engine=new Promise((resolve,reject)=>{
     const path=window.geo||window.study?'../../dist/':'./';
@@ -33,6 +36,7 @@ function load(){
 }
 
 export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=false}){
+  const t=usePlotText();
   const source=project?.baseMap?.source;
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
@@ -56,8 +60,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
   useEffect(()=>{
     if(!isolated)window.addEventListener('geoda-tiles-enable',request);
     window.addEventListener('online',request);
-    window.addEventListener('geoda-refresh-map',request);
-    const refresh=e=>{if(e.detail==='refresh')request()};
+    if(!isolated)window.addEventListener('geoda-refresh-map',request);
+    const refresh=e=>{if(!isolated&&e.detail==='refresh')request()};
     window.addEventListener('geoda-map-options',refresh);
     return ()=>{
       window.removeEventListener('geoda-tiles-enable',request);
@@ -156,10 +160,10 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     {producerOnly?<output hidden data-online-map={state} data-source={source} title={state==='fallback'?problem:''}>
       {state==='fallback'?'Natural Earth':null}</output>:<div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
       {state==='ready'||(state==='loading'&&!isolated&&allowed&&currentFrame(project,true))?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
-        state==='loading'?'Loading '+onlineThemes[source]+' · Natural Earth':<>
-        Natural Earth · {state==='offline'?'online tiles paused':'tiles unavailable'}{' '}
+        state==='loading'?t('Loading')+' '+t(onlineThemes[source])+' · Natural Earth':<>
+        Natural Earth · {t(state==='offline'?'online tiles paused':'tiles unavailable')}{' '}
         <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>local?(allowed?request():local.connect()):enableTiles(epoch)}>
-          {state==='offline'?'Connect to OpenFreeMap':'Retry'}</button></>}
+          {t(state==='offline'?'Connect to OpenFreeMap':'Retry')}</button></>}
     </div>}
   </>;
 }

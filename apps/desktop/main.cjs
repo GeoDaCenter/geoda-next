@@ -352,10 +352,26 @@ const saved = [],
 // Each dialog owns its renderer and is tied to the originating project.
 const panels=new Map();
 let currentAnalysis;
+function showBaseMenu(epoch){
+  const {baseMenu,baseChoice}=require('../shared/baseMenu.cjs');
+  const labels=require('../shared/plots.zh.json');
+  const items=baseMenu(latest.project,id=>{
+    if(closing||loading||epoch!==latest?.epoch)return;
+    if(id==='config'||id==='transparency')return mapPanel(id==='config'?'baseOptions':id);
+    const edit=baseChoice(latest.project,id);
+    if(Object.hasOwn(require('../shared/baseStyles.json'),id))win.webContents.send('enable-tiles',epoch);
+    send({op:'layer',epoch,edit});
+  },label=>menuLanguage==='zh'?labels[label]||label:label);
+  require('electron').Menu.buildFromTemplate(items).popup({window:win});
+}
 function mapPanel(id){
   if(!latest?.project)return;
   if(id==='layerSettings')panel('layerSettings',{state:latest});
-  if(id==='baseOptions')panel('basemap',{project:latest.project});
+  if(id==='baseOptions'||id==='transparency'){
+    const live=id==='transparency';
+    if(live&&!(latest.project.background&&latest.project.coverage))return;
+    panel('basemap',{project:latest.project,live});
+  }
   if(id==='overviewVariables')panel('overview',{state:latest});
   if(id==='layers'||id==='neighborColors'){
     if(panels.has('layers')&&id==='neighborColors')panels.get('layers').window.webContents.send('neighbor-colors');
@@ -386,7 +402,8 @@ function panel(kind,args={}){
     layerSettings:[menuLanguage==='zh'?'地图图层设置':'Map Layer Settings',884,560],
     connect:args.entry?.overlay?[menuLanguage==='zh'?'添加地图图层':'Add Map Layer',986,594]:args.entry?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
     csv:['Import Table',1000,568],
-    basemap:['Basemap Configuration',470,520],
+    basemap:args.live?[menuLanguage==='zh'?'透明度设置':'Transparency Setup Dialog',450,258]:
+      [menuLanguage==='zh'?'底图配置':'Basemap Configuration',470,560],
     information:['Project Information',570,570],
     overview:['Overview variables',540,390],
     image:['Save Image As',900,670],
@@ -664,13 +681,13 @@ ipcMain.on('csv-confirm', async (event, options) => {
 });
 ipcMain.on('layer', (event, epoch, edit) => {
   if (!(fromToolbar(event)||fromPanel(event,'layers')||fromPanel(event,'layerSettings')||
-    fromPanel(event,'basemap')&&['basemap','background'].includes(edit?.action)||
+    fromPanel(event,'basemap')&&['basemap','background','transparency'].includes(edit?.action)||
     fromPanel(event,'legend')&&edit?.action==='mapstyle') || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
   const { action, index, value } = edit;
   if (
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
-    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'basemap', 'move', 'appearance', 'mapstyle', 'maptool',
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'basemap', 'transparency', 'refresh', 'move', 'appearance', 'mapstyle', 'maptool',
       'fitlayer', 'fitselection', 'neighbors', 'associate', 'clear_association', 'select_associated', 'select_unmatched'].includes(action)
   )
     return;
@@ -1031,10 +1048,13 @@ function startNative(empty){
         return;
       }
       if(id==='layers')return mapPanel('layerSettings');
-      if(id==='baseOptions')return mapPanel(id);
+      if(id==='baseOptions')return showBaseMenu(epoch);
       if(['select','pan','zoomIn','zoomOut','fit','refresh'].includes(id)){
-        if(id==='refresh')win.webContents.send('map-options','refresh');
-        const camera=id==='fit'?[.5,.5,1]:id==='refresh'?latest.project.camera:null;
+        if(id==='refresh'){
+          win.webContents.send('map-options','refresh');
+          return send({op:'layer',epoch,edit:{action:'refresh',index:0,value:null}});
+        }
+        const camera=id==='fit'?[.5,.5,1]:null;
         send({op:'layer',epoch,edit:{action:camera?'camera':'maptool',index:0,value:camera||id}});
       }
       return;
@@ -1279,6 +1299,7 @@ app.whenReady().then(async () => {
   if(fullToolbar&&process.argv.includes('--map-mcp')){
     mapMcp=require('./mapMcp.cjs').serve({
       send,getState:()=>!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit&&latest,
+      redraw:()=>win.webContents.send('map-options','refresh'),
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
@@ -1290,6 +1311,10 @@ app.whenReady().then(async () => {
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
           panel('connect',{entry});
           if(!panels.has('connect'))throw Error('Cannot open source window');
+        },
+        basemapSettings(live){
+          if(panels.has('basemap'))throw Error('Finish the current basemap dialog first');
+          mapPanel(live?'transparency':'baseOptions');
         },
         layerSettings(){
           if(panels.has('connect'))throw Error('Finish the current layer dialog first');

@@ -49,6 +49,38 @@ async function run(){
     assert.equal(await js(w,'getComputedStyle(document.querySelector(".co-title")).display'),'none');
     return w;
   };
+  if(process.argv.includes('--basemap')){
+    await click(await open(),'[data-sample=Carjackings]');
+    await wait(()=>stats?.rows===1412&&!page('connect'),'map');
+    const epoch=stats.epoch, original=native;
+    const choose=id=>{
+      const proto=require('electron').Menu.prototype, popup=proto.popup;
+      try{
+        proto.popup=function(){
+          assert.equal(this.getMenuItemById('base-transparency').enabled,!!stats.project.baseMap);
+          this.getMenuItemById('base-'+id).click();
+        };
+        native.stdout.emit('data',Buffer.from('GEODA_MAP_TOOL '+JSON.stringify({id:'baseOptions',epoch})+'\n'));
+      }finally{proto.popup=popup}
+    };
+    choose('atlas');
+    await wait(()=>stats.project.baseMap?.source==='atlas','quick choice');
+    choose('transparency');
+    await click(await ready('basemap','#base36-slider'),'#base36-apply');
+    await wait(()=>!page('basemap'),'live close');
+    choose('config');
+    await click(await ready('basemap','#base36-source'),'#base36 footer button');
+    await wait(()=>!page('basemap'),'config cancel');
+    choose('none');
+    await wait(()=>!stats.project.background,'hide');
+    assert.deepEqual(toolbar.getBounds(),before);
+    assert.equal(native,original);
+    assert.equal(native.exitCode,null);
+    assert.equal(stats.epoch,epoch);
+    console.log('PASS native quick choices, live slider, config cancel and toolbar bounds');
+    toolbar.close();
+    return;
+  }
   if(process.argv.includes('--selection')){
     await click(await open(),'[data-sample=Carjackings]');
     await wait(()=>stats?.rows===1412&&!page('connect'),'point sample');
@@ -76,6 +108,13 @@ async function run(){
   await wait(()=>!page('connect')&&stats?.rows===570,'sample');
   const epoch=stats.epoch,selected=stats.selected;
   const tool=id=>native.stdout.emit('data',Buffer.from('GEODA_MAP_TOOL '+JSON.stringify({id,epoch,index:1})+'\n'));
+  function openBase(){
+    const proto=require('electron').Menu.prototype, popup=proto.popup;
+    try{
+      proto.popup=function(){this.getMenuItemById('base-config').click()};
+      tool('baseOptions');
+    }finally{proto.popup=popup}
+  }
   const original=native;
   function stable(){
     assert.deepEqual(toolbar.getBounds(),before);
@@ -83,12 +122,12 @@ async function run(){
     assert.equal(native.exitCode,null);
     assert.equal(stats.epoch,epoch);
   }
-  tool('baseOptions');
+  openBase();
   const basemap=await ready('basemap','#base36[open]');
   stable();
   await click(basemap,'#base36 footer button');
   await wait(()=>!page('basemap'),'basemap cancel');
-  tool('baseOptions');
+  openBase();
   const apply=await ready('basemap','#base36-apply');
   await js(apply,"const el=document.querySelector('#base36-source');el.value='earth';el.dispatchEvent(new Event('change',{bubbles:true}))");
   await click(apply,'#base36-apply');
@@ -124,7 +163,7 @@ async function run(){
   await click(image,'#map-image-close');
   // Intercept all tile requests. Even fallback status belongs to the map.
   toolbar.webContents.session.webRequest.onBeforeRequest({urls:['https://tiles.openfreemap.org/*']},(_,done)=>done({cancel:true}));
-  tool('baseOptions');
+  openBase();
   const dark=await ready('basemap','[data-tile-style=dark]');
   await click(dark,'[data-tile-style=dark]');
   await click(dark,'#base36-apply');

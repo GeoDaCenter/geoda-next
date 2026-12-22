@@ -81,7 +81,7 @@ async function control(step,online){
     await wait(()=>colors()[1]==='#327aa2');
     return colors();
   }
-  if(window.geo)options('baseOptions');else q('#layer-base-options').click();
+  if(window.geo)options('baseOptions');else {q('#layer-base-options').click();q('#base-config').click()}
   await wait(()=>q('#base36[open]'));
   if(online){
     q('[data-tile-style="'+step+'"]').click();

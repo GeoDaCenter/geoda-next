@@ -50,6 +50,22 @@ impl BaseStyle {
     }
 }
 impl crate::model::Data {
+    /// Editing the active overlay must not change the source or grant network access.
+    pub(crate) fn set_map_transparency(&mut self, transparency: u8) -> Result<(), String> {
+        if !self.basemap() {
+            return Err("Choose a basemap first.".into());
+        }
+        let mut style = self.base_style.unwrap_or(BaseStyle {
+            source: Source::MapLibre,
+            monochrome: false,
+            rivers: true,
+            labels: true,
+            transparency: 0,
+        });
+        style.transparency = transparency;
+        self.base_style = Some(style.validate()?);
+        Ok(())
+    }
     pub fn tiles(&self) -> Basemap {
         Basemap::styled(self.extent, self.base_style)
     }

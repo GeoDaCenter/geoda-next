@@ -41,12 +41,15 @@ impl Base {
     }
 
     pub fn set_map(&mut self, extent: [f64; 4], style: Option<BaseStyle>) {
-        if self.extent != extent || self.style != style {
+        // Transparency only affects the thematic overlay. Keep a decoded online
+        // frame across opacity edits and subsequent legend or palette changes.
+        let tiles = |s: BaseStyle| (s.source, s.labels, s.rivers, s.monochrome);
+        if self.extent != extent || self.style.map(tiles) != style.map(tiles) {
             self.online=None;
             self.map = Basemap::styled(extent, style);
-            self.style = style;
             self.extent = extent;
         }
+        self.style = style;
     }
     pub fn has_frame(&self,camera:[f32;3])->bool {
         self.online.as_ref().is_some_and(|(c,_,_)|*c==camera)

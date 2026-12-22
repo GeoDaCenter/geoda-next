@@ -3,7 +3,7 @@ const fs=require('node:fs'),net=require('node:net'),path=require('node:path'),os
 const dir=process.env.GEODA_MAP_DIR||path.join(os.homedir(),'.geoda-next');
 exports.directory=dir;
 
-exports.serve=({getState,send,allowTiles,workspace})=>{
+exports.serve=({getState,send,allowTiles,redraw,workspace})=>{
   const {workspaceCommand}=require('../shared/workspaceCommands.mjs');
   const {mapCommand,mapState}=require('../shared/mapCommands.mjs');
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
@@ -29,6 +29,7 @@ exports.serve=({getState,send,allowTiles,workspace})=>{
         const current=getState();
         if(error||current?.epoch!==state.epoch)return reject(Error(error||'Map changed'));
         if(edit.action==='basemap'&&args.online)allowTiles(state.epoch);
+        if(edit.action==='refresh')redraw();
         resolve(mapState(current));
       }};
       send({op:'mapedit',request,epoch:state.epoch,edit});

@@ -41,6 +41,7 @@ async function driveBase36(step){
   }
   if(step==='light'||step==='mono'){
     await click('#layer-base-options');
+    await click('#base-config');
     await wait(()=>q('#base36[open]'));
     if(!q('#base36-source [value=maplibre]').disabled)throw Error('Invalid coverage in Brazil');
     if(q('#base36-value').textContent!=='0.69')throw Error('Wrong transparency default');
@@ -50,7 +51,7 @@ async function driveBase36(step){
     }else{
       if(q('#base36-source').value!=='earth')throw Error('Missing current source');
       await click('#base36-monochrome');
-      await set('#base36-slider','40');
+      await set('#base36-slider','60');
     }
     return +q('#base36-value').textContent;
   }
@@ -75,6 +76,7 @@ async function driveBase36(step){
   }
   if(step==='hide'){
     await click('#layer-base-options');
+    await click('#base-config');
     await set('#base36-source','none');
     await click('#base36-apply');
     await wait(()=>!q('#layer-background')?.checked&&opacity()===1);

@@ -502,6 +502,12 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          basemapSettings(live){
+            if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
+            flushSync(()=>showMap(true));
+            flushSync(()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:live?'transparency':'baseOptions'})));
+            if(!document.querySelector('#base36[open]'))throw Error('Open the map first.');
+          },
           layerSettings(){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             flushSync(()=>{showMap(true);setSettingsEpoch(latest.current.epoch)});
@@ -564,6 +570,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     const edit=mapCommand(name,args,{...scene,epoch});
     if(edit){
       if(edit.action==='basemap'&&args.online)enableTiles(epoch);
+      if(edit.action==='refresh')window.dispatchEvent(new Event('geoda-refresh-map'));
       const result=await core.command({op:'layer',epoch,edit});
       if(epoch!==latest.current.epoch)throw Error('Map changed');
       apply(result);

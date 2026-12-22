@@ -118,7 +118,7 @@ function Toolbar() {
     </>
   );
 }
-function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,view,neighbors,analysis:prior}){
+function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,project,view,neighbors,analysis:prior}){
   const [s,set]=useState(state);
   const [progress,setProgress]=useState(0);
   const [analysis,setAnalysis]=useState(prior);
@@ -139,7 +139,7 @@ function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,
       if(neighbors)colors();
     }
   },[]);
-  if(kind==='basemap')return <BaseMap36 local project={project} close={close}
+  if(kind==='basemap')return <BaseMap36 live={live} project={project} close={close}
     change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex(l=>l.active),value})}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
   if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;

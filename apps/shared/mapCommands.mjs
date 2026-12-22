@@ -23,6 +23,10 @@ export const mapTools=[
     source:choice(...sources),online:boolean,transparency:{type:'integer',minimum:0,maximum:100},
     labels:boolean,rivers:boolean,monochrome:boolean
   },['source']),
+  tool('refresh','Redraw the current map and retry its permitted online tiles. Keeps the camera and selection.'),
+  tool('transparency','Change transparency on the current basemap without changing the source or connecting to a provider.',{
+    percent:{type:'integer',minimum:0,maximum:100}
+  },['percent']),
   tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom 0.0625..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
     tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,statusBar:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
@@ -49,7 +53,7 @@ export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     legend:{...mapStyle(t),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
-    statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
+    mapOpacity:p.mapOpacity??p.layers.find(l=>l.active)?.opacity,statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
     associations:(p.associations||[]).map(a=>{
       const i=a.layers.indexOf(p.layers.findIndex(l=>l.active));
@@ -93,8 +97,12 @@ export function mapCommand(name,args,state){
       if(source==='none')return edit('background',false);
       if(!p.layers.some(l=>l.epsg)||!mapState(state).sources.includes(source))throw Error('No coverage for this source');
       if(Object.hasOwn(onlineThemes,source)&&!online)throw Error('Online tiles need explicit opt-in');
-      return edit('basemap',{labels:true,rivers:true,monochrome:false,transparency:online?35:69,...p.baseMap,source,...opts});
+      return edit('basemap',{labels:true,rivers:true,monochrome:false,transparency:69,...p.baseMap,source,...opts});
     }
+    case 'geoda_map_refresh':return edit('refresh',null);
+    case 'geoda_map_transparency':
+      if(!p.background||!p.coverage)throw Error('Choose a basemap first.');
+      return edit('transparency',args.percent);
     case 'geoda_map_view':{
       const {tool,fit,camera,statusBar}=args;
       if([tool,fit,camera,statusBar!=null].filter(Boolean).length!==1)throw Error('Choose one view action');
