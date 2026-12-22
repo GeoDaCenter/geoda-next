@@ -207,7 +207,6 @@ struct Parsed {
 fn axes(
     columns: &[String],
     data: &[Column],
-    allow_single: bool,
 ) -> Result<(String, String), String> {
     let numeric: Vec<_> = columns
         .iter()
@@ -215,16 +214,11 @@ fn axes(
         .filter(|(_, c)| matches!(c.values, Values::Number(_)))
         .map(|(name, _)| name.as_str())
         .collect();
-    if allow_single && numeric.len() == 1 {
+    if numeric.len() == 1 {
         return Ok((numeric[0].to_owned(), numeric[0].to_owned()));
     }
-    if numeric.len() < 2 {
-        return Err(if allow_single {
-            "plots need at least one numeric column"
-        } else {
-            "plots need two numeric columns"
-        }
-        .into());
+    if numeric.is_empty() {
+        return Err("plots need at least one numeric column".into());
     }
     if numeric.contains(&"Litercy") && numeric.contains(&"Crm_prs") {
         Ok(("Litercy".to_owned(), "Crm_prs".to_owned()))
@@ -320,11 +314,10 @@ impl Dataset {
                 geometries,
                 index,
             },
-            true,
         )
     }
 
-    fn freeze(epsg: u32, parsed: Parsed, allow_single: bool) -> Result<Self, String> {
+    fn freeze(epsg: u32, parsed: Parsed) -> Result<Self, String> {
         let Parsed {
             columns,
             data,
@@ -332,7 +325,7 @@ impl Dataset {
             geometries,
             index,
         } = parsed;
-        let (x_name, y_name) = axes(&columns, &data, allow_single)?;
+        let (x_name, y_name) = axes(&columns, &data)?;
         let batch = arrow::freeze(&keys, &columns, data, &geometries)?;
         Ok(Self {
             epsg,
@@ -565,7 +558,28 @@ impl Dataset {
             g.normalize(source)
                 .map_err(|e| format!("feature {}: {e}", i + 1))?;
         }
-        Self::freeze(source, ds, false)
+        // Administrative WFS and other GeoJSON layers often contain only
+        // textual codes. Keep their spelling and feature keys intact. Add a
+        // one-based numeric row index for the initial axes only when needed.
+        if !ds.data.iter().any(|c| matches!(c.values, Values::Number(_))) {
+            let n = ds.keys.len();
+            if ds.columns.len() >= MAX_COLUMNS || n > 8_000_000 / (ds.columns.len() + 1) {
+                return Err("No room for a numeric GeoJSON row index".into());
+            }
+            let mut name = "GDA_ROW".to_owned();
+            let mut suffix = 1;
+            while ds.columns.iter().any(|c| c.eq_ignore_ascii_case(&name)) {
+                name = format!("GDA_ROW_{suffix}");
+                suffix += 1;
+            }
+            let mut index = Column::default();
+            for i in 0..n {
+                index.insert(i, Value::from(i + 1))?;
+            }
+            ds.columns.push(name);
+            ds.data.push(index);
+        }
+        Self::freeze(source, ds)
     }
 
     pub fn index(&self, key: &str) -> Option<usize> {
@@ -762,10 +776,27 @@ mod tests {
             assert!(read(vec![first.clone(), extra]).is_err());
         }
         assert!(read(Vec::new()).is_err());
-        assert!(read(vec![point(json!({"a":1}))]).is_err());
+
         let doc = json!({"type":"FeatureCollection","features":[first],
             "crs":{"type":"name","properties":{"name":"EPSG:9999"}}});
         assert!(Dataset::from_geojson(&serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    #[test]
+    fn geojson_text_and_single_numeric_axes() {
+        let one = read(vec![point(json!({"a":1}))]).unwrap();
+        assert_eq!(one.columns, ["a"]);
+        assert_eq!(one.x_name, one.y_name);
+        let ds = read(vec![
+            point(json!({"code":"001","gda_row":"keep"})),
+            point(json!({"code":"002","gda_row":"also keep"})),
+        ]).unwrap();
+        assert_eq!(ds.columns, ["code", "gda_row", "GDA_ROW_1"]);
+        assert_eq!(ds.cell(0, 0), "001");
+        assert_eq!(ds.x_name, "GDA_ROW_1");
+        assert_eq!(ds.numeric(&ds.y_name), [1., 2.]);
+        let empty = read(vec![point(json!({}))]).unwrap();
+        assert_eq!(empty.columns, ["GDA_ROW"]);
     }
 
     #[test]

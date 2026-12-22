@@ -1,4 +1,5 @@
 import {Appearance} from './Appearance.jsx';
+import {usePlotText} from './locale.jsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.jsx';
 import { Classic102 } from './Classic102.jsx';
@@ -15,6 +16,7 @@ function normalized(text) {
 }
 
 export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
+  const t=usePlotText();
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
   const [format,setFormat]=useState(entry==='project'?'project':'');
@@ -51,7 +53,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       onClose();onPractice(name);
     }
   }
-  const [tab,setTab]=useState('File');
+  const [tab,setTab]=useState(entry?.source==='database'?'Database':['geojson','wfs'].includes(entry?.source)?'Web':'File');
   const [library,setLibrary]=useState(entry==='recent'&&onRecent?'Recent':'Sample Data');
   const [collapsed,collapse]=useState(()=>{
     try{return entry!=='recent'&&localStorage.getItem('geoda.hideSamples')==='1'}catch{return false}
@@ -72,7 +74,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
   useLayoutEffect(() => {
     const dlg=ref.current;
     dlg.showModal();
-    (dlg.querySelector('input[type=search]')||dlg.querySelector('#connect-file'))?.focus();
+    (dlg.querySelector('#source53-url')||dlg.querySelector('input[type=search]')||dlg.querySelector('#connect-file'))?.focus();
     const reset=()=>{dlg.style.margin='';dlg.style.left='';dlg.style.top=''};
     window.addEventListener('resize',reset);
     return () => {window.removeEventListener('resize',reset);dlg.close()};
@@ -99,46 +101,46 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     onCancel={onClose} onDrop={drop} onDragOver={e=>{e.preventDefault();drag(true);}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
-    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">Connect to Data Source</strong>
+    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t('Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
-        <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=>
-          <button key={t} data-source={t} aria-pressed={t===tab} onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
-    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
+        <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
+          <button key={label} data-source={label} aria-pressed={label===tab} onClick={()=>{prepareDb('');setTab(label)}}>{t(label)}</button>)}</div>
+    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose,entry}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
       <div className="co-formats">
-        <label>Input file<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
-          <option value="">All supported files</option>
+        <label>{t('Input file')}<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
+          <option value="">{t('All supported files')}</option>
           {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{label} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
         </select></label>
-        <button id="connect-file" onClick={()=>open(null)}>Browse…</button>
+        <button id="connect-file" onClick={()=>open(null)}>{t('Browse…')}</button>
       </div>
       <button type="button" className="co-drop" onClick={()=>open(null)}>
         <svg width="42" height="36" viewBox="0 0 42 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round">
           <path d="M4 19v11h34V19M21 3v20m-8-8 8 8 8-8"/>
         </svg>
-        Drop files here
+        {t('Drop files here')}
       </button>
       {(!format||format==='shp')&&<p data-hint82="">
-        {window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.'}
-        {' '}You can also open a ZIP containing a single Shapefile.</p>}
-      {(!format||format==='project')&&<p>Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.</p>}
+        {t(window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.')}
+        {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
+      {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
-      {format==='workbook'&&<p>Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.</p>}
+      {format==='workbook'&&<p>{t('Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.')}</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
     </div> : null}
       </section>
       {!collapsed&&tab!=='Textbook'&&<section className="co-library" aria-label="Available data">
-        <div className="co-tabs">{[...(onRecent?['Recent']:[]),'Sample Data'].map(t=>
-          <button key={t} data-source={t} aria-pressed={library===t} onClick={()=>setLibrary(t)}>{t}</button>)}</div>
+        <div className="co-tabs">{[...(onRecent?['Recent']:[]),'Sample Data'].map(label=>
+          <button key={label} data-source={label} aria-pressed={label===library} onClick={()=>setLibrary(label)}>{t(label)}</button>)}</div>
         {library==='Recent'?<Recent action={onRecent} onClose={onClose}/>:<>
       <div className="co-find">
-        <input type="search" aria-label="Search sample data" placeholder="Search datasets or variables"
+        <input type="search" aria-label="Search sample data" placeholder={t('Search datasets or variables')}
           value={filter} onChange={e=>setFilter(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter' && id) open(id);}}/>
         <select aria-label="Textbook volume" value={volume} onChange={e=>setVolume(+e.target.value)}>
-          <option value={0}>Both volumes</option><option value={1}>Volume 1</option>
-          <option value={2}>Volume 2</option>
+          <option value={0}>{t('Both volumes')}</option><option value={1}>{t('Volume 1')}</option>
+          <option value={2}>{t('Volume 2')}</option>
         </select>
       </div>
       <div className="co-grid">
@@ -149,23 +151,23 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
               <path d={book[k].dots} fill="none" stroke="#087b78" strokeWidth={book[k].rows>500?3:5} strokeLinecap="round"/>
             </svg>
             <span>{samples[k]}</span>
-            <small>{book[k].place} · {book[k].rows.toLocaleString('en-US')} rows</small>
+            <small>{book[k].place} · {book[k].rows.toLocaleString('en-US')} {t('rows')}</small>
           </button>)}
-          {!id && <p>No matching data. Try a different field name or volume.</p>}
+          {!id && <p>{t('No matching data. Try a different field name or volume.')}</p>}
         </div>
         {id&&<div className="co-detail">
           <div>{data.description}</div>
-          <small>{data.geometry} · {data.fields.length} fields · {matching.length?'Matching fields · '+matching.join(', '):'Key · '+data.key}</small>
+          <small>{data.geometry} · {data.fields.length} {t('fields')} · {matching.length?t('Matching fields')+' · '+matching.join(', '):t('Key')+' · '+data.key}</small>
         </div>}
       </div>
       </>}
       </section>}
     </div>
     {tab!=='Textbook'&&<div className="co-bottom">
-      <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> Hide Recent and Sample Data</label>
+      <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> {t('Hide Recent and Sample Data')}</label>
       <Appearance/>
-      <button onClick={onClose}>Close</button>
-      {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>Connect…</button>}
+      <button onClick={onClose}>{t('Close')}</button>
+      {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>{t('Connect…')}</button>}
     </div>}
   </dialog>;
 }

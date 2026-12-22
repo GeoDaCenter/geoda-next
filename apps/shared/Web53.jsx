@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 
 // Never follow service-provided links. GetFeature always targets the origin
@@ -19,9 +20,10 @@ export function wfsLayers(xml){
   return [...entries.values()];
 }
 
-export function Web53({onWeb,onClose}){
-  const [kind,choose]=useState('geojson'),[address,edit]=useState('');
-  const [layers,list]=useState([]),[version,useVersion]=useState('2.0.0'),[layer,select]=useState('');
+export function Web53({onWeb,onClose,entry}){
+  const t=usePlotText();
+  const [kind,choose]=useState(entry?.source==='wfs'?'wfs':'geojson'),[address,edit]=useState(entry?.address??'');
+  const [layers,list]=useState([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
   const [result,preview]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const pending=useRef(null);
   const wfs=kind==='wfs';
@@ -77,10 +79,10 @@ export function Web53({onWeb,onClose}){
   }
   return <div style={{margin:'18px 20px'}}>
     <fieldset disabled={busy} style={{border:0,display:'grid',padding:0,margin:0,gap:12,minWidth:0}}>
-      <label style={{display:'flex',gap:12,alignItems:'center'}}>Web service
+      <label style={{display:'flex',gap:12,alignItems:'center'}}>{t('Web service')}
         <select id="source53-type" value={kind} onChange={e=>{reset();choose(e.target.value);}}>
-          <option value="geojson">GeoJSON</option>
-          <option value="wfs">Web Feature Service (WFS)</option>
+          <option value="geojson">{t('GeoJSON URL')}</option>
+          <option value="wfs">{t('WFS URL')}</option>
         </select>
         {wfs&&<select id="source53-version" aria-label="WFS version" value={version}
           onChange={e=>{reset();useVersion(e.target.value);}}>
@@ -90,10 +92,11 @@ export function Web53({onWeb,onClose}){
       <label style={{display:'grid',gap:6}}>URL
         <input id="source53-url" value={address} autoComplete="off" inputMode="url" spellCheck={false}
           style={{cursor:'text',minWidth:0}} onChange={e=>{reset();edit(e.target.value);}}
+          onKeyDown={e=>{if(e.key==='Enter'&&!busy){e.preventDefault();read(wfs?layer?'features':'catalog':'geojson')}}}
           placeholder={wfs?'https://example.org/geoserver/wfs':'https://example.org/areas.geojson'}/>
       </label>
       {wfs&&<div style={{display:'flex',gap:10,alignItems:'end'}}>
-        <label style={{flex:1,minWidth:0,display:'grid',gap:6}}>Feature type
+        <label style={{flex:1,minWidth:0,display:'grid',gap:6}}>{t('Feature type')}
           {layers.length?<select id="source53-layer" value={layer} onChange={e=>{invalidate();select(e.target.value);}}>
             {layers.map(item=><option key={item.name} value={item.name}>
               {item.title===item.name?item.name:item.title+' · '+item.name}
@@ -101,24 +104,24 @@ export function Web53({onWeb,onClose}){
           </select>:<input id="source53-layer" value={layer} placeholder="workspace:layer" style={{cursor:'text'}}
             onChange={e=>{invalidate();select(e.target.value);}}/>}
         </label>
-        <button type="button" id="source53-list" disabled={!address.trim()} onClick={()=>read('catalog')}>List layers</button>
+        <button type="button" id="source53-list" disabled={!address.trim()} onClick={()=>read('catalog')}>{t('List layers')}</button>
       </div>}
-      <div style={{background:'#f1f6f9',borderRadius:7,color:'#40596b',padding:12}}>
-        Public HTTPS only. This browser must have permission to read the response (CORS).
-        {' '}Use a direct URL without credentials or redirects. Up to 64 MiB.
-        {wfs&&' The service must support GetFeature with GeoJSON output.'}
+      <div style={{background:'color-mix(in srgb,currentColor 6%,transparent)',borderRadius:7,color:'inherit',padding:12}}>
+        {t('Public HTTPS only. Use a direct URL with CORS enabled, without credentials or redirects. Up to 64 MiB.')}
+        {wfs&&' '+t('The service must support GetFeature with GeoJSON output.')}
       </div>
       {result&&<div id="source53-summary" data-count={result.rows} aria-live="polite">
-        <strong>{result.rows.toLocaleString('en-US')} features · {result.geometry.join(', ')}</strong>
+        <strong>{result.rows.toLocaleString('en-US')} {t('features')} · {result.geometry.join(', ')}</strong>
         {result.fields.join(' · ')}
+        {!result.numeric&&<div data-row-index="">{t('No numeric attributes. A new GDA_ROW index will be added.')}</div>}
       </div>}
-      {error&&<div id="source53-error" role="alert" style={{color:'#96330f'}}>{error}</div>}
+      {error&&<div id="source53-error" role="alert" style={{color:'#96330f'}}>{t(error)}</div>}
     </fieldset>
     <div style={{marginTop:14,display:'flex',justifyContent:'end',gap:10}}>
-      {busy&&pending.current?<button type="button" onClick={()=>{cancel();wait(false);}}>Stop</button>:
-        <button id="source53-read" disabled={busy||!address.trim()||(wfs&&!layer.trim())}
-          onClick={()=>read(wfs?'features':'geojson')}>Read data</button>}
-      <button type="button" id="connect-open" disabled={!result||busy} onClick={open}>Open</button>
+      {busy&&pending.current?<button type="button" onClick={()=>{cancel();wait(false);}}>{t('Stop')}</button>:
+        <button id="source53-read" disabled={busy}
+          onClick={()=>read(wfs?layer.trim()?'features':'catalog':'geojson')}>{t(result?'Read data':'Connect')}</button>}
+      <button type="button" id="connect-open" disabled={!result||busy} onClick={open}>{t('Open')}</button>
     </div>
   </div>;
 }

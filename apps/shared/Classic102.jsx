@@ -1,7 +1,9 @@
+import {usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {pair102} from './project98.mjs';
 
 export function Classic102({onOpen,onClose,files}){
+  const t=usePlotText();
   const [state,update]=useState(null),[pos,set]=useState(0);
   const [error,report]=useState(''),[busy,wait]=useState(false);
   const revision=useRef(0),picker=useRef();
@@ -37,8 +39,8 @@ export function Classic102({onOpen,onClose,files}){
   return <section style={{borderTop:'1px solid #d1dfe9',marginTop:16,paddingTop:12}}>
     <input hidden type="file" multiple accept=".gda,.geojson,.gal,.gwt" id="classic-files" ref={picker}
       onChange={e=>{if(e.target.files.length)read(Array.from(e.target.files));e.target.value=''}}/>
-    <button type="button" disabled={busy} id="classic-browse" onClick={()=>picker.current.click()}>Legacy XML (.gda) + GeoJSON…</button>
-    <p>Select the project, its GeoJSON layer and any referenced GAL or GWT files together. Time groups start at the first period.</p>
+    <button type="button" disabled={busy} id="classic-browse" onClick={()=>picker.current.click()}>{t('Legacy XML (.gda) + GeoJSON…')}</button>
+    <p>{t('Select the project, its GeoJSON layer and any referenced GAL or GWT files together. Time groups start at the first period.')}</p>
     {state&&<>
       <p id="classic-name">{state.name} · {state.file.name}</p>
       <div className="co-formats">
@@ -49,7 +51,7 @@ export function Classic102({onOpen,onClose,files}){
             {state.items.map((v,i)=><option key={i} value={i}>{v.title} · {v.field||'No variable'}</option>)}
           </select>
         </label>}
-        <button id="classic-open" type="button" disabled={busy||!!state.items.length&&!state.items[pos].field} onClick={open}>Open</button>
+        <button id="classic-open" type="button" disabled={busy||!!state.items.length&&!state.items[pos].field} onClick={open}>{t('Open')}</button>
       </div>
       {!!state.items.length&&!state.items[pos].field&&<p>Use the Category Editor to associate this definition with a variable.</p>}
     </>}

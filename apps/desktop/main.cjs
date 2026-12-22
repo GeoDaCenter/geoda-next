@@ -1194,6 +1194,11 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        connectSource(entry){
+          if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
+          panel('connect',{entry});
+          if(!panels.has('connect'))throw Error('Cannot open source window');
+        },
         openSample:openSampleFromTool,
         showTable(){
           showTable();

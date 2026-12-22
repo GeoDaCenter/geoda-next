@@ -1,10 +1,12 @@
+import {usePlotText} from './locale.jsx';
 import React,{useRef,useState} from 'react';
 import {spatialFiles} from './DataTools.mjs';
 
 export function LayerChoice({layers,name,choose}){
+  const t=usePlotText();
   const selected=layers.find(layer=>layer.name===name);
   return <label style={{display:'grid',gap:7,minWidth:0}}>
-    Feature table
+    {t('Feature table')}
     <select id="database45-layer" value={name} onChange={e=>choose(e.target.value)}>
       {layers.map(layer=><option key={layer.name} disabled={!layer.crs} value={layer.name}>
         {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' rows · ':''}{layer.crs||'Unknown CRS'}
@@ -23,6 +25,7 @@ export function initialLayer(layers){
 }
 
 export function Database45({onPackage,onClose,dbPreset,onPractice}){
+  const t=usePlotText();
   const input=useRef(null);
   const [file,setFile]=useState(null),[layers,setLayers]=useState([]),[name,choose]=useState('');
   const [busy,work]=useState(false),[error,fail]=useState('');
@@ -49,10 +52,10 @@ export function Database45({onPackage,onClose,dbPreset,onPractice}){
     finally{work(false);}
   }
   return <fieldset disabled={busy} style={{display:'grid',gap:14,padding:20,margin:0,border:0}}>
-    <strong>GeoPackage database</strong>
-    <p style={{margin:0}}>Open a local feature table. The original database stays unchanged.</p>
+    <strong>{t('GeoPackage database')}</strong>
+    <p style={{margin:0}}>{t('Open a local feature table. The original database stays unchanged.')}</p>
     <div style={{display:'flex',alignItems:'center',gap:10}}>
-      <button type="button" onClick={()=>input.current.click()}>Select database…</button>
+      <button type="button" onClick={()=>input.current.click()}>{t('Select database…')}</button>
       <span>{file?.name||'GeoPackage (.gpkg) · up to 64 MiB'}</span>
       <input hidden type="file" ref={input} id="database45-file" accept=".gpkg" style={{display:'none'}}
         onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)run(f,null);}}/>
@@ -60,7 +63,7 @@ export function Database45({onPackage,onClose,dbPreset,onPractice}){
     {file&&<LayerChoice {...{layers,name,choose}}/>}
     {error&&<div role="alert" style={{color:'#96330f'}}>{error}</div>}
     <div style={{textAlign:'right'}}>
-      <button id="connect-open" disabled={!file} onClick={()=>run(file,name)}>{busy?'Reading…':'Open'}</button>
+      <button id="connect-open" disabled={!file} onClick={()=>run(file,name)}>{t(busy?'Reading…':'Open')}</button>
     </div>
   </fieldset>;
 }

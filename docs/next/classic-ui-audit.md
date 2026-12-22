@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
@@ -45,7 +45,7 @@
 |File → Open Project|直接显示系统选文件框，取消不打开项目|Desktop、Web 以及 Cmd/Ctrl+O 直接选一个 .gda 或 .gdan。已用新建的临时项目验证两端保存与重开，不使用用户项目|
 |File 页|浏览、拖放、连接、关闭|支持浏览和拖放。Web 需要用户同时给出关联文件。旧 XML .gda 加 GeoJSON 等配套文件走数据源窗口中的 Legacy XML 入口|
 |Database 页|看到 PostgreSQL 主机、端口、数据库、用户、密码|Next 当前为本地 GeoPackage。不能等同于服务器连接|
-|Web 页|看到 GeoJSON 地址输入框|Next 有 GeoJSON 和 WFS，未做在线服务互通验证|
+|Web 页|看到 GeoJSON 地址输入框|GeoJSON 和 WFS 2.0 真实服务两端通过，见阶段 204|
 |Sample Data|缩略图，单击 Ceará Zika 打开地图|单击加载，可搜索和按教材卷筛选。Textbook 为扩展页|
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
@@ -469,6 +469,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版加载同一份 Oaxaca Queen GAL。以 ppov_20 为 Y，ALTID 与 peduc_20 为 X，原版 OLS R²=0.490865，White=126.2638，截距方差 4.401083。滞后 ρ=0.560921，首行预测 84.28339、残差 6.76380、预测误差 9.31661。误差 λ=0.721112，首行依次 84.83662、7.26344、8.76338。
 - Electron 中文和 Chromium 英文 `visit203.cjs` 通过。工具栏、变量框、Weights Manager、独立报告、取消写表与重置走 UI。MCP / WebMCP 的 `geoda_view_open/update` 使用 regression，fields 首列 Y。共享 Rust 经典估计与协方差，内置 Queen 得到 ρ=0.560922、λ=0.721113，系数容差 0.000005，首行预测与残差容差 0.001。重开 .gda 后 `geoda_regression_rows/save` 验证重名拒绝及 570 行预测值加预测误差等于 Y，保留独立残差列。
 - 限制为 1–16 个协变量、完整数值列，自动运行上限 5000 行。已有高级模型通过 Advanced Models 或恢复已有工程打开。系统粘贴、实际文本写盘和数据库写入未在本项复核，原版与 Next 的 ML 末位略有差别。
+
+### 1.1　Connect to Data Source · Web · 阶段 204
+
+- 对照 [卷一 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html) 数据源和文件列表截图。实操旧版 File、Database、Web 三页，核对 PostgreSQL/PostGIS 参数，选择 GeoJson URL、WFS URL，空地址点 Connect 提示无效并留在原页。
+- Desktop 中文与 Web 英文实测 runs/phase204。MCP 和 WebMCP 的 geoda_connect_source 仅在空工作区预填窗口，拒绝 file 地址，用户点 Connect 后联网。[PDOK](https://www.pdok.nl/ogc-webservices/-/article/bestuurlijke-gebieden) WFS 2.0.0 服务先列目录，再选 Provinciegebied、预览、打开 12 条多面，保存 .gda 重开后文本代码和名称保留。关闭后读取 GeoDa Center sids.geojson 共 100 条。
+- Rust geojson_text_and_single_numeric_axes 通过。无数值列时增加避重名的行号 GDA_ROW，单数值列可共用坐标轴。修订最近项和元数据文案后两端构建通过。
+- 未接入外部数据库账号，远程数据库登录待验证，浏览器直连 PostgreSQL 需要服务器适配器。另一个 WFS 示例服务返回 403，未作为通过依据。
 
 ## 复核依据
 

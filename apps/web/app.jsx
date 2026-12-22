@@ -132,7 +132,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       report(e);
     }
   }
-  async function load(files, options, add = false, source, classic, sampleViews=[]) {
+  async function load(files, options, add = false, source, classic, sampleViews=[],dialogImport=false) {
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
       return;
@@ -156,7 +156,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       setError('');
       return opened.epoch;
     } catch (e) {
-      if(classic)throw e;
+      if(classic||dialogImport)throw e;
       report(e);
     } finally {
       opening.current = false;
@@ -180,7 +180,9 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           }}
         />
       )}
-      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
+      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={async(bytes,classic)=>{
+        if(!await load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic,[],true))throw Error('Could not open these features.');
+      }} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);
@@ -215,6 +217,10 @@ function EmptyWorkspace({core,activate}){
   });
   useLayoutEffect(()=>registerWebMaps((name,args)=>workspaceCommand(name,args,{
     state:()=>({empty:true}),
+    connectSource(entry){
+      if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish the current data source first');
+      openSource(entry);
+    },
     async openSample(id){
       if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish opening the current data first');
       request.current=true;

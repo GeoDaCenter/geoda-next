@@ -1,6 +1,8 @@
+import {usePlotText} from './locale.jsx';
 import React,{useEffect,useState} from 'react';
 
 export function Recent({action,onClose}){
+  const t=usePlotText();
   const [items,setItems]=useState([]);
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
@@ -18,21 +20,21 @@ export function Recent({action,onClose}){
   return <section id="recent-files" aria-label="Recent files" aria-busy={busy}>
     <style>{css}</style>
     <div className="recent-header">
-      <span>Local files from this session · Up to 8</span>
-      <button id="recent-clear" disabled={busy||!items.length} onClick={()=>request('clear')}>Clear list</button>
+      <span>{t('Local files from this session · Up to 8')}</span>
+      <button id="recent-clear" disabled={busy||!items.length} onClick={()=>request('clear')}>{t('Clear list')}</button>
     </div>
-    {!busy&&!items.length&&<p id="recent-empty">No recent files. Open a dataset or project from File.</p>}
+    {!busy&&!items.length&&<p id="recent-empty">{t('No recent files. Open a dataset or project from File.')}</p>}
     {items.map(({id,name,rows,epsg})=><div className="recent-row" key={id}>
       <button type="button" disabled={busy} data-recent={name} data-rows={rows} data-epsg={epsg}
         onClick={()=>request('open',id)} title={'Reopen '+name}>
         <span>{name}</span>
-        <small>{rows.toLocaleString('en-US')} rows · {epsg?'EPSG:'+epsg:'Table'}</small>
+        <small>{rows.toLocaleString('en-US')} {t('rows')} · {epsg?'EPSG:'+epsg:t('Table')}</small>
       </button>
       <button type="button" disabled={busy} aria-label={'Remove '+name+' from Recent'} data-forget={name}
-        onClick={()=>request('forget',id)}>Remove</button>
+        onClick={()=>request('forget',id)}>{t('Remove')}</button>
     </div>)}
     {error&&<p role="alert">{error}</p>}
-    {!!items.length&&<p>Open a file to replace the current workspace. Removing a name only changes this list.</p>}
+    {!!items.length&&<p>{t('Open a file to replace the current workspace. Removing a name only changes this list.')}</p>}
   </section>;
 }
 

@@ -84,14 +84,16 @@ function payload53(bytes,action){
       (Array.isArray(data.links)&&data.links.some(link=>link?.rel==='next')))
     throw Error('The source returned a partial result. Filter the request or export a complete file.');
   const kinds=new Set();
+  let numeric=false;
   for(const feat of data.features){
     const type=feat?.geometry?.type;
     if(feat?.type!=='Feature'||!['Point','Polygon','MultiPolygon'].includes(type))
       throw Error('Choose point or polygon features with complete geometry.');
     kinds.add(type);
+    if(!numeric)numeric=Object.values(feat.properties||{}).some(Number.isFinite);
   }
   if(bytes[0]===239&&bytes[1]===187&&bytes[2]===191)bytes=bytes.subarray(3);
-  return {bytes,rows,geometry:Array.from(kinds),fields:Object.keys(data.features[0].properties||{}).slice(0,6)};
+  return {bytes,rows,numeric,geometry:Array.from(kinds),fields:Object.keys(data.features[0].properties||{}).slice(0,6)};
 }
 
 async function request53(spec,transport=fetch){
