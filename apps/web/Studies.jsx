@@ -219,6 +219,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
   useEffect(()=>{
     const launch=e=>{
       if(!disabled && e.detail==='heat30')open('heat30');
+      if(!disabled && e.detail==='weights22')open('weights22');
       if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
       if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
       if(!disabled && e.detail==='newCategories')open('categories','newHere');

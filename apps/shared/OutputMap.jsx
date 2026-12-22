@@ -2,6 +2,7 @@ import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,mode,style as rateStyle} from './AnalysisTool.jsx';
 import {rateLabel} from './Rates19.jsx';
 import {Band64,pairStyle64} from './RatePair64.jsx';
+import {RegressionReport} from './RegressionReport.jsx';
 import {AverageReport} from './AverageReport.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
@@ -27,6 +28,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
+  if(m.renderer==='regressionReport')return <RegressionReport text={m.text}/>;
   if(m.renderer==='averagesReport')return <AverageReport model={m}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>

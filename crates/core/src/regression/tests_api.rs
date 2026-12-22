@@ -136,6 +136,120 @@ impl Multiplier {
     }
 }
 
+// The teaching dialog requests the classic estimator, including its original
+// diagnostics. Reporting choices never select a different OLS estimator.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReportOptions {
+    classic_report: bool,
+    covariance: bool,
+    white: bool,
+}
+
+pub(super) fn classic_report(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+) -> Result<Value, String> {
+    let opts: ReportOptions = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    if !opts.classic_report
+        || !matches!(model, "ols" | "lag" | "error")
+        || (opts.white && model != "ols")
+    {
+        return Err("Check classic regression model and White test".into());
+    }
+    let fit = estimate(
+        ds,
+        Request {
+            model: Model::parse(model)?,
+            weights: w,
+            y,
+            x,
+        },
+    )?;
+    let outcome = request::column(ds, y)?;
+    let n = fit.n as f64;
+    let mean = outcome.iter().sum::<f64>() / n;
+    let ss = outcome.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+    let mut out = serde_json::to_value(&fit).map_err(|e| e.to_string())?;
+    out["mean"] = json!(mean);
+    out["sd"] = json!((ss / n).sqrt());
+    if let Some(f) = fit.diagnostics.iter().find(|d| d["id"] == "f") {
+        out["f"] = f["stat"].clone();
+        out["fProb"] = f["p"].clone();
+    }
+    if !opts.white {
+        if let Some(tests) = out["diagnostics"].as_array_mut() {
+            tests.retain(|test| test["id"] != "white");
+        }
+    }
+    if opts.covariance {
+        attach_covariance(ds, w, model, y, x, &Value::Null, &mut out)?;
+    }
+    Ok(out)
+}
+
+fn attach_covariance(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    opts: &Value,
+    out: &mut Value,
+) -> Result<(), String> {
+    if out["vm"].is_null() && matches!(model, "ols" | "slx" | "lag" | "error" | "sdm" | "sdem") {
+        let cols = if matches!(model, "slx" | "sdm" | "sdem")
+            || opts.get("slx_lags").is_some()
+            || opts.get("slx_vars").is_some()
+        {
+            let slx = SlxOptions {
+                slx_lags: opts["slx_lags"].as_u64().unwrap_or(1) as usize,
+                slx_vars: serde_json::from_value(opts["slx_vars"].clone())
+                    .map_err(|e| e.to_string())?,
+            };
+            extensions::slx_design(ds, w.ok_or("Missing weights")?, y, x, &slx)?
+                .0
+                .design
+        } else {
+            request::prepare(
+                ds,
+                &Request {
+                    model: Model::Ols,
+                    weights: w,
+                    y,
+                    x,
+                },
+            )?
+            .design
+        };
+        let fit: Vec<f64> =
+            serde_json::from_value(out["fitted"].clone()).map_err(|e| e.to_string())?;
+        let sig = out["sigma2"].as_f64().ok_or("Missing residual variance")?;
+        let vm = if matches!(model, "ols" | "slx") {
+            advanced::scaled(advanced::least_squares(&cols, &fit)?.inverse, sig)
+        } else {
+            let k = cols.len();
+            advanced::ml_covariance(
+                &cols,
+                w.ok_or("Missing graph")?,
+                out["beta"][k]
+                    .as_f64()
+                    .ok_or("Missing spatial coefficient")?,
+                matches!(model, "lag" | "sdm"),
+                &fit,
+                sig,
+                out["se"][k].as_f64().ok_or("Missing uncertainty")?.powi(2),
+            )?
+        };
+        out["vm"] = json!(vm);
+    }
+    Ok(())
+}
+
 pub(super) fn with_tests(
     ds: &Dataset,
     w: Option<&Weights>,
@@ -151,53 +265,7 @@ pub(super) fn with_tests(
     let mut out = fit_with_options(ds, w, model, y, x, &opts)?;
     if let Some(v) = restriction {
         let spec: Restriction = serde_json::from_value(v).map_err(|e| e.to_string())?;
-        if out["vm"].is_null() && matches!(model, "ols" | "slx" | "lag" | "error" | "sdm" | "sdem")
-        {
-            let cols = if matches!(model, "slx" | "sdm" | "sdem")
-                || opts.get("slx_lags").is_some()
-                || opts.get("slx_vars").is_some()
-            {
-                let slx = SlxOptions {
-                    slx_lags: opts["slx_lags"].as_u64().unwrap_or(1) as usize,
-                    slx_vars: serde_json::from_value(opts["slx_vars"].clone())
-                        .map_err(|e| e.to_string())?,
-                };
-                extensions::slx_design(ds, w.ok_or("Missing weights")?, y, x, &slx)?
-                    .0
-                    .design
-            } else {
-                request::prepare(
-                    ds,
-                    &Request {
-                        model: Model::Ols,
-                        weights: w,
-                        y,
-                        x,
-                    },
-                )?
-                .design
-            };
-            let fit: Vec<f64> =
-                serde_json::from_value(out["fitted"].clone()).map_err(|e| e.to_string())?;
-            let sig = out["sigma2"].as_f64().ok_or("Missing residual variance")?;
-            let vm = if matches!(model, "ols" | "slx") {
-                advanced::scaled(advanced::least_squares(&cols, &fit)?.inverse, sig)
-            } else {
-                let k = cols.len();
-                advanced::ml_covariance(
-                    &cols,
-                    w.ok_or("Missing graph")?,
-                    out["beta"][k]
-                        .as_f64()
-                        .ok_or("Missing spatial coefficient")?,
-                    matches!(model, "lag" | "sdm"),
-                    &fit,
-                    sig,
-                    out["se"][k].as_f64().ok_or("Missing uncertainty")?.powi(2),
-                )?
-            };
-            out["vm"] = json!(vm);
-        }
+        attach_covariance(ds, w, model, y, x, &opts, &mut out)?;
         let vm: Matrix = serde_json::from_value(out["vm"].clone())
             .map_err(|_| "Wald requires an estimated covariance")?;
         let b: Vec<f64> = serde_json::from_value(out["beta"].clone()).map_err(|e| e.to_string())?;

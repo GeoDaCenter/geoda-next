@@ -34,7 +34,7 @@
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
-|25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
+|25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
 
 ## 打开项目、连接数据和表格
 
@@ -462,6 +462,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)和旧版 Oaxaca 临时工程。静态变量锁定时期，p_PHA 组间比较从 2000 / 2000 开始，All 锁定组别并默认 2000 / 2010。无选区时原版点击提示，Next 提前禁用并显示引导。右键 Axis Options 有跨期固定、自定义范围与精度。原版 Run 打开独立回归报告，勾选保存会再询问。Next 提供独立快照、复制与保存文本，并保留内嵌选项。
 - `visit202.cjs` 在 Electron 中文、Chromium 英文用同一套 MCP / WebMCP 操作，按 ALTID 1807–2616 选 190 行，p_PHA 2000 / 2020。核对 n=1140、R²=0.830374、因变量总体标准差 34.3691、交互项 9.902147、SE 1.78181、t 5.55735、log L −4638.68、AIC 9285.36、Schwarz 9305.51。组的显示顺序互换不改符号，反选 380 行后变成 −9.902147。All 2000 / 2010 R²=0.525070。项目重开恢复分组与时期。
 - 共享 Rust 计算报告指标。`geoda_averages_panel` 校验选区版本，分页返回虚拟变量及可选预测与残差，拒绝过时请求。首批 100 行和第二期首行通过。旧版 Save Dummy 的数据库目标、系统剪贴板读取及从报告按钮实际另存文本尚未验证，Next 面板文件为 CSV/TSV。
+
+### 25.1　经典回归 · 阶段 203
+
+- 对照 [GeoDa Workbook 第 24–25 章](https://geodacenter.github.io/docs/geodaworkbook.pdf)图 24.2、24.6、25.4–25.5，在旧版用临时 Oaxaca 工程实测。双击先设 Y 再加 X，箭头可替换、增删和全选。勾选权重才开放空间模型，右侧按钮进入管理器。取消权重回到 Classic。Reset 保留预测与协方差选项，取消 White。改协变量后可以另存旧报告，不能写表。报告有右键 Copy 和文本另存入口。
+- 旧版加载同一份 Oaxaca Queen GAL。以 ppov_20 为 Y，ALTID 与 peduc_20 为 X，原版 OLS R²=0.490865，White=126.2638，截距方差 4.401083。滞后 ρ=0.560921，首行预测 84.28339、残差 6.76380、预测误差 9.31661。误差 λ=0.721112，首行依次 84.83662、7.26344、8.76338。
+- Electron 中文和 Chromium 英文 `visit203.cjs` 通过。工具栏、变量框、Weights Manager、独立报告、取消写表与重置走 UI。MCP / WebMCP 的 `geoda_view_open/update` 使用 regression，fields 首列 Y。共享 Rust 经典估计与协方差，内置 Queen 得到 ρ=0.560922、λ=0.721113，系数容差 0.000005，首行预测与残差容差 0.001。重开 .gda 后 `geoda_regression_rows/save` 验证重名拒绝及 570 行预测值加预测误差等于 Y，保留独立残差列。
+- 限制为 1–16 个协变量、完整数值列，自动运行上限 5000 行。已有高级模型通过 Advanced Models 或恢复已有工程打开。系统粘贴、实际文本写盘和数据库写入未在本项复核，原版与 Next 的 ML 末位略有差别。
 
 ## 复核依据
 

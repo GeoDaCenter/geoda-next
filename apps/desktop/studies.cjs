@@ -221,6 +221,10 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
+    if (spec?.model==='open_weights' && v?.kind==='regression' && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch) return !!open('weights22');
+    if (spec?.model==='save_regression' && v?.kind==='regression' && v.settings?.options?.classic &&
+        !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_lisa' && lisaKinds.includes(v?.kind) &&
         (!spec.resultView||spec.resultView.kind===v.kind)&&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec,spec.resultView);

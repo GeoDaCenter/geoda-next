@@ -32,6 +32,7 @@ export const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',h
 
 import {Preferences128} from './Preferences128.jsx';
 import {MapHost} from './MapWindow.jsx';
+import {RegressionDialog} from './RegressionDialog.jsx';
 import {OutputMap} from './OutputMap.jsx';
 export function Study(props) {
   return <MapHost.Provider value={props.mapHost}><Content {...props}/></MapHost.Provider>;
@@ -150,7 +151,9 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (
         <AnalysisTool {...props} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
-      ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
+      ) : kind==='regression' ? (
+        <RegressionDialog {...props} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
+      ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (
         <Models {...props} epoch={epoch} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} {...{state,owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />

@@ -1054,6 +1054,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           onSample={openSample}
           disabled={loading || running}
           query={async (spec) => {
+            if (spec.model==='open_weights'){
+              window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
+              return true;
+            }
             if (spec.model==='plot_selection') {
               document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
               window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'indicator'}));
@@ -1081,7 +1085,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
             if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
-            if (spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
+            if (spec.model==='save_regression'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;

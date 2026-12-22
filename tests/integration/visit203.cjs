@@ -1,0 +1,119 @@
+async function classicFit({menu,toolbar,call,drive,capture,save,reopen}){
+  const wait=async(f,label)=>{
+    for(let i=0;i<410;i++){if(await f())return;await new Promise(r=>setTimeout(r,25))}
+    throw Error('classicFit: '+(label||f));
+  };
+  const state=()=>call('geoda_workspace_state',{});
+  const epoch=await require('./visit145.cjs').sample(toolbar,call,'Oaxaca');
+  const kind='regression';
+  if(menu)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
+  await toolbar(()=>document.querySelector('[data-tool=regression]').click());
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    const wait=async f=>{
+      for(let i=0;i<410;i++){if(f())return;await new Promise(r=>setTimeout(r,20))}
+      throw Error(String(f)+' '+q('[role=alert]')?.textContent);
+    };
+    const tick=()=>new Promise(r=>setTimeout(r,24));
+    const click=async s=>{if(!q(s)||q(s).disabled)throw Error(s);q(s).click();await tick()};
+    const variable=async(name,dbl=true)=>{
+      const sel=q('#reg-vars');
+      sel.value=name;sel.dispatchEvent(new Event('change',{bubbles:true}));
+      await tick();
+      if(dbl)sel.selectedOptions[0].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await tick();
+    };
+    await wait(()=>q('#reg-vars'));
+    if(!q('#reg-run').disabled||!q('#reg-weighted').disabled||!q('#reg-table').disabled)throw Error('Initial state');
+    await variable('ppov_20');
+    if(q('#reg-dependent').value!=='ppov_20'||!q('#reg-run').disabled)throw Error('Y');
+    await click('#reg-all');
+    if(!q('#reg-run').disabled||q('#reg-x').options.length<17)throw Error('Full list');
+    await click('#reg-none');
+    await variable('ALTID');
+    await click('#reg-drop');
+    if(q('#reg-x').options.length)throw Error('Remove');
+    await variable('ALTID');
+    await variable('peduc_20',false);
+    await click('#reg-add');
+    for(const k of ['whiteTest','predictions','coefficientMatrix'])await click('[data-reg-flag='+k+']');
+    await click('#reg-weighted');
+    await click('#reg-manager');
+    await click('input[value=lag]');
+    if(!q('[data-reg-flag=whiteTest]').disabled)throw Error('Lag White');
+    await click('input[value=error]');
+    await click('#reg-weighted');
+    if(!q('input[value=ols]').checked||!q('[data-reg-flag=whiteTest]').checked)throw Error('Weights reset');
+    await click('#reg-run');
+    await wait(()=>q('#reg-table:enabled'));
+  },'classicFit203');
+  const find=async()=>(await state()).windows.find(w=>w.kind===kind&&w.ready);
+  const peer=async()=>(await state()).windows.find(w=>w.role==='regressionReport'&&w.ready);
+  await wait(peer,'report');
+  const manager=(await state()).windows.find(w=>w.kind==='weights22');
+  if(!manager)throw Error('Open Weights Manager');
+  await call('geoda_view_close',{epoch,id:manager.id});
+  const {id,summary:r}=await find();
+  const near=(a,b,d=.00001)=>{if(!(Math.abs(a-b)<d))throw Error(a+' != '+b)};
+  near(r.r2,.490865);near(r.adjusted_r2,.489069);near(r.aic,4542.44,.01);
+  near(r.mean,77.3249,.0001);near(r.sd,18.1364,.0001);near(r.f,273.326,.001);
+  near(r.beta[0],30.6972,.0001);near(r.beta[1],.008405,.000001);near(r.beta[2],1.12254);
+  near(r.vm[0][0],4.401083);near(r.vm[0][2],-.088003);
+  near(r.diagnostics.find(d=>d.id==='white').stat,126.2638,.0001);
+  const result=await call('geoda_regression_rows',{epoch,id,limit:2});
+  near(result.rows[0].fitted,82.64481);near(result.rows[0].residual,10.95519);
+  if(capture){await capture('ols','[data-regression-report] pre');await capture('variables','#reg-file')}
+  await call('geoda_view_close',{epoch,id:(await peer()).id});
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    const click=async s=>{q(s).click();await new Promise(r=>setTimeout(r,30))};
+    await click('#reg-table');
+    if(q('[data-output=fitted]').value!=='OLS_PREDIC'||q('[data-output=residuals]').value!=='OLS_RESIDU'||q('[data-output=pred_error]'))throw Error('Output names');
+    await click('[data-reg-save] footer button');
+    await click('#reg-none');
+    if(!q('#reg-table').disabled||q('#reg-file').disabled)throw Error('Old model');
+    await click('#reg-reset');
+    if(!q('#reg-file').disabled||q('#reg-dependent').value||q('[data-reg-flag=whiteTest]').checked||!q('[data-reg-flag=predictions]').checked)throw Error('Reset');
+  },'classicFit203');
+  await wait(async()=>!await find(),'invalidated');
+  await call('geoda_view_close',{epoch,id});
+  const fields=['ppov_20','ALTID','peduc_20'];
+  const open=async opts=>(await call('geoda_view_open',{epoch,kind,fields,...opts})).view;
+  const lag=await open({estimator:'lag',weights:'queen',coefficientMatrix:true});
+  if(lag.summary.vm.length!==4||lag.summary.beta.length!==4)throw Error('Lag fit');
+  const first=(await call('geoda_regression_rows',{epoch,id:lag.id,limit:1})).rows[0];
+  near(first.fitted+first.predictionError,93.6);
+  near(lag.summary.beta.at(-1),.560921,.000005);near(lag.summary.r2,.659485);
+  near(first.fitted,84.28339,.001);near(first.residual,6.76380,.001);
+  for(const patch of [{weights:'none'},{whiteTest:true},{fields:['ppov_20','ppov_20']}]){
+    let blocked=false;
+    try{await call('geoda_view_update',{epoch,id:lag.id,...patch})}catch{blocked=true}
+    if(!blocked||(await find()).summary.model!=='lag')throw Error('Invalid update');
+  }
+  const err=(await call('geoda_view_update',{epoch,id:lag.id,estimator:'error'})).view;
+  near(err.summary.beta.at(-1),.721112,.000005);near(err.summary.r2,.700630);
+  near(err.summary.loglik,-2150.480892,.001);
+  if(err.summary.model!=='error'||err.summary.vm.length!==4)throw Error('Spatial error');
+  await save(wait);
+  await toolbar(()=>{document.querySelector('[data-tool=CLOSE]').click();document.querySelector('.close-workspace [value=close]').click()});
+  await wait(()=>toolbar(()=>!!document.querySelector('[data-tool=OPEN]:enabled')));
+  await reopen();
+  await wait(()=>toolbar(()=>!!document.querySelector('[data-tool=TABLE]:enabled')));
+
+  await wait(find,'restore');
+  const w=await find(),version=(await state()).epoch;
+  near(w.summary.beta.at(-1),err.summary.beta.at(-1));
+  const saveResults=o=>call('geoda_regression_save',{epoch:version,id:w.id,...o});
+  let rejected=false;
+  try{await saveResults({fitted:'ALTID'})}catch{rejected=true}
+  if(!rejected)throw Error('Duplicate column');
+  const saved=await saveResults({fitted:'ERR_PREDIC',residuals:'ERR_RESIDU',pred_error:'ERR_PRDERR'});
+  const page=await call('geoda_table_read',{epoch:saved.epoch,fields:['ppov_20',...saved.fields],limit:200});
+  for(const offset of [200,400])page.rows.push(...(await call('geoda_table_read',{epoch:saved.epoch,fields:['ppov_20',...saved.fields],offset,limit:200})).rows);
+  if(page.rows.length!==570)throw Error('Saved rows');
+  near(page.rows[0].values[1],84.83662,.001);near(page.rows[0].values[2],7.26344,.001);
+  for(const {values:[y,pred,res,e]} of page.rows)near(y,pred+e);
+  if(!page.rows.some(({values:[,,res,e]})=>Math.abs(res-e)>.01))throw Error('Prediction errors and residuals conflated');
+  return {n:r.n,r2:r.r2,white:r.diagnostics.find(d=>d.id==='white').stat,rho:lag.summary.beta.at(-1),lambda:err.summary.beta.at(-1),saved:saved.fields};
+}
+module.exports={classicFit};

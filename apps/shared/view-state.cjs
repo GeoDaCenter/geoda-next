@@ -1,5 +1,6 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
+const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
 const {partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
@@ -388,7 +389,7 @@ function viewState(kind,fields,options={},rect){
     // Save a paused cursor. Never serialize a pending selection or playback.
     view.options={frame,speed,cumulative,descending,loop,reverse,showSettings};
   }
-  if(kind==='regression')view.options=checkedRegression(fields,options);
+  if(kind==='regression')view.options=options.classic===true?classicOptions(fields,options):checkedRegression(fields,options);
   if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
   if(kind==='weights22'){
     const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor='#287390'}=options;

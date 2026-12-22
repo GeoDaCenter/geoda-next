@@ -879,6 +879,9 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
+    if options.get("classic_report").is_some() {
+        return tests_api::classic_report(ds, weights, model, y, x, options);
+    }
     if options.get("wald").is_some() || options.get("multipliers").is_some() {
         return tests_api::with_tests(ds, weights, model, y, x, options);
     }

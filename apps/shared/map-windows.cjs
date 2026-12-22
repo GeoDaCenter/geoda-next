@@ -2,6 +2,7 @@
 // never enter the project format. One slot is one subordinate result map.
 const {rateRows}=require('./rates19.cjs');
 const slots={
+  regression:['regressionReport'],
   averages:['averagesReport'],
   neighborMatch:['reference','attribute','spatial'],compare:['second'],movie:['second'],
   cartogram:['outline'],moranDiff:['period'],
@@ -41,7 +42,8 @@ function validModel(kind,role,model,n){
   if(role==='localParallel'&&model&&(!Array.isArray(model.fields)||model.fields.length<2||model.fields.length>32||
     !model.fields.every(f=>typeof f==='string'&&Array.isArray(model.columns?.[f])&&model.columns[f].length===n)))return false;
   if(model&&role==='averagesReport'&&(!Array.isArray(model.report?.coefficients)||!Array.isArray(model.periods)||model.periods.length!==2))return false;
-  const renderer=['averagesReport','localScatter','localParallel'].includes(role)?role:role==='referenceRate'?'rate':kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
+  if(model&&role==='regressionReport'&&typeof model.text!=='string')return false;
+  const renderer=['regressionReport','averagesReport','localScatter','localParallel'].includes(role)?role:role==='referenceRate'?'rate':kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
   return permitted(kind,role)&&(!model||(model.renderer===renderer&&
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }
