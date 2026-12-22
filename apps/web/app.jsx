@@ -384,6 +384,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         apply(reply);
         return reply.result;
       },
+      async calculator({epoch,options}){
+        return (await core.command({op:'study',epoch,spec:{model:'calculator',options}})).result;
+      },
       async conversion({epoch,options}){
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },

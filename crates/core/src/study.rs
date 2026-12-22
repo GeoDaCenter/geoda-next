@@ -1,5 +1,6 @@
 //! Shared command boundary for the model dialog and independent plot windows.
 //! Numeric columns are sent once on opening a view. Brush messages carry slots only.
+mod calculator;
 use crate::{
     dataset::{Dataset, Geometry},
     model::Data,
@@ -117,6 +118,7 @@ impl Spec {
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
+            "calculator" => calculator::calculate(ds, &self.options),
             "weights22" => crate::weights22::Manager::default().run(ds,&self.options),
             "pairs" => crate::pairs23::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options),
             "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),

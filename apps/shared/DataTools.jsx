@@ -5,6 +5,7 @@ import { Aggregate85 } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
+import {usePlotText} from './locale.jsx';
 import { Calculator17 } from './Calculator17.jsx';
 import { Result117 } from './Result117.jsx';
 import { resultEdit, resultProblem } from './result117.mjs';
@@ -15,7 +16,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
-import { dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
+import { specialDefaults,specialOptions,dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -60,6 +61,7 @@ function Insert({ label, entries, insert }) {
 }
 
 function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }) {
+  const t=usePlotText();
   const editor = useRef(null);
   const {dateColumn='',dateFormat='%m/%d/%Y %I:%M:%S %p',datePart=''}=settings;
   function changeDate(patch) {
@@ -82,12 +84,13 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   const fields = tables.find((t) => t.name === 'geoda')?.columns || [];
   return (
     <>
+      <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}}>
       {!allTimes(settings)&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<Result117 {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
       {!!existing&&<small className="tool-wide">Replacing {existing} requires a preview and typed confirmation.</small>}
-      <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}} />
+      </Calculator17>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
@@ -215,6 +218,7 @@ function SpatialSettings({ method, changeMethod, columns, group, setGroup, dista
 }
 
 function Preview({ stats, client, result, busy, fail }) {
+  const t=usePlotText();
   const { epoch, rev, selected, selectedSlots } = stats;
   const active = new Set(selectedSlots || []);
   const ready = !busy && active.size === selected;
@@ -243,8 +247,9 @@ function Preview({ stats, client, result, busy, fail }) {
   return (
     <div className="tool-result" aria-label="Preview">
       <p>
-        Preview · {result.slots&&view.total?format(view.start+1)+'–'+format(view.start+view.rows.length):format(view.rows.length)} of {format(view.total??result.count)} rows
-        {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
+        {t('Preview')} · {result.slots&&view.total?format(view.start+1)+'–'+format(view.start+view.rows.length):format(view.rows.length)} {t('of')} {format(view.total??result.count)} {t('rows')}
+        {result.seed!=null&&<span data-draw-seed={result.seed}> · {t('Seed')} {result.seed}</span>}
+        {result.linked ? ' · ' + format(selected) + ' '+t('selected in source') : ' · '+t('Unlinked')}
       </p>
       {result.profile&&<Calculation96 profile={result.profile} {...{active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
@@ -262,11 +267,11 @@ function Preview({ stats, client, result, busy, fail }) {
         {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
       </p>}
       {result.slots&&<div className="preview-pages" role="group" aria-label="Review proposed values">
-        <input type="search" aria-label="Find row key" placeholder="Find key" value={search}
+        <input type="search" aria-label="Find row key" placeholder={t('Find key')} value={search}
           onChange={e=>{setSearch(e.target.value);go(0)}}/>
         <select value={filter} aria-label="Filter preview" onChange={e=>{setFilter(e.target.value);go(0)}}>
-          <option value="all">All rows</option>
-          <option value="missing">Missing values</option>
+          <option value="all">{t('All rows')}</option>
+          <option value="missing">{t('Missing values')}</option>
           {result.replacement&&<>
             <option value="changed">Changed values</option>
             <option value="cleared">Newly missing</option>
@@ -279,7 +284,7 @@ function Preview({ stats, client, result, busy, fail }) {
         <button type="button" aria-label="Next preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.page+1)}>›</button>
         <button type="button" aria-label="Last preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.pages-1)}>»</button>
         <button type="button" disabled={!ready||!view.rows.length}
-          onClick={()=>select(rowSlots(view,view.sorted,0,view.rows.length-1))}>Select page</button>
+          onClick={()=>select(rowSlots(view,view.sorted,0,view.rows.length-1))}>{t('Select page')}</button>
         {indices&&<small>{format(view.total)} matches · Apply uses all {format(result.count)} rows</small>}
       </div>}
       <table aria-busy={!ready} aria-label="Preview rows">
@@ -329,6 +334,7 @@ export function DataTools(props) {
 }
 
 function ToolPanel({ initial, stats, client, statement, backToSql, close, openSql, changed }) {
+  const t=usePlotText();
   const { epoch } = stats;
   const [tool, setTool] = useState(initial);
   const [busy, setBusy] = useState(true);
@@ -341,7 +347,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [column, setColumn] = useState('');
   const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
-  const [settings, setSettings] = useState({mode:'expression'});
+  const [settings, setSettings] = useState(specialDefaults);
   const [customTarget, setTarget]=useState(null);
   const [savedTarget,assignTo]=useState('');
   const [typed,setTyped]=useState('');
@@ -360,7 +366,12 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   }
   const rates=tool==='calculate' && ['rates','lag'].includes(settings.mode);
   if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
-    try { calculated = formula(settings); }
+    try {
+      if(settings.mode==='special'){
+        specialOptions(settings);
+        calculated=settings.op;
+      }else calculated=formula(settings);
+    }
     catch (e) { warning = e.message; calculated = ''; }
   }
   function update(next) {
@@ -649,7 +660,12 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               {column:variable,...(aggregate!=='assign'&&{additional})}),
           }
         : { field: name, expression: calculated, ...(existing&&{replace:true}) };
-      let result = await request({ op: tool, ...params });
+      let result;
+      if(tool==='calculate'&&settings.mode==='special'){
+        const options=specialOptions(settings,true);
+        const {keys,values}=await client.calculator({epoch,options});
+        result={keys,values,sourceKeys:keys,field:name,seed:options.seed};
+      }else result = await request({ op: tool, ...params });
       if (tool==='calculate' && current()) result=shuffled(result,settings);
       if (tool==='calculate' && settings.op==='enumerate' && current())
         result = await enumerate(result, stats, client, current);
@@ -657,6 +673,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       const multiple=join && result.fields;
       const next = merging && !merge.stack ? mergePreview(result,stats.rows)
         : toolPreview(multiple?{...result,...result.fields[0]}:result, stats.rows);
+      if(result.seed!=null)next.seed=result.seed;
       if(tool==='calculate')next.profile=profile96(result,settings);
       if (result.stack) {
         next.stack=result.stack;
@@ -745,9 +762,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           disabled={saving || (busy && (backToSql || tool !== initial))}
           onClick={back}
         >
-          ‹ {tool !== initial ? 'Data' : backToSql ? 'SQL' : 'Table'}
+          ‹ {t(tool !== initial ? 'Data' : backToSql ? 'SQL' : 'Table')}
         </button>
-        <h1>{spatial&&method==='dissolve'?'Dissolve':titles[tool]}</h1>
+        <h1>{spatial&&method==='dissolve'?'Dissolve':t(titles[tool])}</h1>
         <span title={stats.name}>
           {stats.name} · {format(stats.rows)}
         </span>
@@ -1019,15 +1036,15 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       <footer>
         <span role="status">
           {saving
-            ? 'Applying…'
+            ? t('Applying…')
             : busy
             ? 'Working…'
             : result
-            ? format(result.count) + ' rows'
+            ? format(result.count) + ' '+t('rows')
             : groupTable ? 'Select a result row to highlight its members.'
             : data
             ? 'DuckDB'
-            : 'Preview before applying'}
+            : t('Preview before applying')}
         </span>
         {!tables.length && !busy ? (
           <button id="tools-retry" onClick={() => execute(catalog)}>
@@ -1064,10 +1081,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ) : (
           <>
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
-              {grouped?'Dissolve':'Preview'}
+              {grouped?'Dissolve':t('Preview')}
             </button>
             <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? 'Replace values' : 'Assign To Target'}
+              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
         )}

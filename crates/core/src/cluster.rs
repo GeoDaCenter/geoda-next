@@ -23,7 +23,7 @@ fn squared(a: &[f64], b: &[f64]) -> f64 {
 }
 
 // Fixed width integer arithmetic keeps bootstrap choices identical on Wasm.
-fn uniform(seed: &mut u64) -> f64 {
+pub(crate) fn uniform(seed: &mut u64) -> f64 {
     *seed = seed.wrapping_add(0x9e3779b97f4a7c15);
     let mut x = *seed;
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);

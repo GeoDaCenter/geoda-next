@@ -2,9 +2,10 @@ import React from 'react';
 import {TimeOperands32} from './Table32.jsx';
 import { Lag22, RateWeights22 } from './Lag22.jsx';
 import { rateTools } from './rates19.cjs';
-import { operations } from './Calculator17.mjs';
+import {usePlotText} from './locale.jsx';
+import { operations,specialDefaults } from './Calculator17.mjs';
 
-const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', lag:'Spatial Lag', rates:'Rates', date:'Date & Time', expression:'Expression'};
+const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', lag:'Spatial Lag', rates:'Rates', date:'Date/Time', expression:'Expression'};
 const hints = {
   enumerate: 'Number the current table order from 1. Ties stay in table order.',
   normal: 'A new sample is drawn for each preview. Apply keeps the previewed values.',
@@ -23,7 +24,8 @@ const hints = {
   power: 'Results outside the real numbers become missing.',
 };
 
-export function Calculator17({field, fields, settings, update, warning, client, stats}) {
+export function Calculator17({children,field, fields, settings, update, warning, client, stats}) {
+  const t=usePlotText();
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
   function change(next) {
@@ -35,6 +37,7 @@ export function Calculator17({field, fields, settings, update, warning, client, 
   }
   function choose(id) {
     if (mode === id) return;
+    if(id==='special')return update(specialDefaults);
     const name=stats.project?.activeWeights||'';
     if (id==='lag') {
       const x=numeric.find(c=>c.name==='SERV_16')?.name||numeric[0]?.name||'';
@@ -49,7 +52,7 @@ export function Calculator17({field, fields, settings, update, warning, client, 
       x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
   }
   function constant(key, title, value) {
-    return <label>{title}
+    return <label>{t(title)}
       <input id={'calc-'+key} type="number" step="any" value={value}
         onChange={e=>change({[key]:e.target.value})} />
     </label>;
@@ -57,7 +60,7 @@ export function Calculator17({field, fields, settings, update, warning, client, 
   function operand(key, title, value, ckey, number) {
     return (
       <div className="tool-insert" style={{alignItems:'end'}}>
-        <label style={{flex:1}}>{title}
+        <label style={{flex:1}}>{t(title)}
           <select id={'calc-'+key} value={value} onChange={e=>change({[key]:e.target.value})}>
             <option value="">Constant…</option>
             {numeric.map(c=><option key={c.name}>{c.name}</option>)}
@@ -68,17 +71,18 @@ export function Calculator17({field, fields, settings, update, warning, client, 
     );
   }
   return <>
-    <div className="spatial-method" role="group" aria-label="Calculator mode"
+    <div className="spatial-method" role="group" aria-label={t('Calculator mode')}
       style={{gridTemplateColumns:'repeat(auto-fit, minmax(85px, 1fr))'}}>
       {Object.entries(labels).map(([id,label])=>
         <button key={id} id={'calc-'+id+(id==='expression' ? '-mode':'')} type="button"
-          aria-pressed={mode===id} onClick={()=>choose(id)}>{label}</button>)}
+          aria-pressed={mode===id} onClick={()=>choose(id)}>{t(label)}</button>)}
     </div>
+    {children}
     {mode==='lag' && <Lag22 {...{field,settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
     {mode==='rates' && <>
       <label>Method
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
-          {Object.entries(rateTools).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          {Object.entries(rateTools).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
         </select>
       </label>
       {op!=='risk' && constant('scale','Rate multiplier',settings.scale)}
@@ -95,10 +99,10 @@ export function Calculator17({field, fields, settings, update, warning, client, 
         Events must be nonnegative and the base must be positive.</small>
     </>}
     {operations[mode] && <>
-      <label className={mode==='univariate' ? undefined:'tool-wide'}>Operation
+      <label className={mode==='univariate' ? undefined:'tool-wide'}>{t('Operator')}
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
           {Object.entries(operations[mode]).map(([name,label])=>
-            <option key={name} value={name}>{label}</option>)}
+            <option key={name} value={name}>{t(label)}</option>)}
         </select>
       </label>
       {mode!=='special' && operand('x',mode==='univariate' ? 'Variable':'Left variable',x,'a',a)}
@@ -112,9 +116,17 @@ export function Calculator17({field, fields, settings, update, warning, client, 
         </label>}
         {settings.fixedShuffle&&<small className="tool-wide">Repeatable for the same source row order. Grouped periods move together.</small>}
       </>}
+      {mode==='special'&&op!=='enumerate'&&<>
+        <label><input type="checkbox" id="calc-fixed" checked={settings.fixed}
+          onChange={e=>change({fixed:e.target.checked})}/>{t('Use specified seed')}</label>
+        {settings.fixed&&<label>{t('Seed')}
+          <input id="calc-seed" type="number" min="0" max="4294967295" step="1"
+            value={settings.seed} onChange={e=>change({seed:e.target.value})}/>
+        </label>}
+      </>}
       {op==='normal' && <>{constant('a','Mean',a)}{constant('b','Standard deviation',b)}</>}
       {(warning || hints[op]) && <small className="tool-wide" role={warning?'alert':undefined}>
-        {warning || hints[op]}
+        {t(warning || hints[op])}
       </small>}
     </>}
     <TimeOperands32 {...{settings,change}} time={stats.time??stats.theme?.time}/>

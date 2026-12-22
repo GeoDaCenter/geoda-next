@@ -1,16 +1,18 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 
 export function ResultChoice121({columns,value,onChange,undo,restore}){
+  const t=usePlotText();
   return <div className="tool-wide" style={{display:'flex',gap:8,alignItems:'flex-end',flexWrap:'wrap'}}>
-    <label style={{flex:1}}>Result
+    <label style={{flex:1}}>{t('Result')}
       <select id="calc-target" value={value} onChange={e=>onChange(e.target.value)}>
-        <option value="">New variable</option>
-        <optgroup label="Existing numeric variables">
+        <option value="">{t('New variable')}</option>
+        <optgroup label={t('Existing numeric variables')}>
           {columns.filter(c=>c.numeric).map(c=><option key={c.name}>{c.name}</option>)}
         </optgroup>
       </select>
     </label>
-    {!!undo&&<button id="calc-undo" type="button" onClick={restore}>Undo last assignment to {undo}</button>}
+    {!!undo&&<button id="calc-undo" type="button" onClick={restore}>{t('Undo last assignment to')} {undo}</button>}
   </div>;
 }
 

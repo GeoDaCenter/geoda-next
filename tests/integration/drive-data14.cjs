@@ -60,6 +60,7 @@ async function action14(op, arg) {
   }
   if (op!=='preview') await click('#'+op);
   await wait(ready,'catalog');
+  if(arg?.['calc-expression'])await click('#calc-expression-mode');
   for (const [k,v] of Object.entries(arg || {})) await set('#'+k,v);
   if(op==='join-toggle') return;
   await click('#tools-preview');

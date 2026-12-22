@@ -4,7 +4,7 @@ import { quoted } from './DataTools.mjs';
 import { numberOrNull } from './SelectionForm.mjs';
 
 export const operations = {
-  special: { enumerate:'ENUMERATE', normal:'NORMAL RANDOM', uniform:'UNIFORM RANDOM' },
+  special: { normal:'NORMAL RANDOM', uniform:'UNIFORM RANDOM', enumerate:'ENUMERATE' },
   univariate: {
     assign:'ASSIGN', negate:'NEGATIVE', invert:'INVERT', sqrt:'SQUARE ROOT',
     log10:'LOG (base 10)', ln:'LOG (base e)', center:'DEVIATION FROM MEAN',
@@ -71,6 +71,19 @@ export function shuffled(result,settings) {
     [values[i],values[j]]=[values[j],values[i]];
   }
   return {...result,keys,values};
+}
+
+export const specialDefaults={mode:'special',op:'normal',a:'0',b:'1.0',seed:'123456789',fixed:false};
+
+export function specialOptions({op,a,b,seed,fixed},preview=false) {
+  if(op==='enumerate')return {op};
+  const options={op,seed:fixed?seed32(seed):preview?crypto.getRandomValues(new Uint32Array(1))[0]:0};
+  if(op==='normal'){
+    options.mean=number(a);
+    options.deviation=number(b);
+    if(options.deviation<=0)throw Error('Standard deviation must be positive.');
+  }
+  return options;
 }
 
 export function formula({ op, x, y, a, b, fixedShuffle, shuffleSeed }) {

@@ -55,6 +55,7 @@ async function driveCalculator17({apply=false,expectedOrder}={}) {
   const squares=await preview();
   if (squares.find(([id])=>id==='01')?.[1]!==1369) throw Error('Wrong power');
   await click('#calc-special');
+  await set('#calc-operation','enumerate');
   const rank=await preview();
   if (rank.some(([key,v],i)=>v!==i+1 || (expectedOrder && expectedOrder[i]!==key))) throw Error('Wrong rank');
   await click(apply?'#tools-apply':'#tools-close');
