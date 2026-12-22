@@ -188,7 +188,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,pro
       edit={()=>api.legendAction('categories')} inspect={rank=>api.legendAction('inspect',rank)} close={close}
       apply={style=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
   }
-  return <Connect entry={entry} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={entry?.overlay?undefined:name=>api.practice(name,epoch)}
+  return <Connect entry={entry} queryDatabase={input=>api.readDatabase(epoch,input)} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={entry?.overlay?undefined:name=>api.practice(name,epoch)}
     onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
     onClose={close} onFiles={files=>api.drop(files[0],epoch)}
     onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type)}/>;

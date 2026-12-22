@@ -559,6 +559,13 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
     throw error;
   }
 });
+ipcMain.handle('database-read',async(event,epoch,input)=>{
+  const active=()=>fromPanel(event,'connect')&&latest.epoch===epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  if(!active())throw Error('Inactive database dialog.');
+  const result=await require('../shared/database-reader.cjs').readDatabase(input);
+  if(!active())throw Error('Inactive database dialog.');
+  return result;
+});
 // The renderer fetched bytes with ordinary browser CORS. No URLs or
 // renderer-selected paths are accepted here. Only parse as local GeoJSON.
 ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{

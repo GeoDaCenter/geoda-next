@@ -1,6 +1,9 @@
 const fs = require('node:fs');
 const esbuild = require('esbuild');
 const out = 'dist/web/';
+// Outside the static Web directory. The regular offline build has no server API.
+esbuild.buildSync({entryPoints:['tools/web-database.cjs'],platform:'node',bundle:true,outfile:'dist/web-database.cjs'});
+fs.copyFileSync('node_modules/postgres/package.json','dist/postgres-package.json');
 fs.mkdirSync(out + 'guerry', { recursive: true });
 esbuild.buildSync({
   entryPoints: { app: 'apps/web/main.js', worker: 'apps/web/worker.js', 'sql-worker': 'apps/web/sql-worker.js' },

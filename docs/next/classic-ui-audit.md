@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
@@ -44,7 +44,7 @@
 |File → New From Recent|最近项目入口|直接定位 Recent，即便曾隐藏右栏也能访问|
 |File → Open Project|直接显示系统选文件框，取消不打开项目|Desktop、Web 以及 Cmd/Ctrl+O 直接选一个 .gda 或 .gdan。已用新建的临时项目验证两端保存与重开，不使用用户项目|
 |File 页|浏览、拖放、连接、关闭|支持浏览和拖放。Web 需要用户同时给出关联文件。旧 XML .gda 加 GeoJSON 等配套文件走数据源窗口中的 Legacy XML 入口|
-|Database 页|看到 PostgreSQL 主机、端口、数据库、用户、密码|Next 支持本地 GeoPackage、SQLite/SpatiaLite。远程数据库待接入，见 1.1、1.4|
+|Database 页|看到 PostgreSQL 主机、端口、数据库、用户、密码|支持本地 GeoPackage、SQLite/SpatiaLite 和 PostgreSQL/PostGIS 只读图层。见 1.1、1.4、1.7|
 |Web 页|看到 GeoJSON 地址输入框|GeoJSON 和 WFS 2.0 真实服务两端通过，见阶段 204|
 |Sample Data|缩略图，单击 Ceará Zika 打开地图|单击加载，可搜索和按教材卷筛选。Textbook 为扩展页|
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
@@ -1156,6 +1156,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 参考 [GeoDa Workbook](https://geodacenter.github.io/docs/geodaworkbook.pdf) 图 24.2–24.4，在旧版 Oaxaca 用 ppov_20、ALTID、peduc_20 连跑两次，第二次取消 White。新报告置顶，较早报告保留 White=126.2638。右键 Copy，回归框 Save to File 和报告工具栏 Save Regression Results 都弹出 Untitled.txt，取消后保留窗口。旧版 RegressionDlg.cpp 从报告框取全文。
 - 两端按窗口和数据版本保留最近 10 次、附 UTC 时间，估计量双栏对齐，表格只写当前拟合。共用 TextReport，默认文件名 Regression.txt。MCP / WebMCP 的 geoda_regression_rows 可选 report=true 或 run=1..10 读取完整历史或单份报告，行数据始终对应当前估计。历史不写入项目。
 - visit331 中文 Electron / Metal 与英文 Chromium 通过，检查报告顺序、第三份越界、右键复制 peduc_20 和整份复制的调用参数、独立报告保存与两份工具文本逐字一致。桌面选择路径由测试替代，真实写入新文件，浏览器检查下载 Blob。未改系统剪贴板，未覆盖旧文件。
+
+### 1.7　Database 与 PostgreSQL/PostGIS · 阶段 332
+
+- 对照[卷一 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)图 2.2。实开旧版三种数据库选项，核对端口、主机、实例、用户和密码。PostgreSQL 与 MySQL 空表单先提示端口，再提示主机。临时 PostGIS 实测 Layer names、默认选中、OK 和 Cancel。旧版列出未获 SELECT 的 hidden，取消后主工具栏未恢复 New。Next 只列可读图层，取消回到参数页。
+- Desktop 在独立窗口直连。Web 另提供本地启动器，源码构建后运行 `node dist/web-database.cjs 127.0.0.1 5432`，打开显示的网址。阶段 332 预览包在目录内运行 `node web-database.cjs 127.0.0.1 5432`。主机和端口限定在启动时给定的目标，普通静态 Web 不接受登录。数据库服务在远端时要求有效 TLS。建议使用只读账号。MCP / WebMCP 的 geoda_connect_source 只接受 source=database、driver=postgis 打开表单，拒收密码。按只读事务取快照，重投影后使用已有 GeoJSON 与 Rust 数据通道。
+- 本机 PostgreSQL 14.11 缺 ICU 74，改用隔离的 14.25 + PostGIS 3.6 临时库，运行后关闭。database332.cjs 验证授权筛选、未列图层、空表、错误密码、坐标精度、Web 来源和指定目标。visit332 中英文两端检查输入、取消、双击、5 条中文记录属性、EPSG:3857 → WGS 84 范围和 .gda 重开。初次桌面调用失败已修正为独立窗口预加载。单独验证打包 Web 启动器返回 5 个要素，macOS 签名、69 个样例摘要、74+10 个工具和 75 个 Web 文件均通过。
+- 只读已知 SRID 的 geometry，需 public.geometry_columns，最多 10 万要素、32 MiB。不自动保存凭据、建表或回写。远端 TLS 实机、Oracle、MySQL 另测。
 
 ## 复核依据
 

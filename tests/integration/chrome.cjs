@@ -234,7 +234,9 @@ function complete(error) {
   server.close();
   if (child?.exitCode === null) child.kill('SIGTERM');
 }
+const dbBridge=book===332?require('../../tools/database-bridge.cjs').bridge('127.0.0.1','49632'):null;
 const server = http.createServer((req, res) => {
+  if(dbBridge&&req.url==='/geoda-database')return dbBridge(req,res);
   if (req.method === 'POST' && req.url === route) {
     const chunks = [];
     let size = 0;

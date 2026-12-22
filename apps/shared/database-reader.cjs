@@ -1,0 +1,68 @@
+// Both the desktop main process and the optional loopback Web host use this
+// reader. No DSNs, SQL strings, filesystem paths or arbitrary table names
+// are accepted from the renderer.
+const postgres=require('postgres');
+const {validate,local}=require('./database-input.cjs');
+const maxBytes=32*1024*1024,maxRows=100000;
+class DisplayError extends Error {}
+
+async function readDatabase(input,allowed){
+  const issue=validate(input);
+  if(issue)return {error:issue};
+  const {host,port,database,user,password,layer}=input;
+  if(allowed&&(host!==allowed.host||port!==allowed.port))return {error:'This server is not enabled.'};
+  // Explicit parameters only. Never fall back to the operator's PGPASSWORD.
+  const sql=postgres({host,port:Number(port),database,user,password:()=>password,
+    ssl:local(host)?false:{rejectUnauthorized:true},max:1,connect_timeout:8,fetch_types:false,
+    onnotice:()=>{},debug:false,connection:{application_name:'GeoDa Next',statement_timeout:15000,
+      default_transaction_read_only:'on',search_path:'pg_catalog'}});
+  try{
+    return await sql.begin('read only',async tx=>{
+      // The public PostGIS extension provides geometry_columns. Re-read it
+      // on Open, so a client cannot supply an unlisted identifier.
+      const layers=await tx`
+        SELECT g.f_table_schema AS namespace, g.f_table_name AS relation,
+          g.f_geometry_column AS column, g.srid, g.type AS geometry
+        FROM public.geometry_columns g
+        JOIN pg_namespace n ON n.nspname=g.f_table_schema
+        JOIN pg_class c ON c.relnamespace=n.oid AND c.relname=g.f_table_name
+        WHERE has_schema_privilege(n.oid,'USAGE') AND has_table_privilege(c.oid,'SELECT')
+          AND g.srid>0 AND g.type IN ('POINT','MULTIPOINT','LINESTRING','MULTILINESTRING','POLYGON','MULTIPOLYGON','GEOMETRY')
+        ORDER BY 1,2,3 LIMIT 4097`;
+      if(!layers.length)throw new DisplayError('No readable PostGIS layers with a known SRID.');
+      if(layers.length>4096)throw new DisplayError('Too many layers. Limit access to 4,096 layers.');
+      const list=layers.map(l=>({name:[l.namespace,l.relation,l.column].map(quote).join('.'),
+        geometry:l.geometry,crs:'EPSG:'+l.srid,rows:-1}));
+      if(layer===undefined)return {layers:list};
+      const item=layers[list.findIndex(l=>l.name===layer)];
+      if(!item)throw new DisplayError('Layer unavailable. Connect again.');
+      const {namespace,relation,column}=item;
+      const table=tx.unsafe(quote(namespace)+'.'+quote(relation)),geom=tx.unsafe(quote(column));
+      const rows=tx`SELECT json_build_object('type','Feature',
+        'properties',to_jsonb(t)-${column}::text,
+        'geometry',public.ST_AsGeoJSON(public.ST_Transform(t.${geom},4326),15,0)::json)::text
+        FROM ${table} t LIMIT ${maxRows+1}`.values();
+      const parts=[];
+      let size=0;
+      for await(const chunk of rows.cursor(64)){
+        for(const [line] of chunk){
+          size+=Buffer.byteLength(line)+1;
+          if(size>maxBytes||parts.length>=maxRows)throw new DisplayError('Choose a layer up to 100,000 features and 32 MiB.');
+          parts.push(line);
+        }
+      }
+      if(!parts.length)throw new DisplayError('This layer is empty.');
+      return {geojson:'{"type":"FeatureCollection","features":['+parts.join(',')+']}'};
+    });
+  }catch(err){
+    if(err instanceof DisplayError)return {error:err.message};
+    if(err.code==='28P01')return {error:'Check the user name and password.'};
+    if(err.code==='42P01')return {error:'PostGIS geometry_columns is unavailable in the public schema.'};
+    return {error:'Could not read the database. Check connection settings, TLS and layer permissions.'};
+  }finally{await sql.end({timeout:1})}
+}
+
+// PostgreSQL identifiers may include dots and quotes. Treat each component
+// as one identifier, even when its name contains a literal dot.
+function quote(s){return '"'+s.replaceAll('"','""')+'"'}
+module.exports={readDatabase};

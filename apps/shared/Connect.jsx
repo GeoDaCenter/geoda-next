@@ -5,6 +5,7 @@ import { Lessons74 } from './Lessons74.jsx';
 import { Classic102 } from './Classic102.jsx';
 import { Recent } from './Recent.jsx';
 import { Web53 } from './Web53.jsx';
+import { Postgis } from './Postgis.jsx';
 import { Database45 } from './Database45.jsx';
 import fileTypes from './formats82.cjs';
 import {datasetFiles} from './data32.mjs';
@@ -15,7 +16,7 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
+export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const t=usePlotText();
   const adding=entry?.overlay===true;
   const [error,warning]=useState('');
@@ -57,6 +58,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
   const [filter, setFilter] = useState('');
   const [volume, setVolume] = useState(0);
   const [chosen, setChosen] = useState('Carjackings');
+  const [driver,setDriver]=useState(entry?.driver||'local');
   const [dbPreset,prepareDb]=useState('');
   async function openExercise(name){
     if(name.endsWith('.gda')){
@@ -66,7 +68,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
         setFormat('');warning('');setTab('File');
       }catch(e){setTab('File');warning(e.message)}
     }else if(name.endsWith('.gpkg')){
-      prepareDb(name);setTab('Database');
+      setDriver('local');prepareDb(name);setTab('Database');
     }else{
       onClose();onPractice(name);
     }
@@ -127,7 +129,16 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
           <button key={label} data-source={label} aria-pressed={label===tab} onClick={()=>{prepareDb('');setTab(label)}}>{t(label)}</button>)}</div>
-    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose,entry}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
+    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose,entry}}/>:tab==='Database'?<>
+      <label style={{display:'grid',gap:6,padding:'16px 18px 12px'}}>{t('Database Type')}
+        <select id="database-type" value={driver} onChange={e=>{prepareDb('');setDriver(e.target.value)}}>
+          <option value="local">GeoPackage / SQLite</option>
+          <option value="postgis">{t('PostgreSQL/PostGIS Database')}</option>
+        </select>
+      </label>
+      {driver==='postgis'?<Postgis query={queryDatabase} {...{onWeb,onClose}}/>:
+        <Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>}
+    </>:tab==='File' ? <div className="co-file">
       <div className="co-formats">
         <label>{t('Input file')}<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
           <option value="">{t('All supported files')}</option>
