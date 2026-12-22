@@ -43,7 +43,7 @@ export function Web53({onWeb,onClose,entry}){
     invalidate();
     wait(true);
     try{
-      const path=window.geo?'../shared/request53.js':'./request53.js';
+      const path=window.geo||window.geoTable?'../shared/request53.js':'./request53.js';
       const worker=new Worker(path,{name:'geoda-public-source'});
       const timer=setTimeout(()=>stop('The request timed out. Try a smaller layer.'),30000);
       pending.current=()=>{clearTimeout(timer);worker.terminate();};

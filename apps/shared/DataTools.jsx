@@ -3,6 +3,7 @@ import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPag
 import { Export17, writeFile } from './Export17.jsx';
 import { Aggregate85, GroupMethod } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
+import {TableSource} from './TableSource.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
 import {usePlotText} from './locale.jsx';
@@ -340,10 +341,11 @@ function Preview({ stats, client, result, busy, fail }) {
 
 export function DataTools(props) {
   if (props.initial?.type==='save-as'||['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
+  if(props.initial?.type==='merge-source')return <ToolPanel {...props} initial="merge" remote={props.initial.source}/>;
   return <ToolPanel {...props}/>;
 }
 
-function ToolPanel({ initial, stats, client, statement, backToSql, close, openSql, changed }) {
+function ToolPanel({ remote, initial, stats, client, statement, backToSql, close, openSql, changed }) {
   const t=usePlotText();
   const { epoch } = stats;
   const [tool, setTool] = useState(initial);
@@ -401,6 +403,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const file = useRef(null);
   const data = tool === 'data';
   const merging = tool === 'merge';
+  const [connection,setConnection]=useState(remote);
   const [mergePlan,setMergePlan] = useState(null);
   const [database,setDatabase]=useState(null);
   const join = tool === 'join';
@@ -796,6 +799,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {stats.name} · {format(stats.rows)}
         </span>
       </header>
+      {connection&&ready&&<TableSource source={connection} epoch={epoch} upload={upload} close={()=>setConnection(null)}/>}
       <section ref={viewport} aria-label={titles[tool]}>
         <fieldset
           disabled={busy}
@@ -850,6 +854,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                 >
                   {t('Open file…')}
                 </button>
+                <button id="data-source" onClick={()=>setConnection('postgis')}>{t('Connect to Data Source')}…</button>
                 <input
                   id="data-files"
                   type="file"

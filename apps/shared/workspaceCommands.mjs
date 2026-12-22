@@ -306,8 +306,8 @@ export const workspaceTools=[
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool},['epoch','aggregate']),
   tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
     {epoch,table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch','table']),
-  tool('table_merge','Pass only epoch to list available tables. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
-    {epoch,table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
+  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson or wfs) to open the Merge data source dialog. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
+    {epoch,source:choice('postgis','geojson','wfs'),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_properties','Read a field type, missing count, time group and display settings. Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values.',
@@ -1230,6 +1230,11 @@ export async function workspaceCommand(name,args,host){
     return {epoch:next,applied:apply,total:keys.length,fields:outputs.map(f=>f.field),...coverage,unmatched,sample};
   }
   if(name==='geoda_table_merge'){
+    if(args.source){
+      if(Object.keys(args).length!==2)throw Error('Connect a data source before choosing fields.');
+      await host.tableTool({type:'merge-source',source:args.source});
+      return {epoch,source:args.source,awaitingInput:true};
+    }
     const {table,mode,currentKey,importKey,fields,targets,stackName,overwrite=false,apply=false}=args;
     if(!table){
       if(Object.keys(args).some(k=>k!=='epoch'))throw Error('Choose an import table.');

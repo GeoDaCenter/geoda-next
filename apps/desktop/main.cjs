@@ -567,7 +567,7 @@ ipcMain.handle('database-create',async(event,{epoch,rev,input})=>{
   finally{savingExport=false}
 });
 ipcMain.handle('database-read',async(event,epoch,input)=>{
-  const active=()=>fromPanel(event,'connect')&&latest.epoch===epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  const active=()=>(fromPanel(event,'connect')||fromTable(event,epoch))&&latest.epoch===epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!active())throw Error('Inactive database dialog.');
   const result=await require('../shared/database-reader.cjs').readDatabase(input);
   if(!active())throw Error('Inactive database dialog.');

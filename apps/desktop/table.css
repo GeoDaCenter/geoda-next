@@ -676,3 +676,22 @@ td .cell-problem{position:absolute;z-index:4;display:block;max-width:min(320px,7
 #variable-dialog .variable-restore,#variable-remove-preview{padding:10px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent)}
 .variable-deps{background:#f1f6fa;padding:7px 10px;border-left:3px solid #5180a1}
 .variable-deps strong{font-size:12px;color:#953e19}
+
+#table-source{box-sizing:border-box;width:min(530px,96%);max-height:91vh;overflow:auto;padding:14px 18px;
+  border:1px solid #96aabd;border-radius:10px;background:Canvas;color:CanvasText;box-shadow:0 14px 46px #102c4540}
+#table-source::backdrop{background:#102c4530}
+#table-source .source-title,#table-source nav{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+#table-source .source-title{justify-content:space-between;font-size:15px}
+#table-source button{width:auto;min-height:29px;padding:4px 12px;font-size:13px}
+#table-source nav button{min-width:74px}
+#table-source strong{color:inherit}
+#table-source nav button[aria-pressed=true],#table-source #connect-open:enabled{background:#08696c;color:white}
+#table-source fieldset{border:0;display:grid;gap:10px;min-width:0;padding:0;margin:10px 0}
+#table-source fieldset label{display:grid;gap:5px;min-width:0}
+#table-source fieldset :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+#table-source #source53-summary strong{display:block;margin-bottom:5px}
+#table-source :is(#source53-type,#source53-version){width:auto;flex:1;min-width:0}
+#table-source #postgis-layer,#table-source #source53-layer[size]{height:132px}
+#table-source [role=alert]{color:light-dark(#9a3914,#ffb096)}
+#table-source :is(#source53-summary,[role=alert]){overflow-wrap:anywhere}
+#table-source button+button{margin-left:6px}

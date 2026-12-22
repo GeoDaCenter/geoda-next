@@ -28,7 +28,9 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase333'?require('./visit333.cjs').savePostgis:
+  const special=stage==='--phase335'?require('./visit335.cjs').mergeWeb:
+    stage==='--phase334'?require('./visit334.cjs').mergePostgis:
+    stage==='--phase333'?require('./visit333.cjs').savePostgis:
     stage==='--phase332'?require('./visit332.cjs').postgis:
     stage==='--phase331'?require('./visit331.cjs').report331:
     stage==='--phase330'?require('./visit330.cjs').averageFiles:
