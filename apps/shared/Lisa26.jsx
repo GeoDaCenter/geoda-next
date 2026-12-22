@@ -17,6 +17,7 @@ import {useMapBrush} from './Brush.jsx';
 import {Variable,Moran23} from './Moran23.jsx';
 import {Cross92} from './Cross92.jsx';
 import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx';
+import {ClassicIcon} from './ClassicIcon.jsx';
 import {joinWarning,initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
@@ -62,6 +63,21 @@ export const css=`
 .lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>label{grid-template-columns:auto minmax(0,1fr);align-items:center}
 .lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>label select{width:100%;max-width:none;min-width:0}
 .lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>button{max-width:none}
+.lisa-root .lisa-setup[data-quantile]{container:quantile-layout / inline-size;width:min(420px,96%)}
+.lisa-root .lisa-setup[data-quantile=quantileMulti]{width:min(795px,96%)}
+.lisa-root .lisa-setup[data-quantile] .xp-row{display:grid;grid-template-columns:minmax(0,1fr) auto;min-width:0}
+.lisa-root .lisa-setup[data-quantile] .xp-row>:not(button){grid-column:1/-1;min-width:0}
+.lisa-root .lisa-setup[data-quantile] .xp-row>label:has(#lisa26-weights){grid-column:1}
+.lisa-root .lisa-setup[data-quantile] .xp-row>label:not(:has(#lisa29-write)){grid-template-columns:auto minmax(0,1fr);align-items:center}
+.lisa-root .lisa-setup[data-quantile] .xp-row>label select{width:100%;min-width:0;max-width:none}
+.lisa-root .lisa-setup[data-quantile] .xp-row>label:has(#lisa29-write){display:flex;flex-direction:row;align-items:center}
+.lisa-root #lisa29-manager{padding:2px 4px;align-self:center;display:flex;align-items:center}
+.lisa-root[data-choosing] .lisa-setup[data-quantile] .xp-row{gap:8px}
+.lisa-root .lisa-setup[data-quantile] .lisa29-geo{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.lisa-root .lisa-setup[data-quantile] .lisa29-geo label{display:flex;align-items:center;gap:6px;flex-direction:row}
+.lisa-root .lisa-setup[data-quantile] .lisa29-geo input{width:72px}
+.lisa-root .lisa-setup[data-quantile] .lisa29-geo select{width:auto}
+.lisa-root .lisa-setup[data-quantile] #lisa26-run{justify-self:end;min-width:90px}
 .lisa-root[data-choosing] .lisa-setup[data-diff]{width:min(470px,96%)}
 .lisa-root[data-choosing] .lisa-setup[data-diff] label{flex:1 1 90px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .lisa-root[data-choosing] .lisa-setup[data-diff] label select{min-width:0;width:100%}
@@ -616,7 +632,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
   const display={time,controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
-    weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
+    weightsLabel:name==='@knn'?knn.k+'-NN · '+t(knn.metric==='euclidean'?'Euclidean':knn.metric==='km'?'Arc Distance (km)':'Arc Distance (mi)'):undefined};
   const view=useMemo(()=>{
     if(!rawView||!portable)return rawView;
     const legends={};
@@ -942,6 +958,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
+  const knnControls=<Knn28 config={knn} change={patch=>{reset();configure(patch)}}/>;
   const counts=<label>{t('Permutations')}<select id="lisa26-permutations" value={count} onChange={e=>{
     if(!popup)reset(portable);
     setCount(e.target.value);
@@ -971,9 +988,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           <circle cx="6.5" cy="7" r="5.5"/><circle cx="12.5" cy="7" r="5.5"/>
         </svg>Overlap</button>}
       {result&&trigger}
-      {!result&&!joinSetup&&!(lists&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
+      {!result&&!join&&!(lists&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
-    <div className="lisa-setup" data-join={joinSetup?kind:undefined} data-rate={lists||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
+    <div className="lisa-setup" data-quantile={quantile?kind:undefined} data-join={joinSetup?kind:undefined} data-rate={lists||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
     {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
@@ -981,13 +998,15 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         advanced?<Variables28 expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:
         join?<Lisa29 {...{kind,data,time,fields,options,warning}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
         <Lisa27 {...{kind,data,time,fields}} onChange={change}/>}
-      <label>{t('Weights')}<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
+      <label>{t(quantile?'Select Spatial Weights':'Weights')}<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
         <option value="">{t('Queen · first order')}</option>
         {!weightNames.includes('@rook')&&<option value="@rook">{t('Rook · first order')}</option>}
         <option value="@knn">{t('K-Nearest Neighbors…')}</option>
         {weightNames.map(k=><option key={k}>{k}</option>)}
       </select></label>
-      {name==='@knn'&&<Knn28 config={knn} change={patch=>{reset();configure(patch)}}/>}
+      {quantile&&<button type="button" id="lisa29-manager" title={t('Weights Manager')} aria-label={t('Weights Manager')}
+        onClick={()=>run({model:'open_weights'}).catch(e=>warn(e.message))}><ClassicIcon id="weights22" size={21}/></button>}
+      {name==='@knn'&&(quantile?<div className="lisa29-geo">{knnControls}</div>:knnControls)}
       {getis&&!chooseOutputs&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
         onChange={e=>{reset();normalize(e.target.checked)}}/>{t('using row-standardized weights')}</label>}
       {median&&!chooseOutputs&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
@@ -998,7 +1017,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':quantile?'Run':'OK')}</button>
-      {joinSetup&&<button type="button" id="lisa29-cancel" onClick={onClose}>{t(kind==='joinCo'?'Close':'Cancel')}</button>}
+      {join&&!result&&<button type="button" id="lisa29-cancel" onClick={onClose}>{t(quantile||kind==='joinCo'?'Close':'Cancel')}</button>}
       {lists&&chooseOutputs&&<button type="button" onClick={onClose}>{t('Cancel')}</button>}
     </fieldset>
     <footer>

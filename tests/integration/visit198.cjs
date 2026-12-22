@@ -33,9 +33,9 @@ async function quantileMaps({menu,toolbar,call,drive,capture,save,reopen}){
     await wait(()=>q('#lisa29-field').value==='QT2'&&q('#lisa29-add').disabled);
     await set('#lisa29-at','5');
     q('#lisa29-add').click();
-    await wait(()=>q('#lisa29-target').options.length===2&&!q('#lisa26-run').disabled);
+    await wait(()=>q('#lisa29-target tbody').rows.length===2&&!q('#lisa26-run').disabled);
     q('#lisa29-remove').click();
-    await wait(()=>q('#lisa29-target').options.length===1&&q('#lisa26-run').disabled);
+    await wait(()=>q('#lisa29-target tbody').rows.length===1&&q('#lisa26-run').disabled);
     q('#lisa29-add').click();
     await wait(()=>!q('#lisa26-run').disabled);
     q('#lisa26-run').click();

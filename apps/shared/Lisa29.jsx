@@ -40,13 +40,32 @@ const css=`
 .lisa29[data-binary] [role=status]{color:inherit;font-size:12px}
 .lisa29 b{color:#203e58;font-size:13px}
 .lisa29 small{width:100%;color:#41637d}
-.lisa29 .lisa29-list{display:grid;grid-template-columns:minmax(128px,1fr) 34px minmax(160px,1.3fr);gap:6px;align-items:center}
-.lisa29-list .lisa29-buttons{display:grid;gap:4px}
-.lisa29 .lisa29-list select{height:auto;min-height:84px;width:100%;max-width:245px}
-.lisa29 .lisa29-list option{padding:2px 5px}
-.lisa29 .lisa29-quantiles{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.lisa29 .lisa29-quantiles input[type=text]{width:92px}
-.lisa29 .lisa29-quantiles input[type=number]{width:60px}
+.lisa29[data-quantile]{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+.lisa29[data-quantile=multi]{grid-template-columns:minmax(195px,.85fr) 32px minmax(254px,1.2fr);align-items:start}
+.lisa29 .lisa29-buttons{display:grid;gap:6px;grid-column:2;grid-row:1;align-self:center}
+.lisa29 .lisa29-buttons button{padding:5px}
+.lisa-root .lisa29[data-quantile] select[size]{width:100%;max-width:none;min-width:0;height:clamp(140px,32vh,260px);padding:4px}
+.lisa29[data-quantile] option{padding:2px 5px}
+.lisa29 .lisa29-quantiles{display:grid;gap:5px;min-width:0}
+.lisa-root .lisa29 .lisa29-quantiles label{display:grid;grid-template-columns:1fr minmax(65px,32%);align-items:center;gap:5px}
+.lisa-root .lisa29 .lisa29-quantiles label :is(input,select){min-width:0;width:100%;box-sizing:border-box}
+.lisa29 .lisa29-chosen{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:8px;min-width:0;height:100%}
+.lisa29 .lisa29-scroll{flex:1;min-height:130px;max-height:370px;overflow:auto;border:1px solid #93a7b677;border-radius:5px}
+.lisa29 table{width:100%;border-spacing:0;color:inherit;font-size:12px;text-align:start}
+.lisa29 table :is(td,th){padding:6px;overflow-wrap:anywhere;text-align:start}
+.lisa29 table th{position:sticky;top:0;background:Canvas;color:CanvasText;border-bottom:1px solid #93a7b677;font-weight:600}
+.lisa29 tbody tr{cursor:pointer}
+.lisa29 tbody tr:hover{background:#5996bc25}
+.lisa29 tbody tr[aria-selected=true]{background:#23888835;box-shadow:inset 3px 0 #218c87}
+.lisa29 .lisa29-chosen label:has(#lisa29-separate){display:flex;flex-direction:row;align-items:center}
+.lisa29[data-quantile]>:is(details,small){grid-column:1/-1}
+.lisa29[data-quantile] small{color:inherit}
+@container quantile-layout (max-width:540px){
+  .lisa29[data-quantile=multi]{grid-template-columns:minmax(0,1fr)}
+  .lisa29 .lisa29-buttons{grid-column:1;grid-row:auto;grid-template-columns:1fr 1fr}
+  .lisa29 .lisa29-chosen{grid-column:1;grid-row:auto;height:auto}
+  .lisa29 .lisa29-scroll{max-height:190px}
+}
 `;
 export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
   const t=usePlotText();
@@ -68,7 +87,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
       const next=[...bins,{...bin,field:bin.field.trim()}];
       update({...options,quantiles:next});
       let seq=1;
-      while(next.some(q=>q.field.toUpperCase()==='QT'+seq))seq++;
+      while(next.some(q=>q.field.toUpperCase()==='QT'+seq)||Object.keys(data.columns).some(f=>f.toUpperCase()==='QT'+seq))seq++;
       edit({...bin,field:'QT'+seq});
     }
     onChange([...fields,source]);cursor(fields.length);
@@ -81,26 +100,42 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
   }
   if(names.length<(kind==='joinLocal'||quantile?1:2))return <span role="status">{t('Create binary 0/1 variables with Table → Calculator, or use Quantile LISA for continuous measures.')}</span>;
   const variables=names.map(name=><option value={name} key={name}>{label(name)}</option>);
-  return <div className="lisa29" data-binary={!quantile||undefined}>
+  return <div className="lisa29" data-binary={!quantile||undefined} data-quantile={quantile?(multi?'multi':'single'):undefined}>
     <style>{css}</style>
     {kind==='joinCo'?<VariablePicker id="lisa29-fields" title="Select Variables (Multi-Selection)"
-      columns={names} labelFor={label} fields={fields} onChange={onChange} min={2}/>:multi?<div className="lisa29-list">
-      <select aria-label={t("Variables")} size={6} id="lisa29-source" value={source} onChange={e=>pick(e.target.value)}>{variables}</select>
+      columns={names} labelFor={label} fields={fields} onChange={onChange} min={2}/>:multi?<>
+      <select aria-label={t("Variables")} size={13} id="lisa29-source" value={source} onChange={e=>pick(e.target.value)}>{variables}</select>
       <div className="lisa29-buttons">
         <button id="lisa29-add" title={t("Add variable")} disabled={fields.length>=(options.noColocation?2:32)||duplicate||conflict||!valid} onClick={add}>&gt;</button>
         <button id="lisa29-remove" title={t("Remove variable")} disabled={!fields.length} onClick={remove}>&lt;</button>
       </div>
-      <div><b>{t('Variable')} · {t('Quantile')} → {t('New Field')}</b>
-      <select size={5} id="lisa29-target" aria-label={t("Selected variables")} value={index} onChange={e=>cursor(+e.target.value)}>
-        {fields.map((f,i)=><option key={i} value={i}>{label(f)}{quantile&&' · '+bins[i].at+'/'+bins[i].k+' → '+bins[i].field}</option>)}
-      </select></div>
-    </div>:fields.map((field,i)=><label key={i}>{t(quantile?'Select a Variable':i?'Second Variable (Y)':'First Variable (X)')}
-      <select size={quantile?6:12} style={quantile?{height:'auto'}:undefined} value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
+      <div className="lisa29-chosen">
+        <div className="lisa29-scroll">
+          <table id="lisa29-target" role="grid" aria-label={t('Selected variables')}>
+            <thead><tr>{['Variable','Number of Quantiles','Select Quantile','New Field'].map(s=><th scope="col" key={s}>{t(s)}</th>)}</tr></thead>
+            <tbody>{fields.map((f,i)=><tr key={bins[i].field} tabIndex={index===i?0:-1}
+              aria-selected={index===i} onClick={()=>cursor(i)} onFocus={()=>cursor(i)}
+              onKeyDown={e=>{
+                if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();return}
+                const next={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:fields.length-1}[e.key];
+                if(next===undefined)return;
+                e.preventDefault();
+                e.currentTarget.parentNode.rows[next]?.focus();
+              }}>
+              <td>{label(f)}</td><td>{bins[i].k}</td><td>{bins[i].at}</td><td>{bins[i].field}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <label><input id="lisa29-separate" type="checkbox" checked={options.noColocation} disabled={fields.length>2}
+          onChange={e=>update({...options,noColocation:e.target.checked})}/>{t('No co-location')}</label>
+        {options.noColocation&&fields.length===2&&<button id="swap92" onClick={()=>{
+          update({...options,quantiles:bins.slice().reverse()});
+          onChange(fields.slice().reverse());cursor(1-index);
+        }}>{t('Swap X and Y')}</button>}
+      </div>
+    </>:fields.map((field,i)=><label key={i}>{t(quantile?'Select a Variable':i?'Second Variable (Y)':'First Variable (X)')}
+      <select size={quantile?13:12} value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
     </label>)}
-    {kind==='quantileMulti'&&options.noColocation&&fields.length===2&&<button id="swap92" onClick={()=>{
-      update({...options,quantiles:bins.slice().reverse()});
-      onChange(fields.slice().reverse());
-    }}>{t('Swap X and Y')}</button>}
     {kind==='joinBi'&&<button id="swap88" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>}
     {warning&&<div role="status" data-join-warning="">{t(warning.message).replace('{n}',warning.n)}</div>}
     {quantile&&<div className="lisa29-quantiles">
@@ -112,8 +147,6 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
         {Array.from({length:Math.min(100,Math.max(0,bin.k))},(_,i)=><option key={i}>{i+1}</option>)}
       </select></label>
       <label>{t("Save Quantile Selection in Field")}<input id="lisa29-field" maxLength={64} type="text" value={bin.field??'QT'} onChange={e=>setBin({...bin,field:e.target.value})}/></label>
-      {multi&&<label><input id="lisa29-separate" type="checkbox" checked={options.noColocation} disabled={fields.length>2}
-        onChange={e=>update({...options,noColocation:e.target.checked})}/>{t('No co-location')}</label>}
     </div>}
     <details><summary>{t('Permutation tail')}</summary><label>{t('Permutation tail')}<select id="lisa29-tail" value={options.upperTail?'upper':'legacy'}
       onChange={e=>update({...options,upperTail:e.target.value==='upper'})}>

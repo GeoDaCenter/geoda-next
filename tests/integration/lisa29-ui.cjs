@@ -39,7 +39,7 @@ async function exerciseLisa29(kind,expected){
       await choose('#lisa29-source',field);
       if(quantile)await choose('#lisa29-at',String(expected.at[i]));
       await click('#lisa29-add');
-      await wait(()=>q('#lisa29-target').options.length===i+1,'Add '+field);
+      await wait(()=>q('#lisa29-target tbody').rows.length===i+1,'Add '+field);
     }
   }else{
     for(const [i,field] of expected.fields.entries())await choose('#lisa29-variable-'+i,field);
