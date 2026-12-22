@@ -6,6 +6,7 @@ import {matrixIntervals,matrixAxis} from './matrix19.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import { standardAxes } from './plots32.mjs';
 import {arcball} from './arcball.mjs';
+import {circleBrush} from './statmaps19.mjs';
 import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -537,6 +538,7 @@ function fallbackLayer(scene, canvas) {
   if (!dense) ctx.globalAlpha = scene.opacity ?? 0.72;
   for (let j = 0; j < points.count; j++) {
     const neighbor=scene.adjacent?.has(points.slots[j]);
+    if(scene.bubble){paintBubble(ctx,scene,j);continue;}
     if(scene.sphere)ctx.globalAlpha=neighbor?.4:1;
     if (scene.sphere||!j || colors[j] !== colors[j - 1]) ctx.fillStyle = neighbor?scene.highlight:palette[colors[j]];
     if (dense) ctx.fillRect(points.x[j] - 1, points.y[j] - 1, 2, 2);
@@ -549,10 +551,6 @@ function fallbackLayer(scene, canvas) {
         ctx.lineWidth=1.1;
         ctx.stroke();
       }else ctx.fill();
-      if(scene.bubble&&scene.outlines!==false){
-        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.globalAlpha=.90;
-        ctx.stroke();ctx.globalAlpha=scene.opacity;
-      }
     }
   }
   ctx.globalAlpha = 1;
@@ -593,6 +591,12 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
     }
   }
   const { points } = scene;
+  if(scene.bubble){
+    const touches=circleBrush(single?[x,y,x,y]:[x,y,xx,yy],shape);
+    for(let j=0;j<points.count;j++)
+      if(touches(points.x[j],points.y[j],points.radius[j]))selected.add(points.slots[j]);
+    return [...selected].sort((a,b)=>a-b);
+  }
   for (let j = 0; j < points.count; j++) {
     const u = points.x[j],
       v = points.y[j];
@@ -638,9 +642,26 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
   return Array.from(selected).sort((a, b) => a - b);
 }
 
+function paintBubble(ctx,scene,j){
+  const {points,colors,palette,outlines,opacity}=scene;
+  const fill=palette[colors[j]];
+  ctx.beginPath();
+  ctx.arc(points.x[j],points.y[j],points.radius[j],0,Math.PI*2);
+  ctx.fillStyle=fill;
+  ctx.globalAlpha=opacity??1;
+  ctx.fill();
+  if(outlines!==false){
+    ctx.lineWidth=1;
+    ctx.strokeStyle=fill.replace(/[a-f0-9]{2}/gi,v=>Math.round(parseInt(v,16)*.7).toString(16).padStart(2,'0'));
+    ctx.globalAlpha=1;
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+
 function fallbackPaint(ctx, canvas, scene, slots, n) {
   scene.base ??= fallbackLayer(scene, canvas);
-  ctx.globalAlpha = slots.size && !scene.sphere ? (scene.pcp||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
+  ctx.globalAlpha = slots.size && !scene.sphere ? (scene.pcp||scene.bubble||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
@@ -659,6 +680,7 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
     const { points } = scene;
     for (let j = 0; j < points.count; j++) {
       if (!slots.has(points.slots[j])) continue;
+      if(scene.bubble){paintBubble(ctx,scene,j);continue;}
       if(scene.sphere)ctx.fillStyle=scene.highlight;
       if (!scene.bubble && points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
       else {
@@ -895,6 +917,12 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       const model = makeScene(ctx, W, H, {...options,night:darkPaper(options.paper??paper(dark))});
       scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay, adjacent: latest.current.adjacent };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
+      if(model.bubble&&options.reportBubbles){
+        const {points}=model;
+        const circles=Array(model.rows).fill(null);
+        for(let j=0;j<points.count;j++)circles[points.slots[j]]={x:points.x[j],y:points.y[j],radius:points.radius[j]};
+        options.reportBubbles({width:W,height:H,circles});
+      }
       el.dataset.anchor = JSON.stringify(anchor(model));
       if (probe && ['HISTOGRAM','matrix'].includes(options.kind)) el.dataset.intervals = JSON.stringify(
         model.bars.map(({index, x, y, w, h}, j) => [index ?? j, x + w / 2, y + h / 2]));
@@ -978,7 +1006,10 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       return;
     }
     const slots = hits(scene.current, g.start, g.current, g.shape);
-    if (finish) onSelect(slots, g.mode, !g.moved);
+    if(finish&&scene.current.bubble&&!g.moved&&g.mode==='replace'){
+      const previous=new Set(selected);
+      onSelect(slots.filter(slot=>!previous.has(slot)),'replace');
+    }else if (finish) onSelect(slots, g.mode, !g.moved);
     else {
       if (onPreview) {
         g.preview = true;
@@ -1011,7 +1042,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         }
         setHover(
           slots.length > 1
-            ? slots.length + ' observations in bin'
+            ? slots.length + ' ' + (options.kind==='bubble'?options.t('overlapping bubbles'):'observations in bin')
             : 'Key ' +
                 data.keys[i] +
                 ' · ' +

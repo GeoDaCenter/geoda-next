@@ -26,7 +26,7 @@ import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} 
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {containsCenter,bounds as orderedBounds} from './rectangle.mjs';
-import {circleLayout,cartogramHits} from './statmaps19.mjs';
+import {circleBrush,circleLayout,cartogramHits} from './statmaps19.mjs';
 import {defaultIterations,automaticLimit,cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame,manualFrame} from './statmaps19.mjs';
@@ -237,6 +237,9 @@ export const workspaceTools=[
   tool('conditional_map_select','Brush a ready conditional map by feature centers in summary.canvas units (origin top left, y down). Read canvasCenter from geoda_analysis_rows. Supply [x1,y1,x2,y2] for a rectangle, disk center and rim, or line endpoints. Lines use a 3-unit tolerance inside the endpoint rectangle.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
+  tool('bubble_select','Brush touching bubbles using current CSS pixels in summary.canvas (y down, up to 1000 rows). Get canvasCircle from geoda_analysis_rows after resize. Supply [x1,y1,x2,y2] for rectangle, disk center and rim or line endpoints. Coincident endpoints hit every overlapping bubble.',
+    {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
+      bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cartogram_select','Select circles touching a rectangle, disk or line segment. Use [x1,y1,x2,y2] in the full 620 by 500 canvas (y down). For a disk give center and rim. Get canvasCircle from geoda_analysis_rows. Camera independent.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
@@ -256,7 +259,7 @@ export const workspaceTools=[
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
-  tool('analysis_rows','Read conditional map canvasCenter [x,y], one-based cell and color class (null for no color), bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
+  tool('analysis_rows','Read conditional map canvasCenter [x,y], one-based cell and color class (null for no color), bubble canvasCircle {x,y,radius} or null, bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
@@ -1647,6 +1650,19 @@ export async function workspaceCommand(name,args,host){
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
   }
+  if(name==='geoda_bubble_select'){
+    if(prior.kind!=='bubble'||!prior.ready)throw Error('Choose a fitted bubble chart.');
+    const out=host.analysisRows(prior.id);
+    if(!out?.bubbles||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
+    const touches=circleBrush(args.bounds,args.shape);
+    const keys=out.keys.filter((_,i)=>{
+      const c=out.bubbles[i];
+      return c&&touches(c.x,c.y,c.radius);
+    });
+    await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
+  }
   if(name==='geoda_cartogram_select'){
     if(prior.kind!=='cartogram'||!prior.ready)throw Error('Choose a fitted cartogram.');
     const out=host.analysisRows(prior.id);
@@ -1797,6 +1813,11 @@ export async function workspaceCommand(name,args,host){
       if(!out.centers)throw Error('Wait for the conditional map to finish.');
       const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,canvasCenter:out.centers[offset+i],
         cell:out.categories[offset+i],category:out.values?.[offset+i]??null}));
+      return {epoch,id:prior.id,total:out.keys.length,offset,rows};
+    }
+    if(out.bubbles){
+      const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,canvasCircle:out.bubbles[offset+i],
+        value:out.values?.[offset+i]??null,category:out.categories?.[offset+i]??null}));
       return {epoch,id:prior.id,total:out.keys.length,offset,rows};
     }
     const layout=out.circles&&cartLayout(out.circles);

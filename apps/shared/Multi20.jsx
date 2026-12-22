@@ -301,6 +301,12 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const bubbleScale=useMemo(()=>bubble&&result?bubbleAxes(answer.request.x.slice(0,2).map(name=>data.columns[name]),
     result,standard,display.axisDigits,display.axisFixed):undefined,
     [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed]);
+  // Record the exact CSS-pixel geometry used for hit testing. Ignore
+  // reports from a previous variable set, standardization or size.
+  const [layout,setLayout]=useState(null);
+  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles})=>
+    setLayout(old=>old?.axes===bubbleScale&&old.scale===scale&&old.canvas.width===width&&old.canvas.height===height
+      ?old:{axes:bubbleScale,scale,canvas:{width,height},circles}):null,[bubbleScale,scale,data.keys.length]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
     [data.geometry,micromap,current,result]);
   const graph=current&&cube3&&cube.dataPoints&&cube.neighbors?result?.neighbors:null;
@@ -321,13 +327,15 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       const style=bubble?{scale,opacity,standard,...display}:
         {standard,showStats,showAxes,digits,displayFixed,legendBackground,background,scientific,displayDigits};
       const values=result.color&&categoryCodes(result.color);
+      if(reportBubbles&&(layout?.axes!==bubbleScale||layout.scale!==scale))return void record?.(null,null);
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
+      const rows=reportBubbles?{keys:data.keys,...outputs,bubbles:layout.circles}:outputs;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,axes:bubbleScale??result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
+        {n:result.n,axes:bubbleScale??result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs:rows,canvas:reportBubbles?layout.canvas:undefined,
           legend:result.color?.theme.legend.map(({count,label,color},i)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
-    bubble,bubbleScale,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
+    bubble,bubbleScale,layout,reportBubbles,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
     if(conditional){
@@ -344,10 +352,10 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
     onStatistics(stats);
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
-    kind,t,bubbleScale,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    kind,t,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,t,bubble,bubbleScale,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,t,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);

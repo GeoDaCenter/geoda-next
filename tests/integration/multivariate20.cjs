@@ -165,7 +165,7 @@ function draw(key,extra={}){
 for(const key of ['scatter','unique','health','hist','region','cube','pcp'])draw(key);
 const {scene:bubble,buf}=draw('bubble',{opacity:0});
 const z=draw('bubble',{standard:true,outlines:false});
-assert.equal(new Uint32Array(z.buf)[7],2);
+assert.equal(new Uint32Array(z.buf)[7],9);
 assert.deepEqual(z.scene.points.radius,bubble.points.radius);
 const words=new Uint32Array(buf);
 assert.equal(bubble.points.count,570);

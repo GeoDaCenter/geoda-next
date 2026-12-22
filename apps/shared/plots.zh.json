@@ -1,4 +1,5 @@
 {
+  "overlapping bubbles": "个重叠气泡",
   "A single-variable map does not use the rate or smoothing. Open it separately, or choose Rates to edit the current map.": "单变量地图使用原始数值，不计算率或平滑值。可以另开地图，或通过“率”修改当前地图。",
   "Open Separate Map": "另开地图",
   "Choose an available map and numeric field.": "请选择可用的地图类型和数值变量。",

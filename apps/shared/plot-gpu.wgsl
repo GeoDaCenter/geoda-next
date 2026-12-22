@@ -51,13 +51,17 @@ struct Quad {
       center += delta*.5;
       halfSize = vec2f(n*.5,select(mark.size*.5,1.,overlay));
     }
+    case 4u, 9u: { halfSize = vec2f(mark.size); }
     case 3u: { halfSize = vec2f(select(1.,1.5,overlay)); }
     default: {}
   }
   let local = signXY * (halfSize + view.pixel);
   let p = center + unit*local.x + vec2f(-unit.y,unit.x)*local.y;
   var color = unpack4x8unorm(mark.color);
-  if (mark.kind == 8u) {
+  if (mark.kind == 4u || mark.kind == 9u) {
+    // Bubbles retain their category, area and fill opacity when brushed.
+    if (!overlay && view.selection != 0u) { color.a *= .18; }
+  } else if (mark.kind == 8u) {
     if (overlay) { color.a = 1.; }
     else if (view.selection != 0u) { color.a *= .18; }
   } else if (mark.kind == 5u) {
@@ -72,16 +76,18 @@ struct Quad {
   } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
   else if (view.selection != 0u) { color.a *= .84; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
-  return Quad(vec4f(pos,0.,1.),local,halfSize,color,select(mark.kind,2u,overlay && mark.kind==6u));
+  let kind = select(mark.kind,10u,mark.kind==4u && !overlay && view.selection!=0u);
+  return Quad(vec4f(pos,0.,1.),local,halfSize,color,select(kind,2u,overlay && mark.kind==6u));
 }
 @fragment fn fragment(q:Quad) -> @location(0) vec4f {
   let edge = abs(q.local)-q.radius;
-  let outer = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u || q.kind==6u || q.kind==7u);
+  let outer = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==10u || q.kind==9u || q.kind==4u || q.kind==6u || q.kind==7u);
   let d = select(outer,abs(outer+0.55)-0.55,q.kind==6u);
   // Keep a visible 1px outline even for fully transparent bubble fills.
-  let opacity = select(q.color.a,max(q.color.a,.90),q.kind==4u && d > -1.);
+  let outline = (q.kind==4u || q.kind==10u) && d > -1.;
+  let opacity = select(q.color.a,select(.18,1.,q.kind==4u),outline);
   let alpha = opacity * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
-  var rgb = q.color.rgb;
+  var rgb = select(q.color.rgb,q.color.rgb*.7,outline);
   if (q.kind == 7u) {
     let xy = q.local / max(q.radius,vec2f(.001));
     let normal = vec3f(xy,sqrt(max(0.,1.-dot(xy,xy))));

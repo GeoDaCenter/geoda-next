@@ -38,16 +38,21 @@ export function nextFrame(frame,count,reverse,loop){
 // Cartogram hit testing in the same 620 x 500 viewBox as the SVG.
 // Match TemplateCanvas::UpdateSelectionCircles, including its finite line
 // guard and contact at a rectangle corner. Other plots still use centers.
-export function cartogramHits({locations,radius},[x,y,u,v],shape){
+export function circleBrush([x,y,u,v],shape){
   const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
   const left=Math.min(x,u),top=Math.min(y,v),right=Math.max(x,u),bottom=Math.max(y,v);
-  const slots=[];
-  locations.forEach(([cx,cy],i)=>{
-    const r=radius[i],a=cx-x,b=cy-y;
-    const hit=shape==='circle'||!len?Math.hypot(a,b)<=len+r:
+  return (cx,cy,r)=>{
+    const a=cx-x,b=cy-y;
+    return shape==='circle'||!len?Math.hypot(a,b)<=len+r:
       shape==='line'?Math.abs(a*dy-b*dx)<=r*len&&Math.hypot(a-dx/2,b-dy/2)<=r+len/2:
       Math.hypot(Math.max(0,left-cx,cx-right),Math.max(0,top-cy,cy-bottom))<=r;
-    if(hit)slots.push(i);
+  };
+}
+
+export function cartogramHits({locations,radius},bounds,shape){
+  const touches=circleBrush(bounds,shape),slots=[];
+  locations.forEach(([cx,cy],i)=>{
+    if(touches(cx,cy,radius[i]))slots.push(i);
   });
   return slots;
 }

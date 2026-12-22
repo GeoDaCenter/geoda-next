@@ -109,7 +109,7 @@ export function pack(scene, buffer) {
       dense ? 1 : points.radius[j],
       colors[scene.colors[j]],
       points.slots[j] + 1,
-      scene.sphere ? sphere : scene.bubble ? (scene.outlines===false?disc:4) : dense ? square : scene.hollow ? ring : disc
+      scene.sphere ? sphere : scene.bubble ? (scene.outlines===false?9:4) : dense ? square : scene.hollow ? ring : disc
     );
   if (Math.max(stride, offset * 4) !== buffer.byteLength) throw Error('Incorrect plot geometry size');
 }
