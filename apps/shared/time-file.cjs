@@ -24,14 +24,14 @@ function arrow(columns,rows,stream){
   return A.tableToIPC(new A.Table(schema,batch),stream?'stream':'file');
 }
 
-async function timeFile({format,columns:names,rows},engine){
+async function timeFile({format,columns:names,rows,panel=false},engine){
   const fail=()=>{throw Error('Check the space-time table columns and values.')};
   if(!Array.isArray(names)||names[0]!=='STID'||names.length>512||
     names.some(n=>typeof n!=='string'||!n||n.length>256||/[\x00-\x1f]/.test(n))||
     new Set(names.map(n=>n.toLowerCase())).size!==names.length||
     !Array.isArray(rows)||!rows.length||names.length*(rows.length+1)>8000000)fail();
-  const period=names[2]==='SELECT'?3:2;
-  if(names[period]!=='TIME')fail();
+  const period=panel?(names[2]==='PERIOD'?2:-1):names[2]==='SELECT'?3:2;
+  if(panel?names[1]!=='KEY':names[period]!=='TIME')fail();
   const columns=names.map((name,i)=>({name,numeric:i!==1&&i!==period}));
   let size=0;
   for(const [j,row] of rows.entries()){

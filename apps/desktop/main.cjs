@@ -179,13 +179,13 @@ const timeExtensions=['csv','gal','dbf','ods','arrow','parquet','sqlite','zip'];
 const encodeTime=(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'timeFile'}});
 ipcMain.handle('time-encode',(event,{epoch,params})=>{
   const view=studies.views.get(event.sender.id);
-  if(view?.kind!=='timeEditor'||view.epoch!==epoch||event.senderFrame!==event.sender.mainFrame||loading)
+  if(!['timeEditor','averages'].includes(view?.kind)||view.epoch!==epoch||event.senderFrame!==event.sender.mainFrame||loading)
     throw Error('Inactive Time Editor.');
   return encodeTime(epoch,params);
 });
 ipcMain.handle('time-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(view?.kind!=='timeEditor'||!timeExtensions.includes(options?.extension))
+  if(!['timeEditor','averages'].includes(view?.kind)||!timeExtensions.includes(options?.extension))
     throw Error('Save space-time tables from the Time Editor.');
   return saveExport(event,options,false,view);
 });
@@ -218,13 +218,13 @@ ipcMain.handle('shape-export',(event,options)=>{
   return saveExport(event,options,false,view);
 });
 async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=null){
-  const valid=()=>!loading && (shape?.kind!=='timeEditor'||latest?.rev===rev) && (shape ?
+  const valid=()=>!loading && (!['timeEditor','averages'].includes(shape?.kind)||latest?.rev===rev) && (shape ?
     !closing && latest?.epoch===epoch && shape.epoch===epoch && !shape.win.isDestroyed() &&
       shape.win.webContents===event.sender && event.senderFrame===event.sender.mainFrame :
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=shape?.role==='averagesReport'?['txt']:shape?.kind==='timeEditor'?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
+  const types=shape?.role==='averagesReport'?['txt']:['timeEditor','averages'].includes(shape?.kind)?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||

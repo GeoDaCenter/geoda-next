@@ -3,6 +3,13 @@ const changed='The table or weights changed. Start the export again.';
 export const outputTypes={csv:'Comma Separated Value (*.csv)',parquet:'Parquet (*.parquet)',arrow:'Arrow (*.arrow)',
   gdb:'ESRI File Geodatabase (*.gdb · ZIP)',sqlite:'SQLite (*.sqlite)',dbf:'dBASE table (*.dbf)',ods:'OpenDocument Spreadsheet (*.ods)'};
 
+export function fileContent(bytes){
+  if(bytes.length>3*1024*1024)throw Error('Read smaller pages with offset and limit.');
+  let base64='';
+  for(let i=0;i<bytes.length;i+=12288)base64+=btoa(String.fromCharCode(...bytes.subarray(i,i+12288)));
+  return base64;
+}
+
 export async function prepareTime(query,encodeTable,format,time,revision,weightName,byteLimit=max){
   const csv=[],gal=[],rows=[];
   let start=0,total,bytes=0,columns;

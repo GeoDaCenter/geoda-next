@@ -25,9 +25,9 @@ async function run(){
           if(this.download!==name)throw Error('Unexpected export '+this.download);
           file=blobs.get(this.href);
         };
-        q(aggregate==='report'?'[data-save-report]':aggregate==='time'?(name.endsWith('.gal')?'#time-gal':'#time-save'):aggregate?'#agg-save':'#export-save').click();
+        q(aggregate==='dummy'?'[data-panel116] button[type=submit]':aggregate==='report'?'[data-save-report]':aggregate==='time'?(name.endsWith('.gal')?'#time-gal':'#time-save'):aggregate?'#agg-save':'#export-save').click();
         await wait(()=>{
-          if(q('.tool-error'))throw Error(q('.tool-error').textContent);
+          const err=q('.tool-error,[data-panel116] [role=alert]');if(err)throw Error(err.textContent);
           return !!file;
         },'Save '+name);
         if(file.size>1024*1024)throw Error('Use a smaller fixture');

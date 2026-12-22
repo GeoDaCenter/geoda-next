@@ -31,8 +31,9 @@ export function export116({data,fields,labels,first,last,selected,group,variable
         if(space)row.push(selected);
         if(time&&space)row.push(after*selected);
         if(results){
-          const factors={CONSTANT:1,SPACE:selected,TIME:after,INTERACT:selected*after};
-          const estimate=report.coefficients.reduce((n,c)=>n+c.estimate*factors[c.term],0);
+          // Rust orders the fitted cells by period, then selection.
+          const estimate=report.fittedCells[space?after*2+selected:after];
+          if(!Number.isFinite(estimate))throw Error('Run the test again.');
           row.push(estimate,value-estimate);
         }
         yield row;
@@ -67,5 +68,11 @@ export function export116({data,fields,labels,first,last,selected,group,variable
     }
     return {columns,offset,total:report.n,rows:batch};
   }
-  return {columns,preview,n:report.n,file,page};
+  async function encode(format,write,small=false){
+    if(columns.length*(1+report.n)>8000000)throw Error('Choose fewer rows or columns.');
+    if(small&&columns.length*report.n>500000)throw Error('Read smaller pages with offset and limit.');
+    if(['csv','tsv'].includes(format))return {extension:format,bytes:new Uint8Array(await file(format).arrayBuffer())};
+    return write({format,columns,rows:Array.from(rows()),panel:true});
+  }
+  return {columns,preview,n:report.n,file,page,encode};
 }

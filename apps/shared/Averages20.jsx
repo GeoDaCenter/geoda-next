@@ -3,6 +3,7 @@ import {usePlotText} from './locale.jsx';
 import {registerLisaMap} from './lisa-image.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {fileContent} from './time-export.mjs';
 import {export116} from './panel116.mjs';
 import {reportText} from './AverageReport.jsx';
 import {Save116} from './Save116.jsx';
@@ -144,6 +145,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const mode=did?'Difference-in-Differences':a===b?'Compare Regimes':'Compare Time Periods';
   const makePanel=results=>export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
     variable:series?.name||field,report,results});
+  const write=params=>window.study?.encodeTime?window.study.encodeTime({epoch,params}):submit.current({model:'time_file',params});
   const title=series?series.name+' ('+labels[0]+'–'+labels.at(-1)+')':names.join(' × ');
   const snapshot=()=>({report,mode,dataset:data.name,variable:series?.name||field,periods:[labels[a],labels[b]]});
   function runReport(automatic=false){
@@ -156,11 +158,14 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   }
   React.useLayoutEffect(()=>{
     if(!current||!report)return;
-    return registerLisaMap(epoch+'/'+owner,'averages',{read({offset=0,limit=50,results=false,showReport,revision:expected}){
+    return registerLisaMap(epoch+'/'+owner,'averages',{async read({offset=0,limit=50,results=false,showReport,revision:expected,format}){
       if(String(revision)!==expected)throw Error('Selection changed');
-      const panel=makePanel(results).page(offset,limit);
+      const panel=makePanel(results);
+      const output={revision,report,reportText:reportText(snapshot(),t)};
       if(showReport)runReport(true);
-      return {revision,report,reportText:reportText(snapshot(),t),...panel};
+      if(!format)return {...output,...panel.page(offset,limit)};
+      const {extension,bytes}=await panel.encode(format,write,true);
+      return {...output,columns:panel.columns,total:panel.n,format,extension,base64:fileContent(bytes)};
     }});
   },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b],t]);
   const fields=cols.map(c=><option key={c}>{c}</option>);
@@ -235,7 +240,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       <button data-confirm-results="" onClick={()=>{ask(false);save(true)}}>{t('Yes')}</button>
       <button data-cancel-results="" onClick={()=>ask(false)}>{t('No')}</button>
     </section>}
-    {file?.request===request&&current&&<Save116 panel={file.panel} results={file.results} close={()=>prepare(null)}/>}
+    {file?.request===request&&current&&<Save116 epoch={epoch} revision={revision} write={write} panel={file.panel} results={file.results} close={()=>prepare(null)}/>}
     {!confirm&&output&&current&&report&&<section role="dialog" aria-label="Diff-in-Diff regression" className="av-report">
       <header><b>{t(mode)} · OLS</b><button onClick={()=>save(true)}>{t('Save Test Results…')}</button><button onClick={()=>show(false)}>{t('Close Report')}</button></header>
       <p>{labels[a]}{a!==b&&' → '+labels[b]} · {report.n} {t('observations')} · R² {fmt(report.r2,5)} · {t('Adjusted R²')} {fmt(report.adjusted,5)}</p>

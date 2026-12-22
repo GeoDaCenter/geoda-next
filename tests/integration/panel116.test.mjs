@@ -4,7 +4,7 @@ import {export116} from '../../apps/shared/panel116.mjs';
 const data={keys:['normal','=extra','ignored'],columns:{x:[2,4,7],y:[3,5,null],z:[8,10,15]}};
 const config={data,fields:['x','y','z'],labels:['2000','2010','2020'],first:2,last:0,group:'all',
   variable:'TIME',selected:[1],results:true,
-  report:{n:4,coefficients:[{term:'CONSTANT',estimate:9},{term:'TIME',estimate:-6}]}};
+  report:{n:4,fittedCells:[9,3],coefficients:[{term:'CONSTANT',estimate:9},{term:'TIME',estimate:-6}]}};
 
 test('reversed period labels keep original order and use the actual first period as baseline',async()=>{
   const panel=export116(config);

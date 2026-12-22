@@ -13,7 +13,7 @@ import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
 import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
-import {prepareTime,outputTypes} from './time-export.mjs';
+import {prepareTime,outputTypes,fileContent} from './time-export.mjs';
 import {lisaPeriods} from './time20.mjs';
 import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
@@ -265,8 +265,8 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
   tool('regression_save','Save one or more results from a classic regression to distinct new table columns. Prediction error is available only for spatial models.',
     {epoch,id,fitted:string(128),residuals:string(128),pred_error:string(128)},['epoch','id']),
-  tool('averages_panel','Read the active Averages Chart regression, its localized reportText and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision.',
-    {epoch,id,revision:string(24),offset:integer(0,2147483647),limit:integer(1,100),results:bool,showReport:bool},['epoch','id','revision']),
+  tool('averages_panel','Read the active Averages Chart regression, its localized reportText and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision. Set format in place of offset and limit to return the complete panel file as base64 up to 3 MiB.',
+    {epoch,id,revision:string(24),offset:integer(0,2147483647),limit:integer(1,100),results:bool,showReport:bool,format:choice(...Object.keys(outputTypes),'tsv')},['epoch','id','revision']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. For match22 category 0 means unmatched, targetId is the original label or null. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook, distance band, k-nearest-neighbor or kernel weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs with aligned values when stored. Distance uses centroids or ordered fields. Kernel defaults to Uniform, unit diagonal and maximum KNN bandwidth. Set diagonal=true to apply the kernel to the diagonal. Pass matrices with one name for inclusive, mutual or average symmetrization and two or more for union or intersection. Set includeNeighbors for paged lists of at most 1000 links. To remove a matrix, first request dependencies with its name. Pass back closeWindows unchanged to remove the matrix from this layer and close those views.',
@@ -1339,9 +1339,7 @@ export async function workspaceCommand(name,args,host){
       const file=await prepareTime(spec=>host.query(epoch,spec),params=>host.encodeTime(epoch,params),
         args.format,theme.time,revision,initial.project?.activeWeights,size);
       current();
-      if(file.bytes.length>size)throw Error('Read smaller pages with offset and limit.');
-      let base64='';
-      for(let i=0;i<file.bytes.length;i+=12288)base64+=btoa(String.fromCharCode(...file.bytes.subarray(i,i+12288)));
+      const base64=fileContent(file.bytes);
       return {epoch,revision,format:args.format,extension:file.extension,rows:file.total,base64};
     }
     const {offset=0,limit=25}=args;
@@ -1853,6 +1851,7 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_averages_panel'){
     if(prior.kind!=='averages'||!prior.ready||String(prior.summary?.revision)!==args.revision||
        (await query({})).revision!==args.revision)throw Error('Refresh the Averages Chart and selection revision');
+    if(args.format&&('offset' in args||'limit' in args))throw Error('Choose a page or a complete file.');
     const panel=await host.lisaMap({...args,map:'averages'});
     if((await query({})).revision!==args.revision||!windows().some(w=>w.id===args.id&&w.version===prior.version&&w.ready))
       throw Error('Selection or chart changed while reading the panel');

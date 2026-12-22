@@ -140,7 +140,10 @@ fn ols<const N: usize>(cells: [Stats; N], mean: f64, contrasts: [(&str, [f64; N]
     });
     // The classic regression report uses population SD for the dependent
     // variable. The group summaries above still use sample SD.
-    json!({"mean":mean,"sd":(tss/n as f64).sqrt(),"variance":sse/df,
+    // In these saturated designs the cell means are the fitted values.
+    // Cell order follows the contrasts above (SPACE is the fast index).
+    let fitted_cells = cells.iter().map(|c|c.mean).collect::<Vec<_>>();
+    json!({"fittedCells":fitted_cells,"mean":mean,"sd":(tss/n as f64).sqrt(),"variance":sse/df,
       "mlVariance":ml_variance,"mlSigma":ml_variance.sqrt(),"logLikelihood":log_likelihood,
       "aic":log_likelihood.map(|ll|2. * (N as f64 - ll)),
       "schwarz":log_likelihood.map(|ll|(n as f64).ln() * N as f64 - 2. * ll),
