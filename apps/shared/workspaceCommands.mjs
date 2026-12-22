@@ -85,8 +85,8 @@ const perKind={...pairArgs,
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
-  cartogram:['status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
+  mapView:['categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  cartogram:['categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
@@ -106,6 +106,7 @@ const perKind={...pairArgs,
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  categoryOutlines:{...list(0,66,string(7,0)),description:'mapView or cartogram outlines in original class order. Each value is #rrggbb or empty to inherit. [] resets.'},
   legendFixed:bool,legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
   cartIterations:integer(1,automaticLimit),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
@@ -210,7 +211,7 @@ export const workspaceTools=[
       legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,status:bool,background:color,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), or a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+  tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), or a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a mapView, cartogram, bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
     {epoch,id,part:choice('plot','legend'),format:choice('png','svg','bmp'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -677,6 +678,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(patch.legendWidth===0)delete o.legendWidth;
   }
   if(kind==='mapView'||kind==='cartogram'){
+    const axis=kind==='mapView'?0:1;
+    const changed=prior&&(names[axis]!==prior.fields[axis]||patch.style!=null&&patch.style!==prior.options.style||
+      patch.k!=null&&patch.k!==prior.options.k);
+    if(patch.categoryOutlines||changed){
+      o.appearance={...o.appearance,categoryOutlines:patch.categoryOutlines};
+      if(patch.categoryOutlines?.some(Boolean))o.appearance.outlines=true;
+    }
     if(patch.displayDigits!=null||patch.scientific!=null||patch.legendBackground){
       o.appearance={...o.appearance};
       if(patch.displayDigits!=null)o.appearance.precision=patch.displayDigits;
@@ -1567,8 +1575,9 @@ export async function workspaceCommand(name,args,host){
     const part=args.part??'plot';
     const degrees=prior.kind==='weights22'&&prior.options.weightsName&&prior.options.connectivity==='histogram';
     if(!degrees&&args.format&&args.format!=='png')throw Error('Choose a connectivity histogram for SVG or BMP.');
-    if(!prior.ready||!degrees&&!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
-      part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
+    const mapLegend=part==='legend'&&['mapView','cartogram'].includes(prior.kind);
+    if(!prior.ready||!degrees&&!mapLegend&&!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
+      part==='legend'&&!mapLegend&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
     const {width,height,dpi}=args;
     const resize=width!=null||height!=null||dpi!=null;
     if(resize&&(!degrees&&!['mds','tsne',...pairKinds].includes(prior.kind)||width!=null&&height!=null))

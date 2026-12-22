@@ -546,6 +546,11 @@ function viewState(kind,fields,options={},rect){
     const a=options.appearance;
     if(a){
       const style={};
+      if(a.categoryOutlines!=null){
+        const list=a.categoryOutlines;
+        if(!Array.isArray(list)||list.length>66||!list.every(v=>typeof v==='string'&&(!v||/^#[0-9a-f]{6}$/i.test(v))))return null;
+        if(list.some(Boolean))style.categoryOutlines=list.slice();
+      }
       for(const key of ['outline','background','map_background'])
         if(/^#[0-9a-f]{6}$/i.test(a[key]))style[key]=a[key];
       for(const key of ['outlines','scientific'])if(typeof a[key]==='boolean')style[key]=a[key];

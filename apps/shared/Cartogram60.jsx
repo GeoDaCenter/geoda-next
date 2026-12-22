@@ -115,7 +115,6 @@ function cartPng({layout,thematic,ids,fill,selected,camera,title,visual}){
   ctx.translate(620,500);
   ctx.scale(2*z,2*z);
   ctx.translate(-620*x,-500*y);
-  ctx.strokeStyle=visual.outline;
   ctx.lineWidth=.55;
   layout.locations.forEach(([cx,cy],i)=>{
     ctx.globalAlpha=selected.size&&!selected.has(i)?.28:1;
@@ -123,7 +122,10 @@ function cartPng({layout,thematic,ids,fill,selected,camera,title,visual}){
     ctx.beginPath();
     ctx.arc(cx,cy,layout.radius[i],0,2*Math.PI);
     ctx.fill();
-    if(visual.outlines)ctx.stroke();
+    if(visual.outlines){
+      ctx.strokeStyle=visual.categoryOutlines?.[thematic.classes[i]]||visual.outline;
+      ctx.stroke();
+    }
   });
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG encoding failed.'))));
 }
@@ -259,13 +261,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(!next.color)return;
     setSpec(next);fail('');
     const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k;
-    if(reclassify){tint({});reorder([]);}
+    if(reclassify){tint({});reorder([]);changeAppearance(prev=>({...prev,categoryOutlines:undefined}));}
     if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
     setBusy('color');
     try{
       const color=await ask('cart_color',[next.color],cartStyle(next,schemes));
       setData({...data,color});
-    }catch(e){fail(e.message);setSpec(spec);tint(colors);reorder(order);}
+    }catch(e){fail(e.message);setSpec(spec);tint(colors);reorder(order);changeAppearance(appearance);}
     finally{setBusy('');}
   }
   async function toggle(){
@@ -339,7 +341,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(e){fail(e.message)}
   }
-  const tools={busy,t,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
+  const tools={busy,t,epoch:state.epoch,owner,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
     appearance:visual,status:showStatus,
     actions:<>
     <button onClick={()=>choose(true)}>{t('Cartogram Variables…')}</button>

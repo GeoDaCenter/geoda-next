@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useState,useRef,useLayoutEffect} from 'react';
 import {palette,presets} from './palette106.mjs';
 
@@ -9,6 +10,7 @@ function Strip({colors}){
 
 export function PalettePicker({colors,onChange,embedded=false}){
   // Multiple independent study windows can share one Web document.
+  const t=usePlotText();
   const uid=React.useId().replace(/[^a-z0-9]/gi,'');
   const prefix=embedded?'map-'+uid+'-':'';
   const scope=embedded?'.stat-view':'#legend-options';
@@ -19,8 +21,8 @@ export function PalettePicker({colors,onChange,embedded=false}){
   // Derive the name from the actual colors so reopened projects and hand edits agree.
   const match=r=>r.join()===colors.join().toLowerCase();
   const selected=all.find(p=>match(p.ramp))||all.find(p=>match([...p.ramp].reverse()));
-  const title=selected?selected.label+(match(selected.ramp)?'':' · reversed'):'Custom';
-  const list=all.filter(p=>(p.group+' '+p.label).toLowerCase().includes(query.trim().toLowerCase()));
+  const title=selected?t(selected.label)+(match(selected.ramp)?'':' · '+t('reversed')):t('Custom');
+  const list=all.filter(p=>(p.group+' '+p.label+' '+t(p.group)+' '+t(p.label)).toLowerCase().includes(query.trim().toLowerCase()));
   const active=list[cursor];
   useLayoutEffect(()=>{
     if(open){
@@ -65,7 +67,7 @@ export function PalettePicker({colors,onChange,embedded=false}){
     `.replaceAll('#legend-options',scope).replaceAll('#palette-', '#'+prefix+'palette-')
       .replaceAll('#legend-palette','#'+prefix+'legend-palette').replaceAll('--palette',anchor)}</style>
     <button type="button" ref={trigger} id={prefix+'legend-palette'} className="pal-row" popoverTarget={prefix+'palette-menu'}
-      aria-label={'Palette: '+title} aria-expanded={open} data-preset={selected?.id||'custom'}>
+      aria-label={t('Palette')+' · '+title} aria-expanded={open} data-preset={selected?.id||'custom'}>
       <span>{title}</span><Strip colors={colors}/><span aria-hidden="true">▾</span>
     </button>
     <div id={prefix+'palette-menu'} ref={menu} popover="auto" onToggle={e=>{
@@ -74,21 +76,21 @@ export function PalettePicker({colors,onChange,embedded=false}){
       filter('');
       move(Math.max(0,all.indexOf(selected)));
     }}>
-      <input ref={search} id={prefix+'palette-filter'} role="combobox" autoComplete="off" aria-label="Find a palette"
-        placeholder="Search palettes by name or group" aria-expanded={open} aria-controls={prefix+'palette-list'}
+      <input ref={search} id={prefix+'palette-filter'} role="combobox" autoComplete="off" aria-label={t('Find a palette')}
+        placeholder={t('Search palettes by name or group')} aria-expanded={open} aria-controls={prefix+'palette-list'}
         aria-activedescendant={active?prefix+'pal-'+active.id:undefined} value={query} onKeyDown={key}
         onChange={e=>{filter(e.target.value);move(0)}}/>
-      <div id={prefix+'palette-list'} role="listbox" aria-label="Color palettes">
+      <div id={prefix+'palette-list'} role="listbox" aria-label={t('Color palettes')}>
         {list.map((p,i)=><React.Fragment key={p.id}>
-          {list[i-1]?.group!==p.group&&<div className="pal-caption" role="presentation">{p.group}</div>}
+          {list[i-1]?.group!==p.group&&<div className="pal-caption" role="presentation">{t(p.group)}</div>}
           <button type="button" className="pal-row" role="option" id={prefix+'pal-'+p.id} data-ramp={p.id}
             tabIndex={-1} aria-selected={selected===p} data-active={active===p}
             onMouseDown={e=>e.preventDefault()} onClick={()=>choose(p)}>
-            <span>{p.label}</span><Strip colors={p.ramp}/><span aria-hidden="true">{selected===p?'✓':''}</span>
+            <span>{t(p.label)}</span><Strip colors={p.ramp}/><span aria-hidden="true">{selected===p?'✓':''}</span>
           </button>
         </React.Fragment>)}
       </div>
-      {!list.length&&<div role="status" style={{padding:12}}>No matching palettes</div>}
+      {!list.length&&<div role="status" style={{padding:12}}>{t('No matching palettes')}</div>}
     </div>
   </>;
 }

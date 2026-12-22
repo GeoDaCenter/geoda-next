@@ -16,7 +16,7 @@
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
-|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
@@ -70,7 +70,7 @@
 |主地图和独立专题图的图例|左侧纵排，色块与分类对应|拖动标题栏浮动，拖回左上角停靠。单击分类联动选择，双击标题或分类打开 Legend Options。拖动时保持地图投影和可用宽度不变。主地图按图层、独立专题图和 Cartogram 按窗口在 .gda 里保存位置和样式。Web 浮动后也可点 ↤ 停靠|
 |桌面地图窗口|主工具栏和地图工具栏独立|底图、图层、概览变量、图片导出、项目详情和 Spatial 使用单独窗口。底图署名随所属地图显示。数据集名称、Undo、Invert、Clear 和选中数位于主地图底部，可用 Show Status Bar 切换。隐藏时仍能通过画布右键菜单操作联动选择。Carjackings 选中 499 个点后保留各自分类色，图例不随未选点淡化|
 |Cartogram 右键|旧版菜单资源 rc/menus.xrc 和 CartogramNewView.cpp 中的 Classification Themes、Improve Cartogram、Save Categories|增加 Themeless 和 2–10 类的快捷选择。Guerry 切换颜色分类时保留 85 个圆的位置与大小|
-|独立图例色块右键|旧版提供分类填色、描边、精度、科学记数、背景、复制|Next 在 Legend Options 中集中设置。SevenPoints 的 X 自然断点 3 类，设两位精度并修改第一类颜色，另一张无主题图保留 7 条。描边目前按整图设置，未核对系统剪贴板|
+|独立图例色块右键|旧版提供分类填色、描边、精度、科学记数、背景、复制|Next 在 Legend Options 中集中设置。SevenPoints 的 X 自然断点 3 类，设两位精度并修改第一类颜色，另一张无主题图保留 7 条。按类别描边与剪贴板写入验证见 7.3|
 |Save Categories|画布右键可保存分类|独立地图支持保存。自动化读回 1、1、1、2、2、3、3。缺失保留空值|
 |Rates-Calculated Map|实看 Raw Rate、Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。Raw Rate 用事件与基数两列，Quantile Map 默认 4 类|两端从菜单打开 Raw Rate，确认默认值后生成率图。另四项的记录如下|
 |Excess Risk、Empirical Bayes|前者只有 Event 与 Base，不显示 Map Themes。后者默认 Quantile Map，4 类|两端实际生成 Oaxaca DIS20 / PTOT20 图。Excess Risk 六组为 1、16、194、312、45、2，EB 四组为 142、143、143、142|
@@ -1253,6 +1253,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoRook343 直方图点选一组后，Save Connectivity to Table 使用独立对话框，默认 NUM_NBRS，OK 或 Close。Save Selection 默认 SELECTED，已选和未选两组都打勾，分别写 1 和 0，include neighbors 默认关闭，Cancel 或 Apply。参照[卷一图 10.22](https://lanselin.github.io/introbook_vol1/pics/pics10/10_22_mapandcontighist.png)的地图联动。
 - 三个独立连接窗口在本窗显示这两个对话框。共享 Rust Matrix::degrees 按原始行顺序提供邻居数，SelectionWeights 区分表格命令的活动矩阵与窗口固定矩阵。保留选区修订检查。geoda_weights 新增 saveCounts，geoda_selection_save 可用 connectivityId 指明窗口，和 neighborWeights 互斥。
 - runs/phase348 原生与 Wasm 构建通过，中文 Electron/Metal 和英文 Chromium 均检查取消重开、写字段、拒绝重名。活动 Queen348，窗口 Rook348，社区 38 的一阶扩展含自身共 7 行，当前选区保持 1 行。逐行核对 77 行的 NUM_NBRS、ROOK_N、SELECTED、MASK348，邻居数之和 358。将 Rook 冒充活动矩阵和同时提供两种来源均被拒绝。
+
+### 7.3　独立地图 / 分类描边及 Copy Legend To Clipboard · 阶段 349
+
+- 对照[卷一图 4.8a](https://lanselin.github.io/introbook_vol1/pics/pics04/04_08a_legendoptions.png)，实际右击旧版 Chicago Community Areas → Natural Breaks → 3 → tot_pop 的第二个色块。六项依次为本类填色、描边、精度、科学计数、背景和复制。选蓝色并关闭系统调色器，只有第二类色块和对应的边界变蓝。
+- 独立地图与 Cartogram 的 Legend Options 区分本类与默认描边，可恢复继承。按原类别索引保存，重分类时清理，图例、画布和 Cartogram PNG 共用。geoda_view_open/update 支持 categoryOutlines（空串继承），geoda_plot_image 的 part=legend 返回当前图例。修正桌面独立图例的剪贴板通路和中文配色控件。
+- runs/phase349 两端通过，选中该类的所有 26 个图形改描边，PNG 430 × 252。截获 Electron 原生写入及浏览器 ClipboardItem，解码并在 Web 核对边界像素 RGB(22,79,197)，没有覆盖系统剪贴板。三窗重开分别保留三套描边，非法颜色被拒绝。旧版按默认种子给 38/28/11，新版精确 Jenks 为 40/26/11，不能据此将自然断点标成逐值一致。
 
 ## 复核依据
 

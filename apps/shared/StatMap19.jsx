@@ -1,7 +1,8 @@
 import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
 import {useDark,displayMap} from './Appearance.jsx';
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
-import {LegendOptions,legendLabel,ink} from './Map33.jsx';
+import {usePlotPng} from './PlotSettings.jsx';
+import {LegendOptions,legendLabel,ink,legendPng} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
@@ -55,6 +56,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
     mapStyle:{...tools.appearance,colors:legend.map((_,i)=>fill(i)),order}};
+  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,()=>legendPng(legendTheme,{...legendTheme.mapStyle,...visual},compact));
+  const stroke=i=>visual?.categoryOutlines?.[i]||visual?.outline;
   const editLegend=(e,i)=>{
     if(!visual||fixed(i))return;
     e.preventDefault();e.stopPropagation();click.cancel();setEditing(i);
@@ -76,7 +79,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const clusterHeading=source==='match22'?t('Cluster Match Map')+' · '+title:source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source])+
     ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
-    types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
+    t(types73[method].split(' · ')[0])+' · '+(style.breaks.length+1):types73[method]?t(types73[method]):method.slice(7)):'')}
     shortcuts={<>
       {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {backdrop?.controls}{settingsButton}
@@ -97,7 +100,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       {locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props={'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
-          stroke:visual?(visual.outlines?visual.outline:'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
+          stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
@@ -109,7 +112,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
-          value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i),boxShadow:source==='match22'?'inset 0 0 0 1px #8495a880':undefined}}
+          value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i),border:visual?.outlines?'2px solid '+stroke(i):undefined,boxShadow:source==='match22'?'inset 0 0 0 1px #8495a880':undefined}}
           disabled={fixed(i)}
           onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item,index)=>index===i?e.target.value:item.color)):
             paint({...colors,[i]:e.target.value})}/>}
@@ -338,6 +341,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const k=single&&variableClasses.includes(style)?categories:undefined;
   function classify(method,n=5){
     saveCodes(false);setLegendOrder(undefined);setCategories(n);paint({});shade(method);
+    changeAppearance(prev=>({...prev,categoryOutlines:undefined}));
     if(['unique','themeless'].includes(method)||method.startsWith('custom:'))change('reference',undefined);
   }
   const time=single||compare?state.theme?.time:undefined;
@@ -351,6 +355,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     const {syncKey,referenceKey,group}=mapsAtTime[i];
     if(!group?.fields.includes(field)){
       paint({});setLegendOrder(undefined);
+      changeAppearance(prev=>({...prev,categoryOutlines:undefined}));
       change(referenceKey,undefined);
     }
     change(syncKey,false);
@@ -441,7 +446,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>

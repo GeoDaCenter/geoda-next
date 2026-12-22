@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {coloredClasses,recolor,mapStyle} from './palette106.mjs';
@@ -45,7 +46,7 @@ export function legendImage(theme,style=mapStyle(theme),compact){
     const y=40+i*26;
     ctx.fillStyle=style.colors[order[i]];
     ctx.fillRect(13,y,18,17);
-    if(style.outlines){ctx.strokeStyle=style.outline;ctx.strokeRect(13,y,18,17)}
+    if(style.outlines){ctx.strokeStyle=style.categoryOutlines?.[order[i]]||style.outline;ctx.strokeRect(13,y,18,17)}
     ctx.fillStyle=ink(style.background);
     ctx.fillText(label,39,y+14);
   });
@@ -56,12 +57,12 @@ export function ink(hex){
   return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
 }
 
-async function copyLegend(theme,style,compact){
+export function legendPng(theme,style,compact){
   const canvas=legendImage(theme,style,compact);
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
-  const png=new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.'))));
-  await copyPng(png);
+  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.'))));
+
 }
 
 export async function copyPng(png){
@@ -71,18 +72,18 @@ export async function copyPng(png){
 }
 
 function Palettes106({theme,colors,change}){
-  const ids=coloredClasses(theme);
+  const t=usePlotText(),ids=coloredClasses(theme);
   if(!ids.length)return null;
   function set(ramp){change({colors:recolor(theme,colors,ramp)})}
   return <div aria-label="GeoDa palettes" style={{marginTop:12}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
-      <strong>Color scheme</strong>
-      <button type="button" id="legend-reverse" onClick={()=>set(ids.map(i=>colors[i]).reverse())}>Reverse colors</button>
+      <strong>{t('Color scheme')}</strong>
+      <button type="button" id="legend-reverse" onClick={()=>set(ids.map(i=>colors[i]).reverse())}>{t('Reverse colors')}</button>
     </div>
     <PalettePicker colors={ids.map(id=>colors[id])} onChange={set}/>
     <div style={{display:'flex',alignItems:'center',gap:5,marginTop:12}}>
-      <strong style={{marginRight:'auto'}}>Edit colors</strong>
-      {ids.map((id,i)=><input key={id} type="color" aria-label={'Class '+(i+1)+' color'} title={theme.legend[id].label}
+      <strong style={{marginRight:'auto'}}>{t('Edit colors')}</strong>
+      {ids.map((id,i)=><input key={id} type="color" aria-label={t('Class')+' '+(i+1)+' · '+t('Fill Color')} title={theme.legend[id].label}
         value={colors[id]} data-swatch={id} style={{minWidth:0,width:27,height:29,padding:0,cursor:'pointer'}}
         onChange={e=>change({colors:colors.map((c,k)=>k===id?e.target.value:c)})}/>)}
     </div>
@@ -90,7 +91,13 @@ function Palettes106({theme,colors,change}){
 }
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false}){
+  const t=usePlotText();
   const [style,set]=useState(()=>mapStyle(theme));
+  const ownStroke=style.categoryOutlines?.[index];
+  function stroke(value){
+    const list=theme.legend.map((_,i)=>i===index?value:style.categoryOutlines?.[i]||'');
+    change({categoryOutlines:list.some(Boolean)?list:undefined,outlines:true,boundary:false});
+  }
   const visual=displayMap(style,useDark());
   const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
@@ -104,7 +111,12 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
   },[]);
   const save=next=>{apply(next);close()};
   const copy=async()=>{
-    try{await copyLegend(theme,visual,compact);notify('Copied legend.')}
+    try{
+      const png=legendPng(theme,visual,compact);
+      if(window.study?.copyImage)await window.study.copyImage(new Uint8Array(await (await png).arrayBuffer()));
+      else await copyPng(png);
+      notify(t('Copied legend.'));
+    }
     catch(e){notify(e.message)}
   };
   return <dialog id="legend-options" aria-labelledby="legend-title" ref={dialog} onCancel={close}>
@@ -122,7 +134,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       #legend-options label{display:flex;align-items:center;justify-content:space-between;gap:5px}
       #legend-options input[type=color]{width:34px;height:26px;border-radius:4px;background:white;border:1px solid #b5c7d9}
       #legend-options input[type=checkbox]{width:16px;height:16px;accent-color:#00746f}
-      #legend-options select{padding:3px;border:1px solid #b5c7d9;border-radius:5px}
+      #legend-options .lg-grid select{width:auto;max-width:60%;margin:0;padding:3px;border:1px solid #b5c7d9;border-radius:5px}
       #legend-options .lg-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:10px}
       #legend-options button{font:inherit;display:block;height:auto;width:auto;color:#205776;background:#f1f7fa;
         border:1px solid #c0d4e1;padding:6px 10px;border-radius:6px;cursor:pointer}
@@ -130,10 +142,10 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       #legend-options #legend-apply{background:#00746f;color:#fff;border-color:#00746f;min-width:64px}
     `}</style>
     <form onSubmit={e=>{e.preventDefault();save(style)}}>
-      <h2 id="legend-title">Legend Options · {theme.field}</h2>
+      <h2 id="legend-title">{t('Legend Options')} · {theme.field}</h2>
       <div className="lg-preview" style={{background:visual.background,color:ink(visual.background)}}>
         <span style={{width:17,height:17,flex:'none',background:style.colors[index],
-          border:style.outlines?'1px solid '+style.outline:'none'}}/>
+          border:style.outlines?'2px solid '+(ownStroke||style.outline):'none'}}/>
         {legendLabel(theme,theme.legend[index].label,compact,style)} ({theme.legend[index].count})
       </div>
       {ranks&&inspect&&<div className="lg-ranks" style={{display:'grid',gap:6,marginTop:10}}>
@@ -148,31 +160,34 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       </div>}
       <Palettes106 theme={theme} colors={style.colors} change={change}/>
       <div className="lg-grid">
-        <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
-        <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
-        <label>Background Color<input type="color" id="legend-bg" value={visual.background} onChange={e=>change({background:e.target.value})}/></label>
-        <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
-        <label>Map Background<input id="map-background" type="color" value={visual.map_background} onChange={e=>change({map_background:e.target.value})}/></label>
-        {!independent&&<label>Show Map Boundary<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
+        <label>{t('Fill Color')}<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
+        {independent&&<label>{t('Category Outline')}<input type="color" id="legend-category-outline"
+          value={ownStroke||style.outline} onChange={e=>stroke(e.target.value)}/></label>}
+        {independent&&<button type="button" id="legend-inherit" disabled={!ownStroke} onClick={()=>stroke('')}>{t('Use default outline')}</button>}
+        <label>{t(independent?'Default Outline':'Outline Color')}<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
+        <label>{t('Legend Background Color')}<input type="color" id="legend-bg" value={visual.background} onChange={e=>change({background:e.target.value})}/></label>
+        <label>{t('Outlines Visible')}<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
+        <label>{t('Map Background')}<input id="map-background" type="color" value={visual.map_background} onChange={e=>change({map_background:e.target.value})}/></label>
+        {!independent&&<label>{t('Show Map Boundary')}<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
           onChange={e=>change({boundary:e.target.checked})}/></label>}
-        <label>Display Precision<select id="legend-precision" value={style.precision??''}
+        <label>{t('Display Precision')}<select id="legend-precision" value={style.precision??''}
             onChange={e=>change({precision:e.target.value===''?null:+e.target.value})}>
-          <option value="">Auto</option>{Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
+          <option value="">{t('Auto')}</option>{Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
         </select></label>
-        <label>Scientific Notation<input type="checkbox" id="legend-scientific" checked={style.scientific} onChange={e=>change({scientific:e.target.checked})}/></label>
-        {!independent&&<label>Show Status Bar<input id="map-show-status" type="checkbox" checked={!style.hide_status}
+        <label>{t('Scientific Notation')}<input type="checkbox" id="legend-scientific" checked={style.scientific} onChange={e=>change({scientific:e.target.checked})}/></label>
+        {!independent&&<label>{t('Show Status Bar')}<input id="map-show-status" type="checkbox" checked={!style.hide_status}
           onChange={e=>change({hide_status:!e.target.checked})}/></label>}
       </div>
       <div className="lg-actions">
-        <button type="button" id="legend-copy" onClick={copy}>Copy Legend to Clipboard</button>
-        {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>Save Image As…</button>
-        <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button></>}
+        <button type="button" id="legend-copy" onClick={copy}>{t('Copy Legend to Clipboard')}</button>
+        {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>{t('Save Image As…')}</button>
+        <button type="button" onClick={()=>{close();edit('edit')}}>{t('Category Editor…')}</button></>}
       </div>
       {status&&<p role="status">{status}</p>}
       <div className="lg-actions" style={{position:'sticky',bottom:-16,padding:'10px 0',background:'white'}}>
-        <button type="button" id="legend-reset" onClick={()=>save(null)}>Restore Defaults</button>
-        <button type="button" onClick={close}>Cancel</button>
-        <button id="legend-apply">OK</button>
+        <button type="button" id="legend-reset" onClick={()=>save(null)}>{t('Restore Defaults')}</button>
+        <button type="button" onClick={close}>{t('Cancel')}</button>
+        <button id="legend-apply">{t('OK')}</button>
       </div>
     </form>
   </dialog>;
