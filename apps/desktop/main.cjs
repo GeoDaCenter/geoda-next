@@ -650,11 +650,13 @@ function openFile(path, options, add = false, fields, source, classic) {
   loading = true;
   send({ op: 'open', path, options, add:!!add, overlay:add==='overlay', fields, classic });
 }
-let projectSave;
+const projectTarget=require('./project-target.cjs');
+let projectSave,openedProject;
 function saveFile(file) {
   if(projectSave)throw Error('Wait for the project to finish saving.');
   if(/\.gda$/i.test(file)){
-    projectSave={...sql.stageProject(),file,epoch:latest.epoch,views:layerWindows.archive(latest.project,studies.snapshot())};
+    const expected=projectTarget.destination(file,openedProject);
+    projectSave={...sql.stageProject(),file,expected,epoch:latest.epoch,views:layerWindows.archive(latest.project,studies.snapshot())};
     file=projectSave.target;
     win.webContents.send('saving',true);
   }
@@ -663,14 +665,19 @@ function saveFile(file) {
 async function completeProject(message){
   const job=projectSave;
   try{
-    if(job)await sql.project(job.target,job.file,true,job.views);
-    if(job&&job.epoch===latest?.epoch)origins.saved(job.file);
+    if(job){
+      await sql.project(job.target,job.file,true,job.views,job.expected);
+      if(job.epoch===latest?.epoch){
+        openedProject=await localSource(job.file);
+        origins.saved(job.file);
+      }
+    }
     if(link)saved.push(message);
     if(!win.isDestroyed()&&(!job||job.epoch===latest?.epoch))win.webContents.send('saved');
   }catch(e){
     if(job)job.closeAfter=false;
     if(link)errors.push({op:'save',error:e.message});
-    else if(!closing)dialog.showErrorBox('Could not save project',e.message);
+    else if(!closing)dialog.showErrorBox(menuLanguage==='zh'?'无法保存项目':'Could not save project',projectTarget.explain(e.message,menuLanguage));
   }finally{
     projectSave=null;
     if(!win.isDestroyed())win.webContents.send('saving',false);
@@ -845,9 +852,9 @@ async function fileDialog(action,filter,layer) {
       if(projectSave)return;
       const version=latest.epoch;
       const result=await dialog.showSaveDialog(win,{
-        title: 'Save project',
+        title: menuLanguage==='zh'?'保存项目':'Save project',
         filters: [{name:'GeoDa Next DuckDB project',extensions:['gda']}],
-        defaultPath: projectName(filter)||projectName(origins.describe(latest.project).projectFile)||'Project.gda',
+        defaultPath: projectTarget.suggested(filter,origins.describe(latest.project,true).projectFile),
       });
       if (!closing&&!result.canceled&&latest.epoch===version&&!loading){
         if(!/\.gda$/i.test(result.filePath))throw Error('Choose a .gda file.');
@@ -877,7 +884,7 @@ async function fileDialog(action,filter,layer) {
     const source=add?null:await localSource(file);
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source,layer);
   } catch (error) {
-    dialog.showErrorBox('File error', error.message);
+    dialog.showErrorBox(menuLanguage==='zh'?'文件错误':'File error', projectTarget.explain(error.message,menuLanguage));
   }
 }
 ipcMain.on('theme', (event, epoch, settings) => {
@@ -1267,6 +1274,8 @@ function startNative(empty){
     // their explicitly opened observer grid across sample changes.
     if(replacing && table && !tableOnly && !link)table.close();
     if(message.epoch!==latest?.epoch){
+      if(message.project&&(first||loading)&&!openingLayer)
+        openedProject=/\.gda$/i.test(pendingRecent?.key)?pendingRecent:null;
       if(message.project&&(first||loading))origins.opened(message.project,pendingFile,openingLayer?latest.project:null);
       pendingFile=null;
       restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views??sampleViews):

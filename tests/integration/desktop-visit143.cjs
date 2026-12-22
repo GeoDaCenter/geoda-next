@@ -28,7 +28,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase380'?require('./visit380.cjs').tableFormats:
+  const special=stage==='--phase381'?require('./visit381.cjs').resaveProject:
+    stage==='--phase380'?require('./visit380.cjs').tableFormats:
     stage==='--phase379'?require('./visit379.cjs').saveWorkspace:
     stage==='--phase378'?require('./visit378.cjs').projectDetails:
     stage==='--phase377'?require('./visit377.cjs').openArrow:
@@ -309,6 +310,29 @@ async function run(){
       }),'Write both files');
       if(fs.readFileSync(project).subarray(8,12).toString()!=='DUCK'||!fs.readFileSync(output).subarray(0,signature.length).equals(Buffer.from(signature)))throw Error('Format');
       fs.copyFileSync(output,path.join(path.dirname(process.argv[2]),path.basename(file)));
+    },
+    async checkResave(wait){
+      const prior=fs.statSync(project).ino;
+      let suggested,warning;
+      dialog.showSaveDialog=async(_,options)=>{
+        suggested=options.defaultPath;
+        return {canceled:false,filePath:project};
+      };
+      const click=()=>js(windowFor('index'),()=>document.querySelector('[data-tool=SAVE]').click());
+      await click();
+      await wait(()=>fs.statSync(project).ino!==prior,'replace checked project');
+      if(suggested!==project)throw Error('Quick save lost opened path');
+      await wait(()=>js(windowFor('index'),()=>document.querySelector('[data-tool=SAVE]:enabled')?.innerText.includes('Saved')),'save complete');
+      const changed=Buffer.concat([fs.readFileSync(project),Buffer.from('external edit')]);
+      fs.writeFileSync(project,changed);
+      const error=dialog.showErrorBox;
+      try{
+        dialog.showErrorBox=(_,msg)=>{warning=msg};
+        await click();
+        await wait(()=>warning,'external edit not detected');
+        if(!/different name|换一个文件名/.test(warning)||!fs.readFileSync(project).equals(changed))throw Error(warning);
+      }finally{dialog.showErrorBox=error}
+      return warning;
     },
     async save(wait,prompt){
       if(plots)await wait(()=>fs.existsSync(output)&&fs.statSync(output).size>1000,'Finish PNG export before switching dialogs');

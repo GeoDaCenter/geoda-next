@@ -21,7 +21,8 @@ async function using(file,readOnly,use){
 
 // Only the private staging copy is attached. Never replay a sidecar WAL or
 // open a project-supplied filename. Rename after a full readback succeeds.
-async function project({source,target,save,views}){
+const destination=require('./project-target.cjs');
+async function project({source,target,save,views,expected=null}){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'workspace-'));
   const file=path.join(dir,'project.duckdb');
   try{
@@ -37,7 +38,7 @@ async function project({source,target,save,views}){
       try{
         const handle=await fs.open(tmp,'r+');
         try{await handle.sync()}finally{await handle.close()}
-        await fs.rename(tmp,target);
+        destination.publish(tmp,target,expected);
       }finally{await fs.rm(tmp,{force:true})}
     }else{
       await fs.copyFile(source,file);

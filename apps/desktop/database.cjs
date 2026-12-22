@@ -160,9 +160,9 @@ module.exports = function database(send, state) {
     directories.add(directory);
     return {target:path.join(directory,'snapshot.gdan'),cleanup:()=>remove(directory)};
   }
-  async function project(source,target,save=false,views){
+  async function project(source,target,save=false,views,expected){
     const worker=start();
-    try{return await worker.request({op:'project',source,target,save,views})}
+    try{return await worker.request({op:'project',source,target,save,views,expected})}
     finally{worker.stop()}
   }
   return {...db, gridFile:message=>require('../shared/sql-client.cjs').gridFile(start,message), stageProject, project, stageLayer, convert, packageFile, tableFile,
