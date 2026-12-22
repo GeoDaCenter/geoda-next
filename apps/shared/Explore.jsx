@@ -376,16 +376,39 @@ export function makeScene(ctx, W, H, opts) {
     ({axes,caption}=bubbleScene({dot,ctx,line,label,valid,domain,vars,names,W,H,opts}));
   }
   if (kind === 'SCATTER') {
-    // Sample ranges include only complete pairs. The extra margin keeps
-    // end points brushable on every side of the plotting frame.
-    const pad = ([lo,hi]) => [lo - .1*(hi-lo), hi + .1*(hi-lo)];
-    const dx = opts.sharedScale?.limits??pad(domain(opts.timeLimits?.[0]??valid.map(i=>a[i]))),
-      dy = opts.sharedScale?.limits??pad(domain(opts.timeLimits?.[1]??[...valid.map(i=>b[i]), ...curve]));
+    // The independent scatter window supplies the same two scales to the
+    // renderer and workspace tools. Moran views have their own shared domain.
+    const scales=opts.scales;
+    const limits=(scale,values)=>{
+      if(opts.sharedScale)return opts.sharedScale.limits;
+      if(scale)return [scale.minimum,scale.maximum];
+      const [lo,hi]=domain(values()),pad=.1*(hi-lo);
+      return [lo-pad,hi+pad];
+    };
+    const dx=limits(scales?.x,()=>valid.map(i=>a[i])),dy=limits(scales?.y,()=>[...valid.map(i=>b[i]),...curve]);
     const w = opts.fixed ? Math.min(W-125,H-86) : W-125,
       h = opts.fixed ? w : H-86, x = 80 + (W-125-w)/2, y = 34 + (H-86-h)/2;
     axes = {x,y,w,h,dx,dy};
     const X=v=>x+w*unit(v,dx), Y=v=>y+h*(1-unit(v,dy));
-    axis(x,y,w,h,dx,dy,opts.sharedScale?.ticks);
+    if(scales){
+      line(x,y,x,y+h,ink);
+      line(x,y+h,x+w,y+h,ink);
+      scales.x.ticks.forEach((v,i)=>{
+        const xp=X(v);
+        line(xp,y+h,xp,y+h+5,ink);
+        label(scales.x.labels[i],xp,y+h+15,'center',ink,11,false,Math.max(9,w*(scales.x.ticks[1]-dx[0])/(dx[1]-dx[0])-3));
+      });
+      scales.y.ticks.forEach((v,i)=>{
+        const yp=Y(v);
+        line(x-5,yp,x,yp,ink);
+        label(scales.y.labels[i],x-8,yp,'right',ink,11,false,49);
+      });
+      ctx.save();
+      ctx.translate(x-66,y+h/2);
+      ctx.rotate(-Math.PI/2);
+      label(opts.labels[1],0,0,'center',ink,12,true,h);
+      ctx.restore();
+    }else axis(x,y,w,h,dx,dy,opts.sharedScale?.ticks);
     if (opts.origin) {
       ctx.setLineDash([6,4]);
       if (dx[0]<=0 && dx[1]>=0) line(X(0),y,X(0),y+h,muted);
@@ -393,7 +416,7 @@ export function makeScene(ctx, W, H, opts) {
       ctx.setLineDash([]);
     }
     label(opts.labels?.[0]??names[0],x+w/2,y+h+37,'center',ink,12,true,w);
-    label(opts.labels?.[1]??names[1],x,y-19,'left',ink,12,true,w);
+    if(!scales)label(opts.labels?.[1]??names[1],x,y-19,'left',ink,12,true,w);
     for (const i of valid) dot(X(a[i]),Y(b[i]),i,3,opts.point);
     if (curve.length) smooth = valid.slice().sort((i,j)=>a[i]-a[j]).map(i=>[X(a[i]),Y(curve[i])]);
     caption = t(standard?'Standardized data':'Original data') +

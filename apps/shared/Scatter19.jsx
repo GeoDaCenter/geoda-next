@@ -1,7 +1,7 @@
 import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {PrecisionDialog,LowessDialog,smoothDefaults,plotImage} from './PlotSettings.jsx';
 import {usePlotText} from './locale.jsx';
-import {plotNumber} from './plot-number.mjs';
+import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Variables40} from './Variables40.jsx';
@@ -10,8 +10,8 @@ import {groupOf,groupedFields,scatterPeriods} from './time20.mjs';
 
 const initial = {syncX:true,syncY:true,timeScale:true,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
-  digits:3,axisDigits:1,
-  ...smoothDefaults,displayFixed:true,axisFixed:false};
+  digits:3,axisDigits:2,
+  ...smoothDefaults,displayFixed:false,axisFixed:false};
 const red='#c63038', blue='#154fbd';
 const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
   statistics:'Statistics',origin:'Axes Through Origin',status:'Status Bar',
@@ -77,7 +77,7 @@ function regression(fit,v) {
 
 function Statistics({fit,v}) {
   const t=usePlotText();
-  const fmt=(x,n=v.digits)=>plotNumber(x,n,v.displayFixed);
+  const fmt=(x,n=v.digits)=>classicNumber(x,n,v.displayFixed);
   const chow=fit?.chow;
   return <div className="s19-stats">
     <table aria-label="Scatter regression statistics">
@@ -188,13 +188,14 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
-    return {kind:'SCATTER',t,paper:background,contextMenu:true,columns,names,labels,timeLimits,shape:v.shape,standard:v.standard,
+    const [x,y]=names.map((name,i)=>scatterAxis(columns[name],timeLimits?.[i],v.axisDigits,v.axisFixed));
+    return {kind:'SCATTER',scales:{x,y},t,paper:background,contextMenu:true,columns,names,labels,timeLimits,shape:v.shape,standard:v.standard,
       curve:v.lowess&&values?translate(values,my,sy):[],point:display.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
   },[ready,t,background,names,axesInfo,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,display.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
-    const summary={revision,...fit,...(hasPeriods?{axisLabels:labels,timeLimits}:{})};
+    const summary={revision,...fit,axes:options.scales,...(hasPeriods?{axisLabels:labels,timeLimits}:{})};
     if(data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
         const pair=names.map(f=>options.columns[f][i]);

@@ -4,6 +4,24 @@ export function plotNumber(x,digits,fixed=true){
   return fixed?value:String(Number(value));
 }
 
+// DblToStr keeps fractional precision even in automatic mode. Only
+// integral observations omit the decimal point unless fixed is requested.
+export function classicNumber(value,digits,fixed){
+  return plotNumber(value,digits,fixed||!Number.isInteger(value));
+}
+
+export function scatterAxis(values,limits,digits,fixed){
+  let lo=Infinity,hi=-Infinity;
+  if(limits)[lo,hi]=limits;
+  else for(const value of values)if(Number.isFinite(value)){
+    lo=Math.min(lo,value);
+    hi=Math.max(hi,value);
+  }
+  if(!Number.isFinite(lo))return plotScale(0,1,digits,fixed);
+  const margin=.1*(hi-lo);
+  return plotScale(lo-margin,hi+margin,digits,fixed);
+}
+
 // Classic GenUtils::AxisScale. Data limits (including fences) come from
 // Rust. Rounding the drawing domain must never change outlier membership.
 export function plotScale(low,high,digits=2,fixed=false){
@@ -21,7 +39,7 @@ export function plotScale(low,high,digits=2,fixed=false){
     maximum=Math.ceil((high+pad)*10)/10;
     ticks=[minimum,minimum+(maximum-minimum)/2,maximum];
   }
-  return {minimum,maximum,ticks,labels:ticks.map(v=>plotNumber(v,digits,fixed))};
+  return {minimum,maximum,ticks,labels:ticks.map(v=>classicNumber(v,digits,fixed))};
 }
 
 // HistogramView uses AxisScale(0, largest frequency, 5). Keep frequencies
