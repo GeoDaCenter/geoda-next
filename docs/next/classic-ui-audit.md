@@ -21,7 +21,7 @@
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程。自动自然断点见 10.2，断点滑块见 10.3，单类方案见 10.4|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2，轴与精度见 11.3|
-|12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
+|12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1，刻度见 12.2|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
@@ -1332,6 +1332,12 @@ Next 只对自定义方案放开单类，MCP/WebMCP geoda_custom_breaks 用空 b
 参照[卷一图 7.5](https://lanselin.github.io/introbook_vol1/pics/pics07/07_05_histogramstats.png)、旧版 ChicagoCCA und5 的右键 View、Color、Histogram Classification 和导出项。开启 Display Statistics，七组 14/27/14/13/2/5/2，频数轴 0 到 25 每 5 一格。两处 Set Display Precision 分别默认 3 和 1 位、均不强制补零，单选第五组保留粉色，另六组淡化。
 
 按 GenUtils::AxisScale 的量级取整频数，稀疏整数频数至少间隔 1，保留轴标题，移除柱顶数字和横穿柱子的网格线。单色和多色选择都保留原色。MCP/WebMCP 从 summary.axes 读 maximum、ticks、labels。visit361 双端验证默认刻度、选中 2 条、两个右键对话框独立控制 35.0 和 35.000、关闭轴和单色。另用教材峰值 212、126 核算刻度和小样本 4 条。见 runs/phase361/axes.png、singleColor.png。
+
+### 12.2　围栏和纵轴刻度 · 阶段 362
+
+参照[卷一图 7.8](https://lanselin.github.io/introbook_vol1/pics/pics07/07_08_boxplot.png)。旧版选 ChicagoCCA und5，右键 Hinge 1.5 / 3.0，View 下统计精度 4、轴 2，默认均不补零。核对纵轴、统计、颜色、状态栏、保存选择和图像项。按 BoxNewPlotView 和 AxisScale 以数据与围栏共同确定范围，调整中位线、端线和纵轴标题，跨期复用刻度逻辑，统计与分类沿用 Rust。
+
+visit362 中文桌面与英文 Web 实点 Hinge，MCP/WebMCP summary.axes 回读。两端从 −1800 每 1700 到 6700，切换后 −5000 每 2000 到 7000，八个统计值不变，开启轴补零及隐藏轴通过。见 runs/phase362/axes.png 和 wide.png。跨期绘制代码也有变化，visit240 的 Oaxaca 三期、22 个上侧离群点、项目重开双端通过。
 
 ## 复核依据
 

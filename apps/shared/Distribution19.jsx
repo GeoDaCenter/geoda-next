@@ -2,7 +2,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {PlotDialog,PrecisionDialog,plotImage} from './PlotSettings.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {usePlotText} from './locale.jsx';
-import {plotNumber,histogramAxes} from './plot-number.mjs';
+import {plotNumber,histogramAxes,plotScale} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20,useBoxSeries} from './TimeBox20.jsx';
@@ -217,7 +217,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const showStats=!text&&statistics;
   const [status, showStatus] = useState(saved.status??true), [axes, showAxes] = useState(saved.showAxes??true);
   const [digits, precision] = useState(saved.displayDigits??(histogram?3:4)), [axisDigits, axisPrecision] = useState(saved.axisDigits??(histogram?1:2));
-  const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??!histogram);
+  const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??false);
   const [axisFixed,setAxisFixed]=useState(saved.axisFixed??false);
   const format=n=>plotNumber(n,digits,displayFixed);
   const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [customPaper, fill] = useState(saved.background);
@@ -282,6 +282,16 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     const scale=axes?histogramAxes(r.bins,axisDigits,axisFixed,response.request.options.method==='unique'):undefined;
     return {...r,scale,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
   },[dynamic,response,histogram,multicolor,markColor,axes,axisDigits,axisFixed]);
+  const boxAxis=useMemo(()=>{
+    if(histogram||!axes)return;
+    const series=dynamic?temporal?.series:result&&[result];
+    if(!series)return;
+    const variant=hinge===1.5?'box15':'box30';
+    const visible=dynamic&&!fixed?periodIds.map(i=>series[i]):series;
+    const lo=Math.min(...visible.map(r=>Math.min(r.summary.min,r[variant].lower)));
+    const hi=Math.max(...visible.map(r=>Math.max(r.summary.max,r[variant].upper)));
+    return plotScale(lo,hi,axisDigits,axisFixed);
+  },[histogram,axes,dynamic,temporal,result,hinge,fixed,index,count,axisDigits,axisFixed]);
   useEffect(()=>{
     if(!source||picking)return;
     const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
@@ -290,7 +300,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     if(!histogram){
       const variant=hinge===1.5?'box15':'box30';
       const {lower,upper,lowerSlots,upperSlots}=activeResult[variant];
-      const summary={...activeResult.summary,lower,upper,legend:[
+      const summary={...activeResult.summary,lower,upper,axes:boxAxis,legend:[
         {category:1,label:'Lower outliers',count:lowerSlots.length},
         {category:2,label:'Inside fences',count:activeResult.summary.n-lowerSlots.length-upperSlots.length},
         {category:3,label:'Upper outliers',count:upperSlots.length}
@@ -324,14 +334,14 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       summary.outputs={keys:data.keys,values,categories,categoryCount:bins.length};
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
-  },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
+  },[field,hinge,boxAxis,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
      displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,temporal,index,periodTitle]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
-    return { kind,t,paper:background, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
+    return { kind,t,paper:background, columns:data.columns, names:[result.field], distribution:result, box, boxAxis, hinge, showStats,
       axes, markColor, digits, axisDigits,displayFixed,axisFixed, multicolor, unique:response.request.options.method==='unique' };
-  }, [kind,t,background,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
+  }, [kind,t,background,histogram,boxAxis,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
     const {min,q1,median,q3,max} = result.summary;
@@ -458,7 +468,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     {!field?<div className="xp-empty">{t(histogram?'Choose a numeric or text field.':'Choose a layer with a numeric variable.')}</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
       {panel==='initial'?null:dynamic ? <TimeBox20 response={temporal} {...{group,time,data,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
-        settings={{background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
+        settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}

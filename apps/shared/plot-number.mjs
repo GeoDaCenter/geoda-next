@@ -4,6 +4,26 @@ export function plotNumber(x,digits,fixed=true){
   return fixed?value:String(Number(value));
 }
 
+// Classic GenUtils::AxisScale. Data limits (including fences) come from
+// Rust. Rounding the drawing domain must never change outlier membership.
+export function plotScale(low,high,digits=2,fixed=false){
+  const span=high-low;
+  const unit=10**(Math.floor(Math.log10(span))-1);
+  let minimum,maximum,ticks;
+  if(span>0&&unit>0&&Number.isFinite(unit)){
+    minimum=Math.floor(low/unit)*unit;
+    maximum=Math.ceil(high/unit)*unit;
+    const step=Math.max(1,Math.floor((maximum-minimum)/unit/5))*unit;
+    ticks=Array.from({length:minimum+6*step<=maximum?7:6},(_,i)=>minimum+i*step);
+  }else{
+    const pad=Math.max(.05,Math.abs(low)*Number.EPSILON);
+    minimum=Math.floor((low-pad)*10)/10;
+    maximum=Math.ceil((high+pad)*10)/10;
+    ticks=[minimum,minimum+(maximum-minimum)/2,maximum];
+  }
+  return {minimum,maximum,ticks,labels:ticks.map(v=>plotNumber(v,digits,fixed))};
+}
+
 // HistogramView uses AxisScale(0, largest frequency, 5). Keep frequencies
 // integral even for a sparse histogram and use separate horizontal precision.
 export function histogramAxes(bins,digits,fixed,unique){

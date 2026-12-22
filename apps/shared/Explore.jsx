@@ -253,10 +253,28 @@ export function makeScene(ctx, W, H, opts) {
     });
     caption = bins.length+' '+t(opts.unique?'unique values':'intervals')+' · '+summary.n+' '+t('valid observations');
   }
+  function verticalScale(x,y,h,fallback){
+    const scale=opts.boxAxis;
+    if(!scale)return domain(fallback);
+    const dy=[scale.minimum,scale.maximum];
+    line(x,y,x,y+h,ink);
+    scale.ticks.forEach((v,i)=>{
+      const yp=y+h*(1-unit(v,dy));
+      line(x-5,yp,x,yp,ink);
+      label(scale.labels[i],x-8,yp,'right',ink,11,false,x-30);
+    });
+    if(kind==='box'){
+      ctx.save();
+      ctx.translate(14,y+h/2);
+      ctx.rotate(-Math.PI/2);
+      label(names[0],0,0,'center',ink,12,false,h);
+      ctx.restore();
+    }
+    return dy;
+  }
   if (kind === 'timebox') {
-    const dy=domain(opts.limits);
     const x=opts.axes||opts.showStats?timeBoxInset:15, y=24, w=W-x-15, h=H-60, step=w/vars.length;
-    if(opts.axes)axis(x,y,w,h,null,dy);
+    const dy=verticalScale(x,y,h,opts.limits);
     vars.forEach((v,i)=>{
       const rows=ids.filter(slot=>finite(v[slot]));
       box(rows,v,dy,x+step*i,y,step,h,opts.boxes[i]);
@@ -268,9 +286,8 @@ export function makeScene(ctx, W, H, opts) {
     const stat = opts.box;
     if (stat) {
       const {min,max,lower,upper}=stat;
-      const dy=domain([min,max,lower,upper]);
-      const x=opts.axes===false?18:66, y=27, w=Math.max(10,W-x-24), h=H-67;
-      if (opts.axes !== false) axis(x, y, w, h, null, dy);
+      const x=opts.axes===false?18:84, y=27, w=Math.max(10,W-x-24), h=H-67;
+      const dy=verticalScale(x,y,h,[min,max,lower,upper]);
       box(valid, a, dy, x, y, w, h, stat);
       label(names[0], x + w / 2, H - 16, 'center', ink, 12, true, w);
       caption=t('Fences')+' '+[lower,upper].map(x=>opts.digits==null?fmt(x):plotNumber(x,opts.digits,opts.displayFixed)).join(' – ');
@@ -461,11 +478,12 @@ function fallbackLayer(scene, canvas) {
       ink,
       1
     );
+    const cap=scene.classicBox?w*2.2/6:w/4;
     for (const y of [lower, upper])
       stroke(
         [
-          [x - w / 4, y],
-          [x + w / 4, y],
+          [x - cap, y],
+          [x + cap, y],
         ],
         ink,
         1.4
@@ -474,10 +492,11 @@ function fallbackLayer(scene, canvas) {
     ctx.fillRect(x - w / 2, top, w, bottom - top);
     ctx.strokeStyle = scene.classicBox?'#801040':blue;
     ctx.strokeRect(x - w / 2, top, w, bottom - top);
+    const half=scene.classicBox?w*.55:w/2;
     stroke(
       [
-        [x - w / 2, median],
-        [x + w / 2, median],
+        [x - half, median],
+        [x + half, median],
       ],
       scene.classicBox?'#ff9f21':ink,
       2.5

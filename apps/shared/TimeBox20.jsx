@@ -35,10 +35,10 @@ export function TimeBox20({group,time,settings,response,exportPlot,data,selected
   const options=useMemo(()=>{
     if(!series)return null;
     const boxes=series.map(r=>({...r.summary,...(hinge===1.5?r.box15:r.box30)}));
-    return {kind:'timebox',t,fixed,showStats,paper:background,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
+    return {kind:'timebox',boxAxis:settings.boxAxis,t,fixed,showStats,paper:background,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
       boxes:periods.map(i=>boxes[i]),labels:periods.map(i=>time.labels[i]),axisDigits,axes,markColor,
       limits:(fixed?boxes:periods.map(i=>boxes[i])).flatMap(b=>[b.min,b.lower,b.max,b.upper])};
-  },[displayed,labels,series,data.columns,hinge,fixed,background,axisDigits,axisFixed,t,axes,markColor,showStats]);
+  },[settings.boxAxis,displayed,labels,series,data.columns,hinge,fixed,background,axisDigits,axisFixed,t,axes,markColor,showStats]);
   useEffect(()=>{
     if(options)onStatistics?.({kind:'timebox',names:options.names,labels:options.labels,hinge,
       values:options.boxes.map(b=>[b.median,b.iqr,b.lowerSlots.length,b.upperSlots.length])});
