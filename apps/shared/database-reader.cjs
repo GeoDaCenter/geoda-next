@@ -6,16 +6,20 @@ const {validate,local}=require('./database-input.cjs');
 const maxBytes=32*1024*1024,maxRows=100000;
 class DisplayError extends Error {}
 
+function connection({host,port,database,user,password},readOnly){
+  // Explicit parameters only. Never fall back to the operator's PGPASSWORD.
+  return postgres({host,port:Number(port),database,user,password:()=>password,
+    ssl:local(host)?false:{rejectUnauthorized:true},max:1,connect_timeout:8,fetch_types:false,
+    onnotice:()=>{},debug:false,connection:{application_name:'GeoDa Next',statement_timeout:15000,
+      default_transaction_read_only:readOnly?'on':'off',search_path:'pg_catalog'}});
+}
+
 async function readDatabase(input,allowed){
   const issue=validate(input);
   if(issue)return {error:issue};
-  const {host,port,database,user,password,layer}=input;
+  const {host,port,layer}=input;
   if(allowed&&(host!==allowed.host||port!==allowed.port))return {error:'This server is not enabled.'};
-  // Explicit parameters only. Never fall back to the operator's PGPASSWORD.
-  const sql=postgres({host,port:Number(port),database,user,password:()=>password,
-    ssl:local(host)?false:{rejectUnauthorized:true},max:1,connect_timeout:8,fetch_types:false,
-    onnotice:()=>{},debug:false,connection:{application_name:'GeoDa Next',statement_timeout:15000,
-      default_transaction_read_only:'on',search_path:'pg_catalog'}});
+  const sql=connection(input,true);
   try{
     return await sql.begin('read only',async tx=>{
       // The public PostGIS extension provides geometry_columns. Re-read it
@@ -65,4 +69,4 @@ async function readDatabase(input,allowed){
 // PostgreSQL identifiers may include dots and quotes. Treat each component
 // as one identifier, even when its name contains a literal dot.
 function quote(s){return '"'+s.replaceAll('"','""')+'"'}
-module.exports={readDatabase};
+module.exports={readDatabase,connection,quote};

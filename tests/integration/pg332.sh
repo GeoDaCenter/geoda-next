@@ -14,6 +14,8 @@ CREATE TABLE public.hidden(id int, shape geometry(Point,4326));
 CREATE TABLE public.zones(id int primary key, shape geometry(Polygon,4326));
 CREATE TABLE public."Cities 332"(id int primary key, name text, people int, shape geometry(Point,3857));
 INSERT INTO public."Cities 332" SELECT i, '城市 '||i, i*100, ST_Transform(ST_SetSRID(ST_MakePoint(-94+i,32+i),4326),3857) FROM generate_series(1,5) i;
+CREATE USER writer333 PASSWORD 'fixture-only-333';
+GRANT CREATE ON SCHEMA public TO writer333;
 GRANT SELECT ON public."Cities 332",public.zones TO reader332;
 SQL
 "$@"

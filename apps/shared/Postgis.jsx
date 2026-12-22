@@ -2,11 +2,11 @@ import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {validate} from './database-input.cjs';
 
-const labels={host:'Database Host',port:'Database Port',database:'Database/Instance Name',user:'User name',password:'Password'};
+export const labels={host:'Database Host',port:'Database Port',database:'Database/Instance Name',user:'User name',password:'Password'};
 const endpoint='/geoda-database';
-async function request(input,signal){
+export async function request(input,signal,write=false){
   const response=await fetch(endpoint,{method:input?'POST':'GET',signal,redirect:'error',cache:'no-store',
-    credentials:'omit',headers:{'X-GeoDa-Source':'1','Content-Type':'application/json'},
+    credentials:'omit',headers:{...(write&&{'X-GeoDa-Create':'1'}),'X-GeoDa-Source':'1','Content-Type':'application/json'},
     body:input&&JSON.stringify(input)});
   if(!response.ok)throw Error();
   return response.json();

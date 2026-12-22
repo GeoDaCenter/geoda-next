@@ -2,7 +2,7 @@ const {readDatabase}=require('../apps/shared/database-reader.cjs');
 const {server}=require('../apps/shared/database-input.cjs');
 const endpoint='/geoda-database';
 
-function bridge(host,port){
+function bridge(host,port,create=false){
   const issue=server(host,port);
   if(issue)throw Error(issue);
   let busy=false;
@@ -13,21 +13,24 @@ function bridge(host,port){
       res.end(JSON.stringify(data));
     };
     if(req.headers.host!==address||req.url!==endpoint||req.headers['x-geoda-source']!=='1')return reply(403);
-    if(req.method==='GET')return reply(200,{host,port});
+    if(req.method==='GET')return reply(200,{host,port,...(create&&{create:true})});
     if(req.method!=='POST'||req.headers.origin!=='http://'+address||req.headers['content-type']!=='application/json')
       return reply(403);
     if(busy)return reply(409);
     busy=true;
     try{
+      const write=req.headers['x-geoda-create']==='1';
+      if(write&&!create)return reply(403);
       const parts=[];
       let bytes=0;
       for await(const chunk of req){
         bytes+=chunk.length;
-        if(bytes>16384)return reply(413);
+        if(bytes>(write?33*1024*1024:16384))return reply(413);
         parts.push(chunk);
       }
       const input=JSON.parse(Buffer.concat(parts).toString());
-      reply(200,await readDatabase(input,{host,port}));
+      const action=write?require('../apps/shared/database-writer.cjs').createTable:readDatabase;
+      reply(200,await action(input,{host,port,create}));
     }catch{reply(400)}
     finally{busy=false}
   };

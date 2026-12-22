@@ -193,8 +193,8 @@ export const workspaceTools=[
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
-  tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records.',
-    {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice('geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb'),epsg:integer(1,99999)},['epoch']),
+  tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table.',
+    {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice('geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb','postgis'),epsg:integer(1,99999)},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
@@ -1079,7 +1079,7 @@ export async function workspaceCommand(name,args,host){
     if(!sourceEpsg&&!['csv','dbf','ods'].includes(format)||coordinates&&(!sourceEpsg||format!=='csv'))
       throw Error('Choose a compatible export format.');
     if(epsg!=null){
-      if(!coordinates&&!['shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format))throw Error('This format does not accept an EPSG code.');
+      if(!coordinates&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format))throw Error('This format does not accept an EPSG code.');
       parseExportCRS(String(epsg));
     }
     await host.tableTool({type:'save-as',...args,format,selectedOnly});

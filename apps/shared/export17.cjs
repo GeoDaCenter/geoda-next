@@ -21,8 +21,8 @@ function csv(values) {
 async function exportData(request,{query,describe,project,scalar,sqlite,parquet,encodeVector},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
   const convert=['sqlite','tab','mif','gdb'].includes(format);
-  const wkb=convert||['gpkg','arrow'].includes(format);
-  if (!convert&&!['csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
+  const wkb=convert||format==='postgis'||['gpkg','arrow'].includes(format);
+  if (!convert&&!['postgis','csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
   if(format==='kml'&&epsg!==4326)throw Error('KML requires WGS84 longitude and latitude.');
   wkt(epsg);
@@ -126,6 +126,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
         }
       }
     }
+    if(format==='postgis')return {rows:total,batch:{columns,rows,geometry,geometryType,epsg}};
     let bytes;
     if (format==='csv') bytes=encoder.encode(output.join(''));
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');

@@ -5,7 +5,7 @@ const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {bridge,endpoint}=require('./database-bridge.cjs');
 const [, ,host='127.0.0.1',port='5432',listen='4174']=process.argv;
-const handle=bridge(host,port);
+const handle=bridge(host,port,process.argv.includes('--create-tables'));
 const base=fs.existsSync(path.join(__dirname,'Web','offline.js'))?'Web':'web';
 const root=path.join(__dirname,base);
 const worker=fs.readFileSync(path.join(root,'offline.js'),'utf8');

@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('geoTable', {
   apply: message => ipcRenderer.invoke('table-apply', message),
   shapeOutput: message => ipcRenderer.invoke('table-shape-output',message),
   exportProject: message => ipcRenderer.invoke('table-project-copy',message),
+  createTable:message=>ipcRenderer.invoke('database-create',message),
   saveExport: message => ipcRenderer.invoke('table-export', message),
   async sql(message) {
     try {

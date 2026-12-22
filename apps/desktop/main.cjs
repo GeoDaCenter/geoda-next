@@ -559,6 +559,13 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
     throw error;
   }
 });
+ipcMain.handle('database-create',async(event,{epoch,rev,input})=>{
+  if(!fromTable(event,epoch)||loading||savingExport||(rev!=null&&latest.rev!==rev))
+    throw Error('Selection or dataset changed. Try again.');
+  savingExport=true;
+  try{return await require('../shared/database-writer.cjs').createTable(input)}
+  finally{savingExport=false}
+});
 ipcMain.handle('database-read',async(event,epoch,input)=>{
   const active=()=>fromPanel(event,'connect')&&latest.epoch===epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!active())throw Error('Inactive database dialog.');

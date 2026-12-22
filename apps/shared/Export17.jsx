@@ -1,3 +1,4 @@
+import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.jsx';
 import {shapeOutput} from './shape-output.mjs';
 import {usePlotText} from './locale.jsx';
 import React, {useLayoutEffect, useRef, useState} from 'react';
@@ -55,6 +56,9 @@ export function Export17({initial,stats,client,close}) {
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
   const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
   const [format,setFormat]=useState(preset.format||(spatial?'geojson':'csv'));
+  const database=format==='postgis';
+  const create=window.geoTable?.createTable;
+  const [target,setTarget]=useDatabaseTarget(database,create);
   const [companion,toggle]=useState(!!preset.createProject);
   const [ready,offer]=useState(null);
   const [coordinates,setCoordinates]=useState(!!preset.coordinates);
@@ -77,8 +81,8 @@ export function Export17({initial,stats,client,close}) {
   const latest=useRef();
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
-  const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
-  const projected=spatial && (['gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
+  const enabled=!busy && (!database||target) && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
+  const projected=spatial && (['postgis','gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
   // The desktop host only publishes selected slots while SQL is subscribed.
   // Prime its snapshot for File > Save Selected As opened from a fresh table.
@@ -120,6 +124,7 @@ export function Export17({initial,stats,client,close}) {
       const base=name.trim();
       if(/[\x00-\x1f\x7f/\\:]/.test(base) || base.startsWith('.') || new TextEncoder().encode(base).length>200)
         throw Error('Choose a file name without a path, up to 200 bytes.');
+      if(database)checkTarget(target,base);
       const epsg=projected?parseCRS(code||definition):4326;
       const result=shape?await shapeOutput(client,epoch,shape,format,epsg):await request({
         op:selectedOnly?'exportSelected':'export',format,epsg,
@@ -132,7 +137,8 @@ export function Export17({initial,stats,client,close}) {
       if (!latest.current || latest.current.epoch!==epoch ||
           (selectedOnly && latest.current.rev!==rev) || (shape?.skip_missing?!(result.rows>0&&result.rows<=count):result.rows!==count))
         throw Error('Selection or dataset changed. Try again.');
-      const message=await writeFile(result,base,epoch,selectedOnly?rev:null);
+      const message=database?t('Created table')+' '+await writeDatabase(create,epoch,selectedOnly?rev:null,target,base,result.batch)+' '+t('rows'):
+        await writeFile(result,base,epoch,selectedOnly?rev:null);
       setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m))+
         (shape?' · '+result.rows+' '+t('rows'):''));
       if(copy&&message!=='Canceled'){
@@ -157,15 +163,21 @@ export function Export17({initial,stats,client,close}) {
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
-        <label>{t("Output file")}
+        {spatial&&!shape&&<div className="tool-wide join61-modes">
+          {['File','Database'].map((key,i)=><label key={key}><input name="destination" type="radio" id={'export-'+key.toLowerCase()}
+            checked={database===!!i} onChange={()=>setFormat(i?'postgis':'geojson')}/>{t(key)}</label>)}
+        </div>}
+        <label>{t(database?'Table Name':'Output file')}
           <input id="export-name" value={name} onChange={e=>setName(e.target.value)} />
         </label>
-        <label>{t("Format")}
+        {database?<><label>{t('Database Type')}
+          <select disabled><option>{t('PostgreSQL/PostGIS Database')}</option></select></label>
+          <DatabaseTarget target={target} set={setTarget} create={create}/></>:<label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
             {Object.entries(types).filter(([k])=>shape?['geojson','shp'].includes(k):spatial || ['csv','dbf','ods'].includes(k))
               .map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
           </select>
-        </label>
+        </label>}
         {format==='csv' && spatial && <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
           <input type="checkbox" id="export-xy" style={{width:15,height:15}} checked={coordinates}
             onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
@@ -231,7 +243,7 @@ export function Export17({initial,stats,client,close}) {
     <footer>
       <span>{busy?t('Preparing export…'):stats.name}</span>
       <button id="export-cancel" disabled={busy} type="button" onClick={close}>{t('Cancel')}</button>
-      <button id="export-save" disabled={!enabled} type="submit">{t('Save')}</button>
+      <button id="export-save" disabled={!enabled} type="submit">{t(database?'Create table':'Save')}</button>
     </footer>
   </form>;
 }

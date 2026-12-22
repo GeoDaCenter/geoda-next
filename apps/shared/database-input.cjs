@@ -14,4 +14,8 @@ function validate(o){
     !(text(o.user,255)&&o.user.trim())?'Enter the user name.':
     !text(o.password,1024)||o.layer!==undefined&&!text(o.layer,512)?'Check database settings.':null);
 }
-module.exports={validate,local,server};
+function tableName(name){
+  if(typeof name!=='string'||!name.trim()||/[\x00-\x1f\x7f]/.test(name)||new TextEncoder().encode(name).length>63)
+    return 'Use a PostgreSQL identifier up to 63 bytes.';
+}
+module.exports={validate,local,server,tableName};
