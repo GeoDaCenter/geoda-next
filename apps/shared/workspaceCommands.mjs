@@ -13,6 +13,7 @@ import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
 import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
+import {prepareTime,outputTypes} from './time-export.mjs';
 import {lisaPeriods} from './time20.mjs';
 import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
@@ -315,8 +316,8 @@ export const workspaceTools=[
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
-  tool('time_table','Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages.',
-    {epoch,offset:integer(0,2147483647),limit:integer(1,100)},['epoch']),
+  tool('time_table','Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
+    {epoch,offset:integer(0,2147483647),limit:integer(1,100),format:choice(...Object.keys(outputTypes),'gal')},['epoch']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true with the entire reordered fields array to move variables between fixed periods. Use an empty string for a missing period. Each group needs at least one real numeric field.',
     {epoch,name:string(128),fields:list(2,128,string(1024,0)),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
   tool('time_period','Append a period with label and one new field per group in workspace order (empty string for an explicit placeholder), remove an index (zero-based) retaining the original columns, rename all labels, or ungroup one name. At least two periods must remain.',
@@ -1331,6 +1332,18 @@ export async function workspaceCommand(name,args,host){
     return {epoch,time,visited,delay,windows:actual??windows()};
   }
   if(name==='geoda_time_table'){
+    if(args.format){
+      if('offset' in args||'limit' in args||!theme.time)throw Error('Choose a complete grouped time table for file output.');
+      const {revision}=await query({});
+      const size=3*1024*1024;
+      const file=await prepareTime(spec=>host.query(epoch,spec),params=>host.encodeTime(epoch,params),
+        args.format,theme.time,revision,initial.project?.activeWeights,size);
+      current();
+      if(file.bytes.length>size)throw Error('Read smaller pages with offset and limit.');
+      let base64='';
+      for(let i=0;i<file.bytes.length;i+=12288)base64+=btoa(String.fromCharCode(...file.bytes.subarray(i,i+12288)));
+      return {epoch,revision,format:args.format,extension:file.extension,rows:file.total,base64};
+    }
     const {offset=0,limit=25}=args;
     const page=await host.query(epoch,{model:'time_page',start:offset,limit});
     current();

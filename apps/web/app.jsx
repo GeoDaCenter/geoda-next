@@ -533,6 +533,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
           join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
           merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
+          encodeTime:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'timeFile'}}),
           aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,
@@ -1167,6 +1168,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             }
             if(spec.model==='weights_field')return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_categories') return table.apply({epoch,categories:spec.categories});
+            if(spec.model==='time_file')return sql.invoke({epoch,op:'tools',request:{...spec.params,op:'timeFile'}});
             if (spec.model==='time_edit') {
               const next=await core.command({op:'time',epoch,edit:spec.edit});
               apply(next);

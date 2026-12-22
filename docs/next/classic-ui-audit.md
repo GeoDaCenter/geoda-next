@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.5，占位符、CSV 和 GAL 已测，其他格式及远程数据库待补|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.6，七种时空表与 GAL 已测，远程数据库待补，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
 
@@ -1134,6 +1134,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)分组表与旧版 Time Editor 按钮。实跑 File 七项（Parquet、Arrow、GDB、SQLite、DBF、CSV、ODS），Database 有 PostGIS、Oracle、MySQL，取消返回编辑器。旧对话框显示通用 CRS，时空属性表本身无几何。
 - 新增双语另存面板，桌面由当前时间编辑器发起原生文件选择，Web 下载。两端由 Rust 按页读取已提交分组、选区和权重，检查时间定义和版本。MCP/WebMCP geoda_time_table 可读取类型化行、CSV 与同一批 GAL，页偏移从 0 开始，STID 从 1 开始。
 - visit327、两个工具契约测试和 check-time327.py 通过。桌面中文和 Web 英文的 Oaxaca CSV、GAL 字节相同。逐行检查 1,710 个 STID、三期选择标记、570 个缺测、时间哑变量和三个相同且不跨期的 Queen 图。见 runs/phase327。未验证远程写库，没有可用测试连接。
+
+### 23.6　时空表本地文件格式 · 阶段 328
+
+- 按上一项旧版 File 菜单补齐另外六种格式。无几何的 Arrow IPC、Parquet、SQLite、DBF、ODS 和压缩 File Geodatabase 均用相同 Rust 类型化页，保留文本标识和缺失值。MCP/WebMCP geoda_time_table 可传 format 请求完整小文件（base64，文件上限 3 MiB），较大数据按页读取。没有启用未验证的远程写库。
+- visit328 在桌面、网页实存六种文件，工具返回的 Arrow 文件与同端 UI 一致。独立 GDAL 读取发现 SQLite 的 INTEGER PRIMARY KEY 被识别为内部行号，改成显式唯一列后只重测 SQLite，UI 及工具均通过。read328.py 逐行验证两端六种格式各 1,710 个 STID、ID、TIME、三列哑变量、p_CAR00/20 和 570 个空值。原结果见 runs/phase328，最终 SQLite 见 runs/phase328-sqlite。
 
 ## 复核依据
 

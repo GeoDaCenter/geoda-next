@@ -1,4 +1,10 @@
 {
+  "Parquet (*.parquet)": "Parquet 表 (*.parquet)",
+  "Arrow (*.arrow)": "Arrow 表 (*.arrow)",
+  "ESRI File Geodatabase (*.gdb · ZIP)": "ESRI 文件地理数据库 (*.gdb · ZIP)",
+  "SQLite (*.sqlite)": "SQLite 数据库 (*.sqlite)",
+  "Check the space-time table columns and values.": "请检查时空表的列名和数值。",
+  "Choose fewer rows or columns.": "请选择更少的行或列。",
   "Space-Time Table": "时空表",
   "Create a time group first": "请先创建时间组",
   "Space-Time Weights": "时空权重",

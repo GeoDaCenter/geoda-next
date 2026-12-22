@@ -39,16 +39,20 @@ async function geopackage(sqlite,epsg,columns,rows,wkb,extent,geometryType) {
       db.run('INSERT INTO gpkg_spatial_ref_sys VALUES(?,?,?,?,?,NULL)',
         [name,code,code<1?'NONE':'EPSG',code,code<1?'undefined':wkt(code)]);
     }
-    db.run(`INSERT INTO gpkg_contents(table_name,data_type,identifier,min_x,min_y,max_x,max_y,srs_id)
-      VALUES ('features','features','features',?,?,?,?,?)`,[...extent,epsg]);
-    db.run("INSERT INTO gpkg_geometry_columns VALUES ('features','geometry',?,?,0,0)",[geometryType,epsg]);
+    if(!wkb){
+      db.run("INSERT INTO gpkg_contents(table_name,data_type,identifier) VALUES ('features','attributes','features')");
+    }else{
+      db.run(`INSERT INTO gpkg_contents(table_name,data_type,identifier,min_x,min_y,max_x,max_y,srs_id)
+        VALUES ('features','features','features',?,?,?,?,?)`,[...extent,epsg]);
+      db.run("INSERT INTO gpkg_geometry_columns VALUES ('features','geometry',?,?,0,0)",[geometryType,epsg]);
+    }
     const attrs=columns.map(c=>ident(c.name)+' '+(c.numeric?'REAL':c.type==='BOOLEAN'?'BOOLEAN':'TEXT'));
     let fid='fid';
     while(columns.some(c=>c.name.toLowerCase()===fid)) fid='_'+fid;
-    db.run('CREATE TABLE features('+ident(fid)+' INTEGER PRIMARY KEY AUTOINCREMENT, geometry '+geometryType+', '+attrs.join(',')+')');
-    const insert=db.prepare('INSERT INTO features VALUES(NULL,?'+',?'.repeat(columns.length)+')');
+    db.run('CREATE TABLE features('+ident(fid)+' INTEGER PRIMARY KEY AUTOINCREMENT, '+(wkb?'geometry '+geometryType+', ':'')+attrs.join(',')+')');
+    const insert=db.prepare('INSERT INTO features VALUES(NULL'+',?'.repeat(columns.length+(wkb?1:0))+')');
     try {
-      rows.forEach((row,i)=>insert.run([wrap(wkb[i],epsg),...row.map(v=>typeof v==='boolean'?+v:v)]));
+      rows.forEach((row,i)=>insert.run([...(wkb?[wrap(wkb[i],epsg)]:[]),...row.map(v=>typeof v==='boolean'?+v:v)]));
     } finally { insert.free(); }
     // GDAL can use the single-threaded Arrow fast path in WebAssembly when
     // the consecutive feature ids have an exact count. Keep it valid on edits.

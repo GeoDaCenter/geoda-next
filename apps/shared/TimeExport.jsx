@@ -1,27 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 
-const formats={csv:'Comma Separated Value (*.csv)'};
-const max=96*1024*1024;
-const changed='The table or weights changed. Start the export again.';
-async function prepare(query,format,time,revision,weightName){
-  const csv=[],gal=[];
-  let start=0,total,bytes=0;
-  const limit=Math.min(2048,Math.floor(131072/(time.labels.length+time.groups.length+4)));
-  do {
-    const batch=await query({model:'time_page',start,limit});
-    if(!(batch.end>start)||batch.revision!==revision||(batch.weights??null)!==(weightName??null)||
-      JSON.stringify(batch.time)!==JSON.stringify(time)||start&&(total!==batch.total||!!gal.length!==!!batch.gal))
-      throw Error(changed);
-    csv.push(batch.csv);
-    if(batch.gal)gal.push(batch.gal);
-    bytes+=batch.csv.length+(batch.gal?.length||0);
-    if(bytes>max)throw Error('Space-time export exceeds 96 MiB.');
-    start=batch.end;total=batch.total;
-  }while(start<total);
-  const encode=chunks=>new TextEncoder().encode(chunks.join(''));
-  return {bytes:encode(csv),extension:format,gal:gal.length?encode(gal):null};
-}
+import {prepareTime,outputTypes as formats} from './time-export.mjs';
 
 export function TimeExport({state,query,close}){
   const t=usePlotText();
@@ -41,9 +21,10 @@ export function TimeExport({state,query,close}){
     wait(true);warn('');notify('');
     try{
       const {extension,bytes,gal}=matrix?{extension:'gal',bytes:weights.bytes}:
-        await prepare(query,format,time,String(rev),activeWeights);
+        await prepareTime(query,params=>window.study?.encodeTime?
+          window.study.encodeTime({epoch,params}):query({model:'time_file',params}),format,time,String(rev),activeWeights);
       if(current.current!==version)throw Error(changed);
-      if(bytes.length>max)throw Error('Space-time export exceeds 96 MiB.');
+      if(bytes.length>96*1024*1024)throw Error('Space-time export exceeds 96 MiB.');
       const filename=base+'.'+extension;
       if(window.study?.saveTime){
         const result=await window.study.saveTime({epoch,name:base,extension,bytes,rev});

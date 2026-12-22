@@ -169,9 +169,17 @@ ipcMain.handle('classification-export',(event,options)=>{
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
 });
+const timeExtensions=['csv','gal','dbf','ods','arrow','parquet','sqlite','zip'];
+const encodeTime=(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'timeFile'}});
+ipcMain.handle('time-encode',(event,{epoch,params})=>{
+  const view=studies.views.get(event.sender.id);
+  if(view?.kind!=='timeEditor'||view.epoch!==epoch||event.senderFrame!==event.sender.mainFrame||loading)
+    throw Error('Inactive Time Editor.');
+  return encodeTime(epoch,params);
+});
 ipcMain.handle('time-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(view?.kind!=='timeEditor'||!['csv','gal'].includes(options?.extension))
+  if(view?.kind!=='timeEditor'||!timeExtensions.includes(options?.extension))
     throw Error('Save space-time tables from the Time Editor.');
   return saveExport(event,options,false,view);
 });
@@ -210,7 +218,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=shape?.kind==='timeEditor'?['csv','gal']:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
+  const types=shape?.kind==='timeEditor'?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
@@ -1324,6 +1332,7 @@ app.whenReady().then(async () => {
         dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
         join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
         merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
+        encodeTime,
         aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
         connectSource(entry){
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');

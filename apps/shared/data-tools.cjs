@@ -324,6 +324,7 @@ function createTools(engine, stage) {
       case 'catalog': return catalog();
       case 'pointPreview': return pointPreview(request);
       case 'aggregateRows': return aggregateRows(request);
+      case 'timeFile': return require('./time-file.cjs').timeFile(request,engine);
       case 'aggregateExport': return aggregateExport(request);
       case 'listLayers':
       case 'inspectCRS': {
