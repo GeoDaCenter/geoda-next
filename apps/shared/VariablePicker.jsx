@@ -3,14 +3,14 @@ import React,{useState} from 'react';
 // Keep the candidate order stable. The numbers show the order passed to the
 // analysis, including presets and any explicit coefficient reordering.
 import {usePlotText} from "./locale.jsx";
-export function VariablePicker({id,title='Select Variables',columns,fields,onChange,min=1,max=32}){
+export function VariablePicker({id,title='Select Variables',columns,fields,onChange,labelFor=name=>name,min=1,max=32}){
   const t=usePlotText();
   const [filter,search]=useState('');
   const [selectedOnly,focus]=useState(false);
   const index=new Map(fields.map((name,i)=>[name,i]));
   const term=filter.trim().toLowerCase();
   const selected=selectedOnly&&fields.length>0;
-  const visible=(selected?fields:columns).filter(name=>name.toLowerCase().includes(term));
+  const visible=(selected?fields:columns).filter(name=>!term||name.toLowerCase().includes(term)||labelFor(name).toLowerCase().includes(term));
   const full=fields.length>=max;
   function change(next){
     if(!next.length)focus(false);
@@ -34,12 +34,12 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
       </div>
       <div className="vp-list" key={selected?'chosen':'all'}>
         {visible.map(name=>{
-          const chosen=index.has(name);
-          return <label key={name} className="vp-row" data-chosen={chosen} title={name}>
+          const chosen=index.has(name),label=labelFor(name);
+          return <label key={name} className="vp-row" data-chosen={chosen} title={label}>
             <input type="checkbox" value={name} data-candidate="" data-variable={index.get(name)}
-              aria-label={name} checked={chosen} disabled={!chosen&&full}
+              aria-label={label} checked={chosen} disabled={!chosen&&full}
               onChange={()=>change(chosen?fields.filter(f=>f!==name):[...fields,name])}/>
-            <span>{name}</span>
+            <span>{label}</span>
             {chosen&&<b aria-hidden="true">{index.get(name)+1}</b>}
           </label>
         })}

@@ -11,7 +11,7 @@ import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
-import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {groupOf,lisaPeriods} from './time20.mjs';
@@ -147,7 +147,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
-  const title=m.split||['diffLocal','ebLocal','localBi'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
+  const title=m.split||m.syncFields||['diffLocal','ebLocal','localBi'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action){
     dismiss();wait(true);warn('');
     try{
@@ -158,6 +158,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   const bins=m.split?.recipe.conditionalWindow;
   const time=state.theme?.time;
   const sourceGroup=linked&&typeof m.sync==='boolean'&&groupOf(time,m.result.fields[0]);
+  const multiTime=linked&&m.syncFields;
   const secondGroup=linked&&typeof m.syncSecond==='boolean'&&groupOf(time,m.result.fields[1]);
   const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
   const apply=conditional=>{close();infer({conditional})};
@@ -182,8 +183,9 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {(bins||sourceGroup||secondGroup)&&menu?.page==='time'?<>
+      {(bins||sourceGroup||secondGroup||multiTime)&&menu?.page==='time'?<>
         {back('Time Variable Options')}
+        {multiTime&&<FieldTimeOptions time={time} fields={m.result.fields} flags={m.syncFields} update={syncFields=>infer({syncFields})}/>}
         {sourceGroup&&<label><input type="checkbox" data-lisa-sync="" checked={m.sync}
           onChange={e=>infer({sync:e.target.checked})}/>{t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
         {secondGroup&&<label><input type="checkbox" data-lisa-sync-second="" checked={m.syncSecond}
@@ -236,7 +238,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {breaks}
-        {(sourceGroup||secondGroup||timed.length>0)&&submenu('Time Variable Options','time')}
+        {(sourceGroup||secondGroup||multiTime||timed.length>0)&&submenu('Time Variable Options','time')}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}

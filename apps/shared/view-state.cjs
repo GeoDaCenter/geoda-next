@@ -462,6 +462,12 @@ function viewState(kind,fields,options={},rect){
   if(localMaps.includes(kind)){
     if(kind!=='quantileMulti'&&new Set(fields).size!==fields.length)return null;
     view.options=lisaOptions(options,kind,fields[0]);
+    if('syncFields' in options){
+      const flags=options.syncFields;
+      if(!view.options||kind!=='gearyMulti'||!Array.isArray(flags)||flags.length!==fields.length||
+          flags.some(value=>typeof value!=='boolean'))return null;
+      view.options.syncFields=flags.slice();
+    }
     if(quantileKinds.includes(kind)){
       const bins=quantileOptions(kind,fields,options);
       if(!view.options||!bins)return null;

@@ -8,17 +8,26 @@ export function groupOf(time,field){
 
 // Local Moran and its conditioning axes follow the player independently.
 // Keep physical field names in projects, calculations and tool results.
-export function lisaPeriods(time,kind,field,options,secondField){
-  // Two synchronized variables retain their relative dates. If moving one
-  // would duplicate a pinned column, keep the last valid pair.
-  if(kind==='localBi'&&!options.compareKind){
-    const [x,y]=scatterPeriods(time,[field,secondField],{syncX:options.sync!==false,syncY:options.syncSecond!==false});
-    if(x.field!==y.field){field=x.field;secondField=y.field}
-  }
+export function lisaPeriods(time,kind,fields,options){
   const follow=(name,sync)=>sync!==false&&groupOf(time,name)?.fields[time.index]||name;
+  let next=fields;
+  if(fields&&!options.compareKind&&(timedLisaKinds.includes(kind)||kind==='gearyMulti')){
+    const flags=kind==='gearyMulti'?options.syncFields:[options.sync,options.syncSecond];
+    const groups=fields.map((name,i)=>flags?.[i]!==false&&groupOf(time,name));
+    const positions=groups.map((g,i)=>g?g.fields.indexOf(fields[i]):null);
+    const active=positions.filter(p=>p!==null);
+    if(active.length){
+      // VarTools uses the first following field as reference. Shift the
+      // entire group within the available years, keeping all offsets.
+      const delta=Math.max(-Math.min(...active),Math.min(time.index-active[0],
+        time.labels.length-1-Math.max(...active)));
+      const moved=fields.map((f,i)=>groups[i]?groups[i].fields[positions[i]+delta]:f);
+      // A moving field must not collide with a pinned column.
+      if(new Set(moved).size===fields.length)next=moved;
+    }
+  }
   return {
-    secondField,
-    field:kind!=='localBi'&&timedLisaKinds.includes(kind)&&!options.compareKind?follow(field,options.sync):field,
+    fields:next,
     horizontalField:follow(options.horizontalField,options.syncX),
     verticalField:follow(options.verticalField,options.syncY)
   };

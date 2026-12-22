@@ -5,6 +5,7 @@ import {VariableLists,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {Match84} from './Match84.jsx';
+import {periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
 import {registerLisaMap} from './lisa-image.mjs';
@@ -41,7 +42,7 @@ export function Variables28({data,time,kind,fields,onChange,expanded=false}){
     <VariableLists bivariate {...{data,time,fields,onChange}}/>
     <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>
   </>;
-  const picker=<VariablePicker id="lisa28-fields" columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;
+  const picker=<VariablePicker id="lisa28-fields" labelFor={name=>periodLabel(time,name)} columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;
   if(expanded)return picker;
   return <details className="vars28" onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}
     onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
@@ -59,7 +60,7 @@ export function Variables28({data,time,kind,fields,onChange,expanded=false}){
 }
 export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,probe}){
   const t=usePlotText();
-  const options=useMemo(()=>({kind:'pcp',t,columns:data.columns,names:result.fields,standard:true,shape:'rectangle'}),[result.fields,data.columns,t]);
+  const options=useMemo(()=>({kind:'pcp',t,columns:data.columns,names:result.fields,labels:result.labels,standard:true,shape:'rectangle'}),[result.fields,result.labels,data.columns,t]);
   return <div className="lisa-panel"><h3>{t('Parallel Coordinate Plot')}</h3>
     <Plot {...{options,data,selected,onSelect,onPreview,onCancel,probe}}/>
   </div>;

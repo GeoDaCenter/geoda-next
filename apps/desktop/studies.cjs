@@ -307,7 +307,10 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       throw Error('Unavailable study');
     // Tile reads do not modify the study. Keep the camera responsive while
     // Rust draws the offline fallback, with at most one tile read per window.
-    const task=spec.model==='statmap'&&spec.method==='basemap'?'backgroundBusy':'busy';
+    // Reading adjacency for a graph overlay can overlap a navigation
+    // acknowledgement or a time change without altering the analysis.
+    const task=spec.model==='statmap'&&spec.method==='basemap'?'backgroundBusy':
+      spec.model==='weights22'&&spec.options?.action==='lisaGraph'?'graphBusy':'busy';
     if (v[task]) throw Error('Please wait for the current calculation.');
     if(spec.job){
       if(v.kind!=='tsne'||spec.model!=='cluster_tool'||spec.method!=='tsne'||spec.job.id!==epoch+'/'+v.id)

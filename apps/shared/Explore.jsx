@@ -296,7 +296,7 @@ export function makeScene(ctx, W, H, opts) {
       if(opts.showAxes===false)return;
       line(x,row,x+w,row,opts.night?'#a4dfae':'#285b31',1.5);
       const active=opts.result?.color?.theme.field===name;
-      label(name, x - 13, row-(details?18:0), 'right', active?teal:ink, 12, true, x - 40);
+      label(opts.labels?.[j]??name, x - 13, row-(details?18:0), 'right', active?teal:ink, 12, true, x - 40);
       if(details){
         const {min,max,mean,sd}=table[j];
         const values=standard?[transforms[j](min),transforms[j](max),0,sd===0?0:1]:[min,max,mean,sd];

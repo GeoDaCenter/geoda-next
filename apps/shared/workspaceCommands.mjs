@@ -73,6 +73,7 @@ const perKind={...pairArgs,
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   ...Object.fromEntries(joinKinds.map(k=>[k,[...localArgs.filter(a=>!['cluster','scatter','clusterColors','medianAxes'].includes(a)&&!a.startsWith('compare')),'upperTail',...(quantileKinds.includes(k)?['quantiles',...(k==='quantileMulti'?['noColocation']:[])]:[])]])),
   ...Object.fromEntries(timedLisaKinds.map(k=>[k,[...localArgs,'sync',...(k==='localBi'?['syncSecond']:[]),...(k==='getis'||k==='getisStar'?['rowStandardized']:[])]])),
+  gearyMulti:[...localArgs,'syncFields'],
   medianLocal:[...localArgs,'separateMedians'],
   pcp:[...classStyle,'displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'scale','opacity','standard','axisDigits','axisFixed','origin','outlines','background','legendBackground','displayDigits','scientific'],
@@ -150,7 +151,7 @@ const plotArgs={
   starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,32),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,32,bool),description:'Multivariate Local Geary. One time synchronization flag per input field in field order.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -735,6 +736,7 @@ export function describeWindow(item,epoch){
     ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
       ...(typeof item.output.sync==='boolean'?{sync:item.output.sync}:{}),
       ...(typeof item.output.syncSecond==='boolean'?{syncSecond:item.output.syncSecond}:{}),
+      ...(item.output.syncFields?{syncFields:item.output.syncFields}:{}),
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
@@ -809,8 +811,8 @@ function synced(window,time){
   const {kind,fields,options}=window;
   if(!fields||!options)return true;
   if(localMaps.includes(kind)){
-    const next=lisaPeriods(time,kind,fields[0],options,fields[1]);
-    return next.field===fields[0]&&next.secondField===fields[1]&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
+    const next=lisaPeriods(time,kind,fields,options);
+    return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
   }
   if(kind==='SCATTER')return scatterPeriods(time,fields,options).every((a,i)=>a.field===fields[i]);
   return fields.every((name,i)=>{
@@ -1327,6 +1329,9 @@ export async function workspaceCommand(name,args,host){
       if(changes.syncX)conditional.horizontalField=next.horizontalField;
       if(changes.syncY)conditional.verticalField=next.verticalField;
       action={conditional};
+    }else if(Object.hasOwn(changes,'syncFields')){
+      if(!prior.summary.syncFields||changes.syncFields.length!==prior.fields.length||Object.keys(changes).length!==1)
+        throw Error('Set one time flag per field on a time-enabled multivariate map.');
     }else if(Object.hasOwn(changes,'sync')||Object.hasOwn(changes,'syncSecond')){
       const key=Object.hasOwn(changes,'sync')?'sync':'syncSecond';
       if(typeof prior.summary[key]!=='boolean'||typeof changes[key]!=='boolean'||Object.keys(changes).length!==1)
@@ -1338,10 +1343,9 @@ export async function workspaceCommand(name,args,host){
     if(updated==='unchanged')return {epoch,view:prior};
     const view=await waitFor(()=>{
       const child=windows().find(w=>w.id===id);
-      if(changes.sync===true||changes.syncSecond===true){
-        const next=lisaPeriods(theme.time,list.find(w=>w.id===prior.sourceId)?.kind,prior.fields[0],
-          {...prior.summary,...changes},prior.fields[1]);
-        if(child?.fields[0]!==next.field||child?.fields[1]!==next.secondField)return false;
+      if(changes.sync===true||changes.syncSecond===true||changes.syncFields?.some((v,i)=>v&&!prior.summary.syncFields[i])){
+        const next=lisaPeriods(theme.time,list.find(w=>w.id===prior.sourceId)?.kind,prior.fields,{...prior.summary,...changes});
+        if(next.fields.some((f,i)=>f!==child?.fields[i]))return false;
       }
       return child?.ready&&child.version>prior.version&&child;
     });
