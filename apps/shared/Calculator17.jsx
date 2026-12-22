@@ -82,6 +82,9 @@ export function Calculator17({children,field, fields, settings, update, warning,
     return group?group.name+' ('+t('All Times')+')':settings[key]||constant||'…';
   }
   const left=describe('x',a),right=describe('y',b);
+  const time=stats.time??stats.theme?.time;
+  const resultGroup=time?.groups.find(g=>g.name===field);
+  const resultLabel=resultGroup?field+' ('+t('All Times')+')':field||t('Result');
   return <>
     <div className="spatial-method" role="group" aria-label={t('Calculator mode')}
       style={{gridTemplateColumns:'repeat(auto-fit, minmax(85px, 1fr))'}}>
@@ -119,11 +122,14 @@ export function Calculator17({children,field, fields, settings, update, warning,
           {operand('y','Right variable / constant',y,'b',b)}
         </div>
         <output id="calc-equation" className="tool-wide">
-          {field||t('Result')} = {left} {({add:'+',subtract:'−',multiply:'×',divide:'/',power:'^'})[op]} {right}
+          {resultLabel} = {left} {({add:'+',subtract:'−',multiply:'×',divide:'/',power:'^'})[op]} {right}
         </output>
       </>:<>
         {operator}
-        {mode==='univariate'&&operand('x','Variable / Constant',x,'a',a)}
+        {mode==='univariate'&&<>
+          {operand('x','Variable / Constant',x,'a',a)}
+          <output id="calc-equation" className="tool-wide">{resultLabel} = {op==='assign'?left:t(operations.univariate[op])+' ('+left+')'}</output>
+        </>}
       </>}
       {op==='shuffle' && <>
         <label><input type="checkbox" id="calc-fixed-shuffle" checked={!!settings.fixedShuffle}
@@ -153,6 +159,6 @@ export function Calculator17({children,field, fields, settings, update, warning,
         {t(warning || hints[op])}
       </small>}
     </>}
-    <TimeOperands32 {...{settings,change}} time={stats.time??stats.theme?.time}/>
+    <TimeOperands32 {...{settings,change,time,resultGroup}}/>
   </>;
 }

@@ -209,3 +209,31 @@ export async function enumerate(result, { tableOrder, epoch }, client, current) 
   if (rank.size !== keys.length || keys.some(k => !rank.has(k))) throw Error('Unexpected table keys.');
   return {...result, keys:ordered, values:ordered.map((_, i)=>i+1)};
 }
+
+// A physical field is pinned. A virtual group supplies the matching column
+// at each populated destination period. Resolve all periods before querying.
+export const groupOutput=mode=>['special','univariate','bivariate'].includes(mode);
+export function groupedCalculation(time,group,options,settings){
+  const targets=group.fields.filter(Boolean);
+  if(Object.hasOwn(operations.special,options.op))return {...options,targets};
+  if(!['univariate','bivariate'].includes(options.op))throw Error('Choose a calculator operation for a time group.');
+  const inputs=options.op==='bivariate'?['x','y']:['x'];
+  const mapped=inputs.map(key=>{
+    const source=settings
+      ?settings[key+'All']&&time.groups.find(g=>g.fields.includes(options[key]))
+      :time.groups.find(g=>g.name===options[key]);
+    if(settings?.[key+'All']&&!source)throw Error('Time groups changed. Refresh the preview.');
+    return [key,source];
+  });
+  const steps=group.fields.flatMap((target,i)=>{
+    if(!target)return [];
+    const step={...options};
+    for(const [key,source] of mapped){
+      if(!source)continue;
+      if(!source.fields[i])throw Error('A source period is missing. Choose a populated period or another input.');
+      step[key]=source.fields[i];
+    }
+    return [step];
+  });
+  return {targets,steps};
+}

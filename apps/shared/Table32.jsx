@@ -3,7 +3,7 @@ import {groupOf} from './time20.mjs';
 import {operands,allTimes} from './table32.mjs';
 
 import {usePlotText} from './locale.jsx';
-export function TimeOperands32({time,settings,change}){
+export function TimeOperands32({time,settings,change,resultGroup}){
   const t=usePlotText();
   if(!time?.groups?.length)return null;
   const labels=settings.mode==='rates'?['Event','Base']:['Left','Right'];
@@ -17,13 +17,13 @@ export function TimeOperands32({time,settings,change}){
           const all=e.target.value==='all';
           change({[key+'All']:all,[key]:all?settings[key]:e.target.value});
         }}>
-          {group.fields.map((field,j)=><option key={field} value={field}>{time.labels[j]}</option>)}
+          {group.fields.map((field,j)=><option key={j} value={field} disabled={!field}>{time.labels[j]}</option>)}
           <option value="all">{t('All Times')}</option>
         </select>
       </label>;
     })}
     {allTimes(settings)&&<small className="tool-wide" data-calc-times="">
-      {t('Result · All Times')} ({time.labels.join(', ')}) · {t('Each period becomes a field in one new time group. Fixed inputs stay the same for every period.')}
+      {t('Result · All Times')} ({time.labels.join(', ')}) · {t(resultGroup?'Existing columns are matched by period. Fixed inputs stay the same.':'Each period becomes a field in one new time group. Fixed inputs stay the same for every period.')}
     </small>}
   </>;
 }

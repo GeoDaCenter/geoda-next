@@ -38,7 +38,7 @@ export function Confirm121({review,confirm,setConfirm,busy}){
       data-missing={missing}>{field} · {changed.toLocaleString('en-US')} {t('changed')} · {cleared} {t('cleared')} · {filled} {t('filled')} · {missing} {t('missing')}</strong>
     <div>{t('Applies to all rows, including unselected rows. The source file stays unchanged.')}
       {t(review.group?'Use Table Undo to restore all periods together.':'Reopen Calculator to undo before another variable edit or project reload.')}
-      {review.integer&&<strong> {t('Random values in integer fields are truncated toward zero.')}</strong>}</div>
+      {review.integer&&<strong> {t('Values in integer fields are truncated toward zero.')}</strong>}</div>
     {!!changed&&<label style={{display:'flex',gap:8,alignItems:'center',marginTop:5}}>{t(review.group?'Type the group name to confirm':'Type the field name to confirm')} · {field}
       <input type="text" id="calc-confirm" value={confirm} autoComplete="off" disabled={busy}
         style={{padding:'5px 8px',background:'white',color:'#193751',minWidth:65,width:134,border:'1px solid #c3aa8a',borderRadius:5}}

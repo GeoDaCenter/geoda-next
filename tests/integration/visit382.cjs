@@ -55,7 +55,7 @@ async function seriesSpecial({call,toolbar,menu,capture,drive}){
   const calc=opts=>call('geoda_calculator',{epoch,resultGroup:name,op:'uniform',seed:382,...opts});
   const random=await calc({limit:4});
   if(random.rows.some(r=>new Set(r.values).size!==3||r.values.some(v=>v<0||v>=1)))throw Error('Repeated draws');
-  for(const bad of [{confirm:'p_CAR10'},{confirm:name,limit:1},{field:'Bad'},{op:'z',x:fields[0]}]){
+  for(const bad of [{confirm:'p_CAR10'},{confirm:name,limit:1},{field:'Bad'},{op:'z',x:'unknown-group'}]){
     let refused=false;
     try{await calc(bad)}catch{refused=true}
     if(!refused)throw Error('Accepted '+JSON.stringify(bad));

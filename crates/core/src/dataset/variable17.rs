@@ -216,6 +216,7 @@ pub enum Edit {
         changes: Vec<(String, String, String)>,
     },
     ReplaceSeries {
+        groups: Vec<crate::time20::Group>,
         group: String,
         confirm: String,
         labels: Vec<String>,
@@ -988,12 +989,12 @@ impl Dataset {
                 })?;
                 assigned = Some((field, i, self.format_at(i, types[i]), array));
             }
-            Edit::ReplaceSeries { group, confirm, labels, fields: targets, keys, values, before } => {
+            Edit::ReplaceSeries { groups, group, confirm, labels, fields: targets, keys, values, before } => {
                 let time = theme.time.as_ref().ok_or("Time groups changed. Refresh the preview.")?;
                 let members = &time.groups.iter().find(|g| g.name == group)
                     .ok_or("Time groups changed. Refresh the preview.")?.fields;
                 let available = members.iter().filter(|s| !s.is_empty()).collect::<Vec<_>>();
-                if labels != time.labels || group != confirm || targets.is_empty()
+                if groups != time.groups || labels != time.labels || group != confirm || targets.is_empty()
                     || !targets.iter().eq(available) || targets.len() != values.len()
                     || targets.len() != before.len() || self.keys.len() > 1_000_000 / targets.len()
                 {

@@ -17,7 +17,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { calculatorFields as rateFields } from './rates19.cjs';
-import { specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, enumerate } from './Calculator17.mjs';
+import { groupOutput,groupedCalculation,specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {SaveJoin,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -91,12 +91,12 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   return (
     <>
       <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}}>
-      {!allTimes(settings)&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
-        time={settings.mode==='special'?(stats.time??stats.theme?.time):null}
+      {(!allTimes(settings)||groupOutput(settings.mode))&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
+        time={groupOutput(settings.mode)?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<Result117 random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
-      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(settings.mode==='special'&&(stats.time??stats.theme?.time)?.groups.some(g=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
+      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(groupOutput(settings.mode)&&(stats.time??stats.theme?.time)?.groups.some(g=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
       </Calculator17>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
@@ -373,8 +373,9 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   }
   const [typed,setTyped]=useState('');
   const single=tool==='calculate'&&!allTimes(settings);
-  const existing=single?savedTarget:'';
-  const resultGroup=single&&settings.mode==='special'&&resultTime?.groups.find(g=>g.name===existing);
+  const existing=tool==='calculate'&&(single||groupOutput(settings.mode))?savedTarget:'';
+  const resultGroup=groupOutput(settings.mode)&&resultTime?.groups.find(g=>g.name===existing);
+  const mismatch=existing&&!resultGroup&&allTimes(settings);
   const target=single&&!existing?customTarget:null;
   function chooseTarget(value){
     setTarget(value);
@@ -395,7 +396,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
     catch (e) { warning = e.message; calculated = ''; }
   }
   function update(next) {
-    if(resultGroup&&next.mode!=='special')assignTo('');
+    if(resultGroup&&!groupOutput(next.mode))assignTo('');
     if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
     if (next.mode==='rates' && next.x && next.y && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
@@ -508,7 +509,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   const problems=invalidNames(metrics,main?.columns||[]);
   const nonPolygon=spatial&&grouped&&!!main&&!/Polygon$/.test(main.geometryType);
   const canPreview =
-    !nonPolygon&&(!grouped||!!aggregate)&&
+    !nonPolygon&&!mismatch&&(!grouped||!!aggregate)&&
     !data && !database && ready && (merging ? !!merge?.fields.length && (merge.mode==='order'||!!merge.currentKey&&!!merge.importKey) && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!existing || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!grouped || aggregate==='count' || measures.length<=510) &&
@@ -633,8 +634,8 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       }
       if(resultGroup){
         const options=calculatorOptions(settings,true);
-        const targets=resultGroup.fields.filter(Boolean);
-        const output=await client.calculator({epoch,options:{...options,targets}});
+        const spec=groupedCalculation(resultTime,resultGroup,options,settings);
+        const output=await client.calculator({epoch,options:spec});
         if(!current())return;
         const {keys,columns}=output;
         if(settings.op==='enumerate'){
@@ -643,7 +644,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
           for(const c of columns)c.values=keys.map(key=>rank.get(key));
         }
         if(!current())return;
-        const replacement=seriesReview(resultGroup,resultTime.labels,output);
+        const replacement=seriesReview(resultGroup,resultTime,output);
         const preview=toolPreview({...columns[0],keys,sourceKeys:keys},stats.rows);
         const extra=columns.slice(1).flatMap(c=>[t('New')+' · '+c.field,t('Current')+' · '+c.field]);
         const summaries=columns.slice(1).flatMap((c,i)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
@@ -1041,7 +1042,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
               </small>
             </>
           )}
-          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }} />}
+          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning:mismatch?'For an all-period input, choose All Times for the result.':warning, target, chooseTarget, existing, assignTo, restore }} />}
           {spatial && !grouped && (
             <>
               <label>

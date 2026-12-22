@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
@@ -557,7 +557,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 ### 4.5　Calculator / Bivariate · 阶段 218
 
-- [卷一 §2.4.2.4 图 2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。原版切页为空结果、左右空操作数、中间 ADD。实选 Num216，分别 Apply count / 0 和 -1 ^ 0.5，回显算式且不弹错。对照 FieldNewCalcBiDlg.cpp，除零、零的负次幂、负底非整数幂标记未定义。
+- [卷一 §2.4.2.4 图 2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。原版切页为空结果、左右空操作数、中间 ADD。实选 Num216，分别 Apply count / 0 和 -1 ^ 0.5，回显算式且不弹错。对照 FieldNewCalcBinDlg.cpp，除零、零的负次幂、负底非整数幂标记未定义。
 - Next 双变量页恢复左右输入和算式回显，保留跨页目标与额外预览，所有时期回显组名。两端及 geoda_calculator 同用 Rust，左右各指定一个字段或常数，缺失值按行传播。
 - runs/phase218，两端验加减乘除幂、正负底及零边界、拒绝重复或缺少操作数。Ceará 两季度减去同一静态列，逐行校验 184 × 2 个结果。另对两季度一起 SHUFFLE，行次序改变但每对观测完全保留。
 
@@ -1463,6 +1463,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 在旧版 Special 的 Add Variable 实选 integer 后关闭，重开计算器仍是 ENUMERATE，切回 NORMAL RANDOM 默认参数 0 和 1.0。对照[卷一变量属性图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png)和 FieldNewCalcSpecialDlg.cpp 的整数分支。旧版按系统时间初始化静态引擎，本轮数值参照同一 Boost 分布的定种子 C++ 程序。
 - 新的随机数默认使用共享 Rust MT19937 和 Ziggurat 正态抽样。固定种子时可选旧预览版 SplitMix64。MCP / WebMCP 的 geoda_calculator 增加 stream 和 integer，单列整型向零截断，已有目标按列类型处理。均匀随机转整数的结果全为 0。保留其余运算的整数精度保护。
 - tests/reference/special383.py 对比 0、383、4294967295 三个种子，各 15 万次，均匀逐值一致，正态最大绝对差 1.85×10⁻¹⁴。visit383 中文桌面和英文 Web 分别核对 Oaxaca 570 行两种抽样与 Boost、新建整型、覆盖、工具输出与旧流首值。日志和截图见 runs/phase383。
+
+### 4.5.1　Univariate 与 Bivariate 的时间组写入 · 阶段 384
+
+- 参照[卷一图 2.21](https://lanselin.github.io/introbook_vol1/pics/pics02/02_18_calculator.png)。旧版 Oaxaca 在 Univariate 选择 p_CAR (2010) = p_PHA (all times) 并点 Apply，提示结果也必须选择所有时期。Bivariate 输入 p_PHA (all times) 与常数 2，实看 p_CAR (all times) = p_PHA (all times) + 2。旧版保留组合框，Next 分开选择字段与常数。
+- Next 把时期冲突提示前移，禁用预览。按期计算时支持双组对齐、固定列和常数。MCP / WebMCP 使用 geoda_calculator 的 resultGroup，x、y 传组名逐期取值，物理列名固定该期。Rust 以同一快照计算，提交时校验完整时间组定义和目标旧值，已有组不会追加新列。空白目标跳过，所需输入缺期则拒绝整笔写入。
+- visit384 中文 Electron、英文 Chromium 均验证单期冲突、ASSIGN、双组差、固定 2010、界面加 2 后写 1,710 个值、工具原位取负、撤销和缺期保护。首行结果 3.103896104、4.675276753、96.29250892。截图 runs/phase384/table.png。
 
 ## 复核依据
 

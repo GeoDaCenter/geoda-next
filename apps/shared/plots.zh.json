@@ -1,4 +1,9 @@
 {
+  "Existing columns are matched by period. Fixed inputs stay the same.": "按时期匹配已有列，固定输入在各期保持不变。",
+  "For an all-period input, choose All Times for the result.": "使用所有时期的输入时，结果也必须选择所有时期。",
+  "A source period is missing. Choose a populated period or another input.": "来源时期为空，请选择有值的时期或其他输入。",
+  "Values in integer fields are truncated toward zero.": "整数列的数值向零截断。",
+  "Choose at most 100 periods and one million target cells.": "最多可选择 100 个时期、100 万个单元格。",
   "Random number generator": "随机数生成器",
   "Previous preview": "旧预览版",
   "requires a preview and typed group name.": "需要预览并输入时间组名确认。",

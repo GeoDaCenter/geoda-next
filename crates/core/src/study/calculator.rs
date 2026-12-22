@@ -308,37 +308,90 @@ fn date_parts_use_calendar_fields_and_checked_constants() {
 pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let mut input = options.clone();
     let targets = input.as_object_mut().and_then(|m| m.remove("targets"));
-    let op: Operation = serde_json::from_value(input).map_err(|e| e.to_string())?;
+    let steps = input.as_object_mut().and_then(|m| m.remove("steps"));
     let fields: Vec<String> = match targets {
         None => vec![],
         Some(value) => {
             let fields: Vec<String> = serde_json::from_value(value).map_err(|e| e.to_string())?;
-            if fields.is_empty()
-                || fields.len() > 100
-                || !matches!(
-                    op,
-                    Operation::Normal { .. }
-                        | Operation::Uniform { .. }
-                        | Operation::Enumerate { .. }
-                )
-                || ds.keys.len() > 1_000_000 / fields.len()
-            {
-                return Err(
-                    "Choose a Special operation and at most one million target cells.".into(),
-                );
+            if fields.is_empty() || fields.len() > 100 || ds.keys.len() > 1_000_000 / fields.len() {
+                return Err("Choose at most 100 periods and one million target cells.".into());
             }
             fields
         }
     };
+    // A separate operation per populated period is evaluated against the
+    // same snapshot, even when the destination group is also an operand.
+    let rows = ds.keys.len();
+    let (values, ranks) = if let Some(steps) = steps {
+        let steps: Vec<Operation> = serde_json::from_value(steps).map_err(|e| e.to_string())?;
+        if fields.is_empty() || fields.len() != steps.len() || input != json!({}) {
+            return Err("Choose one operation for each populated target period.".into());
+        }
+        let mut values = Vec::with_capacity(steps.len() * rows);
+        for step in steps {
+            if !matches!(
+                step,
+                Operation::Univariate { .. } | Operation::Bivariate { .. } | Operation::Date { .. }
+            ) {
+                return Err("Choose a variable operation for each period.".into());
+            }
+            values.extend(evaluate(ds, step, 1, true)?);
+        }
+        (values, false)
+    } else {
+        let op: Operation = serde_json::from_value(input).map_err(|e| e.to_string())?;
+        if !fields.is_empty()
+            && !matches!(
+                op,
+                Operation::Normal { .. } | Operation::Uniform { .. } | Operation::Enumerate { .. }
+            )
+        {
+            return Err("Choose a Special operation.".into());
+        }
+        let ranks = matches!(op, Operation::Enumerate { .. });
+        (
+            evaluate(ds, op, fields.len().max(1), !fields.is_empty())?,
+            ranks,
+        )
+    };
+    if !fields.is_empty() {
+        let types = ds.variable_info();
+        let mut columns = Vec::new();
+        for (i, field) in fields.iter().enumerate() {
+            let col = ds
+                .columns
+                .iter()
+                .position(|s| s == field)
+                .ok_or("Unknown result column.")?;
+            let integer = match types[col]["format"]["kind"].as_str() {
+                Some("integer") => true,
+                Some("number") => false,
+                _ => return Err("Choose an existing numeric variable.".into()),
+            };
+            let start = if ranks { 0 } else { i * rows };
+            let out = values[start..start + rows]
+                .iter()
+                .map(|&x| if integer { x.trunc() } else { x })
+                .collect::<Vec<_>>();
+            let before = (0..rows).map(|r| ds.cell(r, col)).collect::<Vec<_>>();
+            columns.push(json!({"field":field,"before":before,"values":out,"integer":integer}));
+        }
+        return Ok(json!({"keys":ds.keys,"columns":columns}));
+    }
+    Ok(json!({"keys":ds.keys,"values":values}))
+}
+
+fn evaluate(
+    ds: &Dataset,
+    op: Operation,
+    periods: usize,
+    targeting: bool,
+) -> Result<Vec<f64>, String> {
     // Draw one continuous stream in period order, as in FieldNewCalcSpecialDlg.
     // Enumeration instead repeats the same keyed ranks for every period.
     let rows = ds.keys.len();
     let ranks = matches!(op, Operation::Enumerate { .. });
-    let n = if ranks {
-        rows
-    } else {
-        rows * fields.len().max(1)
-    };
+    let n = if ranks { rows } else { rows * periods };
     let nullable = matches!(
         op,
         Operation::Date { .. } | Operation::Univariate { .. } | Operation::Bivariate { .. }
@@ -347,7 +400,7 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
         op,
         Operation::Normal { integer: true, .. } | Operation::Uniform { integer: true, .. }
     );
-    if integer && !fields.is_empty() {
+    if integer && targeting {
         return Err("Existing result variables already have a type.".into());
     }
     let mut values: Vec<f64> = match op {
@@ -436,29 +489,5 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
     if integer {
         values.iter_mut().for_each(|v| *v = v.trunc());
     }
-    if !fields.is_empty() {
-        let types = ds.variable_info();
-        let mut columns = Vec::new();
-        for (i, field) in fields.iter().enumerate() {
-            let col = ds
-                .columns
-                .iter()
-                .position(|s| s == field)
-                .ok_or("Unknown result column.")?;
-            let integer = match types[col]["format"]["kind"].as_str() {
-                Some("integer") => true,
-                Some("number") => false,
-                _ => return Err("Choose an existing numeric variable.".into()),
-            };
-            let start = if ranks { 0 } else { i * rows };
-            let out = values[start..start + rows]
-                .iter()
-                .map(|&x| if integer { x.trunc() } else { x })
-                .collect::<Vec<_>>();
-            let before = (0..rows).map(|r| ds.cell(r, col)).collect::<Vec<_>>();
-            columns.push(json!({"field":field,"before":before,"values":out,"integer":integer}));
-        }
-        return Ok(json!({"keys":ds.keys,"columns":columns}));
-    }
-    Ok(json!({"keys":ds.keys,"values":values}))
+    Ok(values)
 }
