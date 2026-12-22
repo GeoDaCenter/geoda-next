@@ -53,6 +53,13 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
+  const {weightsRemoval}=require('../shared/weightsCommand.mjs');
+  const matrixHost={
+    windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
+    close:id=>activeWindow(id).win.close(),
+    weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
+    check:activeWindow,state
+  };
   const {describeWindow,recordWindow}=require('../shared/workspaceCommands.mjs');
   ipcMain.on('co-source-map',(e,epoch,version,field)=>{
     const v=find(e);
@@ -63,7 +70,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
   ipcMain.on('study-settings',(e,epoch,version,fields,options,summary)=>{
     const v=find(e);
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
-    if(!recordWindow(v,version,fields,options,summary))return;
+    if(!recordWindow(v,version,fields,options,summary,state()?.project?.activeWeights))return;
     v.savedView=v.settings;
     if(v.savedView){
       const title=v.kind==='mapView'?'Map':v.kind==='movie'&&fields.length===1?'Animation':labels[v.savedView.kind];
@@ -219,6 +226,11 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
     const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
+    if(weights&&!v.busy&&spec?.model==='weights_removal'){
+      v.busy=true;
+      return weightsRemoval({...spec,epoch},{...matrixHost,owner:epoch+'/'+v.id}).finally(()=>{v.busy=false});
+    }
+    if(spec?.model==='weights_edit'&&spec.edit?.action==='remove')throw Error('Review weights removal first.');
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
     if (spec?.model==='open_weights' && v?.kind==='regression' && !v.busy &&
@@ -416,16 +428,16 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
-      windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
-      close:id=>activeWindow(id).win.close(),
+      windows:matrixHost.windows,close:matrixHost.close,check:matrixHost.check,
       analysisRows:id=>analysisRows(activeWindow(id)),
       clusterMembers:id=>activeWindow(id).members,
-      weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
+      weights:matrixHost.weights,
       lisaRun:id=>activeWindow(id).lisaRun,
       lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
       show(view,id,allowTiles,lisaRun,movieRevision){
         const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);
         if(!v)throw Error('Could not open study');
+        if(!id&&view.kind==='weights22')v.connectivityView=true;
         v.lisaRun=lisaRun;
         v.movieRevision=movieRevision;
         if(id){

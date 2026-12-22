@@ -15,7 +15,7 @@
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
-|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2|
+|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
@@ -632,6 +632,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 本机旧版 ChicagoCCA 用质心欧氏距离创建 KNN 4，分别关闭和选中 mutual 保存两个 GAL。⌘ 多选时启用交集并集、禁用对称化及 mutual，分别创建并集及交集。右键点击名称更改活动权重，未出现专用上下文菜单。参考卷一[§11.6](https://lanselin.github.io/introbook_vol1/manipulating-weights.html) 和[图 11.18](https://lanselin.github.io/introbook_vol1/pics/pics11/11_18_intersection_graph.png)。
 - Next 两端使用可多选列表、联动按钮、自动命名，保留已选的活动矩阵。不同 ID 阻止组合。geoda_weights 可指定 matrices，预览或创建，includeNeighbors 最多每页 1,000 条连接，用 Rust distance22 计算。同一目录的旧版 GWT、GAL 比对后记录在 tests/reference/weights230.json，每行依次为区域编号、原近邻、普通对称、相互近邻。旧版并集及交集分别等于后两列。
 - runs/phase230 中文 Electron/Metal 及英文 Chromium 按 77 个 ID 逐行核对 K4 和四种输出，连接数 308、370、246、370、246。另验三矩阵预览及创建和无效输入拒绝。暗色直方图标签通过亮度检查。中文「联合」改为「并集」后只补跑中文端。截图后改孤立点提示配色和中英标签，随下一项复核。
+
+### 6.3　Weights Manager / Remove · 阶段 231
+
+- 在旧版 ChicagoCCA 用 Classic229knn 打开 Histogram。回到管理器 Remove 提示一个依赖视图，No 保留直方图，Yes 关闭它，地图、表格和管理器仍在，活动矩阵切到 Classic230symmetric。源码 OnRemoveBtn 在没有依赖时直接移除。教材背景见[卷一 §11.6](https://lanselin.github.io/introbook_vol1/manipulating-weights.html)。
+- 共享界面列出依赖窗口，取消保留，确认才提交 Rust 移除。MCP/WebMCP 用 geoda_weights 的 dependencies 读取清单，remove 须回传 closeWindows，依赖窗口或版本变化则拒绝。独立派生矩阵不连带删除。连接图在 Next 管理器内展示，单独打开的连接图作为依赖窗口追踪。
+- runs/phase231，中文 Electron/Metal 与英文 Chromium/Wasm 的 visit231 均通过。对 K4 取互邻，核对一个孤立点。增加 Moran 后拒绝旧清单，取消后保留两个依赖，确认只关互邻直方图和该 Moran，K4 的 Moran 和无关地图保留。再经工具移除 K4，只关其 Moran。Web 测试等到第二个管理器就绪后再操作。未逐种复核所有分析类型的权重绑定。
 
 ## 复核依据
 

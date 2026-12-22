@@ -234,8 +234,8 @@ export const workspaceTools=[
     {epoch,id,revision:string(24),offset:integer(0,2147483647),limit:integer(1,100),results:bool,showReport:bool},['epoch','id','revision']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. For match22 category 0 means unmatched, targetId is the original label or null. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('weights','Preview or create Queen, Rook, distance band, k-nearest-neighbor or kernel weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs with aligned values when stored. Distance uses centroids or ordered fields. Kernel defaults to Uniform, unit diagonal and maximum KNN bandwidth. Set diagonal=true to apply the kernel to the diagonal. Pass matrices with one name for inclusive, mutual or average symmetrization and two or more for union or intersection. Set includeNeighbors for paged lists of at most 1000 links.',
-    {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn','band','kernel','inclusive','mutual','average','union','intersection'),matrices:list(1,100,string(128)),includeNeighbors:bool,
+  tool('weights','Preview or create Queen, Rook, distance band, k-nearest-neighbor or kernel weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs with aligned values when stored. Distance uses centroids or ordered fields. Kernel defaults to Uniform, unit diagonal and maximum KNN bandwidth. Set diagonal=true to apply the kernel to the diagonal. Pass matrices with one name for inclusive, mutual or average symmetrization and two or more for union or intersection. Set includeNeighbors for paged lists of at most 1000 links. To remove a matrix, first request dependencies with its name. Pass back closeWindows unchanged to remove the matrix from this layer and close those views.',
+    {epoch,action:choice('preview','inspect','create','activate','dependencies','remove'),closeWindows:list(0,256,string(96)),name:string(128),kind:choice('queen','rook','knn','band','kernel','inclusive','mutual','average','union','intersection'),matrices:list(1,100,string(128)),includeNeighbors:bool,
       fields,transform:choice('raw','demean','standardize','mad','range','rangesd'),threshold:number(0,1e15),
       kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),bandwidth:choice('manual','adaptive','maximum'),diagonal:bool,idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean','manhattan'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
   tool('spatial_lag','Calculator Spatial Lag on a numeric x with named or active weights. Read a page, give a matrix weightId for a breakdown of its contributing neighbors, or supply a new field to assign the whole preview. Binary weights default to a row mean. Median excludes the focal observation. Missing neighbors are skipped.',
@@ -634,14 +634,24 @@ export function describeWindow(item,epoch){
     fields:item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
-  return {id:epoch+'/'+id,kind:view?.kind??kind,version,ready:confirmed===version,
+  const options=view?.options;
+  const named=localMaps.includes(kind)||moranKinds.includes(kind);
+  const sources=[
+    named&&!['@rook','@queen','@knn'].includes(options?.weights)&&options?.weights,
+    options?.weightsName,
+    options?.referenceRate?.startsWith('weights:')&&options.referenceRate.slice(8),
+    !named&&options?.weights==='active'&&item.boundWeights,
+    kind==='weights22'&&(item.facet==='connectivity'||item.connectivityView)&&summary?.matrix
+  ].filter(Boolean);
+  return {id:epoch+'/'+id,kind:view?.kind??kind,...(sources.length?{weightSources:[...new Set(sources)]}:{}),version,ready:confirmed===version,
     ...(view?{fields:view.fields,options:view.options,summary}:{})};
 }
-export function recordWindow(item,version,fields,options,summary){
+export function recordWindow(item,version,fields,options,summary,activeWeights){
   if(version!==(item.version??0))return false;
   if((['regression','HISTOGRAM','box','SCATTER','matrix','movie','bubble','pcp','3d','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||pairKinds.includes(item.kind)||moranKinds.includes(item.kind)||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
+    item.boundWeights=undefined;
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=item.members=item.outputs=undefined;
     return true;
   }
@@ -650,6 +660,7 @@ export function recordWindow(item,version,fields,options,summary){
   if(kind!==item.kind&&![rateKinds,['ward','kmeans']].some(f=>f.includes(item.kind)&&f.includes(kind)))return false;
   const v=viewState(kind,fields,options);
   if(!v)return false;
+  if(item.confirmed!==version||!item.settings)item.boundWeights=activeWeights;
   item.confirmed=version;
   item.settings=v;
   if((['regression','neighborMatch','HISTOGRAM','box','SCATTER','matrix','mapView','bubble','pcp','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||pairKinds.includes(item.kind)||moranKinds.includes(item.kind)||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){

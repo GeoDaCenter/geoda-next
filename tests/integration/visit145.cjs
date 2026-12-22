@@ -114,14 +114,11 @@ async function exercise(step){
     await click('#weights22-create');
     await wait(()=>q('[data-property=Links]')&&q('#weights22-active').value==='Queen145');
     await click('#weights22-graph');
-    await click('#weights22-remove');
-    await click('[aria-label="Remove weights"] button');
-    await wait(()=>!q('#confirm-remove-weights'));
     return Number(q('[data-property=Links]').textContent.replaceAll(',',''));
   }
   if(step==='remove'){
     await click('#weights22-remove');
-    await click('#confirm-remove-weights');
+    // No other window uses this matrix. GeoDa removes it immediately.
     await wait(()=>q('#weights22-active:disabled')&&!q('#weights22-id'));
   }
   if(step==='map'){

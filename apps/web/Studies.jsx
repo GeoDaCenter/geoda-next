@@ -103,7 +103,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
           key={item.version??0}
           state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,movieRevision:item.movieRevision,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
-            if(recordWindow(item,item.version??0,fields,options,summary))describe(fields?.join(' × '));
+            if(recordWindow(item,item.version??0,fields,options,summary,props.state.activeWeights))describe(fields?.join(' × '));
           }}
           onClose={close}
           owner={item.id}
@@ -194,7 +194,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       lisaRun:id=>lookup(id).lisaRun,
       show(view,id,allowTiles,lisaRun,movieRevision){
         const prior=id?lookup(id):null;
-        const item={kind:view.kind,lisaRun,movieRevision,allowTiles,id:prior?.id??++serial.current,
+        const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
         update(all=>prior?all.filter(v=>v.sourceId!==prior.id).map(v=>v===prior?item:v):[...all,item]);
@@ -404,7 +404,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             }}
             mapReady={()=>{v.ready=true}}
             state={state}
-            query={query}
+            query={spec=>spec.model==='weights_removal'?query({...spec,owner:state.epoch+'/'+v.id}):query(spec)}
             send={send}
             z={20 + i}
             focus={() => {

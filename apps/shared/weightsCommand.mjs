@@ -1,9 +1,46 @@
 import {matrixOperation} from './matrixOps.mjs';
 import {kernelOptions} from './kernel22.mjs';
 
+// Keep the decision about dependent windows in one place for UI, MCP and WebMCP.
+// A derived matrix has its own copy of the links, so it is not a live view.
+export async function weightsRemoval({epoch,name,closeWindows},host){
+  const state=host.state();
+  if(!state||state.epoch!==epoch||!state.project?.weightNames?.includes(name))
+    throw Error('Choose existing weights on this layer.');
+  const views=host.windows();
+  const affected=new Set(views.filter(v=>v.id!==host.owner&&v.weightSources?.includes(name)).map(v=>v.id));
+  for(const view of views)if(affected.has(view.sourceId))affected.add(view.id);
+  const targets=views.filter(v=>affected.has(v.id)).map(({id,version,kind,fields,sourceId})=>
+    ({id,version,kind,fields,sourceId}));
+  const expected=targets.map(v=>v.id+'@'+v.version).sort();
+  const plan={epoch,name,dependents:targets,closeWindows:expected};
+  if(closeWindows===undefined)return {...plan,removed:false};
+  if(!Array.isArray(closeWindows)||JSON.stringify([...closeWindows].sort())!==JSON.stringify(expected))
+    throw Error('Dependent windows changed. Review weights removal again.');
+  for(const v of targets)host.check?.(v.id);
+  await host.weights(epoch,{action:'remove',name});
+  // Never close an unrelated window that was reconfigured while Rust was busy.
+  const current=new Map(host.windows().map(w=>[w.id,w]));
+  const closed=[];
+  for(const target of targets.sort((a,b)=>Number(!!b.sourceId)-Number(!!a.sourceId))){
+    if(current.get(target.id)?.version!==target.version)continue;
+    host.close(target.id);
+    closed.push(target.id);
+  }
+  return {...plan,removed:true,closed};
+}
+
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
   const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
+  if(action==='dependencies'||action==='remove'){
+    if(!name||Object.keys(args).some(k=>!['epoch','name','action','closeWindows'].includes(k))||
+       (action==='remove')!==(args.closeWindows!==undefined))throw Error('Review dependencies before removing named weights.');
+    const result=await weightsRemoval(args,host);
+    current();
+    return result;
+  }
+  if(args.closeWindows!==undefined)throw Error('Choose remove to close dependent windows.');
   const query=async options=>{
     const result=await host.query(epoch,{model:'weights22',options});
     current();

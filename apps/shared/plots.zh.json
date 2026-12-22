@@ -1,4 +1,10 @@
 {
+  "Close dependent windows and remove these weights?": "关闭依赖此权重的窗口并移除权重？",
+  "dependent windows": "个关联窗口",
+  "Dependent windows changed. Review weights removal again.": "关联窗口已变化，请重新检查后移除。",
+  "moran": "莫兰散点图",
+  "lisa26": "局部莫兰指数",
+  "mapOutput": "结果地图",
   "without neighbors": "条记录没有邻居",
   "Select Isolates": "选择孤立点",
   "Select Connected": "选择有邻居的记录",

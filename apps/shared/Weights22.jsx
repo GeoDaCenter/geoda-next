@@ -53,12 +53,15 @@ function Properties({entry,matrix,epsg}){
   </dl>;
 }
 
-function RemoveWeights({name,cancel,confirm}){
+function RemoveWeights({plan:{name,dependents},cancel,confirm}){
+  const t=usePlotText();
   const dialog=useRef(null);
   useEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close()},[]);
   return <dialog ref={dialog} onCancel={cancel} aria-label="Remove weights">
-    <p>Remove “{name}” from this project?</p>
-    <button autoFocus onClick={cancel}>Cancel</button> <button id="confirm-remove-weights" onClick={confirm}>Remove</button>
+    <p>{t('Close dependent windows and remove these weights?')}</p>
+    <strong>{name} · {dependents.length} {t('dependent windows')}</strong>
+    <ul>{dependents.map(d=><li key={d.id}>{t(d.kind==='weights22'?'Connectivity':d.kind)} · {d.fields?.join(' × ')}</li>)}</ul>
+    <button autoFocus onClick={cancel}>{t('Cancel')}</button> <button id="confirm-remove-weights" onClick={confirm}>{t('Remove')}</button>
   </dialog>;
 }
 
@@ -124,6 +127,19 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     });
     return ()=>{current.current++};
   },[signature]);
+  function requestRemoval(plan){
+    if(!active||busy||plan&&plan.name!==active)return;
+    job(async ticket=>{
+      const spec={model:'weights_removal',name:active};
+      if(!plan){
+        plan=await submit(spec);
+        if(ticket!==current.current)return;
+        if(plan.dependents.length){remove(plan);return}
+      }
+      await submit({...spec,closeWindows:plan.closeWindows});
+      mark([]);
+    });
+  }
   function change(next){
     setKind(next);setParams({});setError('');
     if(preview){setResult(null);showPreview(false)}
@@ -224,7 +240,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     shortcuts={<>
       <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy||creating}>{t('Create…')}</button>
       <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>{t('Load…')}</button>
-      <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>remove(active)}>{t('Remove')}</button>
+      <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>requestRemoval()}>{t('Remove')}</button>
     </>}
     actions={<>
       {graph&&<>
@@ -235,7 +251,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       </>}
       <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>{t('View File…')}</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>{t('Save As…')}</button>
-      <button disabled={!active||busy||creating} onClick={()=>remove(active)}>{t('Remove')}</button>
+      <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button>
     </>}
     pages={{
       'Choose Intervals':result&&view==='histogram'&&<>
@@ -255,10 +271,10 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     }}>
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
-    {error&&<div role="alert">{error}</div>}
-    {removing&&<RemoveWeights name={removing} cancel={()=>remove('')} confirm={()=>{
+    {error&&<div role="alert">{t(error)}</div>}
+    {removing&&<RemoveWeights plan={removing} cancel={()=>remove('')} confirm={()=>{
       remove('');
-      if(removing===active)handle('remove',{action:'remove',name:removing});
+      requestRemoval(removing);
     }}/>}
     {warning&&<Threshold120 warning={warning} epsg={data.epsg} onClose={()=>setWarning(null)}
       onCreate={()=>{setWarning(null);handle('create',warning.edit)}}/>}
@@ -404,6 +420,7 @@ const style=`
 .wm22 input[type=color]{width:38px}.wm22 input[type=range]{width:90px}
 .wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
+.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
 .wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}

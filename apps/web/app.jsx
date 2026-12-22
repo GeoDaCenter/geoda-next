@@ -1,3 +1,4 @@
+import {weightsRemoval} from '../shared/weightsCommand.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -318,6 +319,17 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   const studyWindows=useRef(),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef(),toolBusy=useRef(false);
   const report = (e) => setError(e.message || String(e));
   const layerWindows=React.useMemo(layerViews,[]);
+  async function changeWeights(epoch,edit){
+    const next=await core.command({op:'weights22',epoch,edit});
+    if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
+    apply(next);
+  }
+  const matrixHost={
+    state:()=>({epoch:latest.current.epoch,project:latest.current.scene.project}),
+    windows:()=>automation.current.windows(),
+    close:id=>automation.current.close(id),
+    weights:changeWeights
+  };
   function apply(result, inputSeq, archive) {
     if (!result) return;
     const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
@@ -498,11 +510,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             if(epoch!==latest.current.epoch)throw Error('Workspace changed during category edit');
             apply(result);
           },
-          async weights(epoch,edit){
-            const next=await core.command({op:'weights22',epoch,edit});
-            if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
-            apply(next);
-          },
+          weights:changeWeights,
           lisaRun:id=>automation.current.lisaRun(id),
           state(){
             const {scene,epoch}=latest.current;
@@ -1107,9 +1115,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'indicator'}));
               return;
             }
+            if(spec.model==='weights_removal')return weightsRemoval({...spec,epoch},{...matrixHost,owner:spec.owner});
             if(spec.model==='weights_edit'){
-              const next=await core.command({op:'weights22',epoch,edit:spec.edit});
-              apply(next);
+              if(spec.edit?.action==='remove')throw Error('Review weights removal first.');
+              await changeWeights(epoch,spec.edit);
               return true;
             }
             if(spec.model==='weights_field')return table.apply({epoch,keys:spec.keys,fields:spec.fields});
