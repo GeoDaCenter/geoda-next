@@ -8,7 +8,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1};
+const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1,joinLocal:1,joinBi:2,joinCo:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
@@ -222,7 +222,10 @@ const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
   significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
 const multiDefaults={...gearyDefaults,clusterColors:[...schemes.multiGeary.colors,schemes.geary.colors[4]]};
 const getisDefaults={...gearyDefaults,clusterColors:schemes.localG.colors,rowStandardized:true};
+const joinKinds=['joinLocal','joinBi','joinCo'];
+const joinDefaults={...gearyDefaults,significance:true,cluster:false,clusterColors:schemes.joinCount.colors,upperTail:false};
 function lisaStyle(kind){
+  if(joinKinds.includes(kind))return joinDefaults;
   if(kind==='getis'||kind==='getisStar')return getisDefaults;
   if(kind==='localBi')return biDefaults;
   if(kind==='gearyLocal')return gearyDefaults;
@@ -270,6 +273,7 @@ function lisaOptions(input,kind,field){
   const defaults=lisaStyle(kind);
   const o=Object.fromEntries(Object.entries(defaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   if(['gearyLocal','getis','getisStar'].includes(kind)&&o.scatter)return null;
+  if(joinKinds.includes(kind)&&(o.cluster||o.scatter||!o.significance||typeof o.upperTail!=='boolean'||(input.compareKind&&input.compareKind!=='none')))return null;
   if('rowStandardized' in o&&typeof o.rowStandardized!=='boolean')return null;
   if(kind==='medianLocal'){
     o.separateMedians=input.separateMedians??false;
@@ -366,7 +370,7 @@ function viewState(kind,fields,options={},rect){
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
-  if(kind==='localBi'&&fields[0]===fields[1])return null;
+  if(kind==='joinCo'&&(fields.length<2||fields.length>32))return null;
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
     if(new Set(fields).size!==fields.length)return null;
@@ -574,4 +578,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from 'react';
 
-function groups(result,columns){
+export function groups(result,columns){
   const quantiles=result.kind.startsWith('quantile');
   const fields=quantiles?result.extra.slice(1).map(x=>x.field):result.fields;
   const indicators=quantiles?result.extra.slice(1).map(x=>x.values):fields.map(f=>columns[f]);
@@ -26,7 +26,7 @@ function groups(result,columns){
 
 export function focalFields88(outputs,result,columns){
   const {binary}=groups(result,columns);
-  // The first three join outputs are JC, PP_VAL and NN. Quantile
+  // The first three join outputs are JC, NN and PP_VAL. Quantile
   // indicators remain defined over the whole source table.
   return outputs.map((o,i)=>i>2?o:{...o,values:o.values.map((v,j)=>binary[j]===1?v:null)});
 }

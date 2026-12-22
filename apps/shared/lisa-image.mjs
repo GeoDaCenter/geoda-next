@@ -19,6 +19,8 @@ export function lisaTitle(type,result,override,t=s=>s){
   if(bi)return t(type==='cluster'?'BiLISA Cluster Map':'BiLISA Significance Map')+
     ' · '+result.fields.join(' w/ ')+' · '+(override||weights)+' · '+result.permutations+' '+t('permutations');
   const fields=result.fields.join(', ');
+  if(result.save?.[0]==='JC')return t('Local Join Count Significance Map')+' ('+(override||weights)+') · '+
+    fields+' · '+t(result.upperTail?'Upper tail':'pseudo p')+' ('+result.permutations+' '+t('permutations')+')';
   if(result.kind==='getis'||result.kind==='getisStar'){
     return (result.kind==='getis'?'Gi':'Gi*')+' '+t(type==='cluster'?'Cluster Map':'Significance Map')+
       ' ('+(override||weights)+') · '+fields+' · '+getisInference(result,t);
@@ -199,7 +201,8 @@ export async function readLisaMap(args){
   if(page>=pages)throw Error('Invalid result page');
   const marked=new Set(selected);
   return {...meta,page,pages,matches:slots.length,rows:slots.slice(page*100,page*100+100).map(i=>({
-    key:keys[i],...(membership?{component:membership.get(i)}:{}),...(split?{cell:split.cells[i]}:{}),category:view[map][i],local:result.local[i],p:result.p[i],selected:marked.has(i)
+    key:keys[i],...(membership?{component:membership.get(i)}:{}),...(split?{cell:split.cells[i]}:{}),category:view[map][i],local:result.local[i],p:result.p[i],
+    ...(result.save?.[0]==='JC'?{neighbors:result.extra[0].values[i]}:{}),selected:marked.has(i)
   }))};
 }
 

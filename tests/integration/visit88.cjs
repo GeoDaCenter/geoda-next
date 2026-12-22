@@ -57,7 +57,7 @@ async function study88(kind,action,params){
     await set('#lisa26-weights','');
     if(kind==='joinCo'){
       for(const field of params){
-        await set('#lisa29-source',field);await click('#lisa29-add');
+        await click('#lisa29-fields input[value="'+field+'"]');
       }
     }else{
       for(const [i,field] of params.entries())await set('#lisa29-variable-'+i,field);

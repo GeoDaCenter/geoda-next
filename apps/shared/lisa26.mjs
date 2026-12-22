@@ -69,6 +69,12 @@ export function screen(result,cutoff){
 }
 
 export function outputs(result,view){
+  // The join save dialog and both command hosts use JC, NN, PP_VAL in this order.
+  if(result.save[0]==='JC'){
+    const [neighbors,...indicators]=result.extra;
+    return [{field:'JC',label:'Local Join Count',values:result.local},neighbors,
+      {field:'PP_VAL',label:'Pseudo p-value',values:result.p},...indicators];
+  }
   const values=[result.local,view.cluster.map(c=>c<0?null:c),result.p];
   return result.save.map((field,i)=>({field,label:['Local statistic','Cluster ID','Pseudo p-value'][i],values:values[i]}))
     .filter(x=>x.field).concat(result.extra||[]);

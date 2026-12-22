@@ -13,7 +13,7 @@ import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';
 import {Variable} from './Moran23.jsx';
 import {Cross92} from './Cross92.jsx';
-import {Indicator88,focalFields88} from './Indicator88.jsx';
+import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx';
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
@@ -236,7 +236,7 @@ function MoranPanel({type,display,...props}){
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
-      {keys[hover]+' · '+t(info.label)+(['gearyMulti','gearyLocal'].includes(result.kind)?' · C = ':result.kind==='getis'?' · Gi = ':result.kind==='getisStar'?' · Gi* = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
+      {keys[hover]+' · '+t(info.label)+(['gearyMulti','gearyLocal'].includes(result.kind)?' · C = ':result.save?.[0]==='JC'?' · JC = ':result.kind==='getis'?' · Gi = ':result.kind==='getisStar'?' · Gi* = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
     </div>}
   </div>;
 }
@@ -346,7 +346,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const hiddenMaps=React.useContext(MapHost)?.closed;
   const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
-  const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
+  const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false,upperTail:saved?.upperTail??false});
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
   const [knn,configure]=useState(()=>saved?.weights==='@knn'?
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
@@ -427,10 +427,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(median?{separateMedians:separate}:{}),
       ...(getis?{rowStandardized:result.standard}:{}),
+      ...(join?{upperTail:result.upperTail}:{}),
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
-    },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values)},...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+    },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
+        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
   useEffect(()=>{
@@ -656,7 +658,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   </>;
   const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
-  return <section className="xp-root lisa-root" data-choosing={chooseOutputs||undefined} data-lisa-results={result?'':undefined} onKeyDown={e=>{
+  return <section className="xp-root lisa-root" data-choosing={chooseOutputs||join&&!result||undefined} data-lisa-results={result?'':undefined} onKeyDown={e=>{
     if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
     else if(e.key==='Escape'&&editing){e.stopPropagation();editSettings(false)}
     openMapMenu(e);
@@ -674,6 +676,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {!result&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
     <div className="lisa-setup" hidden={!setup}>
+    {join&&!result&&<h3>{t(kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
@@ -691,13 +694,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         onChange={e=>{reset();normalize(e.target.checked)}}/>{t('using row-standardized weights')}</label>}
       {median&&!chooseOutputs&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>{t('Separate median for spatial lag')}</label>}
-      {!chooseOutputs&&popup!=='Randomization'&&counts}
+      {join&&!result&&popup!=='Randomization'&&<details><summary>{t('Randomization')}</summary>{counts}</details>}
+      {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':'OK')}</button>
     </fieldset>
     <footer>
-      {!result&&!chooseOutputs&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>{t('Randomization…')}</button>}
-      {!result&&!chooseOutputs&&popup!=='What windows to open?'&&views}
+      {!join&&!result&&!chooseOutputs&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>{t('Randomization…')}</button>}
+      {!join&&!result&&!chooseOutputs&&popup!=='What windows to open?'&&views}
       {result&&<button onClick={()=>editSettings(false)}>{t('Done')}</button>}
     </footer>
     </div>
@@ -735,7 +739,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           onClick={()=>box?inspectBox(null):classifyBox('box15')}>{t(box?'Close Box Map':'Compare with Box Map…')}</button>}
         {kind.startsWith('quantile')&&<button id="compare-quantile92" aria-pressed={cross}
           onClick={()=>{displayBinary(false);inspectQuantiles(!cross)}}>Compare Continuous Values</button>}
-        {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>Indicator Map</button>}
+        {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>{t('Indicator Map')}</button>}
         {pair&&<><hr/>{submenu(null,'Map Overlap','overlap')}
           <button id="lisa46-cross" onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
           <button id="lisa46-stop" onClick={()=>compare(null)}>End Comparison</button></>}
@@ -744,7 +748,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         <ShapeOptions {...{shape,setShape}}/>
       </div>
       <div hidden={page!=='display'}>
-        {!pair&&!box&&views}
+        {!join&&!pair&&!box&&views}
         {canStyle&&<button id="lisa-colors" onClick={()=>controls.current?.colors()}>{t('Color…')}</button>}
         {(pair||canStyle)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
         {box&&<button onClick={()=>inspectBox(null)}>{t('Close Box Map')}</button>}
@@ -811,13 +815,13 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     {(status||!portable&&!pair)&&<div className="lisa-summary" role="status" title={'Seed '+result.seed+' · '+result.ranges+' CPU ranges'}>
       <b>{view.cores.length} {t('of')} {result.inference.tested} {t('significant')}</b>
       <span>{result.permutations} {t('permutations')}{method!=='alpha'||!levels.includes(cutoff)?' · p ≤ '+format(cutoff):''}</span>
-      {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
+      {join&&<div data-lisa-sites="">{result.sites} {t('focal locations · binary weights · locations with zero joins are not tested')}</div>}
       {result.center&&<div data-lisa-center="">{t('Median')} {format(result.center.z)} · {t('Lag median')} {format(result.center.lag)} · {t('Quadrant cutoffs')} {result.center.reference.map(format).join(' / ')}</div>}
       <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} {t('selected')}</span>
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):
+      <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):
         t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}
@@ -870,11 +874,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
               disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
           </div>;
         })}
-        <small>{save.filter(v=>v.enabled).length} of {save.length} fields · {data.keys.length} rows. Existing fields are preserved.</small>
+        <small>{save.filter(v=>v.enabled).length} / {save.length} {t('fields')} · {data.keys.length} {t('rows')} · {t('Existing fields are preserved.')}</small>
         {join&&!rankFields&&<div className="xp-row">
           <label><input type="checkbox" id="focal88" checked={focalOnly} onChange={e=>limitRows(e.target.checked)}/>
-            Focal locations only · {result.sites} rows</label>
-          <small>{focalOnly?'JC and NN will be missing outside the focal group.':'GeoDa saves JC and NN on all complete rows.'} PP_VAL is missing for zero joins.</small>
+            {t('Focal locations only')} · {result.sites} {t('rows')}</label>
+          <small>{t(focalOnly?'JC and NN will be missing outside the focal group.':'GeoDa saves JC and NN on all complete rows.')} {t('PP_VAL is missing for zero joins.')}</small>
         </div>}
         {!join&&!rankFields&&<small>{t('Cluster IDs use the current significance filter')} (p ≤ {format(cutoff)}). {t('Non-significant locations are coded 0.')}</small>}
         <div className="xp-row"><button id="lisa26-commit" className="lisa-main" onClick={commit}>{t('Save to Table')}</button></div>

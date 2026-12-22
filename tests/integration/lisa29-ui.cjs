@@ -27,18 +27,19 @@ async function exerciseLisa29(kind,expected){
     q(s).click();await tick();
   }
   const quantile=kind.startsWith('quantile');
-  if(kind==='joinCo'||kind==='quantileMulti'){
+  if(kind==='joinCo'){
+    const candidate=field=>'#lisa29-fields input[value="'+field+'"]';
+    const first=candidate(expected.fields[0]);
+    await click(first);await click(first);
+    if(q(first).checked)throw Error('Candidate was not removed');
+    for(const field of expected.fields)await click(candidate(field));
+  }else if(kind==='quantileMulti'){
     if(expected.separate)await click('#lisa29-separate');
     for(const [i,field] of expected.fields.entries()){
       await choose('#lisa29-source',field);
       if(quantile)await choose('#lisa29-at',String(expected.at[i]));
       await click('#lisa29-add');
       await wait(()=>q('#lisa29-target').options.length===i+1,'Add '+field);
-      if(i===0&&kind==='joinCo'){
-        await click('#lisa29-remove');
-        if(q('#lisa29-target').options.length)throw Error('Move left failed');
-        await click('#lisa29-add');
-      }
     }
   }else{
     for(const [i,field] of expected.fields.entries())await choose('#lisa29-variable-'+i,field);
