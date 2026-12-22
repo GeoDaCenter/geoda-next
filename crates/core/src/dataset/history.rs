@@ -72,6 +72,7 @@ impl Entry {
                 "Restore variables".into()
             }
             Edit::Recode { field, .. } => format!("Encode {field}"),
+            Edit::ReplaceSeries { group, .. } => format!("Update {group}"),
             Edit::Restore { field } => format!("Restore {field}"),
             Edit::Assign { field, .. } | Edit::Replace { field, .. } => format!("Update {field}"),
         };

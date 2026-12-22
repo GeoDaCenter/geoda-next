@@ -11,7 +11,7 @@ import { Calculator17 } from './Calculator17.jsx';
 import { Result117 } from './Result117.jsx';
 import { resultEdit, resultProblem } from './result117.mjs';
 import { ResultChoice121, Confirm121 } from './Replace121.jsx';
-import { reviewReplacement, replaceEdit } from './replace121.mjs';
+import { reviewReplacement, replaceEdit, seriesReview, seriesEdit } from './replace121.mjs';
 import { Calculation96 } from './Calculation96.jsx';
 import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
@@ -92,6 +92,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
     <>
       <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}}>
       {!allTimes(settings)&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
+        time={settings.mode==='special'?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<Result117 {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
@@ -302,8 +303,8 @@ function Preview({ stats, client, result, busy, fail }) {
         <thead>
           <tr>
             <th>{result.groupLabel || 'Key'}</th>
-            <th>{result.replacement?'New · '+result.columns[1]:result.detail?t(result.columns[1]):result.columns[1]}</th>
-            {result.replacement&&<th>Current · {result.columns[1]}</th>}
+            <th>{result.replacement?t('New')+' · '+result.columns[1]:result.detail?t(result.columns[1]):result.columns[1]}</th>
+            {result.replacement&&<th>{t('Current')} · {result.columns[1]}</th>}
             {result.detail && <th>{result.groupLabel?'AGG_COUNT':t('Source rows')}</th>}
             {result.metric && <th>{result.metric}</th>}
             {result.extra?.map(label=><th key={label}>{label}</th>)}
@@ -362,10 +363,18 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState(specialDefaults);
   const [customTarget, setTarget]=useState(null);
-  const [savedTarget,assignTo]=useState('');
+  const [savedTarget,setSavedTarget]=useState('');
+  const resultTime=stats.time??stats.theme?.time;
+  function assignTo(name){
+    setSavedTarget(name);
+    setResult(null);
+    setTyped('');
+    setError('');
+  }
   const [typed,setTyped]=useState('');
   const single=tool==='calculate'&&!allTimes(settings);
   const existing=single?savedTarget:'';
+  const resultGroup=single&&settings.mode==='special'&&resultTime?.groups.find(g=>g.name===existing);
   const target=single&&!existing?customTarget:null;
   function chooseTarget(value){
     setTarget(value);
@@ -386,6 +395,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
     catch (e) { warning = e.message; calculated = ''; }
   }
   function update(next) {
+    if(resultGroup&&next.mode!=='special')assignTo('');
     if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
     if (next.mode==='rates' && next.x && next.y && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
@@ -621,6 +631,25 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         }
         if(current())setResult(next);
       }
+      if(resultGroup){
+        const options=calculatorOptions(settings,true);
+        const targets=resultGroup.fields.filter(Boolean);
+        const output=await client.calculator({epoch,options:{...options,targets}});
+        if(!current())return;
+        const {keys,columns}=output;
+        if(settings.op==='enumerate'){
+          const sorted=await enumerate({sourceKeys:keys},stats,client,current);
+          const rank=new Map(sorted.keys.map((key,i)=>[key,i+1]));
+          for(const c of columns)c.values=keys.map(key=>rank.get(key));
+        }
+        if(!current())return;
+        const replacement=seriesReview(resultGroup,resultTime.labels,output);
+        const preview=toolPreview({...columns[0],keys,sourceKeys:keys},stats.rows);
+        const extra=columns.slice(1).flatMap(c=>[c.field+' · '+t('New'),c.field+' · '+t('Current')]);
+        const summaries=columns.slice(1).flatMap((c,i)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
+        setResult({...preview,replacement,extra,summaries,seed:options.seed,apply:{keys,fields:columns}});
+        return;
+      }
       if (tool==='calculate' && allTimes(settings)) {
         // A grouped shuffle uses one permutation across every period.
         const series=settings.mode==='univariate'&&settings.op==='shuffle'
@@ -721,6 +750,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
     try {
       await execute(async () => {
         const edit=outputs&&result.apply.fields?{keys:result.apply.keys,fields:chosen}:
+          review?.group?seriesEdit(result.apply.keys,result.apply.fields,review,typed):
           existing?replaceEdit(result.apply,review,typed):
           target?resultEdit(result.apply,target):
           single&&settings.mode==='date'?resultEdit(result.apply,{kind:'integer',position:'first'}):result.apply;

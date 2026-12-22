@@ -215,6 +215,15 @@ pub enum Edit {
         confirm: String,
         changes: Vec<(String, String, String)>,
     },
+    ReplaceSeries {
+        group: String,
+        confirm: String,
+        labels: Vec<String>,
+        fields: Vec<String>,
+        keys: Vec<String>,
+        values: Vec<Vec<Value>>,
+        before: Vec<Vec<Value>>,
+    },
     Replace {
         field: String,
         confirm: String,
@@ -236,7 +245,7 @@ impl Edit {
     pub(crate) fn targets(&self) -> &[String] {
         match self {
             Self::Add { .. } | Self::Undrop { .. } => &[],
-            Self::DropMany { fields, .. } => fields,
+            Self::DropMany { fields, .. } | Self::ReplaceSeries { fields, .. } => fields,
             Self::Drop { field, .. }
             | Self::Set { field, .. }
             | Self::Assign { field, .. }
@@ -717,7 +726,7 @@ impl Dataset {
         };
         let keep_style = matches!(
             edit,
-            Edit::Assign { .. } | Edit::Replace { .. } | Edit::Restore { .. }
+            Edit::Assign { .. } | Edit::Replace { .. } | Edit::ReplaceSeries { .. } | Edit::Restore { .. }
         ) || !edit.targets().contains(&theme.field);
         let mut backup = None;
         let mut restore = None;
@@ -738,6 +747,29 @@ impl Dataset {
             }
 
             Ok((i, format))
+        };
+        let replace = |i: usize, format: Format, order: &[usize], before: Vec<Value>, values: Vec<Value>| -> Result<ArrayRef, String> {
+            let before = self.keyed_values(Some(order), before)?;
+            let mut values = self.keyed_values(Some(order), values)?;
+            // Memory and project snapshots can advance while the dialog
+            // is open. Commit only the values displayed for these keys.
+            for (slot, old) in before.into_iter().enumerate() {
+                if !(old.is_null() || old.is_number())
+                    || old.as_f64() != self.cell(slot, i).as_f64()
+                {
+                    return Err("Target values changed. Preview again.".into());
+                }
+            }
+            if values
+                .iter()
+                .any(|value| !value.is_null() && !value.is_number())
+            {
+                return Err(
+                    "Replace numeric fields with numbers or missing values only.".into(),
+                );
+            }
+            let array = self.replacement(i, format.kind, format.kind.pattern(), |slot| values[slot].take())?;
+            Ok(array)
         };
         let mut assigned = None;
         let mut source_order = self.source_order;
@@ -956,6 +988,28 @@ impl Dataset {
                 })?;
                 assigned = Some((field, i, self.format_at(i, types[i]), array));
             }
+            Edit::ReplaceSeries { group, confirm, labels, fields: targets, keys, values, before } => {
+                let time = theme.time.as_ref().ok_or("Time groups changed. Refresh the preview.")?;
+                let members = &time.groups.iter().find(|g| g.name == group)
+                    .ok_or("Time groups changed. Refresh the preview.")?.fields;
+                let available = members.iter().filter(|s| !s.is_empty()).collect::<Vec<_>>();
+                if labels != time.labels || group != confirm || targets.is_empty()
+                    || !targets.iter().eq(available) || targets.len() != values.len()
+                    || targets.len() != before.len() || self.keys.len() > 1_000_000 / targets.len()
+                {
+                    return Err("Time groups changed. Refresh the preview.".into());
+                }
+                let order = self.result_order(&keys)?;
+                // Local Arrow column copies become visible together, after all
+                // previous values, key protections and the new theme validate.
+                for ((field, old), new) in targets.into_iter().zip(before).zip(values) {
+                    let (i, format) = target(&field, &field)?;
+                    let array = replace(i, format, &order, old, new)?;
+                    fields[i + 1] = Arc::new(fields[i + 1].as_ref().clone().with_data_type(array.data_type().clone()));
+                    arrays[i + 1] = array;
+                    formats.insert(field, format);
+                }
+            }
             Edit::Replace {
                 field,
                 confirm,
@@ -965,26 +1019,7 @@ impl Dataset {
             } => {
                 let (i, format) = target(&field, &confirm)?;
                 let order = self.result_order(&keys)?;
-                let before = self.keyed_values(Some(&order), before)?;
-                let mut values = self.keyed_values(Some(&order), values)?;
-                // Memory and project snapshots can advance while the dialog
-                // is open. Commit only the values displayed for these keys.
-                for (slot, old) in before.into_iter().enumerate() {
-                    if !(old.is_null() || old.is_number())
-                        || old.as_f64() != self.cell(slot, i).as_f64()
-                    {
-                        return Err("Target values changed. Preview again.".into());
-                    }
-                }
-                if values
-                    .iter()
-                    .any(|value| !value.is_null() && !value.is_number())
-                {
-                    return Err(
-                        "Replace numeric fields with numbers or missing values only.".into(),
-                    );
-                }
-                let array = self.replacement(i, format.kind, format.kind.pattern(), |slot| values[slot].take())?;
+                let array = replace(i, format, &order, before, values)?;
                 assigned = Some((field, i, format, array));
             }
             Edit::Restore { field } => {

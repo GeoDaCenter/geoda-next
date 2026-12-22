@@ -40,6 +40,14 @@ export function reviewIndices(result,filter,search){
   for(let i=0;i<keys.length;i++){
     if(text&&!keys[i].toLowerCase().includes(text))continue;
     if(filter==='missing'&&!(fields?fields.some(f=>f.values[i]==null):values[i]==null))continue;
+    if(result.replacement?.previous){
+      const prior=result.replacement.previous;
+      if(filter==='changed'&&!fields.some((f,j)=>prior[j][i]!==f.values[i]))continue;
+      if(filter==='cleared'&&!fields.some((f,j)=>prior[j][i]!=null&&f.values[i]==null))continue;
+      if(filter==='filled'&&!fields.some((f,j)=>prior[j][i]==null&&f.values[i]!=null))continue;
+      indices.push(i);
+      continue;
+    }
     if(filter==='changed'&&before[i]===values[i])continue;
     if(filter==='cleared'&&!(before[i]!=null&&values[i]==null))continue;
     if(filter==='filled'&&!(before[i]==null&&values[i]!=null))continue;
@@ -91,7 +99,7 @@ export function readTablePreview({epoch,previewId,page=0,filter='all',search=''}
     totalMatches:view.total,totalRows:result.count,
     rows:view.indices.map(i=>({
       key:apply.keys[i],values:fields.map(f=>f.values[i]),
-      ...(replacement?{before:replacement.before[i]}:{})
+      ...(replacement?{before:replacement.previous?.map(p=>p[i])??replacement.before[i]}:{})
     }))
   };
   if(new TextEncoder().encode(JSON.stringify(reply)).length>350000)

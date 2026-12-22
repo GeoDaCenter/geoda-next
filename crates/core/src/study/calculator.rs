@@ -290,8 +290,39 @@ fn date_parts_use_calendar_fields_and_checked_constants() {
 }
 
 pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
-    let op: Operation = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
-    let n = ds.keys.len();
+    let mut input = options.clone();
+    let targets = input.as_object_mut().and_then(|m| m.remove("targets"));
+    let op: Operation = serde_json::from_value(input).map_err(|e| e.to_string())?;
+    let fields: Vec<String> = match targets {
+        None => vec![],
+        Some(value) => {
+            let fields: Vec<String> = serde_json::from_value(value).map_err(|e| e.to_string())?;
+            if fields.is_empty()
+                || fields.len() > 100
+                || !matches!(
+                    op,
+                    Operation::Normal { .. }
+                        | Operation::Uniform { .. }
+                        | Operation::Enumerate { .. }
+                )
+                || ds.keys.len() > 1_000_000 / fields.len()
+            {
+                return Err(
+                    "Choose a Special operation and at most one million target cells.".into(),
+                );
+            }
+            fields
+        }
+    };
+    // Draw one continuous stream in period order, as in FieldNewCalcSpecialDlg.
+    // Enumeration instead repeats the same keyed ranks for every period.
+    let rows = ds.keys.len();
+    let ranks = matches!(op, Operation::Enumerate { .. });
+    let n = if ranks {
+        rows
+    } else {
+        rows * fields.len().max(1)
+    };
     let nullable = matches!(
         op,
         Operation::Date { .. } | Operation::Univariate { .. } | Operation::Bivariate { .. }
@@ -360,6 +391,30 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
         .any(|v| v.is_infinite() || (!nullable && v.is_nan()))
     {
         return Err("Result exceeds numeric range.".into());
+    }
+    if !fields.is_empty() {
+        let types = ds.variable_info();
+        let mut columns = Vec::new();
+        for (i, field) in fields.iter().enumerate() {
+            let col = ds
+                .columns
+                .iter()
+                .position(|s| s == field)
+                .ok_or("Unknown result column.")?;
+            let integer = match types[col]["format"]["kind"].as_str() {
+                Some("integer") => true,
+                Some("number") => false,
+                _ => return Err("Choose an existing numeric variable.".into()),
+            };
+            let start = if ranks { 0 } else { i * rows };
+            let out = values[start..start + rows]
+                .iter()
+                .map(|&x| if integer { x.trunc() } else { x })
+                .collect::<Vec<_>>();
+            let before = (0..rows).map(|r| ds.cell(r, col)).collect::<Vec<_>>();
+            columns.push(json!({"field":field,"before":before,"values":out,"integer":integer}));
+        }
+        return Ok(json!({"keys":ds.keys,"columns":columns}));
     }
     Ok(json!({"keys":ds.keys,"values":values}))
 }
