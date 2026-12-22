@@ -19,7 +19,7 @@
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2|
-|10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
+|10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程。自动自然断点见 10.2|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
@@ -1308,6 +1308,12 @@ visit356 中文 Electron/Metal 与英文 Chromium 通过。Ceará housing 反序
 [卷一图 5.11](https://lanselin.github.io/introbook_vol1/pics/pics04/04_30_mapmovie_control.png)与旧版 Map → Map Movie。ChicagoCCA 选 und5，空帧后退到 77（第 20 条，6723），关闭 Loop 点播放先清空再从头走。暂停后勾 Reverse 不动位置，从第 1 名（第 43 条，35）反向点播放同样先清空。旧版 DataMovieDlg 的点击与定时器有不同的边界处理。Next 模仿点击时的空帧，连续播放保留全部有效记录，不复制定时器跳过最后一条的行为。
 
 geoda_view_update 对已打开的单变量动画提供 movieAction，play、stepBack、stepForward、reset 需当前 revision，pause 单独调用。动作不保存进项目，恢复时停在保存的排名。visit357 通过桌面中文 Metal、浏览器英文、MCP 与 WebMCP，验证正反向重播、暂停、复位、手动前后步、播放中保存后重开暂停。命令约束与两端协议测试 3 项通过。证据 runs/phase357/reverse.png。
+
+### 10.2　Category Editor 自动自然断点 · 阶段 358
+
+[卷一图 4.17](https://lanselin.github.io/introbook_vol1/pics/pics04/04_24_catedit.png)。旧版从 ChicagoCCA 变形图选择 Map → Custom Breaks → Create New Custom，直接按 und5 命名，User Defined 继承 1107/1792/3025/4867。改 Natural Breaks 三类为 2062/4343，换 tot_pop 后再次点 Natural Breaks 为 29936/63170。
+
+Next 从 Cartogram 继承断点和实际填色。生成新断点时编辑器与 geoda_custom_breaks(source=geojenks) 同用 Rust，naturalBreaks 默认 classic，可选 exact。自动模式换字段直接重算，手改后锁定。旧版还列出 1 类，Next 的可编辑断点方案需 2–10 类。Rust classic_editor_chicago 与双端 visit358 通过，旧版人口计数 38/28/11、精确 40/26/11，手改 30000 并换回 UND5 得 77/0/0，工具创建固定方案并用于独立人口地图。runs/phase358/frozen.png 另发现嵌入对话框重复显示滑块。
 
 ## 复核依据
 

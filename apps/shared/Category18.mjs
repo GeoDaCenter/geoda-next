@@ -64,7 +64,8 @@ export function seed(draft,result) {
 }
 export function request(draft) {
   if(draft.standard) return {field:draft.field,method:draft.method,k:draft.k};
-  if(!draft.breaks) return {field:draft.field,method:draft.source==='manual'?'geoquantile':draft.source,k:draft.k};
+  if(!draft.breaks) return {field:draft.field,method:draft.source==='manual'?'geoquantile':draft.source,k:draft.k,
+    ...(draft.source==='geojenks'&&draft.naturalBreaks!=='exact'?{naturalSeed:123456789}:{})};
   const {field,k,title,colors,labels,boundary}=draft;
   const breaks=draft.breaks.map(s=>Number(String(s).trim()||NaN));
   if(breaks.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=breaks[i-1])))

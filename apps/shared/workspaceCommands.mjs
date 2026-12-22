@@ -247,9 +247,9 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 1–9 increasing breaks and matching colors, or a source and k to derive fixed breaks. An optional period selects a zero-based time index within the field group. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 1–9 increasing breaks and matching colors, or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
     {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),
-      source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(1,9,{type:'number'}),
+      naturalBreaks:choice('classic','exact'),source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(1,9,{type:'number'}),
       colors:list(2,10,color),labels:list(2,10,string(128)),boundary:choice('mixed','lower','upper')},
     ['epoch','action','title','field']),
   tool('cartogram_save','Save Circle Color class codes by row key into a new field. Missing colors remain blank. Returns a new epoch.',
@@ -942,12 +942,16 @@ export async function workspaceCommand(name,args,host){
     const group=groupOf(initial.theme.time,args.field);
     const field=period===undefined?args.field:group?.fields[period];
     if(!field)throw Error('Choose an existing period for a grouped variable');
-    let definition;
+    if(args.naturalBreaks!=null&&source!=='geojenks')throw Error('Use naturalBreaks with geojenks');
+    const naturalBreaks=source==='geojenks'?args.naturalBreaks??'classic':undefined;
+    let definition,derivation;
     if(source){
       if(['breaks','colors','labels','boundary'].some(key=>key in args))
         throw Error('Use a classification source or fixed breaks, not both');
-      const draft={...categoryDraft(initial.theme,'new'),title,field,k,source};
-      const result=await host.query(epoch,{model:'category_preview',options:categoryRequest(draft)});
+      const draft={...categoryDraft(initial.theme,'new'),title,field,k,source,naturalBreaks};
+      const options=categoryRequest(draft);
+      if(naturalBreaks)derivation={naturalBreaks,naturalSeed:options.naturalSeed};
+      const result=await host.query(epoch,{model:'category_preview',options});
       current();
       definition=categoryRequest(seedCategory(draft,result)).definition;
     }else{
@@ -965,7 +969,7 @@ export async function workspaceCommand(name,args,host){
       await host.categories(epoch,{action:'store',definition});
       current();
     }
-    return {epoch,field,style,definition,...(group?{group:group.name,period:group.fields.indexOf(field)}:{}),created:action==='create',legend:preview.theme.legend};
+    return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
   if(name==='geoda_rate_calculate'){

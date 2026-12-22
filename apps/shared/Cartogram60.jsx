@@ -461,7 +461,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       {error&&<p role="alert">{error}</p>}
       <button style={{marginTop:12}} onClick={onClose}>{t('Close')}</button>
     </aside>
-    {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={data.color} target="Cartogram" close={()=>show('')}
+    {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={{breaks:data.color.breaks,legend:legend.map((item,i)=>({...item,color:fill[i]}))}} target="Cartogram" close={()=>show('')}
       onStore={async(definition,color,theme)=>{
         show('');
         await change({style:'custom:'+definition.title,color,k:definition.colors.length},theme.profiles);

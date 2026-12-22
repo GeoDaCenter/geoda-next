@@ -1,4 +1,4 @@
-import {useMapText} from './locale.jsx';
+import {useMapText,usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
 import {groupedFields,groupOf} from './time20.mjs';
@@ -86,8 +86,8 @@ function Distribution({preview,selected,choose,enabled}){
     <small>{t('Click a bar to select its observations.')}</small>
     <div className="cat-bars" style={widths.length?{gap:0}:undefined} data-counts={JSON.stringify(legend.map(c=>c.count))}>
       {bars.map(({color,label,count},i)=>(
-        <button key={i} style={widths[i]!=null?{flex:widths[i]+' 1 0px',minWidth:count?2:0,overflow:'hidden',containerType:'inline-size'}:undefined} title={label+' · '+counts[i]+' of '+count+' selected'} data-category={i+1}
-          aria-label={label+', '+count+' observations'} disabled={!count||!enabled}
+        <button key={i} style={widths[i]!=null?{flex:widths[i]+' 1 0px',minWidth:count?2:0,overflow:'hidden',containerType:'inline-size'}:undefined} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
+          aria-label={label+', '+count+' '+t('observations')} disabled={!count||!enabled}
           onClick={e=>choose(e,classes,i)}>
           <b>{count}</b>
           <span style={{height:count/max*85+'%',background:color}}>
@@ -96,7 +96,7 @@ function Distribution({preview,selected,choose,enabled}){
         </button>
       ))}
     </div>
-    {widths.length?<div className="cat-axis" aria-label="Breaks">
+    {widths.length?<div className="cat-axis" aria-label={t('Breaks')}>
       {ticks.map(({value,at})=><span key={at} style={{left:at+'%'}}>{compact(value)}</span>)}
     </div>:<div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>}
     <div className="cat-legend">
@@ -145,7 +145,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}){
 }
 
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}){
-  const t=useMapText();
+  const t=usePlotText();
   const [focus,focusCut]=useState(null);
   const [selectedCut,selectCut]=useState(0);
   const [saving,saveField]=useState(false);
@@ -326,6 +326,13 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
               </select>
             </label>
             {classes}
+            {draft.source==='geojenks'&&<label>{t('Natural breaks algorithm')}
+              <select id="category-solver" value={draft.naturalBreaks??'classic'}
+                onChange={e=>edit({naturalBreaks:e.target.value,breaks:null,labels:null})}>
+                <option value="classic">{t('Classic GeoDa')}</option>
+                <option value="exact">{t('Exact Jenks')}</option>
+              </select>
+            </label>}
             <label>{t('Color Scheme')}
               <select id="category-scheme" value={draft.scheme}
                 onChange={e=>edit({scheme:e.target.value,colors:e.target.value==='custom'?draft.colors:

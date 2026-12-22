@@ -357,19 +357,25 @@ struct Preview {
     k: usize,
     definition: Option<Definition>,
     periods: Option<Vec<String>>,
+    #[serde(rename = "naturalSeed")]
+    natural_seed: Option<u32>,
 }
 pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let request: Preview = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
     let profiles = request.definition.into_iter().collect();
     let column = request.field.as_str();
-    let result = Theme::build(
+    if request.natural_seed.is_some() && request.method != "geojenks" {
+        return Err("Use a seed only for Natural Breaks".into());
+    }
+    let result = Theme::classify_with_seed(
         ds,
-        column,
+        (column, column),
         column,
         column,
         &request.method,
         request.k,
         profiles,
+        request.natural_seed,
     )?;
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
@@ -453,6 +459,19 @@ pub use geoda_statistics::quantile;
 #[cfg(test)]
 mod fixed_periods {
     use super::*;
+    #[test]
+    fn classic_editor_chicago() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ChicagoCCA.geojson"))
+            .unwrap();
+        let mut o = json!({"field":"TOT_POP","method":"geojenks","k":3,"naturalSeed":123456789});
+        let p = preview(&ds, &o).unwrap();
+        assert_eq!(p["theme"]["breaks"], json!([29936., 63170.]));
+        o["field"] = json!("UND5");
+        assert_eq!(preview(&ds, &o).unwrap()["theme"]["breaks"], json!([2062., 4343.]));
+        o["method"] = json!("geoequal");
+        assert!(preview(&ds, &o).is_err());
+    }
+
     #[test]
     fn car_ownership_ranges() {
         let ds =
