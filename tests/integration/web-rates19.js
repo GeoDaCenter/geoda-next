@@ -138,6 +138,8 @@ async function run(ctx){
       check(Number(r.cells[1].textContent)===values[i],'Calculator value '+i);
     });
   }
+  await set('#calc-x','gdp');
+  await set('#calc-y','pop');
   await set('#calc-field','r_gdpcap');
   await preview(raw);
   await set('#calc-operation','eb');

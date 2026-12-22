@@ -15,7 +15,7 @@ import { Calculation96 } from './Calculation96.jsx';
 import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
-import { rateFields } from './rates19.cjs';
+import { calculatorFields as rateFields } from './rates19.cjs';
 import { specialDefaults,calculatorOptions,dateFormula, dates, formats, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
@@ -374,7 +374,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   }
   function update(next) {
     if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
-    if (next.mode==='rates' && (!field.trim() || (rates && field===rateFields[settings.op])))
+    if (next.mode==='rates' && next.x && next.y && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
     if (next.mode==='lag' && next.x && (!field.trim() || field===rateFields[settings.op] || field==='W_'+settings.x))
       setField('W_'+next.x);
@@ -490,7 +490,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
-    (tool !== 'calculate' || (rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y) : calculated.trim()));
+    (tool !== 'calculate' || (rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y && (!settings.op.startsWith('spatial') || stats.project?.weightNames?.includes(settings.name))) : calculated.trim()));
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e) => setError(e.message || String(e));
 

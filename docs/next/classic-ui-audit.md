@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3、4.4、4.5、4.6|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3、4.4、4.5、4.6、4.7|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -50,7 +50,7 @@
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
 |Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|两端已核对各模式、缺失值、邻居与状态保护，赋值和时间控件见 4.1、4.2|
-|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|Special 至 Spatial Lag 见 4.3–4.6，Rates 和 Date/Time 待核对|
+|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|Special 至 Rates 见 4.3–4.7，Date/Time 待核对|
 
 ## 第三轮 Tools、Weights Manager、Maps and Rates
 
@@ -566,6 +566,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §12.3.1 截图](https://lanselin.github.io/introbook_vol1/pics/pics12/12_06_lagincalc.png)。旧版无矩阵时三项仍可见，默认标准化开、对角线关、中位数关。选中对角线后切中位数，两项被取消且禁用，退出中位数复原默认值。Open weights file 打开 Weights Manager。返回计算器，缺矩阵 Apply 提示选择权重。
 - Next 从计算器直接打开独立管理器，保留变量。去掉 SERV_16 示例预选，空变量或缺权重禁用预览。geoda_spatial_lag 可分页、指定权重 ID 读取分项、新建列。Rust 共用 transform / lagdetail。桌面表格的 CSP 拒绝内嵌 style，明细迁入 table.css，实测两端 5 列不重叠。另发现 Grid、Aggregate85、Join61 有同类写法，列入后续对应项。
 - runs/phase219 两端 Guerry，打开管理器并用工具新建 K4。行 01 的 4 邻居 38、39、69、71，Litercy 均值 44.75、和 179、中位数 38.5，含自身和 216、均值 43.2。逐项核算、选择邻居 4 行和保存 85 行通过。本轮未重验连续权重或核权重数值。
+
+### 4.7　Calculator / Rates · 阶段 220
+
+- [卷一 §6.2.2.1 率计算图](https://lanselin.github.io/introbook_vol1/pics/pics05/05_05_ratescalculator.png)。旧版默认 Raw Rate，结果与两个输入留空，保留 Add Variable 和权重入口，六种方法中两种空间率显示权重列表。实测 Spatial Rate 无权重 Apply 触发 Weight matrix required。核对 FieldNewCalcRateDlg.cpp 和 RateSmoothing.cpp。
+- Next 去掉数据集特例，空间方法须选权重，保留预览、换算倍数和写回确认。第六项 EB Rate Standardization 仅在表格，复用 Rust Moran 的未舍入率、方差截断与标准误。geoda_rate_calculate 支持 ebstandard。表格保留缺失行和零分母为 null，空间方法剔除无效邻居，无有效邻居的结果缺失。地图仍检查完整数据。
+- Electron/Metal 中文、Chromium 英文实测 gdp / pop 首行 3.427400914634146。acu_mic_4q / pop 按独立公式逐行比对 MCP/WebMCP 分页、界面和命令各写一列，184 行中 65 行缺失。3 个 Rust 测试通过，rates19 与旧版 C++ 固定结果 1472 项最大绝对误差 0。见 runs/phase220。
 
 ## 复核依据
 

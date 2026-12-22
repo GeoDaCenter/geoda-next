@@ -182,7 +182,8 @@ assert.throws(()=>saveRates('',keys,native.eb1.values));
 assert.throws(()=>saveRates('bad',keys,[1]));
 assert.throws(()=>calculatorSpec({op:'change',x:'gdp',y:'pop'}));
 assert.throws(()=>calculatorSpec({op:'rate',x:'gdp',y:'pop',scale:0}));
-assert.throws(()=>study(calculatorSpec({op:'eb',x:'pop',y:'acu_zik_3q'})),/denominator/);
+const partial=study(calculatorSpec({op:'eb',x:'pop',y:'acu_zik_3q'})).values;
+assert.deepEqual(partial.map(v=>v==null),rows.map(r=>!r.acu_zik_3q));
 assert.throws(()=>study({...recipe.rate1,options:{classification:'invalid'}}));
 const summary={passed:true,sample:'Ceara',rows:rows.length,recipes:Object.keys(recipe).length,comparisons,
   cppChecks,cppMaxAbsError,revision:ref.revision,fixture:ref.fixture,

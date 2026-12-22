@@ -28,11 +28,23 @@ impl Prior {
     }
 }
 impl Sample {
-    fn read(ds: &Dataset, fields: &[String]) -> Result<Self, String> {
-        let events = column(ds, &fields[0])?;
-        let base = column(ds, &fields[1])?;
+    fn read(ds: &Dataset, fields: &[String], table: bool) -> Result<Self, String> {
+        let read = |name: &str| {
+            if table && ds.numeric_buffer(name).is_some() {
+                Ok(ds.numeric(name))
+            } else {
+                column(ds, name)
+            }
+        };
+        let events = read(&fields[0])?;
+        let base = read(&fields[1])?;
         let mut raw = Vec::with_capacity(events.len());
         for (i, (&e, &d)) in events.iter().zip(&base).enumerate() {
+            // Table output retains every source slot. Maps require a complete sample.
+            if table && (!e.is_finite() || !d.is_finite() || d == 0.) {
+                raw.push(f64::NAN);
+                continue;
+            }
             if e < 0. || d <= 0. {
                 return Err(format!(
                     "Row {} needs nonnegative events and a positive denominator",
@@ -45,7 +57,7 @@ impl Sample {
     }
     fn scaled(&self, scale: f64) -> Result<Vec<f64>, String> {
         let rates: Vec<_> = self.raw.iter().map(|&x| x * scale).collect();
-        if rates.iter().all(|v| v.is_finite()) {
+        if rates.iter().all(|v| !v.is_infinite()) {
             Ok(rates)
         } else {
             Err("Rate outside numeric range".into())
@@ -131,10 +143,10 @@ pub(super) fn smooth(
     if scale <= 0. || !scale.is_finite() {
         return Err("Set a positive rate multiplier".into());
     }
-    let sample = Sample::read(ds, fields)?;
+    let sample = Sample::read(ds, fields, options.table && method != "change")?;
     let mut first = sample.scaled(scale)?;
     if method == "change" {
-        let second = Sample::read(ds, &fields[2..])?.scaled(scale)?;
+        let second = Sample::read(ds, &fields[2..], false)?.scaled(scale)?;
         let delta: Vec<_> = second.iter().zip(&first).map(|(b, a)| b - a).collect();
         let up = matching(&delta, |v| *v > 0.);
         let same = matching(&delta, |v| *v == 0.);
@@ -149,7 +161,11 @@ pub(super) fn smooth(
             "values":delta,"periods":[first,second]
         }));
     }
-    let global = sample.moments(&(0..first.len()).collect::<Vec<_>>())?;
+    let valid = matching(&first, |v| v.is_finite());
+    if valid.is_empty() {
+        return Err("No valid event and base pairs".into());
+    }
+    let global = sample.moments(&valid)?;
     if method == "risk" && global.mean == 0. {
         return Err("Excess risk requires positive total events".into());
     }
@@ -165,11 +181,23 @@ pub(super) fn smooth(
     let mut weights = Vec::new();
     if method != "rate" {
         for (i, value) in first.iter_mut().enumerate() {
+            if value.is_nan() {
+                continue;
+            }
             let prior = if let Some(graph) = &neighbors {
                 // §12.4 GeoDa rate maps use connectivity only, even for
                 // continuous weights. Count the focal row exactly once.
                 let mut hood = vec![i];
-                hood.extend(graph[i].iter().copied().filter(|&j| j != i));
+                hood.extend(
+                    graph[i]
+                        .iter()
+                        .copied()
+                        .filter(|&j| j != i && sample.raw[j].is_finite()),
+                );
+                if hood.len() == 1 && options.table {
+                    *value = f64::NAN;
+                    continue;
+                }
                 if hood.len() == 1 {
                     return Err(format!("Row {} has no neighbors", ds.keys[i]));
                 }

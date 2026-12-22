@@ -2,7 +2,7 @@ import React from 'react';
 import {groupOf} from './time20.mjs';
 import {TimeOperands32} from './Table32.jsx';
 import { Lag22, RateWeights22 } from './Lag22.jsx';
-import { rateTools } from './rates19.cjs';
+import { calculatorRates } from './rates19.cjs';
 import {usePlotText} from './locale.jsx';
 import { operations,specialDefaults } from './Calculator17.mjs';
 
@@ -46,9 +46,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
       return update({mode:id,op:'lag',x:'',name});
     }
     if (id==='rates') {
-      const names=numeric.map(c=>c.name);
-      const [x,y]=[['gdp','pop'],['DIS20','PTOT20']].find(pair=>pair.every(c=>names.includes(c)))||names;
-      return update({mode:id,op:'rate',x:x??'',y:y??'',scale:'1',name});
+      return update({mode:id,op:'rate',x:'',y:'',scale:'1',name});
     }
     change({mode:id, op:operations[id] ? Object.keys(operations[id])[0] : '',
       x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
@@ -93,23 +91,24 @@ export function Calculator17({children,field, fields, settings, update, warning,
     {children}
     {mode==='lag' && <Lag22 {...{field,settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
     {mode==='rates' && <>
-      <label>Method
+      <label>{t('Method')}
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
-          {Object.entries(rateTools).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
+          {Object.entries(calculatorRates).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
         </select>
       </label>
-      {op!=='risk' && constant('scale','Rate multiplier',settings.scale)}
-      {['x','y'].map((key,i)=><label key={key}>{i?'Base Variable':'Event Variable'}
+      {!['risk','ebstandard'].includes(op) && constant('scale','Rate multiplier',settings.scale)}
+      {['x','y'].map((key,i)=><label key={key}>{t(i?'Base Variable':'Event Variable')}
         <select id={'calc-'+key} value={settings[key]} onChange={e=>change({[key]:e.target.value})}>
-          {!settings[key] && <option value="">Choose a variable…</option>}
+          <option value="">{t('Choose a variable')}</option>
           {numeric.map(c=><option key={c.name}>{c.name}</option>)}
         </select>
       </label>)}
-      {op.startsWith('spatial') && <RateWeights22 names={stats.project?.weightNames} value={settings.name}
-        onChange={name=>change({name})}/>}
-      <small className="tool-wide">{op.startsWith('spatial')?'The focal area and neighbors each count once. For continuous weights divide two spatial lags. ':
-        op==='risk'?'Observed events divided by expected events. ':'Use 1 for the rate per person, or 100000 for a rate per 100,000. '}
-        Events must be nonnegative and the base must be positive.</small>
+      <RateWeights22 names={stats.project?.weightNames} value={settings.name} active={stats.project?.activeWeights}
+        required={op.startsWith('spatial')} onChange={name=>change({name})} open={()=>client.openWeights(stats.epoch)}/>
+      <small className="tool-wide">{t(op.startsWith('spatial')?'Each area and its neighbors count once.':
+        op==='risk'?'Observed events divided by expected events.':
+        op==='ebstandard'?'Standardized difference from the pooled rate.':
+        'Use 1 for a per-person rate or 100000 for a rate per 100,000.')} {t('Missing inputs and zero bases produce missing results.')}</small>
     </>}
     {operations[mode] && <>
       {mode==='bivariate'?<>

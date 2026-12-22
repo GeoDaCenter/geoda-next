@@ -106,6 +106,37 @@ fn exact_radius_counts_self_excludes_border_and_preserves_slot_order() {
 }
 
 #[test]
+fn calculator_rates_keep_slots_and_exclude_invalid_pairs() {
+    let ds = crate::csv::read(
+        b"events,pop\n1,100\n2,0\n,100\n3,100\n",
+        &Default::default(),
+    )
+    .unwrap();
+    let fields = named(&["events", "pop"]);
+    let table = json!({"table":true,"scale":1});
+    let calc = |m| run(&ds, m, &fields, &table).unwrap()["values"].clone();
+    assert_eq!(calc("rate"), json!([0.01, null, null, 0.03]));
+    assert_eq!(calc("risk"), json!([0.5, null, null, 1.5]));
+    assert_eq!(calc("eb"), json!([0.02, null, null, 0.02]));
+    let z = calc("ebstandard");
+    for i in [1, 2] {
+        assert!(z[i].is_null());
+    }
+    let v = 0.5_f64.sqrt();
+    assert!((z[0].as_f64().unwrap() + v).abs() < 1e-12);
+    assert!((z[3].as_f64().unwrap() - v).abs() < 1e-12);
+    for opts in [json!({}), json!({"table":true,"scale":100})] {
+        assert!(run(&ds, "ebstandard", &fields, &opts).is_err());
+    }
+    let graph = [vec![1, 3], vec![0], vec![3], vec![2]];
+    let opts: Options = serde_json::from_value(table).unwrap();
+    for m in ["spatialrate", "spatialeb"] {
+        let r = rates19::smooth(m, &ds, &fields, &opts, Some(&graph)).unwrap();
+        assert_eq!(r["values"], json!([0.02, null, null, null]));
+    }
+}
+
+#[test]
 fn rates_keep_both_periods_on_one_scale_and_reject_bad_denominators() {
     let ds = crate::csv::read(
         b"events,pop,next,zero\n1,10,4,0\n3,90,3,1\n",

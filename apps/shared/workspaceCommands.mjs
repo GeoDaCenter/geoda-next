@@ -16,7 +16,7 @@ import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
 import {quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
-import {calculatorSpec,rateLegend,saveRates} from './rates19.cjs';
+import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
@@ -184,8 +184,8 @@ export const workspaceTools=[
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
-  tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Supply weightsName for named spatial weights. Excess risk is unscaled.',
-    {epoch,kind:choice(...rateKinds),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
+  tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
+    {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
@@ -725,12 +725,13 @@ export async function workspaceCommand(name,args,host){
     if(initial.rows>1000||x===y||![x,y].every(f=>initial.theme.columns.includes(f)))
       throw Error('Use two distinct numeric fields with up to 1000 rows');
     if(name&&!['spatialrate','spatialeb'].includes(op))throw Error('Only spatial rates use weights');
-    if(op==='risk'&&scale!=null&&scale!==1)throw Error('Excess risk has no scale factor');
+    if(!name?.trim()&&['spatialrate','spatialeb'].includes(op))throw Error('Choose spatial weights');
+    if(['risk','ebstandard'].includes(op)&&scale!=null&&scale!==1)throw Error('This method has no scale factor');
     if(args.field&&('offset' in args||'limit' in args))throw Error('Save all rows without paging');
     const {keys,values}=await host.query(epoch,calculatorSpec({op,x,y,scale,name}));
     current();
     if(keys.length!==initial.rows)throw Error('Incomplete rate results');
-    const {fields}=saveRates(args.field??'preview',keys,values);
+    const {fields}=saveRates(args.field??'preview',keys,values,true);
     if(!args.field){
       const {offset=0,limit=50}=args;
       return {epoch,total:keys.length,offset,rows:keys.slice(offset,offset+limit).map((key,i)=>({key,value:values[offset+i]}))};

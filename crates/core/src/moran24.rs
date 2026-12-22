@@ -78,7 +78,7 @@ pub(crate) fn crude(
     ))
 }
 
-fn standardized_rates(events: &[f64], base: &[f64]) -> Result<Vec<f64>, String> {
+pub(crate) fn standardized_rates(events: &[f64], base: &[f64]) -> Result<Vec<f64>, String> {
     let RateSample {
         mut raw,
         beta: rate,

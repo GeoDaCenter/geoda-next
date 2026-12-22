@@ -336,8 +336,8 @@ fn geoda_inference_stops_at_first_failure_and_skips_islands() {
 
 pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<Value, String> {
     let arity = match method {
-        "rate" | "risk" | "eb" | "spatialrate" | "spatialeb" | "bivariate" | "localproduct"
-        | "dbscan" => 2,
+        "rate" | "risk" | "eb" | "ebstandard" | "spatialrate" | "spatialeb" | "bivariate"
+        | "localproduct" | "dbscan" => 2,
         "change" => 4,
         "knn" => 0,
         "lagmean" | "correlogram" | "geary" | "joins" | "correction" | "inference" => 1,
@@ -357,6 +357,14 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
     match method {
         "rate" | "change" | "risk" | "eb" | "spatialrate" | "spatialeb" => {
             rates(method, ds, x, &opts)
+        }
+        "ebstandard" => {
+            if !opts.table || opts.scale.unwrap_or(1.) != 1. {
+                return Err("EB rate standardization is an unscaled table calculation".into());
+            }
+            let values =
+                crate::moran24::standardized_rates(&ds.numeric(&x[0]), &ds.numeric(&x[1]))?;
+            Ok(json!({"keys":ds.keys,"values":values}))
         }
         "knn" => nearest(ds, &opts),
         "correlogram" => correlogram(ds, column(ds, &x[0])?, &opts),

@@ -110,6 +110,8 @@ async function calculate32(part){
   await wait(()=>q('#tools-ready[data-ready=true][data-tool=calculate]'));
   if(part==='rates'){
     await click('#calc-rates');
+    await set('#calc-x','DIS20');
+    await set('#calc-y','PTOT20');
     if(q('#calc-x').value!=='DIS20'||q('#calc-y').value!=='PTOT20')throw Error('Disability rate variables');
     await set('#calc-operation','spatialrate');
     for(const [name,expected] of [['oaxaca_q',.103271126],['oaxaca_k6',.113559322],['oaxaca_idk6',.113559322]]){

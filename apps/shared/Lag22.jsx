@@ -3,13 +3,21 @@ import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {LagFormula69} from './Lag69.jsx';
 
-export function RateWeights22({names=[],value,onChange}){
-  return <label>Weights
-    <select data-rate-weights="" value={value} onChange={e=>onChange(e.target.value)}>
-      <option value="">Queen · first order</option>
-      {names.map(name=><option key={name}>{name}</option>)}
-    </select>
-  </label>;
+export function RateWeights22({names=[],value,onChange,required=true,active,open}){
+  const t=usePlotText();
+  const version=JSON.stringify([active,names]);
+  useEffect(()=>{
+    if(open&&!names.includes(value)&&(value||active))onChange(active||'');
+  },[version]);
+  return <>
+    {required&&<label>{t('Weights')}
+      <select id={open?'calc-weights':undefined} data-rate-weights="" value={value} onChange={e=>onChange(e.target.value)}>
+        <option value="">{open?t('Choose weights…'):t('Queen · first order')}</option>
+        {names.map(name=><option key={name}>{name}</option>)}
+      </select>
+    </label>}
+    {open&&<button id="calc-open-weights" type="button" onClick={open} title={t('Open weights file')}>{t('Weights Manager')}</button>}
+  </>;
 }
 
 export function Lag22({field,settings,change,numeric,client,epoch,project}){
