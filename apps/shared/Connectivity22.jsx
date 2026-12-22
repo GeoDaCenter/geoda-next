@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
 import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
@@ -32,13 +33,14 @@ export function histogram(rows,intervals=0){
 }
 
 function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}){
+  const t=usePlotText();
   const bars=useMemo(()=>histogram(result.matrix.neighbors,intervals),[result,intervals]);
   const active=new Set(selected);
   const brush=useBrush(bars,([a,b,c,d])=>bars.flatMap(({x,y,w,slots})=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
     {onSelect,onPreview,onCancel},(_,slot)=>bars[slot]?.slots||[]);
   return <svg {...brush.bind} className="wm-chart" viewBox="0 0 564 325" aria-label="Connectivity Histogram"
       onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
-    {axes&&<><text x={34} y={18}>Frequency</text>
+    {axes&&<><text x={34} y={18}>{t('Frequency')}</text>
     <line x1={35} x2={548} y1={274} y2={274} stroke="#557287"/></>}
     {bars.map(({degree,x,y,w,h,slots},i)=>{
       const count=slots.filter(i=>active.has(i)).length;
@@ -51,7 +53,7 @@ function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,in
             e.preventDefault();
             onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace');
           }} x={x+gap} y={y} width={w-gap*2} height={h} fill={barColor}>
-          <title>{degree} neighbors · {count} selected of {slots.length}</title>
+          <title>{degree} {t('neighbors')} · {count} {t('selected of')} {slots.length}</title>
         </rect>
         {count>0&&<rect pointerEvents="none" x={x+gap} y={274-h*count/slots.length}
           width={w-gap*2} height={h*count/slots.length} fill="#f4651c"/>}
@@ -59,7 +61,7 @@ function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,in
         {axes&&i%Math.max(1,Math.ceil((intervals?51:26)/w))===0&&<text x={x+w/2} y={291} textAnchor="middle">{degree}</text>}
       </g>;
     })}
-    {axes&&<text x={282} y={317} textAnchor="middle">Number of neighbors</text>}
+    {axes&&<text x={282} y={317} textAnchor="middle">{t('Number of neighbors')}</text>}
     {brush.overlay}
   </svg>;
 }
@@ -108,6 +110,7 @@ export function layout(geometry){
 
 function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
   const {centers,paths}=useMemo(()=>layout(data.geometry),[data.geometry]);
+  const t=usePlotText();
   const {matrix:{neighbors:rows},ids,colors}=result;
   const [focus,setFocus]=useState(null);
   const [minimum,setMinimum]=useState('');
@@ -155,16 +158,16 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
   if(!centers.some(Boolean))return <p role="alert">This view requires point or polygon geometry.</p>;
   return <>
     <div className="wm-tools">
-      <label><input type="checkbox" checked={hover} onChange={e=>{leave();setHover(e.target.checked)}}/>Hover</label>
+      <label><input type="checkbox" checked={hover} onChange={e=>{leave();setHover(e.target.checked)}}/>{t('Hover')}</label>
       <label title="Change Fill Color of Neighbors">Neighbors<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>
-      <label title="Change Outline Color of Neighbors">Outline<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>
+      <label title="Change Outline Color of Neighbors">{t('Outline')}<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>
       {graph&&<>
-        <label>Edges<input type="color" value={edge} onChange={e=>setEdge(e.target.value)}/></label>
+        <label>{t('Edges')}<input type="color" value={edge} onChange={e=>setEdge(e.target.value)}/></label>
         <select aria-label="Edge thickness" value={width} onChange={e=>setWidth(e.target.value)}>
-          <option value=".5">Light</option><option value="1">Normal</option><option value="2">Strong</option>
+          <option value=".5">{t('Light')}</option><option value="1">{t('Normal')}</option><option value="2">{t('Strong')}</option>
         </select>
-        <label><input type="checkbox" checked={hide} onChange={e=>setHide(e.target.checked)}/>Hide Map</label>
-        <label>Fill<input aria-label="Fill Opacity" type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/></label>
+        <label><input type="checkbox" checked={hide} onChange={e=>setHide(e.target.checked)}/>{t('Hide Map')}</label>
+        <label>{t('Fill')}<input aria-label="Fill Opacity" type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/></label>
       </>}
       <button disabled={zoom<=1} aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom/1.4))}>−</button>
       <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
@@ -184,19 +187,19 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
           stroke={around.has(i)?outline:'#728996'}
           fillOpacity={active.has(i)||around.has(i)?1:opacity/100}
           fill={active.has(i)?'#f3621c':around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':'#e2edf2'}>
-          <title>{ids[i]} · {rows[i].length} neighbors</title></path>)}
+          <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></path>)}
         {graph&&<>
           <path d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
           {marked&&<path data-links35="" d={marked} fill="none" stroke="#0072d4" strokeWidth="2.4" pointerEvents="none"/>}
           {centers.map((p,i)=>p&&<circle key={i} data-slot={i} data-related={around.has(i)} cx={p[0]} cy={p[1]}
             r={active.has(i)?4:around.has(i)?3:2} fill={active.has(i)?'#f3621c':around.has(i)?fill:edge}>
-            <title>{ids[i]} · {rows[i].length} neighbors</title></circle>)}
+            <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></circle>)}
         </>}
         {brush.overlay}
       </svg>
     </div>
     <div className="wm-status" data-neighbor-count={around.size}>
-      {active.size===1?ids[[...active][0]]:active.size+' selected'} · {around.size} neighbors
+      {active.size===1?ids[[...active][0]]:active.size+' '+t('selected')} · {around.size} {t('neighbors')}
       {around.size>0&&' · '+[...around].map(i=>ids[i]).join(', ')}
     </div>
   </>;

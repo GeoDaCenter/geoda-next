@@ -62,8 +62,10 @@ async function exercise(step){
     await change('#weights22-active','CellQueen');
     await wait(()=>links()===12);
     await click('#weights22-map');
-    q('[data-weightops39] details').open=true;
-    await click('[data-ops39-name="Chain"]');
+    const list=q('#weights22-active');
+    Array.from(list.options).find(o=>o.value==='Chain').selected=true;
+    list.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>q('#ops39-intersection:enabled'));
     await change('#ops39-name','Common');
     await click('#ops39-intersection');
     await wait(()=>q('#weights22-active').value==='Common'&&links()===6);

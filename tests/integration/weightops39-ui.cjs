@@ -101,9 +101,10 @@ async function operations39(step){
   if(step==='mutual'){
     await click('#ops39-mutual');
   }else if(step!=='inclusive'){
-    await click('[data-weightops39] summary');
-    await click('[data-ops39-name=d73]');
-    if(step==='three')await click('[data-ops39-name=inclusive]');
+    const list=q('#weights22-active');
+    for(const o of list.options)if(o.value==='d73'||step==='three'&&o.value==='inclusive')o.selected=true;
+    list.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>q('#ops39-union:enabled'));
     if(!q('#ops39-inclusive').disabled)throw Error('Make Symmetric requires one matrix');
   }
   await set('#ops39-name',step);

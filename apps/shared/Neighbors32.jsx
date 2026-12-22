@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 
 // On the map this is an overlay. Only Add Neighbors to Selection in the
@@ -54,16 +55,17 @@ export function NeighborControls({project,count,change}){
 }
 
 export function Isolates({result,onSelect}){
+  const t=usePlotText();
   const isolated=[],connected=[];
   result.matrix.neighbors.forEach((row,i)=>(row.some(j=>j!==i)?connected:isolated).push(i));
   if(!isolated.length)return null;
-  return <aside className="wm-row" style={{padding:7,borderRadius:6,background:'#fff4e4'}}
+  return <aside className="wm-row" style={{padding:7,borderRadius:6,background:'color-mix(in srgb, #e6a24a 15%, transparent)'}}
     data-isolates={isolated.length}>
-    <b>{isolated.length} without neighbors</b>
-    <button id="weights32-isolates" onClick={()=>onSelect(isolated,'replace')}>Select Isolates</button>
+    <b>{isolated.length} {t('without neighbors')}</b>
+    <button id="weights32-isolates" onClick={()=>onSelect(isolated,'replace')}>{t('Select Isolates')}</button>
     <button id="weights32-connected" disabled={!connected.length}
-      onClick={()=>onSelect(connected,'replace')}>Select Connected ({connected.length})</button>
-    <small>Isolates have no spatial lag. Save the connected selection for spatial analysis.</small>
+      onClick={()=>onSelect(connected,'replace')}>{t('Select Connected')} ({connected.length})</button>
+    <small>{t('Isolates have no spatial lag. Save the connected selection for spatial analysis.')}</small>
     <small title={isolated.map(i=>result.ids[i]).join(', ')}>
       IDs · {isolated.slice(0,8).map(i=>result.ids[i]).join(', ')}{isolated.length>8?' …':''}
     </small>
