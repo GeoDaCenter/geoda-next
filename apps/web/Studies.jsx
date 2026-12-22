@@ -29,6 +29,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const [hidden, hide] = useState(false);
   const pos = useRef();
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
+  const version=item.version??0;
   const map=item.kind==='mapView';
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
   const minWidth=animation?385:item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
@@ -100,10 +101,10 @@ function FloatingView({ item, focus, close, z, ...props }) {
           drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
         <Study
           {...props}
-          version={item.version??0}
+          version={version}
           state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,movieRevision:item.movieRevision,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
-            if(recordWindow(item,item.version??0,fields,options,summary,props.state.activeWeights))describe(fields?.join(' × '));
+            if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe(fields?.join(' × '));
           }}
           onClose={close}
           owner={item.id}

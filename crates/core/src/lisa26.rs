@@ -1,6 +1,8 @@
 //! GeoDa I §§16.3–16.6. LISA inference can be refiltered without resampling.
 mod connected;
-use crate::{dataset::Dataset, lesson_spatial::geoda_fdr, moran23::weights, weights22::Manager};
+use crate::{
+    dataset::Dataset, lesson_spatial::geoda_fdr, moran23::analysis_weights, weights22::Manager,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -48,14 +50,7 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
             params["alpha"].as_f64().ok_or("Set a target alpha.")?,
         );
     }
-    let w = if let Some(spec) = params.get("knn") {
-        if !name.is_empty() {
-            return Err("Specify a named matrix or geographic neighbors.".into());
-        }
-        crate::lisa28::geographic(ds, spec)?
-    } else {
-        weights(ds, manager, name)?
-    };
+    let w = analysis_weights(ds, manager, name, params.get("knn"))?;
     // Use exactly the matrix used for the statistic, including temporary
     // geographic KNN and directed links. Do not depend on the active map.
     if options["action"] == "lisaGraph" {

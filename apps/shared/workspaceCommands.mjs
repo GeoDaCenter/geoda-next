@@ -197,7 +197,7 @@ export const workspaceTools=[
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
     {epoch,id,part:choice('plot','legend'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -251,7 +251,7 @@ export const workspaceTools=[
     {epoch,id,format:choice('classicCsv','rowsCsv'),bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
   tool('lisa_save','Save selected outputs from a fitted local spatial analysis or its live significance map. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
-  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
+  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Accepts a global Moran window or a ready localScatter child with plotKind. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
     {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(1,3,string(64)),outputs:list(1,3,choice(...moranOutputs)),analytical:bool},['epoch','id']),
   tool('regression_rows','Read fitted values, residuals and spatial prediction errors in source row order. Coefficients and diagnostics are in the regression window summary.',
     {epoch,id,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
@@ -730,13 +730,15 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
+    ...(item.role==='localScatter'&&item.output.moran?{plotKind:item.output.moran.kind,
+      ...(item.ready?{options:item.plotOptions,summary:item.summary}:{})}:{}),
     ...(item.role==='conditionalLisa'?{summary:{recipe:item.output.split.recipe,axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
     ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
     ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
-    fields:item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
+    fields:item.output.moran?.fields??item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
   const options=view?.options;
@@ -753,6 +755,23 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary,activeWeights){
   if(version!==(item.version??0))return false;
+  if(item.kind==='mapOutput'&&item.role==='localScatter'&&item.output?.moran){
+    // A plot is ready only after the Rust fit for this exact parent recipe.
+    // Keep it out of settings, otherwise it becomes a second project view.
+    const recipe=item.output.moran;
+    const view=summary&&Array.isArray(fields)&&viewState(recipe.kind,fields,options);
+    if(!view||JSON.stringify(fields)!==JSON.stringify(recipe.fields)||view.options.weights!==recipe.options.weights){
+      item.ready=false;
+      item.summary=item.members=item.plotOptions=undefined;
+      return false;
+    }
+    const {members,...stats}=summary;
+    item.summary=stats;
+    item.members=members;
+    item.plotOptions=view.options;
+    item.ready=true;
+    return true;
+  }
   if((['regression','HISTOGRAM','box','SCATTER','matrix','movie','bubble','pcp','3d','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||pairKinds.includes(item.kind)||moranKinds.includes(item.kind)||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
@@ -1380,11 +1399,13 @@ export async function workspaceCommand(name,args,host){
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,id:prior.id,scope:args.scope,matched:keys.length,revision,selectedCount,selectedKeys};
   }
-  if(!referenceRows&&!(name==='geoda_lisa_save'&&linkedLisa&&prior.ready&&lisaSource?.ready)&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
+  const linkedPlot=prior?.kind==='mapOutput'&&prior.role==='localScatter'&&moranKinds.includes(prior.plotKind);
+  const plotRead=linkedPlot&&['geoda_plot_image','geoda_moran_results'].includes(name);
+  if(!referenceRows&&!plotRead&&!(name==='geoda_lisa_save'&&linkedLisa&&prior.ready&&lisaSource?.ready)&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
-    if(!prior.ready||!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(prior.kind)||
+    if(!prior.ready||!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
       part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
     const {width,height,dpi}=args;
     const resize=width!=null||height!=null||dpi!=null;
@@ -1654,7 +1675,7 @@ export async function workspaceCommand(name,args,host){
     return {epoch:next,fields:fields.map(x=>x.field),rows:fit.keys.length};
   }
   if(name==='geoda_moran_results'){
-    if(!prior.ready||!moranKinds.includes(prior.kind))throw Error('Choose a fitted Moran scatter plot');
+    if(!prior.ready||!moranKinds.includes(linkedPlot?prior.plotKind:prior.kind))throw Error('Choose a fitted Moran scatter plot');
     if(args.outputs&&!args.fields)throw Error('Moran outputs require field names');
     if(args.analytical){
       if(prior.kind!=='moran'||args.fields)throw Error('Use a univariate window without output fields');

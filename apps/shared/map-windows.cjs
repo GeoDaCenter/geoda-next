@@ -43,6 +43,13 @@ function position(area,rect,role){
     y:y+shift,width:rest,height:height-shift}};
 }
 function validModel(kind,role,model,n){
+  if(model?.moran){
+    const {kind:method,fields,options}=model.moran;
+    if(role!=='localScatter'||kind!=='diffLocal'||method!=='moranDiff'||
+      !Array.isArray(fields)||!fields.every(f=>typeof f==='string')||
+      !require('./moranViews.cjs').moranOptions(method,fields,options||{})||
+      (options?.weights==='@knn')!==!!model.knn)return false;
+  }
   if(role==='localParallel'&&model&&(!Array.isArray(model.fields)||model.fields.length<2||model.fields.length>32||
     !model.fields.every(f=>typeof f==='string'&&Array.isArray(model.columns?.[f])&&model.columns[f].length===n)))return false;
   if(model&&role==='averagesReport'&&(!Array.isArray(model.report?.coefficients)||!Array.isArray(model.periods)||model.periods.length!==2))return false;

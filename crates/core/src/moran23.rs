@@ -26,9 +26,24 @@ pub fn weights(ds: &Dataset, manager: &Manager, name: &str) -> Result<Weights, S
     }
 }
 
+// Linked global and local views must resolve the identical neighborhood.
+pub fn analysis_weights(
+    ds: &Dataset,
+    manager: &Manager,
+    name: &str,
+    knn: Option<&Value>,
+) -> Result<Weights, String> {
+    match knn {
+        None => weights(ds, manager, name),
+        Some(spec) if name.is_empty() => crate::lisa28::geographic(ds, spec),
+        Some(_) => Err("Specify a named matrix or geographic neighbors.".into()),
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Config {
+    knn: Option<Value>,
     kind: String,
     fields: Vec<String>,
     selected: Vec<usize>,
@@ -268,7 +283,7 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
         }
         selected[i] = true;
     }
-    let w = weights(ds, manager, name)?;
+    let w = analysis_weights(ds, manager, name, opts.knn.as_ref())?;
     let missing: Vec<_> = (0..n)
         .map(|i| {
             !x[i].is_finite()

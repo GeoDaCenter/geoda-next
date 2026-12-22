@@ -869,6 +869,13 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   const titled=sourceGroup||kind==='diffLocal'&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
+  const linkedKind=kind==='diffLocal'?'moranDiff':null;
+  const scatter=linkedKind&&result&&visible.scatter?{
+    renderer:'localScatter',keys:data.keys,
+    title:t(commands.Space[linkedKind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(' - '),
+    moran:{kind:linkedKind,fields:result.fields,options:{weights:name,axisDigits:2}},
+    ...(name==='@knn'?{knn}:{}),
+  }:null;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
@@ -1047,8 +1054,8 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
         display={display} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={detached?null:split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&!multi&&(mapType?<MapWindow role="localScatter"
-        model={{renderer:'localScatter',title:t(result.center?'Median Scatter Plot':'Moran Scatter Plot')+' · '+fields.join(', '),keys:data.keys,result}}
-        track={[result,t]}/>:<Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
+        model={scatter??{renderer:'localScatter',title:t(result.center?'Median Scatter Plot':'Moran Scatter Plot')+' · '+fields.join(', '),keys:data.keys,result}}
+        track={[result,t,scatter?.title]}/>:<Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
     </div>}
     {sensitivity&&popup!=='Cluster Intersections'&&<Sensitivity58 a={result} b={other}
       {...{selected,onSelect,filter,method}} disabled={busy||!!popup}

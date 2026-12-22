@@ -8,7 +8,7 @@ import {Boundary72,Interpret72} from './Interpret72.jsx';
 import {Inference34} from './Inference34.jsx';
 import {Plot,style} from './Explore.jsx';
 import {Moran24,initial24,Serial24} from './Moran24.jsx';
-import {groupOf} from './time20.mjs';
+import {groupOf,periodLabel} from './time20.mjs';
 import commands from './commands.json';
 
 import {usePlotText} from './locale.jsx';
@@ -184,7 +184,7 @@ const css=`
 .mor-root .mor-root-title{white-space:nowrap}
 `;
 
-export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText(),dark=useDark(),uni=kind==='moran';
   const saved=view?.kind===kind?view:null,initial=saved?.options;
   const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind)));
@@ -229,13 +229,13 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
     return job;
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
-  const axis=useMemo(()=>mainLabels(kind,fields,t),[kind,fields,t]);
+  const axis=useMemo(()=>mainLabels(kind,kind==='moranDiff'?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
   usePlotPng(epoch,owner,result&&result.key===key&&result.mask===mask&&result.dynamic===dynamic&&!editing,renderPng);
   const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every(field=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
-    (name===''||name==='@rook'||weightNames.includes(name));
+    (name===''||name==='@rook'||linkedTitle&&name==='@knn'||weightNames.includes(name));
   const spec=params=>({model:'weights22',options:{action:'moran',name,params:{kind,fields,...params}}});
   function reset(){first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
@@ -333,16 +333,16 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
   }
   function savePopup(){
     const names=['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])];
-    const labels=['Standardized Data','Spatial Lag',kind==='moranEB'?'EB Rates':'Difference'];
+    const labels=['Standardized Data','Spatial Lag',kind==='moranEB'?'EB Rates':'Diff Values'];
     setSaveRows(names.map((field,i)=>({field,label:labels[i],checked:true,output:moranOutputs[i]})));
     show('Save Results');
   }
-  const variables=<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
+  const variables=!linkedTitle&&<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
     if(editing)return cancel();
     draft.current={fields,name,revision,result,random,analysis};edit(true);
   }}>{t('Variables & Weights')}…</button>;
   return <WindowFrame as="section" className="xp-root mor-root"
-    pageLabel={t} heading={t(commands.Space[kind])+' · '+(kind==='moranBi'?fields[0]+' / '+axis[1]:axis[0])} optionId="moran23-options"
+    pageLabel={t} heading={linkedTitle??(t(commands.Space[kind])+' · '+(kind==='moranBi'?fields[0]+' / '+axis[1]:axis[0]))} optionId="moran23-options"
     locked={!result||busy||!!popup} count={selected.length} onClose={onClose}
     shortcuts={result&&variables}
     actions={<>
@@ -351,8 +351,8 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
       {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>{t('Analytical Inference')}…</button>}
       <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>{t('Save Results')}…</button>
       <hr/>
-        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
-        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
+        {!linkedTitle&&kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
+        {!linkedTitle&&kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
     </>}
     pages={{
       'Selection Shape':<>

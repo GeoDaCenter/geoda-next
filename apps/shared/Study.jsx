@@ -51,6 +51,7 @@ function Content(props) {
 }
 
 function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, send, onClose, owner }) {
+  const linked=kind==='mapOutput'&&state.output?.moran;
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const [spatial,setSpatial]=useState(null);
@@ -64,7 +65,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
   const current = useRef();
   current.current = { send, query, rev };
   useEffect(() => {
-    if(kind==='mapOutput')return cancel;
+    if(kind==='mapOutput'&&!linked)return cancel;
     let disposed = false;
     current.current
       .query({ model: 'data', ...(lisaKinds.includes(kind)?{method:'conditional'}:kind==='conditional'||kind==='HISTOGRAM'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
@@ -96,7 +97,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
         {error} <button onClick={onClose}>Close</button>
       </p>
     );
-  if (kind==='mapOutput'?!state.output:!sample)
+  if (kind==='mapOutput'&&!linked?!state.output:!sample)
     return (
       <div role="status" style={{ padding: 24 }}>
         Loading variables…
@@ -132,7 +133,16 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
       data-count={props.selected.length}
       style={{ position:'relative', height: '100%', width: '100%', minHeight: 0 }}
     >
-      {kind==='mapOutput'?(
+      {linked?(
+        <Moran23 {...props} kind={linked.kind} view={linked} owner={owner} epoch={epoch} linkedTitle={state.output.title}
+          weightNames={state.weightNames} run={spec=>{
+            if(state.output.knn&&spec.model==='weights22'){
+              const {options}=spec;
+              return query({...spec,options:{...options,name:'',params:{...options.params,knn:state.output.knn}}});
+            }
+            return query(spec);
+          }}/>
+      ):kind==='mapOutput'?(
         <OutputMap {...props} state={state} model={state.output} {...{owner,epoch,mapReady}}/>
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit}/>
