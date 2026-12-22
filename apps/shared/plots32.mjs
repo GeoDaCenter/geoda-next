@@ -20,7 +20,7 @@ export function multiRequest(kind,x,o,profiles){
   const options=kind==='3d'?{neighbors:!!o.neighbors,distances:!!o.distances}:
     {color:plotClass(o.colorField,o.theme,o.k,profiles.find(p=>'custom:'+p.title===o.theme),
       o.theme==='inline'?custom32(o.colorCuts.join(',')):null)};
-  return {model:'multivariate',method:kind,x,options};
+  return {model:'multivariate',method:kind,x,options,...(options.neighbors?{weights:'active'}:{})};
 }
 
 export function conditionalRequest([x,y,h,v],o,profiles){

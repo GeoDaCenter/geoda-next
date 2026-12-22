@@ -488,12 +488,14 @@ function fallbackLayer(scene, canvas) {
   const dense = !scene.bubble && points.count > 50000;
   if (!dense) ctx.globalAlpha = scene.opacity ?? 0.72;
   for (let j = 0; j < points.count; j++) {
-    if (!j || colors[j] !== colors[j - 1]) ctx.fillStyle = palette[colors[j]];
+    const neighbor=scene.adjacent?.has(points.slots[j]);
+    if(scene.sphere)ctx.globalAlpha=neighbor?.4:1;
+    if (scene.sphere||!j || colors[j] !== colors[j - 1]) ctx.fillStyle = neighbor?scene.highlight:palette[colors[j]];
     if (dense) ctx.fillRect(points.x[j] - 1, points.y[j] - 1, 2, 2);
     else {
       ctx.beginPath();
       ctx.arc(points.x[j], points.y[j], points.radius[j], 0, Math.PI * 2);
-      if(scene.sphere)sphereFill(ctx,points,j,palette[colors[j]]);
+      if(scene.sphere)sphereFill(ctx,points,j,neighbor?scene.highlight:palette[colors[j]]);
       if(scene.hollow){
         ctx.strokeStyle=ctx.fillStyle;
         ctx.lineWidth=1.1;
@@ -590,7 +592,7 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
 
 function fallbackPaint(ctx, canvas, scene, slots, n) {
   scene.base ??= fallbackLayer(scene, canvas);
-  ctx.globalAlpha = slots.size ? (scene.pcp||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
+  ctx.globalAlpha = slots.size && !scene.sphere ? (scene.pcp||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
@@ -609,6 +611,7 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
     const { points } = scene;
     for (let j = 0; j < points.count; j++) {
       if (!slots.has(points.slots[j])) continue;
+      if(scene.sphere)ctx.fillStyle=scene.highlight;
       if (!scene.bubble && points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
       else {
         ctx.beginPath();
@@ -723,7 +726,7 @@ function anchor(scene) {
   return null;
 }
 const camera = [35, 23];
-export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay, children }) {
+export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay, adjacent, children }) {
   const dark=useDark();
   const canvas = useRef(),
     layout = useRef(),
@@ -750,7 +753,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     }
   }
   const latest = useRef();
-  latest.current = { selected, onCancel, overlay };
+  latest.current = { selected, onCancel, overlay, adjacent };
   // Read the shared display list on demand. GPU presentation textures may
   // already have been discarded by the time a menu command arrives.
   useLayoutEffect(() => {
@@ -841,7 +844,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
       const model = makeScene(ctx, W, H, {...options,night:darkPaper(options.paper??paper(dark))});
-      scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay };
+      scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay, adjacent: latest.current.adjacent };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       el.dataset.anchor = JSON.stringify(anchor(model));
       if (probe && ['HISTOGRAM','matrix'].includes(options.kind)) el.dataset.intervals = JSON.stringify(
@@ -865,8 +868,15 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   useLayoutEffect(() => {
     if (!scene.current) return;
     scene.current.overlay = overlay;
+    if (scene.current.adjacent !== adjacent) {
+      if (scene.current.adjacent?.size || adjacent?.size) {
+        scene.current.base = null;
+        scene.current.lastDrawn = null;
+      }
+      scene.current.adjacent = adjacent;
+    }
     paint(canvas.current, scene.current, selected, drag.current || held.current);
-  }, [selected,overlay]);
+  }, [selected,overlay,adjacent]);
   useLayoutEffect(() => {
     window.addEventListener('blur', stop);
     return () => {
@@ -1059,7 +1069,7 @@ export const style = `
 .xp-root .xp-caption{font-size:12px;line-height:27px;height:28px;padding:0 15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#3f617e}
 .xp-root .xp-foot{display:flex;align-items:center;gap:13px;padding:8px 14px;border-top:1px solid #d9e3eb;font-size:11px;color:#476580}
 .xp-root .xp-foot button{margin-left:auto}
-.xp-root .xp-foot span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6809;margin-right:5px}
+.xp-root .xp-foot span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cube-selection,#ff6809);margin-right:5px}
 .xp-root .xp-empty{margin:auto;padding:1rem}
 `;
 

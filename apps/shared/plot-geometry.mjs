@@ -38,6 +38,9 @@ export function describe(scene) {
 export function selection(scene, selected, mask) {
   if (mask.length !== 1 + scene.rows + scene.bars.length) throw Error('Incorrect plot mask size');
   mask.fill(0);
+  // 3D neighbors are drawn in the base pass at 40% opacity. A selected
+  // slot takes precedence and is the only kind of point drawn twice.
+  if(scene.sphere&&scene.adjacent)for(const i of scene.adjacent)mask[i+1]=2;
   for (const i of selected) {
     if (!Number.isInteger(i) || i < 0 || i >= scene.rows) throw Error('Stale plot row');
     mask[i + 1] = 1;
@@ -106,7 +109,7 @@ export function pack(scene, buffer) {
       dense ? 1 : points.radius[j],
       colors[scene.colors[j]],
       points.slots[j] + 1,
-      scene.sphere && !dense ? sphere : scene.bubble ? (scene.outlines===false?disc:4) : dense ? square : scene.hollow ? ring : disc
+      scene.sphere ? sphere : scene.bubble ? (scene.outlines===false?disc:4) : dense ? square : scene.hollow ? ring : disc
     );
   if (Math.max(stride, offset * 4) !== buffer.byteLength) throw Error('Incorrect plot geometry size');
 }

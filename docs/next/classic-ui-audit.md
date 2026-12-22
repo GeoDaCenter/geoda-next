@@ -25,7 +25,7 @@
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
-|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、三轴旋转、导出和重开|见第 16 项与 16.1，带权重邻居另核|
+|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
@@ -751,6 +751,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实开 Carjackings 的 Beat、District、Ward，切换 Data 的 X-Y 投影、邻居与连线，查看 Options 三种颜色。两次自动拖动没有观察到旧版视角变化，旋转依据为 [卷一 §8.3.2 图 8.12](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) 及旧版 Explore/3DPlotView.cpp、Geom3D.cpp 的 Arcball 实现。
 - Desktop、Web 共用轨迹球与三轴反投影。平移选框沿当前屏幕方向移动，默认缩放按八个角适配。中英文翻滚角、geoda_view_update 的 roll、项目恢复和 geoda_plot_image 共用视角，旧项目 roll 默认为零。保留滚轮缩放与右键菜单，旧版双键平移和右拖缩放另核。
 - arcball250.mjs 覆盖 75 组角度的边界与反投影。visit250 两端实测相同拖动得方位 −84.494°、仰角 21.117°、翻滚 −34.504°，90° 视角右拖只改变 Y，PNG 分别为 1700×1136 和 718×519，保存重开视角一致。
+
+### 16.2　三维图邻居、连线与切换权重 · 阶段 251
+
+- 旧版实开 ChicagoCCA，载入旧版生成的 Classic229knn.gwt，选 TOT_POP、2000_POP、2010_POP，对照[第一册图 8.14](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)的联动选择。旧版位置滑块 10000、尺寸 2700，截图显示黄球、半透明黄色邻居、细白线。取消邻居时线消失，连线勾选仍保留。透明度按旧版 3DPlotView.cpp 的 0.4、0.9。
+- 修复请求遗漏 weights=active 导致已加载权重时无法打开的问题，使用共享 Rust 权重拓扑。两端分别保存两个开关，邻居不加入选区。MCP 与 WebMCP 的窗口摘要返回 neighborCount 和 connectionCount（有向，不包括自环），仅显示投影时均为零。
+- visit251 以旧版导出的邻接表为参照，两端得到选中 12、额外邻居 31、连线 48，取消邻居、项目恢复、单独关闭连线、仅投影通过。visit252 单独验证保持同一窗口与同一个选中键，社区 35 无权重 → K4 → K2 → K4 得 0、4、2、4，两端均为 WebGPU。cube-links251.mjs 覆盖自环、缺值、共享邻居及着色掩码，Linked multivariate settings 边界测试通过。覆盖线按两端球半径收短，交叉处没有旧 OpenGL 的逐像素深度测试。
 
 ## 复核依据
 

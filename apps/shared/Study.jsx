@@ -162,7 +162,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : kind==='SCATTER' ? (
         <Scatter19 {...props} epoch={epoch} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
-        <Multi20 {...props} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
+        <Multi20 {...props} activeWeights={state.activeWeights} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
         <Matrix19 {...props} epoch={epoch} owner={owner} />
       ) : (

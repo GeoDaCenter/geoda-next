@@ -345,11 +345,14 @@ test('Linked multivariate settings survive the project boundary and protect inde
   assert.deepEqual(renamed[1].fields,['d','a','b']);
   assert(!('brushCenter' in buildView({clearBox:true},cube,workspace).options));
   assert(!('brushSize' in buildView({fields:['b','a','c']},cube,workspace).options));
-  for(const patch of [{angles:[0,90]},{projectTo:[0,0]},{brushCenter:[0,0,1]},
+  const muted=buildView({neighbors:false,connections:true,angles:[0,90]},cube,workspace);
+  assert.equal(checkedViews([muted])[0].options.connections,true);
+  assert.equal(buildView({neighbors:true},muted,workspace).options.connections,true);
+  for(const patch of [{angles:[0,91]},{projectTo:[0,0]},{brushCenter:[0,0,1]},
       {brushSize:[1,1,0]},{zoom:4},{radius:0},{lineColor:'red'}]){
     assert.throws(()=>checkedViews([{...cube,options:{...cube.options,...patch}}]));
   }
-  for(const [v,patch] of [[cube,{brushSize:box.brushSize}],[cube,{connections:true}],
+  for(const [v,patch] of [[cube,{brushSize:box.brushSize}],[cube,{connections:3}],
     [axes,{fields:['a','a']}],[axes,{digits:7}],[bubble,{colorField:'x'}],
     [bubble,{colorCuts:[1,1]}],[bubble,{scale:2.1}],[bubble,{theme:'custom:unknown'}]]){
     assert.throws(()=>buildView(patch,v,workspace));

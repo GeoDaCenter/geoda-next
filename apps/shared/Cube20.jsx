@@ -16,16 +16,16 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
   const [rotate,setRotate]=useState(o.rotate??true);
   const [dataPoints,setPoints]=useState(o.dataPoints??true);
   const [background,setBackground]=useState(o.background??'#000000');
-  const [highlight,setHighlight]=useState(o.highlight??'#ffeb24');
+  const [highlight,setHighlight]=useState(o.highlight??'#ffff00');
   const [projectTo,setPlanes]=useState(o.projectTo??[]);
   const [quality,setQuality]=useState(o.quality??3);
   const [radius,setRadius]=useState(o.radius??3),[showDistances,distances]=useState(o.distances??false);
   const [neighbor,setNeighbor]=useState(o.neighbors??true),[connections,setConnections]=useState(o.connections??true);
-  const [lineColor,color]=useState(o.lineColor??'#408582'),[lineWidth,width]=useState(o.lineWidth??1);
+  const [lineColor,color]=useState(o.lineColor??'#ffffff'),[lineWidth,width]=useState(o.lineWidth??1);
   const neighbors=!!(neighbor&&data.hasWeights);
-  const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors,
-    connections:neighbors&&connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
-    [highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,showDistances,neighbors,connections,lineWidth,lineColor,box]);
+  const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors:neighbor,
+    connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
+    [highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,showDistances,neighbor,connections,lineWidth,lineColor,box]);
   const drag=useRef(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
   function reset(){ setAngles([0,0],0);setZoom(1);setPlanes([]); }
@@ -95,9 +95,8 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
   function wheel(e){
     if(e.target.tagName==='CANVAS')setZoom(z=>clamp(z*Math.exp(e.deltaY*.0015),.35,3));
   }
-  function overlay(result){
-    return (ctx,view)=>cubeOverlay(ctx,view,{names,columns:data.columns,box,selected,
-      neighbors:neighbor?result.neighbors:null,connections,lineWidth,lineColor});
+  function overlay(links){
+    return (ctx,view)=>cubeOverlay(ctx,view,{names,columns:data.columns,box,links,lineWidth,lineColor,radius});
   }
   const tabs=['Data','Rendering'];
   const [page,switchTo]=useState(0);
@@ -137,9 +136,9 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
       </div>;
     })}
     <fieldset><legend>{t('Connectivity')}</legend>
-      <label><input type="checkbox" disabled={!data.hasWeights} checked={neighbors}
+      <label><input type="checkbox" data-cube-neighbors="" checked={neighbor}
         onChange={e=>setNeighbor(e.target.checked)}/>{t('Show selection and neighbors')}</label>
-      <label><input type="checkbox" disabled={!neighbors} checked={neighbors&&connections}
+      <label><input type="checkbox" data-cube-lines="" checked={connections}
         onChange={e=>setConnections(e.target.checked)}/>{t('Show connection line')}</label>
       {!data.hasWeights&&<small>{t('Activate spatial weights first')}</small>}
     </fieldset>

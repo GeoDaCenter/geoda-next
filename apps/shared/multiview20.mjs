@@ -247,24 +247,43 @@ export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
   for(const [i,x,y,z,scale] of xyz)dot(x,y,i,radius*scale*zoom,point);
   return {axes,caption:t('Perspective')+' · '+t('Azimuth')+' '+Math.round(angles[0])+'° · '+t('Elevation')+' '+Math.round(angles[1])+'° · '+t('Roll')+' '+Math.round(roll)+'° · '+Math.round(zoom*100)+'%'};
 }
+// Rust supplies the active graph in dataset slot order. Count only drawable
+// endpoints, keeping selected slots distinct from their unselected neighbors.
+export function cubeLinks(columns,names,selected,graph,connections){
+  const adjacent=new Set(),lines=[];
+  if(graph&&selected.length){
+    const active=new Set(selected),valid=i=>names.every(f=>finite(columns[f][i]));
+    for(const i of active){
+      if(!valid(i))continue;
+      for(const j of graph[i]??[]){
+        if(i===j||!valid(j))continue;
+        if(!active.has(j))adjacent.add(j);
+        if(connections)lines.push([i,j]);
+      }
+    }
+  }
+  return {adjacent,lines};
+}
 export function cubeOverlay(ctx,axes,options){
-  const {names,columns,box,selected,neighbors,connections,lineWidth,lineColor}=options;
+  const {names,columns,box,links,lineWidth,lineColor,radius}=options;
   const view=p=>project(p,axes);
   const slot=i=>view(cubePoint(columns,names,i,axes.ranges));
   const line=(a,b,color,width)=>{
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   };
-  if(neighbors){
-    const active=new Set(selected),seen=new Set();
-    for(const i of selected)for(const j of neighbors[i]||[]){
-      const from=slot(i),to=slot(j);
-      if(![...from,...to].every(finite))continue;
-      if(connections)line(from,to,lineColor,lineWidth);
-      if(!active.has(j)&&!seen.has(j)){
-        seen.add(j);ctx.beginPath();ctx.arc(to[0],to[1],6,0,2*Math.PI);
-        ctx.strokeStyle=teal;ctx.lineWidth=2;ctx.stroke();
-      }
+  if(links?.lines.length){
+    ctx.save();
+    ctx.globalAlpha=.9;
+    // The line layer sits above WebGPU. Trim the ends so the highlighted
+    // spheres still occlude their own incident lines as in the depth buffer.
+    for(const [i,j] of links.lines){
+      const a=slot(i),b=slot(j),dx=b[0]-a[0],dy=b[1]-a[1],distance=Math.hypot(dx,dy);
+      const size=radius*axes.zoom,ra=size*a[3],rb=size*b[3];
+      if(distance<=ra+rb)continue;
+      const along=d=>[a[0]+dx*d/distance,a[1]+dy*d/distance];
+      line(along(ra),along(distance-rb),lineColor,lineWidth);
     }
+    ctx.restore();
   }
   if(box)edges(box.center,box.size,(a,b)=>line(view(a),view(b),'#c93340',1.6));
 }

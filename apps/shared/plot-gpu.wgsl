@@ -29,7 +29,7 @@ struct Quad {
   let overlay = index >= view.count;
   let mark = marks[select(index, index-view.count, overlay)];
   let hits = flags[mark.key];
-  if (overlay && hits == 0u) {
+  if (overlay && (hits == 0u || (mark.kind == 7u && hits == 2u))) {
     return Quad(vec4f(-3.,-3.,0.,1.),vec2f(0.),vec2f(1.),vec4f(0.),0u);
   }
   let signXY = vec2f(f32((corner << 1u) & 2u), f32(corner & 2u))-1.;
@@ -64,9 +64,11 @@ struct Quad {
     // GeoDa's multicolor histogram shows the selected fraction in the
     // original bin color, dimming the remainder of each bar.
     if (!overlay && view.selection != 0u) { color.a *= .18; }
-  } else if (overlay && mark.kind == 7u) {
-    let rgb = u32(mark.xyuv.z);
-    color = vec4f(f32(rgb >> 16u),f32((rgb >> 8u) & 255u),f32(rgb & 255u),255.) / 255.;
+  } else if (mark.kind == 7u) {
+    if (overlay || hits == 2u) {
+      let rgb = u32(mark.xyuv.z);
+      color = vec4f(f32(rgb >> 16u),f32((rgb >> 8u) & 255u),f32(rgb & 255u),select(255.,102.,hits == 2u)) / 255.;
+    }
   } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
   else if (view.selection != 0u) { color.a *= .84; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
