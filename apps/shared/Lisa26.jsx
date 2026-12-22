@@ -147,7 +147,7 @@ function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect
     const {color,label}=palette.get(view[type][i]);
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
-      fillRule="evenodd" fill={color} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)*(stack?.opacity??1)}
+      fillRule="evenodd" fill={color} fillOpacity={stack?.opacity??1} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)}
       vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
@@ -156,7 +156,7 @@ function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect
     {base?.layer}
     {stack?.below.map(v=>v.artwork)}
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
-    {(!stack||stack.opacity>0)&&(slots?slots.map(paint):geo.paths.map((_,i)=>paint(i)))}
+    {stack?.visible!==false&&(slots?slots.map(paint):geo.paths.map((_,i)=>paint(i)))}
     {stack?.above.map(v=>v.artwork)}
     {overlay}
     {navigation&&navigation.mode!=='select'?navigation.overlay:brush.overlay}

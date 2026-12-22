@@ -40,7 +40,10 @@ async function drive81(step) {
   }
   if(step==='style'){
     await click('#layer-menu-radius');
-    await wait(()=>document.activeElement?.id==='overlay-radius');
+    await wait(()=>q('#point-radius[open]'));
+    await click('#radius-close');
+    await click('#layer-settings-dialog details summary');
+    await wait(()=>!q('#point-radius'));
     for(const value of ['0','33','2.5']){
       await set('#overlay-radius',value);
       if(!q('#overlay-apply').disabled)throw Error('Invalid point radius '+value);

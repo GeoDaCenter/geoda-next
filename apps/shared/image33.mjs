@@ -77,10 +77,10 @@ export function sceneImage(snapshot,width,height){
       for(const [,rings] of polygons)out.push('<path d="'+path(rings)+'"/>');
       out.push('</g>');
     }
-    const radius=unit*(points.length<1000?3.8:1.6);
+    const radius=unit*(a?.radius??(points.length<1000?3.8:1.6));
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
-      const symbol='<circle'+attrs+' fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
+      const symbol='<circle'+attrs+' stroke="'+(a?.visible?stroke:'none')+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
       if(l.active&&opacity&&chosen.has(slot))selectedShapes.push(symbol);
       else out.push(symbol);
     }

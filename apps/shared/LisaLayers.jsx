@@ -18,31 +18,69 @@ function projectLayers(scene,extent){
   }]));
 }
 
-function layerModel(layer,geometry,z){
+// Match the map renderer: a pixel is an outside edge only if it
+// borders empty space, independent of the neighboring feature's ID.
+function perimeter(polygons,outline,id,z){
+  const stroke=rgb(outline);
+  const artwork=<g key={id} data-lisa-boundary={id} pointerEvents="none" fillRule="evenodd">
+    <filter id={id} colorInterpolationFilters="sRGB">
+      <feComponentTransfer in="SourceAlpha" result="mask"><feFuncA type="discrete" tableValues="0 1 1 1"/></feComponentTransfer>
+      <feMorphology in="mask" operator="erode" radius={1/z} result="inside"/>
+      <feComposite in="mask" in2="inside" operator="out" result="edge"/>
+      <feFlood floodColor={stroke}/><feComposite in2="edge" operator="in"/>
+    </filter>
+    <g filter={'url(#'+id+')'}>{polygons.map(([,d],i)=><path key={i} d={d}/>)}</g>
+  </g>;
+  function draw(ctx){
+    const mask=document.createElement('canvas');
+    const w=mask.width=ctx.canvas.width,h=mask.height=ctx.canvas.height;
+    const m=mask.getContext('2d');
+    m.setTransform(ctx.getTransform());
+    for(const [,d] of polygons)m.fill(new Path2D(d),'evenodd');
+    const pixels=m.getImageData(0,0,w,h),a=pixels.data;
+    const width=Math.max(1,Math.round(m.getTransform().a/z));
+    const edge=m.createImageData(w,h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=4*(y*w+x)+3;
+      if(a[i]<64)continue;
+      for(let j=1;j<=width;j++){
+        if((x>=j&&a[i-4*j]<64)||(x+j<w&&a[i+4*j]<64)||
+           (y>=j&&a[i-w*4*j]<64)||(y+j<h&&a[i+w*4*j]<64)){
+          edge.data.set(outline,i-3);edge.data[i]=255;
+          break;
+        }
+      }
+    }
+    m.putImageData(edge,0,0);
+    ctx.save();ctx.resetTransform();ctx.drawImage(mask,0,0);ctx.restore();
+  }
+  return {artwork,draw};
+}
+
+function layerModel(layer,geometry,z,prefix){
   const {colors,points,polygons}=geometry;
   const style=layer.appearance;
   const stroke=style?.visible===false?'none':rgb(style?.outline??[115,135,146]);
-  const radius=(points.length<1000?3.8:1.6)/z;
+  if(style?.boundary)return perimeter(polygons,style.outline,prefix+'-'+layer.id,z);
+  const radius=(style?.radius??(points.length<1000?3.8:1.6))/z;
   const fill=i=>rgb(style?.fill||colors[i]);
   const opacity=layer.opacity;
   const artwork=<g key={layer.id} data-lisa-layer={layer.name} pointerEvents="none" fillRule="evenodd" stroke={stroke} fillOpacity={opacity}>
-    {polygons.map(([i,d],j)=><path key={j} d={d} vectorEffect="non-scaling-stroke" fill={style?.boundary?'none':fill(i)}/>)}
+    {polygons.map(([i,d],j)=><path key={j} d={d} vectorEffect="non-scaling-stroke" fill={fill(i)}/>)}
     {points.map(([i,x,y])=><circle key={i} cx={x} cy={y} r={radius} vectorEffect="non-scaling-stroke" fill={fill(i)}/>)}
   </g>;
   function draw(ctx){
     ctx.save();
     ctx.lineWidth=1/z;
     ctx.strokeStyle=stroke==='none'?'transparent':stroke;
-    const paint=(path,i,outline)=>{
-      if(!outline){
-        ctx.globalAlpha=opacity;
-        ctx.fillStyle=fill(i);
-        ctx.fill(path,'evenodd');
-      }
+    const paint=(path,i)=>{
+      ctx.globalAlpha=opacity;
+      ctx.fillStyle=fill(i);
+      ctx.fill(path,'evenodd');
       ctx.globalAlpha=1;
       ctx.stroke(path);
     };
-    for(const [i,d] of polygons)paint(new Path2D(d),i,style?.boundary);
+    for(const [i,d] of polygons)paint(new Path2D(d),i);
     for(const [i,x,y] of points){
       const path=new Path2D();
       path.arc(x,y,radius,0,Math.PI*2);
@@ -55,6 +93,7 @@ function layerModel(layer,geometry,z){
 
 export function useLisaLayers({geo,split},display,z){
   const t=usePlotText();
+  const prefix=React.useId();
   const layers=useContext(MapHost)?.layers;
   const [scene,receive]=useState(null);
   const live=useRef();
@@ -78,12 +117,12 @@ export function useLisaLayers({geo,split},display,z){
     if(!enabled||index<0)return {below,above,opacity:1};
     layers.forEach((layer,i)=>{
       if(!layer.active&&layer.visible&&shapes[layer.id]){
-        (i<index?below:above).push(layerModel(layer,shapes[layer.id],z));
+        (i<index?below:above).push(layerModel(layer,shapes[layer.id],z,prefix));
       }
     });
     const active=layers[index];
-    return {below,above,opacity:active.visible?active.opacity:0,
-      summary:layers.map(({name,visible,active,rows,opacity})=>({name,visible,active,rows,opacity})),
+    return {below,above,visible:active.visible,opacity:active.opacity,
+      summary:layers.map(({name,visible,active,rows,opacity,appearance})=>({name,visible,active,rows,opacity,appearance})),
       ready:!fetch||!!scene};
   },[signature,shapes,z]);
   function tool(action,icon,name){

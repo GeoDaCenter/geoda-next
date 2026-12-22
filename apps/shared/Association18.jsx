@@ -107,7 +107,30 @@ function Association({active,source,layer,link,count,edit}) {
   </div>;
 }
 
-function LayerMenu({menu,layer,source,targetLayer,link,picked,edit,dismiss,confirm}) {
+function PointRadius({layer,apply,close}){
+  const t=usePlotText();
+  const dialog=useRef(null);
+  const [radius,setRadius]=useState(layer.appearance?.radius??2);
+  useLayoutEffect(()=>{
+    const el=dialog.current;
+    el.showModal();
+    el.querySelector('input').select();
+    return ()=>el.close();
+  },[]);
+  return <dialog ref={dialog} id="point-radius" aria-labelledby="radius-title" onCancel={e=>{e.stopPropagation();close();}}>
+    <form onSubmit={e=>{e.preventDefault();apply(+radius);}}>
+      <h3 id="radius-title">{t('Change Point Radius')}</h3>
+      <label>{t('Point Radius')} <input type="number" required min="1" max="32" step="1" value={radius}
+        onChange={e=>setRadius(e.target.value)}/> px</label>
+      <div className="layer-buttons">
+        <button type="submit" className="layer-primary">{t('OK')}</button>
+        <button id="radius-close" type="button" onClick={close}>{t('Close')}</button>
+      </div>
+    </form>
+  </dialog>;
+}
+
+function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,dismiss,confirm}) {
   const t=usePlotText();
   const ref=useRef(null);
   const current=layer.active;
@@ -170,7 +193,7 @@ function LayerMenu({menu,layer,source,targetLayer,link,picked,edit,dismiss,confi
         {item('outline','Change Outline Color…',()=>focus('overlay-outline',false,'overlay-visible'))}
         {item('visible','Outline Visible',()=>focus('overlay-visible',true,'overlay-boundary'))}
         {layer.polygons?item('boundary','Only Map Boundary',()=>focus('overlay-boundary',true))
-          :item('radius','Change Point Radius…',()=>focus('overlay-radius'))}
+          :item('radius','Change Point Radius…',pointRadius)}
       </>}
       <hr/>
     </>}
@@ -185,6 +208,7 @@ function LayerMenu({menu,layer,source,targetLayer,link,picked,edit,dismiss,confi
 export function LayerSettings({project,counts,selectionCount,onChange,close,onStyle}) {
   const t=usePlotText();
   const [menu,setMenu]=useState(null);
+  const [radiusTarget,promptRadius]=useState(null);
   const dialog=useRef(null);
   const drag=useRef(null);
   const {layers,associations=[]}=project;
@@ -244,6 +268,9 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
         overflow-wrap:anywhere;gap:7px}
       #layer-settings-dialog .layer-stack button[aria-pressed=true] {border-color:#19837f;background:#e5f5f1}
       #layer-settings-dialog .layer-stack [data-current=true] {color:#507389;background:#f4f7fb}
+      #point-radius {color:inherit;background:inherit;border:1px solid #9cafbf;border-radius:9px;padding:18px;min-width:230px}
+      #point-radius h3 {margin:0 0 15px}
+      #point-radius .layer-buttons {margin-top:15px}
       #layer-settings-dialog .layer-stack em {display:inline-block;flex:none;width:18px;height:12px;border:1px solid #8aa4b5;border-radius:2px}
       #layer-settings-dialog input[type=color] {height:23px;width:35px;padding:1px;border:1px solid #adbfca;background:white}
       #layer-settings-dialog input[type=range] {width:100%}
@@ -304,7 +331,13 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
           })}
         </div>
         <small>{t('Drag to reorder. Right-click a layer for options or press Shift + F10.')}</small>
-        {menu && <LayerMenu {...{menu,source,link,edit}} targetLayer={layer} layer={layers[menu.index]}
+        {radiusTarget===target&&layer&&!layer.polygons&&<PointRadius layer={layer} close={()=>promptRadius(null)}
+          apply={radius=>{
+            const previous=layer.appearance??{fill:null,outline:[37,72,106],visible:true,boundary:false};
+            onChange({index:target,action:'appearance',value:{opacity:layer.opacity,style:{...previous,radius}}});
+            promptRadius(null);
+          }}/>}
+        {menu && <LayerMenu pointRadius={()=>promptRadius(target)} {...{menu,source,link,edit}} targetLayer={layer} layer={layers[menu.index]}
           picked={menu.index===active?selectionCount:link?count?.related:layer.selected}
           dismiss={()=>setMenu(null)} confirm={()=>{
             setRemove(true);
@@ -324,7 +357,7 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
           </div>
         </>}
       </div>
-      {layer?.epsg>0 && <details><summary>{t('Map appearance')} · {layer.name}</summary><Appearance key={'appearance'+target} {...{layer,edit}}/></details>}
+      {layer?.epsg>0 && <details><summary>{t('Map appearance')} · {layer.name}</summary><Appearance key={'appearance'+target+JSON.stringify([layer.opacity,layer.appearance])} {...{layer,edit}}/></details>}
       {layer?.epsg>0 && source.epsg>0 && <details><summary>{t('Highlight Association')} · {layer.name}</summary><Association key={'links'+target} {...{source,active,layer,link,count,edit}}/></details>}
     </div>
   </dialog>;

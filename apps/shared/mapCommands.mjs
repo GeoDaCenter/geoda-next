@@ -39,8 +39,10 @@ export const mapTools=[
     sourceField:{type:'string',minLength:1,maxLength:1024},targetField:{type:'string',minLength:1,maxLength:1024},
     sourceSequence:boolean,targetSequence:boolean,lines:boolean,color,clear:boolean
   },['index','layerId']),
-  tool('layer','Change visibility or opacity of one map layer by zero-based index.',{
-    index:{type:'integer',minimum:0},visible:boolean,opacity:{type:'number',minimum:0,maximum:1}
+  tool('layer','Change one layer by zero-based index. Set visible or opacity. To edit an overlay supply its layerId from geoda_workspace_state and one or more style properties. Radius is in pixels for points. Boundary draws only the polygon perimeter. resetStyle restores defaults.',{
+    index:{type:'integer',minimum:0,maximum:19},visible:boolean,opacity:{type:'number',minimum:0,maximum:1},
+    layerId:{type:'string',minLength:1,maxLength:60},fill:color,outline:color,outlines:boolean,boundary:boolean,
+    radius:{type:'integer',minimum:1,maximum:32},resetStyle:boolean
   },['index'])
 ];
 export const allTools=[...mapTools,...workspaceTools];
@@ -59,7 +61,7 @@ export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
       const i=a.layers.indexOf(p.layers.findIndex(l=>l.active));
       return {...a,...(i>=0?associationCounts.find(c=>c.target===a.layers[1-i]):null)};
     }),
-    layers:p.layers.map(({name,active,visible,opacity},index)=>({index,name,active,visible,opacity}))};
+    layers:p.layers.map(({name,active,visible,opacity,appearance},index)=>({index,name,active,visible,opacity,appearance}))};
 }
 export function mapCommand(name,args,state){
   checkInput(mapTools,name,args);
@@ -136,7 +138,25 @@ export function mapCommand(name,args,state){
         lines:config.lines??false,color:config.color??'#ff0000'}};
     }
     case 'geoda_map_layer':{
-      const {index,visible,opacity}=args;
+      const {index,visible,opacity,layerId,resetStyle,...style}=args;
+      const layer=p.layers[index];
+      if(layerId||resetStyle!==undefined||Object.keys(style).length){
+        if(!layer||layer.active||layerId!==state.epoch+'@'+(p.viewIds?.[index]??index))
+          throw Error('Use an overlay layerId from geoda_workspace_state.');
+        if(visible!=null||opacity!=null||(!Object.keys(style).length)!==!!resetStyle)
+          throw Error('Choose overlay style properties or resetStyle alone.');
+        if(resetStyle)return {index,action:'appearance',value:{opacity:1,style:null}};
+        const prev=layer.appearance||{fill:null,outline:[37,72,106],visible:!!layer.polygons,boundary:false};
+        const rgb=hex=>hex.slice(1).match(/../g).map(s=>parseInt(s,16));
+        const boundary=style.boundary??(style.outlines===false?false:prev.boundary);
+        const next={...prev,boundary,visible:style.outlines??(boundary||prev.visible)};
+        if(style.radius!=null)next.radius=style.radius;
+        if(style.fill)next.fill=rgb(style.fill);
+        if(style.outline)next.outline=rgb(style.outline);
+        if((boundary&&(!next.visible||!layer.polygons))||(next.radius!=null&&layer.polygons))
+          throw Error('Boundary requires visible polygon outlines. Radius requires a point layer.');
+        return {index,action:'appearance',value:{opacity:layer.opacity,style:next}};
+      }
       if(!p.layers[index]||(visible==null)===(opacity==null))throw Error('Choose one layer and one property');
       return {index,action:visible==null?'opacity':'visible',value:visible??opacity};
     }

@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–8，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -963,6 +963,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实机在 Oaxaca 局部 Moran 结果窗点 + 打开 Connect to Data Source，关闭后分析地图仍在。图层按钮打开 Map Layer Settings，Oaxaca (current map) 显示 498/570。与教材 §16.3 图 16.2、§3.6.1 的点面叠加练习交叉对照。
 - 两端独立 LISA 图补齐十个按钮，共用项目数据源、图层设置和 Rust 的投影快照，图层跟随本窗口视域并参与 PNG。geoda_layer_add、geoda_layer_settings 管理项目图层，geoda_lisa_map 返回图层顺序、可见性及准备状态。
 - visit295 在 Electron / Metal 中文与 Chromium 英文通过。在 ChicagoCCA 显著性图选中 51/77，添加 Carjackings 后保留分析字段和选区，确认 1,412 个点。再从结果窗打开图层设置，核对当前图层选中数，隐藏点层，PNG 改变、选中数不变。见 runs/phase295/layers.png。外边界与自定义半径另核。
+
+### 22.1.9　图层半径、外边界和透明填充 · 阶段 296
+
+- 旧版实机在 ChicagoCCA 添加 Carjackings，附加层右键 Change Point Radius 默认 2，点上箭头为 3，Ok 返回图层列表。关闭社区层再框选，Map Layer Settings 显示 ChicagoCCA 21/77、Carjackings 0/1412。参照[教材图 3.20、3.21 与 3.23](https://lanselin.github.io/introbook_vol1/multilayer.html#map-layer-setting-options)，区分关闭可见性和透明填充。
+- 两端右键打开单独半径输入框，保留样式面板的 Auto 与批量编辑。独立 LISA 结果窗和 PNG 遵守点半径、轮廓、仅外边界和当前层可见性。geoda_map_layer 增加附加层样式与重置，按 layerId 防止误改另一层。地理数据仍由 Rust 统一校验。
+- visit296 中文 Electron / Metal 和英文 Chromium 通过。三层实测 2 → 关闭 → 3，禁用不适合几何类型的样式、过期标识、半径 33 和当前层覆盖。社区填充透明时仍有轮廓，隐藏时框选大范围仍选择当前层 77/77，附加面仅显示外边界，见 runs/phase296/boundary.png。主地图透明图层的交互另核。
 
 ## 复核依据
 

@@ -134,6 +134,7 @@ function draw(panel,type){
     ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1)*(panel.stack?.opacity??1);
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
+    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1);
     ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
     ctx.lineWidth=(marked?1:.45)/(panel.camera?.[2]??1);
     ctx.stroke(shape);
@@ -164,7 +165,7 @@ function draw(panel,type){
     ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
     drawBackdrop(ctx,panel.base);
     panel.stack?.below.forEach(layer=>layer.draw(ctx));
-    if(panel.stack?.opacity!==0)paths.forEach((_,i)=>paint(i));
+    if(panel.stack?.visible!==false)paths.forEach((_,i)=>paint(i));
     panel.stack?.above.forEach(layer=>layer.draw(ctx));
   }
   ctx.restore();
