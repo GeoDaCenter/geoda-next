@@ -145,9 +145,8 @@ export function makeScene(ctx, W, H, opts) {
     ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
   }
-  function axis(x, y, w, h, dx, dy) {
-    for (let j = 0; j <= 4; j++) {
-      const f = j / 4;
+  function axis(x, y, w, h, dx, dy, ticks = [0,.25,.5,.75,1]) {
+    for (const f of ticks) {
       if (dy) {
         const yp = y + h * (1 - f);
         line(x, yp, x + w, yp);
@@ -356,13 +355,13 @@ export function makeScene(ctx, W, H, opts) {
     // Sample ranges include only complete pairs. The extra margin keeps
     // end points brushable on every side of the plotting frame.
     const pad = ([lo,hi]) => [lo - .1*(hi-lo), hi + .1*(hi-lo)];
-    const dx = pad(domain(opts.timeLimits?.[0]??valid.map(i=>a[i]))),
-      dy = pad(domain(opts.timeLimits?.[1]??[...valid.map(i=>b[i]), ...curve]));
+    const dx = opts.sharedScale?.limits??pad(domain(opts.timeLimits?.[0]??valid.map(i=>a[i]))),
+      dy = opts.sharedScale?.limits??pad(domain(opts.timeLimits?.[1]??[...valid.map(i=>b[i]), ...curve]));
     const w = opts.fixed ? Math.min(W-125,H-86) : W-125,
       h = opts.fixed ? w : H-86, x = 80 + (W-125-w)/2, y = 34 + (H-86-h)/2;
     axes = {x,y,w,h,dx,dy};
     const X=v=>x+w*unit(v,dx), Y=v=>y+h*(1-unit(v,dy));
-    axis(x,y,w,h,dx,dy);
+    axis(x,y,w,h,dx,dy,opts.sharedScale?.ticks);
     if (opts.origin) {
       ctx.setLineDash([6,4]);
       if (dx[0]<=0 && dx[1]>=0) line(X(0),y,X(0),y+h,muted);
@@ -758,7 +757,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   // already have been discarded by the time a menu command arrives.
   useLayoutEffect(() => {
     if (!exportPlot) return;
-    exportPlot.current = (background = paper(dark)) => {
+    exportPlot.current = (background = paper(dark), asCanvas = false) => {
       if (!scene.current) throw Error('Waiting for the plot to be ready.');
       const layer = layout.current, overlay = document.createElement('canvas');
       const image = document.createElement('canvas');
@@ -770,6 +769,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       context.drawImage(layer, 0, 0);
       paint(overlay, { ...scene.current, driver: { failed: true } }, latest.current.selected, held.current);
       context.drawImage(overlay, 0, 0);
+      if (asCanvas) return image;
       return new Promise((resolve, reject) =>
         image.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode the plot.')), 'image/png'));
     };

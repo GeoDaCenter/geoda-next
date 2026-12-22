@@ -1,7 +1,7 @@
 // Recipes contain inputs to the shared Moran calculation, never arrays of simulated values.
 const moranKinds=['moran','moranBi','moranDiff','moranEB'];
 const moranDefaults={linear:true,lowess:false,span:.2,iterations:5,delta:.02,origin:true,fixed:true,
-  regimes:false,dynamic:true,shape:'rectangle',digits:4,axisDigits:1,status:true,weights:''};
+  regimes:false,dynamic:true,shape:'rectangle',digits:3,axisDigits:1,status:true,weights:''};
 const moranArgs=[...Object.keys(moranDefaults),'point','line','background','permutations','seed'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 function moranOptions(kind,fields,options){

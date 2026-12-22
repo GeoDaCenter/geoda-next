@@ -12,11 +12,11 @@ import {groupOf} from './time20.mjs';
 import commands from './commands.json';
 
 import {usePlotText} from './locale.jsx';
-import {plotImage} from './PlotSettings.jsx';
+import {plotImage,usePlotPng} from './PlotSettings.jsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,validMoranTime} from './moranViews.cjs';
 const format=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
-const palette={full:'#593681',selected:'#b52939',other:'#205ba9'};
+const palette={full:'#593681',selected:'#b52939',other:'#394451'};
 const description={full:'All',selected:'Selected',other:'Unselected'};
 const quad=['','High–High','Low–Low','Low–High','High–Low'];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
@@ -24,15 +24,57 @@ const mainLabels=(kind,fields,t)=>{
   const x=kind==='moranDiff'?fields.join(' − '):kind==='moranEB'?'EB · '+fields.join(' / '):fields[0];
   return [x,t('Lagged')+' '+(kind==='moranBi'?fields[1]:x)];
 };
-function Panel({panel,fit,axis,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}){
+// LisaScatterPlotCanvas shares the full sample's symmetric extent across
+// both axes and all regimes. AxisScale rounds outwards after 10% padding.
+function moranScale(fit){
+  if(!fit)return;
+  let mag=0;
+  for(const i of fit.slots)mag=Math.max(mag,Math.abs(fit.z[i]),Math.abs(fit.lag[i]));
+  if(!mag)return;
+  const unit=10**(Math.floor(Math.log10(2.4*mag))-1);
+  const bound=Math.ceil(1.2*mag/unit)*unit;
+  const step=Math.floor((bound*2/unit)/5)*unit;
+  const ticks=Array.from({length:step*6<=2*bound?7:6},(_,i)=>i*step/(2*bound));
+  return {limits:[-bound,bound],ticks};
+}
+
+function moranPng(root,plots,bg){
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  const image=document.createElement('canvas');
+  const panels=Array.from(root.children);
+  const widths=panels.map(p=>Math.round(p.offsetWidth*dpr));
+  image.width=widths.reduce((a,b)=>a+b,0);
+  image.height=Math.round(root.clientHeight*dpr);
+  if(!image.width||!image.height||image.width*image.height>25000000)throw Error('Resize the plot and try again.');
+  const ctx=image.getContext('2d');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,image.width,image.height);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  let x=0;
+  for(const [i,panel] of panels.entries()){
+    const exportPanel=plots[panel.dataset.moranPanel].current;
+    const canvas=exportPanel?.(bg,true);
+    const title=panel.querySelector('header');
+    const middle=x+widths[i]/2;
+    const top=(image.height-(canvas?.height??0))/2+14*dpr;
+    ctx.font='600 '+13*dpr+'px system-ui';
+    ctx.fillStyle=darkPaper(bg)?'#d9e4ff':palette[panel.dataset.moranPanel];
+    ctx.fillText(Array.from(title.children,c=>c.textContent).join('   '),middle,top-14*dpr,widths[i]-10*dpr);
+    if(canvas)ctx.drawImage(canvas,Math.round(middle-canvas.width/2),Math.round(top));
+    x+=widths[i];
+  }
+  return new Promise((resolve,reject)=>image.toBlob(blob=>blob?resolve(blob):reject(Error('Could not encode the plot.')),'image/png'));
+}
+
+const unbrushed=[];
+function Panel({panel,fit,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}){
   const {fixed,axisDigits,origin,shape,linear,digits}=settings;
   const t=usePlotText(),dark=useDark(),bg=settings.background??paper(dark),night=darkPaper(bg);
   const colors=night?{full:'#dca1ed',selected:'#ff8a8a',other:'#82bfff'}:palette;
   const color=panel==='full'?settings.line??colors.full:colors[panel];
   const options=useMemo(()=>fit&&({
     columns:{[axis[0]]:fit.z,[axis[1]]:fit.lag},kind:'SCATTER',standard:true,contextMenu:true,
-    fixed,axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
-  }),[fit,axis,shape,fixed,axisDigits,origin,panel,color,bg,settings.point,night,t]);
+    sharedScale,fixed,axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
+  }),[fit,axis,sharedScale,shape,fixed,axisDigits,origin,panel,color,bg,settings.point,night,t]);
   function line(ctx,{x,y,w,h,dx,dy}){
     if(!linear)return;
     const Y=t=>y+h*(dy[1]-fit.intercept-t*fit.i)/(dy[1]-dy[0]);
@@ -40,7 +82,7 @@ function Panel({panel,fit,axis,settings,data,probe,exportPlot,selected,onSelect,
     ctx.beginPath();ctx.moveTo(x,Y(dx[0]));ctx.lineTo(x+w,Y(dx[1]));
     ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();ctx.restore();
   }
-  return <div className="mor-panel" data-moran-panel={panel} style={{'--moran-paper':bg}}>
+  return <div className="mor-panel" data-moran-panel={panel} data-moran-bound={sharedScale?.limits[1]} style={{'--moran-paper':bg}}>
     <header style={{color:dark?'#d9e4ff':palette[panel]}}>
       <span>{t(description[panel])} {fit&&'· '+fit.n}</span>
       <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?t('Slope'):t('Moran’s I')} = {format(fit?.i,digits)}</strong>
@@ -123,6 +165,9 @@ const css=`
 .mor-root input[type=checkbox]{accent-color:#007971}
 .mor-root .mor-panels{flex:1;display:flex;min-height:260px;overflow-x:auto}
 .mor-root .mor-panel{display:flex;min-width:216px;flex-direction:column;flex:1;border-left:1px solid #dee8ed}
+.mor-root .mor-panels [data-moran-panel=full]{flex:2}
+.mor-root .mor-panels .mor-panel:not([data-moran-panel=full]){align-self:center;height:62%;min-height:232px}
+.mor-root .mor-panels .mor-panel:not([data-moran-panel=full]) .xp-caption{display:none}
 .mor-root .mor-panel header,.mor-root .mor-summary{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px;padding:10px;flex-wrap:wrap}
 .mor-root .mor-panel header strong{font-size:15px}
 .mor-root .mor-popup{position:absolute;z-index:7;right:10px;top:54px;width:min(620px,96%);padding:13px;max-height:calc(100% - 64px);overflow:auto;background:white;border:1px solid #bfccd7;box-shadow:0 8px 24px #18365535;border-radius:10px}
@@ -139,7 +184,7 @@ const css=`
 .mor-root .mor-root-title{white-space:nowrap}
 `;
 
-export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText(),dark=useDark(),uni=kind==='moran';
   const saved=view?.kind===kind?view:null,initial=saved?.options;
   const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind)));
@@ -172,7 +217,10 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
   function reviseOutput(i,patch){
     setSaveRows(rows=>rows.map((row,j)=>i===j?{...row,...patch}:row));
   }
-  const exportPlot=useRef(null);
+  const panels=useRef(null);
+  const plots=useMemo(()=>({selected:React.createRef(),full:React.createRef(),other:React.createRef()}),[]);
+  const sharedScale=useMemo(()=>moranScale(result?.full),[result?.full]);
+  const renderPng=()=>moranPng(panels.current,plots,settings.background??paper(dark));
   const api=useRef(run),queue=useRef(Promise.resolve());
   api.current=run;
   const schedule=useMemo(()=>spec=>{
@@ -185,6 +233,7 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
+  usePlotPng(epoch,owner,result&&result.key===key&&result.mask===mask&&result.dynamic===dynamic&&!editing,renderPng);
   const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every(field=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
     (name===''||name==='@rook'||weightNames.includes(name));
   const spec=params=>({model:'weights22',options:{action:'moran',name,params:{kind,fields,...params}}});
@@ -270,7 +319,7 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
     task(async()=>{
       open('');
       if(cmd==='selection')return schedule({model:'plot_selection'});
-      await plotImage(cmd==='copy',exportPlot.current(settings.background),epoch,'Moran Scatter Plot - '+fields.join(' - '));
+      await plotImage(cmd==='copy',renderPng(),epoch,'Moran Scatter Plot - '+fields.join(' - '));
     });
   }
   function toggle(k,label){
@@ -334,7 +383,7 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
       </>,
       'Save & Export':<>
           <button disabled={!selected.length} onClick={()=>action('selection')}>{t('Save Selection')}</button>
-          <button onClick={()=>action('copy')}>{t('Copy Image to Clipboard')}</button>
+          <button data-copy-moran="" onClick={()=>action('copy')}>{t('Copy Image to Clipboard')}</button>
           <button onClick={()=>action('export')}>{t('Save Image As')}…</button>
       </>
     }}
@@ -366,10 +415,11 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
           <div className="xp-row">{t('Brush to compare selected and unselected observations.')}</div>}
       </div>}
-      <div className="mor-panels" onPointerDown={()=>open('')}>
+      <div className="mor-panels" ref={panels} onPointerDown={()=>open('')}>
         {(regimes?['selected','full','other']:['full']).map(panel=>
-          <Panel key={panel} fit={result[panel]} {...{panel,axis,settings,data,onSelect,onPreview,onCancel,selected}}
-            probe={!!onStatistics} exportPlot={panel==='full'?exportPlot:null}/>)}
+          <Panel key={panel} fit={panel==='other'&&!ids.length||panel==='selected'&&ids.length===data.keys.length?result.full:result[panel]}
+            {...{panel,axis,sharedScale,settings,data,onSelect,onPreview,onCancel}} selected={panel==='full'?selected:unbrushed}
+            probe={!!onStatistics} exportPlot={plots[panel]}/>)}
       </div>
       <div className="xp-row">
         {quad.slice(1).map((label,k)=>{

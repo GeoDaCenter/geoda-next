@@ -29,7 +29,7 @@
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
-|20|Moran Scatter Plot|四入口无权重、单双变量与 EB 运行、差分提示、右键和逐列保存|四图、时间组、推断和重开，UI 与工具按列写表双端通过|分组回归布局与图片输出待复核，见 20.1–2|
+|20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|三图共用标尺，分组值、复制和工具 PNG 双端通过|扩展提示翻译待补，见 20.1–3|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
@@ -893,6 +893,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实机 ChicagoCCA 四入口无权重都先提示 Tools → Weights Manager。加载 Classic230symmetric 后，差分无组提示 Time Editor。单变量 TOT_POP、双变量 WHITE 与 lagged TOT_POP 的 Save Results 均有标准化和滞后两项，EB 的 UNEMP / TOT_POP 多一项 EB Rates，默认全选。对照教材卷一第 13 章 [保存标准化和滞后列](https://lanselin.github.io/introbook_vol1/vizmoranscatterplot.html) 及 [差分与 EB](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html)。
 - Next 在设置内提示没有载入权重，仍可显式使用内置一阶 Queen / Rook。保留这个便利入口，和经典版的阻断弹窗有差异。四种图都可取消单列，全部取消时禁止保存。geoda_moran_results 增加可选 outputs 和等长 fields，保持旧的两列、三列顺序。计算复用 Rust。
 - visit283，Electron / Metal 中文和 Chromium WebMCP 英文通过。界面只写 MORAN_EB，另由工具只写 LAG283，按键逐行比较 77 行，未写默认两列。拒绝空字段映射、无映射单列、不可用派生列、重复来源和大小写重名五例。截图 runs/phase283/outputs.png。
+
+### 20.3　Moran 分组回归与整图导出 · 阶段 284
+
+- [教材卷一的分组框选](https://lanselin.github.io/introbook_vol1/vizmoranscatterplot.html)中左右小图为动态权重分组，另图固定滞后值是普通散点图。旧版 Space → Univariate Moran's I，ChicagoCCA，Classic230symmetric，TOT_POP，View → Regimes Regression。三图同范围 ±3.5，选中 13，全样本 0.374，左 −0.039，右 0.291。复核 LisaScatterPlotView.cpp、ScatterNewPlotView.cpp 与 GenUtils.cpp 共同标尺算法。
+- Next 共享对称轴、三位默认精度、放大的中间图和两侧小图，明确区分固定滞后扩展的斜率。保留组内无邻居提示，不将无法估计的回归标成 0。复制、保存、geoda_plot_image 共用包含标题和分组的 PNG。
+- visit284 Electron/Metal 中文与 Chromium/WebMCP 英文通过。以截图坐标还原时只能明确 12 条，用旧版权重和两侧斜率推断边界第 30 号，固定 13 个键验证，未宣称鼠标像素级一致。3 个孤岛剔除后左 10、中 77、右 64，三斜率和标尺均与旧版一致。拦截复制不改系统剪贴板，尺寸与工具一致，桌面 2182 × 1010。见 runs/phase284/regimes.png。
 
 ## 复核依据
 

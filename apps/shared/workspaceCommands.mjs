@@ -195,7 +195,7 @@ export const workspaceTools=[
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes), MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
     {epoch,id,part:choice('plot','legend'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -1284,7 +1284,7 @@ export async function workspaceCommand(name,args,host){
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
-    if(!prior.ready||!['matrix','conditional','mds','tsne',...multiKinds].includes(prior.kind)||
+    if(!prior.ready||!['matrix','conditional','mds','tsne',...moranKinds,...multiKinds].includes(prior.kind)||
       part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
     const {width,height,dpi}=args;
     const resize=width!=null||height!=null||dpi!=null;
