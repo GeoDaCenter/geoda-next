@@ -70,6 +70,7 @@ async function explore44(task){
     return table;
   }
   if(task==='elbow'){
+    await click('[data-partition-example]');
     await set('#model-k','8');
     await set('#model-seed','1');
     await click('input[aria-label="Elbow plot"]');

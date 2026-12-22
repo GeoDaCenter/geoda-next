@@ -10,7 +10,16 @@ function partitionDefaults(chapter=false,median=false){
 function partitionOptions(kind,fields,o){
   if(!fields.length||fields.length>128||new Set(fields).size!==fields.length||!integer(o.k,2,20))return null;
   const {k,seed}=o;
-  if(o.fast===true)return kind==='kmeans'&&integer(seed,0,2147483647)?{k,seed,fast:true}:null;
+  const style={};
+  if(o.shape!==undefined){
+    if(!['rectangle','circle','line'].includes(o.shape))return null;
+    style.shape=o.shape;
+  }
+  if(o.background!==undefined){
+    if(typeof o.background!=='string'||!/^#[a-f0-9]{6}$/i.test(o.background))return null;
+    style.background=o.background;
+  }
+  if(o.fast===true)return kind==='kmeans'&&integer(seed,0,2147483647)?{k,seed,fast:true,...style}:null;
   const {components,transform,init,distance,starts,iterations,bound,boundField,elbow}=o;
   if(!integer(seed,1,2147480000)||!integer(starts,1,1000)||!integer(iterations,1,10000)||
     !integer(components,0,fields.length)||!['zscore','raw','range','adjust','mad','demean'].includes(transform)||
@@ -18,7 +27,7 @@ function partitionOptions(kind,fields,o){
     typeof elbow!=='boolean'||typeof boundField!=='string'||boundField.length>1024||
     !Number.isFinite(bound)||(boundField?bound<=0||elbow:bound!==0)||
     (kind==='kmedians'&&(init!=='random'||distance!=='manhattan'||elbow||o.explain)))return null;
-  const saved={k,seed,components,transform,init,distance,starts,iterations,bound,boundField,elbow};
+  const saved={...style,k,seed,components,transform,init,distance,starts,iterations,bound,boundField,elbow};
   if(o.randomArithmetic!=null){
     if(!['split','fused'].includes(o.randomArithmetic))return null;
     saved.randomArithmetic=o.randomArithmetic;
@@ -42,7 +51,7 @@ function partitionOptions(kind,fields,o){
   return saved;
 }
 function partitionSpec({kind:model,fields:x,options}){
-  const {k,seed,fast,clusterOrder,...settings}=options;
+  const {k,seed,fast,clusterOrder,shape,background,...settings}=options;
   return {model,x,k,seed,...(fast?{}:{options:settings})};
 }
 function automaticPartition({kind,fields,options:o},rows){
@@ -51,6 +60,12 @@ function automaticPartition({kind,fields,options:o},rows){
   if(o.fast)return true;
   // Long searches require an explicit Run, even when opening a local file.
   return o.starts<=200&&o.iterations<=1000&&(!o.elbow||rows*fields.length*o.starts<=250000);
+}
+function partitionSummary(keys,r){
+  const stats=clusterSummary(keys,r.labels,r.sizes);
+  if(!partitions.includes(r.model)&&r.merges)return stats;
+  const {total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations}=r;
+  return {...stats,total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations};
 }
 function clusterSummary(keys,labels,counts,noise=0,hierarchy=null){
   if(keys.length>1000)return {counts,noise};
@@ -69,4 +84,4 @@ function clusterPage(members,{category,offset=0,limit=100}){
   }
   return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
 }
-module.exports={partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,clusterPage};
+module.exports={partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};

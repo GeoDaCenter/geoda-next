@@ -1,0 +1,52 @@
+import React from 'react';
+import {encodeImage} from './image33.mjs';
+import {plotImage} from './PlotSettings.jsx';
+
+export const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00',
+  '#cab2d6','#6a3d9a','#ffff99','#b15928'];
+
+// Export a copy of the visible SVG and the labels in their current order.
+export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors}){
+  async function image(copy){
+    try{
+      const map=report.current.querySelector('svg#model-chart');
+      if(!map)throw Error(t('Choose a geographic result with up to 3000 rows.'));
+      const doc=map.ownerDocument,ns=map.namespaceURI;
+      const create=(name,attrs)=>{
+        const el=doc.createElementNS(ns,name);
+        for(const [key,v] of Object.entries(attrs))el.setAttribute(key,String(v));
+        return el;
+      };
+      const h=Math.max(270,fit.sizes.length*16+48);
+      const svg=create('svg',{width:1860,height:h*3,viewBox:'0 0 620 '+h});
+      svg.append(create('rect',{width:620,height:h,fill:'#ffffff'}));
+      const text=(x,y,value)=>{
+        const item=create('text',{x,y,'font-size':10,fill:'#19394b','font-family':'sans-serif'});
+        item.textContent=value;
+        svg.append(item);
+      };
+      text(10,16,title);
+      fit.sizes.forEach((count,i)=>{
+        svg.append(create('rect',{x:10,y:30+i*16,width:10,height:10,fill:colors(i+1)}));
+        text(25,39+i*16,(i+1)+' ('+count+')');
+      });
+      const plot=map.cloneNode(true);
+      for(const [k,v] of Object.entries({x:110,y:14,width:500,height:250}))plot.setAttribute(k,String(v));
+      svg.append(create('rect',{x:110,y:14,width:500,height:250,fill:style.background??getComputedStyle(map).backgroundColor}),plot);
+      const png=encodeImage(new XMLSerializer().serializeToString(svg),{width:1,height:1},
+        {width:1860,height:h*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
+      await plotImage(copy,png,epoch,title);
+    }catch(e){fail(e.message)}
+  }
+  return {
+    'Selection Shape':<>{['rectangle','circle','line'].map(s=><label key={s}>
+      <input type="radio" checked={(style.shape??'rectangle')===s} data-cluster-shape={s}
+        onChange={()=>update({...style,shape:s})}/>{t(s.charAt(0).toUpperCase()+s.slice(1))}</label>)}</>,
+    Color:<><label>{t('Background Color')}<input type="color" value={style.background??'#f3f7fa'}
+      onChange={e=>update({...style,background:e.target.value})}/></label>
+      <button onClick={()=>update({...style,background:undefined})}>{t('Use theme colors')}</button></>,
+    'Save & Export':<>
+      <button onClick={()=>image(true)}>{t('Copy Image To Clipboard')}</button>
+      <button data-save-plot="" onClick={()=>image(false)}>{t('Save Image As')}…</button></>
+  };
+}

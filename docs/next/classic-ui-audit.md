@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核 PCA、MDS、t-SNE|两端实测主设置、坐标保存与回放，MCP 与 WebMCP 支持指定迭代|下一项 K Means，按第 19 项顺序推进|
+|19|Clusters|操作，已核至 K Medians|两端实测 PCA、MDS、t-SNE、K Means、K Medians 与工具读写|下一项 K Medoids，按第 19 项顺序推进|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -271,6 +271,18 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Next 共享设置从空选择开始。保留教材变量按钮。图、行、CSV、权重和 V1/V2 写表跟随当前步骤。回放为稀疏帧，输入指定步可用原种子重新计算并获取该步秩相关。工具用 captureIteration、geoda_analysis_rows、geoda_embedding_save。最终代价与分组保留完整拟合的含义。
 - phase170 实测 Electron/Metal 中文和 Chromium 英文，ItalyBanks 300 次，第 257 次秩相关 −0.1284646441，第 250 次经工具反序写表回读坐标 (0.0009866924, −0.0076586022)，两端一致。Rust exact_playback_step_preserves_the_fit 验证指定帧与截断拟合一致且不改变完整日志及结果。原生、Wasm 构建通过。
 - 差异仍有 Stop 仅暂停已算完的回放，种子可直接编辑，保存沿用当前图窗。未单独验证系统剪贴板及运行时取消。
+
+### 19.4　K Means
+
+- [卷二 §6.3 图 6.13、6.14、6.16](https://lanselin.github.io/introbook_vol2/implementation-4.html)。旧版 Oaxaca 三变量，4 簇，输出 KM4，实开分类地图，核对右键切换地图、保存类别、选择形状、颜色、状态、图片。初始化可选 KMeans++ 和 Random，固定 Euclidean，默认 150 次起点、1000 次迭代。Minimum Bound 选择 ALTID 后 10% 为 82284.6，等于总和乘比例。
+- 共享设置从空变量开始，保留 SDOH 教材快捷键，恢复可编辑百分比、滑块与总量下限联动、固定种子开关和输出列名。地图使用左侧图例和选中描边，右键支持形状、背景色、保存类别及图片。geoda_cluster_save 采用当前图例顺序，既有字段拒绝覆盖。Rust 聚类算法未改。
+- phase171 实测桌面和 Web，ChicagoSDOH 791 行，k=8，WSS 995.226476，BSS/TSS 0.685055，人口下限 271050.1。键盘互换两个 89 人组，工具保存 791 行并比对前 100 行。桌面 PNG 宽 1860，Web 验证 PNG 输出。
+
+### 19.5　K Medians
+
+- [卷二 §7.2 图 7.1、7.2](https://lanselin.github.io/introbook_vol2/k-medians.html)。实开旧版，同一组变量运行 4 簇 KMED4，核实固定 Manhattan、无可切换初始化项，结果图右键同 K Means。
+- phase172 实测桌面中文与 Web 英文，8 簇大小 160、124、107、91、91、77、76、65。BSS/TSS 为 0.663951，簇内与总曼哈顿距离比为 0.527177。工具读取两类指标及簇中心，实写 791 行并比对前 100 行。两端断言左侧图例不遮图，复查中文深色截图。
+- 两项共同差异：结果仍在分析窗口内，通过“聚类地图”定位。先 Run 再显式保存，不在项目恢复时写表。质心加权沿用专门的空间聚类入口。地图导出限 3000 行以内的地理 SVG，未实测系统剪贴板，完整地图类型菜单仍待接入。
 
 ## 复核依据
 

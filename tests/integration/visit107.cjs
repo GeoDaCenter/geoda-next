@@ -71,7 +71,7 @@ async function loading107(step,arg){
     return pcs;
   }
   await set('[data-kmeans-setting=components]','0');
-  await click('#model-x [data-clear-variables]');
+  if(!q('#model-x [data-clear-variables]').disabled)await click('#model-x [data-clear-variables]');
   for(const name of pcs)await click('#model-x [data-candidate][value="'+name+'"]');
   await wait(()=>all('#model-x [data-candidate]:checked').length===4,'loaded components');
   await set('#model-k','8');

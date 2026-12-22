@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import {usePlotText} from './locale.jsx';
 import { useBrush } from './Brush.jsx';
 import { wardTree } from './ward-tree.mjs';
 
@@ -36,8 +37,10 @@ export function HierarchySettings({options,change,rows}){
 export function saveMembership(keys,result,field){
   return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
 }
-export function SaveHierarchy({data,result,run}){
-  const [name,setName]=useState('CL'+(result.options?.linkage||result.model));
+export function SaveHierarchy({data,result,run,output}){
+  const t=usePlotText();
+  const [local,setLocal]=useState('CL'+(result.options?.linkage||result.model));
+  const [name,setName]=output??[local,setLocal];
   const [saving,busy]=useState(false),[error,fail]=useState('');
   async function save(e){
     const map=e.currentTarget.closest('article').querySelector('#model-chart');
@@ -51,9 +54,9 @@ export function SaveHierarchy({data,result,run}){
   }
   return <section>
     <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:12}}>
-      <label htmlFor="hierarchy-field">Save Cluster in Field</label>
+      <label htmlFor="hierarchy-field">{t('Save Cluster in Field')}</label>
       <input id="hierarchy-field" value={name} style={{margin:0,width:118}} disabled={saving} onChange={e=>setName(e.target.value)}/>
-      <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>Save / Show Map</button>
+      <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>{t('Save / Show Map')}</button>
     </div>
     {error && <p role="alert">{error}</p>}
   </section>

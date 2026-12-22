@@ -27,7 +27,9 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase170'?require('./visit170.cjs').tsne:
+  const special=stage==='--phase172'?require('./visit172.cjs').medians:
+    stage==='--phase171'?require('./visit171.cjs').means:
+    stage==='--phase170'?require('./visit170.cjs').tsne:
     stage==='--phase169'?require('./visit169.cjs').mds:
     stage==='--phase168'?require('./visit168.cjs').pca:
     stage==='--phase167'?require('./visit167.cjs').conditional:
@@ -45,14 +47,14 @@ async function run(){
     process.argv.includes('--animation')?require('./visit155.cjs').animation:null;
   const visit=special??(scenario?require('./visit145.cjs')[scenario]:roundTrip?require('./visit144.cjs').roundTrip:controls);
   const output=path.join(tmp,'cartogram.png');
-  const plots=stage==='--phase169'||stage==='--phase167'||stage==='--phase166'||stage==='--phase165'||stage==='--phase164'||stage==='--phase163'||process.argv.includes('--classic-plots');
+  const plots=stage==='--phase171'||stage==='--phase169'||stage==='--phase167'||stage==='--phase166'||stage==='--phase165'||stage==='--phase164'||stage==='--phase163'||process.argv.includes('--classic-plots');
   if(plots||process.argv.includes('--cartogram-output'))dialog.showSaveDialog=async()=>({canceled:false,filePath:output});
   const result=await visit({call,
     menu(_,id){Menu.getApplicationMenu().getMenuItemById(id).click()},
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',means171:'.gdn-models',medians172:'.gdn-models',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }

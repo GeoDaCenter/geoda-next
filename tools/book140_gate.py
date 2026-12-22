@@ -10,7 +10,7 @@ NAMES=['native-visit140','web-visit140']
 IMAGES=['mds140','pca140','regression140']
 
 def picker(r):
-    initial=dict(pca=0,mds=0,tsne=0,kmeans=16,kmedians=16,ward=2,pam=3,spectral=3,
+    initial=dict(pca=0,mds=0,tsne=0,kmeans=0,kmedians=0,ward=2,pam=3,spectral=3,
                  azp=3,maxp=3,skater=3,schc=3,redcap=3,scmeans=3,regression=1,colocation=2)
     counts=dict(regression=50,colocation=16)
     expected={k:dict(n=counts.get(k,51),initial=v) for k,v in initial.items()}

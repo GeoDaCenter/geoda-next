@@ -26,6 +26,7 @@ async function inspect75(task) {
     await tick();
   }
   if(task==='random'||task==='medians'){
+    await click('[data-partition-example]');
     if(!median){
       await set('#model-k','8');
       await set('[data-kmeans-setting="init"]','random');

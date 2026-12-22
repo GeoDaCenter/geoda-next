@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 import {PamTrace48} from './Inspect48.jsx';
 import { SaveHierarchy } from './Hierarchy18.jsx';
@@ -72,14 +73,15 @@ export function PamSettings({options:o,change,n,k,keys}){
 }
 
 export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,points}){
+  const t=usePlotText();
   const f=v=>v.toFixed(6);
   return <section data-distances="">
-    {d.betweenRatio!=null && <p>Between / Total SS · <strong>{f(d.betweenRatio)}</strong></p>}
-    <p>Within / Total distance · <strong>{f(d.ratio)}</strong>　{f(d.within)} / {f(d.total)}</p>
+    {d.betweenRatio!=null && <p>{t('Between / Total SS')} · <strong>{f(d.betweenRatio)}</strong></p>}
+    <p>{t('Within / Total distance')} · <strong>{f(d.ratio)}</strong>　{f(d.within)} / {f(d.total)}</p>
     {medoids && <p>Black marks identify medoids. Select a key to locate its representative or a cluster to highlight all members.</p>}
     <div style={{overflowX:'auto'}}>
-      <table><thead><tr><th>Cluster</th><th>Count</th>{medoids && <th>Medoid</th>}
-        {points && <><th>X</th><th>Y</th></>}<th>Distance</th><th>Mean</th>
+      <table><thead><tr><th>{t('Cluster')}</th><th>{t('Count')}</th>{medoids && <th>{t('Medoid')}</th>}
+        {points && <><th>X</th><th>Y</th></>}<th>{t('Distance')}</th><th>{t('Mean')}</th>
       </tr></thead><tbody>
         {sizes.map((n,i)=>{
           const slots=labels.flatMap((label,id)=>label===i+1?[id]:[]);

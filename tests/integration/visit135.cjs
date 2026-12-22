@@ -26,6 +26,7 @@ async function inspect135(task){
     await delay();
   }
   if(task==='table'){
+    await click('[data-partition-example]');
     await set('#model-k','8');
     await set('#model-seed','1');
     await click('input[aria-label="Elbow plot"]');

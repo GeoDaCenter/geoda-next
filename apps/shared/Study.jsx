@@ -148,7 +148,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : analysis ? (
         <AnalysisTool {...props} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
-        <Models {...props} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
+        <Models {...props} epoch={epoch} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} {...{state,owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (

@@ -42,6 +42,7 @@ async function profile32(step,arg){
     return;
   }
   if(step==='kmeans'){
+    await click('[data-partition-example]');
     await set('#model-k','8');
     await set('#model-seed','1');
     await click('#model-run');

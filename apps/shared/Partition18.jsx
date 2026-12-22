@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 import {Elbow135} from './Elbow135.jsx';
 import {Restarts75} from './Restarts75.jsx';
@@ -9,49 +10,58 @@ import {transforms,distances} from './Hierarchy18.jsx';
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
 import {partitionDefaults} from './clusterViews.cjs';
 export {partitionDefaults};
-export const populationFloor=values=>Math.floor(values.reduce((s,v)=>s+v,0)/10);
+export const populationFloor=(values,pct=10)=>values.reduce((s,v)=>s+v,0)*pct/100;
 export function PartitionSettings({median,settings,change,names,data,fields,k}){
-  const opts=settings||partitionDefaults(false);
+  const t=usePlotText();
+  const opts=settings||partitionDefaults(false,median);
+  const total=opts.boundField?populationFloor(data.columns[opts.boundField],100):0;
+  const share=total>0?+(opts.bound/total*100).toFixed(6):0;
   const update=patch=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
   const select=(field,title,values)=><div>
-    <span>{title}</span>
-    <select aria-label={title} disabled={!!opts.explain&&['init','distance'].includes(field)} data-kmeans-setting={field} value={opts[field]}
+    <span>{t(title)}</span>
+    <select aria-label={title} disabled={field==='distance'||field==='init'&&(median||!!opts.explain)} data-kmeans-setting={field} value={opts[field]}
       onChange={e=>update({[field]:e.target.value})}>
-      {Object.entries(values).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+      {Object.entries(values).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}
     </select>
   </div>;
   function numeric(field,title,min,max,step=1){
-    return <div><span>{title}</span>
+    return <div><span>{t(title)}</span>
       <input aria-label={title} data-kmeans-setting={field} type="number" min={min} max={max}
         step={step} required disabled={field==='starts'&&!!opts.explain} value={opts[field]} onChange={e=>update({[field]:+e.target.value})}/>
     </div>
   }
   const checkStyle={display:'inline',width:16,marginRight:6,verticalAlign:'middle'};
   function bound(name){
-    update({boundField:name,bound:name?Math.max(1,populationFloor(data.columns[name])):0,elbow:false});
+    update({boundField:name,bound:name?populationFloor(data.columns[name]):0,elbow:false});
   }
   return <section aria-label="Partition settings">
     {numeric('components','First principal components (0 = original variables)',0,Math.min(fields.length,data.keys.length-1))}
-    {opts.components>0 && <p>PCA uses all selected variables standardized as Z scores. Transformation applies to the resulting scores.</p>}
+    {opts.components>0 && <p>{t('PCA uses all selected variables standardized as Z scores. Transformation applies to the resulting scores.')}</p>}
     {select('transform','Transformation',transforms)}
-    {median?<p>Random initialization · Manhattan distance</p>:select('init','Initialization Method',{'kmeans++':'KMeans++',random:'Random'})}
+    {select('init','Initialization Method',{'kmeans++':'KMeans++',random:'Random'})}
     {numeric('starts','Initialization Re-runs',1,1000)}
     {numeric('iterations','Maximum Iterations',1,opts.explain?100:10000)}
-    {!median&&select('distance','Distance Function',distances)}
+    {select('distance','Distance Function',distances)}
     <div>
       <input type="checkbox" aria-label="Minimum Bound" disabled={!!opts.explain} style={checkStyle} checked={!!opts.boundField}
-        onChange={e=>bound(e.target.checked?(names.includes('Pop2014')?'Pop2014':names[0]):'')}/>Minimum Bound
+        onChange={e=>bound(e.target.checked?(names.includes('Pop2014')?'Pop2014':names[0]):'')}/>{t('Minimum Bound')}
     </div>
     {opts.boundField && <>
       <select aria-label="Bound Variable" value={opts.boundField} onChange={e=>bound(e.target.value)}>
         {names.map(v=><option key={v}>{v}</option>)}
       </select>
       {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
+      <label>{t('Share of total')}
+        <input type="range" data-bound-slider="" min="0" max="100" step="1" value={share}
+          disabled={!(total>0)} onChange={e=>update({bound:total*+e.target.value/100})}/>
+        <input type="number" data-bound-share="" min="0" max="100" step="any" value={share}
+          disabled={!(total>0)} onChange={e=>update({bound:total*+e.target.value/100})}/> %
+      </label>
     </>}
     <details className="partition-extra" open={!!(opts.explain||opts.elbow||opts.inspectStarts)}>
-      <summary>{median?'Diagnostics':'Elbow plot and diagnostics'}</summary>
+      <summary>{t(median?'Diagnostics':'Elbow plot and diagnostics')}</summary>
     {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
-      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
+      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>{t('Elbow plot')} · k = 1–{Math.min(20,data.keys.length)}</div>}
     {!median&&data.keys.length<=32&&<RelocationSettings {...{opts,update,k}} keys={data.keys}/>}
     {!opts.explain&&<>
       {opts.init==='random'&&<details>
@@ -67,7 +77,7 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
       </details>}
       <div><input type="checkbox" aria-label="Inspect initialization re-runs" style={checkStyle}
         disabled={!!opts.elbow} checked={!!opts.inspectStarts&&!opts.elbow}
-        onChange={e=>update({inspectStarts:e.target.checked})}/>Inspect initialization re-runs</div>
+        onChange={e=>update({inspectStarts:e.target.checked})}/>{t('Inspect initialization re-runs')}</div>
       {opts.inspectStarts&&<p>{(data.keys.length*opts.starts).toLocaleString()} of 200,000 row assignments. Each re-run can be compared with the fitted map.</p>}
     </>}
     {settings&&!opts.explain && <p>Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.</p>}
@@ -135,6 +145,7 @@ function Elbow({rows,metric,title,current,pick}){
   </div>;
 }
 export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
+  const t=usePlotText();
   const x=r.x;
   const scale=x.map((_,i)=>{
     const v=r.centers.map(c=>c[i]);
@@ -143,14 +154,14 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
   const pos=i=>35+430*i/Math.max(1,x.length-1);
   return <>
     {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
-    {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>}
+    {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} / {r.starts} {t('re-runs accepted')} · {t('Best restart')} {r.bestSeed} · {r.iterations} {t('iterations')}</p>}
     {r.initializations&&<Restarts75 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,onSelect,selected}}/>}
     {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
-    {r.proportion?.length>0 && <p data-sdoh-variance="">PCA variance explained · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}
+    {r.proportion?.length>0 && <p data-sdoh-variance="">{t('PCA variance explained')} · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}
     {r.boundSums && <p data-bound-sums="">{r.options.boundField} · {r.boundSums.map((v,i)=>'C'+(i+1)+' '+v.toLocaleString()).join(' · ')}</p>}
     {x.length>=2 && x.length<=12 && <details open>
-      <summary>Parallel Coordinate Plot · cluster centers</summary>
+      <summary>{t('Parallel Coordinate Plot · cluster centers')}</summary>
       <svg viewBox="0 0 500 176" data-center-plot="" style={{width:'100%'}}>
         {x.map((name,i)=><g key={name}>
           <line x1={pos(i)} x2={pos(i)} y1={16} y2={146} stroke="#c8d9df"/>
@@ -166,7 +177,7 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
           </polyline>
         })}
       </svg>
-      <p>Select a line to highlight its members. Drag a legend entry to change the cluster numbering.</p>
+      <p>{t('Select a line to highlight its members. Drag a legend entry to change the cluster numbering.')}</p>
     </details>}
     {r.elbow && <ElbowPanel key={r.k} rows={r.elbow} k={r.k} onRefit={onRefit}/>}
   </>
