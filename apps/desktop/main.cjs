@@ -130,7 +130,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 const pngPlots=new Set([...require('../shared/pairViews.cjs').pairKinds,'HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=(pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=(pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.kind==='neighborMatch'||['lisa','neighbor'].includes(view?.output?.renderer))&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused()||fromPanel(event,'legend'))||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -188,7 +188,7 @@ ipcMain.handle('cartogram-export',(event,options)=>{
 });
 ipcMain.handle('lisa-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(!(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')||!['png','bmp','svg'].includes(options?.extension))throw Error('Choose a LISA image format.');
+  if(!(localMaps.includes(view?.kind)||view?.kind==='neighborMatch'||['lisa','neighbor'].includes(view?.output?.renderer))||!['png','bmp','svg'].includes(options?.extension))throw Error('Choose a LISA image format.');
   return saveExport(event,options,true,view);
 });
 ipcMain.handle('shape-export',(event,options)=>{

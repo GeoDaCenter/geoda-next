@@ -198,5 +198,6 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
         strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
   </g>;
   const dialog=fields==='tree'?<TreeFile request={request} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
-  return {pages,overlay,error,dialog,points,request};
+  const complete=!active||active.split(',').every(k=>!!shapes[k]);
+  return {pages,overlay,error,dialog,points,request,ready:complete&&!error};
 }

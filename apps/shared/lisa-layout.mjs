@@ -8,7 +8,7 @@ export const tileCredit='OpenFreeMap · © OpenMapTiles · © OpenStreetMap cont
 export function captureLayout(panel,type,t=s=>s){
   const element=panel.base?.canvas.current?.querySelector('svg');
   if(!element||panel.split)throw Error('Choose a single map.');
-  if(panel.base.summary==='loading'||panel.stack?.ready===false||panel.graph?.summary.ready===false)
+  if(panel.ready===false||panel.base.summary==='loading'||panel.stack?.ready===false||panel.graph?.summary.ready===false)
     throw Error('Wait for the map to finish drawing.');
   const root=element.cloneNode(true);
   root.querySelectorAll('title,[data-brush],[data-zoom-box]').forEach(el=>el.remove());

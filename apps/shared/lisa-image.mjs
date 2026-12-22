@@ -267,9 +267,9 @@ export async function readLisaMap(args){
   if(split)meta.conditional={...cellSummary(split,view),...(panel.sheet?.sheet?{sheet:panel.sheet.sheet}:{})};
   if(['png','bmp','svg'].includes(output)){
     if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for image');
-    if(args.layout||output!=='png'){
+    if(args.layout||output!=='png'||map==='matches'){
       const layout={...layoutDefaults,...args.layout};
-      const blob=await layoutImage(captureLayout(panel,map),layout,output);
+      const blob=await layoutImage(captureLayout(panel,map,panel.t),layout,output);
       if(blob.size>16*1024*1024)throw Error('Use a smaller image.');
       const base64=await new Promise((resolve,reject)=>{
         const reader=new FileReader();

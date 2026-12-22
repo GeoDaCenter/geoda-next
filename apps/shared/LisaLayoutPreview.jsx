@@ -33,7 +33,7 @@ export function LisaLayoutPreview({scene,close,epoch,type}){
     resize(false);wait(true);warn('');
     try{
       const image=await layoutImage(scene,{...o,...dimensions},format);
-      const name=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
+      const name=type==='matches'?'Local Neighbor Match Map':type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
       if(window.study?.saveLisa){
         const bytes=new Uint8Array(await image.arrayBuffer());
         if(await window.study.saveLisa({epoch,bytes,name,extension:format})==='Canceled')return;

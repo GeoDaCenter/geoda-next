@@ -7,7 +7,7 @@ import {AverageReport} from './AverageReport.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
-import {MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
+import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
@@ -101,6 +101,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   const appearance=useLisaAppearance(shape,setShape,status,setStatus);
   const [colors,changeColors]=useState(m.colors);
   const [error,warn]=useState('');
+  const images=useMatchImages(epoch,warn);
   const id=epoch+'/'+owner;
   const panel={...m,caption:m.title,status,selected,shape,setShape,...links};
   useLayoutEffect(()=>{
@@ -139,13 +140,15 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
         sharedColors={colors?[colors,changeColors]:undefined}/>
     </section>
   </div>;
-  if(m.renderer==='neighbor')return <section className="xp-root nm-root">
+  if(m.renderer==='neighbor')return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
+    heading={m.title} count={selected.length} locked={!!images.dialog} actions={images.actions}>
+    {images.dialog}
     <style>{style+matchCss}</style>
     {error&&<div role="alert">{error}</div>}
-    <MatchViewport geo={m.geo} keys={m.keys} {...{epoch,owner,run,warn,selected,onSelect}}>{viewport=>
+    <MatchViewport images={images} geo={m.geo} keys={m.keys} {...{epoch,owner,run,warn,selected,onSelect}}>{viewport=>
       <div className="nm-work"><MatchMap viewport={viewport} {...m} data={{keys:m.keys}} selected={selected} {...links}/></div>}
     </MatchViewport>
-  </section>;
+  </WindowFrame>;
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
