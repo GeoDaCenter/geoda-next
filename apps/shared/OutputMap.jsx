@@ -217,7 +217,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
           <hr/>
           {linked&&<button data-linked-selection="" onClick={()=>run({model:'plot_selection'}).catch(e=>warn(e.message))}>{t('Save Selection')}</button>}
           <button data-lisa-copy="" onClick={()=>image('copy')}>{t('Copy Image to Clipboard')}</button>
-          <button onClick={()=>image('save')}>{t('Save Image As…')}</button>
+          <button data-lisa-export="" onClick={()=>image('save')}>{t('Save Image As…')}</button>
         </>}
       </>}
     </LisaMenu>

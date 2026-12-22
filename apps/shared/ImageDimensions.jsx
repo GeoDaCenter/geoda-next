@@ -14,10 +14,10 @@ export function plotDimensions(box,{width,height,dpi=300}={}){
   return size;
 }
 
-export function ImageDimensions({box,close,save}){
+export function ImageDimensions({box,close,save,initialWidth=1000}){
   const t=usePlotText(),title=t('Image Dimension Settings');
   const [unit,setUnit]=useState('pixels'),[dpi,setDpi]=useState('300');
-  const [draft,edit]=useState({side:'width',value:'1000'});
+  const [draft,edit]=useState({side:'width',value:String(initialWidth)});
   const {side,value,exact}=draft;
   const factor=(u)=>u==='pixels'?1:Number(dpi)/(u==='mm'?25.4:1);
   const length=(v,u)=>u==='pixels'?String(Math.floor(v+1e-9)):String(+(v/factor(u)).toFixed(2));
@@ -33,11 +33,11 @@ export function ImageDimensions({box,close,save}){
   </label>;
   return <PlotDialog title={title} close={close} className="image-dimensions">
     <style>{`
-      :is(.atool,.pairs23) dialog.image-dimensions{border:1px solid #b3c6d3;border-radius:10px;width:min(355px,92vw);padding:18px;color:inherit}
-      :is(.atool,.pairs23) dialog.image-dimensions form{display:grid;gap:12px;padding:0;margin:0;border:0;max-height:85vh;overflow:auto}
-      :is(.atool,.pairs23) dialog.image-dimensions label{display:flex;width:100%;max-width:none;justify-content:space-between;align-items:center;margin:0}
-      :is(.atool,.pairs23) dialog.image-dimensions label :is(select,input){width:126px;margin:0}
-      :is(.atool,.pairs23) dialog.image-dimensions footer{display:flex;gap:8px;justify-content:flex-end}
+      :is(.atool,.pairs23,.lisa-layout) dialog.image-dimensions{border:1px solid #b3c6d3;border-radius:10px;width:min(355px,92vw);padding:18px;color:inherit}
+      :is(.atool,.pairs23,.lisa-layout) dialog.image-dimensions form{display:grid;gap:12px;padding:0;margin:0;border:0;max-height:85vh;overflow:auto}
+      :is(.atool,.pairs23,.lisa-layout) dialog.image-dimensions label{display:flex;width:100%;max-width:none;justify-content:space-between;align-items:center;margin:0}
+      :is(.atool,.pairs23,.lisa-layout) dialog.image-dimensions label :is(select,input){width:126px;margin:0}
+      :is(.atool,.pairs23,.lisa-layout) dialog.image-dimensions footer{display:flex;gap:8px;justify-content:flex-end}
     `}</style>
     <form onSubmit={e=>{e.preventDefault();if(size){save(size);close()}}}>
       <strong>{title}</strong>

@@ -102,7 +102,7 @@ function drawBackdrop(ctx,base){
   ctx.restore();
 }
 
-const tileCredit='OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors';
+import {captureLayout,layoutImage,layoutDefaults,tileCredit} from './lisa-layout.mjs';
 function draw(panel,type){
   if(type==='comparison')return drawPair(panel);
   const {geo,selected,result,view,status}=panel;
@@ -256,8 +256,20 @@ export async function readLisaMap(args){
   if(panel.base?.image)meta.attribution=tileCredit;
   if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
   if(split)meta.conditional=cellSummary(split,view);
-  if(output==='png'){
-    if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for PNG');
+  if(['png','bmp','svg'].includes(output)){
+    if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for image');
+    if(args.layout||output!=='png'){
+      const layout={...layoutDefaults,...args.layout};
+      const blob=await layoutImage(captureLayout(panel,map),layout,output);
+      if(blob.size>16*1024*1024)throw Error('Use a smaller image.');
+      const base64=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result.split(',')[1]);
+        reader.onerror=()=>reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      return {...meta,layout,width:layout.width,height:layout.height,mimeType:blob.type,base64};
+    }
     const canvas=draw(panel,map);
     return {...meta,mimeType:'image/png',width:canvas.width,height:canvas.height,base64:canvas.toDataURL().split(',')[1]};
   }

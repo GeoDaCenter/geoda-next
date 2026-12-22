@@ -1,6 +1,8 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
 import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
+import {captureLayout} from './lisa-layout.mjs';
 import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -206,6 +208,7 @@ function MoranPanel({type,display,...props}){
   const tools=React.useRef(null);
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
+  const [preview,setPreview]=useState(null);
   const stack=useLisaLayers(props,display,camera[2]);
   const appearance=display.appearance;
   const border=useLisaPerimeter(props.geo,appearance,camera[2],!props.split);
@@ -236,6 +239,11 @@ function MoranPanel({type,display,...props}){
   },[draft]);
   function save(action){
     warn('');
+    if(action==='save'&&!props.split){
+      try{setPreview(captureLayout(panel,type,t))}
+      catch(e){warn(t(e.message))}
+      return;
+    }
     exportLisaMap(panel,type,action,epoch).catch(e=>warn(e.message));
   }
   React.useImperativeHandle(display.controls,()=>({save,colors:()=>edit(colors[type].slice())}));
@@ -252,6 +260,7 @@ function MoranPanel({type,display,...props}){
             <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>{t('OK')}</button></div>
         </div>}
     </div>
+    {preview&&<LisaLayoutPreview scene={preview} close={()=>setPreview(null)} {...{epoch,type}}/>}
     {!props.split&&nav.toolbar}
     {base.prompt}{base.connection}
     <div className="lm-body" data-overlays-ready={stack.ready}>

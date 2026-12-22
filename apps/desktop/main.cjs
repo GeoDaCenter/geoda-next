@@ -188,7 +188,7 @@ ipcMain.handle('cartogram-export',(event,options)=>{
 });
 ipcMain.handle('lisa-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(!(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
+  if(!(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')||!['png','bmp','svg'].includes(options?.extension))throw Error('Choose a LISA image format.');
   return saveExport(event,options,true,view);
 });
 ipcMain.handle('shape-export',(event,options)=>{

@@ -324,9 +324,11 @@ export const workspaceTools=[
       basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100)},['epoch','id','map']),
   tool('lisa_select','Brush all significant cores, their non-core neighbors or their union in one operation. Use a live local analysis or its linked significance map and the current workspace revision.',
     {epoch,id,scope:choice('cores','neighbors','both'),revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','scope','revision','mode']),
-  tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without links or cell filters. A linked significance map also accepts scope while the source is open. Single maps report layers and layersReady. Use geoda_layer_add and geoda_layer_settings to manage the project stack. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
+  tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without links or cell filters. A linked significance map also accepts scope while the source is open. Single maps report layers and layersReady. Use geoda_layer_add and geoda_layer_settings to manage the project stack. Request a PNG with legend, or use layout for a single-map print preview (PNG, SVG, BMP, legend and DPI). Position x,y as fractions of remaining travel. Row output returns a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
     {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
-      rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
+      layout:{type:'object',properties:{width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400),
+        show:bool,transparent:bool,x:number(0,1),y:number(0,1),scale:number(.2,2)},required:[],additionalProperties:false},
+      rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows','svg','bmp'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
   tool('neighbor_match','Read a neighborMatch map with keyed rows, shared neighbors and exact probabilities. Filter by cardinality or group (matches uses the probability threshold, both, matchOnly and referenceOnly require a comparison). Alternatively pass one key for both rankings and distances using the current metric and transformation.',
     {epoch,id,key:string(),cardinality:integer(0,999),group:choice('matches','both','matchOnly','referenceOnly','gearyOnly'),page:integer(0,21474836)},['epoch','id']),
   tool('view_close','Close a linked study by id. Other studies remain open.',{epoch,id},['epoch','id'])
@@ -1723,6 +1725,8 @@ export async function workspaceCommand(name,args,host){
     return {epoch,id:prior.id,...detail};
   }
   if(name==='geoda_lisa_map'){
+    if((args.layout||['bmp','svg'].includes(args.output))&&(args.output==='rows'||args.map==='comparison'))
+      throw Error('Choose a single map image.');
     if(args.component!==undefined&&!args.links||args.links&&(args.map!=='cluster'||args.output!=='rows'||args.scope!==undefined))
       throw Error('Connected groups require cluster rows and links, without scope');
     const paired=args.map==='comparison';

@@ -1,4 +1,11 @@
 {
+  "Map Layout Preview": "地图布局预览",
+  "Show Legend": "显示图例",
+  "Use Transparent Legend Background": "使用透明图例背景",
+  "Legend size": "图例大小",
+  "Move legend": "移动图例",
+  "Wait for the map to finish drawing.": "请等待地图绘制完毕。",
+  "Choose a single map.": "请选择单幅地图。",
   "Selectable Fill Color": "要素填色",
   "Change Fill Color of Selected": "修改选中项填充颜色",
   "Too many links to display. Choose sparser weights.": "连接数过多，请选择更稀疏的空间权重。",
