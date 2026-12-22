@@ -1,3 +1,17 @@
+import {plotNumber} from './plot-number.mjs';
+
+// GeoDa SimpleAxisCanvas adds 10% on both ends and AxisScale rounds
+// outward to a power of ten. Return raw extents for linked point hit tests.
+export function matrixAxis([lo,hi],[mean,sd]=[0,1]){
+  const pad=(hi-lo)*.1;
+  const unit=10**(Math.floor(Math.log10((hi-lo+2*pad)/sd))-1);
+  if(!Number.isFinite(unit)||unit<=0)return {bounds:[lo,hi],ticks:[]};
+  const a=Math.floor((lo-pad-mean)/sd/unit),b=Math.ceil((hi+pad-mean)/sd/unit);
+  const step=Math.max(1,Math.floor((b-a)/4));
+  const ticks=Array.from({length:b-a>=step*5?6:5},(_,i)=>[i*step/(b-a),(a+i*step)*unit]);
+  return {bounds:[mean+a*unit*sd,mean+b*unit*sd],ticks};
+}
+
 // Only cell data are uploaded to WebGPU. Slopes, fits and text are vector
 // overlays, so a regime update never replaces the GPU point buffers.
 export function matrixIntervals(n){
@@ -6,7 +20,7 @@ export function matrixIntervals(n){
 export const defaults = {
   multicolor:true,
   shape:'rectangle',standard:false,regimes:false,linear:true,lowess:false,slopes:true,
-  span:0.2,iterations:5,delta:0.02,axisDigits:1,line:'#7d328e',point:'#427bc6',
+  span:0.2,iterations:5,delta:0.02,axisDigits:1,axisFixed:false,point:'#1555d4',
 };
 
 export function maxVariables(rows,fields) {
@@ -24,7 +38,7 @@ export function stars(p) {
 export function coefficient(fit) {
   const slope=fit?.slope;
   if(!Number.isFinite(slope?.value))return '—';
-  return Number(slope.value.toPrecision(4)).toString()+stars(slope.p);
+  return plotNumber(slope.value,3,false)+stars(slope.p);
 }
 export const selectedColor='#ca382b', otherColor='#1159a2', curveColor='#007c71';
 function line(ctx,x1,y1,x2,y2,color) {
@@ -42,18 +56,25 @@ export function drawMatrix(fits,curves,settings) {
     ctx.save();
     ctx.textBaseline='middle';
     ctx.font='10px system-ui,sans-serif';
-    ctx.fillStyle='#48657d';
+    ctx.fillStyle=settings.night?'#afc5d9':'#48657d';
     ranges.forEach(([lo,hi],i)=>{
       const scale=fits.scales[i];
       if(!scale)return;
-      const tick=v=>((v-scale[0])/scale[1]).toFixed(settings.axisDigits);
-      const x=97+width*i,y=30+height*i;
-      ctx.textAlign='left';
-      ctx.fillText(tick(lo),x+5,40+height*ranges.length,width/2-9);
-      ctx.textAlign='right';
-      ctx.fillText(tick(hi),x+width-8,40+height*ranges.length,width/2-9);
-      ctx.fillText(tick(lo),86,y+height-12,70);
-      ctx.fillText(tick(hi),86,y+20,70);
+      const {ticks}=matrixAxis([lo,hi],scale);
+      const x=80+width*i,y=height*i+5,bottom=height*ranges.length+6;
+      const skip=width<185?2:1;
+      for(const [j,[f,value]] of ticks.entries()){
+        const tick=plotNumber(value,settings.axisDigits,settings.axisFixed);
+        const tx=x+f*(width-16),ty=y+height-8-f*(height-28);
+        ctx.fillRect(tx,bottom,1,4);
+        ctx.fillRect(66,ty,4,1);
+        if(j%skip===0||j===ticks.length-1&&ticks.length===5){
+          ctx.textAlign='center';
+          ctx.fillText(tick,tx,bottom+12,(width-16)/5*skip);
+        }
+        ctx.textAlign='right';
+        ctx.fillText(tick,61,ty,57);
+      }
     });
     ctx.font='600 11px system-ui,sans-serif';
     ctx.textAlign='center';
@@ -61,9 +82,9 @@ export function drawMatrix(fits,curves,settings) {
       const {fit}=fits.cells[i];
       const X=v=>x+w*(v-dx[0])/(dx[1]-dx[0]);
       const Y=v=>y+h*(dy[1]-v)/(dy[1]-dy[0]);
-      const groups=[[fit?.full,settings.line]];
+      const groups=[[fit?.full,settings.line??(settings.night?'#dca1ed':'#7d328e')]];
       if(settings.regimes && fit?.marked>0 && fit.marked<fit.n)
-        groups.push([fit.selected,selectedColor],[fit.other,otherColor]);
+        groups.push([fit.selected,settings.night?'#ff8a8a':selectedColor],[fit.other,settings.night?'#82bfff':otherColor]);
       if(settings.slopes)groups.forEach(([model,color],j)=>{
         ctx.fillStyle=color;
         ctx.fillText(coefficient(model),x+w*(j+0.5)/groups.length,y-11,w/groups.length-3);
@@ -85,7 +106,7 @@ export function drawMatrix(fits,curves,settings) {
         ctx.beginPath();
         for(const [a,b] of points)ctx.lineTo(X(a),Y(b));
         ctx.lineWidth=2;
-        ctx.strokeStyle=curveColor;
+        ctx.strokeStyle=settings.night?'#74d9ce':curveColor;
         ctx.stroke();
       }
       ctx.restore();

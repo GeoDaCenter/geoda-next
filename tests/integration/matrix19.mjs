@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
-import {drawMatrix,defaults,maxVariables,stars} from '../../apps/shared/matrix19.mjs';
+import {drawMatrix,matrixAxis,defaults,maxVariables,stars} from '../../apps/shared/matrix19.mjs';
 import {describe,selection} from '../../apps/shared/plot-geometry.mjs';
 
 const dir=process.argv[2]||'runs/matrix19';
@@ -115,7 +115,7 @@ buildSync({stdin:{resolveDir:process.cwd(),contents:`
   const {Matrix19}=require('./apps/shared/Matrix19.jsx');
   const {makeScene,hits}=require('./apps/shared/Explore.jsx');
   module.exports={makeScene,hits,render:data=>renderToStaticMarkup(React.createElement(Matrix19,{data}))};
-`},outfile:path,bundle:true,loader:{'.wgsl':'text'},platform:'node',format:'cjs'});
+`},outfile:path,bundle:true,loader:{'.wgsl':'text','.png':'dataurl'},platform:'node',format:'cjs'});
 const {makeScene,hits,render}=createRequire(import.meta.url)(path);
 const html=render({columns,keys,name:'Oaxaca',x:names[0],y:names[1]});
 for(const label of ['Scatter Plot Matrix Variables Add/Remove','Include','Variables','Regimes Regression'])
@@ -128,6 +128,9 @@ const scene=makeScene(ctx,1000,640,{kind:'matrix',columns,names});
 const summary=describe(scene);
 assert.equal(summary.primitives.dots,570*12);
 assert.equal(scene.axes.cells.length,12);
+assert(scene.hollow);
+assert.deepEqual(scene.axes.ranges.map(r=>matrixAxis(r).ticks.map(t=>t[1])),
+  [[8,33,58,83,108],[-8,14,36,58,80],[-50,-10,30,70,110],[-300,500,1300,2100,2900]]);
 assert.deepEqual(hits(scene,[0,0],[1000,640]),all);
 drawMatrix(native.raw,null,defaults)(ctx,scene.axes);
 assert.equal(text.filter(v=>String(v).endsWith('**')).length,10);

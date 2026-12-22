@@ -18,10 +18,18 @@ async function compare110(step){
     el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
     await tick();
   }
+  async function standard(value){
+    q('canvas').dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
+    await wait(()=>q('.lisa-actions:not([hidden])'));
+    q('[data-submenu=Data]').click();
+    await wait(()=>q('[data-back]'));
+    q('[data-standardize="'+value+'"]').click();
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  }
   const read=()=>({pair:q('[data-pair110]').dataset.pair110,
     slope:+q('[data-slope110]').dataset.slope110,back:+q('[data-back110]').dataset.back110});
   if(step==='range'){
-    await set('[aria-label=Data]','raw');
+    await standard(false);
     await wait(()=>stats()?.standard===false);
     q('[data-estimates110]').click();
     await wait(()=>q('[data-cell110="1-0"]'));
@@ -40,7 +48,7 @@ async function compare110(step){
     await wait(()=>q('[data-pair110="0-1"]')&&q('[data-brush110]').disabled);
     return read();
   }
-  await set('[aria-label=Data]','standard');
+  await standard(true);
   await wait(()=>stats()?.standard&&q('[data-pair110="0-1"]'));
   const first=read();
   q('[data-cell110="1-2"]').click();

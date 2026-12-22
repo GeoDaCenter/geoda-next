@@ -1,3 +1,6 @@
+import {usePlotText} from './locale.jsx';
+import {useDark} from './Appearance.jsx';
+import {PrecisionDialog,LowessDialog,plotImage} from './PlotSettings.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {autoRestore} from './view-state.cjs';
@@ -59,6 +62,8 @@ const matrixStyle=`
 `;
 
 function Variables({fields,include,update,limit,close,apply}) {
+  const t=usePlotText();
+  const [help,toggle]=useState(false);
   const [left,choose]=useState(''),[right,mark]=useState('');
   const available=fields.filter(f=>!include.includes(f));
   const index=include.indexOf(right);
@@ -83,81 +88,78 @@ function Variables({fields,include,update,limit,close,apply}) {
     mark(include[i+1]||include[i-1]||'');
     choose(field);
   };
-  return <aside className="mx-dlg" role="dialog" aria-label="Scatter Plot Matrix Variables Add/Remove">
-    <strong>Scatter Plot Matrix Variables Add/Remove</strong>
+  return <aside className="mx-dlg" role="dialog" aria-label={t("Scatter Plot Matrix Variables Add/Remove")}>
+    <strong>{t('Scatter Plot Matrix Variables Add/Remove')}</strong>
     <div className="mx-dual">
-      <label>Variables
-        <select aria-label="Variables" size={9} value={left} autoFocus onChange={e=>choose(e.target.value)}
+      <label>{t('Variables')}
+        <select aria-label={t("Variables")} data-matrix-control="Variables" size={9} value={left} autoFocus onChange={e=>choose(e.target.value)}
           onDoubleClick={e=>add(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')add(left);}}>
           {available.map(k=><option key={k}>{k}</option>)}
         </select>
       </label>
       <div>
-        <button aria-label="Add variable" disabled={!left||include.length>=limit} onClick={()=>add(left)}>&gt;</button>
-        <button aria-label="Remove variable" disabled={!right} onClick={()=>remove(right)}>&lt;</button>
+        <button aria-label={t("Add variable")} data-matrix-control="Add variable" disabled={!left||include.length>=limit} onClick={()=>add(left)}>&gt;</button>
+        <button aria-label={t("Remove variable")} data-matrix-control="Remove variable" disabled={!right} onClick={()=>remove(right)}>&lt;</button>
       </div>
-      <label>Include · {include.length}
-        <select aria-label="Include" size={9} value={right} onChange={e=>mark(e.target.value)}
+      <label>{t('Include')} · {include.length}
+        <select aria-label={t("Include")} data-matrix-control="Include" size={9} value={right} onChange={e=>mark(e.target.value)}
           onDoubleClick={e=>remove(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Delete')remove(right);}}>
           {include.map(k=><option key={k}>{k}</option>)}
         </select>
       </label>
     </div>
-    <p>{include.length>=limit?'Matrix limit for this layer: '+limit+' variables.':
-      include.length<2?'Select two variables for a live preview. Double-click to add or remove.':
-      'Preview updated. Columns correspond to X, rows to Y.'}</p>
+    {include.length>=limit&&<p>{t('Variable limit')} · {limit}</p>}
+    {help&&<p>{t('Double-click to add or remove. Columns are X, rows are Y. Use Up and Down to reorder.')}</p>}
     <footer>
-      <button disabled={index<1} onClick={()=>move(-1)}>Up</button>
-      <button disabled={index<0||index===include.length-1} onClick={()=>move(1)}>Down</button>
-      <button onClick={()=>{update([]);choose('');mark('');}} disabled={!include.length}>Remove All</button>
-      <button onClick={close}>Cancel</button>
-      <button onClick={apply} disabled={include.length<2}>Done</button>
+      <button data-step="-1" disabled={index<1} onClick={()=>move(-1)}>{t('Up')}</button>
+      <button data-step="1" disabled={index<0||index===include.length-1} onClick={()=>move(1)}>{t('Down')}</button>
+      <button onClick={()=>{update([]);choose('');mark('');}} disabled={!include.length}>{t('Remove All')}</button>
+      <button aria-expanded={help} onClick={()=>toggle(!help)}>{t('Help')}</button>
+      <button data-matrix-cancel="" onClick={close}>{t('Cancel')}</button>
+      <button data-matrix-done="" onClick={apply}>{t('Done')}</button>
     </footer>
   </aside>;
 }
 
 const labels={multicolor:'Color by bin',linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function matrixPages({v,set,save,rows}) {
+function matrixPages({v,set,save,rows,open,t}) {
   const toggle=id=><label key={id}>
-    <input type="checkbox" checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{labels[id]}
+    <input type="checkbox" data-matrix-option={id} checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{t(labels[id])}
   </label>;
-  const number=(id,label,min,max,step=1)=><label>{label}
-    <input aria-label={label} value={v[id]} type="number" min={min} max={max} step={step}
+  const number=(id,label,min,max,step=1)=><label>{t(label)}
+    <input aria-label={t(label)} value={v[id]} type="number" min={min} max={max} step={step}
       onChange={e=>{if(e.target.value && e.target.validity.valid)set(id,+e.target.value);}}/>
   </label>;
   return {
     'Selection Shape':<>
       {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={v.shape===shape}
-        onClick={()=>set('shape',shape)}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
+        onClick={()=>set('shape',shape)}>{t(shape[0].toUpperCase()+shape.slice(1))}</button>)}
     </>,
     Data:<>
-      {[false,true].map(z=><button key={String(z)} aria-pressed={v.standard===z} onClick={()=>set('standard',z)}>
-        {z?'View Standardized Data':'View Original Data'}
+      {[false,true].map(z=><button key={String(z)} data-standardize={z} aria-pressed={v.standard===z} onClick={()=>set('standard',z)}>
+        {t(z?'View Standardized Data':'View Original Data')}
       </button>)}
     </>,
     Smoother:<>
       {toggle('linear')}{toggle('lowess')}
-      <details><summary>Edit LOWESS Parameters</summary>
-        {number('span','Bandwidth',.01,1,.01)}
-        {number('iterations','Iterations',0,10)}
-        {number('delta','Delta Factor',.01,1,.01)}
-      </details>
+      <button data-edit-lowess="" onClick={()=>open('lowess')}>{t('Edit LOWESS Parameters')}…</button>
     </>,
     View:<>
       {number('intervals','Choose Intervals',1,Math.min(rows,200))}
       {toggle('multicolor')}
-      {number('axisDigits','Set Display Precision on Axes',0,8)}
+      <button data-precision="axes" onClick={()=>open('precision')}>{t('Set Display Precision on Axes')}…</button>
       {toggle('regimes')}{toggle('slopes')}
     </>,
     Color:<>
-      <label>Regression Line Color<input type="color" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
-      <label>Point Color<input type="color" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
+      <label>{t('Regression Line Color')}<input type="color" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
+      <label>{t('Point Color')}<input type="color" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
     </>,
-    'Save & Export':<button onClick={save}>Save Image As…</button>
+    'Save & Export':<button data-save-matrix="" onClick={save}>{t('Save Image As')}…</button>
   };
 }
 
 function PairDetails({results,data,regimes,set,onSelect}) {
+  const t=usePlotText();
   const [pair,inspect]=useState([1,0]);
   const [row,col]=pair;
   const {names,cells,standard}=results;
@@ -178,36 +180,36 @@ function PairDetails({results,data,regimes,set,onSelect}) {
   };
   const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():'—';
   return <div className="mx-compare">
-    <div className="mx-grid"><table aria-label="Choose matrix pair">
+    <div className="mx-grid"><table aria-label={t("Choose matrix pair")} data-matrix-control="Choose matrix pair">
       <thead><tr><th scope="col">Y ↓ / X →</th>{names.map(n=><th key={n}>{n}</th>)}</tr></thead>
       <tbody>{names.map((name,r)=><tr key={name}>
         <th scope="row">{name}</th>
         {names.map((field,c)=>{
           const f=cells.find(item=>item.row===r&&item.col===c)?.fit?.full;
           return <td key={field}>{r===c?'·':<button data-cell110={r+'-'+c}
-            aria-label={name+' on '+field} aria-pressed={row===r&&col===c}
-            title={name+' on '+field+' · p = '+fmt(f?.slope.p)}
+            aria-label={name+' '+t('on')+' '+field} aria-pressed={row===r&&col===c}
+            title={name+' '+t('on')+' '+field+' · p = '+fmt(f?.slope.p)}
             onClick={()=>choose(r,c)}>{coefficient(f)}</button>}</td>;
         })}
       </tr>)}</tbody>
     </table></div>
     <div className="mx-detail" data-pair110={row+'-'+col}>
-      <div><b>{y} on {x}</b> · n = {fit?.n??'—'}
-        <button data-swap110 onClick={()=>choose(col,row)}>⇄ Swap axes</button></div>
+      <div><b>{y} {t('on')} {x}</b> · n = {fit?.n??'—'}
+        <button data-swap110 onClick={()=>choose(col,row)}>⇄ {t('Swap axes')}</button></div>
       {error?<span>{error}</span>:<>
-        <div>{standard?'Correlation':'Slope'} <b data-slope110={fit?.full?.slope.value}>{coefficient(fit?.full)}</b>
-          {' · Reverse '}<b data-back110={back?.full?.slope.value}>{coefficient(back?.full)}</b>
+        <div>{t(standard?'Correlation':'Slope')} <b data-slope110={fit?.full?.slope.value}>{coefficient(fit?.full)}</b>
+          {' · '+t('Reverse')+' '}<b data-back110={back?.full?.slope.value}>{coefficient(back?.full)}</b>
           {' · R² '+fmt(fit?.full?.r2)}</div>
-        <div>Brush {x} · original units, inclusive</div>
+        <div>{t('Brush')} {x} · {t('Original units, inclusive')}</div>
         <div>
-          <input type="number" step="any" aria-label="Lower X" placeholder="Min" value={lo} onChange={e=>lower(e.target.value)}/>
+          <input type="number" step="any" aria-label={t("Lower X")} data-matrix-control="Lower X" placeholder="Min" value={lo} onChange={e=>lower(e.target.value)}/>
           {' – '}
-          <input type="number" step="any" aria-label="Upper X" placeholder="Max" value={hi} onChange={e=>upper(e.target.value)}/>
+          <input type="number" step="any" aria-label={t("Upper X")} data-matrix-control="Upper X" placeholder="Max" value={hi} onChange={e=>upper(e.target.value)}/>
           <button data-brush110 disabled={!slots?.length} onClick={()=>{set('regimes',true);onSelect(slots,'replace');}}>
-            Select{slots?' '+slots.length:''}</button>
+            {t('Select')}{slots?' '+slots.length:''}</button>
         </div>
         {regimes&&<div data-regimes110={fit?.marked}>
-          <b style={{color:selectedColor}}>Selected ({fit?.marked})</b> · b = {fmt(fit?.selected?.slope.value)}
+          <b style={{color:selectedColor}}>{t('Selected')} ({fit?.marked})</b> · b = {fmt(fit?.selected?.slope.value)}
           {' · p = '}<span data-prob110={fit?.selected?.slope.p}>{fmt(fit?.selected?.slope.p)}</span>
           <br/>Chow F = {fmt(fit?.chow?.f)} · p = <span data-chow110={fit?.chow?.p}>{fmt(fit?.chow?.p)}</span>
         </div>}
@@ -217,18 +219,19 @@ function PairDetails({results,data,regimes,set,onSelect}) {
 }
 
 function Estimates({results,regimes,data,set,onSelect}) {
+  const t=usePlotText();
   const [paired,toggle]=useState(true);
   return <>
     <div className="mx-modes">
-      <button aria-pressed={paired} onClick={()=>toggle(true)}>Compare pairs</button>
-      <button aria-pressed={!paired} onClick={()=>toggle(false)}>All estimates</button>
+      <button aria-pressed={paired} onClick={()=>toggle(true)}>{t('Compare pairs')}</button>
+      <button aria-pressed={!paired} onClick={()=>toggle(false)}>{t('All estimates')}</button>
       <span>* p &lt; 0.05 · ** p &lt; 0.01</span>
     </div>
     {paired?<PairDetails {...{results,regimes,data,set,onSelect}}/>:<div className="mx-stats">
-    <table aria-label="Matrix estimates">
+    <table aria-label={t("Matrix estimates")} data-matrix-control="Matrix estimates">
       <thead><tr>
-        <th>Y</th><th>X</th><th>n</th><th>{results.standard?'Correlation':'Slope'}</th><th>p</th>
-        {regimes&&<><th>Selected n</th><th>Selected slope</th><th>Other slope</th></>}
+        <th>Y</th><th>X</th><th>n</th><th>{t(results.standard?'Correlation':'Slope')}</th><th>p</th>
+        {regimes&&<><th>{t('Selected n')}</th><th>{t('Selected slope')}</th><th>{t('Other slope')}</th></>}
       </tr></thead>
       <tbody>{results.cells.map(({row,col,fit,error})=><tr key={row+'-'+col} title={error}>
         <td>{results.names[row]}</td><td>{results.names[col]}</td>
@@ -241,26 +244,29 @@ function Estimates({results,regimes,data,set,onSelect}) {
   </>;
 }
 
-export function Matrix19({view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+  const t=usePlotText(),night=useDark();
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const limit=maxVariables(data.keys.length,fields.length);
   const restored=view?.fields.length<=limit&&autoRestore(view,data);
-  const [committed,commit]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,Math.min(4,limit)));
+  const [committed,commit]=useState(()=>restored?view.fields:[]);
   const [draft,update]=useState(()=>!restored&&view?view.fields.filter(f=>fields.includes(f)).slice(0,limit):[]);
   const [panel,show]=useState(restored?'':'variables');
   const [v,configure]=useState(()=>({...defaults,...(restored?view.options:{}),intervals:Math.min(data.keys.length,restored&&view.options.intervals||matrixIntervals(data.keys.length))}));
   const [details,expand]=useState(restored&&!!view.options.details);
   const [fit,showFit]=useState(),[lines,showLines]=useState(),[error,warn]=useState('');
-  const names=panel==='variables' && draft.length>=2?draft:committed;
+  const names=panel==='variables'?draft:committed;
   const ready=names.length>=2;
   const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef();
   submit.current=run;
-  const geometry=useMemo(()=>({kind:'matrix',columns:data.columns,names,point:v.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
-    [names,data.columns,v.point,v.shape,v.intervals,v.multicolor]);
   const group=v.regimes?selected:null;
   const key=JSON.stringify([names,v.standard,v.regimes,v.regimes?revision:null]);
   const smoothKey=JSON.stringify([names,v.span,v.iterations,v.delta]);
   const results=fit?.key===key?fit.values:null;
+  const scaleKey=JSON.stringify(results?.standard?results.scales:null);
+  const scales=useMemo(()=>JSON.parse(scaleKey),[scaleKey]);
+  const geometry=useMemo(()=>({kind:'matrix',scales,t,columns:data.columns,names,point:v.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
+    [names,scales,t,data.columns,v.point,v.shape,v.intervals,v.multicolor]);
   const curves=lines?.key===smoothKey?lines.values:null;
   useEffect(()=>{
     if(!ready)return;
@@ -302,6 +308,7 @@ export function Matrix19({view,record,revision,data,selected=[],onSelect,onPrevi
   },[results,curves,v.lowess,onStatistics]);
 
   useEffect(()=>{
+    if(!panel&&!ready){record?.(null,null);return}
     if(panel!=='variables'&&results&&(!v.lowess||curves)){
       record?.(committed,{...v,details},{cells:results.cells.length,intervals:v.intervals,outputs:{pairs},
         ...(v.regimes?{revision}:{}),
@@ -313,48 +320,49 @@ export function Matrix19({view,record,revision,data,selected=[],onSelect,onPrevi
   const close=()=>show('');
   async function save(){
     try {
-      const url=URL.createObjectURL(await exportPlot.current());
-      const a=document.createElement('a');
-      a.download='Scatter Plot Matrix.png';
-      a.href=url;
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-      close();
-    }catch(e){warn(e.message);}
+      if(ready&&exportPlot.current)await plotImage(false,exportPlot.current(),epoch,'Scatter Plot Matrix');
+    }catch(e){warn(e.message)}
   }
+  const display={...v,night,line:v.line??(night?'#dca1ed':'#7d328e')};
   const count=v.lowess&&curves ? curves.cells.filter(c=>c.points?.length).length : 0;
   const issue=results?.cells.find(c=>c.error) || (v.lowess && curves?.cells.find(c=>c.error));
   const k=names.length;
-  const variables=<button onClick={choose}>Add/Remove Variables…</button>;
-  return <WindowFrame as="section" heading={'Scatter Plot Matrix · '+k+' variables'}
-    locked={!!panel} onClose={onClose} count={selected.length}
+  const variables=<button data-matrix-variables="" onClick={choose}>{t('Add/Remove Variables')}…</button>;
+  return <WindowFrame as="section" pageLabel={t} heading={t('Scatter Plot Matrix')+' · '+k+' '+t('variables')}
+    locked={!!panel||!ready} onClose={onClose} count={selected.length}
     shortcuts={<>{variables}
-        <button data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
-    </>} actions={variables} pages={matrixPages({v,set,save,rows:data.keys.length})}
+        <button disabled={!ready} data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>{t('Estimates')}</button>
+    </>} actions={variables} pages={matrixPages({v:display,set,save,t,open:show,rows:data.keys.length})}
     className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
     data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
     style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}
     onKeyDown={e=>{if(e.key==='Escape' && panel){e.stopPropagation();close();}}}
     >
     <style>{style+matrixStyle}</style>
-    {!ready?<div className="xp-empty">Choose a layer with at least two numeric variables.</div>:<>
+    {panel==='variables'&&<Variables fields={fields} include={draft} update={update}
+      {...{limit,close}} apply={()=>{commit(draft);close()}}/>}
+    {panel==='lowess'&&<LowessDialog settings={v} close={close} apply={patch=>configure(prev=>({...prev,...patch}))}/>}
+    {panel==='precision'&&<PrecisionDialog axes digits={v.axisDigits} fixed={v.axisFixed} max={8}
+      close={close} apply={(axisDigits,axisFixed)=>configure(prev=>({...prev,axisDigits,axisFixed}))}/>}
+    {!ready?<div className="xp-empty" style={{paddingRight:panel?'min(365px,50%)':0}} role="status">
+      {k===1?<span><b>{names[0]}</b> · {t('Please add at least one additional variable.')}</span>:
+       t(limit<2?'Choose a layer with at least two numeric variables.':'Select at least two variables.')}
+    </div>:<>
       {error && <div role="alert">{error}</div>}
       <div className="mx-board">
         <Plot {...{data,selected,onSelect,onPreview,onCancel,exportPlot}} options={geometry}
-          probe={Boolean(onStatistics)} overlay={drawMatrix(results,curves,v)}/>
+          probe={Boolean(onStatistics)} overlay={drawMatrix(results,curves,display)}/>
       </div>
       {details && fit && <div hidden={!results}>
         <Estimates key={JSON.stringify(fit.values.names)} {...{results:fit.values,regimes:v.regimes,data,set,onSelect}}/>
       </div>}
       <div className="mx-foot">
-        <b style={{color:v.line}}>{v.standard?'Correlation':'Slope'}</b>
-        {v.regimes&&<><b style={{color:selectedColor}}>Selected slope</b><b style={{color:otherColor}}>Unselected slope</b></>}
-        {v.lowess && <b style={{color:curveColor}}>LOWESS · {v.span}</b>}
-        <output>{issue?issue.error:!results||v.lowess&&!curves?'Fitting…':k*(k-1)+' scatter plots · '+k+' histograms'}</output>
-        <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
+        <b style={{color:display.line}}>{t(v.standard?'Correlation':'Slope')}</b>
+        {v.regimes&&<><b style={{color:selectedColor}}>{t('Selected slope')}</b><b style={{color:night?'#82bfff':otherColor}}>{t('Unselected slope')}</b></>}
+        {v.lowess && <b style={{color:night?'#74d9ce':curveColor}}>LOWESS · {v.span}</b>}
+        <output>{issue?issue.error:!results||v.lowess&&!curves?t('Fitting…'):k*(k-1)+' '+t('scatter plots')+' · '+k+' '+t('histograms')}</output>
+        <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear')}</button>
       </div>
-      {panel==='variables' && <Variables fields={fields} include={draft} update={update}
-        {...{limit,close}} apply={()=>{commit(draft);close();}}/>}
     </>}
   </WindowFrame>;
 }

@@ -329,7 +329,7 @@ function viewState(kind,fields,options={},rect){
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
-  const flags=kind==='matrix'?['standard','regimes','linear','lowess','slopes','details']:
+  const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
     kind==='conditional'?['regression','status']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes']:[];
   if(kind==='box'||kind==='HISTOGRAM'){

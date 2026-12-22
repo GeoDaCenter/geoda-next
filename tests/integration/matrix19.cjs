@@ -46,8 +46,17 @@ async function exerciseMatrix19(){
   q('[data-lisa-trigger]').click();
   await wait(()=>q('.lisa-actions:not([hidden])'),'Options');
   q('[data-submenu="Smoother"]').click();
-  q('.lisa-actions details summary').click();
-  change(q('[aria-label=Bandwidth]'),'0.6');
+  await wait(()=>q('[data-back]'),'Smoother');
+  q('[data-edit-lowess]').click();
+  await wait(()=>q('dialog [name=span]'),'parameters');
+  change(q('dialog [name=span]'),'0.6');
+  await wait(()=>q('dialog [name=span]').value==='0.6','bandwidth');
+  q('dialog button[type=submit]').click();
+  await wait(()=>!q('dialog'),'apply LOWESS');
+  chart().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
+  await wait(()=>q('.lisa-actions:not([hidden])'),'View options');
+  // The historical linked brush fixture uses eight bins, not the adaptive default.
+  change(q('.lisa-actions input[aria-label="Choose Intervals"]'),'8');
   const toggle=name=>Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent.trim()===name)
     .querySelector('input').click();
   for(const option of ['Show Linear Smoother','Show LOWESS Smoother','Display Slope Values','Regimes Regression'])

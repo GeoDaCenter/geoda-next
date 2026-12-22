@@ -23,7 +23,7 @@
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
-|14|Scatter Plot Matrix|实看，多变量 Add / Remove|进入矩阵窗口|逐个增删、变量顺序及最少变量数待核|
+|14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
 |15|Bubble Chart|实看，X、Y、大小、颜色|进入气泡图窗口|Next 有四个角色。大小改变后的默认颜色待核|
 |16|3D Scatter Plot|实看，X、Y、Z|进入三维散点图窗口|轴顺序、旋转、选择盒待核|
 |17|Parallel Coordinate Plot|实看，Exclude / Include|进入平行坐标图窗口|变量移入、移出和重排待核|
@@ -203,6 +203,22 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 默认底色在绘制时确定。更改分类、显示精度或状态栏不应固定地图和图例的背景。旧项目中已经保存的白色也视为显式设置。切换外观保留色带、底图和选区。
 - MCP 和 WebMCP 的 `geoda_map_legend` 用 `background` 设置图例底色，用 `map_background` 设置地图底色。两者都接受六位十六进制颜色。未设置时按主题显示。
 - `tests/integration/visit162.cjs` 通过 Electron 的 `--appearance` 和 Chromium 的 `--book162` 驱动同一流程。检查连接窗口、表格与散点图实际显示颜色，并校验切换后仍保留 Oaxaca 的回归斜率、选中键、窗口和自定义底色。原生地图的默认底色、标题栏与分类元数据由 `dark_paper_preserves_class_colors` 检查。其他分析窗口尚未逐一做像素核验。
+
+## 第 14 项　Scatter Plot Matrix
+
+先运行 `~/Applications/GeoDa.app`，用 Oaxaca 副本检查 Explore → Scatter Plot Matrix、Add/Remove Variables、右键 Options、LOWESS 和精度对话框。参照[第一卷 §7.4 图 7.16–7.18](https://lanselin.github.io/introbook_vol1/scatter-plot-matrix.html)。预期只增加一个矩阵窗口，按 ppov_20、pfood_20、c_ptot12、ALTID 排列，行 Y、列 X，4 个直方图和 12 个回归。
+
+|核对项|两端实现与验证|
+|---|---|
+|Variables / Include|空表不画默认图。单选后保留字段并提示继续选择，双击或箭头增删，Up / Down 重排。保留 Next 的即时预览、Done 和 Cancel。取消更改可回到原矩阵。|
+|Selection Shape / Data|矩形、圆、线共用行键。570 行、6,840 个点，23 组直方图首组 3 个键。图 7.16 的 12 个斜率按三位小数逐一核对，10 个 p < 0.01。WebMCP 和 MCP 的 `geoda_matrix_cells` 均通过，标准化后首对 r = 0.301412，镜像误差不超过 1e-10。|
+|Smoother / View|线性、斜率默认开，分组回归默认关。LOWESS 参数初值 0.2、5、0.02，支持重置和确认。带宽 0.6 得到 12 条曲线。坐标轴从 1 位非定点改成 2 位定点，`axisFixed` 随项目保存。刻度与教材四轴相符。|
+|Color / Save Image As|独立点色和线色，空心点、左侧与底部变量名。Desktop 从所属窗口保存 2148 像素宽 PNG，Web 验证下载 Blob。旧版重复的保存菜单合并成一项。未自动操作系统颜色选择器。|
+|项目与语言|桌面中文和 Web 英文各自保存、关闭、重开 DuckDB 项目，核对顺序、精度和标准化。无效选择不暴露旧的拟合结果。|
+
+复核入口为 `tests/integration/visit163.cjs`（Desktop `--phase163`、Chromium `--book163`）和 `tests/integration/matrix19.mjs`。共享 Rust 拟合和 LOWESS 沿用原有实现，点命中与图层绘制共用坐标。
+
+另以 Web `--book110` 指定 8 组，首组刷选 12 条，范围刷选、换轴和标准化后保留相同 206 个键。
 
 ## 复核依据
 

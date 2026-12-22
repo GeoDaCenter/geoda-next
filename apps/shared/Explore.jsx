@@ -2,7 +2,7 @@ import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {plotNumber} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
 import {schemes} from './colocation.cjs';
-import {matrixIntervals} from './matrix19.mjs';
+import {matrixIntervals,matrixAxis} from './matrix19.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import { standardAxes } from './plots32.mjs';
 import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
@@ -312,27 +312,35 @@ export function makeScene(ctx, W, H, opts) {
       : 'Original values · each axis has its own range';
   }
   if (kind === 'matrix') {
-    const k = vars.length, width = (W - 110) / k, height = (H - 57) / k;
-    axes = { names, cells:[], ranges, width, height };
-    vars.forEach((v, row) => {
-      label(names[row], 97 + (row + 0.5) * width, 15, 'center', ink, 12, true, width - 10);
-      label(names[row], 86, 30 + (row + 0.5) * height, 'right', ink, 12, true, 79);
-      vars.forEach((u, col) => {
-        const left = 97 + col * width, top = 30 + row * height;
-        const x = left + 8, y = top + 21, w = width - 20, h = height - 33;
-        frame(left, top, width - 4, height - 4);
-        const rows = ids.filter(i => finite(v[i]) && finite(u[i]));
-        if (row === col) {
-          histogram(rows, v, ranges[row], x, top + 9, w, height - 21);
+    const k=vars.length,width=(W-92)/k,height=(H-50)/k;
+    const extents=ranges.map((range,i)=>matrixAxis(range,opts.scales?.[i]??undefined).bounds);
+    axes={names,cells:[],ranges,width,height};
+    vars.forEach((v,row)=>{
+      const x0=80+row*width, y0=5+row*height;
+      label(names[row],x0+(width-16)/2,H-11,'center',ink,12,true,width-10);
+      if(ctx.rotate){
+        ctx.save();
+        ctx.translate(10,y0+height/2);
+        ctx.rotate(-Math.PI/2);
+        label(names[row],0,0,'center',ink,12,true,height-7);
+        ctx.restore();
+      }
+      ctx.fillStyle=muted;
+      ctx.fillRect(70,y0+20,1,height-28);
+      ctx.fillRect(x0,H-44,width-16,1);
+      vars.forEach((u,col)=>{
+        const x=80+col*width,y=y0+20,w=width-16,h=height-28;
+        const rows=ids.filter(i=>finite(v[i])&&finite(u[i]));
+        if(row===col){
+          histogram(rows,v,ranges[row],x,y0+6,w,height-14);
           return;
         }
-        const dx = ranges[col], dy = ranges[row];
-        axes.cells.push({ row, col, x, y, w, h, dx, dy });
-        for (const i of rows)
-          dot(x + w * unit(u[i],dx), y + h * (1 - unit(v[i],dy)), i, 2.1, opts.point || blue);
+        const dx=extents[col],dy=extents[row];
+        axes.cells.push({row,col,x,y,w,h,dx,dy});
+        for(const i of rows)dot(x+w*unit(u[i],dx),y+h*(1-unit(v[i],dy)),i,2.1,opts.point||blue);
       });
     });
-    caption = 'Columns X · rows Y · ** p < 0.01 · * p < 0.05 · drag inside a selection to move it';
+    caption=t('Columns X · rows Y · ** p < 0.01 · * p < 0.05 · drag inside a selection to move it');
   }
   if (kind === 'conditional') {
     caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram});
@@ -401,7 +409,7 @@ export function makeScene(ctx, W, H, opts) {
     axes,
     lineAlpha,
     classicBox:kind==='box',
-    hollow:kind==='box'||kind==='SCATTER',
+    hollow:kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',
     opacity:kind==='bubble'?opts.opacity:undefined,
     rows: a.length,

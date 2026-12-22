@@ -158,7 +158,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
         <Multi20 {...props} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
-        <Matrix19 {...props} />
+        <Matrix19 {...props} epoch={epoch} />
       ) : (
         <Explore {...props} />
       )}
