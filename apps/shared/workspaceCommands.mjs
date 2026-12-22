@@ -27,7 +27,7 @@ const list=(minItems,maxItems,items=string())=>({type:'array',items,minItems,max
 const epoch={...string(24),description:'Current layer version from geoda_workspace_state. Read again after a table edit.'};
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
-import {regionKinds,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
+import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
 const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
@@ -59,6 +59,7 @@ const perKind={
   box:[...distributionStyle,'hinge','count'],
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
+  schc:['weights','linkage','k','transform','distance','explain','shape','background','regionPage','treeOrientation','showTree','completeTree'],
   scmeans:['spatialMode','clusterMethod','weights','weight','indicator','k','epsg','starts','maxIterations','seed','neighborCount','transform','init','bound','boundField','traceRepair','sourceClusters','shape','background'],
   ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius','mapSpace','panel','shape','background'],
@@ -118,6 +119,7 @@ const plotArgs={
   transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),
   spatialMode:choice('attributes','repair','manual','auto','only','include'),clusterMethod:choice('kmeans','kmedians','pam','spectral','ward'),
   weight:number(0,1),indicator:string(1024,0),traceRepair:bool,sourceClusters:bool,
+  regionPage:choice('tree','map','summary','steps'),showTree:bool,completeTree:bool,
   treeOrientation:choice('right','top'),hierarchyPage:choice('tree','summary','map'),legacy_ward:bool,explain:bool,dissimilarity:bool,
   k:integer(2,20),linkage:choice('ward','single','complete','average'),order:choice('size','source'),
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
@@ -176,6 +178,8 @@ export const workspaceTools=[
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('analysis_rows','Read bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting.',
+    {epoch,id,completeTree:bool},['epoch','id']),
   tool('cluster_save','Save displayed labels (field, zero for noise). HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
@@ -235,6 +239,7 @@ function initial(kind,n){
     case 'matrix':return {...matrixDefaults,intervals:matrixIntervals(n)};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'kmeans':case 'kmedians':return {...partitionDefaults(false,kind==='kmedians'),k:2,seed:1};
+    case 'schc':return {weights:'queen',linkage:'ward',k:2,transform,distance};
     case 'scmeans':return spatialDefaults(n);
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
     case 'dbscan30':return {...density,minSize:density.minPts,method:'dbscan',radius:''};
@@ -363,6 +368,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(o[key].startsWith('custom:')&&!mapStyles(theme).includes(o[key]))throw Error('Unknown custom classification');
       if(patch[cut]&&o[key]!=='inline')throw Error('Invalid break settings. Select inline for '+key);
     }
+  }
+  if(treeKinds.includes(kind)){
+    if(patch.linkage==='ward'&&!patch.distance)o.distance='euclidean';
+    if(patch.explain===false&&o.regionPage==='steps'&&!patch.regionPage)o.regionPage='tree';
+    if(!regionAuto({kind,options:o},rows))throw Error('Review the region count and step display');
   }
   if(kind==='scmeans'){
     if(patch.spatialMode!==undefined)o.mode=patch.spatialMode;
@@ -876,6 +886,14 @@ export async function workspaceCommand(name,args,host){
     const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
       {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i]}:{})})}));
     return {epoch,id:prior.id,total:out.keys.length,offset,rows};
+  }
+  if(name==='geoda_cluster_tree'){
+    if(!prior.ready||!treeKinds.includes(prior.kind))throw Error('Choose a fitted regional tree');
+    const out=host.clusterMembers(prior.id);
+    if(!out?.tree)throw Error('Choose a fitted tree with up to 1000 rows');
+    const complete=args.completeTree??prior.options.completeTree;
+    const gwt=writeTree(out.keys,out.labels,out.tree,complete);
+    return {epoch,id:prior.id,complete,edges:(gwt.trim().split('\n').length-1)/2,gwt};
   }
   if(name==='geoda_cluster_save'){
     if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');

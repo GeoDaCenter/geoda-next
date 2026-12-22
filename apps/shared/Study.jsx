@@ -142,7 +142,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : ['validity22','match22'].includes(kind) ? (
         <Validity22 {...props}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
-        <Regional21 {...props}/>
+        <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (

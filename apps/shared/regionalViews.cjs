@@ -1,5 +1,6 @@
 // Only validated, data-only settings are replayed from projects or commands.
-const regionKinds=['scmeans'];
+const treeKinds=['schc'];
+const regionKinds=['scmeans',...treeKinds];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const text=v=>typeof v==='string'&&v.length<=1024;
 const spatialDefaults=(n,ceara=false,method='kmeans')=>({
@@ -14,6 +15,15 @@ function regionOptions(kind,fields,o){
   const out={weights:o.weights,transform:o.transform};
   if(['rectangle','line','circle'].includes(o.shape))out.shape=o.shape;
   if(typeof o.background==='string'&&/^#[a-f0-9]{6}$/i.test(o.background))out.background=o.background;
+  if(treeKinds.includes(kind)){
+    const {k,linkage,distance,explain=false,regionPage='tree',treeOrientation='right',completeTree=false,showTree=false}=o;
+    if(!fields.length||!int(k,2,20)||!['single','complete','average','ward'].includes(linkage)||
+      !['euclidean','manhattan'].includes(distance)||linkage==='ward'&&distance!=='euclidean'||
+      ![completeTree,showTree,explain].every(v=>typeof v==='boolean')||
+      !['right','top'].includes(treeOrientation)||!['tree','summary','map','steps'].includes(regionPage)||
+      regionPage==='steps'&&!explain)return null;
+    return {...out,k,linkage,distance,method:kind,explain,regionPage,treeOrientation,completeTree,showTree,minSize:1,bound:0,boundField:''};
+  }
   const {mode,k,method,epsg,weight,indicator,starts,iterations,seed,neighbors,init,bound,boundField}=o;
   if(!['attributes','repair','manual','auto','only','include'].includes(mode)||
      !['kmeans','kmedians','pam','spectral','ward'].includes(method)||
@@ -28,12 +38,29 @@ function regionOptions(kind,fields,o){
   return {...out,mode,k,method,epsg,weight,indicator,starts,iterations,seed,neighbors,init,bound,boundField};
 }
 function regionSpec({kind,fields,options}){
-  const {shape,background,sourceClusters,...opts}=options;
+  const {shape,background,sourceClusters,regionPage,treeOrientation,completeTree,showTree,...opts}=options;
+  if(treeKinds.includes(kind)||['skater','redcap'].includes(kind))
+    return {model:'cluster_tool',method:'regional21',x:fields,options:opts};
   return {model:'cluster_tool',method:'spatial21',x:fields,options:opts};
 }
 function regionAuto({kind,options:o},n){
   if(!regionKinds.includes(kind))return true;
+  if(treeKinds.includes(kind))return n>=2&&n<=1000&&o.k<=n&&(!o.explain||n<=32);
   return n>=2&&n<=1000&&o.starts<=200&&o.iterations<=1000&&(!o.traceRepair||n<=512)&&
     (!o.assess||n<=512)&&(!o.inspectAxes||n<=512);
 }
-module.exports={regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};
+function treePayload({keys,columns,name},r){
+  const field=Object.keys(columns).find(c=>columns[c].every((v,i)=>String(v)===String(keys[i])))||'OBS_ID';
+  return {edges:r.edges,name:name||'GeoDa',field};
+}
+function writeTree(keys,labels,{field,name,edges},complete){
+  if(keys.some(k=>/[\s"]/.test(k))||/[\s"]/.test(field))throw Error('GWT requires IDs without whitespace or quotation marks.');
+  const lines=['0 '+keys.length+' "'+name.replace(/["\n\r]/g,' ')+'" '+field];
+  for(const [i,j,cost] of edges){
+    if(!complete&&labels[i]!==labels[j])continue;
+    lines.push(keys[i]+' '+keys[j]+' '+cost,keys[j]+' '+keys[i]+' '+cost);
+  }
+  return lines.join('\n')+'\n';
+}
+const treeWeights=(data,r,complete)=>writeTree(data.keys,r.values,treePayload(data,r),complete);
+module.exports={treeKinds,treePayload,treeWeights,writeTree,regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};

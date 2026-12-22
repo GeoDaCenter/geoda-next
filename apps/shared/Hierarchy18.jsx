@@ -157,7 +157,7 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
     {distance&&<p>{t('Drag the dashed cutoff to recalculate clusters')} · ε {current.toFixed(4)}</p>}
     {interactive && <p>{t('Drag the dashed cut line or change Number of Clusters. Brush the leaves or click a branch.')}</p>}
     {!r.cuts?.length && r.options && <p>{t('Choose the number of clusters and run again to change this cut.')}</p>}
-    <svg className="md-tree" {...(top?{}:brush.bind)} viewBox={top?'0 0 '+(height+20)+' 500':'0 0 500 '+(height+(distance?60:20))}
+    <svg className="md-tree" {...(top?{}:brush.bind)} viewBox={top?'0 0 '+(height+20)+' 500':(display?.leafIds?'0 0 552 ':'0 0 500 ')+(height+(distance?60:20))}
       style={{...brush.bind.style,maxHeight:expanded?'none':display?undefined:Math.min(900,height+60),height:expanded?'max(68vh,'+Math.min(height,3500)+'px)':undefined}} aria-label={t('Select a branch')}>
       <g {...(top?brush.bind:{})} transform={top?'translate(0 500) rotate(-90)':undefined}>
       {top&&<rect width={500} height={height+20} fill="transparent"/>}
@@ -181,6 +181,9 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
           <title>{t('Cluster')+' '+labels[ids[0]]+' · '+(ids.length===1?'ID '+keys[ids[0]]:ids.length+' '+t('observations'))}</title>
         </rect>;
       })}
+      {display?.leafIds&&!top&&bins.map(([slot],i)=>
+        <text key={i} data-leaf-key={keys[slot]} textAnchor="start" x={490} fontSize={10} y={13+height*i/(bins.length-1)}
+          fill="currentColor" pointerEvents="none">{String(keys[slot]).slice(0,8)}</text>)}
       {distance&&<g transform={'translate(0 '+(height+19)+')'} fill="currentColor" fontSize="11">
         <path d="M20 0H452" stroke="currentColor"/>
         {Array.from({length:6},(_,i)=><g key={i} transform={'translate('+(20+i*86.4)+' 0)'}>

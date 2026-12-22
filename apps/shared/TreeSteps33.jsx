@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useState} from 'react';
 import {LinkageFormula55} from './Compare55.jsx';
 
@@ -20,6 +21,7 @@ const style=`
 .steps33 .plain33{background:#eaf1f6;border:0;padding:2px 4px}
 `;
 export function TreeSteps33({result:r,keys,onSelect}){
+  const t=usePlotText();
   const {merges,adjacency,transformed,fields}=r.steps;
   const [stage,change]=useState(merges.length?'merge':'cut');
   const [index,go]=useState(0);
@@ -42,35 +44,35 @@ export function TreeSteps33({result:r,keys,onSelect}){
   return <section className="steps33" data-tree-steps="" aria-label="Step by step">
     <style>{style}</style>
     <div className="top21">
-      <strong>Step by step</strong>
+      <strong>{t("Step by step")}</strong>
       {merges.length>0&&r.trace?.length>0&&<select aria-label="Tree operation" style={{width:'auto'}}
         value={stage} onChange={e=>{change(e.target.value);go(0)}}>
-        <option value="merge">Build tree</option><option value="cut">Cut tree</option>
+        <option value="merge">{t("Build tree")}</option><option value="cut">{t("Cut tree")}</option>
       </select>}
       {round&&<>
-        <button type="button" data-previous-step="" disabled={index===0} onClick={()=>go(index-1)}>Previous</button>
-        <label>Step<select data-step-number="" value={index+1} onChange={e=>go(+e.target.value-1)}>
+        <button type="button" data-previous-step="" disabled={index===0} onClick={()=>go(index-1)}>{t("Previous")}</button>
+        <label>{t("Step")}<select data-step-number="" value={index+1} onChange={e=>go(+e.target.value-1)}>
           {list.map((_,i)=><option key={i}>{i+1}</option>)}
-        </select>of {list.length}</label>
-        <button type="button" data-next-step="" disabled={index===list.length-1} onClick={()=>go(index+1)}>Next</button>
+        </select> / {list.length}</label>
+        <button type="button" data-next-step="" disabled={index===list.length-1} onClick={()=>go(index+1)}>{t("Next")}</button>
       </>}
     </div>
-    <details><summary>Input values after transformation{spatial?' and spatial neighbors':''}</summary>
-      <div className="scroll33"><table><thead><tr><th>ID</th>{fields.map(c=><th key={c}>{c}</th>)}{spatial&&<th>Neighbors</th>}</tr></thead>
+    <details><summary>{t("Input values after transformation")}{spatial?t(' and spatial neighbors'):''}</summary>
+      <div className="scroll33"><table><thead><tr><th>ID</th>{fields.map(c=><th key={c}>{c}</th>)}{spatial&&<th>{t('Neighbors')}</th>}</tr></thead>
         <tbody>{keys.map((key,i)=><tr key={key}><th><button type="button" className="plain33" onClick={()=>select([i])}>{key}</button></th>
           {transformed[i].map((x,j)=><td key={j}>{number(x)}</td>)}{spatial&&<td>{side(adjacency[i],'neighbors')}</td>}
         </tr>)}</tbody>
       </table></div>
     </details>
-    {!round?<p>No split satisfies the constraints.</p>:<>
+    {!round?<p>{t("No split satisfies the constraints.")}</p>:<>
       <p><button type="button" className="edge33" data-step-pick={label(pair)} onClick={()=>select(pair)}>
-        {join?'Merge':'Cut'} {join?round.pair.map(i=>label(round.groups[i])).join(' + '):pair.map(i=>keys[i]).join(' – ')}
-      </button> · {join?'Linkage cost':'Reduction in within SS'} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:round.reduction}>
+        {t(join?'Merge':'Cut')} {join?round.pair.map(i=>label(round.groups[i])).join(' + '):pair.map(i=>keys[i]).join(' – ')}
+      </button> · {t(join?'Linkage cost':'Reduction in within SS')} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:round.reduction}>
         {number(join?round.costs[round.pair[0]][round.pair[1]]:round.reduction)}
-      </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?'Unique minimum':ties+' pairs share the minimum'}</span>}</p>
+      </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?t('Unique minimum'):ties+t(' pairs share the minimum')}</span>}</p>
       {join&&!spatial&&<LinkageFormula55 key={index} step={round} next={merges[index+1]} linkage={r.options.linkage} {...{keys,onSelect}}/>}
-      <small>{join?(spatial?'Teal cells are eligible adjacent pairs. ':'')+'Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.':
-        'The largest eligible decrease determines the cut. Choose a side to highlight its members.'}</small>
+      <small>{join?(spatial?t('Teal cells are eligible adjacent pairs. '):'')+t('Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.'):
+        t('The largest eligible decrease determines the cut. Choose a side to highlight its members.')}</small>
       <div className="scroll33">
         {join?<table aria-label="Linkage matrix"><thead><tr><th>ID</th>
           {round.groups.map((slots,i)=><th key={i}>{label(slots)}</th>)}
@@ -81,13 +83,13 @@ export function TreeSteps33({result:r,keys,onSelect}){
               title={label(slots)+' × '+label(other)} onClick={()=>select([...slots,...other])}>{number(round.costs[i][j])}</button>}
           </td>)}
         </tr>)}</tbody></table>:<table aria-label="Candidate cuts">
-          <thead><tr><th>Edge</th><th>Side A</th><th>SS(A)</th><th>Side B</th><th>SS(B)</th><th>Reduction</th></tr></thead>
+          <thead><tr><th>{t("Edge")}</th><th>{t("Side A")}</th><th>SS(A)</th><th>{t("Side B")}</th><th>SS(B)</th><th>{t("Reduction")}</th></tr></thead>
           <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible})=>
             <tr key={id} data-picked={round.edge===id} data-eligible={eligible}>
               <th><button type="button" className="plain33" onClick={()=>select(edge(id))}>{edge(id).map(i=>keys[i]).join(' – ')}</button></th>
               <td>{side(a,'A')}</td><td>{number(sa)}</td>
               <td>{side(b,'B')}</td><td>{number(sb)}</td>
-              <td>{number(reduction)}{eligible?'':' · bound'}</td>
+              <td>{number(reduction)}{eligible?'':t(' · bound')}</td>
             </tr>)}</tbody>
         </table>}
       </div>

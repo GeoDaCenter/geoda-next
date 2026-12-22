@@ -26,6 +26,9 @@ const modes={attributes:'Attributes only',only:'X-Centroids and Y-Centroids only
   include:'Append X-Centroids and Y-Centroids',auto:'Auto Weighting',manual:'Weighting',repair:'Make Spatial'};
 export const weightsChoices=data=>({queen:'Queen',rook:'Rook',...(data.hasWeights?{active:'Active spatial weights'}:{})});
 export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(230px,27%) 1fr;height:100%;min-height:340px;color:#203850;background:#f6f9fb;font:13px/1.35 system-ui,sans-serif}
+.region21 [data-region-tab][aria-pressed=true]{background:#006d71;color:white}
+.region21 [hidden]{display:none!important}
+.region21 .md-tree{width:100%;max-height:clamp(210px,calc(100vh - 210px),820px)}
 .region21 form,.region21 article{padding:16px;overflow:auto;min-width:0}.region21 form{background:#fff;border-right:1px solid #d7e1e9}
 .region21 fieldset{margin:0;padding:0;border:0;min-width:0}.region21 h2{font-size:17px;margin:0 0 12px}
 .region21 label{display:block;margin:7px 0}.region21 select,.region21 input:not([type=checkbox]){box-sizing:border-box;width:100%;border-radius:5px;border:1px solid #b8ccd9;padding:5px;background:white;color:inherit;font:inherit}
@@ -86,7 +89,7 @@ export function RegionalBound({o,patch,data}){
   </>;
 }
 const fmtSum=v=>Number(v.toPrecision(7)).toLocaleString();
-export function RegionResults({style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
+export function RegionResults({page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
   const s=r.spatial;
   const t=usePlotText();
   const [localSource,chooseLocal]=useState(false);
@@ -126,10 +129,10 @@ export function RegionResults({style,output,original,onSource,result:r,data,sele
     </div>}
     <p>{display.metrics.components.every(v=>v===1)?t('All clusters contiguous'):display.metrics.components.filter(v=>v>1).length+' '+t('fragmented clusters')}</p>
     {children}
-    <Regions mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions>
+    <div hidden={page==='summary'}><Regions mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
     {!source && <SaveHierarchy {...{data,run,output}} result={{labels:display.values,model:field}}/>}
-    <h3>{t('Cluster characteristics')}</h3>
-    <RegionTable {...{result:display,selected:active,onSelect}}/>
+    <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
+    <RegionTable {...{result:display,selected:active,onSelect}}/></div>
   </>
 }
 
@@ -137,8 +140,8 @@ export function RegionFields({columns,fields,change,min=1,max=32}){
   return <VariablePicker {...{columns,fields,min,max}} onChange={change}/>;
 }
 export function regionInputs(settings,set,t=s=>s){
-  const select=(key,title,choices)=><label>{t(title)}
-    <select data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
+  const select=(key,title,choices,disabled=false)=><label>{t(title)}
+    <select disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
       {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
   </label>;
