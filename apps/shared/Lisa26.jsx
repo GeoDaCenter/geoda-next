@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {groupOf,groupedFields,lisaPeriods,periodLabel} from './time20.mjs';
 import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
-import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
+import {timedLisaKinds,quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout} from './lisa-layout.mjs';
 import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
@@ -479,6 +479,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
+  const timed=timedLisaKinds.includes(kind),lists=kind==='ebLocal'||kind==='gearyLocal';
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=joinKinds.includes(kind),quantile=quantileKinds.includes(kind);
   const portable=localMaps.includes(kind);
@@ -602,7 +603,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   React.useLayoutEffect(()=>{
     if(!portable||!result)return;
     record?.(result.fields,{
-      ...(uni&&groupOf(time,result.fields[0])?{sync}:{}),weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
+      ...(timed&&groupOf(time,result.fields[0])?{sync}:{}),weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(median?{separateMedians:separate}:{}),
       ...(getis?{rowStandardized:result.standard}:{}),
       ...(join?{upperTail:result.upperTail}:{}),
@@ -692,6 +693,12 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         if(action.save.length!==prepared.length||action.save.some(v=>typeof v?.field!=='string'||typeof v.enabled!=='boolean')||
            typeof action.focalOnly!=='boolean'||(!join&&action.focalOnly))return false;
         return saveResults(prepared,action.save,join&&action.focalOnly);
+      }
+      if(typeof action?.sync==='boolean'&&Object.keys(action).length===1&&sourceGroup){
+        if(sync===action.sync)return 'unchanged';
+        pendingTime.current=action.sync;
+        follow(action.sync);
+        return true;
       }
       if(!inferenceAction(action))return false;
       if(action.threshold!==undefined){
@@ -880,7 +887,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
-  const sourceGroup=uni&&result&&!other&&groupOf(time,result.fields[0]);
+  const sourceGroup=timed&&result&&!other&&groupOf(time,result.fields[0]);
   const titled=sourceGroup||['diffLocal','ebLocal'].includes(kind)&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
@@ -922,9 +929,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           <circle cx="6.5" cy="7" r="5.5"/><circle cx="12.5" cy="7" r="5.5"/>
         </svg>Overlap</button>}
       {result&&trigger}
-      {!result&&!(kind==='ebLocal'&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
+      {!result&&!(lists&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
-    <div className="lisa-setup" data-rate={kind==='ebLocal'||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
+    <div className="lisa-setup" data-rate={lists||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
     {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
@@ -949,7 +956,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':quantile?'Run':'OK')}</button>
-      {kind==='ebLocal'&&chooseOutputs&&<button type="button" onClick={onClose}>{t('Cancel')}</button>}
+      {lists&&chooseOutputs&&<button type="button" onClick={onClose}>{t('Cancel')}</button>}
     </fieldset>
     <footer>
       {!join&&!result&&!chooseOutputs&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>{t('Randomization…')}</button>}
@@ -1059,7 +1066,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}

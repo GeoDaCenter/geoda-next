@@ -146,7 +146,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
-  const title=m.split||['diffLocal','ebLocal'].includes(m.result?.kind)||m.result?.kind==='lisa26'&&groupOf(state.theme?.time,m.result.fields[0])?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
+  const title=m.split||['diffLocal','ebLocal'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action){
     dismiss();wait(true);warn('');
     try{
@@ -156,6 +156,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   }
   const bins=m.split?.recipe.conditionalWindow;
   const time=state.theme?.time;
+  const sourceGroup=linked&&typeof m.sync==='boolean'&&groupOf(time,m.result.fields[0]);
   const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
   const apply=conditional=>{close();infer({conditional})};
   const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
@@ -179,8 +180,10 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {bins&&menu?.page==='time'?<>
+      {(bins||sourceGroup)&&menu?.page==='time'?<>
         {back('Time Variable Options')}
+        {sourceGroup&&<label><input type="checkbox" data-lisa-sync="" checked={m.sync}
+          onChange={e=>infer({sync:e.target.checked})}/>{t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
         {timed.map(key=>{
           const recipe=m.split.recipe,flag=key==='horizontalField'?'syncX':'syncY';
           return <label key={key}><input type="checkbox" data-axis-sync={flag} checked={recipe[flag]!==false}
@@ -229,7 +232,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {breaks}
-        {timed.length>0&&submenu('Time Variable Options','time')}
+        {(sourceGroup||timed.length>0)&&submenu('Time Variable Options','time')}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}

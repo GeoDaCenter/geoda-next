@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -406,7 +406,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 22.3　Univariate Local Geary · 阶段 193
 
 - 在旧版 Oaxaca 操作 First Variable (X)、Weights → What windows to open? → 默认仅 Cluster Map。确认 999 次置换标题 C_ppov_20、从 Select 至 Refresh 十个工具、Options 的置换与种子、显著性、条件图、图与邻居、选区形状、导出，Save Results: LocalGeary 默认三列全选。对照 LocalGearyMapNewView.cpp，右键与 Options 共用 ID_LISAMAP_NEW_VIEW_MENU_OPTIONS。
-- 按[第一卷 §17.3 的双窗截图](https://lanselin.github.io/introbook_vol1/local-geary.html)分开显示两图。与旧版多边形 Geary 配色对应，主图和比较图复用相同色表，悬停显示 C，中文负相关与一般的负值区分。禁用无效散点输出。完整十按钮和图网络选项仍需补齐。
+- 按[第一卷 §17.3 的双窗截图](https://lanselin.github.io/introbook_vol1/local-geary.html)分开显示两图。与旧版多边形 Geary 配色对应，主图和比较图复用相同色表，悬停显示 C，中文负相关与一般的负值区分。禁用无效散点输出。十按钮及图网络显示见 22.3.1。
 - visit193，Electron/Metal 中文和 Chromium/Wasm 英文、MCP 和 WebMCP。Oaxaca p_PHA10 Queen 99,999 次，聚类 [446,51,51,6,16]、显著性 [446,77,39,5,3,0]，首 100 行与旧版逐值比对。右键保存框、选中 16 个负相关地区、双图重开、阈值 .01 留 47 地区、写回 Geary_I、Geary_CL、Geary_P。桌面截图按内容定位并拒绝空图，见 runs/phase193。
 
 ### 22.4　Local G / G* · 阶段 194
@@ -1045,6 +1045,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 对照[第一卷图 17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)和旧版 Oaxaca 的 Rates Variable Settings。事件和基数并列单选列表，左右独立选择时间，键盘键入 DIS20 和 PTOT20，Weights、OK、Cancel。第二步默认仅 Cluster Map。三项全开，查看两幅图的十个工具、显著性图右键、散点图 Options、两个 Save Results 和 Close。标题分开显示 EB Rate、分子、分母、权重和置换次数，省略旧版拼接的冗余 I_DIS20。列表遵循 Next 提供的字段顺序。
 - visit310，桌面中文及 Web 英文，MCP/WebMCP。分组后左右各 402 项。选同组的 2010 和 2000 允许继续，同一期禁用，改选静态字段后保留两个年份。默认 999 次五类 [426,47,69,12,16]，显著性 [426,91,37,16]，I=0.26802139，与旧版一致。地图 LISA_I、LISA_CL、LISA_P、LISA_EB。散点图保存 MORAN_STD、MORAN_LAG、MORAN_EB 到表后核对前 100 行。见 runs/phase310/rates.png、plot.png，教材 99,999 次结果见 192。
+
+### 22.3.1　Local Geary 时间控制与连接图 · 阶段 311
+
+- 核对[第一卷 §17.3 双图](https://lanselin.github.io/introbook_vol1/local-geary.html)。旧版首次设置为单列可滚动 First Variable (X)、Time、Weights、OK / Cancel。选择 p_PHA (2010) → 两图全开，默认 999 次。显著性图右键有 Time Variable Options、Connectivity。在显著性图单独打开 Show Graph，切换到聚类图没有边。旧版 LocalGearyMapCanvas::TimeSyncVariableToggle 通知同一分析各视图。Next 共用时间选择，各图保留自己的邻接显示。
+- visit311 Electron/Metal 中文、Chromium/Wasm 英文及 MCP/WebMCP。聚类 [443,53,50,5,19]，显著性 [443,83,34,10] 与旧版一致。核对十按钮，既有工具交互见 292–298。显著性图右键 Show Graph 为 1,653 条 Queen 边，聚类图不开启。右键取消同步，播放器切至 2020 后两窗仍为 2010。geoda_view_update 在显著性图启用 sync 后两窗更新，边保留，回到 2010 计数还原。见 runs/phase311/graph.png。
 
 ## 复核依据
 

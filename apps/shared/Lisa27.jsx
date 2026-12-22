@@ -1,6 +1,6 @@
 import React from 'react';
 import {usePlotText} from './locale.jsx';
-import {Moran24,initial24} from './Moran24.jsx';
+import {Moran24,initial24,VariableLists} from './Moran24.jsx';
 import {groupOf} from './time20.mjs';
 
 const method={diffLocal:'moranDiff',ebLocal:'moranEB'};
@@ -10,6 +10,7 @@ export function initial27(data,time,kind){
 
 export function Lisa27({data,time,kind,fields,onChange}){
   const t=usePlotText();
+  if(kind==='gearyLocal')return <VariableLists single {...{data,time,fields,onChange}}/>;
   if(method[kind])return <Moran24 {...{data,time,fields,onChange}} kind={method[kind]}/>;
   const field=fields[0],group=groupOf(time,field);
   const period=group?.fields.indexOf(field)??time?.index;

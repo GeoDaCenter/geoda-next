@@ -11,6 +11,7 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1,joinLocal:1,joinBi:2,joinCo:-1,quantileLocal:1,quantileMulti:-1};
 const localMaps=Object.keys(localFields);
+const timedLisaKinds=['lisa26','gearyLocal'];
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
@@ -373,7 +374,7 @@ function lisaOptions(input,kind,field){
     if(!(o.horizontalField||o.verticalField)||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
     o.axisDigits=input.axisDigits;
   }
-  for(const [key,allowed] of [['sync',kind==='lisa26'],['syncX',o.horizontalField],['syncY',o.verticalField]]){
+  for(const [key,allowed] of [['sync',timedLisaKinds.includes(kind)],['syncX',o.horizontalField],['syncY',o.verticalField]]){
     if(key in input){
       if(typeof input[key]!=='boolean'||!allowed)return null;
       o[key]=input[key];
@@ -680,4 +681,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={conditionalAxes,canRestoreFields,resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

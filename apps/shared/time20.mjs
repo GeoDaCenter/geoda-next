@@ -1,5 +1,6 @@
 // Virtual groups always resolve to a real source column. Row keys, SQL,
 // arrows and calculator inputs never depend on the displayed column label.
+import {timedLisaKinds} from './view-state.cjs';
 export function groupOf(time,field){
   return time?.groups.find(g=>g.fields.includes(field));
 }
@@ -10,7 +11,7 @@ export function groupOf(time,field){
 export function lisaPeriods(time,kind,field,options){
   const follow=(name,sync)=>sync!==false&&groupOf(time,name)?.fields[time.index]||name;
   return {
-    field:kind==='lisa26'&&!options.compareKind?follow(field,options.sync):field,
+    field:timedLisaKinds.includes(kind)&&!options.compareKind?follow(field,options.sync):field,
     horizontalField:follow(options.horizontalField,options.syncX),
     verticalField:follow(options.verticalField,options.syncY)
   };
