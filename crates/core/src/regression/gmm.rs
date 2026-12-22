@@ -50,7 +50,7 @@ pub(super) fn supports(model: &str) -> bool {
     parse(model).is_some()
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Options {
     slx_lags: Option<usize>,
@@ -148,6 +148,110 @@ fn lambda(v: f64) -> Result<f64, String> {
     }
 }
 
+// Construct WX, Wy and excluded instruments before subsetting. Projection
+// must wait until after the design is split or interacted with indicators.
+pub(super) fn split_design(
+    ds: &Dataset,
+    w: &Weights,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+) -> Result<Design, String> {
+    let (family, _) = parse(model).ok_or("Unknown GMM estimator")?;
+    let opts = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    design(ds, w, family, y, x, opts, true)
+}
+
+fn design(
+    ds: &Dataset,
+    w: &Weights,
+    family: Family,
+    y: &str,
+    x: &[String],
+    opts: Options,
+    unprojected: bool,
+) -> Result<Design, String> {
+    if family == Family::Error {
+        if !opts.yend.is_empty()
+            || !opts.q.is_empty()
+            || opts.w_lags.is_some()
+            || opts.lag_q.is_some()
+        {
+            return Err("GM_Error does not accept instruments".into());
+        }
+        let (d, names) = if let Some(order) = opts.slx_lags {
+            extensions::slx_design(
+                ds,
+                w,
+                y,
+                x,
+                &SlxOptions {
+                    slx_lags: order,
+                    slx_vars: opts.slx_vars,
+                },
+            )?
+        } else {
+            if opts.slx_vars.is_some() {
+                return Err("Specify an SLX order".into());
+            }
+            (
+                request::prepare(
+                    ds,
+                    &Request {
+                        model: Model::Ols,
+                        weights: Some(w),
+                        y,
+                        x,
+                    },
+                )?,
+                std::iter::once("CONSTANT".into())
+                    .chain(x.iter().cloned())
+                    .collect(),
+            )
+        };
+        Ok(Design {
+            outcome: d.outcome,
+            z: d.design,
+            first: vec![],
+            projected: vec![],
+            names,
+            instruments: vec![],
+            links: d.links,
+            diagnostics: vec![],
+            warnings: vec![],
+        })
+    } else {
+        let method = if family == Family::Combo {
+            IvMethod::GmLag
+        } else {
+            IvMethod::Tsls
+        };
+        // Project only after interacting the instruments with regime indicators.
+        let prepare = if unprojected {
+            extensions::unprojected
+        } else {
+            extensions::design
+        };
+        prepare(
+            ds,
+            Some(w),
+            method,
+            y,
+            x,
+            &IvOptions {
+                slx_lags: opts.slx_lags,
+                slx_vars: opts.slx_vars,
+                yend: opts.yend,
+                q: opts.q,
+                w_lags: opts.w_lags,
+                lag_q: opts.lag_q,
+                ..Default::default()
+            },
+        )
+    }
+}
+
 pub(super) fn run(
     ds: &Dataset,
     w: &Weights,
@@ -156,7 +260,7 @@ pub(super) fn run(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
-    estimate(ds, w, model, y, x, options, None)
+    estimate(ds, w, model, y, x, options, None, None)
 }
 
 pub(super) fn estimate(
@@ -167,6 +271,7 @@ pub(super) fn estimate(
     x: &[String],
     options: &Value,
     regimes: Option<Regimes<'_>>,
+    split: Option<(&Design, &[usize])>,
 ) -> Result<Value, String> {
     let (family, variant) = parse(model).ok_or("Unknown GMM estimator")?;
     if !options.is_null() && !options.is_object() {
@@ -222,85 +327,31 @@ pub(super) fn estimate(
     });
     // Higher-order instrument powers make the Het Combo moment quadratic
     // particularly sensitive to cancellation. Keep prior arithmetic elsewhere.
-    let high_order = het && combo && opts.slx_lags.unwrap_or(0) > 1;
+    let high_order = het && combo && split.is_none() && opts.slx_lags.unwrap_or(0) > 1;
     let endog = opts.yend.len();
-    let mut data = if family == Family::Error {
-        if !opts.yend.is_empty()
-            || !opts.q.is_empty()
-            || opts.w_lags.is_some()
-            || opts.lag_q.is_some()
-        {
-            return Err("GM_Error does not accept instruments".into());
-        }
-        let (d, names) = if let Some(order) = opts.slx_lags {
-            extensions::slx_design(
-                ds,
-                w,
-                y,
-                x,
-                &SlxOptions {
-                    slx_lags: order,
-                    slx_vars: opts.slx_vars,
+    let mut data = if let Some((design, rows)) = split {
+        request::validate(ds, w, false)?;
+        let raw = design.subset(rows, w.neighbors.iter().map(Vec::len).sum());
+        if family == Family::Error {
+            advanced::check_size(rows.len(), raw.z.len())?;
+            raw
+        } else {
+            let method = if combo {
+                IvMethod::GmLag
+            } else {
+                IvMethod::Tsls
+            };
+            extensions::project(
+                raw,
+                method,
+                &IvOptions {
+                    yend: opts.yend,
+                    ..Default::default()
                 },
             )?
-        } else {
-            if opts.slx_vars.is_some() {
-                return Err("Specify an SLX order".into());
-            }
-            (
-                request::prepare(
-                    ds,
-                    &Request {
-                        model: Model::Ols,
-                        weights: Some(w),
-                        y,
-                        x,
-                    },
-                )?,
-                std::iter::once("CONSTANT".into())
-                    .chain(x.iter().cloned())
-                    .collect(),
-            )
-        };
-        Design {
-            outcome: d.outcome,
-            z: d.design,
-            first: vec![],
-            projected: vec![],
-            names,
-            instruments: vec![],
-            links: d.links,
-            diagnostics: vec![],
-            warnings: vec![],
         }
     } else {
-        let method = if combo {
-            IvMethod::GmLag
-        } else {
-            IvMethod::Tsls
-        };
-        // Project only after interacting the instruments with regime indicators.
-        let prepare = if regimes.is_some() {
-            extensions::unprojected
-        } else {
-            extensions::design
-        };
-        prepare(
-            ds,
-            Some(w),
-            method,
-            y,
-            x,
-            &IvOptions {
-                slx_lags: opts.slx_lags,
-                slx_vars: opts.slx_vars,
-                yend: opts.yend,
-                q: opts.q,
-                w_lags: opts.w_lags,
-                lag_q: opts.lag_q,
-                ..Default::default()
-            },
-        )?
+        design(ds, w, family, y, x, opts.clone(), regimes.is_some())?
     };
     if data.names.iter().any(|v| v == "lambda") {
         return Err("Ambiguous lambda coefficient name".into());

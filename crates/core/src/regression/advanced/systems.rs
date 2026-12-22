@@ -326,8 +326,8 @@ pub(super) fn fit(
         .map(|f| regimes::partition(ds, f))
         .transpose()?;
     if o.regime_lag_sep && (!lag || groups.is_none())
-        || o.vm && !ml
-        || o.spat_diag && !(ml || lag || model == "sur")
+        || o.vm && !ml && model != "sur_error_gm"
+        || o.spat_diag && !(spatial || model == "sur")
     {
         return Err("Unsupported system diagnostic or lag options".into());
     }
@@ -448,6 +448,8 @@ pub(super) fn fit(
             (s, i)
         }
         "sur_error_gm" => {
+            // spreg accepts vm and spat_diag here as reporting switches.
+            // The GM fit does not estimate a covariance matrix for lambda.
             let w = w.unwrap();
             let lam = e
                 .iter()

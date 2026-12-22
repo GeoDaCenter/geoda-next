@@ -90,6 +90,7 @@ pub(super) fn run(
             "slx_lags",
             "slx_vars",
             "w_lags",
+            "lag_q",
             "spat_impacts",
             "hard_bound",
             "moran",
@@ -97,7 +98,7 @@ pub(super) fn run(
             "white_test",
         ] {
             if let Some(v) = obj.remove(key) {
-                if (!gm && matches!(key, "w_lags" | "spat_impacts" | "hard_bound"))
+                if (!gm && matches!(key, "lag_q" | "w_lags" | "spat_impacts" | "hard_bound"))
                     || (model != "ols_endog_regimes"
                         && matches!(key, "moran" | "nonspat_diag" | "white_test"))
                 {
@@ -160,13 +161,17 @@ pub(super) fn run(
     let gm = model == "gm_lag_endog_regimes" || scorer == "gm_lag";
     if raw && (o.n_clusters.is_none() || o.quorum.is_none())
         || !raw && o.attributes.is_some()
-        || !tsls && (o.yend.is_some() || o.q.is_some())
+        || !(tsls || (!raw && gm)) && (o.yend.is_some() || o.q.is_some())
     {
         return Err("Invalid regionalization options for this estimator".into());
     }
     let yend = o.yend.unwrap_or_default();
     let q = o.q.unwrap_or_default();
-    if tsls && (yend.is_empty() || q.len() < yend.len() || q.len() > 16) {
+    if (tsls && (yend.is_empty() || q.len() < yend.len()))
+        || q.len() > 16
+        || yend.len() > 16
+        || yend.is_empty() != q.is_empty()
+    {
         return Err(
             "Choose endogenous variables and at least as many excluded instruments (up to 16)"
                 .into(),
@@ -176,6 +181,11 @@ pub(super) fn run(
         return Err(
             "GM Lag endogenous regimes require at least two X fields for cut instruments".into(),
         );
+    }
+    // Extra instruments in GM_Lag_Endog_Regimes affect the refit only.
+    if gm && !yend.is_empty() {
+        final_fit["yend"] = json!(yend);
+        final_fit["q"] = json!(q);
     }
     let mut fields = x.to_vec();
     for name in yend.iter().chain(&q) {
@@ -206,7 +216,7 @@ pub(super) fn run(
     }
     let attributes = o
         .attributes
-        .unwrap_or_else(|| fields[..x.len() + if raw { 0 } else { yend.len() }].to_vec());
+        .unwrap_or_else(|| fields[..x.len() + if raw || gm { 0 } else { yend.len() }].to_vec());
     if !(1..=if tsls { 32 } else { 16 }).contains(&attributes.len()) {
         return Err("Choose 1–16 distance attributes".into());
     }

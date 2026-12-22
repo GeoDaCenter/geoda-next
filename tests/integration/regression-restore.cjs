@@ -57,6 +57,12 @@ for(const key of ['grid_iv_wx_ak','grid_iv_white','ols_white','tsls_wx','gm_lag_
     'skater_tsls','skater_gm_lag','probit_newton','gm_combo_lambda_bound','bfgs_norm']){
   specs['regional_'+key]=regional[key].spec;
 }
+const split=require('../reference/spreg-split.json').cases;
+for(const key of ['split_gmm_hom_error_1','split_gmm_het_combo_iv_2','split_gmm_soft_het_1',
+  'gm_lag_err','gm_combo_hom_lag','gm_lag_fixed','gm_lag_shared','gm_sdm_shared_1','tsls_fixedwx',
+  'endog_iv_False','endog_iv_True','sur_error_gm_True_vm','sur_error_gm_False_spat_diag']){
+  specs['split_'+key]=split[key].spec;
+}
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){

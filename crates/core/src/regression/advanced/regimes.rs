@@ -121,22 +121,57 @@ pub(super) fn run(
         let args: Shared =
             serde_json::from_value(Value::Object(settings)).map_err(|e| e.to_string())?;
         let combo = model.starts_with("gm_combo") || matches!(model, "gm_lag" | "gm_sdm");
-        let separate = args.regime_err_sep.unwrap_or(false);
-        if args
-            .regime_lag_sep
-            .is_some_and(|flag| flag != (combo && separate))
+        if !combo && args.regime_lag_sep == Some(true) {
+            return Err("Separate spatial lags require a lag or Combo model".into());
+        }
+        // In the spatial lag/Combo wrappers the lag switch takes precedence.
+        let separate = if combo {
+            args.regime_lag_sep
+        } else {
+            args.regime_err_sep
+        }
+        .unwrap_or(false);
+        if combo && separate != args.regime_err_sep.unwrap_or(false) {
+            let mut options = opts.clone();
+            let obj = options.as_object_mut().unwrap();
+            obj.insert("regime_err_sep".into(), json!(separate));
+            obj.insert("regime_lag_sep".into(), json!(separate));
+            // Normalize once before dispatch so both independent and joint
+            // fits expose the same warning.
+            let mut result = run(ds, w, model, y, x, field, &options)?;
+            result["warnings"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(format!(
+                    "Set regime_err_sep to {separate} to match regime_lag_sep."
+                )));
+            return Ok(result);
+        }
+        if gmm::supports(model) && (combo || separate) {
+            obj.entry("hard_bound").or_insert(json!(false));
+        }
+        if ["q", "yend"]
+            .iter()
+            .filter_map(|k| opts[*k].as_array())
+            .flatten()
+            .any(|v| v == field)
         {
-            return Err("Use one spatial lag coefficient for joint GMM and separate lags for independent combo fits".into());
+            return Err(
+                "Exclude the regime field from endogenous variables and instruments".into(),
+            );
         }
         let varying = match args.constant_regi.as_deref().unwrap_or("many") {
             "one" => false,
             "many" => true,
             _ => return Err("Choose one or many intercepts".into()),
         };
-        if separate {
+        let mixed_iv = iv
+            && separate
+            && (!varying || args.cols2regi.as_ref().is_some_and(|m| m.contains(&false)));
+        if separate && !mixed_iv {
             let mut count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
             if model == "gm_sdm"
-                || matches!(model, "gm_lag" | "tsls")
+                || (iv || gmm::supports(model))
                     && (opts.get("slx_lags").is_some() || opts.get("slx_vars").is_some())
             {
                 let order = opts["slx_lags"].as_u64().unwrap_or(1).min(8) as usize;
@@ -148,6 +183,7 @@ pub(super) fn run(
             if !varying
                 || args
                     .cols2regi
+                    .as_ref()
                     .is_some_and(|m| m.len() != count || m.contains(&false))
             {
                 return Err("Separate GMM requires all coefficients to vary".into());
@@ -188,19 +224,43 @@ pub(super) fn run(
                     &options,
                     groups,
                     Some((raw, iv, ak)),
+                    None,
+                );
+            }
+            if gmm::supports(model) {
+                if model.ends_with("_hom") {
+                    options
+                        .as_object_mut()
+                        .unwrap()
+                        .entry("A1")
+                        .or_insert(json!("het"));
+                }
+                let full = if options.get("slx_lags").is_some() {
+                    Some(gmm::split_design(
+                        ds,
+                        w.ok_or("GMM requires weights")?,
+                        model,
+                        y,
+                        x,
+                        &options,
+                    )?)
+                } else {
+                    None
+                };
+                return independent(
+                    ds,
+                    w,
+                    model,
+                    y,
+                    x,
+                    field,
+                    &options,
+                    groups,
+                    None,
+                    full.as_ref(),
                 );
             }
             return run(ds, w, model, y, x, field, &options);
-        }
-        if ["q", "yend"]
-            .iter()
-            .filter_map(|k| opts[*k].as_array())
-            .flatten()
-            .any(|v| v == field)
-        {
-            return Err(
-                "Exclude the regime field from endogenous variables and instruments".into(),
-            );
         }
         let spec = gmm::Regimes {
             field,
@@ -216,7 +276,13 @@ pub(super) fn run(
                     .entry("slx_lags")
                     .or_insert(json!(1));
             }
-            return joint_iv(ds, w, model, y, x, options, spec);
+            let mut fit = joint_iv(ds, w, model, y, x, options, spec, mixed_iv && combo)?;
+            if mixed_iv && !combo {
+                fit["warnings"].as_array_mut().unwrap().push(json!(
+                    "Shared TSLS coefficients require joint estimation. Used a pooled variance."
+                ));
+            }
+            return Ok(fit);
         }
         return gmm::estimate(
             ds,
@@ -226,12 +292,64 @@ pub(super) fn run(
             x,
             &options,
             Some(spec),
+            None,
         );
     }
     if mixed {
         return shared(ds, w, model, y, x, field, &groups, opts);
     }
-    independent(ds, w, model, y, x, field, opts, groups, None)
+    independent(ds, w, model, y, x, field, opts, groups, None, None)
+}
+
+fn subgraph(g: &Weights, rows: &[usize], inv: &mut [usize]) -> Result<Weights, String> {
+    for (i, &row) in rows.iter().enumerate() {
+        inv[row] = i;
+    }
+    let sub = Weights {
+        numeric: None,
+        keys: rows.iter().map(|&i| g.keys[i].clone()).collect(),
+        neighbors: rows
+            .iter()
+            .map(|&i| {
+                g.neighbors[i]
+                    .iter()
+                    .map(|&j| inv[j])
+                    .filter(|&j| j != usize::MAX)
+                    .collect()
+            })
+            .collect(),
+    };
+    for &i in rows {
+        inv[i] = usize::MAX;
+    }
+    sub.mapped(g, |i| rows[i])
+}
+
+// With shared slopes but varying rho the instrumental regression stays joint.
+// Wy and instruments without SLX use the union of the standardized subgraphs.
+fn within_groups(w: &Weights, groups: &[(String, Vec<usize>)]) -> Result<Weights, String> {
+    let mut group = vec![0; w.keys.len()];
+    for (id, (_, rows)) in groups.iter().enumerate() {
+        for &i in rows {
+            group[i] = id;
+        }
+    }
+    Weights {
+        numeric: None,
+        keys: w.keys.clone(),
+        neighbors: w
+            .neighbors
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row.iter()
+                    .copied()
+                    .filter(|&j| group[i] == group[j])
+                    .collect()
+            })
+            .collect(),
+    }
+    .mapped(w, |i| i)
 }
 
 fn independent(
@@ -244,6 +362,7 @@ fn independent(
     opts: &Value,
     groups: Vec<(String, Vec<usize>)>,
     tsls: Option<(extensions::Design, IvOptions, bool)>,
+    full_gmm: Option<&extensions::Design>,
 ) -> Result<Value, String> {
     let n = ds.keys.len();
     // spreg constructs WX (also Wy and instruments for GM-SDM) on the
@@ -299,9 +418,6 @@ fn independent(
             let vm = scaled(inference::inverse_gram(&qr, full.k, 1.), fit.sigma2);
             (serde_json::to_value(fit).map_err(|e| e.to_string())?, vm)
         } else {
-            for (i, &row) in rows.iter().enumerate() {
-                inv[row] = i;
-            }
             let sub = Dataset::from_rows(
                 0,
                 ds.columns.clone(),
@@ -313,29 +429,19 @@ fn independent(
                     ))
                 }),
             )?;
-            let graph = w
-                .map(|g| {
-                    Weights {
-                        numeric: None,
-                        keys: sub.keys.clone(),
-                        neighbors: rows
-                            .iter()
-                            .map(|&i| {
-                                g.neighbors[i]
-                                    .iter()
-                                    .map(|&j| inv[j])
-                                    .filter(|&j| j != usize::MAX)
-                                    .collect()
-                            })
-                            .collect(),
-                    }
-                    .mapped(g, |i| rows[i])
-                })
-                .transpose()?;
-            for &i in rows {
-                inv[i] = usize::MAX;
-            }
-            let r = if let Some(full) = &durbin {
+            let graph = w.map(|g| subgraph(g, rows, &mut inv)).transpose()?;
+            let r = if let Some(full) = full_gmm {
+                gmm::estimate(
+                    &sub,
+                    graph.as_ref().ok_or("GMM requires weights")?,
+                    model,
+                    y,
+                    x,
+                    opts,
+                    None,
+                    Some((full, rows)),
+                )
+            } else if let Some(full) = &durbin {
                 durbin::fit_split(&sub, graph.as_ref(), model, y, x, opts, Some((full, rows)))
             } else if model == "ols"
                 && graph
@@ -910,7 +1016,8 @@ fn joint_iv(
     y: &str,
     x: &[String],
     mut options: Value,
-    spec: gmm::Regimes<'_>,
+    mut spec: gmm::Regimes<'_>,
+    local_rho: bool,
 ) -> Result<Value, String> {
     let lag = model != "tsls";
     let o = options.as_object_mut().unwrap();
@@ -944,17 +1051,44 @@ fn joint_iv(
     {
         return Err("Invalid joint IV diagnostic or kernel options".into());
     }
+    let groups = spec.groups;
+    let block = if local_rho {
+        let graph = within_groups(
+            w.ok_or("Separate lag coefficients require weights")?,
+            groups,
+        )?;
+        request::validate(ds, &graph, false)?;
+        Some(graph)
+    } else {
+        None
+    };
+    let design_w = if opts.slx_lags.unwrap_or(0) > 0 {
+        w
+    } else {
+        block.as_ref().or(w)
+    };
+    let w = block.as_ref().or(w);
     let mut d = extensions::unprojected(
         ds,
-        w,
+        design_w,
         if lag { IvMethod::GmLag } else { IvMethod::Tsls },
         y,
         x,
         &opts,
     )?;
-    let groups = spec.groups;
     let terms = d.names.clone();
-    let layout = gmm::joint::Layout::new(spec, &mut d, opts.yend.len(), lag)?;
+    // Reuse the varying endogenous block for Wy. Keep shared X ahead of it.
+    if local_rho {
+        if let Some(mask) = spec.mask.as_mut() {
+            mask.push(true);
+        }
+    }
+    let layout = gmm::joint::Layout::new(
+        spec,
+        &mut d,
+        opts.yend.len() + usize::from(local_rho),
+        lag && !local_rho,
+    )?;
     let projected = layout.project(&d.z);
     let LeastSquares { beta, inverse } = least_squares(&projected, &d.outcome)?;
     let (beta, optimal) = if opts.robust == Some(Robust::Ogmm) {
@@ -984,21 +1118,82 @@ fn joint_iv(
         scaled(inverse.clone(), sigma)
     };
     let mut result = inference_result(&beta, &vm, None)?;
-    let unstable = lag && beta[k - 1].abs() >= 1. && opts.hard_bound != Some(true);
-    let fit = if unstable {
+    let mut local = vec![];
+    let mut fit = pred.clone();
+    let mut unstable = false;
+    if local_rho {
+        let graph = w.unwrap();
+        let mut inv = vec![usize::MAX; n];
+        for (label, rows) in groups {
+            let wy = format!("{label}_W_{y}");
+            let pos = d
+                .names
+                .iter()
+                .position(|name| name == &wy)
+                .ok_or("Missing local spatial coefficient")?;
+            let rho = beta[pos];
+            let sub = subgraph(graph, rows, &mut inv)?;
+            let mut summary =
+                json!({"rho":rho,"links":sub.neighbors.iter().map(Vec::len).sum::<usize>()});
+            if rho.abs() >= 1. {
+                if opts.hard_bound == Some(true) {
+                    return Err(format!("Regime {label}: |rho| must be below 1"));
+                }
+                unstable = true;
+                d.warnings.push(format!(
+                    "Regime {label}: spatial lag outside bounds. Reduced predictions unavailable."
+                ));
+                summary["reduced_available"] = json!(false);
+            } else {
+                let xb = rows.iter().map(|&i| pred[i] - rho * d.z[pos][i]).collect();
+                let reduced = extensions::reduced(&sub, xb, rho)?.0;
+                for (&i, v) in rows.iter().zip(reduced) {
+                    fit[i] = v;
+                }
+            }
+            let selected = opts.slx_vars.clone().unwrap_or_else(|| vec![true; x.len()]);
+            let order = opts.slx_lags.unwrap_or(0);
+            let count = x.len() + order * selected.iter().filter(|&&b| b).count();
+            let slopes = terms[1..=count]
+                .iter()
+                .map(|term| {
+                    let by_group = format!("{label}_{term}");
+                    let shared = format!("_Global_{term}");
+                    d.names
+                        .iter()
+                        .position(|n| n == &by_group || n == &shared)
+                        .map(|j| beta[j])
+                        .ok_or("Missing regime slope")
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            durbin::attach(
+                &mut summary,
+                &sub,
+                rho,
+                &slopes,
+                x,
+                &selected,
+                order,
+                impacts.as_ref().unwrap().clone(),
+                mtol,
+            )?;
+            local.push(summary);
+        }
+    } else if lag && beta[k - 1].abs() >= 1. && opts.hard_bound != Some(true) {
+        unstable = true;
         d.warnings
             .push("Spatial lag outside bounds. Reduced predictions unavailable".into());
-        vec![0.; n]
     } else if lag {
-        extensions::reduced(
+        fit = extensions::reduced(
             w.unwrap(),
             linear(&d.z[..k - 1], &beta[..k - 1]),
             beta[k - 1],
         )?
-        .0
-    } else {
-        pred.clone()
-    };
+        .0;
+    }
+    if unstable {
+        fit.fill(0.);
+    }
     let more = json!({"model":model,"x":x,"y":y,"names":d.names,"instruments":d.instruments,
         "n":n,"df":n-k,"fitted":fit,"predy":pred,"residuals":u,"pred_error":minus(&d.outcome,1.,&fit),
         "sse":sse,"sigma2":sigma,"links":d.links,"warnings":d.warnings,"pr2":extensions::pseudo_r2(&d.outcome,&pred)?,
@@ -1008,7 +1203,19 @@ fn joint_iv(
         .unwrap()
         .extend(more.as_object().unwrap().clone());
     layout.finish(&mut result, &beta, &vm, &d.names)?;
-    if let Some(method) = impacts {
+    if local_rho {
+        for (group, extra) in result["groups"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .zip(local)
+        {
+            group
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+        }
+    } else if let Some(method) = impacts {
         let selected = opts.slx_vars.clone().unwrap_or_else(|| vec![true; x.len()]);
         grouped_impacts(
             &mut result,

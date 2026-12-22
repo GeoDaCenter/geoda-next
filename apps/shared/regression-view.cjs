@@ -163,10 +163,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:5,spec}};
+  return {fields,options:{version:6,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2,3,4,5].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3,4,5,6].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -185,6 +185,21 @@ function restoreRegression({fields,options}) {
     o.regime_mode='separate';
   }
   // Pin the effective settings of existing projects before adopting new defaults.
+  if(options.version<6 && o?.regimes && o.regime_err_sep===true){
+    if(modelsGmm.has(config.model)||config.model==='gmm_error'){
+      // Through v5 explicit independent GMM used the same subgraphs,
+      // A1 default and boundary policy as the older separate shorthand.
+      check(!o.regime_mode && o.constant_regi!=='one' && !o.cols2regi?.includes(false) &&
+        !((config.model.startsWith('gm_combo') || o.add_wy) && o.regime_lag_sep===false));
+      delete o.constant_regi;
+      delete o.cols2regi;
+      delete o.regime_lag_sep;
+      delete o.regime_err_sep;
+      o.regime_mode='separate';
+    }else if(['gm_lag','gm_sdm'].includes(config.model)){
+      o.regime_lag_sep??=true;
+    }
+  }
   if(options.version<5 && config.model==='tsls' && o?.regimes && o.regime_err_sep===true){
     // Version 4 built WX and AK within each subset and used n by default.
     o.legacy_tsls=true;

@@ -886,7 +886,7 @@ fn reject_invalid_extensions() {
         ),
         (
             "gm_combo",
-            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":true}),
+            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":"true"}),
         ),
         (
             "gm_endog_error",
@@ -898,7 +898,7 @@ fn reject_invalid_extensions() {
         ),
         (
             "gm_combo_het",
-            json!({"regimes":"g","regime_err_sep":false,"slx_lags":1}),
+            json!({"regimes":"g","regime_err_sep":false,"slx_lags":1,"hard_bound":true}),
         ),
         ("gm_error", json!({"hard_bound":"false"})),
         (
@@ -994,7 +994,7 @@ fn advanced_option_guards() {
         ),
         (
             "gm_lag",
-            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":true}),
+            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":"true"}),
         ),
         ("sdm", json!({"regimes":"g","cols2regi":[true,true]})),
         ("gm_error_hom", json!({"step1c":true})),
@@ -1012,7 +1012,7 @@ fn advanced_option_guards() {
         ),
         (
             "sur_error_gm",
-            json!({"equations":[{"y":"ne","x":["b"]}],"vm":true}),
+            json!({"equations":[{"y":"ne","x":["b"]}],"vm":1}),
         ),
         (
             "sur_lag_iv",
@@ -1154,6 +1154,7 @@ pub fn completion() {
         (fixture!("spreg-defaults.json"), 45, 2080),
         (fixture!("spreg-compatibility.json"), 60, 8311),
         (fixture!("spreg-regional.json"), 44, 12337),
+        (fixture!("spreg-split.json"), 71, 26735),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1184,6 +1185,7 @@ pub fn completion() {
                 let t = match (key.as_str(), field.as_str()) {
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "se") => "bfgs_se",
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "vm") => "bfgs_vm",
+                    (k, _) if k.starts_with("split_gmm_") => "gmm",
                     _ => "phase5",
                 };
                 let path = format!("/{field}");
@@ -1366,7 +1368,13 @@ fn split_durbin_and_system_guards() {
     for name in ["sdm_split", "sdem_split", "gm_sdm_split"] {
         let mut spec = recipe(name);
         spec["options"]["constant_regi"] = json!("one");
-        assert!(run(spec).is_err());
+        if name == "gm_sdm_split" {
+            let mixed = run(spec).unwrap();
+            assert_eq!(mixed["solver"]["method"], "Joint regimes");
+            assert_eq!(mixed["beta"].as_array().unwrap().len(), 11);
+        } else {
+            assert!(run(spec).is_err());
+        }
         let result = run(recipe(name)).unwrap();
         assert_eq!(result["groups"].as_array().unwrap().len(), 2);
         assert_eq!(result["beta"].as_array().unwrap().len(), 12);
@@ -1472,4 +1480,54 @@ fn regional_options_and_legacy_replay_guards() {
     assert_eq!(portable["solver"]["archived"], false);
     s["options"]["legacy_profile"] = json!(true);
     assert!(Spec::parse(s).unwrap().run(&panel, None).is_err());
+}
+
+#[test]
+fn split_regime_defaults_and_guards() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-split.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |v: Value| Spec::parse(v)?.run(&grid, None);
+    for cmd in ["gm_lag", "gm_combo", "gm_combo_hom", "gm_combo_het"] {
+        for (flag, method) in [("err", "Joint regimes"), ("lag", "Separate regimes")] {
+            let r = fit(recipe(&format!("{cmd}_{flag}"))).unwrap();
+            assert_eq!(r["solver"]["method"], method);
+            assert!(r["warnings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v.as_str().unwrap().contains("regime_err_sep")));
+        }
+    }
+    let mut s = recipe("split_gmm_hom_error_1");
+    let full = fit(s.clone()).unwrap();
+    s["options"] = json!({"estimator":"hom","regimes":"g","regime_mode":"separate","slx_lags":1});
+    assert_ne!(full["beta"], fit(s).unwrap()["beta"]);
+    for id in ["gm_lag_fixed", "gm_lag_shared"] {
+        let result = fit(recipe(id)).unwrap();
+        let groups = result["groups"].as_array().unwrap();
+        assert_eq!(groups.len(), 2);
+        assert_ne!(groups[0]["rho"], groups[1]["rho"]);
+        for group in groups {
+            assert!(group["impacts"].is_object());
+        }
+        assert!(result["spreg_chow"].is_array());
+        assert!(result["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "chow_joint"));
+    }
+    for (id, key, value) in [
+        ("split_gmm_soft_het_1", "hard_bound", json!(true)),
+        ("split_gmm_hom_endog_1", "q", json!(["g"])),
+        ("gm_lag_fixed", "cols2regi", json!([false])),
+        ("endog_iv_True", "yend", json!([])),
+        ("endog_iv_False", "q", json!(["end"])),
+        ("sur_error_gm_True_vm", "vm", json!(1)),
+    ] {
+        let mut s = recipe(id);
+        s["options"][key] = value;
+        assert!(fit(s).is_err(), "{id} {key}");
+    }
 }

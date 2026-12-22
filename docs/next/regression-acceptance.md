@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 64 saved model settings in the real dialog and
+The Chrome test opens 77 saved model settings in the real dialog and
 compares fresh Wasm fits and SKATER partitions with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 741 cases and 337,509 numerical comparisons. This includes 69 joint GMM
+requires 812 cases and 364,244 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 564 recipes. See [extensions](regression-extended.md) for
+fields from 635 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 544 self-contained recipes. The standard host run adds nine generated
+for 615 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -157,16 +157,16 @@ the mappings in the acceptance script.
 
 | spreg | GeoDa Next command | Coverage | Reference suite |
 | --- | --- | --- | --- |
-| AKtest | tsls / gm_lag | Integrated diagnostics | legacy / gmm / phase5 / extended + regional |
-| Chow | regimes | Integrated diagnostics | legacy / gmm / phase5 / extended + regional |
+| AKtest | tsls / gm_lag | Integrated diagnostics | legacy / gmm / phase5 / extended + regional + split |
+| Chow | regimes | Integrated diagnostics | legacy / gmm / phase5 / extended + regional + split |
 | GMM_Error | gmm_error | Tested specifications | extended + regional |
-| GMM_Error_Regimes | gmm_error + regimes | Separate and joint | extended + joint |
+| GMM_Error_Regimes | gmm_error + regimes | Separate and joint | extended + joint + split |
 | GM_Combo | gm_combo / gns | Tested specifications | gmm + regional |
 | GM_Combo_Het | gm_combo_het | Tested specifications | gmm |
-| GM_Combo_Het_Regimes | gm_combo_het + regimes | Separate and joint | phase5 + extended |
+| GM_Combo_Het_Regimes | gm_combo_het + regimes | Separate and joint | phase5 + extended + split |
 | GM_Combo_Hom | gm_combo_hom | Tested specifications | gmm + regional |
-| GM_Combo_Hom_Regimes | gm_combo_hom + regimes | Separate and joint | phase5 + extended |
-| GM_Combo_Regimes | gm_combo + regimes | Separate and joint | phase5 + extended |
+| GM_Combo_Hom_Regimes | gm_combo_hom + regimes | Separate and joint | phase5 + extended + split |
+| GM_Combo_Regimes | gm_combo + regimes | Separate and joint | phase5 + extended + split |
 | GM_Endog_Error | gm_endog_error | Tested specifications | gmm |
 | GM_Endog_Error_Het | gm_endog_error_het | Tested specifications | gmm |
 | GM_Endog_Error_Het_Regimes | gm_endog_error_het + regimes | Separate and joint | phase5 + extended |
@@ -183,8 +183,8 @@ the mappings in the acceptance script.
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
 | GM_KKP | panel_gm_error_re | Common and grouped coefficients | compatibility + parity |
 | GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
-| GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
-| GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity |
+| GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Fixed or automatic count and final fit options | extended + regional + split |
+| GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity + split |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | ML_Error | error / sdem | Tested specifications | legacy |
 | ML_ErrorFE | panel_error_fe | Balanced panels | phase5 + extended |
@@ -212,13 +212,13 @@ the mappings in the acceptance script.
 | RegressionPropsVM | — | Helper, no standalone API | Not applicable |
 | RegressionPropsY | — | Helper, no standalone API | Not applicable |
 | SUR | sur | Tested specifications | extended + parity |
-| SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended + parity |
-| SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity |
+| SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended + parity + split |
+| SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity + split |
 | SURlagIV | sur_lag_iv | Tested specifications | extended + parity |
 | Skater_reg | skater_reg | OLS, TSLS, GM Lag and attribute cut scores | extended + parity + regional |
 | TSLS | tsls | Tested specifications | phase2 |
 | TSLS_Endog_Regimes | tsls_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
-| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional |
+| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional + split |
 | ThreeSLS | three_sls | Tested specifications | extended + parity |
 | Wald | wald_test | Linear restrictions | parity |
 | gets_gns | gets_gns | Search function | extended + parity |
@@ -226,6 +226,51 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 78–87
+
+The [split suite](../../tests/reference/regression_split.py) runs 71 fits
+and checks 26,735 numerical values. The same
+[frozen cases](../../tests/reference/spreg-split.json) run without Python.
+The GMM cases use the existing GMM tolerance. The other cases use the phase 5
+tolerance. Individual fields depend on the estimator and the outputs
+available from spreg.
+
+- **78**. In GM Lag, GM-SDM and the GMM Combo families,
+  `regime_lag_sep` determines separation. A missing lag switch means
+  a common ρ. If the requested error switch disagrees, the fit reports
+  the adjustment. For independent fits with all coefficients varying
+  specify both `regime_lag_sep: true` and `regime_err_sep: true`.
+  For GM Error and GM Endogenous Error use only `regime_err_sep: true`.
+- **79–82**. The explicit independent Hom estimators use `A1: "het"`
+  by default. With SLX terms the estimator constructs WX and, for Combo,
+  Wy and instruments on the original graph before taking the group's
+  rows. It re-estimates the first stage within the group. Filtering uses
+  the group's own weights. Without SLX, independent Combo constructs
+  instruments inside each group. Explicit independent GMM and joint
+  Combo allow λ at ±0.99 with a warning. `hard_bound: true` rejects the
+  boundary. The separate ρ control is described below.
+- **83**. If a TSLS intercept or slope is shared, the estimator uses a
+  joint fit and reports the change when independent errors were requested.
+  GM Lag also supports joint estimation with a different ρ per group.
+  For example, set both separation flags and `constant_regi: "one"`.
+  With no SLX terms the instruments use the union of the group graphs.
+  Reduced predictions and impacts use each group's own ρ and graph.
+  Inspect `groups` for local impacts. With shared X before varying
+  endogenous terms, the named Chow contrasts and spreg's positional
+  contrasts can differ. The latter appear in `spreg_chow`.
+- **84**. GM_Lag_Endog_Regimes accepts paired `yend` and `q` fields
+  and a `lag_q` switch. The new inputs affect the final IV regression
+  after the SKATER search. The tests compare labels as well as estimates.
+- **85–86**. SURerrorGM accepts the `vm` and `spat_diag` reporting
+  switches. Neither adds inference for λ. The grouped SURerrorML checks
+  use the [existing reference procedure](#advanced-option-checks) for the
+  sparse null likelihood, comparing the concentrated likelihood to the
+  original fit and the parameters to the high-precision solution.
+- **87**. Project version 6 preserves pre-v6 independent GMM designs
+  through the historical separate shorthand. It also restores an implicit
+  independent lag when an older GM Lag recipe specified separate errors
+  alone. The project tests cover JSON, field references and browser refits.
 
 ## Phases 68–77
 
@@ -339,7 +384,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 520 settings through JSON and 64 in Chrome. See the commands above.
+  also check 591 settings through JSON and 77 in Chrome. See the commands above.
 
 ## Phases 37–47
 
@@ -353,9 +398,10 @@ additional combinations and presentation options outside these checks.
 ### Model settings and project compatibility
 
 - With only `regimes`, OLS and SLX fit groups separately. Spatial ML, TSLS
-  and the cross-sectional GMM families use a joint design. To request
-  independent fits explicitly, set `regime_mode` to `separate` without
-  additional joint layout flags. `joint` selects shared estimation.
+  and the cross-sectional GMM families use a joint design. Use the
+  [model-specific flags](#phases-7887) for new independent IV and GMM fits.
+  The `regime_mode: "separate"` shorthand preserves earlier project defaults.
+  Use it without other layout flags. `joint` selects shared estimation.
   TSLS regimes use n − k by default except for the older separate shorthand. Joint GM Lag defaults to White.
 - Version 3 introduced these choices. The reader restores
   version 1 shorthand as separate fits. Existing explicit slope and intercept

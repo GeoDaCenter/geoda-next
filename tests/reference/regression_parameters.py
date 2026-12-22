@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -84,6 +84,8 @@ def classify(name, p, group, cases):
         if p=='mtol':
             return 'exercised','mtol','completion/multiplier'
         return 'integrated',POST[name],None
+    if name=='SURerrorGM' and p in ('vm','spat_diag'):
+        return 'report','accepted, no lambda covariance or additional test','split/sur_error_gm_True_'+p
     if name=='GMM_Error' and p=='spat_diag':
         return 'report','accepted and ignored by the reference wrapper','regional/gmm_diag_True'
     if name.endswith('_Endog_Regimes') and p in ('constant_regi','cols2regi','regime_err_sep'):
