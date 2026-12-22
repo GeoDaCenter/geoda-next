@@ -13,6 +13,7 @@ import {useLisaBase} from './LisaBase.jsx';
 import {useLisaLayers} from './LisaLayers.jsx';
 import {registerLisaMap} from './lisa-image.mjs';
 import {screen,matchReference,matchGroups} from './lisa26.mjs';
+import {useMatchHeat} from './MatchHeat.jsx';
 import {useShapeLayers} from './ShapeLayers.jsx';
 import {useMapBrush} from './Brush.jsx';
 
@@ -131,7 +132,7 @@ export function MatchViewport({children,geo,epoch,owner,run,warn,keys,selected,o
   </>;
 }
 
-export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,display=matchDisplay}){
+export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}){
   const t=usePlotText();
   const {nav,base,stack,redraw}=viewport;
   const legend=view&&new Map(view.legends.cluster.map(entry=>[entry.i,entry]));
@@ -161,6 +162,7 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
     <svg key={redraw} {...brush.bind} {...nav.bind} aria-label={t('Neighbor links')+' · '+t(network)}>
       {base.layer}
       {stack.below.map(v=>v.artwork)}
+      {!display.heatTop&&heat}
       {stack.visible!==false&&geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
         fillRule="evenodd" fill={fill(i)}
         stroke={active.has(i)?display.highlight:display.hideMap?'none':'#809aa6'} strokeWidth={active.has(i)?1.6:.25}
@@ -170,6 +172,7 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
       </path>)}
       {stack.above.map(v=>v.artwork)}
       {shapeLayers}
+      {display.heatTop&&heat}
       {display.connections&&<path data-match-edges="" vectorEffect="non-scaling-stroke" pointerEvents="none" d={lines}
         stroke={network==='matches'?display.lineColor:'#126980'} opacity={active.size?1:.85}
         strokeWidth={{light:.35,normal:.75,strong:1.65}[display.edgeWidth]} fill="none"/>}
@@ -218,7 +221,8 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
-  const shapes=useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled:!!result});
+  const shapes=useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled:!!result,treeResult:initialResult?.tree});
+  const heat=useMatchHeat({data,geo,result,display,setDisplay,shapes,swatch});
   const groups=useMemo(()=>{
     const groups=new Map();
     result?.card.forEach((count,i)=>{
@@ -255,9 +259,9 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       matchPermutations:isGeary?(geary?.permutations??pending):0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
       ranges:geary?.ranges??saved?.ranges??matchDefaults.ranges};
     record?.(fields,settings,{members:{keys:data.keys,columns:[result.card,result.p]},counts:groups.map(([card,slots])=>({card,n:slots.length})),
-      matches:sites.all.length,...(view?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
+      matches:sites.all.length,...(display.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:display.heatUnit}:{}),...(view?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
         omittedMatches:sites.omitted.length,...(isGeary?{gearyOnly:sites.reference.length}:{})}:{} )});
-  },[display,result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready]);
+  },[display,heat.bandwidth,result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready]);
   React.useLayoutEffect(()=>{
     if(!result||!ready)return;
     const keys=data.keys,marked=new Set(selected);
@@ -325,7 +329,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   }
   return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
     heading={result?t('Local Neighbor Match Test Map')+' ('+config.k+'-nn: '+fields.join('/')+')':t('Local Neighbor Match Test Settings')}
-    count={display.status?selected.length:null} onClose={onClose} locked={busy||!result||!!panel||!!shapes.dialog}
+    count={display.status?selected.length:null} onClose={onClose} locked={busy||!result||!!panel||!!shapes.dialog||!!heat.dialog||heat.pending}
     shortcuts={<>
       {result&&<label>{t("Linked map")}<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
           <option value="cardinality">{t('None')}</option>
@@ -365,6 +369,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         <button disabled={!display.selectedOpacity} onClick={()=>setDisplay({...display,selectedOpacity:0})}>{t('Use category colors')}</button>
       </>,
       ...(result?shapes.pages:{}),
+      'Heat Map':result&&heat.menu,
       'Selection Shape':result&&['Rectangle','Circle','Line'].map(s=><button key={s} aria-pressed={display.shape===s.toLowerCase()}
         onClick={()=>setDisplay({...display,shape:s.toLowerCase()})}>{t(s)}</button>),
       'Select by Probability':result&&<>
@@ -389,6 +394,9 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       {!result&&onClose&&<button onClick={onClose}>{t('Close')}</button>}
     </fieldset>
     {pending>0&&result&&isGeary&&<div className="xp-row" role="status">{t('Review the saved permutation count, then click Multivariate Local Geary.')}</div>}
+    {heat.dialog}
+    {heat.pending&&<div className="xp-row" role="status">{t('Computing…')}</div>}
+    {heat.error&&<div role="alert">{heat.error}</div>}
     {shapes.dialog}
     {shapes.error&&<div role="alert">{shapes.error}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
@@ -434,11 +442,11 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {!view&&<span role="alert">{t('Choose a numeric field and value.')}</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
-        <MatchMap viewport={viewport} shapeLayers={shapes.overlay} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
+        <MatchMap viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
         {['spatial','attribute'].map(network=>
           <MapWindow key={network} role={network} track={[result,geo,t]} model={{renderer:'neighbor',network,
             title:t(network==='spatial'?'Geographic neighbors':'Attribute neighbors'),keys:data.keys,geo,result}}/>)}
-      </div>:<Match84 viewport={viewport} shapeLayers={shapes.overlay} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
+      </div>:<Match84 viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
     </div></div>}</MatchViewport>:!draft&&<div className="xp-empty">{t('Choose variables and geographic neighbors, then click Run.')}</div>}
   </WindowFrame>;

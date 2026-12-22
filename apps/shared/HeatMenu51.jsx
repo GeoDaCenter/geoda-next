@@ -118,9 +118,9 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
 // coordinate scale. Larger radii retain their size even at the map boundary.
 export function HeatCircles51({xy,scale,widths,groups,color,palette,opacity,options}){
   const order=useMemo(()=>xy.map((_,i)=>i).sort((a,b)=>groups?groups[a]-groups[b]:0),[xy,groups]);
-  return <g data-kernel-map="" data-scale={scale} pointerEvents="none">
+  return <g data-kernel-map="" data-scale={typeof scale==='number'?scale:'local'} pointerEvents="none">
     {order.map(i=><circle key={i} data-kernel={i} cx={xy[i][0]} cy={xy[i][1]}
-      data-group={groups?.[i]} data-radius={widths[i]} r={Math.min(1e6,widths[i]*scale)}
+      data-group={groups?.[i]} data-radius={widths[i]} r={Math.min(1e6,widths[i]*(typeof scale==='number'?scale:scale[i]))}
       fill={groups&&!options.single?palette(groups[i]):color}
       stroke={options.stroke||'none'} strokeWidth=".45" fillOpacity={opacity}/>)}
   </g>;

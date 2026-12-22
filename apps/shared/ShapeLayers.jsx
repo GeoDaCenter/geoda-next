@@ -116,7 +116,7 @@ function ShapeFields({method,request,close,run}){
   </dialog>;
 }
 
-export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
+export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult}){
   const t=usePlotText();
   const points=useMemo(()=>data.geometry.every(g=>g?.type==='Point'),[data.geometry]);
   const [ready,setReady]=useState({});
@@ -125,9 +125,10 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
   query.current=run;
   const supported=!!geo.extent&&data.keys.length<=50000;
   function request(method){
+    if(method==='tree'&&treeResult)return Promise.resolve(treeResult);
     const key=epoch+'/'+method;
     if(!pending.current.has(key)){
-      const job=queue.current.then(()=>query.current({model:'geometry',method,options:{epsg:4326,precise:true}})).then(result=>{
+      const job=queue.current.then(()=>query.current({model:'geometry',method,options:{epsg:4326,precise:true,trace:method==='tree'}})).then(result=>{
         if(result.keys.length!==data.keys.length||result.keys.some((key,i)=>key!==data.keys[i]))throw Error(t('Refresh the map before continuing.'));
         return result;
       });
@@ -197,5 +198,5 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
         strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
   </g>;
   const dialog=fields==='tree'?<TreeFile request={request} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
-  return {pages,overlay,error,dialog};
+  return {pages,overlay,error,dialog,points,request};
 }
