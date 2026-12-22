@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
+import {registerLisaMap} from './lisa-image.mjs';
 import {copyPng} from './Map33.jsx';
 
 export const smoothDefaults={span:.2,iterations:5,delta:.02};
@@ -78,6 +79,32 @@ export function LowessDialog({settings,apply,close}){
       </footer>
     </form>
   </PlotDialog>;
+}
+
+// Use the same PNG encoder as Copy and Save. Tools return image data,
+// never write the system clipboard. Scope reads to a live study window.
+export function usePlotPng(epoch,owner,ready,render){
+  useLayoutEffect(()=>{
+    if(!ready||owner==null)return;
+    return registerLisaMap(epoch+'/'+owner,'plot',{
+      async read({part}){
+        const blob=await render(part);
+        if(blob?.type!=='image/png'||blob.size<33||blob.size>16*1024*1024)
+          throw Error('Plot must be a PNG up to 16 MiB.');
+        const header=new DataView(await blob.slice(0,24).arrayBuffer());
+        const width=header.getUint32(16),height=header.getUint32(20);
+        if(header.getUint32(0)!==0x89504e47||!width||!height||width*height>25000000)
+          throw Error('Plot must be a PNG of at most 25 megapixels.');
+        const base64=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result.split(',')[1]);
+          reader.onerror=()=>reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        return {mimeType:'image/png',width,height,base64};
+      }
+    });
+  });
 }
 
 export async function plotImage(copy,png,epoch,title){

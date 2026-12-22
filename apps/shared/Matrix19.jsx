@@ -1,6 +1,6 @@
 import {usePlotText} from './locale.jsx';
 import {useDark} from './Appearance.jsx';
-import {PrecisionDialog,LowessDialog,plotImage} from './PlotSettings.jsx';
+import {PrecisionDialog,LowessDialog,usePlotPng,plotImage} from './PlotSettings.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {autoRestore} from './view-state.cjs';
@@ -245,7 +245,7 @@ function Estimates({results,regimes,data,set,onSelect}) {
   </>;
 }
 
-export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
   const t=usePlotText(),night=useDark();
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const limit=maxVariables(data.keys.length,fields.length);
@@ -324,6 +324,7 @@ export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,o
   });
   const choose=()=>{ update(names); show('variables'); };
   const close=()=>show('');
+  usePlotPng(epoch,owner,ready&&panel!=='variables'&&results&&(!v.lowess||curves),()=>exportPlot.current());
   async function save(){
     try {
       if(ready&&exportPlot.current)await plotImage(false,exportPlot.current(),epoch,'Scatter Plot Matrix');

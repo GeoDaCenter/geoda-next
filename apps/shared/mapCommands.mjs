@@ -154,7 +154,7 @@ export function registerWebMaps(run,host=[document.modelContext,navigator.modelC
         try{
           if(spec===webWindow)checkInput([webWindow],spec.name,args??{});
           const result=await run(spec.name,args||{});
-          if(spec.name==='geoda_lisa_map'&&result.base64){
+          if(['geoda_lisa_map','geoda_plot_image'].includes(spec.name)&&result.base64){
             const {base64,...metadata}=result;
             return {content:[{type:'image',mimeType:result.mimeType,data:base64}],structuredContent:metadata};
           }

@@ -24,7 +24,7 @@
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
-|15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
+|15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
@@ -739,6 +739,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Carjackings，Beat、District、Ward，右键和 Options 各有 Point Color 与 Regression Line Color、重复的 Save Image As，没有单独复制命令。实际打开两次系统 Colors，读取默认 RGB (0,79,241)、(100,0,110)，与[卷一 §7.4 图 7.16](https://lanselin.github.io/introbook_vol1/scatter-plot-matrix.html) 对照。
 - Next 浅色默认 #004ff1 和 #64006e，深色 #81baff 和 #dca1ed。未指定时随外观切换。重置清除自定义值，工具 geoda_view_update 支持 resetColors 和显式 point、line 互斥。
 - runs/phase248，桌面中文深色通过。浏览器初次继承系统深色，测试改为显式浅色后只补跑 Web，通过。两端从右键调整和重置，校验非法组合，重开 Oaxaca 四字段项目保留 #4578ac、#ec4596 和 12 个拟合。用颜色输入控件事件验证，没有改动操作系统调色板。
+
+### 15.1　气泡图图例与图片输出 · 阶段 249
+
+- 旧版 Carjackings X Beat、Y District、尺寸 Ward、颜色 Commu_Area。图例右键提供显示精度、科学记数法、底色和 Copy Legend To Clipboard，Options 提供 Copy Image To Clipboard 和 Save Image As。对照[卷一 §8.3 图 8.10](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) 的 Region 八类。
+- 修复 Desktop 图片复制权限遗漏，使用保存 PNG 的图表窗口清单，保留当前项目、主框架、焦点、字节数和图像检查。图例导出保留分类法与变量名。geoda_plot_image 按窗口 ID 读取 plot 或 legend PNG，MCP 与 WebMCP 用图像内容块，不访问剪贴板。可读矩阵、气泡、PCP、3D 与条件图，图例仅限实际存在者。
+- runs/phase249，中文桌面图例 430×512、图 1700×1136，英文 Web 图例 506×512、图 718×519。两端从菜单发起，在最终 clipboard.writeImage / ClipboardItem.write 边界截取解码，与工具返回的尺寸逐项匹配。未改写用户剪贴板，未验证外部程序粘贴。矩阵 PNG 分别 2148×1140 和 942×521。已关闭图和无图例的矩阵不可读图例。工具清单校验通过。
 
 ## 复核依据
 

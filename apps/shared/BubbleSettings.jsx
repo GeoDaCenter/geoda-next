@@ -24,8 +24,8 @@ export function formattedLabel(spec,label){
   return legendLabel(spec.theme,label,undefined,spec.style);
 }
 
-export function legendPng(spec){
-  const canvas=legendImage(spec.theme,spec.style);
+export function legendPng(spec,title){
+  const canvas=legendImage({...spec.theme,field:title||spec.theme.field},spec.style);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
 }
 
@@ -54,7 +54,7 @@ export function BubbleSettings({panel,close,style,set,scale,resize,field,rename,
         <label><input type="checkbox" checked={style.scientific} onChange={e=>set({scientific:e.target.checked})}/>{t('Use Scientific Notation')}</label>
         <label>{t('Legend Background Color')}<input type="color" value={style.legendBackground??background}
           onChange={e=>set({legendBackground:e.target.value})}/></label>
-        <button type="button" onClick={copy}>{t('Copy Legend To Clipboard')}</button>
+        <button type="button" data-copy-legend="" onClick={copy}>{t('Copy Legend To Clipboard')}</button>
       </>}
       <footer>
         {panel==='size'&&<button data-size-reset="" type="button" onClick={()=>resize(1)}>{t('Reset')}</button>}

@@ -44,7 +44,7 @@ async function dispatch(line){
       if(!mapTools.some(t=>t.name===params?.name))return write({id,error:{code:-32602,message:'Unknown map tool'}});
       try{
         const result=await connectedSession(params.name,params.arguments??{});
-        if(params.name==='geoda_lisa_map'&&result.base64){
+        if(['geoda_lisa_map','geoda_plot_image'].includes(params.name)&&result.base64){
           const {base64,...metadata}=result;
           return ok({content:[{type:'image',mimeType:result.mimeType,data:base64}],structuredContent:metadata});
         }

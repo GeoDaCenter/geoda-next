@@ -1,7 +1,7 @@
 import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.jsx';
 import {usePlotText} from './locale.jsx';
 import {BubbleSettings,categoryCodes,legendSpec,formattedLabel,legendPng} from './BubbleSettings.jsx';
-import {PrecisionDialog,plotImage} from './PlotSettings.jsx';
+import {PrecisionDialog,usePlotPng,plotImage} from './PlotSettings.jsx';
 import {ink as contrast} from './Map33.jsx';
 import {useDark,paper} from './Appearance.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -160,7 +160,7 @@ function Panels({result,onSelect}){
   </div>;
 }
 
-export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Multi20({epoch,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
@@ -315,7 +315,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         const values=categoryCodes(result.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
-      const image=action==='legend'?legendPng(spec):exportPlot.current(bubble||pc||conditional?display.background:cube3?cube.background:undefined);
+      const image=renderPng(action);
       await plotImage(action!=='image',image,epoch,titles[kind]);
     }catch(e){warn(e.message);}
   }
@@ -327,6 +327,14 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const spec=(pc||bubble||micromap)&&result?legendSpec(classes??{theme:{field:micromap?names[0]:t('Themeless'),method:'none',
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t(methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
+  function renderPng(part){
+    if(part==='legend'){
+      if(!spec)throw Error('This plot has no legend.');
+      return legendPng(spec,legendTitle);
+    }
+    return exportPlot.current(cube3?cube.background:display.background);
+  }
+  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng);
   const Selector=pc?Variables68:Variables40;
   const editVariables=ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>{t('Variables…')}</button>;
   return <WindowFrame pageLabel={t} heading={t(conditional?'Conditional '+facets[facet]:titles[kind])+
@@ -414,7 +422,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       'Save & Export':<>
       {classes&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
       <button disabled={!selected.length} onClick={()=>act('selection')}>{t('Save Selection')}</button>
-      <button disabled={!current||!result} onClick={()=>act('copy')}>{t('Copy Image to Clipboard')}</button>
+      <button data-copy-plot="" disabled={!current||!result} onClick={()=>act('copy')}>{t('Copy Image to Clipboard')}</button>
         <button data-save-plot="" disabled={!current||!result} onClick={()=>act('image')}>{t('Save Image As…')}</button>
       </>
     }}

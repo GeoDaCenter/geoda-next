@@ -192,6 +192,8 @@ export const workspaceTools=[
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
+  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp or conditional plot. Request part legend for a bubble, parallel coordinate plot or conditional map. Does not touch the clipboard.',
+    {epoch,id,part:choice('plot','legend')},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
@@ -1243,6 +1245,15 @@ export async function workspaceCommand(name,args,host){
   const referenceRows=['geoda_analysis_rows','geoda_rate_save','geoda_class_select'].includes(name)&&prior?.kind==='mapOutput'&&prior.role==='referenceRate';
   if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
+  if(name==='geoda_plot_image'){
+    const part=args.part??'plot';
+    if(!prior.ready||!['matrix','conditional',...multiKinds].includes(prior.kind)||
+      part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
+    const detail=await host.lisaMap({id:prior.id,map:'plot',part});
+    current();
+    if(!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Plot changed. Read again.');
+    return {epoch,id:prior.id,kind:prior.kind,part,...detail};
+  }
   if(name==='geoda_matrix_cells'){
     if(!prior.ready||prior.kind!=='matrix')throw Error('Choose a fitted scatter matrix');
     const {revision}=await query({});
