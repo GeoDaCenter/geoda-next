@@ -8,10 +8,10 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,localBi:2,gearyMulti:-1};
+const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
-const {coOptions}=require('./colocation.cjs');
+const {coOptions,schemes}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
 const {moranKinds,moranOptions}=require('./moranViews.cjs');
 const {pairKinds,pairOptions}=require('./pairViews.cjs');
@@ -218,7 +218,13 @@ const lisaDefaults={
 const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
 const uniDefaults={...lisaDefaults,significance:false};
 const localMoranKinds=['lisa26','medianLocal','diffLocal','ebLocal'];
-function lisaStyle(kind){return localMoranKinds.includes(kind)?uniDefaults:kind==='gearyMulti'?multiDefaults:lisaDefaults}
+const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
+  significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
+function lisaStyle(kind){
+  if(kind==='gearyLocal')return gearyDefaults;
+  if(kind==='gearyMulti')return multiDefaults;
+  return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
+}
 const matchDefaults={neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 function validGeography({neighborCount,metric,epsg}){
@@ -259,6 +265,7 @@ function matchPlan(fields,o){
 function lisaOptions(input,kind,field){
   const defaults=lisaStyle(kind);
   const o=Object.fromEntries(Object.entries(defaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  if(kind==='gearyLocal'&&o.scatter)return null;
   if(kind==='medianLocal'){
     o.separateMedians=input.separateMedians??false;
     if(typeof o.separateMedians!=='boolean')return null;

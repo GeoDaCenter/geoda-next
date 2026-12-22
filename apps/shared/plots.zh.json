@@ -1,4 +1,12 @@
 {
+  "Negative association": "负相关",
+  "Positive association": "正相关",
+  "Univariate Local Geary": "单变量局部 Geary",
+  "Local Geary Cluster Map": "局部 Geary 聚类图",
+  "Local Geary Significance Map": "局部 Geary 显著性图",
+  "Save Results: LocalGeary": "保存结果：局部 Geary",
+  "LocalGeary Indices": "局部 Geary 指数",
+  "Other Positive": "其他正相关",
   "Differential": "差分",
   "EB Rate": "经验贝叶斯率",
   "Rates Variable Settings": "率变量设置",

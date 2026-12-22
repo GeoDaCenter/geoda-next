@@ -14,6 +14,8 @@ export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
   const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
+  if(result.kind==='gearyLocal')return t(type==='cluster'?'Local Geary Cluster Map':'Local Geary Significance Map')+
+    ' · C_'+fields+' · '+(override||weights);
   const label=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
   const subtitle={medianLocal:'Median',diffLocal:'Differential',ebLocal:'EB Rate'}[result.kind];
   if(result.kind==='lisa26'||subtitle){

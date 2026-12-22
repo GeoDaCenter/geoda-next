@@ -27,7 +27,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase192'?require('./visit192.cjs').localVariants:
+  const special=stage==='--phase193'?require('./visit193.cjs').geary:
+    stage==='--phase192'?require('./visit192.cjs').localVariants:
     stage==='--phase191'?require('./visit191.cjs').bookLISA:
     stage==='--phase190'?require('./visit190.cjs').localMoran:
     stage==='--phase189'?require('./visit189.cjs').distplot:
@@ -74,7 +75,7 @@ async function run(){
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',means171:'.gdn-models',medians172:'.gdn-models',pam173:'[data-study=pam] .atool',spectral174:'[data-study=spectral] .atool',ward175:'.gdn-models',density176:'[data-study=dbscan30]',hdb177:'[data-study=hdbscan30]',scmeans178:'[data-study=scmeans]',schc179:'[data-study=schc]',skater180:'[data-study=skater]',redcap181:'[data-study=redcap]',azp182:'[data-study=azp]',maxp183:'[data-study=maxp]',match22184:'[data-study=match22]',makespatial185:'[data-study=makespatial]',validity22186:'[data-study=validity22]',moran187:'[data-study=moran]',correlogram188:'[data-study=spatialCorrelogram]',distplot189:'[data-study=distanceScatter]',localMoran190:'[data-study=lisa26]',bookLISA191:'[data-study=lisa26]',localVariants192:'[data-study=medianLocal]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',means171:'.gdn-models',medians172:'.gdn-models',pam173:'[data-study=pam] .atool',spectral174:'[data-study=spectral] .atool',ward175:'.gdn-models',density176:'[data-study=dbscan30]',hdb177:'[data-study=hdbscan30]',scmeans178:'[data-study=scmeans]',schc179:'[data-study=schc]',skater180:'[data-study=skater]',redcap181:'[data-study=redcap]',azp182:'[data-study=azp]',maxp183:'[data-study=maxp]',match22184:'[data-study=match22]',makespatial185:'[data-study=makespatial]',validity22186:'[data-study=validity22]',moran187:'[data-study=moran]',correlogram188:'[data-study=spatialCorrelogram]',distplot189:'[data-study=distanceScatter]',localMoran190:'[data-study=lisa26]',bookLISA191:'[data-study=lisa26]',localVariants192:'[data-study=medianLocal]',geary193:'[data-study=gearyLocal]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }
@@ -96,9 +97,21 @@ async function run(){
       const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=information'));
       return w&&!w.webContents.isLoading()&&js(w,fn);
     },
-    async capture(label){
-      const w=label==='connect'?require('./source-window.cjs').sourceWindow():windowFor(label==='table'?'table':'study');
+    async capture(label,selector){
+      let w=label==='connect'?require('./source-window.cjs').sourceWindow():windowFor(label==='table'?'table':'study');
+      if(selector){
+        w=null;
+        for(const candidate of BrowserWindow.getAllWindows()){
+          if(!candidate.webContents.getURL().endsWith('/study.html'))continue;
+          if(await candidate.webContents.executeJavaScript('!!document.querySelector('+JSON.stringify(selector)+')')){
+            w=candidate;break;
+          }
+        }
+        if(!w)throw Error('No visible study matched '+selector);
+        await js(w,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+      }
       const img=await w.webContents.capturePage();
+      if(selector&&new Set(new Uint32Array(img.resize({width:96}).toBitmap().buffer)).size<8)throw Error('Empty capture: '+label);
       fs.writeFileSync(path.join(path.dirname(process.argv[2]),label+'.png'),img.resize({width:850}).toPNG());
     },
     source(fn){

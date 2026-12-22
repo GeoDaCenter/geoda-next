@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，四种局部 Moran 及输出选项|双端项目重开、结果保存、MCP 和 WebMCP 验证|见 22.1–22.2，下一项 Univariate Local Geary|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.3，下一项 Local G / G*|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -402,6 +402,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版 Oaxaca，Median 第一变量和权重 → 仅显著性图及聚类图两项，默认聚类图 → 999 次窗口。差分在未分组时提示先打开 Time Editor，EB 的 Rates Variable Settings 为事件、基数及权重。参考[第一卷 §17.2 图 17.6、17.8、17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)。Next 增加两步输出选择、时间组约束、独立滞后中位数和派生列保存。旧版差分分组后的菜单、EB 全部输出及地图右键操作仍待逐项复核。
 - visit192，Electron/Metal 中文和 Chromium/Wasm 英文，MCP/WebMCP。Oaxaca Queen 99,999 次，p_PHA10 中位数 [471,35,49,10,5]，p_PHA20 减 p_PHA10 [412,57,78,11,12]，DIS20 / PTOT20 [424,50,67,11,18]。差分与 EB 最后 70 行各自对照 lisa50 旧版参考 p 值及统计量，保存重开三种分析，写回差分 570 行，前 25 行方向正确。见 runs/phase192。
+
+### 22.3　Univariate Local Geary · 阶段 193
+
+- 在旧版 Oaxaca 操作 First Variable (X)、Weights → What windows to open? → 默认仅 Cluster Map。确认 999 次置换标题 C_ppov_20、从 Select 至 Refresh 十个工具、Options 的置换与种子、显著性、条件图、图与邻居、选区形状、导出，Save Results: LocalGeary 默认三列全选。对照 LocalGearyMapNewView.cpp，右键与 Options 共用 ID_LISAMAP_NEW_VIEW_MENU_OPTIONS。
+- 按[第一卷 §17.3 的双窗截图](https://lanselin.github.io/introbook_vol1/local-geary.html)分开显示两图。与旧版多边形 Geary 配色对应，主图和比较图复用相同色表，悬停显示 C，中文负相关与一般的负值区分。禁用无效散点输出。完整十按钮和图网络选项仍需补齐。
+- visit193，Electron/Metal 中文和 Chromium/Wasm 英文、MCP 和 WebMCP。Oaxaca p_PHA10 Queen 99,999 次，聚类 [446,51,51,6,16]、显著性 [446,77,39,5,3,0]，首 100 行与旧版逐值比对。右键保存框、选中 16 个负相关地区、双图重开、阈值 .01 留 47 地区、写回 Geary_I、Geary_CL、Geary_P。桌面截图按内容定位并拒绝空图，见 runs/phase193。
 
 ## 复核依据
 

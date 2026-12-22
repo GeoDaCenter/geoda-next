@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
-import {autoRestore,localMoranKinds,localMaps,lisaDefaults,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -30,7 +30,14 @@ function comparisonTitle({kind,fields}){
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
 }
 const titles={box:'Box Map',binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
-import {usePlotText} from './locale.jsx';
+import {usePlotText,useLanguage} from './locale.jsx';
+
+// On a Geary map the sign describes spatial association, not the sign of the data.
+function useLisaText(){
+  const t=usePlotText();
+  return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
+    label==='Positive'?t('Positive association'):t(label):t;
+}
 import {MapHost,MapWindow,LinkedLisa} from './MapWindow.jsx';
 import {LisaMenu,menuStyle,shapes,ShapeOptions,useLisaMenu} from './LisaOptions.jsx';
 export const css=`
@@ -115,7 +122,7 @@ export const css=`
 `;
 
 function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
-  const t=usePlotText();
+  const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
@@ -171,7 +178,7 @@ function ClusterGrid({split,...props}){
 }
 
 function MoranPanel({type,display,...props}){
-  const t=usePlotText();
+  const t=useLisaText();
   const {view,selected,onSelect,result,keys}=props;
   const {id,status,colors,changeColors,epoch,warn}=display;
   const [hover,inspect]=useState(null);
@@ -226,13 +233,13 @@ function MoranPanel({type,display,...props}){
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
-      {keys[hover]+' · '+t(info.label)+(result.kind==='gearyMulti'?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
+      {keys[hover]+' · '+t(info.label)+(['gearyMulti','gearyLocal'].includes(result.kind)?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
     </div>}
   </div>;
 }
 
 export function PairMap({type,panel}){
-  const t=usePlotText();
+  const t=useLisaText();
   const {view,selected,onSelect}=panel;
   const tally={};
   for(const slot of selected)tally[view[type][slot]]=(tally[view[type][slot]]||0)+1;
@@ -256,7 +263,7 @@ function pairSettings(right,type){
 }
 
 export function Panel({type,split,caption,...props}){
-  const t=usePlotText();
+  const t=useLisaText();
   if(props.display)return <MoranPanel {...props} type={type} split={split}/>;
   const {view,selected,onSelect}=props;
   const tally={};
@@ -327,7 +334,8 @@ function Axis({axis,value,update,columns}){
 
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
-  const classic=localMoranKinds.includes(kind);
+  const geary=kind==='gearyLocal';
+  const classic=localMoranKinds.includes(kind)||geary;
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const portable=localMaps.includes(kind);
@@ -378,9 +386,9 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const otherView=useMemo(()=>{
     if(!other)return null;
     const v=screen(other,other.inference[method]);
-    const palette=other.kind==='gearyLocal'?['#eeeeee','#cb181d','#fc8d59','#fee8c8','#67a9cf']:lisaDefaults.clusterColors;
+    const palette=lisaStyle(other.kind);
     for(const t of ['cluster','significance'])for(const row of v.legends[t]){
-      if(row.i>=0)row.color=t==='cluster'?palette[row.i]:lisaDefaults.significanceColors[row.i];
+      if(row.i>=0)row.color=palette[t+'Colors'][row.i];
       if(t==='cluster'&&row.i>0&&['getis','getisStar'].includes(other.kind))row.label=row.i===1?'High':'Low';
     }
     return v;
@@ -392,7 +400,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [status,setStatus]=useState(saved?.status??true);
   const [colors,changeColors]=useState(()=>({
     cluster:saved?.clusterColors??lisaStyle(kind).clusterColors,
-    significance:saved?.significanceColors??lisaDefaults.significanceColors
+    significance:saved?.significanceColors??lisaStyle(kind).significanceColors
   }));
   const [editing,editSettings]=useState(false);
   const {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger}=useLisaMenu(!result||busy||!!popup,'lisa26-options',undefined,t);
@@ -607,6 +615,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
     savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
+  const saveTitle=geary?'Save Results: LocalGeary':'Save Results: LISA';
+  const indexTitle=geary?'LocalGeary Indices':'Lisa Indices';
   const page=menu?.page;
   function submenu(id,label,key){
     return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{t(label)}</button>;
@@ -633,7 +643,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     onChange={e=>{if(!popup)reset(portable);setCustom(e.target.value)}}/>}</label>;
   const views=<>
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
-    {!join&&!getis&&!(median&&chooseOutputs)&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
+    {!join&&!getis&&!(median&&chooseOutputs)&&!geary&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
   const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
@@ -773,7 +783,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
       {visible.scatter&&multi&&<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" caption={titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
@@ -795,7 +805,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{t(classic&&popup==='Save Results'&&!rankFields?'Save Results: LISA':popup)}</h3>
+      <div className="xp-row"><h3>{t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}
       {popup==='What windows to open?'&&<div className="lisa-outputs">
@@ -840,7 +850,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         {(rankFields||outputs(result,view)).map(({label},i)=>{
           const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
           return <div key={i} className="xp-row">
-            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?['Lisa Indices','Clusters','Significance'][i]:label)}</label>
+            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?[indexTitle,'Clusters','Significance'][i]:label)}</label>
             <input type="text" aria-label={label+' field'} value={save[i].field}
               disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
           </div>;
