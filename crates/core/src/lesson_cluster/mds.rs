@@ -368,40 +368,8 @@ fn neighbor_settings(n: usize, options: &Value) -> Result<(usize, bool), String>
 pub(super) fn embedding_weights(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let n = ds.keys.len();
     let (k, last) = neighbor_settings(n, options)?;
-    let keys = options["keys"].as_array().ok_or("Missing embedding keys")?;
-    if keys.len() != n
-        || !keys
-            .iter()
-            .zip(&ds.keys)
-            .all(|(a, b)| a.as_str() == Some(b.as_str()))
-    {
-        return Err("Embedding keys do not match this layer".into());
-    }
-    let rows = options["points"]
-        .as_array()
-        .filter(|v| v.len() == n)
-        .ok_or("Supply one coordinate per observation")?;
-    let d = rows
-        .first()
-        .and_then(Value::as_array)
-        .map(Vec::len)
-        .filter(|d| matches!(d, 2 | 3))
-        .ok_or("Choose two or three embedding dimensions")?;
-    let mut coords = vec![Vec::with_capacity(n); d];
-    for row in rows {
-        let values = row
-            .as_array()
-            .filter(|v| v.len() == d)
-            .ok_or("Inconsistent embedding dimensions")?;
-        for (col, v) in coords.iter_mut().zip(values) {
-            // Squared Euclidean distances must stay finite on all three axes.
-            let x = v
-                .as_f64()
-                .filter(|x| x.abs() <= (f64::MAX / 12.).sqrt())
-                .ok_or("Invalid embedding coordinate")?;
-            col.push(x)
-        }
-    }
+    let coords = crate::distance22::embedding_columns(ds, options)?;
+    let d = coords.len();
     let mut graph = crate::weights::Weights {
         numeric: None,
         keys: ds.keys.clone(),

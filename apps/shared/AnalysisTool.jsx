@@ -746,6 +746,10 @@ function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, a
       if(mds)summary.outputs.axes=Array.from({length:result.mds.dimensions},(_,k)=>
         k===2?result.mds.third:result.coordinates.map(p=>p[k]));
     }
+    if((mds||tsne)&&data.keys.length>1000&&data.keys.length<=5000){
+      summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
+        result.coordinates.map((p,i)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
+    }
     if(reports){
       summary.reportCount=reports.length;
       summary.outputs={...summary.outputs,reports};
@@ -1062,13 +1066,13 @@ function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, a
                 </section>
               ):null}>
                 {(points,iteration,pause) => points.length<=5000?
-                  <EmbeddingWeights {...{run,points,iteration,pause,openWeights}} keys={data.keys}>
+                  <EmbeddingWeights {...{run,points,iteration,pause,openWeights,data}} keys={data.keys}>
                     <EmbeddingPlot {...{svg,coords,fields,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                       metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
                       pointColors={category?.colors} selected={active}/>
                   </EmbeddingWeights>:(
                   <Scatter
-                    weights={{run,points,iteration,pause}}
+                    weights={{run,points,iteration,pause,data}}
                     coords={points}
                     keys={data.keys}
                     axis="t-SNE 1 × 2"
@@ -1111,7 +1115,7 @@ function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, a
               <div className="aplot">
                 <PairedMap enabled={embedding&&data.geometry?.some(Boolean)}
                   {...{data,run,weightNames,activeWeights,onSelect,onPreview,onCancel}} selected={active}>
-                {mds?<EmbeddingWeights {...{openWeights,run}} keys={data.keys} points={result.coordinates} third={result.mds.third}>
+                {mds?<EmbeddingWeights {...{openWeights,run,data}} keys={data.keys} points={result.coordinates} third={result.mds.third}>
                   <EmbeddingPlot {...{svg,coords,fields,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                     metrics={result.metrics} keys={data.keys} pointColors={category?.colors} selected={active}/>
                 </EmbeddingWeights>:<Scatter

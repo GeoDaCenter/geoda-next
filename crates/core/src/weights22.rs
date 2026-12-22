@@ -517,6 +517,12 @@ impl Manager {
         };
         ids(ds, &id)?;
         matrix.canonicalize(ds.keys.len())?;
+        // The catalog persists the resulting matrix, not another copy of the
+        // embedding coordinates in every entry and project summary.
+        if let Some(snapshot) = params.as_object_mut().and_then(|p| p.remove("embedding")) {
+            params["dimensions"] = json!(snapshot["points"][0].as_array().map(Vec::len));
+            params["source"] = json!("embedding");
+        }
         Ok(Entry {
             name,
             id,

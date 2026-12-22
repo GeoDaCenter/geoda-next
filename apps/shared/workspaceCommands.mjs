@@ -10,6 +10,7 @@ import {spectralDefaults} from './spectralOptions.cjs';
 import {histogramClick} from './histogramClick.mjs';
 import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
+import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
 import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
@@ -197,6 +198,10 @@ export const workspaceTools=[
     {epoch,id,part:choice('plot','legend')},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('embedding_weights','Preview or create named weights from all unrotated MDS axes or the displayed t-SNE frame (up to 5000 rows). For band, omit threshold for max–min. For band or knn, set power for inverse distance. Use manual, maximum or adaptive bandwidth for kernel. Inspect saved links with geoda_weights.',
+    {epoch,id,action:choice('preview','create'),name:string(128),idField:string(),kind:choice('band','knn','kernel'),
+      threshold:number(0,1e15),k:integer(1,4999),power:integer(1,10),kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),
+      bandwidth:choice('manual','adaptive','maximum'),diagonal:bool},['epoch','id','action','kind']),
   tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
     {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
@@ -1326,6 +1331,23 @@ export async function workspaceCommand(name,args,host){
     await host.select(epoch,{base:args.revision,mode:hit.mode,keys:hit.items});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
+  }
+  if(name==='geoda_embedding_weights'){
+    if(!['mds','tsne'].includes(prior.kind)||!prior.ready)throw Error('Choose a fitted MDS or t-SNE window.');
+    const out=host.analysisRows(prior.id);
+    const snapshot=out?.embedding??(out?.axes&&{keys:out.keys,points:out.keys.map((_,i)=>out.axes.map(col=>col[i]))});
+    if(!snapshot||snapshot.keys.length!==initial.rows)throw Error('Use a fitted embedding with up to 5000 rows.');
+    const source=prior.kind==='mds'?'MDS':'t-SNE '+prior.summary.captureIteration;
+    const request=embeddingRequest({...snapshot,source},args);
+    if(args.action==='create'){
+      if(!args.name?.trim())throw Error('Name the new weights matrix.');
+      await host.weights(epoch,{action:'create',...request});
+      current();
+      return {epoch,active:request.name,source,dimensions:snapshot.points[0].length};
+    }
+    const {entry}=await host.query(epoch,{model:'weights22',options:{action:'preview',...request}});
+    current();
+    return {epoch,entry,source};
   }
   if(name==='geoda_pca_report'){
     if(prior.kind!=='pca'||!prior.ready)throw Error('Choose a fitted PCA window');

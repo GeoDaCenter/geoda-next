@@ -11,7 +11,7 @@ const operations={
 const transformations={raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',mad:'Standardize (MAD)',range:'Range adjust',rangesd:'Range standardize'};
 const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'};
 const round=x=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximumSignificantDigits:9});
-export function Distance22({data,entries=[],params={},onChange,run,advanced=false}){
+export function Distance22({data,entries=[],params={},onChange,run,advanced=false,embedding}){
   const t=usePlotText();
   const options=map=>Object.entries(map).map(([key,label])=><option key={key} value={key}>{t(label)}</option>);
   const kernel=params.family==='kernel';
@@ -24,7 +24,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
   const [stat,update]=useState(null),[message,note]=useState('');
   const queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
-  const sample=JSON.stringify({metric,fields,transform,epsg:params.epsg,center:params.center});
+  const sample=JSON.stringify({metric,fields,transform,epsg:params.epsg,center:params.center,embedding});
   useEffect(()=>{
     if(!distance)return;
     let stale=false;
@@ -81,7 +81,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
       .distance22 .d22-outline{display:grid;gap:7px;border:1px solid #d1dde7;padding:8px;border-radius:7px}
       .distance22 select[multiple]{min-height:95px}
     `}</style>
-    {!(advanced&&kernel)&&<details open={advanced||!distance}>
+    {!embedding&&!(advanced&&kernel)&&<details open={advanced||!distance}>
       <summary>{t(advanced?'Method':'More methods')}</summary>
       <select id="distance22-method" aria-label="Distance method" value={kernel?'kernel':method}
         onChange={e=>chooseMethod(e.target.value)}>
@@ -104,7 +104,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
       <small>{method==='average'?'(W + Wᵀ) / 2 · A reciprocal link receives 1 and a one-way link receives ½ in each direction.':
         'Combine binary links in source row order.'} The result excludes self-links.</small>
     </>:<>
-      <div className="d22-outline">
+      {!embedding&&<div className="d22-outline">
         <label>{t('Variables')}<select id="distance22-source" aria-label="Source of distance" value={geo?'geometry':variablesMode?'variables':'xy'}
           onChange={e=>changeSource(e.target.value)}>
           <option value="geometry">{t('Geometric centroids')}</option><option value="xy">{t('X and Y coordinates')}</option>
@@ -137,8 +137,8 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
           onChange={e=>variables({metric:e.target.value})}>
           {options(variablesMode?{euclidean:metrics.euclidean,manhattan:metrics.manhattan}:metrics)}
         </select></label>}
-      </div>
-      {!advanced&&distance&&<div className="wm-tabs" aria-label={t('Method')}>
+      </div>}
+      {!embedding&&!advanced&&distance&&<div className="wm-tabs" aria-label={t('Method')}>
         {['band','knn','kernel'].map(mode=><button type="button" key={mode}
           id={'distance22-'+mode} aria-pressed={mode===(kernel?'kernel':method)}
           onClick={()=>chooseMethod(mode)}>{t(operations[mode])}</button>)}
@@ -176,7 +176,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
           value={params.k??4} onChange={e=>edit({k:e.target.value===''?0:+e.target.value})}/></label>}
         {method==='knn'&&!kernel&&<TieSettings {...{params,edit}}/>}
         {message?<small className="d22-notice">{message}</small>:info?<div className="d22-info" data-threshold={info.threshold}>
-          Max–min distance <b>{round(info.threshold)}</b> {params.xyUnits||info.units}
+          {t('Max–min distance')} <b>{round(info.threshold)}</b> {params.xyUnits||t(info.units)}
           <br/>{t(info.exact?'Maximum':'Upper bound')} {round(info.maxDistance)}
           {info.duplicates>0&&<div>{info.duplicates} {t('rows have coincident positions.')}</div>}
           {method==='band'&&params.threshold!=null&&params.threshold<info.threshold&&<div className="d22-notice">{t('Below max–min. This band leaves isolates.')}</div>}

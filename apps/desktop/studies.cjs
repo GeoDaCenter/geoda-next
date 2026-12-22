@@ -270,6 +270,8 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       state()?.epoch !== epoch ||
       (!(['timeEditor','timePlayer'].includes(v.kind) && ['time_edit','time_table'].includes(spec?.model)) &&
         !(weights && spec?.model==='weights_edit') &&
+        !(['mds','tsne'].includes(v.kind)&&v.epoch===epoch&&spec?.model==='weights_edit'&&
+          spec.edit?.action==='create'&&['distance','advanced'].includes(spec.edit.kind)&&spec.edit.params?.embedding) &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
         !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
         !(['cartogram','mapView','HISTOGRAM'].includes(v.kind) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&

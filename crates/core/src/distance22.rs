@@ -21,6 +21,7 @@ type Graph = Vec<Vec<(usize, f64)>>;
 struct Options {
     method: String,
     fields: Vec<String>,
+    embedding: Option<Value>,
     transform: String,
     metric: String,
     epsg: Option<u32>,
@@ -53,6 +54,50 @@ impl PartialOrd for Candidate {
     }
 }
 
+// A coordinate snapshot must match every source slot. Do not project screen
+// coordinates, or accept a stale embedding after a row reorder.
+pub(crate) fn embedding_columns(ds: &Dataset, options: &Value) -> Result<Vec<Vec<f64>>, String> {
+    let n = ds.keys.len();
+    if !(2..=5000).contains(&n) {
+        return Err("Embedding weights require 2 to 5000 rows".into());
+    }
+    let keys = options["keys"].as_array().ok_or("Missing embedding keys")?;
+    if keys.len() != n
+        || !keys
+            .iter()
+            .zip(&ds.keys)
+            .all(|(a, b)| a.as_str() == Some(b.as_str()))
+    {
+        return Err("Embedding keys do not match this layer".into());
+    }
+    let rows = options["points"]
+        .as_array()
+        .filter(|v| v.len() == n)
+        .ok_or("Supply one coordinate per observation")?;
+    let d = rows
+        .first()
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .filter(|d| matches!(d, 2 | 3))
+        .ok_or("Choose two or three embedding dimensions")?;
+    let mut coords = vec![Vec::with_capacity(n); d];
+    for row in rows {
+        let values = row
+            .as_array()
+            .filter(|v| v.len() == d)
+            .ok_or("Inconsistent embedding dimensions")?;
+        for (col, v) in coords.iter_mut().zip(values) {
+            // Squared Euclidean distances must stay finite on all three axes.
+            let x = v
+                .as_f64()
+                .filter(|x| x.abs() <= (f64::MAX / 12.).sqrt())
+                .ok_or("Invalid embedding coordinate")?;
+            col.push(x)
+        }
+    }
+    Ok(coords)
+}
+
 // A balanced k-d tree over columns. Partial distances bound the far branch
 // even for L1. Great-circle ranking is monotone in the 3D unit chord.
 pub(crate) struct Search {
@@ -80,7 +125,17 @@ impl Search {
             o.epsg.unwrap_or(ds.epsg)
         };
         let mut axes = vec![];
-        let mut units = if o.fields.is_empty() {
+        let mut units = if let Some(snapshot) = &o.embedding {
+            if !o.fields.is_empty()
+                || !matches!(o.metric.as_str(), "" | "euclidean")
+                || !matches!(o.transform.as_str(), "" | "raw")
+                || !matches!(o.method.as_str(), "" | "knn" | "band")
+            {
+                return Err("Use untransformed Euclidean embedding coordinates".into());
+            }
+            axes = embedding_columns(ds, snapshot)?;
+            "embedding units"
+        } else if o.fields.is_empty() {
             let mean = match o.center.as_str() {
                 "mean" => true,
                 "centroid" | "" => false,

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|复核 PCA 得分、保存和窗口内的报告历史|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|复核 PCA 及 MDS 基于坐标的距离带与核权重|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -263,7 +263,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实际操作旧版 classic metric、smacof、Power、最大迭代、收敛阈值、欧氏 / 曼哈顿、分类列、6 种变换、2 / 3 维。Oaxaca 选择 ALTID、ppov_10、ppov_20，Run 后出现 V1、V2 保存框。实测 Close 回到设置，OK 打开结果图。对照[第二卷图 3.2–3.6](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html) 和 [SMACOF](https://lanselin.github.io/introbook_vol2/smacof.html)。右键菜单含 Create Weights、Selection Shape、View、Color、Save Selection、复制和保存图片。打开旧版权重对话框，实看 Distance Weight 中的距离带、K 近邻标签。
 - Next 初始空选、教材可一键选取，Run 弹出分轴勾选和命名框。关闭保存框允许保留图形而不写入表。空心点、原点轴、刻度和图下统计可调整，右键选择形状、视图、颜色、权重、PNG。geoda_view_open/update 共享显示配置。geoda_analysis_rows 读取当前投影，geoda_embedding_save 按原始轴编号写入，可反转。共享 Rust 在变换后居中计算经典距离坐标，复用 PCA 旋转和排序。
 - phase169 的 mds17 对齐旧版 Oaxaca 应力 0.055、秩相关 0.994 和教材三种方法。因分解函数共用，联测 pca17。visit169 在中文 Electron 和英文 Chrome 中验证 ItalyBanks 应力 0.3940827362、秩相关 0.8036518791、关闭保存框、打开权重、圆形选择设置、原点轴开关、PNG、3 维指定轴、18 类及按 V3、负 V1 顺序写回。新增图高断言捕获并修正刷选样式覆盖。
-- 仍有限制。权重入口提供坐标 K 近邻与地理交集，缺旧版完整距离带界面。旧版回归线颜色、单独保存选择及系统剪贴板粘贴待核。SMACOF 上限为 512 行和 2 亿次点对更新。高级诊断仍有英文。
+- 仍有限制。距离带与核权重已接入，见阶段 258。旧版回归线颜色、单独保存选择及系统剪贴板粘贴待核。SMACOF 上限为 512 行和 2 亿次点对更新。高级诊断仍有英文。
 
 ### 19.3　t-SNE
 
@@ -788,6 +788,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoCCA 连续运行，文本区按最新在前累积。对照[第二卷 PCA Results](https://lanselin.github.io/introbook_vol2/principal-components.html)，核对右键 Save、Undo、Redo、Cut、Copy、Paste、Delete、Select All。虽显示编辑选项，实测键入未改动文本，GeneralWxUtils.h 中 SimpleReportTextCtrl 默认 wxTE_READONLY。Next 保留只读、复制、全选和保存，省略无效编辑项。
 - 每个窗口保留最近 10 份报告矩阵，不保留历史行得分，不写入项目。预览和下载按倒序拼接，geoda_pca_report 按 run 读取一份（默认 1）。所有变换显示 Kaiser 个数，Rust 按旧版包含单位特征值，允许 1e−12 舍入误差。
 - visit257 在中文 Electron/Metal、英文 Chrome 通过，SVD Raw 后运行 Eigen Z，验证报告顺序、数量、只读、全选、TXT 下载文件名与 Blob 内容、无效序号拒绝、另一窗口独立。未触碰系统剪贴板或操作原生保存面板。正交四点的 Rust 双方法边界测试及 MCP / WebMCP 工具定义检查通过。
+
+### 19.2.1　MDS 距离带 · 阶段 258
+
+- 旧版 ChicagoCCA，按[第二卷经典度量缩放](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html)对照 TOT_POP、WHITE、UNEMP 的二维经典 MDS。保存 V1/V2 时都取消勾选后 OK 留在弹窗，勾选并另起名可进入图。右键 Create Weights → id → Distance Weight，默认 Distance band，自动阈值 1.758255。手填 2，反距离幂 1，导出 Classic258distance.gwt。旧版仍出现图层投影警告。Next 直接使用旋转前的欧氏坐标。
+- 界面复用距离阈值、滑块及五种核选项，支持标识字段，按原始记录键校验，保留原有二元 KNN 与交集入口。Rust 使用已有距离树和权重引擎。新增 geoda_embedding_weights 预览/创建及 geoda_weights 检查，最多 5000 行。权重目录仅记录来源、维数与矩阵，不复制坐标。KNN 和 Kernel 选项仍需实窗逐项复核。
+- visit258 中文 Electron/Metal 和英文 Chrome 两端全量读取已创建矩阵，以 area_num_1 对应旧版 id，排序后对每个端点与权重的 9 位有效数字核对旧版 GWT 摘要，3296 条全部一致，自动阈值 1.7582550477。自适应三角核含对角线 462 条，三维旋转后工具创建同带宽矩阵 3206 条。工具定义和原 embedding32 Native/Wasm KNN、交集、帧与错误输入断言通过。
 
 ## 复核依据
 

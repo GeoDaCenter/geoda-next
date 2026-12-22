@@ -31,11 +31,13 @@ function Properties({entry,matrix,epsg}){
       Diagonal:t(p.diagonal?'Apply kernel to diagonal weights':'Diagonal weights = 1')}:{}),
     'ID variable':id==='__geoda_id'?t('Record key'):id,
     ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
+    ...(p.family==='inverse'?{Power:p.power??1}:{}),
     ...(p.k&&method==='knn'?{'Neighbors (k)':p.k}:{}),
     ...(!kernel&&p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
     ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
     ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].join(' · ')}:{}),
-    ...(method==='knn'||method==='band'?{'Distance units':units120(p,epsg),'Distance source':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
+    ...(method==='knn'||method==='band'?{'Distance units':p.source==='embedding'?t('embedding units'):units120(p,epsg),
+        'Distance source':p.source==='embedding'?p.embeddingLabel+' · '+p.dimensions+'D':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
         p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'})[p.metric]||'Euclidean'}:{}),
     ...(threshold!=null&&method==='band'?{Threshold:threshold}:{}),
     Observations:s.n,Links:s.links,
