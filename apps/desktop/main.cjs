@@ -116,6 +116,19 @@ function fromTable(event, epoch) {
   return !closing && latest?.epoch === epoch && event.sender === table?.webContents &&
     event.senderFrame === event.sender.mainFrame;
 }
+function fromGrid(event,epoch){
+  return latest?.empty&&epoch===latest.epoch&&!loading&&fromPanel(event,'grid');
+}
+async function gridOutput(spec){
+  const input=JSON.stringify({shape:spec.shape,epsg:spec.epsg,name:spec.name});
+  if(Buffer.byteLength(input)>4096)throw Error('Invalid grid definition.');
+  const executable=path.resolve(__dirname,'../../target/release/geoda-winit');
+  const run=require('node:util').promisify(require('node:child_process').execFile);
+  const {stdout}=await run(executable,['--grid-output',input],{maxBuffer:128*1024*1024,timeout:60000});
+  const output=JSON.parse(stdout);
+  if(output?.error)throw Error(output.error);
+  return output;
+}
 let savingExport=false;
 ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
   if(!fromToolbar(event)||loading||epoch!==latest.epoch||!latest.project.background||
@@ -148,9 +161,10 @@ ipcMain.handle('map-image', (event, epoch)=>{
 });
 ipcMain.handle('map-export',(event,options)=>saveExport(event,options,true));
 ipcMain.handle('table-project-copy',async(event,{epoch,rev,spec})=>{
-  const valid=()=>fromTable(event,epoch)&&!loading&&!closing&&(!spec.selectedOnly||rev===latest.rev);
+  const standalone=fromGrid(event,epoch);
+  const valid=()=>(standalone?fromGrid(event,epoch):fromTable(event,epoch))&&!loading&&!closing&&(!spec.selectedOnly||rev===latest.rev);
   if(spec?.model!=='export_project'||!valid())throw Error('Selection or dataset changed. Try again.');
-  const text=await studies.automation.query(epoch,spec);
+  const text=standalone?await gridOutput(spec):await studies.automation.query(epoch,spec);
   if(!valid())throw Error('Selection or dataset changed. Try again.');
   const tmp=sql.stageProject();
   try{
@@ -162,7 +176,13 @@ ipcMain.handle('table-project-copy',async(event,{epoch,rev,spec})=>{
     return await fs.promises.readFile(target);
   }finally{await tmp.cleanup()}
 });
-ipcMain.handle('table-export',(event,options)=>saveExport(event,options,false));
+ipcMain.handle('table-export',(event,options)=>{
+  if(fromGrid(event,options.epoch)){
+    const {window:win,epoch}=panels.get('grid');
+    return saveExport(event,options,false,{win,epoch,kind:'grid'});
+  }
+  return saveExport(event,options,false);
+});
 ipcMain.handle('classification-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(view?.kind!=='categories'||options?.extension!=='gda'||!(options.bytes instanceof Uint8Array)||
@@ -261,6 +281,7 @@ ipcMain.handle('table-calculator',(event,{epoch,options})=>{
   return studies.automation.query(epoch,{model:'calculator',options});
 });
 ipcMain.handle('table-shape-output',(event,{epoch,shape,epsg})=>{
+  if(fromGrid(event,epoch))return gridOutput({shape,epsg});
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'shape_output',shape,epsg});
 });
@@ -320,6 +341,7 @@ ipcMain.handle('table-sql', (event, message) => {
   // Remounting after a commit unmounts the old editor after its session
   // has already been closed. Never let that cleanup close the new session.
   if (message?.op === 'close' && message.epoch !== latest?.epoch) return;
+  if(fromGrid(event,message?.epoch))return sql.gridFile(message);
   if (!fromTable(event, message?.epoch) || loading) throw Error('Inactive table.');
   return sql.invoke(message);
 });
@@ -429,6 +451,7 @@ function panel(kind,args={}){
   const [title,w,h]={
     layerSettings:[menuLanguage==='zh'?'地图图层设置':'Map Layer Settings',884,560],
     connect:args.entry?.overlay?[menuLanguage==='zh'?'添加地图图层':'Add Map Layer',986,594]:args.entry?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
+    grid:[menuLanguage==='zh'?'创建网格':'Creating Grid',654,768],
     csv:['Import Table',1000,568],
     basemap:args.live?[menuLanguage==='zh'?'透明度设置':'Transparency Setup Dialog',450,258]:
       [menuLanguage==='zh'?'底图配置':'Basemap Configuration',470,560],
@@ -445,7 +468,7 @@ function panel(kind,args={}){
     title,parent:win,show:false,autoHideMenuBar:true,fullscreenable:false,
     x:area.x+Math.floor((area.width-width)/2),y:area.y+Math.floor((area.height-height)/2),
     width,height,minWidth:Math.min(width,kind==='legend'?370:520),minHeight:Math.min(height,345),
-    webPreferences:{preload:path.join(__dirname,'dialog-preload.cjs'),sandbox:true,contextIsolation:true}
+    webPreferences:{preload:path.join(__dirname,kind==='grid'?'table-preload.cjs':'dialog-preload.cjs'),sandbox:true,contextIsolation:true}
   });
   panels.set(kind,{window:child,epoch:latest.epoch,args});
   child.on('page-title-updated',e=>e.preventDefault());
@@ -457,7 +480,7 @@ function panel(kind,args={}){
     panels.delete(kind);
     if(kind==='csv')pendingCsv=null;
   });
-  child.loadFile(path.join(__dirname,'index.html'),{query:{dialog:kind}}).catch(error=>{
+  child.loadFile(path.join(__dirname,kind==='grid'?'table.html':'index.html'),{query:{dialog:kind}}).catch(error=>{
     if(!child.isDestroyed()){child.destroy();dialog.showErrorBox(title,error.message)}
   });
 }
@@ -560,7 +583,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   }
 });
 ipcMain.handle('database-create',async(event,{epoch,rev,input})=>{
-  if(!fromTable(event,epoch)||loading||savingExport||(rev!=null&&latest.rev!==rev))
+  if(!(fromTable(event,epoch)||fromGrid(event,epoch))||loading||savingExport||(rev!=null&&latest.rev!==rev))
     throw Error('Selection or dataset changed. Try again.');
   savingExport=true;
   try{return await require('../shared/database-writer.cjs').createTable(input)}
@@ -898,7 +921,16 @@ ipcMain.handle('project-information',(event,epoch)=>{
 ipcMain.on('table-encode',event=>{
   if(table&&!table.isDestroyed()&&event.sender===table.webContents)tableTool('encode');
 });
+function emptyGrid(preset){
+  if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
+  if(preset&&panels.has('grid'))throw Error('Close the current grid dialog first.');
+  panel('grid',{preset});
+}
 function tableTool(id) {
+  if(latest?.empty&&id==='grid'){
+    if(!pendingCsv&&!loading&&!panels.has('connect'))emptyGrid();
+    return;
+  }
   if(!latest||latest.empty)return;
   if(id==='encode'){
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)fileDialog('ADD','csv');
@@ -1218,6 +1250,7 @@ function startNative(empty){
       const host=panels.get(kind);
       if(host){host.args.state=message;host.window.webContents.send('stats',message)}
     }
+    if(wasEmpty)dismissPanel('grid');
     if(wasEmpty||fullToolbar&&oldTitles!==profileTitles(message))studies.menu(false,demoSession&&!emptyEpoch);
     if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
     if(sampleRequest&&!loading){sampleRequest.resolve(message.epoch);sampleRequest=null}
@@ -1356,6 +1389,7 @@ app.whenReady().then(async () => {
         merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
         encodeTime,
         aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
+        emptyGrid,
         connectSource(entry){
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
           panel('connect',{entry});

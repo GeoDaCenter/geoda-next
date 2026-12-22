@@ -186,7 +186,7 @@ export const workspaceTools=[
     {source:choice('file','database','geojson','wfs'),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
-  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Set saveAs to open a detached export instead, without adding a layer.',
+  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. In an empty workspace supply epoch "empty", bounds, epsg and saveAs to prepare a file. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
   tool('geometry','Compute mean centers, centroids, point Thiessen cells or a minimum spanning tree in EPSG 4326. For tree read keyed edges (degrees) with optional idField from identifiers for GWT text. Concatenate the pages in order. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
     {epoch,method:choice('mean','centroid','thiessen','tree'),idField:string(128),offset:integer(0,49999),limit:integer(1,100),
@@ -843,7 +843,17 @@ export async function workspaceCommand(name,args,host){
   checkInput(workspaceTools,name,args);
   const initial=host.state();
   if(initial?.empty){
-    if(name==='geoda_workspace_state')return {empty:true,windows:[],layers:[],samples:Object.keys(samples)};
+    if(name==='geoda_workspace_state')return {empty:true,epoch:'empty',windows:[],layers:[],samples:Object.keys(samples)};
+    if(name==='geoda_create_grid'){
+      const {epoch,bounds,epsg,rows=2,columns=2,name:filename,saveAs:format,createProject}=args;
+      if(epoch!=='empty'||!bounds||!epsg||!format)throw Error('Provide bounds, EPSG and saveAs in the empty workspace.');
+      if(!filename.trim()||filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename))throw Error('Choose a file name without a path.');
+      parseExportCRS(String(epsg));
+      const problem=gridProblem(rows,columns,bounds,epsg);
+      if(problem)throw Error(problem);
+      await host.emptyGrid({shape:{kind:'grid',rows,columns,epsg,bounds},filename:filename.trim(),format,createProject});
+      return {epoch,format,rows:rows*columns,awaitingInput:true};
+    }
     if(name==='geoda_connect_source'){
       const {source,address,version='2.0.0',layer}=args;
       const folder=source==='file'&&args.format==='gdb';

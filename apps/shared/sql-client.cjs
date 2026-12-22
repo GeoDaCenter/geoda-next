@@ -171,4 +171,14 @@ async function readSpatial(start, files, options) {
     worker.stop();
   }
 }
-module.exports = { createSession, rpc, version, readSpatial };
+// The empty workspace has no layer snapshots and no SQL console.
+async function gridFile(start,{op,request}){
+  if(op!=='tools'||!['inspectCRS','generatedExport'].includes(request?.op))
+    throw Error('Choose a grid output format.');
+  const worker=start();
+  try{
+    await worker.request({op:'register',layers:[]});
+    return await worker.request({op,request});
+  }finally{worker.stop()}
+}
+module.exports = { createSession, rpc, version, readSpatial, gridFile };

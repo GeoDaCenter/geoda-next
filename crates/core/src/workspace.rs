@@ -178,6 +178,12 @@ impl Workspace {
     fn run(&mut self, header: usize) -> Result<Value, String> {
         let msg = self.input.get(..header).ok_or("Invalid command")?;
         let cmd: Request = serde_json::from_slice(msg).map_err(|e| e.to_string())?;
+        if let Request::Study { ref spec } = cmd {
+            if spec["model"] == "standalone_grid" {
+                let result = crate::dataset::shape17::standalone_grid(spec.clone())?;
+                return Ok(json!({"result":result}));
+            }
+        }
         let mut changed_scene = false;
         let mut settings = false;
         let mut selection_summary = None;

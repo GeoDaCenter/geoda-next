@@ -16,6 +16,7 @@ export async function projectFile(payload){
   try{return await worker.request({op:'project',...payload})}
   finally{worker.stop()}
 }
+export const gridFile=message=>require('../shared/sql-client.cjs').gridFile(start,message);
 export function database(core, latest) {
   return createSession({
     start,

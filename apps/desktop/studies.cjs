@@ -448,6 +448,12 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       for(const item of template){
         if(item.label==='File'){
           for(const entry of item.submenu)if(!['New From Recent','New','Open Project','Open','Sample Data'].includes(entry.label))entry.enabled=false;
+        }else if(item.label==='Tools'){
+          for(const entry of item.submenu){
+            if(entry.label==='Shape'){
+              for(const action of entry.submenu)action.enabled=action.id==='table-grid';
+            }else entry.enabled=false;
+          }
         }else if(!item.role&&item.label!=='Help')item.enabled=false;
         if(item.role==='appMenu')preferences.enabled=false;
       }

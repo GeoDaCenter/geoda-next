@@ -631,6 +631,14 @@ main:has(> .selection-dialog) { position: relative; }
 #shape-dialog #point-preview {border:0;padding:6px 10px;border-radius:6px}
 #shape-export {width:min(620px,96%);height:min(600px,95vh);max-height:95vh}
 #shape-export #export-dialog {flex:1}
+body.grid-window :is(#shape-dialog,#shape-export) {
+  width:100vw;height:100vh;max-width:none;max-height:none;
+  border:none;border-radius:0;box-shadow:none;
+}
+body.grid-window #shape-dialog form {display:flex;flex-direction:column;flex:1;min-height:0}
+body.grid-window #shape-dialog fieldset {overflow:auto;gap:8px}
+body.grid-window #shape-dialog .grid-column-actions {margin-top:auto}
+#shape-dialog #shape-save[type=submit]:enabled {background:#14685e;color:white;padding-inline:18px}
 #export-dialog .export-companion{display:flex;align-items:center;gap:6px}
 #export-dialog #export-project{height:15px;width:15px}
 #shape-dialog table { table-layout: fixed; border: 1px solid #e1e7ee; font-size: 12px; }

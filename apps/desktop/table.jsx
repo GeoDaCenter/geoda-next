@@ -2,6 +2,7 @@ import '../shared/appearance.mjs';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { StandaloneGrid } from '../shared/Shape17.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import {readTablePreview} from '../shared/DataTools.mjs';
 const client = window.geoTable;
@@ -66,4 +67,7 @@ function Table() {
 
 // Subscribe before the main process sends the initial did-finish-load snapshot.
 const root = createRoot(document.querySelector('main'));
-flushSync(() => root.render(<Table />));
+if(new URLSearchParams(location.search).get('dialog')==='grid'){
+  document.body.classList.add('grid-window');
+  client.gridInit().then(args=>args&&root.render(<StandaloneGrid {...args} client={client} close={client.closeGrid}/>));
+}else flushSync(() => root.render(<Table />));

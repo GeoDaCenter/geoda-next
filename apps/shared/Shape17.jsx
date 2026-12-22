@@ -8,9 +8,15 @@ import { readExtent } from './Bounds77.mjs';
 
 // Common Tools > Shape dialog. The active table stays mounted while the
 // independent layer is prepared and Rust validates the full dataset.
-export function ShapeDialog({kind,stats,page,client,close}) {
+export function StandaloneGrid({epoch='empty',preset,client,close}){
+  const stats={epoch,empty:true,rows:0,name:'Grid',project:{layers:[]}};
+  return <ShapeDialog kind="grid" page={{columns:[],items:[]}} {...{stats,preset,client,close}}/>;
+}
+
+export function ShapeDialog({kind,stats,page,client,close,preset}) {
   const t=usePlotText();
-  const [output,setOutput]=useState(null);
+  const [output,setOutput]=useState(preset?.shape?preset:null);
+  const initial=preset?.shape;
   const dialog=useRef(null);
   const points=kind==='points';
   const title=points?'New Map Coordinates':'Creating Grid';
@@ -21,17 +27,19 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   // A layer's CRS describes its geometry, not arbitrary numeric columns.
   // Use it for a layer-based grid. For points the user chooses the field CRS.
   const sourceLayer=layers.find(l=>l.active&&l.epsg) || layers.find(l=>l.epsg);
-  const [epsg,setEpsg]=useState(points?4326:sourceLayer?.epsg||4326);
+  const [epsg,setEpsg]=useState(initial?.epsg||(points?4326:sourceLayer?.epsg||4326));
   const previewed=useRef(false);
   function preview(request){
     previewed.current=true;
     return client.sql({epoch:stats.epoch,op:'tools',request});
   }
   const [skip,setSkip]=useState(false);
-  const [rows,setRows]=useState('2'),[columns,setColumns]=useState('2');
-  const [bounds,setBounds]=useState(['0.0','0.0','0.0','0.0']);
+  const [rows,setRows]=useState(String(initial?.rows??2)),[columns,setColumns]=useState(String(initial?.columns??2));
+  const [bounds,setBounds]=useState(()=>initial?.bounds.map(String)??['0.0','0.0','0.0','0.0']);
+  const draft=useRef(null);
   const [source,setSource]=useState('manual');
   const [name,setName]=useState(()=>{
+    if(preset?.filename)return preset.filename;
     const root=points?'Points':'Grid';
     let label=root;
     for(let i=2;layers.some(l=>l.name.toLowerCase()===label.toLowerCase());i++) label=root+' '+i;
@@ -43,7 +51,14 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   const [asciiName,setAsciiName]=useState('');
   const box=external?reference?.bounds:(manual||ascii)?bounds.map(s=>s.trim()?Number(s):NaN):null;
   function chooseSource(value){
-    setSource(value);setReference(null);setAsciiName('');setBounds(['0.0','0.0','0.0','0.0']);setEpsg(layers[value]?.epsg||sourceLayer?.epsg||4326);
+    if(manual)draft.current={bounds,rows,columns,epsg};
+    const saved=draft.current;
+    setSource(value);setReference(null);setAsciiName('');setError('');
+    if(saved){
+      setBounds(saved.bounds);
+      if(ascii||value==='manual'){setRows(saved.rows);setColumns(saved.columns)}
+    }
+    setEpsg(layers[value]?.epsg||saved?.epsg||sourceLayer?.epsg||4326);
   }
   async function referenceFile(e){
     const files=Array.from(e.target.files);e.target.value='';
@@ -92,6 +107,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   async function submit(e) {
     e.preventDefault();
     if (busy || problem) return;
+    if(stats.empty)return setOutput({shape:plan(),filename:name.trim(),format:'shp'});
     setBusy(true);
     setError('');
     try {
@@ -224,12 +240,13 @@ export function ShapeDialog({kind,stats,page,client,close}) {
         </fieldset>
         <div className="grid-column-actions">
           <button type="button" id="shape-cancel" disabled={busy} onClick={close}>{t(points?'Cancel':'Close')}</button>
+          {stats.empty?<button type="submit" id="shape-save" disabled={busy||!!problem}>{t('Create')}</button>:<>
           <button type="button" id="shape-save" disabled={busy||!!problem} onClick={()=>{
             setOutput({shape:plan(),filename:name.trim(),format:'shp'});
           }}>{t('Save As…')}</button>
           <button type="submit" id="shape-create" disabled={busy || !!problem}>
             {t(busy?'Creating…':'Add Layer')}
-          </button>
+          </button></>}
         </div>
       </form>
       </>}

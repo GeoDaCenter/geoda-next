@@ -32,6 +32,25 @@ pub enum Shape {
     },
 }
 
+/// Stateless Tools > Shape > Create Grid. No project or active layer is required.
+pub fn standalone_grid(spec: serde_json::Value) -> Result<serde_json::Value, String> {
+    let shape: Shape = serde_json::from_value(spec["shape"].clone()).map_err(|e| e.to_string())?;
+    let Shape::Grid { rows, columns, layer: None, bounds: Some(bounds), epsg: Some(source) } = shape else {
+        return Err("Choose manual bounds or a grid definition".into());
+    };
+    let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
+    if !crate::projection::supported(source) || !crate::projection::supported(epsg) {
+        return Err("Choose a supported output CRS".into());
+    }
+    let ds = grid(rows, columns, bounds, source)?;
+    if let Some(name) = spec["name"].as_str() {
+        let data = Data::new(name.to_owned(), ds)?;
+        let bytes = data.export_project(name.to_owned(), false, epsg)?;
+        return String::from_utf8(bytes).map(serde_json::Value::String).map_err(|e| e.to_string());
+    }
+    Shape::encode_output(&ds, epsg)
+}
+
 impl Shape {
     /// Generate a detached file without activating or adding a project layer.
     /// Output coordinates are explicitly projected, unlike the WGS84 geometry
@@ -41,7 +60,10 @@ impl Shape {
             return Err("Choose a supported output CRS".into());
         }
         let data = self.build(source, "Output".into())?;
-        let ds = data.table.dataset();
+        Self::encode_output(data.table.dataset(), epsg)
+    }
+
+    fn encode_output(ds: &Dataset, epsg: u32) -> Result<serde_json::Value, String> {
         let mut geometry = Vec::with_capacity(ds.keys.len());
         for item in &ds.geometries {
             let coordinates = match item {

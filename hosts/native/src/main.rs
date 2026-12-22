@@ -878,6 +878,15 @@ impl ApplicationHandler<Event> for App {
     }
 }
 fn main() {
+    // One short-lived request, before starting winit or opening any project.
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--grid-output")) {
+        let result = env::args().nth(2).ok_or_else(|| "Missing grid request".to_string())
+            .and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
+            .and_then(geoda_plot_core::dataset::shape17::standalone_grid);
+        let reply = result.unwrap_or_else(|e| json!({"error":e}));
+        let _ = serde_json::to_writer(io::stdout().lock(), &reply);
+        return;
+    }
     let dir = PathBuf::from(env::args_os().nth(1).unwrap());
     let bench = enabled("GEODA_RUST_BENCH");
     let el = EventLoop::<Event>::with_user_event().build().unwrap();

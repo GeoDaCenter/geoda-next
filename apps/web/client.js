@@ -97,7 +97,7 @@ export async function connect(initialEpoch=0) {
       message={...message,spec:{...spec,job:{...job,id:wireEpoch+job.id.slice(String(epoch).length)}}};
     }
     const result = await channel.command({ ...message, epoch: wireEpoch });
-    if (!result) return result;
+    if (!result||message.op==='study'&&message.spec?.model==='standalone_grid') return result;
     if (message.op === 'open') source = message;
     if ('checkpoint' in result) {
       source = result.checkpoint && { op: 'open', files: [result.checkpoint] };

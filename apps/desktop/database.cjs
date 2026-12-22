@@ -159,6 +159,6 @@ module.exports = function database(send, state) {
     try{return await worker.request({op:'project',source,target,save,views})}
     finally{worker.stop()}
   }
-  return {...db, stageProject, project, stageLayer, convert, packageFile, tableFile,
+  return {...db, gridFile:message=>require('../shared/sql-client.cjs').gridFile(start,message), stageProject, project, stageLayer, convert, packageFile, tableFile,
     stageTable:(file,csv)=>stageOpen(file,csv,'.csv'), webFile:bytes=>stageOpen('Web Features.geojson',bytes), shutdown, complete: result => pending.get(result.request)?.(result)};
 };

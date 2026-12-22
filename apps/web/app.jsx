@@ -32,7 +32,8 @@ import { Grid } from '../shared/Grid.jsx';
 import { Legend, OverviewVariables } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
-import { database, convertSpatial, packageFile, readTable, projectFile } from './database.js';
+import {StandaloneGrid} from '../shared/Shape17.jsx';
+import { database, gridFile, convertSpatial, packageFile, readTable, projectFile } from './database.js';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
@@ -228,6 +229,13 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
 function EmptyWorkspace({core,activate}){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [menu,toggle]=useState(false);
+  const t=usePlotText();
+  const [grid,showGrid]=useState(null);
+  const generate=async({shape,epsg,name})=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
+  const gridClient={
+    sql:gridFile,shapeOutput:generate,
+    exportProject:async({spec})=>projectFile({text:await generate(spec),views:[]})
+  };
   const opening=useRef(false),nav=useRef(),request=useRef(false);
   const {dialogs,fileInput,openSource,csv,load}=useSources({
     core,opening,setLoading,setError,report:e=>setError(e.message||String(e)),
@@ -235,6 +243,11 @@ function EmptyWorkspace({core,activate}){
   });
   useLayoutEffect(()=>registerWebMaps((name,args)=>workspaceCommand(name,args,{
     state:()=>({empty:true}),
+    emptyGrid(preset){
+      if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish the current dialog first.');
+      toggle(false);
+      showGrid(preset);
+    },
     connectSource(entry){
       if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish the current data source first');
       openSource(entry);
@@ -258,13 +271,23 @@ function EmptyWorkspace({core,activate}){
   const open=entry=>{toggle(false);openSource(entry)};
   return <>
     {dialogs}
+    {grid&&<StandaloneGrid preset={grid} client={gridClient} close={()=>showGrid(null)}/>}
     <div className="bar" data-empty-project="" inert={!!csv}>
       <h1>GeoDa <span>Next</span></h1>
       {fileInput}
       <nav className="gda-menubar" ref={nav}><div className="gda-menu">
-        <button data-menu="File" disabled={loading} aria-expanded={menu} onClick={()=>toggle(!menu)}>File ▾</button>
-        {menu&&<div className="gda-dropdown">
+        <button data-menu="File" disabled={loading} aria-expanded={menu==='file'} onClick={()=>toggle(menu==='file'?false:'file')}>{t('File')} ▾</button>
+        {menu==='file'&&<div className="gda-dropdown">
           {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{label}</button>)}
+        </div>}
+      </div><div className="gda-menu">
+        <button data-menu="Tools" disabled={loading} aria-expanded={menu==='tools'}
+          onClick={()=>toggle(menu==='tools'?false:'tools')}>{t('Tools')} ▾</button>
+        {menu==='tools'&&<div className="gda-dropdown">
+          <details><summary data-command="shape">{t('Shape')}</summary>
+            <button disabled data-command="table-points">{t('Points from Table')}</button>
+            <button data-command="table-grid" onClick={()=>{toggle(false);showGrid({})}}>{t('Create Grid')}</button>
+          </details>
         </div>}
       </div></nav>
       <ClassicTools empty web disabled={loading} run={()=>open('sample')}/>
