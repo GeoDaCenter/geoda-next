@@ -19,6 +19,12 @@ const blue = rgba('#2c74b0'),
   fill = rgba('#d5eaf8'),
   teal = rgba('#007d75');
 
+// Half lengths relative to the box body. Classic draws the median across
+// the full plot width, caps across 2/3, and the body across 2/2.2.
+export function boxSegments(width,classic){
+  return classic?{cap:width*2.2/6,half:width*.55}:{cap:width/4,half:width/2};
+}
+
 export function describe(scene) {
   const { points, bars, lines, boxes, curve } = scene;
   const primitives = {
@@ -76,14 +82,15 @@ export function pack(scene, buffer) {
     const { center: x, width: w, top: y, bottom: z, lower, upper, median } = b;
     const l = x - w / 2,
       r = x + w / 2;
+    const {cap,half}=boxSegments(w,scene.classicBox);
     emit(x, upper, x, lower, 1, ink, 0, segment);
-    for (const t of [upper, lower]) emit(x - w / 4, t, x + w / 4, t, 1.4, ink, 0, segment);
+    for (const t of [upper, lower]) emit(x - cap, t, x + cap, t, 1.4, ink, 0, segment);
     const body=scene.classicBox?rgba('#801040'):fill;
     const edge=scene.classicBox?body:blue;
     emit(l, y, w, z - y, 0, body, 0, rectangle);
     for (const t of [y, z]) emit(l, t, r, t, 1.4, edge, 0, segment);
     for (const s of [l, r]) emit(s, y, s, z, 1.4, edge, 0, segment);
-    emit(l, median, r, median, 2.5, scene.classicBox?rgba('#ff9f21'):ink, 0, segment);
+    emit(x-half, median, x+half, median, 2.5, scene.classicBox?rgba('#ff9f21'):ink, 0, segment);
   }
   for (const [j, b] of bars.entries())
     emit(b.x, b.y, b.w, b.h, b.slots.length, b.color ? rgba(b.color) : blue, scene.rows + 1 + j, b.preserveColor ? coloredBin : rectangle);

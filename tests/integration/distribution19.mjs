@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
+import {plotScale} from '../../apps/shared/plot-number.mjs';
 import {describe, pack, selection} from '../../apps/shared/plot-geometry.mjs';
 
 const out=process.argv[2] || 'runs/distribution19';
@@ -75,8 +76,9 @@ for(const [name,command] of Object.entries(cases)){
 
 const report={chapter:'7.2',dataset:'Oaxaca',rows:keys.length,sha256:createHash('sha256').update(bytes).digest('hex'),
   nativeWasmCases:Object.keys(cases),counts:{},links:[]};
-const ctx={beginPath(){},lineTo(){},stroke(){},fillText(){},strokeRect(){},fillRect(){}};
+const ctx={save(){},restore(){},translate(){},rotate(){},beginPath(){},lineTo(){},stroke(){},fillText(){},strokeRect(){},fillRect(){}};
 const scene=(r,box)=>makeScene(ctx,880,472,{kind:box?'box':'HISTOGRAM',columns,names:[r.field],
+  boxAxis:box&&plotScale(Math.min(r.summary.min,r[box].lower),Math.max(r.summary.max,r[box].upper)),
   distribution:r,box:box&&{...r.summary,...r[box]},axes:true,digits:2,axisDigits:1,unique:r===native.unique});
 const expected={seven:[13,20,34,53,94,144,212],twelve:[5,10,12,12,23,28,33,53,70,88,110,126],
   ordinal:[99,123,191,80,42,16,19],unique:[26,73,123,191,80,42,16,15,4]};
@@ -141,6 +143,12 @@ for(const [method,mult,lowCount,highCount] of [['box15',1.5,10,15],['box30',3,0,
   close(r.upper,q3+mult*iqr);close(r.lower,q1-mult*iqr);
   assert.equal(r.lowerSlots.length,lowCount);assert.equal(r.upperSlots.length,highCount);
   assert.equal(r.lower,bounds[0]);assert.equal(r.upper,bounds[4]);
+  const packed=new ArrayBuffer(describe(s).bytes);
+  pack(s,packed);
+  const geometry=new Float32Array(packed);
+  const length=i=>geometry[i*8+2]-geometry[i*8];
+  assert(Math.abs(length(8)-s.boxes[0].width*1.1)<.001);
+  for(const i of [1,2])assert(Math.abs(length(i)-length(8)*2/3)<.001);
   const fromPlot=hits(s,[0,0],[879,s.boxes[0].upper]);
   assert.deepEqual(fromPlot,r.upperSlots);
   const picked=brush(fromPlot);

@@ -3,6 +3,7 @@ import {plotNumber,histogramAxes} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
 import {schemes} from './colocation.cjs';
 import {matrixIntervals,matrixAxis} from './matrix19.mjs';
+import {boxSegments} from './plot-geometry.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import { standardAxes } from './plots32.mjs';
 import {arcball} from './arcball.mjs';
@@ -502,7 +503,7 @@ function fallbackLayer(scene, canvas) {
       ink,
       1
     );
-    const cap=scene.classicBox?w*2.2/6:w/4;
+    const {cap,half}=boxSegments(w,scene.classicBox);
     for (const y of [lower, upper])
       stroke(
         [
@@ -516,7 +517,6 @@ function fallbackLayer(scene, canvas) {
     ctx.fillRect(x - w / 2, top, w, bottom - top);
     ctx.strokeStyle = scene.classicBox?'#801040':blue;
     ctx.strokeRect(x - w / 2, top, w, bottom - top);
-    const half=scene.classicBox?w*.55:w/2;
     stroke(
       [
         [x - half, median],
