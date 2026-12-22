@@ -33,6 +33,15 @@ async function createEngine() {
       readTable:require('./tabular65.cjs').readTable,
       run,
       stage,
+      output(write){
+        return stage([],async dir=>{
+          const file=dir+'output.parquet';
+          await write(file);
+          const fs=require('node:fs/promises');
+          if((await fs.stat(file)).size>96*1024*1024)throw Error('Export exceeds 96 MiB.');
+          return new Uint8Array(await fs.readFile(file));
+        });
+      },
       close,
       sqlite:()=>require('../../dist/sql-native/sql-wasm.js')(),
       loadIPC(bytes, use) {

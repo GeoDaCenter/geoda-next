@@ -313,7 +313,7 @@ function createTools(engine, stage) {
         return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);
       }
       case 'export':
-      case 'exportSelected': return exportData(request,{query,describe,project,scalar,sqlite:engine.sqlite});
+      case 'exportSelected': return exportData(request,{query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet});
       case 'merge': return merge(request,{tables,describe,query,project,scalar,label,layer});
       case 'bounds':
       case 'selection':

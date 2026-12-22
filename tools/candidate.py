@@ -46,6 +46,10 @@ def assemble(folder):
     for module in ("saxes", "xmlchars", "@e965/xlsx"):
         folder = Path("node_modules") / module
         shutil.copytree(ROOT / folder, app / folder)
+    # Standalone UMD distribution, no transitive Node dependencies.
+    arrow=Path("node_modules/apache-arrow/Arrow.es2015.min.js")
+    (app/arrow).parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(ROOT/arrow,app/arrow)
     samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())
     demo = [f"assets/demo/{name}.geojson" for name in
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]

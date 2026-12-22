@@ -42,12 +42,24 @@ export async function createEngine() {
     const dir = '/geoda-import/';
     await run('SET custom_extension_repository=' + literal(base.href.slice(0, -1)));
     await run('LOAD spatial');
+    await run('LOAD parquet');
     for (const sql of settings(dir)) await run(sql);
     return engine({
       readTable,readMapInfo,
       run,
       close,
       sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),
+      async output(write){
+        const file=dir+'output-'+crypto.randomUUID()+'.parquet';
+        await db.registerEmptyFileBuffer(file);
+        try{
+          await write(file);
+          await db.flushFiles();
+          const bytes=await db.copyFileToBuffer(file);
+          if(!bytes.length)throw Error('Empty Parquet output.');
+          return bytes;
+        }finally{await db.dropFile(file)}
+      },
       async stage(files, use) {
         const names = [];
         try {

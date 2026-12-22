@@ -1,4 +1,5 @@
 {
+  "Stores geometry as WKB with projection metadata and a row ID.": "按 WKB 格式保存几何，同时保存投影信息与行标识。",
   "Output file": "输出文件",
   "Format": "格式",
   "Include geometry (X / Y for points, WKT for polygons)": "包含几何（点用 X / Y，多边形用 WKT）",

@@ -5,6 +5,8 @@ import {spatialFiles,vectorFiles} from './DataTools.mjs';
 import {readShapeZip} from './archive82.cjs';
 
 const types={
+  parquet:'GeoParquet (*.parquet)',
+  arrow:'GeoArrow (*.arrow)',
   geojson:'GeoJSON (*.geojson)',
   gml:'Geography Markup Language (*.gml)',
   csv:'Comma Separated Values (*.csv)',
@@ -68,7 +70,7 @@ export function Export17({initial,stats,client,close}) {
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=selectedOnly?selected:rows;
   const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
-  const projected=spatial && (['gpkg','shp','gml'].includes(format) || (format==='csv' && coordinates));
+  const projected=spatial && (['gpkg','shp','gml','arrow','parquet'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
   // The desktop host only publishes selected slots while SQL is subscribed.
   // Prime its snapshot for File > Save Selected As opened from a fresh table.
@@ -159,6 +161,7 @@ export function Export17({initial,stats,client,close}) {
           <input type="checkbox" id="export-xy" style={{width:15,height:15}} checked={coordinates}
             onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
         </label>}
+        {['arrow','parquet'].includes(format)&&<small className="tool-wide">{t('Stores geometry as WKB with projection metadata and a row ID.')}</small>}
         {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
           <label>{t("GML version")}

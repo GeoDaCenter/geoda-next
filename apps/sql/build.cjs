@@ -52,11 +52,14 @@ if (native) {
     copyFileSync(path.join(gdal,'dist/package',file),path.join(out,file));
   copyFileSync(path.join(gdal,'LICENSE'),path.join(out,'GDAL3-LICENSE.txt'));
   copyFileSync(path.join(__dirname,'vector-worker.js'),path.join(out,'vector-worker.js'));
+  extension(wasm, 'parquet', '22765c8f7dc741cda2b571a66ac7bb355295d7d69a6c37e5315b265672984f55');
   extension(wasm, 'spatial', '04b776946da64a15a7b14501790c75093e38f876acc46b2922f0daeb6aaa1d60');
   for (const file of ['duckdb-browser-eh.worker.js', 'duckdb-eh.wasm'])
     copyFileSync(path.join(root, 'node_modules/@duckdb/duckdb-wasm/dist', file), path.join(out, file));
 }
 
+for(const file of ['LICENSE.txt','NOTICE.txt'])
+  copyFileSync(path.join(root,'node_modules/apache-arrow',file),path.join(out,'Arrow-'+file));
 copyFileSync(path.join(root,'node_modules/@e965/xlsx/LICENSE'),path.join(out,'SheetJS-LICENSE.txt'));
 
 // SQLite is instantiated lazily for GeoPackage saves, with no network access.

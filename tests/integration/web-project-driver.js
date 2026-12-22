@@ -16,6 +16,24 @@ async function run(){
       const image=reply.content.find(c=>c.type==='image'&&c.mimeType==='image/png');
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
+    async exportFormat(name,wait){
+      const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click,blobs=new Map();
+      let file;
+      try{
+        URL.createObjectURL=blob=>{const url=create.call(URL,blob);blobs.set(url,blob);return url};
+        HTMLAnchorElement.prototype.click=function(){
+          if(this.download!==name)throw Error('Unexpected export '+this.download);
+          file=blobs.get(this.href);
+        };
+        q('#export-save').click();
+        await wait(()=>{
+          if(q('.tool-error'))throw Error(q('.tool-error').textContent);
+          return !!file;
+        },'Save '+name);
+        if(file.size>1024*1024)throw Error('Use a smaller fixture');
+        return btoa(Array.from(new Uint8Array(await file.arrayBuffer()),v=>String.fromCharCode(v)).join(''));
+      }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
+    },
     async exportPair(wait){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       const blobs=new Map(),files=new Map();

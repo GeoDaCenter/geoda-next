@@ -28,7 +28,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase210'?require('./visit210.cjs').saveSelected:
+  const special=stage==='--phase211'?require('./visit211.cjs').columnar:
+    stage==='--phase210'?require('./visit210.cjs').saveSelected:
     stage==='--phase209'?require('./visit209.cjs').gdbOpen:
     stage==='--phase208'?require('./visit208.cjs').mapInfoOpen:
     stage==='--phase207'?require('./visit207.cjs').sqliteOpen:
@@ -93,11 +94,28 @@ async function run(){
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',means171:'.gdn-models',medians172:'.gdn-models',pam173:'[data-study=pam] .atool',spectral174:'[data-study=spectral] .atool',ward175:'.gdn-models',density176:'[data-study=dbscan30]',hdb177:'[data-study=hdbscan30]',scmeans178:'[data-study=scmeans]',schc179:'[data-study=schc]',skater180:'[data-study=skater]',redcap181:'[data-study=redcap]',azp182:'[data-study=azp]',maxp183:'[data-study=maxp]',match22184:'[data-study=match22]',makespatial185:'[data-study=makespatial]',validity22186:'[data-study=validity22]',moran187:'[data-study=moran]',correlogram188:'[data-study=spatialCorrelogram]',distplot189:'[data-study=distanceScatter]',localMoran190:'[data-study=lisa26]',bookLISA191:'[data-study=lisa26]',localVariants192:'[data-study=medianLocal]',geary193:'[data-study=gearyLocal]',getisMaps194:'[data-study=getis]',biLisa195:'[data-study=localBi]',parallel196:'[data-linked-parallel]',multiGeary196:'[data-study=gearyMulti]',joinMaps197:'[data-study=joinLocal]',quantileMaps198:'[data-study=quantileMulti]',neighborMaps199:'[data-study=neighborMatch]',player200:'[data-study=timePlayer]',timeGroups201:'[data-study=timeEditor]',averagesChart202:'[data-study=averages]',classicFit203:'[data-study=regression]',publicSources204:'[data-study=connect]',kmlOpen205:'[data-study=connect]',excelOpen206:'#workbook65',sqliteOpen207:'#database45-layer',mapInfoOpen208:'#connect-source',gdbOpen209:'#database209-folder',saveSelected210:'#export-dialog',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',mds169:'.atool [data-mds-method]',tsne170:'[data-study=tsne] .atool',means171:'.gdn-models',medians172:'.gdn-models',pam173:'[data-study=pam] .atool',spectral174:'[data-study=spectral] .atool',ward175:'.gdn-models',density176:'[data-study=dbscan30]',hdb177:'[data-study=hdbscan30]',scmeans178:'[data-study=scmeans]',schc179:'[data-study=schc]',skater180:'[data-study=skater]',redcap181:'[data-study=redcap]',azp182:'[data-study=azp]',maxp183:'[data-study=maxp]',match22184:'[data-study=match22]',makespatial185:'[data-study=makespatial]',validity22186:'[data-study=validity22]',moran187:'[data-study=moran]',correlogram188:'[data-study=spatialCorrelogram]',distplot189:'[data-study=distanceScatter]',localMoran190:'[data-study=lisa26]',bookLISA191:'[data-study=lisa26]',localVariants192:'[data-study=medianLocal]',geary193:'[data-study=gearyLocal]',getisMaps194:'[data-study=getis]',biLisa195:'[data-study=localBi]',parallel196:'[data-linked-parallel]',multiGeary196:'[data-study=gearyMulti]',joinMaps197:'[data-study=joinLocal]',quantileMaps198:'[data-study=quantileMulti]',neighborMaps199:'[data-study=neighborMatch]',player200:'[data-study=timePlayer]',timeGroups201:'[data-study=timeEditor]',averagesChart202:'[data-study=averages]',classicFit203:'[data-study=regression]',publicSources204:'[data-study=connect]',kmlOpen205:'[data-study=connect]',excelOpen206:'#workbook65',sqliteOpen207:'#database45-layer',mapInfoOpen208:'#connect-source',gdbOpen209:'#database209-folder',saveSelected210:'#export-dialog',columnar211:'#export-dialog',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }
       throw Error('Missing '+page+' for '+step);
+    },
+    async exportFormat(name,wait){
+      const file=path.join(tmp,path.basename(name));
+      dialog.showSaveDialog=async(_,options)=>{
+        if(options.defaultPath!==name)throw Error('Unexpected export '+options.defaultPath);
+        return {canceled:false,filePath:file};
+      };
+      const w=windowFor('table');
+      await js(w,()=>document.querySelector('#export-save').click());
+      await wait(()=>js(w,()=>{
+        const msg=document.querySelector('.tool-error');
+        if(msg)throw Error(msg.textContent);
+        return !!document.querySelector('#export-result')?.textContent;
+      }),'Save '+name);
+      const bytes=fs.readFileSync(file);
+      if(bytes.length>1024*1024)throw Error('Use a smaller fixture');
+      return bytes.toString('base64');
     },
     async exportPair(wait){
       const output=path.join(tmp,'November.gpkg');
