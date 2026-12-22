@@ -1,4 +1,5 @@
 {
+  "Saves the group, count and summary fields without geometry.": "仅保存分组、计数和汇总字段，不含几何。",
   "Use Shift or Ctrl / ⌘ to select multiple variables.": "按住 Shift 或 Ctrl / ⌘ 可选多个变量。",
   "Add up to 32 operations.": "最多可添加 32 个运算。",
   "Minimum possible": "最小可存储值",

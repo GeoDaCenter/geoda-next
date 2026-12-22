@@ -304,11 +304,12 @@ function createTools(engine, stage) {
     return {columns,rows,total,offset};
   }
 
-  const writers={query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,encodeVector:engine.encodeVector};
+  const writers={query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,parquetTable:engine.parquetTable,encodeVector:engine.encodeVector};
   async function aggregateExport(request) {
     const {format}=request;
     const dissolve=request.dissolve===true||format==='shp';
-    if(!dissolve&&!['csv','dbf'].includes(format))throw Error('Choose Shapefile, CSV or DBF.');
+    if(!dissolve&&!require('./geometry-outputs.cjs').tableFormats.includes(format))
+      throw Error('Choose Shapefile for polygons or a supported table format.');
     const source=await describe({name:'geoda'});
     const config={...request,original:true};
     let sql;

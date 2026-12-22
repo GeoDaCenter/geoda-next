@@ -3,13 +3,13 @@
 const {ident}=require('../sql/common.cjs');
 const {MAX,dbase,zip}=require('./export-shape17.cjs');
 
-async function sqliteTable(sqlite,columns,rows){
+async function sqliteTable(sqlite,columns,rows,table){
   const db=new (await sqlite()).Database();
   try{
-    const fields=columns.map((c,i)=>ident(c.name)+(i===0?' INTEGER NOT NULL UNIQUE':c.numeric?' REAL':' TEXT'));
-    db.run('BEGIN; CREATE TABLE SpaceTime ('+fields.join(',')+')');
-    const insert=db.prepare('INSERT INTO SpaceTime VALUES ('+columns.map(()=>'?').join(',')+')');
-    try{for(const row of rows)insert.run(row)}finally{insert.free()}
+    const fields=columns.map((c,i)=>ident(c.name)+(i===0&&table==='SpaceTime'?' INTEGER NOT NULL UNIQUE':c.numeric?' REAL':c.type==='BOOLEAN'?' INTEGER':' TEXT'));
+    db.run('BEGIN; CREATE TABLE '+ident(table)+' ('+fields.join(',')+')');
+    const insert=db.prepare('INSERT INTO '+ident(table)+' VALUES ('+columns.map(()=>'?').join(',')+')');
+    try{for(const row of rows)insert.run(row.map(v=>typeof v==='boolean'?+v:v))}finally{insert.free()}
     db.run('COMMIT');
     return db.export();
   }finally{db.close()}
@@ -17,7 +17,7 @@ async function sqliteTable(sqlite,columns,rows){
 
 function arrow(columns,rows,stream){
   const A=require('apache-arrow/Arrow.es2015.min');
-  const fields=columns.map(c=>new A.Field(c.name,c.numeric?new A.Float64():new A.Utf8(),true));
+  const fields=columns.map(c=>new A.Field(c.name,c.numeric?new A.Float64():c.type==='BOOLEAN'?new A.Bool():new A.Utf8(),true));
   const schema=new A.Schema(fields);
   const children=fields.map(({type},i)=>A.vectorFromArray(rows.map(r=>r[i]),type).data[0]);
   const batch=new A.RecordBatch(schema,A.makeData({type:new A.Struct(fields),length:rows.length,children}));
@@ -42,11 +42,17 @@ async function timeFile({format,columns:names,rows,panel=false},engine){
     });
     if(size>MAX)throw Error('Space-time export exceeds 96 MiB.');
   }
+  return tableBytes(format,columns,rows,engine,'SpaceTime');
+}
+
+// Shared with the internally planned Table > Aggregate result. Only the
+// space-time table has a mandatory unique integer STID as its first column.
+async function tableBytes(format,columns,rows,engine,table){
   let bytes;
   switch(format){
     case 'dbf':bytes=dbase(columns,rows).dbf;break;
     case 'ods':bytes=require('./documents212.cjs').ods(columns,rows);break;
-    case 'sqlite':bytes=await sqliteTable(engine.sqlite,columns,rows);break;
+    case 'sqlite':bytes=await sqliteTable(engine.sqlite,columns,rows,table);break;
     case 'arrow':bytes=arrow(columns,rows,false);break;
     case 'parquet':bytes=await engine.parquetTable(arrow(columns,rows,true));break;
     case 'gdb':{
@@ -60,4 +66,4 @@ async function timeFile({format,columns:names,rows,panel=false},engine){
   if(!bytes?.length||bytes.length>MAX)throw Error('Space-time export exceeds 96 MiB.');
   return {bytes,extension:format==='gdb'?'zip':format};
 }
-module.exports={timeFile};
+module.exports={timeFile,tableBytes};

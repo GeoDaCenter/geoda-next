@@ -20,12 +20,10 @@ export function GroupMethod({value,onChange}){
   </>;
 }
 
-export function Aggregate85({filePanel,columns,fields,setFields,count,spatial,name,setName,ready,save,status}){
+export function Aggregate85({columns,fields,setFields,count}){
   const t=usePlotText();
   const [left,markLeft]=useState([]);
   const [right,markRight]=useState([]);
-  const [format,setFormat]=useState('csv');
-  const [show,setShow]=useState(false);
   const unused=columns.filter(f=>!fields.includes(f));
   const read=e=>Array.from(e.target.selectedOptions,o=>o.value);
   function update(list){
@@ -88,23 +86,5 @@ export function Aggregate85({filePanel,columns,fields,setFields,count,spatial,na
           </label>
         </div>
       </details>}
-    {!spatial&&<details ref={filePanel} onToggle={e=>{
-      setShow(e.currentTarget.open);
-      if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'});
-    }}>
-      <summary id="aggregate-save-as">{t('Save aggregated table…')}</summary>
-      <div>
-        <label>{t('File name')}<input id="agg-name" value={name} onChange={e=>setName(e.target.value)}/></label>
-        <label>{t('File type')}
-          <select id="agg-format" value={format} onChange={e=>setFormat(e.target.value)}>
-              <option value="csv">{t('CSV table (.csv)')}</option>
-              <option value="dbf">{t('dBASE table (.dbf)')}</option>
-          </select>
-        </label>
-        <button type="button" id="agg-save" disabled={!show||!ready||!name.trim()}
-          onClick={()=>save(format)}>{t('Aggregate and Save')}</button>
-      </div>
-      {status&&<output id="agg-saved">{status}</output>}
-    </details>}
   </div>;
 }

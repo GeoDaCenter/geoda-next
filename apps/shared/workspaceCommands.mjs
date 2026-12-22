@@ -19,7 +19,7 @@ import {lisaPeriods} from './time20.mjs';
 import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
-import {shapePreset,shapeFields,outputFormats} from './geometry-outputs.cjs';
+import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
@@ -301,8 +301,8 @@ export const workspaceTools=[
     {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled'),search:string(128,0)},['epoch']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
-  tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag.',
-    {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','aggregate']),
+  tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag. To export all groups, omit pagination and give saveAs and optional filename. User confirms in Save As.',
+    {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100),saveAs:choice(...tableFormats),filename:string(200)},['epoch','aggregate']),
   tool('dissolve','Union active polygons by an optional group, or all together. Count without fields or summarize distinct numeric fields. Returns up to ten groups with member keys. Set apply=true to add the linked output layer or saveAs to review a separate file or PostGIS export. Optional epsg for projected formats.',
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch','aggregate']),
   tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
@@ -1199,9 +1199,19 @@ export async function workspaceCommand(name,args,host){
     return query({limit:20,...q});
   }
   if(name==='geoda_table_aggregate'){
-    const {epoch:unused,...options}=args;
-    const result=await host.aggregate(epoch,options);
+    const {epoch:unused,saveAs,filename,...options}=args;
+    if(saveAs&&(options.limit||options.offset!==undefined)||!saveAs&&filename!==undefined)
+      throw Error('Choose a page or save all groups.');
+    if(filename!==undefined&&(!filename.trim()||filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename)||new TextEncoder().encode(filename).length>200))
+      throw Error('Choose a file name without a path, up to 200 bytes.');
+    const result=await host.aggregate(epoch,saveAs?{...options,limit:1}:options);
     current();
+    if(saveAs){
+      const {aggregate,group,fields=[]}=options;
+      const groupTable={aggregate,group,column:fields[0],additional:fields.slice(1)};
+      await host.tableTool({type:'save-as',epoch,filename:filename?.trim()||'Aggregate',format:saveAs,groupTable});
+      return {epoch,format:saveAs,total:result.total,awaitingInput:true};
+    }
     return {epoch,...result};
   }
   if(name==='geoda_dissolve'){

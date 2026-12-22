@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPage, trackPreview, vectorFiles } from './DataTools.mjs';
-import { Export17, writeFile } from './Export17.jsx';
+import { Export17 } from './Export17.jsx';
 import { Aggregate85, GroupMethod } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import {TableSource} from './TableSource.jsx';
@@ -421,15 +421,11 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   const grouped = groupTable || (spatial && method === 'dissolve');
   const [extra, setExtra] = useState([]);
   const [groupFields,setGroupFields]=useState([]);
-  const aggregateFile=useRef(null);
-  const [dissolvePreset,setDissolvePreset]=useState(null);
-  const [saveName,setSaveName]=useState('Aggregate');
-  const [saved,setSaved]=useState('');
+  const [groupPreset,setGroupPreset]=useState(null);
   function pickGroupFields(fields){
     setGroupFields(fields);
     setResult(null);
     setError('');
-    setSaved('');
   }
   function chooseKey(key){
     setGroup(key);
@@ -443,7 +439,6 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
     const nextName = spatialMethods[id][0];
     if (!field || field === spatialMethods[method][0]) setField(nextName);
     if(!aggregate&&id!=='dissolve')setAggregate('count');
-    setSaved('');
     setMethod(id);
     setResult(null);
     setError('');
@@ -597,21 +592,6 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         setDatabase(null);
         await catalog(current, imported.layer);
       }
-    });
-  }
-
-  function saveGroups(format) {
-    if(!grouped||!canPreview)return;
-    const base=(spatial?field:saveName).trim().replace(/\.(?:csv|dbf|zip|shp)$/i,'');
-    setSaved('');
-    execute(async current=>{
-      if(!base||/[\x00-\x1f\x7f/\\:]/.test(base)||base.startsWith('.')||new TextEncoder().encode(base).length>200)
-        throw Error('Choose a file name without a path, up to 200 bytes.');
-      const output=await request({op:'aggregateExport',format,aggregate,group,column:variable,
-        additional:aggregate==='count'?[]:measures.slice(1)});
-      if(!current())return;
-      const info=await writeFile(output,base,epoch,null);
-      if(current())setSaved(info+' · '+output.rows+' '+t('rows'));
     });
   }
 
@@ -772,7 +752,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         }
       : close;
 
-  if(dissolvePreset)return <Export17 initial={dissolvePreset} stats={stats} client={client} close={()=>setDissolvePreset(null)}/>;
+  if(groupPreset)return <Export17 initial={{...groupPreset,backLabel:spatial?"Dissolve":"Aggregate"}} stats={stats} client={client} close={()=>setGroupPreset(null)}/>;
   return (
     <div
       className="sql-workspace tool-workspace"
@@ -809,7 +789,6 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
           onChange={() => {
             setResult(null);
             setError('');
-            setSaved('');
           }}
         >
           {spatial && (
@@ -1000,9 +979,8 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
               </label>}
             </>
           )}
-          {grouped && <Aggregate85 filePanel={aggregateFile} key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
-            count={aggregate==='count'} spatial={spatial} name={spatial?field:saveName} setName={setSaveName}
-            ready={canPreview} save={saveGroups} status={saved}/>}
+          {grouped && <Aggregate85 key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
+            count={aggregate==='count'}/>}
           {join && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
             {t('Additional variables')} · {extra.filter(c=>c!==variable).length} {t("selected")}
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
@@ -1094,14 +1072,10 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
             <button id={spatial?'tools-preview':'aggregate-run'} disabled={!canPreview} onClick={preview}>{t('Preview')}</button>
             {spatial&&result&&<button id="tools-apply" disabled={!ready} onClick={apply}>{t('Add Layer')}</button>}
             <button id="aggregate-file" disabled={!canPreview} onClick={()=>{
-              if(spatial)return setDissolvePreset({
-                filename:field.trim().replace(/\.(?:zip|shp)$/i,''),format:'shp',
-                dissolve:{aggregate,group,column:variable,additional:aggregate==='count'?[]:measures.slice(1)}
-              });
-              const panel=aggregateFile.current;
-              panel.open=true;
-              panel.scrollIntoView({block:'nearest'});
-              panel.querySelector('input')?.focus();
+              const plan={aggregate,group,column:variable,additional:aggregate==='count'?[]:measures.slice(1)};
+              setGroupPreset(spatial
+                ?{filename:field.trim().replace(/\.(?:zip|shp)$/i,''),format:'shp',dissolve:plan}
+                :{filename:'Aggregate',format:'csv',groupTable:plan});
             }}>{t(spatial?'Dissolve':'Aggregate')}…</button>
           </>
         ) : data ? (

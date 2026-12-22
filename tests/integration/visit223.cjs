@@ -63,11 +63,16 @@ async function tableAggregate({call,toolbar,menu,drive,capture,exportFormat}){
       await set('#agg-available',name);
       await click('#agg-add');
     }
+    const label=q('#aggregate-file').textContent,methods=Array.from(q('#join-aggregate').options,o=>o.textContent);
     await click('#aggregate-file');
-    await set('#agg-name','District223');
-    await wait(()=>q('#agg-save:enabled'));
-    if(rect('#agg-save').bottom>rect('.tool-workspace footer').top)throw Error('Save button behind footer');
-    return {label:q('#aggregate-file').textContent,methods:Array.from(q('#join-aggregate').options,o=>o.textContent)};
+    if(q('#export-crs')||q('#export-project')||q('#export-format').options.length!==7)throw Error('Table formats');
+    await click('#export-cancel');
+    if(q('#aggregate-group').value!=='districtno'||q('#agg-included').length!==3||q('#join-aggregate').value!=='sum')throw Error('Cancel');
+    await click('#aggregate-file');
+    await set('#export-name','District223');
+    await wait(()=>q('#export-save:enabled'));
+    if(rect('#export-save').bottom>rect('.tool-workspace footer').bottom)throw Error('Save button behind footer');
+    return {label,methods};
   },'groups223');
   if(choices.label!==(menu?'聚合…':'Aggregate…'))throw Error(JSON.stringify(choices));
   if(capture)await capture('table');
@@ -75,10 +80,12 @@ async function tableAggregate({call,toolbar,menu,drive,capture,exportFormat}){
     for(let i=0;i<500;i++){if(await f())return;await new Promise(r=>setTimeout(r,30))}
     throw Error(l);
   };
-  const csv=atob(await exportFormat('District223.csv',wait,true)).trim().split(/\r?\n/);
+  const csv=atob(await exportFormat('District223.csv',wait)).trim().split(/\r?\n/);
   same(csv.slice(1).map(line=>line.replaceAll('"','').split(',').map(Number)),reference);
   const first=await drive('table',async()=>{
     const q=s=>document.querySelector(s);
+    q('#export-cancel').click();
+    await new Promise(requestAnimationFrame);
     q('#aggregate-run').click();
     for(let i=0;i<400;i++){
       const r=q('tbody[data-sql] tr');

@@ -18,7 +18,7 @@ function csv(values) {
   }).join(',')+'\r\n';
 }
 
-async function exportData(request,{query,describe,project,scalar,sqlite,parquet,encodeVector},summary=null) {
+async function exportData(request,{query,describe,project,scalar,sqlite,parquet,parquetTable,encodeVector},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
   const convert=['sqlite','tab','mif','gdb'].includes(format);
   const wkb=convert||format==='postgis'||['gpkg','arrow'].includes(format);
@@ -30,7 +30,8 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
   // FROM clause, membership list or generated identity field for an aggregate.
   const main=summary??await describe({name:'geoda'});
   const relation=summary?'('+summary.sql+')':'geoda';
-  const useGeom=!(['dbf','ods'].includes(format) || (format==='csv' && !coordinates));
+  const tableOnly=summary?.grouped&&!main.geometryType;
+  const useGeom=!tableOnly&&!(['dbf','ods'].includes(format) || (format==='csv' && !coordinates));
   if (useGeom && !main.geometryType) throw Error('No spatial features. Save the table as CSV or DBF.');
   const selected=request.op==='exportSelected';
   if (selected && (!Array.isArray(selectedKeys) || !selectedKeys.length ||
@@ -61,7 +62,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     const attrs=columns.map(c=>project('a',c.name,c.type)+' AS '+ident(c.name));
     // Nullable grouping values must remain attributes. Writers that consume
     // the first column as a feature ID need their own non-null key.
-    const groupId=summary?.grouped&&['postgis','geojson','kml','gml','arrow','parquet'].includes(format);
+    const groupId=summary?.grouped&&(format==='postgis'||useGeom&&['geojson','kml','gml','arrow','parquet'].includes(format));
     if(!summary||groupId){
       columns.unshift({name:id,type:'VARCHAR',numeric:false});
       attrs.unshift((groupId?'CAST(row_number() OVER () AS VARCHAR)':'a.__geoda_id')+' AS '+ident(id));
@@ -91,7 +92,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
       if (!['POINT','POLYGON','MULTIPOLYGON','GEOMETRY'].includes(geometryType))
         throw Error('Unsupported geometry type.');
     }
-    if(format==='parquet'){
+    if(useGeom&&format==='parquet'){
       const select='SELECT * EXCLUDE('+position+',geometry), CAST(ST_AsWKB(geometry) AS BLOB) AS geometry FROM '+data+' ORDER BY '+position;
       const bytes=await parquet(select,metadata(epsg,geometryType,extent));
       if(!bytes?.length||bytes.length>MAX)throw Error('Export exceeds 96 MiB. Select fewer observations.');
@@ -132,7 +133,9 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
         }
       }
     }
-    if(format==='postgis')return {rows:total,batch:{columns,rows,geometry,geometryType,epsg}};
+    if(format==='postgis')return {rows:total,batch:tableOnly?{columns,rows}:{columns,rows,geometry,geometryType,epsg}};
+    if(tableOnly&&format!=='csv')return {rows:total,...await require('./time-file.cjs').tableBytes(
+      format,columns,rows,{sqlite,parquetTable,encodeVector},'Aggregate')};
     let bytes;
     if (format==='csv') bytes=encoder.encode(output.join(''));
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');

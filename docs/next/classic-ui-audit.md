@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
@@ -587,7 +587,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 ### 4.10　Table / Aggregate · 阶段 223
 
-- 对照[卷一 §3.5.2](https://lanselin.github.io/introbook_vol1/aggregation.html#tableaggregate)和图 3.16、3.18。旧版 Count 锁定两个字段列表，改 Average 时空列表不能运行，全部移入跳过键，改 City 和 Sum 后 Aggregate 弹 Save As，取消回原窗口。Next 总是排除当前分组键，换键后也会移除同名度量。方法宽窗用单选，窄窗下拉，额外保留中位数和标准差。保存区在本窗口展开，预览独立保留。样式迁入两端加载的 table.css。
+- 对照[卷一 §3.5.2](https://lanselin.github.io/introbook_vol1/aggregation.html#tableaggregate)和图 3.16、3.18。旧版 Count 锁定两个字段列表，改 Average 时空列表不能运行，全部移入跳过键，改 City 和 Sum 后 Aggregate 弹 Save As，取消回原窗口。Next 总是排除当前分组键，换键后也会移除同名度量。方法宽窗用单选，窄窗下拉，额外保留中位数和标准差。本阶段保存区在窗口内展开，后续见 4.10.1。预览独立保留。样式迁入两端加载的 table.css。
 - geoda_table_aggregate 支持指定键、方法、最多 32 个指标，分页返回组和每组前 100 个成员键，复用汇总与导出的 DuckDB 分组计划。行标识和选择沿用 Rust。Desktop 中文、Web 英文实际写出 CSV，并核对 9 个区、全部 77 个社区、平均值分页、无效操作、列表间距和保存按钮位置。点第一区选中 12 行，与两端工具的成员键一致。
 - runs/phase223：编号、计数、2000 和 2010 年人口逐区符合教材。TOT_POP 以当前源表独立求和 2,708,500，图 3.18 为 2,708,522，九区差异 4、2、2、1、3、3、2、1、4，与 book85 记录一致。
 
@@ -1211,6 +1211,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Chicago Community Areas 选择 districtno，通过 > 和双击加入三个人口字段，切换 Sum，Dissolve 打开 Save As。文件菜单含 13 种格式，数据库默认为 PostgreSQL/PostGIS，可编辑 PROJ.4。取消后保留变量和方法。对照[卷一图 3.16](https://lanselin.github.io/introbook_vol1/pics/pics03/03_16_dissolvedialog.png)。
 - Next 的融合界面沿用共享另存为窗口，默认 Shapefile ZIP，另提供 GeoPackage，复用 DuckDB Spatial 的分组和几何并集。首列用作标识的格式单独生成 ID，保留原分组键。仅对 File Geodatabase 统一面和多面为多面。geoda_dissolve 在 MCP 和 WebMCP 可用 saveAs、epsg 预填，须用户确认，不能同时 apply。未开放其他数据库或伴随项目。
 - runs/phase341，中文桌面和英文网页用同一 ChicagoCCA 样本，独立 GDAL 读回两端各 13 种新文件，每种 9 行，逐区核对 districtno、AGG_COUNT 和三个年份人口，含几何的核对环及坐标范围。两端写入临时 PostGIS 并读回 EPSG:3857、面积、计数和人口。DBF、GDB、GML 和 MapInfo 会按格式规则更改数字开头的字段名。visit228 验证默认 ZIP、取消返回、预览、选区和添加图层。
+
+### 4.10.1　Aggregate / Save As · 阶段 342
+
+- 旧版 Chicago Community Areas 打开 Table → Aggregate 默认 Count、字段按钮禁用。按 districtno 分组或改 Sum 双击人口字段，Aggregate 都进入 Save As。文件菜单七项，数据库默认 PostgreSQL/PostGIS。取消保留分组方式和变量。对照[卷一图 3.18](https://lanselin.github.io/introbook_vol1/pics/pics03/03_18_chicagodistricttable.png)。
+- Next 复用 5.4.1 的保存界面，隐藏没有意义的投影、几何和伴随项目选项。共用 DuckDB 分组计划和时空表的纯表序列化，保留分组键的空值，不要求其唯一非空。MCP 和 WebMCP 的 geoda_table_aggregate 可指定 saveAs 和 filename，预填全表保存，与分页互斥，不传递数据库凭据。
+- 中文 Electron 和英文 Chromium 的 visit223 验证七项菜单、取消、CSV 各区数据及回选第一区 12 条。runs/phase342，独立 GDAL 读回两端 Arrow、Parquet、DBF、ODS、SQLite、GDB，以及 PostgreSQL 回读各 9 行、计数与三个人口总数，无几何列。SQLite 额外核对空值、布尔分组和 SpaceTime 的 STID 唯一约束。macOS 预览包通过签名检查，74 个工作区工具及 10 个地图工具注册，Web 包 75 份文件校验通过。
 
 ## 复核依据
 
