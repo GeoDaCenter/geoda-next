@@ -1,4 +1,7 @@
 {
+  "Recent reports": "最近的报告",
+  "Kaiser counts eigenvalues of at least 1. For unstandardized data the count depends on the units.": "Kaiser 统计不小于 1 的特征值。未标准化时，结果受计量单位影响。",
+  "Up to 10 runs in this window, newest first.": "仅保留本窗口最近 10 次运行，最新结果在前。",
   "Eigen scales each transformed column by its root mean square.": "Eigen 用每列变换后的均方根缩放该列。",
   "RMS-scaled input": "均方根缩放后的输入",
   "GeoDa suggested count": "GeoDa 建议保留数",

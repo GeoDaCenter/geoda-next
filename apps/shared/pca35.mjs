@@ -18,9 +18,20 @@ export function reportText(fields,fit,options,tables=reportTables(fields,fit),t=
   const item=(key,value)=>t(key)+': '+value;
   return ['PCA · '+fit.solver+' · '+t(transformLabels[options.transform]),
     item('Divisor',fit.divisor),item('GeoDa suggested count',fit.recommended),item('First count reaching 95%',fit.reaches95),
-    ...(options.transform==='z'?[item('Kaiser criterion',fit.kaiser)]:[]),
+    item('Kaiser criterion',fit.kaiser),
     ...tables.flatMap(([label,rows])=>[t(label),[t('Variable'),...fields.map((_,i)=>pc(i))].join('\t'),
       ...rows.map(([name,...values])=>[label==='Variance decomposition'?t(name):name,...values.map(number)].join('\t'))])].join('\n');
+}
+
+// Keep just the small printed matrices, never the n-row score arrays.
+export function rememberPca(log,fields,options,fit){
+  const {solver,divisor,recommended,reaches95,kaiser}=fit;
+  log.unshift({fields,options,fit:{solver,divisor,recommended,reaches95,kaiser},tables:reportTables(fields,fit)});
+  log.length=Math.min(10,log.length);
+}
+
+export function pcaReports(log,t){
+  return log.map(({fields,options,fit,tables})=>reportText(fields,fit,options,tables,t));
 }
 
 // Derive the calculation in Fig. 2.8 directly from the original features.

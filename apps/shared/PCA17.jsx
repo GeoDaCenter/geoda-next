@@ -2,7 +2,7 @@ import {Loadings107} from './Loadings107.jsx';
 import {Reconstruction62} from './Reconstruction62.jsx';
 import React, {useMemo,useState} from 'react';
 import {usePlotText} from './locale.jsx';
-import {transformLabels,pc,number,scoreSteps,summarizeInput,reportText,reportTables} from './pca35.mjs';
+import {transformLabels,pc,number,scoreSteps,summarizeInput,reportTables} from './pca35.mjs';
 
 const pct = n => (100*n).toFixed(2)+'%';
 
@@ -75,7 +75,7 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
 
 import {ScoreDialog} from './ScoreDialog.jsx';
 
-export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect}){
+export function PcaResults({reports,fields,options,run,fit,reversed,data,result,onSelect}){
   const t=usePlotText();
   const report=React.useRef(null);
   const [omit,setOmit]=useState([]);
@@ -92,7 +92,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
   const [preview,showText]=useState(false);
   const [worksheet,showSheet]=useState(false);
   const matrices=reportTables(fields,fit);
-  const text=reportText(fields,fit,options,matrices,t);
+  const text=reports.join('\n\n---\n\n');
   const indices=(names??[]).map((_,i)=>i+1).filter(k=>!omit.includes(k));
   const chosen=indices.map(k=>names[k-1].trim());
   const valid=chosen.length>0&&chosen.every(Boolean)&&new Set(chosen.map(n=>n.toLowerCase())).size===chosen.length;
@@ -127,7 +127,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
     {fit.solver==='Eigen'&&<p>{t('Eigen scales each transformed column by its root mean square.')}</p>}
     <p>{t('GeoDa suggests')} <b>{fit.recommended}</b> ({pct(fit.cumulative[fit.recommended-1])}) ·
       {t('First reaching 95%')}: <b>{fit.reaches95}</b> ({pct(fit.cumulative[fit.reaches95-1])})
-      {options.transform==='z' && <> · {t('Kaiser criterion')}: <b>{fit.kaiser}</b></>}</p>
+       · <span title={t('Kaiser counts eigenvalues of at least 1. For unstandardized data the count depends on the units.')}>{t('Kaiser criterion')}: <b>{fit.kaiser}</b></span></p>
     <div className="abar">
       <label style={{margin:0}}>{t('Components')}
         <select data-pca-count="" disabled={!!names} value={count} onChange={e=>setCount(+e.target.value)}>
@@ -135,7 +135,9 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
         </select>
       </label>
       <button data-pca-save="" disabled={!!names} onClick={()=>{setOmit([]);setOrient(false);setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>{t('Save')}</button>
-      <button type="button" onClick={download}>{t('Save Summary')}</button>
+      <button type="button" data-pca-log="" title={t('Up to 10 runs in this window, newest first.')}
+        onClick={()=>showText(true)}>{t('Recent reports')} ({reports.length})</button>
+      <button type="button" data-pca-download="" onClick={download}>{t('Save Summary')}</button>
     </div>
     {names && <ScoreDialog title="PCA" busy={busy} close={()=>{setNames(null);fail('')}}>
       <strong>{t('Save Results: PCA')}</strong><p>{t('Variable Name')}</p>
@@ -175,12 +177,12 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
     <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();e.stopPropagation();showMenu(true)}}>
       {menu && <div className="abar" role="group" aria-label={t('Report')}>
         <button onClick={download}>{t('Save Results as Text')}</button>
-        <button onClick={previewReport}>{t('Select All')}</button>
+        <button data-pca-select-all="" onClick={previewReport}>{t('Select All')}</button>
         <button onClick={async()=>{try{await navigator.clipboard.writeText(report.current?.value.slice(report.current.selectionStart,report.current.selectionEnd)||text);showMenu(false)}catch{previewReport()}}}>{t('Copy')}</button>
         <button type="button" data-summary-preview="" onClick={()=>{showText(true);showMenu(false)}}>{t('Preview Text')}</button>
         <button onClick={()=>showMenu(false)}>{t('Cancel')}</button></div>}
       {preview&&<div><textarea ref={report} aria-label={t('PCA text summary')} readOnly value={text}
-        style={{width:'100%',height:180,whiteSpace:'pre'}} onFocus={e=>e.target.select()}/>
+        style={{width:'100%',height:260,whiteSpace:'pre',fontFamily:'ui-monospace,monospace',tabSize:16}}/>
         <button type="button" onClick={()=>showText(false)}>{t('Close Preview')}</button></div>}
       {matrices.map(([label,rows])=><details key={label} open={label==='Variance decomposition' && fields.length>2}>
         <summary>{t(label)}</summary>

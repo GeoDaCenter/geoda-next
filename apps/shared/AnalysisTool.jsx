@@ -34,6 +34,7 @@ import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
 import { EmbeddingWeights } from './Embedding32.jsx';
 import { bank2013 } from './mds36.mjs';
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
+import {rememberPca,pcaReports} from './pca35.mjs';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
 import {rateLegend,rateRows} from './rates19.cjs';
@@ -453,7 +454,7 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
   const t=usePlotText(),night=useDark();
@@ -587,6 +588,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     let live=true;
     function accept(fit){
       if(!live)return;
+      if(pca)rememberPca(pcaLog,fields,pcaOptions,fit.pca);
       if(tsne)openFrame(fit,saved.captureIteration);
       if(zoning)fit={...fit,searchOptions:analysisSpec(view).options};
       show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
@@ -670,6 +672,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
+      if(pca)rememberPca(pcaLog,fields,pcaOptions,answer.pca);
       if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
       show(useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer);
@@ -689,6 +692,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
     [result, kind, fields, data, axes, angles, frame]
   );
+  const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
   useEffect(()=>{
     if(!result||!record||!methods.includes(kind))return;
@@ -742,8 +746,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       if(mds)summary.outputs.axes=Array.from({length:result.mds.dimensions},(_,k)=>
         k===2?result.mds.third:result.coordinates.map(p=>p[k]));
     }
+    if(reports){
+      summary.reportCount=reports.length;
+      summary.outputs={...summary.outputs,reports};
+    }
     record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
-  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame]);
+  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
     data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
@@ -1079,7 +1087,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {result.pca && <>
-              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
+              <PcaResults reports={reports} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               {groupButtons}
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>

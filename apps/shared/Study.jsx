@@ -34,8 +34,10 @@ import {Preferences128} from './Preferences128.jsx';
 import {MapHost} from './MapWindow.jsx';
 import {RegressionDialog} from './RegressionDialog.jsx';
 import {OutputMap} from './OutputMap.jsx';
-export function Study(props) {
-  return <MapHost.Provider value={props.mapHost}><Content {...props}/></MapHost.Provider>;
+export function Study({version,...props}) {
+  // A new recipe remounts the controls. Keep the report log local to the window.
+  const pcaLog=React.useMemo(()=>[],[props.owner,props.state.epoch,props.kind]);
+  return <MapHost.Provider value={props.mapHost}><Content key={version} {...props} pcaLog={pcaLog}/></MapHost.Provider>;
 }
 function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;
@@ -45,7 +47,7 @@ function Content(props) {
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
-function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose, owner }) {
+function StatisticalStudy({ pcaLog, mapReady, record, kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const [spatial,setSpatial]=useState(null);
@@ -150,7 +152,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (
-        <AnalysisTool {...props} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
+        <AnalysisTool {...props} pcaLog={pcaLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
         <RegressionDialog {...props} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (

@@ -20,6 +20,25 @@ fn close(v: &Value, expected: f64, tol: f64) {
 }
 
 #[test]
+fn kaiser_includes_exactly_unit_components() {
+    let rows: Vec<_> = (0..4)
+        .map(|i| json!({"type":"Feature","properties":{"a":i%2,"b":i/2},
+            "geometry":{"type":"Point","coordinates":[i%2,i/2]}}))
+        .collect();
+    let geo = json!({"type":"FeatureCollection","features":rows});
+    let ds = Dataset::from_geojson(geo.to_string().as_bytes()).unwrap();
+    for solver in ["SVD", "Eigen"] {
+        let mut s = spec(solver);
+        s["x"] = json!(["a", "b"]);
+        let r = Spec::parse(s).unwrap().run(&ds, None).unwrap();
+        for axis in [0, 1] {
+            close(&r["pca"]["eigenvalues"][axis], 1., 1e-12);
+        }
+        assert_eq!(r["pca"]["kaiser"], 2);
+    }
+}
+
+#[test]
 fn italy_banks_textbook_2013() {
     // https://lanselin.github.io/introbook_vol2/principal-components.html §2.3.2
     let d = banks();

@@ -384,7 +384,8 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
        // Also expose the count that reaches 95% so the UI can distinguish them.
        "recommended":cumulative.iter().take_while(|v| **v<0.95-1e-13).count().max(1),
        "reaches95":cumulative.iter().position(|v| *v>=0.95-1e-13).map(|i|i+1).unwrap_or(x.len()),
-       "kaiser":f.eigenvalues.iter().filter(|v| **v>1.+1e-12).count(),
+       // Classic includes unit standard deviations. Allow roundoff at one.
+       "kaiser":f.eigenvalues.iter().filter(|v| **v>=1.-1e-12).count(),
        "remaining": &f.scores[2..]});
     Ok(result)
 }

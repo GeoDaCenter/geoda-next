@@ -29,7 +29,7 @@ async function exerciseLoading35(){
   const summary='textarea[aria-label="PCA text summary"]';
   await wait(()=>q(summary),'plain text');
   const lines=q(summary).value.split('\n');
-  if(lines.length!==34||lines.filter(line=>line.startsWith('Variable\tPC1\t')).length!==3)throw Error('PCA summary tables');
+  if(!lines.includes('Divisor: 260')||lines.length!==35||lines.filter(line=>line.startsWith('Variable\tPC1\t')).length!==3)throw Error('PCA summary tables');
   q(summary).nextElementSibling.click();
   q('[data-score-panel] summary').click();
   await wait(()=>q('[data-score-sum]'),'work sheet');

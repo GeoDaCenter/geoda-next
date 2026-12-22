@@ -11,7 +11,7 @@ function View() {
   if (!s) return null;
   return (
     <Study
-      key={s.epoch+'/'+s.version}
+      key={s.epoch} version={s.version}
       kind={s.kind}
       owner={s.owner}
       mapHost={{closed:s.closedMaps,publish:(role,model,reopen)=>window.study.mapWindow(s.epoch,s.version,role,model,reopen)}}

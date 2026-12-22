@@ -100,7 +100,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
           drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
         <Study
           {...props}
-          key={item.version??0}
+          version={item.version??0}
           state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,movieRevision:item.movieRevision,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
             if(recordWindow(item,item.version??0,fields,options,summary,props.state.activeWeights))describe(fields?.join(' × '));

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|复核 PCA 得分与按列保存，SVD / Eigen 按旧版分别缩放|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|复核 PCA 得分、保存和窗口内的报告历史|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -782,6 +782,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoCCA 77 行，TOT_POP、WHITE、UNEMP。对照[第二卷图 2.4–2.8](https://lanselin.github.io/introbook_vol2/principal-components.html)，切换 SVD / Eigen 和 Z / Raw，检查 Run、Components、Save 及 PC1 命名框。原版 Algorithms/pca.cpp 在 Eigen 投影前按 n 计算各列 RMS，Z 变换亦如此。SVD 用 n−1。
 - Rust 更正 Eigen + Z 得分和重建比例，既有数据表列未修改，重新计算时得分乘 √(n/(n−1))，轴方向沿用 Next 确定性约定。中英文结果及文本摘要显示除数，geoda_view_open/update 的 summary 返回 divisor、offsets、scales。修正 geoda_pca_save 省略反向轴时错误传入空列表的问题。
 - phase256 中文 Electron/Metal 和英文 Chrome 的 visit256 均通过。四次计算的特征值对照旧版显示值，误差 ≤ 1e−5 × max(1, |参考值|)。Z 首特征值 1.911830，验证 PC1 载荷绝对值、平方相关、77 行得分比例和保存列。ItalyBanks 的 Rust pca17 四项及 Native/Wasm pca17、loading35、factors62 通过，四组完整还原的最大绝对误差 < 2.2e−14。
+
+### 19.1.2　PCA 报告历史和 Kaiser 边界 · 阶段 257
+
+- 旧版 ChicagoCCA 连续运行，文本区按最新在前累积。对照[第二卷 PCA Results](https://lanselin.github.io/introbook_vol2/principal-components.html)，核对右键 Save、Undo、Redo、Cut、Copy、Paste、Delete、Select All。虽显示编辑选项，实测键入未改动文本，GeneralWxUtils.h 中 SimpleReportTextCtrl 默认 wxTE_READONLY。Next 保留只读、复制、全选和保存，省略无效编辑项。
+- 每个窗口保留最近 10 份报告矩阵，不保留历史行得分，不写入项目。预览和下载按倒序拼接，geoda_pca_report 按 run 读取一份（默认 1）。所有变换显示 Kaiser 个数，Rust 按旧版包含单位特征值，允许 1e−12 舍入误差。
+- visit257 在中文 Electron/Metal、英文 Chrome 通过，SVD Raw 后运行 Eigen Z，验证报告顺序、数量、只读、全选、TXT 下载文件名与 Blob 内容、无效序号拒绝、另一窗口独立。未触碰系统剪贴板或操作原生保存面板。正交四点的 Rust 双方法边界测试及 MCP / WebMCP 工具定义检查通过。
 
 ## 复核依据
 

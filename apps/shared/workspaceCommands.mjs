@@ -200,6 +200,8 @@ export const workspaceTools=[
   tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
     {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
+  tool('pca_report','Read one localized PCA report in this window. Run 1 is newest (default). Up to 10 recent fits per window, including runs before a recipe change.',
+    {epoch,id,run:integer(1,10)},['epoch','id']),
   tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
     {epoch,id,indices:list(1,32,integer(1,32)),fields:list(1,32,string(128)),reverse:list(0,32,integer(1,32))},
     ['epoch','id','indices','fields']),
@@ -1325,6 +1327,13 @@ export async function workspaceCommand(name,args,host){
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
   }
+  if(name==='geoda_pca_report'){
+    if(prior.kind!=='pca'||!prior.ready)throw Error('Choose a fitted PCA window');
+    const reports=host.analysisRows(prior.id)?.reports;
+    const run=args.run??1;
+    if(!reports?.[run-1])throw Error('This PCA report is unavailable');
+    return {epoch,id:prior.id,total:reports.length,run,text:reports[run-1]};
+  }
   if(name==='geoda_pca_save'||name==='geoda_embedding_save'){
     const pca=name==='geoda_pca_save';
     if((pca?prior.kind!=='pca':!['mds','tsne'].includes(prior.kind))||!prior.ready)throw Error('Choose a fitted '+(pca?'PCA':'MDS or t-SNE'));
@@ -1399,7 +1408,7 @@ export async function workspaceCommand(name,args,host){
     const conditionalMap=prior.kind==='conditional'&&prior.options?.facet==='map';
     if(!prior.ready||(!conditionalMap&&!referenceRows&&!['box','HISTOGRAM','SCATTER','bubble','pcp'].includes(prior.kind)&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
     const out=host.analysisRows(prior.id);
-    if(!out)throw Error('Use a fitted result with up to 1000 rows');
+    if(!out?.keys)throw Error('Use a fitted result with up to 1000 rows');
     const {offset=0,limit=100}=args;
     if(conditionalMap){
       if(!out.centers)throw Error('Wait for the conditional map to finish.');
