@@ -373,7 +373,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
   const menu = useRef();
   function launch(key, index) {
     setPosition(null);
-    if (['top','calculate','columns','points','grid','group','merge','encode','separators'].includes(key) || Object.hasOwn(variableTools,key)) {
+    if (['top','calculate','columns','points','grid','group','merge','encode','recode','separators'].includes(key) || Object.hasOwn(variableTools,key)) {
       setOpen(null);
       tableAction(key, index);
     } else setOpen(key);
@@ -445,7 +445,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
         <div ref={menu} className="selection-menu" role="menu" aria-label={t('Table')} onKeyDown={navigate}>
           {Object.entries(actions).filter(([key])=>position[3]||key!=='rename').map(([key,label])=>(
             <button role="menuitem" id={'selection-menu-'+key} key={key}
-              data-group-start={['tool','calculate','encode','subset'].includes(key)||undefined}
+              data-group-start={['tool','calculate','recode','encode','subset'].includes(key)||undefined}
               title={key==='rename'?position[3]:undefined}
               aria-disabled={key==='top' && !stats.selected}
               onClick={()=>launch(key,position[2])}>

@@ -4,5 +4,5 @@
   "indicator":"Save Selection", "top":"Move Selected to Top",
   "calculate":"Calculator", "addVariable":"Add Variable", "dropVariable":"Delete Variable(s)",
   "rename":"Rename Variable", "properties":"Edit Variable Properties",
-  "encode":"Encode…", "separators":"Setup Number Formatting"
+  "recode":"Encode…", "separators":"Setup Number Formatting", "encode":"Import Encoded CSV…"
 }

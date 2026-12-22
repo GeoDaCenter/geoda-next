@@ -390,6 +390,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       async calculator({epoch,options}){
         return (await core.command({op:'study',epoch,spec:{model:'calculator',options}})).result;
       },
+      async textColumn({epoch,field}){
+        return (await core.command({op:'study',epoch,spec:{model:'text_column',x:[field]}})).result;
+      },
       async conversion({epoch,options}){
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },

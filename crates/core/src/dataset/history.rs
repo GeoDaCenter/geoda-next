@@ -71,6 +71,7 @@ impl Entry {
                 targets = fields.clone();
                 "Restore variables".into()
             }
+            Edit::Recode { field, .. } => format!("Encode {field}"),
             Edit::Restore { field } => format!("Restore {field}"),
             Edit::Assign { field, .. } | Edit::Replace { field, .. } => format!("Update {field}"),
         };

@@ -170,6 +170,11 @@ pub enum Edit {
         selected: Assignment,
         unselected: Assignment,
     },
+    Recode {
+        field: String,
+        confirm: String,
+        changes: Vec<(String, String, String)>,
+    },
     Replace {
         field: String,
         confirm: String,
@@ -195,6 +200,7 @@ impl Edit {
             Self::Drop { field, .. }
             | Self::Set { field, .. }
             | Self::Assign { field, .. }
+            | Self::Recode { field, .. }
             | Self::Replace { field, .. }
             | Self::Restore { field }
             | Self::Cell { field, .. } => std::slice::from_ref(field),
@@ -366,6 +372,23 @@ impl Dataset {
                 digits: None,
             })
     }
+    fn recode_target(&self, field: &str) -> Result<usize, String> {
+        let i = self.columns.iter().position(|s| s == field).ok_or("Unknown text field.")?;
+        if self.format_at(i, self.types()[i]).kind != Kind::Text {
+            return Err("Choose a text column.".into());
+        }
+        if self.matches_key(i) {
+            return Err("Keep row identifiers unchanged.".into());
+        }
+        Ok(i)
+    }
+
+    pub(crate) fn text_column(&self, field: &str) -> Result<Value, String> {
+        let i = self.recode_target(field)?;
+        let values: Vec<_> = (0..self.keys.len()).map(|r| self.cell(r, i)).collect();
+        Ok(json!({"keys":self.keys,"values":values}))
+    }
+
     pub fn variable_info(&self) -> Vec<Value> {
         self.types().into_iter().enumerate().map(|(i,t)|
             json!({"format":self.format_at(i,t),"missing":self.batch.column(i+1).null_count()})).collect()
@@ -780,6 +803,28 @@ impl Dataset {
                     }
                 })?;
                 assigned = Some((field, i, format, array));
+            }
+            Edit::Recode { field, confirm, changes } => {
+                protected()?;
+                let i = self.recode_target(&field)?;
+                if field != confirm || changes.is_empty() || changes.len() > self.keys.len() {
+                    return Err("Confirm the text column and review the changes.".into());
+                }
+                // Patches are keyed, never positional. Missing cells and untouched
+                // strings stay exactly as they were in the preview snapshot.
+                let mut patches = HashMap::with_capacity(changes.len());
+                for (key, before, after) in changes {
+                    let row = self.index(&key).ok_or("Unknown source row")?;
+                    if self.cell(row, i).as_str() != Some(&before) || before == after
+                        || after.contains(['\0', '\u{fffd}']) || patches.insert(row, after).is_some()
+                    {
+                        return Err("Text values changed or invalid. Preview again.".into());
+                    }
+                }
+                let array = self.replacement(i, Kind::Text, ISO, |row| {
+                    patches.remove(&row).map(Value::String).unwrap_or_else(|| self.cell(row, i))
+                })?;
+                assigned = Some((field, i, self.format_at(i, types[i]), array));
             }
             Edit::Replace {
                 field,

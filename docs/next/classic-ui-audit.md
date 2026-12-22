@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -91,7 +91,7 @@
 |Add Variable|默认 Real，插在第一个字段前。无名称时不能添加，整数禁用小数位|两端已核对。Next 还可设置初值和日期类型|
 |Delete Variable(s)|初始未选择，Delete 禁用，另有 Close|从顶部菜单进入时无预选。右键可预选当前字段。保留依赖检查和输入确认。未在旧版执行删除|
 |Setup Number Formatting|Decimal、Thousands、Reset to default、OK、Cancel|两端校验分隔符不同，支持逗号小数、句点分组、空格或无分组。保存为本地显示偏好，列的显式格式优先。初次启动保留原始数字显示|
-|Encode|提供现有表的多种编码|Next 仍从 CSV 导入选择编码，未实现对已打开表的重新解码|
+|Encode|提供现有表的多种编码|支持按列预览、转换、撤销，原始字节无法还原则拒绝写回。另保留编码文件导入，见 4.9|
 
 ## 地图窗口工具栏
 
@@ -578,6 +578,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §2.4 图 2.19–2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。旧版默认 Get Year、输入和结果为空。展开六个命令，选择 Get Hour、临时列 Num216，输入 20201211162345 并 Apply，原窗口保留。常量的切位核对 FieldNewCalcDateTimeDlg.cpp，未从旧表读取该临时列。
 - Next Date/Time 支持变量和常量，默认写整数，预览分组可联动选择，格式全错禁止写回。共享变量属性中保存的自定义格式。Rust 解析本地日历时间，输入验证和类型转换共用，无时区偏移。MCP/WebMCP 的 geoda_calculator 用 op=date、part、pattern 和 x 或 constant。不同于旧版的直接数字切位，无效日历常量会报错。
 - runs/phase221：桌面中文和 Web 英文都核对 Carjackings 原版 1412 行 × 6 项、时刻常量、无效输入、预览计数间距、点击午夜 75 行、正午 44 行，分别写入 Hour221 和 Month221 逐行读回，十一月 207 行。Rust 另测闰日、错误日期、数值列和 AM/PM。分组时间操作数已接入，日期组未做界面专项验证。
+
+### 4.9　Table / Encode · 阶段 222
+
+- 对照[卷一 §2.4 表格右键图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png)及旧版临时表。展开 Table → Encode 的 25 个选项，点 Unicode (UTF-8) 后直接回到表格。旧版设置整表解码，Next 导入后存 Unicode，故对单个文本列显示当前编码、目标编码、对照预览、取消和应用。Import Encoded CSV… 单独保留。
+- 两端共用 encoding113 的严格解码，支持 30 个目标编码。当前解码支持可逆的单字节、UTF-8 与 UTF-16，丢失字节、替换符和任一无效值会阻止写入，不猜测原始编码。Rust 检查键、旧值、字段类型和标识列，使用表格历史撤销。geoda_table_encode 省略 confirm 只预览，写入需确认字段名和数据版本。
+- runs/phase222：Electron 中文、Chromium 英文各用 ChicagoCCA 临时表，表头右键预览取消，菜单应用，SÃ£o Paulo 变为 São Paulo。77 行键和人口、其余 76 个名称保持不变。MCP/WebMCP 撤销和再次转换通过；另测简繁中文、日文及无损恢复失败。未能逆推已经按多字节东亚编码读入的原字节，此时需从文件重新导入。
 
 ## 复核依据
 

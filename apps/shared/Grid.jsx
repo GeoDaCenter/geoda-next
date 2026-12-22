@@ -5,6 +5,7 @@ import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } fro
 import { ColumnDialog, WidthHandle } from './Grid17.jsx';
 import { NumberSeparators,readSeparators } from './NumberSeparators.jsx';
 import { displayValue, variableTools, typeNames } from './Variable17.mjs';
+import {EncodeDialog} from './EncodeDialog.jsx';
 import { VariableDialog } from './Variable17.jsx';
 import { ShapeDialog } from './Shape17.jsx';
 import { SelectionButton } from './SelectionTool.jsx';
@@ -120,7 +121,7 @@ function Workspace({ stats, client }) {
       if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);
-      } else if (['tool','indicator','subset','invert','clear','top','columns','points','grid','separators'].includes(id) || Object.hasOwn(variableTools,id)) {
+      } else if (['tool','indicator','subset','invert','clear','top','columns','points','grid','separators','recode'].includes(id) || Object.hasOwn(variableTools,id)) {
         setOpen(null);
         setSignal({id});
       }
@@ -295,6 +296,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   function tableAction(key, index) {
     if (['merge','group','calculate'].includes(key)) edit(key);
     if (key==='encode') client.encode();
+    if (key==='recode') setVariable({action:key,index:index??activeCell.current});
     if (key==='separators') configure(true);
     if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current,context:index!=null});
     if (key === 'grid' || key === 'points') setShape(key);
@@ -452,7 +454,9 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
       </header>
       {showSeparators&&<NumberSeparators initial={separators} close={()=>configure(false)}
         apply={next=>{changeSeparators(next);configure(false)}}/>}
-      {variable && page?.variables && <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)} />}
+      {variable && page?.variables && (variable.action==='recode'
+        ? <EncodeDialog index={variable.index} {...{stats,page,client}} close={()=>setVariable(null)}/>
+        : <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)}/>)}
       {shape && page && <ShapeDialog key={shape} kind={shape} {...{stats,page,client}} close={()=>setShape(null)} />}
       {columnDialog !== null && page && (
         <ColumnDialog properties={index=>{

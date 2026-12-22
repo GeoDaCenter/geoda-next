@@ -153,6 +153,7 @@ impl Spec {
                     }
                 }
             }
+            "text_column" if self.x.len() == 1 => ds.text_column(&self.x[0]),
             "conversion_preview" => ds.conversion_preview(self.options.clone()),
             "statmap" => crate::dataset::statmaps19::run(
                 ds,

@@ -20,6 +20,7 @@ import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
+import {sources as byteSources,encodings,reviewText,textEdit} from './recode.cjs';
 import {operations,dates} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {groupOf,periodDelay,playbackStep} from './time20.mjs';
@@ -253,6 +254,8 @@ export const workspaceTools=[
     {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled'),search:string(128,0)},['epoch']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
+  tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
+    {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
     {epoch,field:string(),target:choice('integer','number','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
@@ -918,6 +921,17 @@ export async function workspaceCommand(name,args,host){
     if(q.key!==undefined&&(q.offset!==undefined||q.limit!==undefined||q.selectedOnly!==undefined))
       throw Error('Choose a key or a page');
     return query({limit:20,...q});
+  }
+  if(name==='geoda_table_encode'){
+    const {field,from,encoding,confirm}=args;
+    const column=await host.query(epoch,{model:'text_column',x:[field]});
+    current();
+    if(column.keys.length!==initial.rows)throw Error('Incomplete text column.');
+    const preview=reviewText(column,from,encoding);
+    if(confirm==null)return {epoch,field,from,encoding,...preview.summary};
+    const next=await host.edit(epoch,{variable:textEdit(preview,field,confirm)});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return {epoch:next,field,from,encoding,changed:preview.summary.changed};
   }
   if(name==='geoda_table_type'){
     const {field,target,pattern,action}=args;

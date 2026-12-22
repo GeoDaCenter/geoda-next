@@ -98,7 +98,7 @@
       "Decode Portuguese names",
       "Read CSV as Western Windows-1252 with mun_name as key. Select Acaraú. Load Ceara113.tsv as a layer, check UTF-16 LE and switch back.",
       "184 rows include 58 accented names. Population totals 8,452,380. Acaraú stays selected.",
-      "Encode reads the source again."
+      "Import Encoded CSV reads the file again. To repair an existing text column use Table → Encode and check the preview."
     ],
     "在计算器中指定结果类型和插入位置": [
       "Place calculated fields",

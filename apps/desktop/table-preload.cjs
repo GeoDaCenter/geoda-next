@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('geoTable', {
   rates: message => ipcRenderer.invoke('table-rates',message),
   selectionFilter: message => ipcRenderer.invoke('table-selection-filter',message),
   calculator: message => ipcRenderer.invoke('table-calculator',message),
+  textColumn: message => ipcRenderer.invoke('table-text-column',message),
   conversion: message => ipcRenderer.invoke('table-conversion',message),
   dependencies: epoch => ipcRenderer.invoke('table-dependencies',epoch),
   apply: message => ipcRenderer.invoke('table-apply', message),

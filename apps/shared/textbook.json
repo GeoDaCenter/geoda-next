@@ -332,10 +332,10 @@
     "1/2",
     "Ceara",
     "读入不同编码的葡萄牙语市名",
-    "File → Open → Ceara113.csv → Table → Encode…",
+    "File → Open → Ceara113.csv → Table → Import Encoded CSV…",
     "为 CSV 选 Western · Windows-1252，Unique ID 选 mun_name。选中 Acaraú，再将 Ceara113.tsv 作为新图层载入。检查自动识别的 UTF-16 LE，切回原表。",
     "184 行，58 个含重音符号的市名，人口合计 8,452,380。Acaraú 的键和选区在图层切换后保留。",
-    "Encode 会从源文件按指定编码导入，不会原地修改表内已编辑的字符串。",
+    "按编码导入会重新读取文件。修复当前表内的乱码请用 Table → Encode…，先核对修改预览。",
     [
       "Ceara113.csv",
       "Ceara113.tsv"
