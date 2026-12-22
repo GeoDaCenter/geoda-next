@@ -1,4 +1,6 @@
 {
+  "{n} locations overlap. Choose Co-location Join Count or two non-overlapping variables.": "有 {n} 个位置重叠。请改用共址连接计数，或选择两个不重叠的变量。",
+  "Choose two different binary variables.": "请选择两个不同的二元变量。",
   "Save Results: Gi-stats": "保存 Gi 统计结果",
   "Save Results: Gi*-stats": "保存 Gi* 统计结果",
   "Differential Moran Variable Settings": "差分 Moran 变量设置",

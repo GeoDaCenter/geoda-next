@@ -17,7 +17,7 @@ import {useMapBrush} from './Brush.jsx';
 import {Variable,Moran23} from './Moran23.jsx';
 import {Cross92} from './Cross92.jsx';
 import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx';
-import {initial29,Lisa29,ready29} from './Lisa29.jsx';
+import {joinWarning,initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
 import {inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
@@ -55,6 +55,13 @@ export const css=`
 .lisa-root[data-choosing] .lisa-setup .xp-row label{display:grid;gap:5px}
 .lisa-root[data-choosing] .xp-row select{width:300px;max-width:100%}
 .lisa-root[data-choosing] .lisa-setup[data-diff] .xp-row{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.lisa-root[data-choosing] .lisa-setup[data-join]{width:min(360px,96%)}
+.lisa-root[data-choosing] .lisa-setup[data-join=joinBi]{width:min(444px,96%)}
+.lisa-root[data-choosing] .lisa-setup[data-join] .xp-row{grid-template-columns:1fr 1fr;min-width:0}
+.lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>:not(button){grid-column:1/-1;min-width:0}
+.lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>label{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>label select{width:100%;max-width:none;min-width:0}
+.lisa-root[data-choosing] .lisa-setup[data-join] .xp-row>button{max-width:none}
 .lisa-root[data-choosing] .lisa-setup[data-diff]{width:min(470px,96%)}
 .lisa-root[data-choosing] .lisa-setup[data-diff] label{flex:1 1 90px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .lisa-root[data-choosing] .lisa-setup[data-diff] label select{min-width:0;width:100%}
@@ -553,7 +560,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     return v;
   },[other,method]);
   const rawView=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
-  const ready=(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
+  const joinSetup=join&&!quantile&&!result;
+  const warning=useMemo(()=>joinWarning(kind,fields,data.columns),[kind,fields,data.columns]);
+  const ready=!warning&&(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
   const [shape,setShape]=useState(saved?.shape??'rectangle');
   const [status,setStatus]=useState(saved?.status??true);
@@ -962,15 +971,15 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           <circle cx="6.5" cy="7" r="5.5"/><circle cx="12.5" cy="7" r="5.5"/>
         </svg>Overlap</button>}
       {result&&trigger}
-      {!result&&!(lists&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
+      {!result&&!joinSetup&&!(lists&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
-    <div className="lisa-setup" data-rate={lists||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
+    <div className="lisa-setup" data-join={joinSetup?kind:undefined} data-rate={lists||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
     {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
         advanced?<Variables28 expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:
-        join?<Lisa29 {...{kind,data,time,fields,options}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
+        join?<Lisa29 {...{kind,data,time,fields,options,warning}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
         <Lisa27 {...{kind,data,time,fields}} onChange={change}/>}
       <label>{t('Weights')}<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
         <option value="">{t('Queen · first order')}</option>
@@ -989,6 +998,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':quantile?'Run':'OK')}</button>
+      {joinSetup&&<button type="button" id="lisa29-cancel" onClick={onClose}>{t(kind==='joinCo'?'Close':'Cancel')}</button>}
       {lists&&chooseOutputs&&<button type="button" onClick={onClose}>{t('Cancel')}</button>}
     </fieldset>
     <footer>
