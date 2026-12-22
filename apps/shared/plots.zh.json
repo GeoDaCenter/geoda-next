@@ -1,4 +1,7 @@
 {
+  "A single-variable map does not use the rate or smoothing. Open it separately, or choose Rates to edit the current map.": "单变量地图使用原始数值，不计算率或平滑值。可以另开地图，或通过“率”修改当前地图。",
+  "Open Separate Map": "另开地图",
+  "Choose an available map and numeric field.": "请选择可用的地图类型和数值变量。",
   "Check the rate settings.": "请检查率图设置。",
   "Divide events by the population at risk. Use 1 for rates per person or 100000 for rates per 100,000.": "用事件数除以风险人口。倍数为 1 时显示每人发生率，设为 100000 时显示每十万人发生率。",
   "Observed / expected events. A value of one matches the pooled rate.": "用观测事件数除以期望事件数。比值为 1 表示与总体率相同。",

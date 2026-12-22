@@ -1,6 +1,6 @@
 import {usePlotText} from '../shared/locale.jsx';
 import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
-import {connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
+import {rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
@@ -413,6 +413,11 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             mapReady={()=>{v.ready=true}}
             state={state}
             query={async spec=>{
+              if(spec.model==='open_rate_variable_map'){
+                if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                open('mapView',undefined,rateVariableMap(v.kind,spec,state.theme));
+                return true;
+              }
               if(v.kind==='weights22'&&spec.model==='open_connectivity'){
                 if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 open('weights22',undefined,connectivityWindow(spec,state.weightNames));

@@ -16,7 +16,7 @@
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
-|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
@@ -1282,6 +1282,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版从 Chicago 的 Natural Breaks: Raw Rate und5 over tot_pop 右键选择 Rates → Raw Rate，原字段保留，主题重置为 Quantile Map、4 类。Escape 返回原图，重开后 OK，原窗更新为 19/19/20/19。另一个菜单 Change Current Map Type → Box Map 进入单变量框，不能把它当成率图重设。[教材图 6.4](https://lanselin.github.io/introbook_vol1/pics/pics05/05_04_gdpcapita.png)对应双变量率的箱线分级。
 - 同一率图重设复用双字段列表和参数校验，保留倍率、空间权重，提交成功前不替换旧图。visit353 中文桌面、英文浏览器实测重复变量拦截、取消时 8/28/40/1 不变、确认后四类与旧版一致，MCP 和 WebMCP geoda_view_update 同一 ID 改 box15 仍为两字段，六档 2/17/19/20/18/1。证据 runs/phase353。
+
+### 7.8　率图 → Change Current Map Type · 阶段 354
+
+- 旧版 Chicago 率图右键 Change Current Map Type → Box Map (Hinge=1.5)，First Variable (X) 预选 und5。取消保留原图。确认后弹出提示，旧版 MapNewView.cpp 的切换逻辑直接返回 false，原图仍是 Raw Rate。参照[第一卷图 4.8](https://lanselin.github.io/introbook_vol1/pics/pics04/04_08_map_options.png)。
+- Next 合并提示与选择框，保留率图，可选另开独立的单变量地图。菜单和独立地图共享分类列表，宿主校验来源、字段、菜单 ID 和窗口数量。自动化用 geoda_view_open 的 mapView，修改原率图用 geoda_view_update。暂未接入该入口的自定义断点与 Co-location，仍由 Map 菜单打开。
+- visit354 中文桌面和英文 Web 均验证取消不增加窗口、UND5 单变量箱形图频数 0/19/19/20/17/2 与 MCP、WebMCP 一致，原始率 UND5 / TOT_POP 保留 19/19/20/19。见 runs/phase354。
 
 ## 复核依据
 

@@ -1,6 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
-const {connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
+const {rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
@@ -247,6 +247,11 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       if(spec.action==='add'||spec.action==='settings')return layerTool(spec.action);
     }
     const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
+    if(spec?.model==='open_rate_variable_map'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch){
+      if([...views.values()].filter(item=>item.kind!=='mapOutput').length>=16)
+        throw Error('A project can restore up to 16 windows');
+      return !!open('mapView',undefined,rateVariableMap(v.kind,spec,state().theme));
+    }
     if(weights&&!v.busy&&spec?.model==='open_connectivity'){
       if([...views.values()].filter(item=>item.kind!=='mapOutput').length>=16)
         throw Error('A project can restore up to 16 windows');

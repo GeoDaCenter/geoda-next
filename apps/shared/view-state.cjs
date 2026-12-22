@@ -735,6 +735,15 @@ function connectivityDisplay(view,patch={}){
   return style.hideMap&&!style.showGraph?null:style;
 }
 
+// Resolve one command from the same menu as the independent map.
+function rateVariableMap(kind,{field,id},theme){
+  const command=require('./classicMaps.cjs').types.flatMap(item=>item.children??[item]).find(c=>c.id===id);
+  if(!require('./analysisViews.cjs').rateKinds.includes(kind)||!command||!theme?.columns?.includes(field))
+    throw Error('Choose an available map and numeric field.');
+  const {method:style,k}=command.facet;
+  return viewState('mapView',[field],{style,k,...(style==='geojenks'?{naturalBreaks:'classic'}:{})});
+}
+
 function connectivityWindow(spec,names){
   const {connectivity,weightsName}=spec;
   const view=viewState('weights22',[],{connectivity,weightsName});
@@ -742,4 +751,4 @@ function connectivityWindow(spec,names){
   return view;
 }
 
-module.exports={connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

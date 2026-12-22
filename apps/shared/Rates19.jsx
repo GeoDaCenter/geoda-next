@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
+import {types} from './classicMaps.cjs';
 import {RateWeights22} from './Lag22.jsx';
 import {usePlotText} from './locale.jsx';
 import {palette} from './palette106.mjs';
@@ -168,6 +169,44 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     </table>
   </details>;
 }
+function SingleVariableMap({initial,columns,source,run,cancel}){
+  const t=usePlotText(),ref=useRef(null);
+  const [field,choose]=useState(initial),[busy,wait]=useState(false),[error,fail]=useState('');
+  React.useLayoutEffect(()=>{
+    const el=ref.current;el.showModal();
+    return ()=>el.close();
+  },[]);
+  async function submit(e){
+    e.preventDefault();
+    if(busy)return;
+    wait(true);fail('');
+    try{
+      if(source.facet.method==='unique')await run({model:'statmap',method:'mapView',x:[field],options:{style:'unique'}});
+      await run({model:'open_rate_variable_map',field,id:source.id});
+      cancel();
+    }catch(err){fail(t(err.message));wait(false)}
+  }
+  return <dialog ref={ref} data-rate-variable-map="" aria-labelledby="rate-variable-title"
+    onCancel={e=>{e.preventDefault();if(!busy)cancel()}} onKeyDown={e=>e.stopPropagation()}>
+    <form onSubmit={submit}>
+      <h2 id="rate-variable-title">{t('Variable Settings')} · {t(source.title)}</h2>
+      <p>{t('A single-variable map does not use the rate or smoothing. Open it separately, or choose Rates to edit the current map.')}</p>
+      <fieldset disabled={busy}>
+        <label>{t('First Variable (X)')}
+          <select value={field} size={Math.min(10,columns.length)} onChange={e=>{choose(e.target.value);fail('')}}>
+            {columns.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </label>
+        {error&&<p role="alert">{error}</p>}
+        <div className="abar" style={{justifyContent:'flex-end'}}>
+          <button type="button" onClick={cancel}>{t('Cancel')}</button>
+          <button type="submit">{t('Open Separate Map')}</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>;
+}
+
 export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
@@ -203,6 +242,11 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState(null);
+  const [variableMap,selectMap]=useState(null);
+  function choice(item,title){
+    return <button key={item.id} type="button" role="menuitem" data-rate-change={item.id}
+      onClick={()=>{setAt(null);selectMap({...item,title})}}>{t(item.label)}</button>;
+  }
   const input=useRef(null),dialog=useRef(null);
   const {events,population,reference}=result.rate;
   async function save(){
@@ -228,10 +272,13 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
   }
   function context(e){
     e.preventDefault();e.stopPropagation();
-    setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-250))});
+    setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-455))});
   }
   return <>
-    <style>{pairStyle64}</style>
+    <style>{pairStyle64}
+      {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
+    </style>
+    {variableMap&&<SingleVariableMap initial={fields[0]} columns={Object.keys(data.columns)} source={variableMap} run={run} cancel={()=>selectMap(null)}/>}
     <div className="abar">
     <strong style={{marginRight:'auto'}} data-rate-title="">{t(rateTools[kind])} {fields[0]} {t('over')} {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
@@ -278,9 +325,16 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
       </div>
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
           boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,
-          maxHeight:'95vh',overflowY:'auto'}} role="menu" aria-label="Rate map options"
+          maxHeight:'min(90vh,440px)',overflowY:'auto'}} role="menu" aria-label="Rate map options"
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAt(null)}}
         onKeyDown={e=>{if(e.key==='Escape')setAt(null)}}>
+        <details data-rate-types="">
+          <summary>{t('Change Current Map Type')}</summary>
+          {types.map(item=>item.children?<details key={item.id}>
+            <summary>{t(item.label)}</summary>
+            <div>{item.children.map(child=>choice(child,item.label))}</div>
+          </details>:choice(item,item.label))}
+        </details>
         <button role="menuitem" type="button" autoFocus data-rate-context=""
           onClick={()=>saveMode(false)}>{t('Save Rates…')}</button>
         <button role="menuitem" type="button" onClick={()=>saveMode(true)}>{t('Save Categories…')}</button>
