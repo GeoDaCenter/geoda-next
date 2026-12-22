@@ -1,22 +1,33 @@
 import React,{useState} from 'react';
 import {usePlotText} from './locale.jsx';
 
-export function TextReport({text,epoch,name,...attrs}){
+// CJK labels occupy two cells in the monospace text export.
+export const pad=(s,width,right=false)=>{
+  const cells=Array.from(s).reduce((n,c)=>n+(/[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60]/.test(c)?2:1),0);
+  const spaces=' '.repeat(Math.max(0,width-cells));
+  return right?spaces+s:s+spaces;
+};
+
+export async function saveReport(text,epoch,name,t){
+  if(window.study?.saveReport){
+    const result=await window.study.saveReport({epoch,name,bytes:new TextEncoder().encode(text),extension:'txt'});
+    if(result==='Canceled')return '';
+  }else{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    a.download=name+'.txt';
+    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+  }
+  return t(window.study?'Saved':'Download requested for')+' '+name+'.txt';
+}
+
+export function TextReport({text,epoch,name,saveAttrs,...attrs}){
   const t=usePlotText();
   const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState(null);
   async function save(){
     setBusy(true);message('');
     try{
-      if(window.study?.saveReport){
-        const result=await window.study.saveReport({epoch,name,bytes:new TextEncoder().encode(text),extension:'txt'});
-        if(result==='Canceled')return;
-      }else{
-        const a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-        a.download=name+'.txt';
-        try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-      }
-      message(t(window.study?'Saved':'Download requested for')+' '+name+'.txt');
+      message(await saveReport(text,epoch,name,t));
     }catch(e){message(t(e.message))}finally{setBusy(false)}
   }
   async function copy(value){
@@ -36,7 +47,7 @@ export function TextReport({text,epoch,name,...attrs}){
     onClick={()=>place(null)} onKeyDown={e=>{if(e.key==='Escape')place(null)}}>
     <div className="xp-row" style={{display:'flex',gap:8,padding:10,position:'sticky',top:0,background:'Canvas',color:'CanvasText'}}>
       <button data-copy-report="" onClick={()=>copy(text)}>{t('Copy report')}</button>
-      <button data-save-report="" onClick={save} disabled={busy}>{t('Save Regression Results')}</button>
+      <button {...saveAttrs} data-save-report="" onClick={save} disabled={busy}>{t('Save Regression Results')}</button>
       <span role="status">{notice}</span>
     </div>
     <pre style={{userSelect:'text',font:'13px/1.5 ui-monospace,monospace',margin:14}} onContextMenu={context}>{text}</pre>

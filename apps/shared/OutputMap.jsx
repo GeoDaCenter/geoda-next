@@ -108,7 +108,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
-  if(m.renderer==='regressionReport')return <RegressionReport text={m.text}/>;
+  if(m.renderer==='regressionReport')return <RegressionReport text={m.text} epoch={epoch}/>;
   if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>

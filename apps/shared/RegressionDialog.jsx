@@ -3,7 +3,8 @@ import {Models} from './Models.jsx';
 import {MapHost} from './MapWindow.jsx';
 import {usePlotText} from './locale.jsx';
 import {classicOptions,classicSpec,defaults,estimators,outputs,saveColumns} from './classicRegression.cjs';
-import {downloadReport,regressionText} from './RegressionReport.jsx';
+import {saveReport} from './TextReport.jsx';
+import {regressionText} from './RegressionReport.jsx';
 
 function SaveResults({fit,columns,submit,cancel,t}){
   const ref=useRef();
@@ -39,6 +40,7 @@ export function RegressionDialog(props){
   const covariate=x.includes(right)?right:x[0];
   const [latest,store]=useState(null),[save,ask]=useState(false);
   const [busy,working]=useState(false),[error,warn]=useState('');
+  const [notice,message]=useState('');
   const valid=classicOptions(fields,o);
   const current=latest&&latest.fields===fields&&latest.options===o;
   const pending=useRef(false);
@@ -53,7 +55,7 @@ export function RegressionDialog(props){
   const available=o.weights!=='active'||data.hasWeights;
   const weights={none:t('None'),queen:t('Queen'),rook:t('Rook'),active:activeWeights||t('Active weights')};
   function clear(){
-    warn('');
+    warn('');message('');
     if(current)record?.(null,null,null);
   }
   function settings(patch){clear();set({...o,...patch})}
@@ -74,10 +76,14 @@ export function RegressionDialog(props){
     try{
       const result=fit??await run(classicSpec({fields,options:o}));
       if(o.weights==='active'&&lastWeights.current!==activeWeights)throw Error(t('Weights changed. Run again.'));
-      const text=regressionText(data.name,{fields,options:o},result,t);
-      store({fields,options:o,result,text});
+      const report='>>'+new Date().toISOString()+'\n'+regressionText(data.name,{fields,options:o},result,t);
+      const reports=[report,...props.reportLog].slice(0,10);
+      props.reportLog.splice(0,props.reportLog.length,...reports);
+      const text=reports.join('\n');
+      message('');
+      store({fields,options:o,result,reports,text});
       const {fitted,residuals,pred_error,solver,...stats}=result;
-      record?.(fields,o,{...stats,outputs:{keys:data.keys,model:result.model,fitted,residuals,pred_error}});
+      record?.(fields,o,{...stats,outputs:{reports,keys:data.keys,model:result.model,fitted,residuals,pred_error}});
       if(open)show(text);
     }catch(e){warn(e.message)}
     finally{pending.current=false;working(false)}
@@ -85,6 +91,12 @@ export function RegressionDialog(props){
   useEffect(()=>{
     if(view?.options?.classic&&(initialFit||data.keys.length<=5000))execute(initialFit,false);
   },[]);
+  async function saveFile(){
+    working(true);message('');warn('');
+    try{message(await saveReport(latest.text,props.epoch,'Regression',t))}
+    catch(e){warn(t(e.message))}
+    finally{working(false)}
+  }
   async function saveTable(columns){
     if(!current||busy)return;
     ask(false);working(true);
@@ -137,13 +149,15 @@ export function RegressionDialog(props){
           {check('predictions','Pred. Val. and Res.')}{check('coefficientMatrix','Coeff. Var. Mat.')}{check('whiteTest','White Test',o.estimator!=='ols')}
         </div>
       </fieldset>
+      {notice&&<p role="status">{notice}</p>}
       {error&&<p role="alert">{error}</p>}
       {latest&&<div role="status"><button data-report="" onClick={()=>show(latest.text)}>{t('Regression Report')}</button>
-        {t(estimators[latest.result.model])} · {latest.fields[0]} · n = {latest.result.n} · R² = {latest.result.r2.toFixed(6)}</div>}
+        {t(estimators[latest.result.model])} · {latest.fields[0]} · n = {latest.result.n} · R² = {latest.result.r2.toFixed(6)}
+        {latest.reports.length===10&&' · '+t('Latest 10 reports')}</div>}
       <footer>
         <button id="reg-run" disabled={!valid||!available} onClick={()=>execute()}>{t('Run')}</button>
         <button id="reg-table" disabled={!current} onClick={()=>ask(true)}>{t('Save to Table')}</button>
-        <button id="reg-file" disabled={!latest} onClick={()=>downloadReport(latest.text)}>{t('Save to File')}</button>
+        <button id="reg-file" disabled={!latest} onClick={saveFile}>{t('Save to File')}</button>
         <button id="reg-reset" onClick={reset}>{t('Reset')}</button><button onClick={onClose}>{t('Close')}</button>
       </footer>
     </fieldset>

@@ -1,24 +1,33 @@
-import React,{useState} from 'react';
-import {usePlotText} from './locale.jsx';
+import React from 'react';
+import {TextReport,pad} from './TextReport.jsx';
 import {estimators} from './classicRegression.cjs';
 
 export function regressionText(dataset,view,r,t){
   const {fields:[y],options:o}=view;
   const fmt=v=>Number.isFinite(v)?Number(v.toPrecision(7)).toString():'—';
   const lines=[t('Regression Report')+' · '+t(estimators[o.estimator]),'',
-    t('Data set')+'   '+dataset,t('Dependent variable')+'   '+y,t('Weights File')+'   '+t(o.weights),''];
-  for(const [label,value] of [['Number of observations',r.n],['Mean dependent variable',r.mean],['S.D. dependent variable',r.sd],
-    ['Degrees of freedom',r.df],['R²',r.r2],['Adjusted R²',r.adjusted_r2],['F statistic',r.f],['Probability',r.fProb],
-    ['Residual sum of squares',r.sse],['Log likelihood',r.loglik],['Variance',r.sigma2],['ML variance',r.ml_sigma2],
-    ['Akaike information criterion',r.aic],['Schwarz criterion',r.bic],['Condition number',r.condition]]){
-    if(value!=null)lines.push(t(label).padEnd(31)+'  '+fmt(value));
-  }
-  const row=a=>lines.push(a.map(x=>String(x).padStart(15)).join(' '));
+    t('Data set')+'   '+dataset,t('Weights File')+'   '+t(o.weights),''];
+  const pair=(a,b,c,d)=>{
+    const item=(k,v)=>v==null?'':pad(t(k),28)+' '+(typeof v==='string'?v:fmt(v));
+    if(b!=null||d!=null)lines.push(pad(item(a,b),43)+'  '+item(c,d));
+  };
+  pair('Dependent variable',y,'Number of observations',r.n);
+  pair('Mean dependent variable',r.mean,'Number of variables',r.names.length);
+  pair('S.D. dependent variable',r.sd,'Degrees of freedom',r.df);
   lines.push('');
+  pair('R²',r.r2,'F statistic',r.f);
+  pair('Adjusted R²',r.adjusted_r2,'F probability',r.fProb);
+  pair('Residual sum of squares',r.sse,'Log likelihood',r.loglik);
+  pair('Variance',r.sigma2,'Akaike information criterion',r.aic);
+  pair('S.E. of regression',r.sigma2>=0&&r.sigma2!=null?Math.sqrt(r.sigma2):null,'Schwarz criterion',r.bic);
+  pair('ML variance',r.ml_sigma2,'S.E. of regression (ML)',r.ml_sigma2>=0&&r.ml_sigma2!=null?Math.sqrt(r.ml_sigma2):null);
+  const row=a=>lines.push(a.map(x=>pad(String(x),15,true)).join(' '));
+  lines.push('','-'.repeat(79));
   row(['Variable','Coefficient','Std. error',r.model==='ols'?'t statistic':'z statistic','Probability'].map(t));
   r.names.forEach((v,i)=>row([v,...[r.beta,r.se,r.stat,r.p].map(a=>fmt(a[i]))]));
-  lines.push('',t('Regression diagnostics'));
-  for(const d of r.diagnostics)if(d.id!=='f')lines.push(t(d.name).padEnd(28)+'  df = '+(d.df??'—')+'   '+fmt(d.stat)+'   p = '+fmt(d.p));
+  lines.push('-'.repeat(79),'',t('Regression diagnostics'));
+  if(r.condition!=null)lines.push(pad(t('Condition number'),28)+'  '+fmt(r.condition));
+  for(const d of r.diagnostics)if(d.id!=='f')lines.push(pad(t(d.name),28)+'  df = '+(d.df??'—')+'   '+fmt(d.stat)+'   p = '+fmt(d.p));
   if(r.model==='ols'&&o.whiteTest&&!r.diagnostics.some(d=>d.id==='white'))lines.push(t('White test unavailable for this design.'));
   if(o.coefficientMatrix&&r.vm){
     lines.push('',t('Coefficients variance matrix'));
@@ -30,33 +39,9 @@ export function regressionText(dataset,view,r,t){
     row(['Obs.',y,'Predicted Value','Residual',...(r.model==='ols'?[]:['Prediction Error'])].map((k,i)=>i===1?k:t(k)));
     r.fitted.forEach((v,i)=>row([i+1,fmt(v+r.pred_error[i]),fmt(v),fmt(r.residuals[i]),...(r.model==='ols'?[]:[fmt(r.pred_error[i])])]));
   }
-  return lines.join('\n')+'\n';
+  lines.push('', '='.repeat(30)+' '+t('End of report')+' '+'='.repeat(30));
+  return lines.map(line=>line.trimEnd()).join('\n')+'\n';
 }
-export function downloadReport(text){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-  a.download='Regression.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-}
-export function RegressionReport({text}){
-  const t=usePlotText(),[status,set]=useState(''),[menu,place]=useState(null);
-  async function copy(selected=false){
-    const part=selected&&window.getSelection()?.toString();
-    place(null);
-    try{await navigator.clipboard.writeText(part||text);set(t('Copied'))}catch(e){set(e.message)}
-  }
-  return <section data-regression-report="" style={{height:'100%',overflow:'auto',position:'relative'}}
-    onClick={()=>place(null)} onKeyDown={e=>{if(e.key==='Escape')place(null)}}>
-    <div style={{display:'flex',gap:8,padding:10,position:'sticky',top:0,background:'Canvas',color:'CanvasText'}}>
-      <button onClick={()=>copy()}>{t('Copy report')}</button>
-      <button data-save-regression="" onClick={()=>downloadReport(text)}>{t('Save Regression Results')}</button>
-      <span role="status">{status}</span>
-    </div>
-    <pre style={{userSelect:'text',font:'13px/1.5 ui-monospace,monospace',margin:14}} onContextMenu={e=>{
-      e.preventDefault();
-      const box=e.currentTarget.parentElement;
-      const rect=box.getBoundingClientRect();
-      place({top:box.scrollTop+Math.min(e.clientY-rect.top,rect.height-40),left:box.scrollLeft+Math.min(e.clientX-rect.left,rect.width-96)});
-    }}>{text}</pre>
-    {menu&&<button autoFocus style={{position:'absolute',...menu,minWidth:84,padding:6}} onClick={()=>copy(true)} onBlur={()=>place(null)}>{t('Copy')}</button>}
-  </section>;
+export function RegressionReport({text,epoch}){
+  return <TextReport data-regression-report="" saveAttrs={{'data-save-regression':''}} text={text} epoch={epoch} name="Regression"/>;
 }

@@ -261,8 +261,8 @@ export const workspaceTools=[
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
   tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Accepts a global Moran window or a ready localScatter child with plotKind. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
     {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(1,3,string(64)),outputs:list(1,3,choice(...moranOutputs)),analytical:bool},['epoch','id']),
-  tool('regression_rows','Read fitted values, residuals and spatial prediction errors in source row order. Coefficients and diagnostics are in the regression window summary.',
-    {epoch,id,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
+  tool('regression_rows','Read fitted values, residuals and spatial prediction errors in source row order. Coefficients and diagnostics are in the regression window summary. Set report=true for localized reportText (last 10 runs, newest first) or run=1..10 for a single report. Rows always describe the current fit.',
+    {epoch,id,report:bool,run:integer(1,10),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
   tool('regression_save','Save one or more results from a classic regression to distinct new table columns. Prediction error is available only for spatial models.',
     {epoch,id,fitted:string(128),residuals:string(128),pred_error:string(128)},['epoch','id']),
   tool('averages_panel','Read the active Averages Chart regression, its localized reportText and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision. Set format in place of offset and limit to return the complete panel file as base64 up to 3 MiB.',
@@ -1835,8 +1835,11 @@ export async function workspaceCommand(name,args,host){
     if(!out||out.keys.length!==initial.rows)throw Error('Run the regression again');
     const {keys,fitted,residuals,pred_error}=out;
     if(name==='geoda_regression_rows'){
-      const {offset=0,limit=100}=args;
-      return {epoch,id:prior.id,total:keys.length,offset,rows:keys.slice(offset,offset+limit).map((key,j)=>{
+      const {offset=0,limit=100,run}=args;
+      const reports=out.reports??[];
+      if(run&&!reports[run-1])throw Error('This regression report is unavailable');
+      const reportText=run?reports[run-1]:args.report?reports.join('\n'):undefined;
+      return {epoch,id:prior.id,total:keys.length,offset,reportCount:reports.length,reportText,rows:keys.slice(offset,offset+limit).map((key,j)=>{
         const i=offset+j;
         return {key,fitted:fitted[i],residual:residuals[i],...(out.model==='ols'?{}:{predictionError:pred_error[i]})};
       })};

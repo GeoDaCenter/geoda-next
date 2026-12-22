@@ -1,4 +1,9 @@
 {
+  "End of report": "报告结束",
+  "S.E. of regression": "回归标准误",
+  "S.E. of regression (ML)": "回归标准误（极大似然）",
+  "Latest 10 reports": "最近 10 份报告",
+  "F probability": "F 检验概率",
   "Parquet (*.parquet)": "Parquet 表 (*.parquet)",
   "Arrow (*.arrow)": "Arrow 表 (*.arrow)",
   "ESRI File Geodatabase (*.gdb · ZIP)": "ESRI 文件地理数据库 (*.gdb · ZIP)",

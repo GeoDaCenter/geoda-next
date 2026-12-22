@@ -169,9 +169,10 @@ ipcMain.handle('classification-export',(event,options)=>{
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
 });
+const textReport=view=>['averagesReport','regressionReport'].includes(view?.role)||view?.kind==='regression';
 ipcMain.handle('study-report',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(view?.role!=='averagesReport'||options?.extension!=='txt')
+  if(!textReport(view)||options?.extension!=='txt')
     throw Error('Save text from a regression report.');
   return saveExport(event,options,false,view);
 });
@@ -224,7 +225,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=shape?.role==='averagesReport'?['txt']:['timeEditor','averages'].includes(shape?.kind)?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
+  const types=textReport(shape)?['txt']:['timeEditor','averages'].includes(shape?.kind)?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||

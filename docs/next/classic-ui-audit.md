@@ -34,7 +34,7 @@
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.6，七种时空表与 GAL 已测，远程数据库待补，下一项 Averages Chart|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.3，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，远程写库待补，下一项 Regression|
-|25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
+|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
 
 ## 打开项目、连接数据和表格
 
@@ -1150,6 +1150,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版 [§9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html) 对照：Save Dummy 打开与时空表相同的七种文件格式。Next 保留 TSV，增加 Arrow、Parquet、SQLite、ODS、DBF、压缩 File Geodatabase。Rust 按设计矩阵的单元顺序提供拟合值。MCP/WebMCP geoda_averages_panel 加 format 后返回完整小文件，继续校验选择版本。
 - 桌面中文、Web 英文 visit330 实测 SQLite 虚拟变量及勾选 Save Test Results 后确认保存 Parquet，两种文件各自与工具输出字节一致。read330.py 通过 GDAL 回读每份 1,140 行，按 ALTID 1807–2616 重算 4 个单元均值，核验 KEY、PERIOD、TIME、SPACE、INTERACT、预测和残差，误差低于 1e-9。两项反序和子组测试通过。其余共用写入器已在时空表测过，未在该窗口逐一实存。见 runs/phase330。
+
+### 25.2　回归报告与另存 · 阶段 331
+
+- 参考 [GeoDa Workbook](https://geodacenter.github.io/docs/geodaworkbook.pdf) 图 24.2–24.4，在旧版 Oaxaca 用 ppov_20、ALTID、peduc_20 连跑两次，第二次取消 White。新报告置顶，较早报告保留 White=126.2638。右键 Copy，回归框 Save to File 和报告工具栏 Save Regression Results 都弹出 Untitled.txt，取消后保留窗口。旧版 RegressionDlg.cpp 从报告框取全文。
+- 两端按窗口和数据版本保留最近 10 次、附 UTC 时间，估计量双栏对齐，表格只写当前拟合。共用 TextReport，默认文件名 Regression.txt。MCP / WebMCP 的 geoda_regression_rows 可选 report=true 或 run=1..10 读取完整历史或单份报告，行数据始终对应当前估计。历史不写入项目。
+- visit331 中文 Electron / Metal 与英文 Chromium 通过，检查报告顺序、第三份越界、右键复制 peduc_20 和整份复制的调用参数、独立报告保存与两份工具文本逐字一致。桌面选择路径由测试替代，真实写入新文件，浏览器检查下载 Blob。未改系统剪贴板，未覆盖旧文件。
 
 ## 复核依据
 

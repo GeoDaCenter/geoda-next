@@ -161,7 +161,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
       ) : analysis ? (
         <AnalysisTool {...props} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
-        <RegressionDialog {...props} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
+        <RegressionDialog {...props} reportLog={reportLog} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (
         <Models {...props} epoch={epoch} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
