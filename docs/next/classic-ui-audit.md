@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3、4.4、4.5、4.6、4.7|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -50,7 +50,7 @@
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
 |Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|两端已核对各模式、缺失值、邻居与状态保护，赋值和时间控件见 4.1、4.2|
-|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|Special 至 Rates 见 4.3–4.7，Date/Time 待核对|
+|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|六页见 4.3–4.8。另保留 Expression 页|
 
 ## 第三轮 Tools、Weights Manager、Maps and Rates
 
@@ -572,6 +572,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §6.2.2.1 率计算图](https://lanselin.github.io/introbook_vol1/pics/pics05/05_05_ratescalculator.png)。旧版默认 Raw Rate，结果与两个输入留空，保留 Add Variable 和权重入口，六种方法中两种空间率显示权重列表。实测 Spatial Rate 无权重 Apply 触发 Weight matrix required。核对 FieldNewCalcRateDlg.cpp 和 RateSmoothing.cpp。
 - Next 去掉数据集特例，空间方法须选权重，保留预览、换算倍数和写回确认。第六项 EB Rate Standardization 仅在表格，复用 Rust Moran 的未舍入率、方差截断与标准误。geoda_rate_calculate 支持 ebstandard。表格保留缺失行和零分母为 null，空间方法剔除无效邻居，无有效邻居的结果缺失。地图仍检查完整数据。
 - Electron/Metal 中文、Chromium 英文实测 gdp / pop 首行 3.427400914634146。acu_mic_4q / pop 按独立公式逐行比对 MCP/WebMCP 分页、界面和命令各写一列，184 行中 65 行缺失。3 个 Rust 测试通过，rates19 与旧版 C++ 固定结果 1472 项最大绝对误差 0。见 runs/phase220。
+
+### 4.8　Calculator / Date/Time · 阶段 221
+
+- [卷一 §2.4 图 2.19–2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。旧版默认 Get Year、输入和结果为空。展开六个命令，选择 Get Hour、临时列 Num216，输入 20201211162345 并 Apply，原窗口保留。常量的切位核对 FieldNewCalcDateTimeDlg.cpp，未从旧表读取该临时列。
+- Next Date/Time 支持变量和常量，默认写整数，预览分组可联动选择，格式全错禁止写回。共享变量属性中保存的自定义格式。Rust 解析本地日历时间，输入验证和类型转换共用，无时区偏移。MCP/WebMCP 的 geoda_calculator 用 op=date、part、pattern 和 x 或 constant。不同于旧版的直接数字切位，无效日历常量会报错。
+- runs/phase221：桌面中文和 Web 英文都核对 Carjackings 原版 1412 行 × 6 项、时刻常量、无效输入、预览计数间距、点击午夜 75 行、正午 44 行，分别写入 Hour221 和 Month221 逐行读回，十一月 207 行。Rust 另测闰日、错误日期、数值列和 AM/PM。分组时间操作数已接入，日期组未做界面专项验证。
 
 ## 复核依据
 

@@ -4,7 +4,7 @@ import {TimeOperands32} from './Table32.jsx';
 import { Lag22, RateWeights22 } from './Lag22.jsx';
 import { calculatorRates } from './rates19.cjs';
 import {usePlotText} from './locale.jsx';
-import { operations,specialDefaults } from './Calculator17.mjs';
+import { operations,specialDefaults,dateDefaults } from './Calculator17.mjs';
 
 const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', lag:'Spatial Lag', rates:'Rates', date:'Date/Time', expression:'Expression'};
 const hints = {
@@ -38,6 +38,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
   }
   function choose(id) {
     if (mode === id) return;
+    if(id==='date')return update(dateDefaults);
     if(id==='special')return update(specialDefaults);
     if(id==='bivariate')return update({mode:id,op:'add',x:'',a:'',y:'',b:''});
     if(id==='univariate')return update({mode:id,op:'assign',x:'',a:''});

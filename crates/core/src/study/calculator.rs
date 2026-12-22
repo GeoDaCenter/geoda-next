@@ -160,6 +160,12 @@ impl Binary {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Operation {
+    Date {
+        part: Part,
+        pattern: String,
+        x: Option<String>,
+        constant: Option<String>,
+    },
     Bivariate {
         method: Binary,
         x: Operand,
@@ -186,14 +192,117 @@ enum Operation {
     },
 }
 
+#[derive(Deserialize, Copy, Clone)]
+enum Part {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+}
+
+// Calendar components are local civil time, independent of the host time zone.
+// A time-only field has no date (GeoDa stores zero in the high digits).
+fn calendar(
+    ds: &Dataset,
+    part: Part,
+    pattern: &str,
+    field: Option<String>,
+    constant: Option<String>,
+) -> Result<Vec<f64>, String> {
+    use crate::dataset::variable17::{parse_calendar, validate_calendar_pattern};
+    use chrono::{Datelike, NaiveTime, Timelike};
+    validate_calendar_pattern(pattern)?;
+    let clock = !pattern.contains("%Y") && !pattern.contains("%y");
+    if pattern.is_empty() || (clock && !pattern.contains("%I") && !pattern.contains("%H")) {
+        return Err("Choose a calendar or clock format.".into());
+    }
+    let extract = |s: &str| -> Option<f64> {
+        let (date, time) = if clock {
+            (None, NaiveTime::parse_from_str(s.trim(), pattern).ok()?)
+        } else {
+            let dt = parse_calendar(s.trim(), pattern)?;
+            (Some(dt.date()), dt.time())
+        };
+        Some(match part {
+            Part::Year => date.map_or(0, |d| d.year()) as f64,
+            Part::Month => date.map_or(0, |d| d.month()) as f64,
+            Part::Day => date.map_or(0, |d| d.day()) as f64,
+            Part::Hour => time.hour() as f64,
+            Part::Minute => time.minute() as f64,
+            Part::Second => time.second() as f64,
+        })
+    };
+    match (field, constant) {
+        (Some(name), None) => {
+            let col = ds
+                .columns
+                .iter()
+                .position(|s| s == &name)
+                .ok_or("Unknown date column.")?;
+            Ok((0..ds.keys.len())
+                .map(|row| {
+                    match ds.cell(row, col) {
+                        Value::String(s) => extract(&s),
+                        Value::Number(v) => v.as_f64().and_then(|n| extract(&n.to_string())),
+                        _ => None,
+                    }
+                    .unwrap_or(f64::NAN)
+                })
+                .collect())
+        }
+        (None, Some(s)) if s.len() <= 128 => {
+            let value = extract(&s).ok_or("Date constant does not match the input format.")?;
+            Ok(vec![value; ds.keys.len()])
+        }
+        _ => Err("Choose a date field or a constant.".into()),
+    }
+}
+
+#[test]
+fn date_parts_use_calendar_fields_and_checked_constants() {
+    let ds = crate::csv::read(
+        b"stamp,n\n2024-02-29,20201211162345\n2023-02-29,20200318000506\n",
+        &Default::default(),
+    )
+    .unwrap();
+    let run = |opts: Value| calculate(&ds, &opts);
+    let day = run(json!({"op":"date","part":"Day","x":"stamp","pattern":"%Y-%m-%d"})).unwrap();
+    assert_eq!(day["values"], json!([29., null]));
+    let hour = run(json!({"op":"date","part":"Hour","x":"n","pattern":"%Y%m%d%H%M%S"})).unwrap();
+    assert_eq!(hour["values"], json!([16., 0.]));
+    for (s, h) in [("12:35:03 AM", 0.), ("12:35:03 PM", 12.)] {
+        let v =
+            run(json!({"op":"date","part":"Hour","constant":s,"pattern":"%I:%M:%S %p"})).unwrap();
+        assert_eq!(v["values"], json!([h, h]));
+    }
+    for bad in [
+        json!({"part":"Year","constant":"20230229"}),
+        json!({"part":"Hour","x":"n","constant":"20241231"}),
+        json!({"part":"Year","x":"absent"}),
+    ] {
+        let mut v = bad;
+        v["pattern"] = json!("%Y%m%d");
+        v["op"] = json!("date");
+        assert!(run(v).is_err());
+    }
+}
+
 pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let op: Operation = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
     let nullable = matches!(
         op,
-        Operation::Univariate { .. } | Operation::Bivariate { .. }
+        Operation::Date { .. } | Operation::Univariate { .. } | Operation::Bivariate { .. }
     );
     let values: Vec<f64> = match op {
+        Operation::Date {
+            part,
+            pattern,
+            x,
+            constant,
+        } => calendar(ds, part, &pattern, x, constant)?,
         Operation::Bivariate { method, x, y } => {
             let mut values = x.resolve(ds)?;
             for (v, right) in values.iter_mut().zip(y.resolve(ds)?) {

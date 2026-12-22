@@ -16,7 +16,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { calculatorFields as rateFields } from './rates19.cjs';
-import { specialDefaults,calculatorOptions,dateFormula, dates, formats, enumerate } from './Calculator17.mjs';
+import { specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -63,11 +63,16 @@ function Insert({ label, entries, insert }) {
 function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }) {
   const t=usePlotText();
   const editor = useRef(null);
-  const {dateColumn='',dateFormat='%m/%d/%Y %I:%M:%S %p',datePart=''}=settings;
+  const {dateColumn,dateFormat,datePart,dateConstant}={...dateDefaults,...settings};
+  const [savedPatterns]=useState(readPatterns);
   function changeDate(patch) {
-    const next={mode:'date',dateColumn,dateFormat,datePart,...patch};
+    const next={...dateDefaults,...settings,mode:'date',...patch};
+    if('dateColumn' in patch){
+      next.dateColumnAll=false;
+      next.dateConstant='';
+    }
     update(next);
-    if(patch.datePart&&(!field||field===datePart))setField(patch.datePart);
+    if((next.dateColumn||next.dateConstant)&&(!field||field===datePart))setField(next.datePart);
   }
   function insert(text) {
     const el = editor.current;
@@ -117,33 +122,37 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
       )}
       {['expression','date'].includes(settings.mode) &&
       <details className="tool-wide" open={settings.mode==='date'} onToggle={e=>{
-        if(e.currentTarget.open && settings.mode!=='date') update({mode:'date'});
+        if(e.currentTarget.open && settings.mode!=='date') update(dateDefaults);
       }}>
-        <summary hidden>Date &amp; Time</summary>
-        <div className="tool-insert">
-          <label>Variable
+        <summary hidden>{t('Date/Time')}</summary>
+        <div className="tool-insert" style={{flexWrap:'wrap'}}>
+          <label>{t('Operator')}
+            <select id="calc-date-part" value={datePart} onChange={e=>changeDate({datePart:e.target.value})}>
+              {dates.map(p=><option key={p} value={p}>{t('Get '+p)}</option>)}
+            </select>
+          </label>
+          <label>{t('Variable / Constant')}
             <select id="calc-date-column" value={dateColumn} onChange={e=>changeDate({dateColumn:e.target.value})}>
-              <option value="">Choose a date column</option>
-              {fields.filter(c=>!c.type.startsWith('GEOMETRY')).map(c=>
+              <option value="">{t('Constant…')}</option>
+              {fields.filter(c=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY')).map(c=>
                 <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </label>
-          <label>Input format
+          {!dateColumn&&<label>{t('Date constant')}
+            <input id="calc-date-constant" maxLength={128} value={dateConstant} placeholder={formats[dateFormat]||dateFormat}
+              onChange={e=>changeDate({dateConstant:e.target.value})}/>
+          </label>}
+          <label>{t('Input format')}
             <select id="calc-date-format" value={dateFormat} onChange={e=>changeDate({dateFormat:e.target.value})}>
               {options(formats)}
-            </select>
-          </label>
-          <label>Extract
-            <select id="calc-date-part" value={datePart} disabled={!dateColumn} onChange={e=>changeDate({datePart:e.target.value})}>
-              <option disabled value="">Use function…</option>
-              {dates.map(p=><option key={p} value={p}>Get {p}</option>)}
+              {savedPatterns.filter(p=>!Object.hasOwn(formats,p)).map(p=><option key={p}>{p}</option>)}
             </select>
           </label>
         </div>
-        <small>Select a value in the preview to highlight matching records. Unrecognized dates become missing values.</small>
+        <small>{t('Select a value in the preview to highlight matching records. Unrecognized dates become missing values.')}</small>
       </details>}
-      {['expression','date'].includes(settings.mode) && <label className="tool-wide">
-        Expression
+      {(settings.mode==='expression'||settings.mode==='date'&&dateColumn) && <label className="tool-wide">
+        {t('Expression')}
         <textarea
           id="calc-expression"
           value={expression}
@@ -490,9 +499,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
-    (tool !== 'calculate' || (rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y && (!settings.op.startsWith('spatial') || stats.project?.weightNames?.includes(settings.name))) : calculated.trim()));
+    (tool !== 'calculate' || (settings.mode==='date' ? settings.dateColumn||settings.dateConstant.trim() : rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y && (!settings.op.startsWith('spatial') || stats.project?.weightNames?.includes(settings.name))) : calculated.trim()));
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
-  const fail = (e) => setError(e.message || String(e));
+  const fail = (e) => setError(t(e.message || String(e)));
 
   async function execute(task) {
     const id = ++generation.current;
@@ -662,7 +671,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           }
         : { field: name, expression: calculated, ...(existing&&{replace:true}) };
       let result;
-      if(tool==='calculate'&&['special','univariate','bivariate'].includes(settings.mode)){
+      if(tool==='calculate'&&['special','univariate','bivariate','date'].includes(settings.mode)){
         const options=calculatorOptions(settings,true);
         const {keys,values}=await client.calculator({epoch,options});
         result={keys,values,sourceKeys:keys,field:name,seed:options.seed};
@@ -712,7 +721,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     try {
       await execute(async () => {
         const edit=existing?replaceEdit(result.apply,review,typed):
-          target?resultEdit(result.apply,target):result.apply;
+          target?resultEdit(result.apply,target):
+          single&&settings.mode==='date'?resultEdit(result.apply,{kind:'integer',position:'first'}):result.apply;
         await client.apply({ epoch, ...edit });
       });
     } finally {

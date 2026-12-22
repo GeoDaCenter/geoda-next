@@ -14,6 +14,22 @@ export const operations = {
   bivariate: { add:'ADD', subtract:'SUBTRACT', multiply:'MULTIPLY', divide:'DIVIDE', power:'POWER' },
 };
 
+const historyKey='geoda.datePatterns.v1';
+export const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
+  /%[de]/.test(s) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
+export function readPatterns() {
+  try {
+    return JSON.parse(localStorage.getItem(historyKey)||'[]').filter(validPattern).slice(0,8);
+  } catch { return []; }
+}
+// Store only the pattern, never an input value. Conversion remains usable
+// when a browser disallows persistent preferences.
+export function writePatterns(patterns) {
+  try { localStorage.setItem(historyKey,JSON.stringify(patterns)); return true; }
+  catch { return false; }
+}
+
+export const dateDefaults={mode:'date',datePart:'Year',dateFormat:'%m/%d/%Y %I:%M:%S %p',dateColumn:'',dateConstant:''};
 export const dates = ['Year','Month','Day','Hour','Minute','Second'];
 export const formats = {
   '%m/%d/%Y %I:%M:%S %p': 'MM/DD/YYYY hh:mm:ss AM/PM',
@@ -21,13 +37,14 @@ export const formats = {
   '%d/%m/%Y': 'DD/MM/YYYY',
   '%Y-%m-%d': 'YYYY-MM-DD',
   '%Y-%m-%d %H:%M:%S': 'YYYY-MM-DD HH:mm:ss',
+  '%Y%m%d': 'YYYYMMDD',
   '%Y%m%d%H%M%S': 'YYYYMMDDHHmmss',
   '%H:%M:%S': 'HH:mm:ss',
   '%I:%M:%S %p': 'hh:mm:ss AM/PM',
 };
 
 export function dateFormula(column, format, part) {
-  if (!column || !Object.hasOwn(formats,format) || !dates.includes(part)) throw Error('Choose a date and format.');
+  if (!column || (!Object.hasOwn(formats,format)&&!validPattern(format)) || !dates.includes(part)) throw Error('Choose a date and format.');
   return part.toLowerCase() + "(try_strptime(" + quoted(column) + "::VARCHAR, '" + format + "'))";
 }
 
@@ -82,6 +99,10 @@ export function unaryOptions({op,x,a,fixedShuffle,shuffleSeed},preview=false){
 }
 
 export function calculatorOptions(settings,preview=false){
+  if(settings.mode==='date'){
+    const {datePart:part,dateFormat:pattern,dateColumn:x,dateConstant:constant}=settings;
+    return {op:'date',part,pattern,...(x?{x}:{constant})};
+  }
   if(settings.mode==='special')return specialOptions(settings,preview);
   if(settings.mode==='univariate')return unaryOptions(settings,preview);
   const {op,x,a,y,b}=settings;

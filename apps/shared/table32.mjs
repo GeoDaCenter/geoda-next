@@ -6,6 +6,7 @@ import {toolPreview} from './DataTools.mjs';
 
 export function operands(settings) {
   switch(settings.mode){
+    case 'date':return ['dateColumn'];
     case 'rates':case 'bivariate':return ['x','y'];
     case 'univariate':case 'lag':return ['x'];
     default:return [];

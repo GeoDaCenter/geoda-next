@@ -1,25 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
-import { formats } from './Calculator17.mjs';
+import { formats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
 import { InsertPosition } from './Result117.jsx';
 import { insertPosition } from './result117.mjs';
 
 import {affectedViews,viewFields} from './view-state.cjs';
 const studyTitles={matrix:'Scatter Plot Matrix',conditional:'Conditional Plot',hdbscan30:'HDBSCAN',ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
-const historyKey='geoda.datePatterns.v1';
-const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
-  /%[de]/.test(s) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
-function readPatterns() {
-  try {
-    return JSON.parse(localStorage.getItem(historyKey)||'[]').filter(validPattern).slice(0,8);
-  } catch { return []; }
-}
-// Store only the pattern, never an input value. Conversion remains usable
-// when a browser disallows persistent preferences.
-function writePatterns(patterns) {
-  try { localStorage.setItem(historyKey,JSON.stringify(patterns)); return true; }
-  catch { return false; }
-}
 const iso='%Y-%m-%d %H:%M:%S';
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=kind=>['integer','number'].includes(kind);

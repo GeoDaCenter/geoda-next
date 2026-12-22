@@ -202,7 +202,7 @@ impl Edit {
     }
 }
 
-fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
+pub(crate) fn validate_calendar_pattern(pattern: &str) -> Result<(), &'static str> {
     // Accept only clock/calendar tokens. Time zone offsets or fractions
     // cannot be silently discarded when creating a second-resolution value.
     let mut tokens = pattern.chars();
@@ -218,6 +218,10 @@ fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
             return Err("unsupported date/time token");
         }
     }
+    Ok(())
+}
+
+pub(crate) fn parse_calendar(s: &str, pattern: &str) -> Option<NaiveDateTime> {
     let time = if pattern.contains("%H") || pattern.contains("%I") {
         NaiveDateTime::parse_from_str(s, pattern).ok()
     } else if pattern.contains("%S") || pattern.contains("%M") || pattern.contains("%p") {
@@ -227,9 +231,12 @@ fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
             .ok()
             .and_then(|d| d.and_hms_opt(0, 0, 0))
     };
-    let dt = time
-        .filter(|d| (1..=9999).contains(&d.year()))
-        .ok_or("date/time does not match the input format")?;
+    time.filter(|d| (1..=9999).contains(&d.year()))
+}
+
+fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
+    validate_calendar_pattern(pattern)?;
+    let dt = parse_calendar(s, pattern).ok_or("date/time does not match the input format")?;
     Ok(dt.format(ISO).to_string())
 }
 

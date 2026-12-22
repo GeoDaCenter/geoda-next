@@ -12,7 +12,8 @@ async function date16(part) {
     throw Error('Date & Time: '+q('#tools-ready')?.innerText);
   }
   await wait(()=>q('#tools-ready')?.dataset.ready==='true');
-  q('#calc-date-column').closest('details').open=true;
+  q('#calc-date').click();
+  await wait(()=>q('#calc-date-column'));
   for (const [selector,v] of [['#calc-date-column','Date'],['#calc-date-part',part]]){
     const el=q(selector);
     el.value=v;
