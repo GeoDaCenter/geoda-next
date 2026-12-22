@@ -68,14 +68,22 @@ function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,in
 
 // Geographic geometry is stored in WGS84. Preserve the longitude/latitude
 // ratio at the layer midpoint and compute area-weighted centers with holes.
-export function layout(geometry){
-  const shapes=geometry.map(g=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
+export function layout(geometry,mercator=false){
+  let shapes=geometry.map(g=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
+  const rad=Math.PI/180;
+  if(mercator){
+    mercator=shapes.some(s=>s.length)&&shapes.every(s=>s.every(part=>part.every(ring=>
+      ring.every(([x,y])=>Math.abs(x)<=180&&Math.abs(y)<=85.05112878))));
+    if(mercator)shapes=shapes.map(s=>s.map(part=>part.map(ring=>
+      ring.map(([x,y])=>[x*rad,Math.asinh(Math.tan(y*rad))]))));
+  }
   let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
   for(const shape of shapes)for(const part of shape)for(const ring of part)for(const [x,y]of ring){
     l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,y);t=Math.max(t,y);
   }
-  const ratio=Math.cos((t+b)*Math.PI/360);
-  const scale=Math.min(550/((r-l||1)*ratio),345/(t-b||1));
+  const ratio=mercator?1:Math.cos((t+b)*Math.PI/360);
+  const fallback=mercator?1e-6:1;
+  const scale=Math.min(550/((r-l||fallback)*ratio),345/(t-b||fallback));
   const point=([x,y])=>[292+(x-(l+r)/2)*scale*ratio,185-(y-(b+t)/2)*scale];
   const rounded=p=>p.map(x=>+x.toFixed(2));
   const centers=[];
@@ -105,7 +113,8 @@ export function layout(geometry){
   const width=Math.min(584,Math.max(40,(r-l)*ratio*scale+24));
   const height=Math.min(370,Math.max(40,(t-b)*scale+24));
   const bounds=Number.isFinite(width+height)?[292-width/2,185-height/2,width,height]:[0,0,584,370];
-  return {centers,paths,bounds};
+  const extent=mercator?[(l+r)/2-292/scale,-(b+t)/2-185/scale,584/scale,370/scale]:null;
+  return {centers,paths,bounds,...(extent&&{extent})};
 }
 
 function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){

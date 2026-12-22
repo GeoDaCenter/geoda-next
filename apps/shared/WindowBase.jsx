@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {mapLayout} from './geometry18.mjs';
 import {BaseMap36} from './BaseMap36.jsx';
-import {OnlineMap} from './onlineMap.jsx';
+import {OnlineMap,keyFor} from './onlineMap.jsx';
 import {onlineThemes} from './view-state.cjs';
 
 const rgb=c=>'rgb('+c.join(',')+')';
@@ -22,7 +22,7 @@ const Offline=React.memo(function Offline({tiles}){
   </g>;
 });
 
-export function useWindowBase({single,outline,opts,state,queue,live}){
+export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent}){
   const t=usePlotText();
   const [style,setStyle]=useState(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
@@ -35,7 +35,7 @@ export function useWindowBase({single,outline,opts,state,queue,live}){
   const {source,...rest}=style;
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
-  const layout=useMemo(()=>mapLayout(outline,enabled),[outline,enabled]);
+  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline,enabled),[outline,enabled,viewportExtent]);
   const extent=layout.extent;
   const project=useMemo(()=>{
     if(!single)return null;
@@ -64,12 +64,15 @@ export function useWindowBase({single,outline,opts,state,queue,live}){
   };
   const ready=enabled&&answer?.project===project;
   const tiles=ready&&answer.tiles;
-  const image=online&&allowed&&frame?.key===JSON.stringify([extent,project.camera,style])?frame:null;
+  const image=online&&allowed&&frame?.key===keyFor(project)?frame:null;
   const [left,top,width,height]=image?.bounds||[];
-  const controls=<>
-    <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
+  const prompt=<>
     {dialog&&<BaseMap36 local project={project} change={apply} close={()=>show(false)}/>}
     {ready&&answer.error&&<span role="alert">{answer.error}</span>}
+  </>;
+  const controls=<>
+    <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
+    {prompt}
   </>;
   const connection=online?<OnlineMap project={project} epoch={state.epoch}
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
@@ -78,6 +81,7 @@ export function useWindowBase({single,outline,opts,state,queue,live}){
     pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles}/>}
   </svg>:null;
   return {layout,controls,underlay,connection,ready:!enabled||ready,
+    prompt,open:()=>show(true),apply,tiles,image,
     opacity:underlay?1-style.transparency/100:1,
     summary:!enabled?'none':image?'online':!ready?'loading':answer.error?'unavailable':'offline',
     options:{basemap:source,...rest}};

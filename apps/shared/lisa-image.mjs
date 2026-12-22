@@ -64,6 +64,44 @@ function drawPair({left,right,type,summary}){
     '     ·     Neither  '+o.neither+'     ·     Untested  '+o.omitted,canvas.width/2,a.height+48,canvas.width-60);
   return canvas;
 }
+// Draw in the same viewport as the foreground so zoom, pan and clipping
+// affect the exported basemap and the classified geometries together.
+function drawBackdrop(ctx,base){
+  if(!base?.underlay)return;
+  const {tiles,image,viewport:{left,top,width,height}}=base;
+  ctx.save();
+  ctx.translate(left,top);
+  ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
+  if(image){
+    const [x,y,w,h]=image.bounds;
+    ctx.drawImage(image.image,x*width,y*height,w*width,h*height);
+  }else{
+    const rgb=c=>'rgb('+c.join(',')+')';
+    const {palette,land,rivers,roads,borders,cities,transport}=tiles;
+    const line=ring=>ring.forEach(([x,y],i)=>i?ctx.lineTo(x*width,y*height):ctx.moveTo(x*width,y*height));
+    ctx.fillStyle=rgb(palette.water);ctx.fillRect(0,0,width,height);
+    ctx.fillStyle=rgb(palette.land);
+    for(const part of land){
+      ctx.beginPath();
+      for(const ring of part){line(ring);ctx.closePath()}
+      ctx.fill('evenodd');
+    }
+    ctx.lineWidth=.8*width/620;
+    [rivers,roads,borders].forEach((lines,i)=>{
+      if(!lines?.length)return;
+      ctx.strokeStyle=rgb(i?transport[i-1]:palette.river);
+      ctx.beginPath();lines.forEach(line);ctx.stroke();
+    });
+    ctx.font=11*width/620+'px sans-serif';
+    ctx.fillStyle='#364352';ctx.strokeStyle='white';ctx.lineWidth=2*width/620;
+    for(const [[x,y],label] of cities){
+      ctx.strokeText(label,x*width,y*height);
+      ctx.fillText(label,x*width,y*height);
+    }
+  }
+  ctx.restore();
+}
+
 function draw(panel,type){
   if(type==='comparison')return drawPair(panel);
   const {geo,selected,result,view,status}=panel;
@@ -92,7 +130,7 @@ function draw(panel,type){
     const shape=paths[i];
     if(!shape)return;
     const marked=active.has(i);
-    ctx.globalAlpha=active.size&&!marked ? .43 : 1;
+    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1);
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
     ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
@@ -123,6 +161,7 @@ function draw(panel,type){
     const [x,y,z]=panel.camera??[.5,.5,1];
     ctx.beginPath();ctx.rect(195,41,605,377);ctx.clip();
     ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
+    drawBackdrop(ctx,panel.base);
     paths.forEach((_,i)=>paint(i));
   }
   ctx.restore();
@@ -177,15 +216,17 @@ export async function readLisaMap(args){
   if(map==='comparison')return readPair(panel,args);
   if(args.navigate){
     if(!panel.setCamera)throw Error('Choose a single map.');
+    if(args.style&&!panel.base?.configure)throw Error('This layer has no geographic extent.');
     if(args.camera)panel.setCamera(args.camera);
-    return {camera:args.camera??panel.camera};
+    if(args.style)panel.base.configure(args.style);
+    return {camera:panel.camera,style:panel.base?.options,background:panel.base?.summary};
   }
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
-  if(panel.camera)meta.camera=panel.camera;
+  if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
   if(split)meta.conditional=cellSummary(split,view);
   if(output==='png'){
     if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for PNG');

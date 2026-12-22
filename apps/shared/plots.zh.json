@@ -1,4 +1,5 @@
 {
+  "Loading tiles": "正在加载瓦片",
   "Inference Settings": "推断设置",
   "Input significance": "输入显著性水平",
   "The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.": "阈值低于可达到的最小伪 p 值。请增加置换次数。",

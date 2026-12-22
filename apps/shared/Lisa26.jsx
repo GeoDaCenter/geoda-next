@@ -38,6 +38,7 @@ function useLisaText(){
   return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
+import {useLisaBase} from './LisaBase.jsx';
 import {useSvgNavigation} from './CartogramNavigation.jsx';
 import {MapHost,MapWindow,LinkedLisa} from './MapWindow.jsx';
 import {LisaMenu,menuStyle,shapes,ShapeOptions,useLisaMenu} from './LisaOptions.jsx';
@@ -130,7 +131,7 @@ export const css=`
 }
 `;
 
-function GeoMap({type,navigation,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
+function GeoMap({type,navigation,base,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
@@ -145,12 +146,13 @@ function GeoMap({type,navigation,boxValues,geo,keys,selected,onSelect,onPreview,
     const {color,label}=palette.get(view[type][i]);
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
-      fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
+      fillRule="evenodd" fill={color} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)}
       vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
   return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} {...navigation?.bind} aria-label={titles[type]}>
+    {base?.layer}
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
     {overlay}
@@ -195,12 +197,13 @@ function MoranPanel({type,display,...props}){
   const tools=React.useRef(null);
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
+  const base=useLisaBase(props.geo,camera,epoch,display.run,props.split);
   const nav=useSvgNavigation(camera,setCamera,type,()=>{
     const marked=new Set(selected);
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
-  },()=>refresh(v=>v+1),584,370,'Map tools');
+  },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button});
   const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
-    ...(!props.split&&{camera,setCamera})};
+    ...(!props.split&&{camera,setCamera,base})};
   const title=t(titles[type]);
   const legend=view.legends[type];
   const tally=new Map();
@@ -237,16 +240,17 @@ function MoranPanel({type,display,...props}){
         </div>}
     </div>
     {!props.split&&nav.toolbar}
+    {base.prompt}{base.connection}
     <div className="lm-body">
       <div className="lisa-legend">{legend.map(({i,label,color,n})=>
         <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally.get(i)||0}
           onClick={e=>onSelect(matching(view[type],i),mode(e))}>
           <i style={{background:color}}/>{t(label)} ({n}){!!tally.get(i)&&<strong>{tally.get(i)}</strong>}
         </button>)}</div>
-      <div className="lm-canvas" onPointerLeave={()=>inspect(null)}
+      <div ref={base.canvas} className="lm-canvas" onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
         {props.split?<ClusterGrid {...props}/>:
-          <GeoMap key={redraw} {...props} type={type} navigation={nav} outlines/>}
+          <GeoMap key={redraw} {...props} type={type} navigation={nav} base={base} outlines/>}
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
@@ -419,7 +423,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [split,condition]=useState(initialResult?.partition??null);
   // Large saved analyses wait for an explicit OK. Keep their axes until that run.
   const pendingAxes=React.useRef(initialResult?null:saved);
-  const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
+  const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
   const cutoff=result?.inference[method];
   const otherView=useMemo(()=>{
     if(!other)return null;
@@ -442,7 +446,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [editing,editSettings]=useState(false);
   const {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger}=useLisaMenu(!result||busy||!!popup,'lisa26-options',undefined,t);
   const controls=React.useRef(null);
-  const display={controls,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+  const display={controls,run,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{

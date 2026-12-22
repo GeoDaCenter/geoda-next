@@ -22,7 +22,7 @@ export function useCartogramNavigation(initial,setCamera,identity,invertSelectio
   return useSvgNavigation(initial,setCamera,identity,invertSelection,redraw,620,500,'Cartogram tools',false);
 }
 
-export function useSvgNavigation(initial,setCamera,identity,invertSelection,redraw,width,height,label,rectZoom=true){
+export function useSvgNavigation(initial,setCamera,identity,invertSelection,redraw,width,height,label,rectZoom=true,extras={}){
   const project=([x,y,z])=>[width*(x-.5/z),height*(y-.5/z),width/z,height/z].join(' ');
   const t=useMapText();
   const [mode,tool]=useState('select');
@@ -103,8 +103,11 @@ export function useSvgNavigation(initial,setCamera,identity,invertSelection,redr
     {[[select,'Select','select'],[invert,'Invert Selection',null,invertSelection],
       [zoomIn,'Zoom In','zoomIn'],[zoomOut,'Zoom Out','zoomOut'],[pan,'Pan','pan'],
       [fit,'Full Extent',null,()=>{setCamera(full);tool('select')}],[refresh,'Refresh',null,redraw]].map(([icon,name,id,act])=>
-        <button key={name} type="button" data-cart-tool={id??(act===invertSelection?'invert':act===redraw?'refresh':'fit')} aria-label={t(name)} title={t(name)}
-          aria-pressed={id?mode===id:undefined} onClick={act??(()=>tool(id))}><img alt="" src={icon}/></button>)}
+        <React.Fragment key={name}>
+        {id==='zoomIn'&&extras.layers}
+        {act===redraw&&extras.basemap}
+        <button type="button" data-cart-tool={id??(act===invertSelection?'invert':act===redraw?'refresh':'fit')} aria-label={t(name)} title={t(name)}
+          aria-pressed={id?mode===id:undefined} onClick={act??(()=>tool(id))}><img alt="" src={icon}/></button></React.Fragment>)}
   </div>;
   const overlay=box&&<rect {...box} data-zoom-box="" stroke="#0767b9" fill="#2280d325" vectorEffect="non-scaling-stroke" pointerEvents="none"/>;
   return {bind,toolbar,overlay,mode};

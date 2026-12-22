@@ -79,7 +79,7 @@ function SaveLinked({model,host,close}){
   </form>;
 }
 
-export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCancel,mapReady}){
+export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
@@ -137,7 +137,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
       <MatchMap {...m} data={{keys:m.keys}} selected={selected} {...links}/>
     </div>
   </section>;
-  const display=m.colors?{...m,controls,id,epoch,status,setStatus,colors,changeColors,warn}:null;
+  const display=m.colors?{...m,run,controls,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
   const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
@@ -148,7 +148,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
     }catch(e){warn(e.message)}
     finally{wait(false)}
   }
-  function run(e){
+  function submitRandomization(e){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     infer({permutations:Number(form.get('permutations')),ranges:Number(form.get('ranges')),
@@ -174,7 +174,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         {submenu('Other (up to 99999)…','custom')}
       </>:linked&&menu?.page==='custom'?<>
         {back('Other permutations','random')}
-        <form onSubmit={run} data-linked-random="">
+        <form onSubmit={submitRandomization} data-linked-random="">
           {[['permutations','Permutations',9,99999],['seed','Random seed',0,Number.MAX_SAFE_INTEGER],['ranges','CPU ranges',1,256]].map(
             ([name,label,min,max])=><label key={name}>{t(label)}
               <input required name={name} style={{width:112,marginLeft:'auto'}} type="number" min={min} max={max} defaultValue={m.result[name]}/>

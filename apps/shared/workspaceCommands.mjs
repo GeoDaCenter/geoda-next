@@ -316,8 +316,9 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera to read.',
-    {epoch,id,map:choice('cluster','significance'),camera:list(3,3,number(-1,24))},['epoch','id','map']),
+  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
+    {epoch,id,map:choice('cluster','significance'),camera:list(3,3,number(-1,24)),
+      basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100)},['epoch','id','map']),
   tool('lisa_select','Brush all significant cores, their non-core neighbors or their union in one operation. Use a live local analysis or its linked significance map and the current workspace revision.',
     {epoch,id,scope:choice('cores','neighbors','both'),revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','scope','revision','mode']),
   tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without links or cell filters. A linked significance map also accepts scope while the source is open. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
@@ -1312,15 +1313,21 @@ export async function workspaceCommand(name,args,host){
     const camera=args.camera;
     if(camera&&(camera[0]>2||camera[1]>2||camera[2]<1))throw Error('Invalid map camera.');
     const read=()=>host.lisaMap({id:targetMap.id,map:args.map,navigate:true});
-    if(camera)await host.lisaMap({id:targetMap.id,map:args.map,navigate:true,camera});
+    const {epoch:unused,id,map,camera:requested,online,...settings}=args;
+    const style=Object.keys(settings).length?settings:undefined;
+    if(Object.hasOwn(onlineThemes,style?.basemap)!==(online===true))throw Error('Online styles require online=true.');
+    if(style&&(!style.basemap||style.basemap==='none'&&Object.keys(style).length>1))throw Error('Choose a basemap first.');
+    if(camera||style)await host.lisaMap({id:targetMap.id,map:args.map,navigate:true,camera,style});
     let actual=await read();
-    if(camera)for(let i=0;actual.camera.join()!==camera.join();i++){
-      if(i>=40)throw Error('Map did not confirm the requested camera.');
+    const pending=()=>camera&&actual.camera.join()!==camera.join()||style&&(
+      Object.entries(style).some(([k,v])=>actual.style?.[k]!==v)||actual.background==='loading');
+    for(let i=0;pending();i++){
+      if(i>=200)throw Error('Map did not confirm the requested camera or basemap.');
       await new Promise(resolve=>setTimeout(resolve,20));
       actual=await read();
     }
     if(!windows().some(v=>v.id===targetMap.id&&v.version===targetMap.version&&v.ready))throw Error('Stale local map');
-    return {epoch,id:targetMap.id,map:args.map,camera:actual.camera};
+    return {epoch,id:targetMap.id,map:args.map,...actual};
   }
   if(name==='geoda_lisa_select'){
     if(!prior.ready||!lisaSource?.ready||!localMaps.includes(lisaSource.kind)||lisaSource.options.compareKind||

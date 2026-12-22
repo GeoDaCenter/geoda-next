@@ -17,7 +17,7 @@ const sourceFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileSt
 export function currentFrame(project,preview=false){
   return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
 }
-const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
+export const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
 function load(){
   if(!engine)engine=new Promise((resolve,reject)=>{
     const path=window.geo||window.study?'../../dist/':'./';
@@ -89,9 +89,9 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     }
     async function draw(){
       try{
+        if(!navigator.onLine)throw Error('Offline');
         const gl=await load();
         if(canceled)return;
-        if(!navigator.onLine)throw Error('Offline');
         if(!camera.current){
           const style=await fetch(origin+'/styles/'+source,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'});
           if(!style.ok)throw Error('Style '+style.status);
@@ -138,7 +138,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
           if(canceled)return;
           window.geo.mapFrame(epoch,source,project.camera,bounds,bytes);
         }
-        if(isolated)receive.current({key,bounds,url:image.toDataURL()});
+        if(isolated)receive.current({key,bounds,image,url:image.toDataURL()});
         else frame={key,bounds,image,epoch,source:sourceFor(project),id:++frameId};
         status('ready');
         render.current?.();
@@ -158,9 +158,9 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
   return <>
     <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:frameWidth,height:frameHeight,pointerEvents:'none',visibility:'hidden'}}/>
     {producerOnly?<output hidden data-online-map={state} data-source={source} title={state==='fallback'?problem:''}>
-      {state==='fallback'?'Natural Earth':null}</output>:<div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
+      {state==='fallback'?'Natural Earth':null}</output>:<div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{...(isolated&&{flex:'none',height:28,boxSizing:'border-box',whiteSpace:'nowrap',overflow:'auto'}),font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
       {state==='ready'||(state==='loading'&&!isolated&&allowed&&currentFrame(project,true))?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
-        state==='loading'?t('Loading')+' '+t(onlineThemes[source])+' · Natural Earth':<>
+        state==='loading'?t('Loading tiles')+' '+t(onlineThemes[source])+' · Natural Earth':<>
         Natural Earth · {t(state==='offline'?'online tiles paused':'tiles unavailable')}{' '}
         <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>local?(allowed?request():local.connect()):enableTiles(epoch)}>
           {t(state==='offline'?'Connect to OpenFreeMap':'Retry')}</button></>}
