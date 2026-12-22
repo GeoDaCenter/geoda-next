@@ -1,4 +1,9 @@
 {
+  "The .gda project includes the data, variable order, time groups and open views. Saving leaves the original data source unchanged.": ".gda 项目包含数据、变量顺序、时间分组和已打开的视图。保存项目会保留原始数据文件。",
+  "Project filename": "项目文件名",
+  "Enter a project name without a path.": "请输入不含路径的项目名称。",
+  "Save Project": "保存项目",
+  "Choose location…": "选择位置…",
   "Project Information": "项目信息",
   "Project Title": "项目名称",
   "Project File": "项目文件",

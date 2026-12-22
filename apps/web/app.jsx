@@ -10,7 +10,8 @@ import {resultViews,editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
-import {projectFiles} from '../shared/project-files.cjs';
+import {SaveProject} from '../shared/SaveProject.jsx';
+import {projectFiles,projectName} from '../shared/project-files.cjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
 import mapInfo from '../shared/mapinfo208.cjs';
@@ -546,6 +547,10 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       try{
         return await workspaceCommand(name,args,{
           projectFiles:()=>origins.describe(latest.current.scene.project),
+          promptProject(filename){
+            if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first.');
+            flushSync(()=>setSavePrompt({filename,epoch:latest.current.epoch}));
+          },
           basemapSettings(live){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             flushSync(()=>showMap(true));
@@ -635,7 +640,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     return result.text;
   }
   const [saving,setSaving]=useState(false);
-  async function download() {
+  const [savePrompt,setSavePrompt]=useState(null);
+  const suggested=()=>projectName(origins.describe(project).projectFile||name)||'Project.gda';
+  async function download(filename=suggested()) {
     if(saving||opening.current)return;
     setSaving(true);
     try {
@@ -644,7 +651,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = name + '.gda';
+      link.download = filename;
       link.click();
       origins.saved(link.download);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1157,6 +1164,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   return (
     <>
       {dialogs}
+      {savePrompt?.epoch===epoch&&<SaveProject filename={savePrompt.filename} save={download} close={()=>setSavePrompt(null)}/>}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
@@ -1166,7 +1174,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           onOpen={openSource} onTable={revealTable} onShowMap={mapVisible?null:()=>setMapWindow(true)} demo={demo}
           onCloseProject={()=>{if(!opening.current&&!toolBusy.current&&!saving)close(latest.current.epoch)}}
           onEncode={()=>choose(true,'csv')}
-          saving={saving} onSave={download}
+          saving={saving} onSave={download} onSaveProject={()=>setSavePrompt({filename:suggested(),epoch})}
           key={'views-' + epoch} snapshot={studyWindows} automation={automation}
           restored={restore.current?.epoch===epoch?restore.current.views:[]}
           state={{

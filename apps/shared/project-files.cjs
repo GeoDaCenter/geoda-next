@@ -35,4 +35,11 @@ function projectFiles(){
 function details(info,files){
   return {...info,...files,proj4:info.sourceEpsg?proj4(info.sourceEpsg):null};
 }
-module.exports={projectFiles,details};
+function projectName(value){
+  if(typeof value!=='string')return null;
+  const base=value.trim().replace(/\.gda$/i,'');
+  if(!base||base.startsWith('.')||/[. ]$/.test(base)||/[\x00-\x1f\x7f/\\:*?"<>|]/.test(base)||
+     new TextEncoder().encode(base).length>200)return null;
+  return base+'.gda';
+}
+module.exports={projectFiles,details,projectName};

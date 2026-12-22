@@ -1,5 +1,6 @@
 import '../shared/appearance.mjs';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.jsx';
+import {SaveProject} from '../shared/SaveProject.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
 import { Connect } from '../shared/Connect.jsx';
 import { ClassicTools } from '../shared/ClassicTools.jsx';
@@ -141,6 +142,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,pro
   },[]);
   if(kind==='basemap')return <BaseMap36 live={live} project={project} close={close}
     change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex(l=>l.active),value})}/>;
+  if(kind==='saveProject')return <SaveProject filename={entry} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
   if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;
   if(kind==='image')return <ImageDialog {...view} epoch={epoch} close={close}/>;

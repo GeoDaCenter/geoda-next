@@ -50,15 +50,15 @@ async function run(){
         if(await project.slice(8,12).text()!=='DUCK'||await files.get(file).slice(0,signature.length).text()!==signature)throw Error('Format');
       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
     },
-    async save(wait){
+    async save(wait,prompt){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       try{
         URL.createObjectURL=function(blob){
           if(blob.type==='application/octet-stream')project=blob;
           return create.call(URL,blob);
         };
-        HTMLAnchorElement.prototype.click=function(){if(!this.download.endsWith('.gda'))throw Error('Project extension')};
-        q('[data-tool=SAVE]').click();
+        HTMLAnchorElement.prototype.click=function(){if(prompt&&this.download!==prompt||!this.download.endsWith('.gda'))throw Error('Project extension')};
+        q(prompt?'#save-project [type=submit]':'[data-tool=SAVE]').click();
         await wait(()=>{
           if(q('[role=alert]'))throw Error(q('[role=alert]').textContent);
           return project&&!q('[data-tool=CLOSE]').disabled;

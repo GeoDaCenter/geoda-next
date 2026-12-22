@@ -127,7 +127,7 @@ const tableTools = {
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, saving, onEncode, onCloseProject, demo }) {
+export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }) {
   const t=usePlotText();
   const [info,information]=useState(false);
   const serial = useRef(restored.length),
@@ -342,7 +342,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                       <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
                   </details>}
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
-                  <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
+                  <button disabled={saving} data-command="file-quick-save" onClick={()=>{setMenu(null);onSave()}}>{t('Save')}</button>
+                  <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSaveProject()}}>{t('Save Project')}…</button>
                   <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>{t('Project Information')}</button>
                   <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector('[data-tool=CLOSE]').click()}}>Close</button>
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>

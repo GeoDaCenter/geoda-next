@@ -457,6 +457,7 @@ function panel(kind,args={}){
     csv:['Import Table',1000,568],
     basemap:args.live?[menuLanguage==='zh'?'透明度设置':'Transparency Setup Dialog',450,258]:
       [menuLanguage==='zh'?'底图配置':'Basemap Configuration',470,560],
+    saveProject:[menuLanguage==='zh'?'保存项目':'Save Project',474,352],
     information:[menuLanguage==='zh'?'项目信息':'Project Information',658,720],
     overview:['Overview variables',540,390],
     image:['Save Image As',900,670],
@@ -526,7 +527,7 @@ ipcMain.on('legend-action',(event,id,rank)=>{
 let pendingCsv;
 const {localSource,checkSource}=require('./recent101.cjs');
 const recent=require('../shared/recent101.cjs').recentFiles(require('node:crypto').randomUUID);
-const {projectFiles,details:projectDetails}=require('../shared/project-files.cjs');
+const {projectFiles,details:projectDetails,projectName}=require('../shared/project-files.cjs');
 const origins=projectFiles();
 let pendingRecent,pendingFile;
 ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
@@ -832,17 +833,26 @@ ipcMain.on('open-drop', async (event,file,epoch)=>{
     if(current())await importFile(file,add,source,layer);
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
+function promptProject(filename){
+  if(projectSave||loading||closing||latest?.empty||panels.has('saveProject'))throw Error('Finish the current dialog first.');
+  const name=projectName(filename??origins.describe(latest.project).projectFile)||'Project.gda';
+  panel('saveProject',{entry:name});
+}
 async function fileDialog(action,filter,layer) {
   const project = { name: 'GeoDa Next project', extensions: ['gda','gdan'] };
   try {
     if (action === 'SAVE') {
       if(projectSave)return;
-      const result = await dialog.showSaveDialog(win, {
+      const version=latest.epoch;
+      const result=await dialog.showSaveDialog(win,{
         title: 'Save project',
         filters: [{name:'GeoDa Next DuckDB project',extensions:['gda']}],
-        defaultPath: 'Project.gda',
+        defaultPath: projectName(filter)||projectName(origins.describe(latest.project).projectFile)||'Project.gda',
       });
-      if (!closing && !result.canceled) saveFile(result.filePath);
+      if (!closing&&!result.canceled&&latest.epoch===version&&!loading){
+        if(!/\.gda$/i.test(result.filePath))throw Error('Choose a .gda file.');
+        saveFile(result.filePath);
+      }
       return;
     }
     const add = action==='OVERLAY'?'overlay':action==='ADD';
@@ -907,6 +917,8 @@ ipcMain.on('theme', (event, epoch, settings) => {
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base, fileType) => {
+  if(action==='SAVE_PROJECT'&&fromPanel(event,'saveProject')&&epoch===latest?.epoch&&!latest.empty&&!loading&&projectName(base))
+    return fileDialog('SAVE',base);
   if(fromPanel(event,'layerSettings')&&action==='LAYER_STYLE'&&epoch===latest.epoch)return mapPanel('layers');
   if (!(fromToolbar(event)||fromPanel(event,'layers')&&['INVERT','ADD'].includes(action)||action==='OPEN'&&fromPanel(event,'connect')) || pendingCsv) return;
   if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
@@ -930,6 +942,11 @@ function selectRows(action,epoch=latest?.epoch,base=latest?.rev){
   if(['UNDO','INVERT','CLEAR'].includes(action))send({op:'action',epoch,action,base});
 }
 const click = (id) => {
+  if(id==='file-save'){
+    if(panels.has('saveProject'))return panels.get('saveProject').window.focus();
+    if(!loading&&!closing&&!projectSave&&!latest?.empty)promptProject();
+    return;
+  }
   if(fullToolbar&&id==='spatial-open')return win.webContents.send('connect-source','spatial');
   if(fullToolbar&&['UNDO','INVERT','CLEAR'].includes(id))return selectRows(id);
   return win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
@@ -1410,7 +1427,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
-        projectFiles:()=>origins.describe(latest.project),
+        projectFiles:()=>origins.describe(latest.project),promptProject,
         dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
         join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
         merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),

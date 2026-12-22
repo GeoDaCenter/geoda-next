@@ -531,8 +531,9 @@ test('Chapter 7 chart settings survive a project round trip without cached fits'
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,85);
-  assert.equal(workspaceTools.length,75);
+  assert.equal(names.size,86);
+  assert.equal(workspaceTools.length,76);
+  assert(names.has('geoda_save_project'));
   assert(names.has('geoda_time_table'));
   assert(names.has('geoda_lisa_navigate'));
   assert(names.has('geoda_lisa_select'));
