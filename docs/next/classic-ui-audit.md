@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 K Medoids|两端实测降维、K Means、K Medians、K Medoids 和工具读写|下一项 Spectral，按第 19 项顺序推进|
+|19|Clusters|操作，已核至 Spectral|实测降维和前四种聚类，谱聚类可经工具读矩阵行和切换求解模式|下一项 Hierarchical，按第 19 项顺序推进|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -290,6 +290,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Next 将普通输入改为空选择，保留 ChicagoSDOH 的 EPSG 3435 教材预设。界面与工具共享抽样默认值，支持固定种子开关、列名、图例、颜色、选择形状、保存类别和地图导出。工具可用 fields=[]、centroid=3435/32616/3857 并读取中心点行号、记录键和坐标。表格行号从 1 开始，内部索引仍从 0 开始。
 - phase173 Electron/Metal 中文和 Web 英文验证。表、图和工具核对 275、744、567、315、608、482、335、387，点击单点和全体中心点联动。BSS/TSS 0.870416，FastCLARA 10 次抽 112 条得 584.580830，FastCLARANS 得 576.492204。复查截图后补译指标并调整表格间距，额外通过打包检查。
 - 尚沿用结果内嵌图，独立地图及其完整菜单待接入。保存使用显式按钮，未另测剪贴板。
+
+### 19.7　Spectral
+
+- [卷二 §8 图 8.4、8.6、8.8](https://lanselin.github.io/introbook_vol2/implementation-6.html)。旧版 Oaxaca 三变量，分别切 K-NN、Mutual K-NN、Gaussian，前两种默认 3 邻居，Gaussian 启用 σ=0.577350。默认 Z、KMeans++、150 个起点、300 次迭代。运行高斯核四簇 SPEC4，检查右键类别保存、选择、背景与图片。
+- Next 用单选下拉框切换相似度，自动建议近邻数和随变量变化的 σ，保留自定义数值。共用左图例、菜单、输出列与种子开关。工具 graphRow 从 1 起计，0 关闭，返回权重、度及两种拉普拉斯矩阵行。modeSolver 支持 standard、full、single，后两者仅限 512 行以内的近邻图。统计分开列出原变量与谱嵌入的簇内平方和。
+- phase174 桌面中文、Web 英文实测 Spirals。K-NN 的 BSS/TSS 为 0.04081290，ARI=1。互近邻有 10 个连通分量和 3 个孤立点，完整解 0.00648145，单向量投影 0.02811234，163/137，与教材图 8.6 一致。高斯核 σ=0.707107 得 0.39068982。两端工具数值一致。
+- 多重零特征值导致分组不唯一，单向量是显式选项，不能保证复现任意旧工程。沿用结果内嵌地图和显式保存，未单测剪贴板。
 
 ## 复核依据
 

@@ -98,6 +98,8 @@ export function Parameters({ kind, params, change, columns, search59 }) {
           : k==='iterations' && params.search==='sa' ? 'Maxit'
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
+          : kind==='spectral'&&k==='starts'?t('Initialization Re-runs')
+          : kind==='spectral'&&k==='iterations'?t('Maximum Iterations')
           : seed ? t(kind==='tsne'?'Change Seed':'Random seed') : t(labels[k])}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>

@@ -1,6 +1,7 @@
 // Shared allow-list for project input, Desktop MCP and WebMCP. The model
 // and operation are fixed here, never read from project-supplied JSON.
 const advanced=require('./advanced.json');
+const {modeOptions79}=require('./spectralOptions.cjs');
 const pam=require('./extensions.json').pam.options;
 const rateKinds=['rate','risk','eb','spatialrate','spatialeb'];
 const methods=['pca','mds','pam','tsne','spectral',...rateKinds];
@@ -36,7 +37,7 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=(kind==='tsne'||kind==='pam')&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=['tsne','pam','spectral'].includes(kind)&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
@@ -77,7 +78,15 @@ function analysisOptions(kind,fields,options){
       o.angles=angles;
     }
   }
-  if(kind==='mds'||kind==='tsne'||kind==='pam'){
+  if(kind==='spectral'){
+    if(!integer(0,512)(options.graphRow??0)||!one('standard','full','single')(options.modeSolver??'standard'))return null;
+    if(options.graphRow)o.graphRow=options.graphRow;
+    if(options.modeSolver&&options.modeSolver!=='standard'){
+      if(o.affinity==='gaussian')return null;
+      o.modeSolver=options.modeSolver;
+    }
+  }
+  if(['mds','tsne','pam','spectral'].includes(kind)){
     const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
     const checks={shape:one('rectangle','circle','line'),background:hex,point:hex,
       colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
@@ -118,7 +127,8 @@ function analysisSpec({kind,fields:x,options:o}){
     const {legacyVp,localFit,captureIteration}=settings;
     options={...params,trace:true,legacyVp,localFit,...(captureIteration?{captureIteration}:{})};
   }
-  if(kind==='spectral')options={...params,statistics:true};
+  if(kind==='spectral')options={...params,statistics:true,...modeOptions79(settings.modeSolver,params.affinity),
+    ...(settings.graphRow?{inspect:settings.graphRow-1}:{})};
   if(kind==='pam'){
     const {method,initialization,centroid,seed,samples,sampling,keepMedoids,seedRows}=settings;
     options={...params,...(centroid?{centroid}:{}),...(method==='classic'?{explain:true,seedRows,fastSwap:'off'}:{}),
@@ -132,7 +142,9 @@ function autoAnalysis(kind,options,n){
   if(kind==='mds'&&options.algorithm==='smacof'&&(n>512||n*(n-1)/2*options.iterations>200000000))return false;
   if(kind==='tsne')return options.iterations<=5000;
   if(kind==='pam')return options.iterations<=1000&&(options.samples??1)<=50;
-  if(kind==='spectral')return options.starts<=200&&options.iterations<=1000;
+  if(kind==='spectral')return options.starts<=200&&options.iterations<=1000&&
+    (options.affinity==='gaussian'||options.neighbors<n)&&
+    ((!options.modeSolver&&!options.graphRow)||(n<=512&&(options.graphRow??0)<=n));
   return true;
 }
 function samplingDefaults(method,n,k){

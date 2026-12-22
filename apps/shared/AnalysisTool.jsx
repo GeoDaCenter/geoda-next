@@ -1,3 +1,4 @@
+import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {clusterColors,clusterPages} from './ClusterPages.jsx';
 import {read128,randomSeed128} from './preferences128.mjs';
@@ -17,7 +18,8 @@ const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
-import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
+import {spectralDefaults} from './spectralOptions.cjs';
+import {isSpirals,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {ModeControls79,modeOptions79} from './Modes79.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
 import {Enclaves91} from './Enclaves91.jsx';
@@ -454,7 +456,7 @@ export function AnalysisTool(props) {
 function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
-  const t=usePlotText();
+  const t=usePlotText(),night=useDark();
   const saved=!rateSetup&&view?.kind===kind&&methods.includes(kind)?view.options:null;
   const restored=saved?splitAnalysis(kind,saved):null;
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
@@ -478,15 +480,15 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     columns = Object.keys(data.columns);
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const tsne=kind==='tsne';
-  const [graphSlot,setGraphSlot]=useState('');
-  const [modeChoice,setModeChoice]=useState('');
+  const [graphSlot,setGraphSlot]=useState(saved?.graphRow?String(saved.graphRow-1):'');
+  const [modeChoice,setModeChoice]=useState(saved?.modeSolver??'');
   const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
   const zoning=kind==='azp'||kind==='maxp';
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
   const azExample=zoning && data.name==='Arizona14' && ['ue90','PO90','INITIAL'].every(f=>columns.includes(f));
   const [schc,setSchc]=useState(false);
   const medoid=kind==='pam';
-  const classicMap=medoid;
+  const classicMap=medoid||spectral;
   const clusterReport=React.useRef();
   const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
@@ -512,7 +514,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     if(embedding||tsne||medoid)return [];
     if (examples.length) return examples[0].x;
     if (chapter) return banks;
-    if (spirals) return ['x','y'];
+    if(spectral)return spirals?['x','y']:[];
     if (ceara) return cearaFields;
     if (azExample) return ['ue90'];
     if (!extra) return config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
@@ -525,7 +527,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
     isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
-      Object.entries(spirals ? spiralDefaults(config.options) : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128(globalThis).seed} : config.options).map(([k, v]) => [
+      Object.entries(spectral ? {...config.options,...spectralDefaults(data.keys.length,spirals?2:0),k:spirals?2:''} : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128(globalThis).seed} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -556,7 +558,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     analysisSpec(view).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState(tsne&&restored?restored.settings:initialSne);
-  const [searchSettings,updateSearch]=useState(()=>({seeded:(!tsne&&!medoid)||!!saved||read128(globalThis).fixed,trace:ceara}));
+  const [searchSettings,updateSearch]=useState(()=>({seeded:(!tsne&&!classicMap)||!!saved||read128(globalThis).fixed,trace:ceara}));
   const [frameIndex,seekFrame]=useState(null);
   const pauseReplay=React.useRef();
   const frames=tsne?result?.frames:null;
@@ -610,6 +612,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   function selectFields(next){
     clear();
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
+    if(spectral&&+params.sigma===spectralDefaults(data.keys.length,fields.length).sigma)
+      setParams({...params,sigma:spectralDefaults(data.keys.length,next.length).sigma});
     setFields(next);
   }
   async function compute(e,swaps=[],captureIteration) {
@@ -639,6 +643,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
           options.seed=randomSeed128();
           setParams(p=>({...p,seed:options.seed}));
         }
+      }
+      if(spectral&&!searchSettings.seeded){
+        options.seed=randomSeed128();setParams(p=>({...p,seed:options.seed}));
       }
       let medoidOptions=pam;
       if(medoid&&!searchSettings.seeded){
@@ -683,7 +690,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   useEffect(()=>{
     if(!result||!record||!methods.includes(kind))return;
     // Never restore a different recipe for a manually edited or diagnostic fit.
-    if(mdsOptions.match||sne.match||sne.inspect!=null||modeChoice||graphSlot!==''){
+    if(mdsOptions.match||sne.match||sne.inspect!=null){
       record(null,null);return;
     }
     const x=centroids?[]:fields;
@@ -691,13 +698,22 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     const values=pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
       tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
-      spectral?base:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
+      spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
+        modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral?clusterSummary(data.keys,result.values,result.metrics.sizes):
       {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
+    if(spectral){
+      const {within,eigenvalues,ncut,isolates}=result.metrics;
+      const g=result.graphRow;
+      Object.assign(summary,{...result.statistics,embeddingWithin:within,eigenvalues,ncut,isolates,
+        nonUnique:result.statistics.components>result.groups.length,
+        ...(g?{graphRow:{row:g.slot+1,key:data.keys[g.slot],degree:g.degrees[g.slot],
+          weights:g.weights,laplacian:g.raw,normalized:g.normalized}}:{})});
+    }
     if(medoid)Object.assign(summary,{cost:result.metrics.cost,distances:result.distances,
       medoids:result.medoids.map((slot,i)=>({row:slot+1,key:data.keys[slot],cluster:i+1,
         coordinates:result.coordinatesOfMedoids?.[i]??fields.map(f=>data.columns[f][slot])}))});
@@ -794,7 +810,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
           (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
-          medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
+          spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
@@ -846,7 +862,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
               {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
-              {spectral&&data.keys.length<=512&&<label>Inspect graph row
+              {spectral&&data.keys.length<=512&&<label>{t('Inspect graph row')}
                 <select data-graph-focus="" value={graphSlot} onChange={e=>{clear();setGraphSlot(e.target.value)}}>
                   <option value="">None</option>
                   {data.keys.map((id,i)=><option key={id} value={i}>ID {id}</option>)}
@@ -861,7 +877,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
               {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={params.search}
                 change={patch=>{clear();updateSearch({...searchSettings,...patch})}}/>}
               <Parameters
-                search59={tsne||kind==='azp'?{
+                search59={tsne||spectral||kind==='azp'?{
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
                   change:setting=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
@@ -878,8 +894,6 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                     ...(kind==='azp' && k==='initialField' && v?{starts:1}:{}),
                     ...(kind==='azp' && k==='starts' && +v>1?{initialField:''}:{}),
                     [k]: v,
-                    ...(spirals && k==='affinity' && v==='gaussian' && +params.sigma===config.options.sigma ?
-                      {sigma:affinityChoices(data.keys.length,Math.max(1,fields.length)).sigma[0]} : {}),
                     ...(k === 'boundField' && !v ? { bound: 0 } : {}),
                     ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
                   });
@@ -912,7 +926,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 ? {
                     position: 'sticky',
                     bottom: -18,
-                    background: 'white',
+                    background: paper(night),
                     padding: '10px 0',
                     borderTop: '1px solid #dae5ea',
                   }
@@ -933,7 +947,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');setPlotStyle({});}
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
-                if (spectral) {setGraphSlot('');setModeChoice('');}
+                if (spectral) {setGraphSlot('');setModeChoice('');setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:read128().fixed})}
                 if (medoid) {setPam(pamDefaults(pamSample));setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:read128().fixed})}
                 if (tsne) {setSne(initialSne);setCategory('');setPlotStyle({});updateSearch({seeded:read128().fixed})}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
@@ -950,17 +964,17 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       <article ref={clusterReport} className={zoning?"zone-results":undefined}>
         <div className="astatus" style={result?{display:"none"}:undefined}>
           <strong>
-            {data.name} · {data.keys.length.toLocaleString()} rows
+            {data.name} · {data.keys.length.toLocaleString()} {t('rows')}
           </strong>
           <span>{active.size} {t('selected')}</span>
-          {!isRate&&!embedding&&<button data-close="" onClick={onClose}>Close</button>}
+          {!isRate&&!embedding&&<button data-close="" onClick={onClose}>{t('Close')}</button>}
         </div>
         {error && (!isRate||result) && <p role="alert">{error}</p>}
         {!result && !error && (
           <p>
             {embedding?t(busy?'Computing…':'Choose at least two variables, then click Run.'):busy
-              ? 'Computing…'
-              : 'Choose variables and run the analysis. Select a group or a row to highlight it in all open views.'}
+              ? t('Computing…')
+              : t('Choose variables and run the analysis. Select a group or a row to highlight it in all open views.')}
           </p>
         )}
         {result && (
@@ -995,7 +1009,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
-            {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect,params}} selected={active}/>}
+            {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result,onSelect,params}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">{t('Medoid keys')} · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>

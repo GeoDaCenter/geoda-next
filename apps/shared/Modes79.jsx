@@ -1,22 +1,22 @@
 import React,{useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {swatch} from './Advanced.jsx';
 
 export function ModeControls79({choice,change}) {
+  const t=usePlotText();
   return <section>
-    <label>Spectral coordinates
+    <label>{t('Spectral coordinates')}
       <select data-mode-solver="" value={choice} onChange={e=>change(e.target.value)}>
-        <option value="">Standard</option>
-        <option value="full">Inspect lowest eigenvalues</option>
-        <option value="single">Compare single-vector projection</option>
+        <option value="">{t('Standard')}</option>
+        <option value="full">{t('Inspect lowest eigenvalues')}</option>
+        <option value="single">{t('Compare single-vector projection')}</option>
       </select>
     </label>
     {choice&&<p>Inspect the full spectrum first. If there are more connected components than clusters, compare one direction per distinct eigenvalue. This can reproduce a skipped mode in GeoDa’s iterative solver. It cannot recover every historical partition.</p>}
   </section>;
 }
 
-export function modeOptions79(choice,affinity){
-  return choice && affinity!=='gaussian'?{modeDetails:true,singleProjection:choice==='single'}:{};
-}
+export {modeOptions79} from './spectralOptions.cjs';
 
 export function modeFields79(r,prefix){
   const {groups,embedding}=r.modes;
