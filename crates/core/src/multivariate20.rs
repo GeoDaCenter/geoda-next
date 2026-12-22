@@ -396,8 +396,8 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
     };
     let cols = bins(&horizontal);
     let rows = bins(&vertical).into_iter().rev().collect::<Vec<_>>();
-    if cols.is_empty() || rows.is_empty() || cols.len() * rows.len() > 64 {
-        return Err("Choose conditions with 1 to 64 axis combinations".into());
+    if cols.is_empty() || rows.is_empty() || cols.len() * rows.len() > 100 {
+        return Err("Choose conditions with 1 to 100 axis combinations".into());
     }
     let locate = |axis: &Value, levels: &[usize], i: usize| {
         if axis.is_null() {

@@ -571,7 +571,7 @@
   "Ascending order": "升序",
   "ms": "毫秒",
   "Text conditions require Unique Values.": "文本条件只能按唯一值分组。",
-  "Choose conditions with 1 to 64 axis combinations": "请选择能产生 1 至 64 个分面的条件。",
+  "Choose conditions with 1 to 100 axis combinations": "请选择能产生 1 至 100 个分面的条件。",
   "Lower outlier": "下侧离群点",
   "Upper outlier": "上侧离群点",
   "Box Map (Hinge=1.5)": "箱形地图（1.5 倍）",
