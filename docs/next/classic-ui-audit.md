@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 及 K Means、K Medians 独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 4 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -289,14 +289,14 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷二 §7.3 图 7.13、7.14](https://lanselin.github.io/introbook_vol2/kmedoids.html)。实开旧版 Oaxaca，逐项切换 FastPAM / FastCLARA / FastCLARANS。FastPAM 默认 LAB、Manhattan，可选 BUILD。FastCLARA 开启保留上轮中心点，FastCLARANS 初始化锁定，2 次、0.025。实跑 4 簇 KPAM4 并打开结果图右键。
 - Next 将普通输入改为空选择，保留 ChicagoSDOH 的 EPSG 3435 教材预设。界面与工具共享抽样默认值，支持固定种子开关、列名、图例、颜色、选择形状、保存类别和地图导出。工具可用 fields=[]、centroid=3435/32616/3857 并读取中心点行号、记录键和坐标。表格行号从 1 开始，内部索引仍从 0 开始。
 - phase173 Electron/Metal 中文和 Web 英文验证。表、图和工具核对 275、744、567、315、608、482、335、387，点击单点和全体中心点联动。BSS/TSS 0.870416，FastCLARA 10 次抽 112 条得 584.580830，FastCLARANS 得 576.492204。复查截图后补译指标并调整表格间距，额外通过打包检查。
-- 尚沿用结果内嵌图，独立地图及其完整菜单待接入。保存使用显式按钮，未另测剪贴板。
+- 独立地图与显式保存见 19.6.1，未另测剪贴板。
 
 ### 19.7　Spectral
 
 - [卷二 §8 图 8.4、8.6、8.8](https://lanselin.github.io/introbook_vol2/implementation-6.html)。旧版 Oaxaca 三变量，分别切 K-NN、Mutual K-NN、Gaussian，前两种默认 3 邻居，Gaussian 启用 σ=0.577350。默认 Z、KMeans++、150 个起点、300 次迭代。运行高斯核四簇 SPEC4，检查右键类别保存、选择、背景与图片。
 - Next 用单选下拉框切换相似度，自动建议近邻数和随变量变化的 σ，保留自定义数值。共用左图例、菜单、输出列与种子开关。工具 graphRow 从 1 起计，0 关闭，返回权重、度及两种拉普拉斯矩阵行。modeSolver 支持 standard、full、single，后两者仅限 512 行以内的近邻图。统计分开列出原变量与谱嵌入的簇内平方和。
 - phase174 桌面中文、Web 英文实测 Spirals。K-NN 的 BSS/TSS 为 0.04081290，ARI=1。互近邻有 10 个连通分量和 3 个孤立点，完整解 0.00648145，单向量投影 0.02811234，163/137，与教材图 8.6 一致。高斯核 σ=0.707107 得 0.39068982。两端工具数值一致。
-- 多重零特征值导致分组不唯一，单向量是显式选项，不能保证复现任意旧工程。沿用结果内嵌地图和显式保存，未单测剪贴板。
+- 多重零特征值导致分组不唯一，单向量是显式选项，不能保证复现任意旧工程。独立地图与显式保存见 19.7.1，未单测剪贴板。
 
 ### 19.8　Hierarchical · 阶段 175
 
@@ -838,6 +838,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷二图 6.13、6.16](https://lanselin.github.io/introbook_vol2/implementation-4.html)、[图 7.2](https://lanselin.github.io/introbook_vol2/k-medians.html)。旧版 ChicagoCCA 选 TOT_POP、WHITE、UNEMP，四簇，分别填 CL265、CL266，检查固定距离、初始化、150 次起点、1000 次迭代、下限和质心选项，运行后查看两张 Unique Values 地图及右键菜单。两者均保留原选区。
 - Next 有几何时增加 Run & Show Map。Run 仍可先预览并调整图例，Save / Show Map 按当前顺序写表并新开图。MCP 和 WebMCP 的 geoda_cluster_save 增加 openMap，返回新 epoch 和 mapId。独立图可改分类、图例、底图及保存类别。旧版的完整 Rates、几何衍生工具和导出子菜单尚未全部移入独立图。
 - phase265 桌面中文 Metal 与 Chromium 英文实测，两端逐行比对 77 条记录，簇大小分别为 36、22、15、4 和 30、21、14、12，与旧版相同。确认重名保护、配色、22 条选区，保存并重开 .gda 后两张独立图和分析窗口均存在。桌面截图 runs/phase265/cluster-map.png。
+
+### 19.6.1 / 19.7.1　K Medoids 与 Spectral 结果图 · 阶段 267
+
+- 旧版 ChicagoCCA 选 TOT_POP、WHITE、UNEMP，Z 标准化，k=4。FastPAM 使用 LAB、Manhattan，查看 [卷二图 7.14](https://lanselin.github.io/introbook_vol2/kmedoids.html)。Spectral 默认 2 邻居，切换 Gaussian 后 σ=0.577350，KMeans++、150 个起点、300 次迭代，参考[卷二图 8.8](https://lanselin.github.io/introbook_vol2/implementation-6.html)。两者的地图右键菜单与 19.4.1 相同。
+- 两项支持 Run & Show Map、结果页 Save / Show Map 和 geoda_cluster_save 的 openMap。使用中英文标题、底图按钮和独立窗口，保留分析页。教材的黑色中心点可在分析页查看，当前安装版的独立图未见单独的黑色标记，Next 独立图同样使用分类色。菜单差异见 19.4.1。
+- phase267 在 Electron 中文 Metal 和 Chromium 英文分别按界面发布 K Medoids、工具发布 Spectral。逐条核对 77 个类别与表格，大小 22/20/18/17 和 48/13/12/4 均匹配旧版。点第一项后工作区选中 22 条，再发布第二张地图仍有 22 条。截图 runs/phase267/medoid-map.png。
 
 ## 复核依据
 

@@ -3,7 +3,7 @@
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
-const {clusterColors,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {clusterColors,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -255,7 +255,7 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 function resultViews(snapshot,view,fields){
   if(view.kind==='clusterMap'){
     const values=fields?.[0]?.values;
-    if(!partitions.includes(view.method)||fields?.length!==1||!view.field||fields[0].field!==view.field||
+    if(!clusterMapKinds.includes(view.method)||fields?.length!==1||!view.field||fields[0].field!==view.field||
         !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||v<1||v>20))
       throw Error('Invalid cluster map output');
     const labels=[...new Set(values)].sort((a,b)=>a-b);
@@ -490,7 +490,7 @@ function viewState(kind,fields,options={},rect){
     }
   }
   if(kind==='mapView'){
-    if(options.style==='unique'&&partitions.includes(options.clusterSource))view.options.clusterSource=options.clusterSource;
+    if(options.style==='unique'&&clusterMapKinds.includes(options.clusterSource))view.options.clusterSource=options.clusterSource;
     if(options.style==='themeless')view.options.style=options.style;
     if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
       view.options.k=options.k;

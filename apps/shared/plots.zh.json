@@ -1,4 +1,9 @@
 {
+  "KMeans Cluster Map": "KMeans 聚类地图",
+  "KMedians Cluster Map": "KMedians 聚类地图",
+  "KMedoids Cluster Map": "K 中心点聚类地图",
+  "Spectral Clustering Map": "谱聚类地图",
+  "Basemap": "底图",
   "Run & Show Map": "运行并显示地图",
   "Map settings": "地图设置",
   "Hide settings": "隐藏设置",

@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {mapLayout} from './geometry18.mjs';
 import {BaseMap36} from './BaseMap36.jsx';
 import {OnlineMap} from './onlineMap.jsx';
@@ -22,6 +23,7 @@ const Offline=React.memo(function Offline({tiles}){
 });
 
 export function useWindowBase({single,outline,opts,state,queue,live}){
+  const t=usePlotText();
   const [style,setStyle]=useState(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
     monochrome:opts?.monochrome??false,transparency:opts?.transparency??35
@@ -65,7 +67,7 @@ export function useWindowBase({single,outline,opts,state,queue,live}){
   const image=online&&allowed&&frame?.key===JSON.stringify([extent,project.camera,style])?frame:null;
   const [left,top,width,height]=image?.bounds||[];
   const controls=<>
-    <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>Basemap</button>
+    <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
     {dialog&&<BaseMap36 local project={project} change={apply} close={()=>show(false)}/>}
     {ready&&answer.error&&<span role="alert">{answer.error}</span>}
   </>;

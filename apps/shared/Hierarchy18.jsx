@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import {clusterMapKinds} from './clusterViews.cjs';
 import {usePlotText} from './locale.jsx';
 import { useBrush } from './Brush.jsx';
 import { wardTree } from './ward-tree.mjs';
@@ -35,14 +36,10 @@ export function HierarchySettings({options,change,rows}){
   </section>
 }
 
-import {partitions} from './clusterViews.cjs';
 export function saveMembership(keys,result,field,show=false){
-  if(show&&partitions.includes(result.model)){
-    const name=field.trim();
-    return {model:'save_mds',keys,fields:[{field:name,values:result.labels}],
-      resultView:{kind:'clusterMap',method:result.model,field:name}};
-  }
-  return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
+  const name=field.trim(),save={model:'save_mds',keys,fields:[{field:name,values:result.labels}]};
+  if(show&&clusterMapKinds.includes(result.model))save.resultView={kind:'clusterMap',method:result.model,field:name};
+  return save;
 }
 export function SaveHierarchy({data,result,run,output,onSaved}){
   const t=usePlotText();

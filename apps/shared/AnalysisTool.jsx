@@ -6,6 +6,7 @@ import {ImageDimensions} from './ImageDimensions.jsx';
 import {EmbeddingPlot,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
 import {snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
+import {saveMembership} from './Hierarchy18.jsx';
 import {clusterSummary} from './clusterViews.cjs';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
@@ -493,6 +494,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   const medoid=kind==='pam';
   const classicMap=medoid||spectral||zoning;
   const clusterReport=React.useRef();
+  const publication=React.useRef(null);
   const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
@@ -626,6 +628,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   async function compute(e,swaps=[],captureIteration) {
     e?.preventDefault();
     if (busy || incomplete) return;
+    const publish=e?.nativeEvent?.submitter?.id==='analysis-publish'&&(medoid||spectral);
     clear();
     wait(true);
     const options = extra
@@ -683,11 +686,12 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       if(pca)rememberPca(pcaLog,fields,pcaOptions,answer.pca);
       if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
+      if(publish)publication.current={answer,field:clusterOutput[0]};
       show(useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer);
     } catch (e) {
       fail(e.message);
     } finally {
-      wait(false);
+      if(!publication.current)wait(false);
     }
   }
   const labels = smooth ? names.rate : names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
@@ -765,6 +769,14 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     }
     record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
   },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports]);
+  // Record the fitted recipe first. Restore and display changes never queue writes.
+  useEffect(()=>{
+    const pending=publication.current;
+    if(!pending||pending.answer!==result)return;
+    publication.current=null;
+    run(saveMembership(data.keys,{model:kind,labels:result.values},pending.field,true))
+      .catch(error=>fail(error.message)).finally(()=>wait(false));
+  },[result]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
     data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
@@ -973,6 +985,9 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             {classicMap&&<label>{t('Save Cluster in Field')}<input data-cluster-output="" maxLength={64}
               value={clusterOutput[0]} onChange={e=>clusterOutput[1](e.target.value)}/></label>}
             <button type="submit" disabled={incomplete}>{t(busy ? 'Running…' : isRate?'OK':'Run')}</button>
+            {(medoid||spectral)&&!!data.geometry?.length&&<button type="submit" id="analysis-publish" disabled={incomplete||!clusterOutput[0].trim()}>
+              {t('Run & Show Map')}
+            </button>}
             <button
               type="button"
               onClick={() => {
