@@ -37,7 +37,7 @@ async function exerciseMoran23(step){
   if(step==='quadrant'){
     await click('#moran23-done');
     await click('#moran23-save');
-    const names=Array.from(root().querySelectorAll('.mor-popup input'),input=>input.value);
+    const names=Array.from(root().querySelectorAll('.mor-popup input[type=text]'),input=>input.value);
     if(names.join()!=='MORAN_STD,MORAN_LAG')throw Error('Save Results '+names);
     await click('#moran23-done');
     await click('[data-moran-quad="1"]');

@@ -46,7 +46,7 @@ import {indicatorFields} from './indicatorViews.cjs';
 import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
-import {moranKinds,moranArgs,moranSpec,validMoranTime} from './moranViews.cjs';
+import {moranColumns,moranOutputs,moranKinds,moranArgs,moranSpec,validMoranTime} from './moranViews.cjs';
 import {pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
 const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
@@ -249,8 +249,8 @@ export const workspaceTools=[
     {epoch,id,bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
   tool('lisa_save','Save selected outputs from a fitted local spatial analysis. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
-  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Provide new column names in fields to write all rows in order (standardized, lag, optional derived field if present). For univariate inference use analytical=true.',
-    {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(2,3,string(64)),analytical:bool},['epoch','id']),
+  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
+    {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(1,3,string(64)),outputs:list(1,3,choice(...moranOutputs)),analytical:bool},['epoch','id']),
   tool('regression_rows','Read fitted values, residuals and spatial prediction errors in source row order. Coefficients and diagnostics are in the regression window summary.',
     {epoch,id,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
   tool('regression_save','Save one or more results from a classic regression to distinct new table columns. Prediction error is available only for spatial models.',
@@ -1544,6 +1544,7 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_moran_results'){
     if(!prior.ready||!moranKinds.includes(prior.kind))throw Error('Choose a fitted Moran scatter plot');
+    if(args.outputs&&!args.fields)throw Error('Moran outputs require field names');
     if(args.analytical){
       if(prior.kind!=='moran'||args.fields)throw Error('Use a univariate window without output fields');
       const spec=moranSpec(prior);
@@ -1556,13 +1557,8 @@ export async function workspaceCommand(name,args,host){
     if(!fit||fit.keys.length!==initial.rows)throw Error('Use a fitted window with up to 5000 rows');
     const {keys,z,lag,quadrant,derived}=fit;
     if(args.fields){
-      const names=args.fields.map(s=>s.trim()),columns=[z,lag,derived];
-      const used=new Set((await query({})).columns.map(v=>v.toLowerCase()));
-      const fields=names.map((field,i)=>{
-        if(!field||used.has(field.toLowerCase())||!columns[i])throw Error('Choose distinct new fields for available results');
-        used.add(field.toLowerCase());
-        return {field,values:columns[i]};
-      });
+      const fields=moranColumns(fit,args.fields,args.outputs,(await query({})).columns);
+      const names=fields.map(f=>f.field);
       if(JSON.stringify(windows().find(v=>v.id===prior.id))!==JSON.stringify(prior))throw Error('Moran settings changed');
       const next=await host.edit(epoch,{keys,fields});
       if(!next||next===epoch)throw Error('No table change confirmed');

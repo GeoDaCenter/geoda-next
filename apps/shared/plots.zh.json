@@ -1,4 +1,8 @@
 {
+  "No Weights Found": "未找到空间权重",
+  "Load weights in Tools → Weights Manager or use first-order Queen or Rook below.": "可在“工具 → 权重管理器”中加载权重，或在下方使用一阶 Queen 或 Rook 邻接权重。",
+  "Difference": "差值",
+  "Choose distinct new fields for available results": "请为所选结果指定不同的新字段名。",
   "Spatial Validation Summary": "空间验证摘要",
   "Subcluster Fragmentation": "子簇破碎度",
   "Planar degrees and square degrees": "平面计算，长度单位为度，面积单位为平方度",

@@ -29,7 +29,7 @@
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
-|20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
+|20|Moran Scatter Plot|四入口无权重、单双变量与 EB 运行、差分提示、右键和逐列保存|四图、时间组、推断和重开，UI 与工具按列写表双端通过|分组回归布局与图片输出待复核，见 20.1–2|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
@@ -887,6 +887,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 两端提供中英文只读摘要、选择、复制、下载。按窗口与数据版本保留最多 10 份报告，连续相同文本合并，不写回项目。MCP/WebMCP geoda_validation_report(run=1) 返回最新一份。独立地图用显式 Save / Show Map 或 geoda_cluster_save(openMap:true)，保存 1 起始码。原始编号或文本见报告及 summary.ids。保留投影默认值，Rust 新增显式 EPSG 4326 旧版度数对照，标明长度为度、面积为平方度。此项用于复核旧版平面结果，不代表地表距离或面积。
 - runs/phase281：Native/Wasm 构建、Rust 投影差异单测、项目参数、80 项工具（70+10）接口校验及 Electron/Metal 中文、Chromium 英文通过。两端 KM280 子簇 7/0/3/0、同类邻接 200/370，SC280 为 288/370。直径 5/17/7/2，IPQ 0.041963/0.011066/0.040078/0.094715，均与旧版相符。旧版子簇表第 2 行复用上一行的 0.4675，Next 使用实际 22/77。实点右键全选，两次报告顺序、文本与工具相同。独立图 14/47/12/4。
 - runs/phase282：两端 Ceará 22 类，验证复制选区、全文及文本下载内容、两个窗口历史隔离。测试拦截剪贴板与下载，未改动系统剪贴板。摘要沿用窗口内折叠面板，旧版为单独窗口。
+
+### 20.2　Moran 逐列保存与权重提示 · 阶段 283
+
+- 实机 ChicagoCCA 四入口无权重都先提示 Tools → Weights Manager。加载 Classic230symmetric 后，差分无组提示 Time Editor。单变量 TOT_POP、双变量 WHITE 与 lagged TOT_POP 的 Save Results 均有标准化和滞后两项，EB 的 UNEMP / TOT_POP 多一项 EB Rates，默认全选。对照教材卷一第 13 章 [保存标准化和滞后列](https://lanselin.github.io/introbook_vol1/vizmoranscatterplot.html) 及 [差分与 EB](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html)。
+- Next 在设置内提示没有载入权重，仍可显式使用内置一阶 Queen / Rook。保留这个便利入口，和经典版的阻断弹窗有差异。四种图都可取消单列，全部取消时禁止保存。geoda_moran_results 增加可选 outputs 和等长 fields，保持旧的两列、三列顺序。计算复用 Rust。
+- visit283，Electron / Metal 中文和 Chromium WebMCP 英文通过。界面只写 MORAN_EB，另由工具只写 LAG283，按键逐行比较 77 行，未写默认两列。拒绝空字段映射、无映射单列、不可用派生列、重复来源和大小写重名五例。截图 runs/phase283/outputs.png。
 
 ## 复核依据
 

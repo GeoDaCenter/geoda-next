@@ -24,4 +24,20 @@ function moranSpec({kind,fields,options:o},selected=[],random=false){
   return {model:'weights22',options:{action:'moran',name,params:{kind,fields,lowess,span,iterations,delta,dynamic,
     selected:o.regimes?Array.from(selected):[],...(random&&permutations?{seed,permutations}:{})}}};
 }
-module.exports={moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};
+const moranOutputs=['standardized','lag','derived'];
+function moranColumns({z,lag,derived},names,outputs,existing){
+  const columns={standardized:z,lag,derived};
+  // Legacy requests pair two or three names with the leading outputs.
+  const keys=outputs??moranOutputs.slice(0,names.length);
+  if(!names.length||(!outputs&&names.length<2)||keys.length!==names.length||new Set(keys).size!==keys.length)
+    throw Error('Provide one field per distinct Moran output');
+  const used=new Set(existing.map(field=>field.toLowerCase()));
+  return keys.map((key,i)=>{
+    const field=names[i].trim();
+    if(!field||used.has(field.toLowerCase())||!moranOutputs.includes(key)||!columns[key])
+      throw Error('Choose distinct new fields for available results');
+    used.add(field.toLowerCase());
+    return {field,values:columns[key]};
+  });
+}
+module.exports={moranOutputs,moranColumns,moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};

@@ -14,7 +14,7 @@ import commands from './commands.json';
 import {usePlotText} from './locale.jsx';
 import {plotImage} from './PlotSettings.jsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
-import {moranDefaults as defaults,moranSpec,validMoranTime} from './moranViews.cjs';
+import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,validMoranTime} from './moranViews.cjs';
 const format=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
 const palette={full:'#593681',selected:'#b52939',other:'#205ba9'};
 const description={full:'All',selected:'Selected',other:'Unselected'};
@@ -167,7 +167,11 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
   const {fixed:fixedSeed,fix,seed,setSeed:inputSeed}=useSeed128();
   useEffect(()=>{if(initial?.seed!=null){fix(true);inputSeed(String(initial.seed))}},[]);
   const [periodSeed,periodValue]=useState(null);
-  const [saveNames,nameField]=useState(['MORAN_STD','MORAN_LAG']);
+  const [saveRows,setSaveRows]=useState([]);
+  const included=saveRows.filter(row=>row.checked);
+  function reviseOutput(i,patch){
+    setSaveRows(rows=>rows.map((row,j)=>i===j?{...row,...patch}:row));
+  }
   const exportPlot=useRef(null);
   const api=useRef(run),queue=useRef(Promise.resolve());
   api.current=run;
@@ -256,11 +260,9 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
   }
   function save(){
     task(async()=>{
-      const values=[result.full.z,result.full.lag];
-      if(result.save)values.push(result.save[1]);
-      const names=saveNames.map(s=>s.trim());
-      if(names.some(s=>!s)||new Set(names).size!==names.length)throw Error('Use distinct nonempty names.');
-      await schedule({model:'save_moran',keys:data.keys,fields:values.map((v,i)=>({field:names[i],values:v}))});
+      const fields=moranColumns({...result.full,derived:result.save?.[1]},included.map(row=>row.field),
+        included.map(row=>row.output),Object.keys(data.columns));
+      await schedule({model:'save_moran',keys:data.keys,fields});
       open('');
     });
   }
@@ -280,7 +282,12 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
       onChange={e=>{if(e.target.value&&e.target.validity.valid)update({[k]:+e.target.value})}}
       onBlur={e=>{e.target.value=settings[k];}}/></label>;
   }
-  function savePopup(){nameField(['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])]);show('Save Results');}
+  function savePopup(){
+    const names=['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])];
+    const labels=['Standardized Data','Spatial Lag',kind==='moranEB'?'EB Rates':'Difference'];
+    setSaveRows(names.map((field,i)=>({field,label:labels[i],checked:true,output:moranOutputs[i]})));
+    show('Save Results');
+  }
   const variables=<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
     if(editing)return cancel();
     draft.current={fields,name,revision,result,random,analysis};edit(true);
@@ -338,6 +345,9 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
     <style>{style+css}</style>
     <fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
       <legend>{t(kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
+      {!weightNames.length&&!activeWeights&&<div role="status" data-moran-no-weights="" style={{flexBasis:'100%'}}>
+        <strong>{t('No Weights Found')}</strong> · {t('Load weights in Tools → Weights Manager or use first-order Queen or Rook below.')}
+      </div>}
       {uni?<Variable data={data} time={time} field={fields[0]} onChange={change}/>:
         <Moran24 {...{data,time,kind,fields}} onChange={change}/>}
       <label>{t('Weights')}
@@ -380,7 +390,7 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
     {popup&&result&&<div className="mor-popup" role="dialog" aria-label={popup}>
       <div className="xp-row"><h3>{t(popup)}</h3>
         <button id="moran23-done" onClick={()=>open('')}>{t('Done')}</button></div>
-      {error&&<div role="alert">{error}</div>}
+      {error&&<div role="alert">{t(error)}</div>}
       {popup==='Compare Rates'&&<Rates132 {...{data,fields,name,settings,Panel,result,random,selected,onSelect,onPreview,onCancel}}
         run={schedule} seed={periodSeed} permutations={random?.permutations??999} probe={!!onStatistics}/>}
       {popup==='Compare Periods'&&<Periods76 {...{data,fields,name,settings,Panel,selected,onSelect,onPreview,onCancel}}
@@ -388,12 +398,15 @@ export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeigh
       {popup==='Analytical Inference'&&(busy?<p>{t('Computing weight moments…')}</p>:
         <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
       {popup==='Save Results'&&<>
-        {saveNames.map((field,i)=><div key={i} className="xp-row">
-          <label>{t(['Standardized Data','Spatial Lag',result.save?.[0]][i])}
-            <input type="text" value={field} onChange={e=>nameField(saveNames.map((s,j)=>i===j?e.target.value:s))}/>
+        {saveRows.map(({output,field,checked,label},i)=><div key={output} className="xp-row" data-moran-output={output}>
+          <label style={{minWidth:170}}>
+            <input type="checkbox" checked={checked} disabled={busy} onChange={e=>reviseOutput(i,{checked:e.target.checked})}/>
+            {t(label)}
           </label>
+          <input aria-label={t(label)} type="text" maxLength={64} value={field} disabled={!checked||busy}
+            onChange={e=>reviseOutput(i,{field:e.target.value})}/>
         </div>)}
-        <button disabled={busy} id="moran23-apply" className="mor-primary" onClick={save}>{t('Save to Table')}</button>
+        <button disabled={busy||!included.length} id="moran23-apply" className="mor-primary" onClick={save}>{t('Save to Table')}</button>
       </>}
       {popup==='Randomization'&&<>
         <div className="xp-row">
