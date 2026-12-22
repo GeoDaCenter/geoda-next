@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
 import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
-import {getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
@@ -140,7 +140,7 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
-      stroke={mark?'#ff7319':outlines?'#929ca3':'white'} strokeWidth={mark?2:.45}>
+      stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
@@ -508,7 +508,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   React.useLayoutEffect(()=>{
     if(!portable||!result||!visible.significance)return;
     return host?.onInference?.(async action=>{
-      if(!inferenceAction(action)||editing||popup||busy||running.current)return false;
+      if(editing||popup||busy||running.current)return false;
+      if(['cores','neighbors','both'].includes(action?.scope)&&Object.keys(action).length===1)
+        return expand(action.scope);
+      if(!inferenceAction(action))return false;
       if(action.threshold!==undefined){
         if(method==='alpha'&&action.threshold===result.inference.alpha)return 'unchanged';
         return filter(action.threshold);
@@ -605,7 +608,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     return key==='cores'?cores:(await request('lisaSelect',{cores}))[key];
   }
   function expand(key,cores){
-    execute(async()=>onSelect(await scopeRows(key,cores),'replace'));
+    return execute(async()=>onSelect(await scopeRows(key,cores),'replace'));
   }
   function conditional(){
     execute(async()=>{

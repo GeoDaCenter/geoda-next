@@ -316,7 +316,9 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold alone or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without scope, links or cell filters. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
+  tool('lisa_select','Brush all significant cores, their non-core neighbors or their union in one operation. Use a live local analysis or its linked significance map and the current workspace revision.',
+    {epoch,id,scope:choice('cores','neighbors','both'),revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','scope','revision','mode']),
+  tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without links or cell filters. A linked significance map also accepts scope while the source is open. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
     {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
       rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
   tool('neighbor_match','Read a neighborMatch map with keyed rows, shared neighbors and exact probabilities. Filter by cardinality or group (matches uses the probability threshold, both, matchOnly and referenceOnly require a comparison). Alternatively pass one key for both rankings and distances using the current metric and transformation.',
@@ -1296,6 +1298,18 @@ export async function workspaceCommand(name,args,host){
   }
   if(name!=='geoda_view_open'&&!(name==='geoda_view_close'?prior:prior?.fields))throw Error('Window closed or not configured');
   const referenceRows=['geoda_analysis_rows','geoda_rate_save','geoda_class_select'].includes(name)&&prior?.kind==='mapOutput'&&prior.role==='referenceRate';
+  const linkedLisa=prior?.kind==='mapOutput'&&prior.role==='significance'&&prior.summary;
+  const lisaSource=linkedLisa?list.find(w=>w.id===prior.sourceId):prior;
+  if(name==='geoda_lisa_select'){
+    if(!prior.ready||!lisaSource?.ready||!localMaps.includes(lisaSource.kind)||lisaSource.options.compareKind||
+       !(lisaSource.options.cluster||lisaSource.options.significance))throw Error('Choose a visible local analysis map.');
+    const map=linkedLisa||!lisaSource.options.cluster?'significance':'cluster';
+    const {keys}=await host.lisaMap({id:lisaSource.id,map,output:'rows',scope:args.scope,selectScope:true});
+    if(!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Stale local map');
+    await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    return {epoch,id:prior.id,scope:args.scope,matched:keys.length,revision,selectedCount,selectedKeys};
+  }
   if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
@@ -1674,10 +1688,10 @@ export async function workspaceCommand(name,args,host){
     const paired=args.map==='comparison';
     if(!paired&&(args.rightCategory!==undefined||args.overlap!==undefined)||paired&&(args.cell!==undefined||args.scope!==undefined))
       throw Error('Invalid filters for this map');
-    if(!prior.ready||(prior.kind==='mapOutput'?prior.map!==args.map||args.scope||args.links||args.cell!==undefined:
+    if(!prior.ready||(prior.kind==='mapOutput'?prior.map!==args.map||args.scope&&(!linkedLisa||!lisaSource?.ready)||args.links||args.cell!==undefined:
         !localMaps.includes(prior.kind)||(prior.options.compareKind?!paired:paired||!prior.options[args.map])))
       throw Error('Invalid or hidden Local Moran map');
-    const detail=await host.lisaMap(args);
+    const detail=await host.lisaMap(linkedLisa&&args.scope?{...args,id:lisaSource.id}:args);
     current();
     if(!windows().some(v=>v.id===prior.id&&v.version===prior.version))
       throw Error('Stale Local Moran window');

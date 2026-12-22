@@ -120,11 +120,16 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         {back('Significance Filter')}
         {levels.map(threshold=><button key={threshold} data-threshold={threshold} disabled={threshold<m.view.floor}
           aria-pressed={threshold===m.view.cutoff} onClick={()=>infer({threshold})}>p ≤ {threshold}</button>)}
+      </>:linked&&menu?.page==='scope'?<>
+        {back('Select All…')}
+        {Object.entries({cores:'Cores',neighbors:'Neighbors of Cores',both:'Cores and Neighbors'}).map(([scope,label])=>
+          <button key={scope} data-lisa-scope={scope} onClick={()=>infer({scope})}>{t(label)}</button>)}
       </>:menu?.page==='shape'?<>
         {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
+        {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
         {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
         {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}

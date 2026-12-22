@@ -3,6 +3,11 @@
 import {comparisonValues} from './comparison46.mjs';
 import {cellSummary} from './lisa26.mjs';
 import {lisaMethods} from './view-state.cjs';
+// Classic LISA maps retain the class hue on selection, including in PNG exports.
+export function lisaOutline(color){
+  if(!/^#[0-9a-f]{6}$/i.test(color))return '#647382';
+  return '#'+color.slice(1).replace(/../g,hex=>Math.round(parseInt(hex,16)*.74).toString(16).padStart(2,'0'));
+}
 const panels=new Map();
 const key=(id,type)=>id+'|'+type;
 export function registerLisaMap(id,type,panel){
@@ -90,8 +95,8 @@ function draw(panel,type){
     ctx.globalAlpha=active.size&&!marked ? .43 : 1;
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
-    ctx.strokeStyle=marked?'#ff7319':'#929ca3';
-    ctx.lineWidth=marked?2:.45;
+    ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
+    ctx.lineWidth=marked?1:.45;
     ctx.stroke(shape);
   }
   ctx.save();
@@ -184,6 +189,7 @@ export async function readLisaMap(args){
   const subset=scope?new Set(await panel.scopeRows(scope)):null;
   if(scope){
     if(panels.get(key(id,map))!==panel)throw Error('Local Moran map changed. Read again.');
+    if(args.selectScope)return {keys:Array.from(subset,i=>keys[i])};
     meta.scope=scope;
     meta.scopeTotal=subset.size;
   }
