@@ -567,6 +567,7 @@ pub(crate) fn run(
     let mut moves = vec![];
     let mut before = Value::Null;
     let mut labels;
+    let mut saved = None;
     if !o.indicator.is_empty() {
         let values = ds.numeric(&o.indicator);
         if values.len() != n
@@ -587,6 +588,9 @@ pub(crate) fn run(
             .iter()
             .map(|v| ids.binary_search(&(*v as i64)).unwrap())
             .collect();
+        // Classic Make Spatial reports means in the original units even
+        // when the within/between sums of squares use standardized columns.
+        saved = Some((ids, transform(ds, x, &Transform::Raw)?));
     } else {
         if !(2..=n.min(20)).contains(&o.k) {
             return Err("Choose 2–20 clusters.".into());
@@ -772,6 +776,10 @@ pub(crate) fn run(
     }
     if o.mode == "repair" {
         before = report(&rows, &names, &labels, o.k, &adj)?;
+        if let Some((ids, raw)) = &saved {
+            before["statistics"]["sourceIds"] = json!(ids);
+            before["statistics"]["rawCenters"] = json!(means(raw, &labels, o.k).0);
+        }
         if counts(&adj, &vec![0; n], 1)[0] > 1 {
             return Err("Make Spatial requires a connected weights graph.".into());
         }
@@ -798,6 +806,10 @@ pub(crate) fn run(
         }
     }
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
+    if let Some((ids, raw)) = &saved {
+        result["statistics"]["sourceIds"] = json!(ids);
+        result["statistics"]["rawCenters"] = json!(means(raw, &labels, o.k).0);
+    }
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,
         "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
     if o.bound > 0. {

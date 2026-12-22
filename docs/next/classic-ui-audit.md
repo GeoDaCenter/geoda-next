@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 Cluster Match Map|源簇多选、单图左图例、目标编号与未匹配空值|下一项 Make Spatial|
+|19|Clusters|操作，已核至 Make Spatial|既有分区修复、原始单位质心和单图分步检查|下一项 Validation|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -357,6 +357,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实操 DBSTAR → SCK4，选择源类别、CL_COM、OK，出现单个匹配图。右键 Save Categories 禁用，可用连通性、选择形状、背景、保存选择、复制及导出图片。另核对 Explore/ClusterMatchMapView.cpp 与[教材 §12.3.2.2](https://lanselin.github.io/introbook_vol2/external-validity.html#cluster-match-map)。
 - 两端改用单地图、左侧目标类别含零计数和白色 Unmatched，勾选源类别即时重算，保留交叉表。保存为目标原始编号，未匹配留空。独立显式保存；GeoDa Next 不将合法负编号当作缺失标记。Rust 仅比较已有字段时跳过邻接与投影。MCP/WebMCP 通过 originIndicator / targetIndicator（field:字段名或新算法）、originIds 及 cluster_rows / cluster_save 读写。
 - runs/phase184 Rust 测试覆盖负编号、非连续编号和非法选项。Electron Metal 中文与 Chromium 英文逐项复现 SKATER 第 2 组匹配 K-Means 的 6/4/11/10/8/1/0/0/0/1/0/0，匹配 41、未匹配 143、联选 11、写回 184 行。另验证 zika_d 对 micro_code 的 22 个非连续原始编码及空值。
+
+### 19.18　Make Spatial · 阶段 185
+
+- 旧版 Oaxaca 在 Clusters → Make Spatial 中选择三个变量、KM4、Queen、Z、SC185，Run 打开四类结果图。对照[教材 §9.5](https://lanselin.github.io/introbook_vol2/constructingspatialcontiguous.html)的地图及统计表。无须再填类别数。
+- Desktop/Web 只列完整的 2–64 类整数指标，默认输出 SC，可在移动前、移动后和最终图之间切换。右键图形选择、背景、图片导出对准可见图。共享 Rust 同时保留原始单位质心和变换后平方和。MCP/WebMCP 的 makespatial 用 indicator 指定已有字段，sourceClusters 切换原始分区，traceRepair 记录步骤，cluster_save 显式写表。
+- visit185 真实 Electron/Metal 中文、Chromium/Wasm 英文通过。从 K-Means 写入 CLkm 再修复，86 步、114 条变更、12 个连通簇，SC 写回 184 行。总平方和 1098，组内 784.811551，BSS/TSS 0.285235。按 GDP 质心对应，12 类的样本量、GDP 质心和组内平方和均符合教材精度，输入表末两类编号与书中相反。保留输入顺序，不强制改号。
+- 差异：结果内嵌、保存须明确点击。非连续输入 ID 在统计表中保留对照，输出依旧用连续编号。右键系统剪贴板本轮未读回。
 
 ## 复核依据
 

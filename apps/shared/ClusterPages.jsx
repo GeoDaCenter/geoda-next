@@ -10,7 +10,7 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,
   async function image(copy){
     try{
       const comparison=report.current.querySelector('[data-tree123]:not([hidden])');
-      const map=(comparison||report.current).querySelector('svg#model-chart,svg[data-cluster-map]');
+      const map=[...(comparison||report.current).querySelectorAll('svg#model-chart,svg[data-cluster-map]')].find(svg=>!svg.closest('[hidden]'));
       if(!map)throw Error(t('Choose a geographic result with up to 3000 rows.'));
       const doc=map.ownerDocument,ns=map.namespaceURI;
       const create=(name,attrs)=>{

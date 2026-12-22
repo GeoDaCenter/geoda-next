@@ -1,6 +1,6 @@
 // Only validated, data-only settings are replayed from projects or commands.
 const treeKinds=['schc','skater','redcap'];
-const regionKinds=['scmeans',...treeKinds];
+const regionKinds=['scmeans','makespatial',...treeKinds];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const text=v=>typeof v==='string'&&v.length<=1024;
 const spatialDefaults=(n,ceara=false,method='kmeans')=>({
@@ -31,6 +31,7 @@ function regionOptions(kind,fields,o){
     return {...out,k,linkage,distance,method:kind,explain,regionPage,treeOrientation,completeTree,showTree,minSize,bound,boundField};
   }
   const {mode,k,method,epsg,weight,indicator,starts,iterations,seed,neighbors,init,bound,boundField}=o;
+  if(kind==='makespatial'&&(!indicator||mode!=='repair'||method!=='kmeans'))return null;
   if(!['attributes','repair','manual','auto','only','include'].includes(mode)||
      !['kmeans','kmedians','pam','spectral','ward'].includes(method)||
      (mode==='only')!==!fields.length||!int(k,2,20)||![3857,32724,32616,3435].includes(epsg)||
