@@ -27,22 +27,30 @@ export function JoinModes({aggregate,choose}){
   </div>;
 }
 
-export function JoinList({disabled,metrics,change,numeric,problems}){
-  const [field,setField]=useState('');
+export function JoinList({disabled,metrics,change,numeric,problems,existing}){
+  const [fields,setFields]=useState([]);
   const [aggregate,setOperation]=useState('sum');
-  const column=numeric.find(c=>c.name===field)?.name||numeric[0]?.name;
-  const exists=metrics.some(m=>m.column===column&&m.aggregate===aggregate);
-  function add(){
-    let n=metrics.length+1;
-    while(metrics.some(m=>m.field.trim().toLowerCase()==='sj_'+n))n++;
-    change([...metrics,{column,aggregate,field:'SJ_'+n}]);
-  }
   const t=usePlotText();
+  const duplicates=fields.filter(column=>metrics.some(m=>m.column===column&&m.aggregate===aggregate));
+  const full=metrics.length+fields.length>32;
+  const warning=duplicates.length?t('Already added')+' · '+duplicates.join(', ')+' · '+t(operations[aggregate]):
+    full?t('Add up to 32 operations.'):null;
+  function add(){
+    if(disabled||warning||!fields.length)return;
+    const used=new Set([...existing.map(c=>c.name),...metrics.map(m=>m.field)].map(v=>v.trim().toLowerCase()));
+    let n=metrics.length+1;
+    const next=fields.map(column=>{
+      while(used.has('sj_'+n))n++;
+      return {column,aggregate,field:'SJ_'+n++};
+    });
+    change([...metrics,...next]);
+  }
   return <div className="tool-wide join61-picker">
     <div>
       <label>{t('Join Variable')}
-        <select size={5} disabled={disabled} id="join61-variable" value={column??''} onChange={e=>setField(e.target.value)}>
-          {numeric.map(c=><option key={c.name}>{c.name}</option>)}
+        <select size={5} multiple disabled={disabled} id="join61-variable" value={fields}
+          aria-describedby="join61-hint" onChange={e=>setFields(Array.from(e.target.selectedOptions,o=>o.value))}>
+          {numeric.map(c=><option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
       </label>
       <label>{t('Join Operation')}
@@ -51,13 +59,13 @@ export function JoinList({disabled,metrics,change,numeric,problems}){
         </select>
       </label>
     </div>
-    <button type="button" id="join61-add" disabled={disabled||!column||exists||metrics.length>=32} onClick={add}
-      aria-label={t('Add operation')} title={t(exists?'Already added':'Add operation')}>&gt;</button>
+    <button type="button" id="join61-add" disabled={disabled||!fields.length||!!warning} onClick={add}
+      aria-label={t('Add operation')+' · '+fields.length} title={warning||t('Add operation')}>&gt;</button>
     <div>
       <b>{t('Variable')} · {t('Operation')} → {t('Output field')} ({metrics.length}/32)</b>
       <div className="join61-plan">
         {metrics.map((m,i)=><div key={i}>
-          <div className="join61-item">
+          <div className="join61-item" data-join-column={m.column} data-join-operation={m.aggregate}>
             <button type="button" id={'join61-remove-'+i} disabled={disabled} aria-label={t('Remove operation')+' '+(i+1)}
               onClick={()=>change(metrics.filter((_,j)=>i!==j))}>&lt;</button>
             <span>{m.column} · {t(operations[m.aggregate])}</span>
@@ -69,6 +77,9 @@ export function JoinList({disabled,metrics,change,numeric,problems}){
         </div>)}
       </div>
     </div>
+    {!disabled&&<small id="join61-hint" role="status" className="tool-wide">
+      {warning||t('Use Shift or Ctrl / ⌘ to select multiple variables.')}
+    </small>}
     {!disabled&&<small className="tool-wide">{t('Missing values are skipped. Empty groups return 0. A group with only missing values stays undefined. Standard deviation uses N.')}</small>}
   </div>;
 }

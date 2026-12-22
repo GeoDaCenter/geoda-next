@@ -34,6 +34,28 @@ async function spatialJoin({call,toolbar,menu,drive,capture}){
     if(q('#join-field').value!=='SC'||q('#join-predicate').value!=='contains')throw Error('Count defaults');
     await click('#join61-mixed');
     if(!q('#tools-preview:disabled')||q('#join61-variable').offsetHeight<95)throw Error('Empty join');
+    const batch=async columns=>{
+      const el=q('#join61-variable');
+      if(!el.multiple)throw Error('Multiple selection disabled');
+      for(const opt of el.options)opt.selected=columns.includes(opt.value);
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      await new Promise(requestAnimationFrame);
+    };
+    const plan=()=>Array.from(document.querySelectorAll('.join61-item'),row=>
+      [row.dataset.joinColumn,row.dataset.joinOperation,row.querySelector('input').value].join('/')).join(',');
+    await batch(['Beat','District']);
+    await click('#join61-add');
+    const first=plan().split(',');
+    if(first.length!==2||!first.includes('Beat/sum/SJ_1')||!first.includes('District/sum/SJ_2'))throw Error(plan());
+    await batch(['District','Ward']);
+    if(!q('#join61-add:disabled')||!q('#join61-hint').innerText.includes('District')||plan()!==first.join(','))throw Error('Partial duplicate');
+    await pick('#join61-operation','avg');
+    await click('#join61-add');
+    if(!plan().endsWith('District/avg/SJ_3,Ward/avg/SJ_4'))throw Error('Second batch '+plan());
+    for(let n=0;n<4;n++)await click('#join61-remove-0');
+    await batch([]);
+    if(!q('#join61-add:disabled')||!q('#tools-preview:disabled'))throw Error('Cleared selection');
+    await pick('#join61-operation','sum');
     await pick('#join61-variable','Beat');
     await click('#join61-add');
     if(!q('#join61-add:disabled'))throw Error('Duplicate');

@@ -968,7 +968,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
             </>
           )}
           {join&&!pointAssign&&<JoinModes aggregate={aggregate} choose={setJoinOperation}/>}
-          {join&&!pointAssign&&active&&(mixed||aggregate==='count')&&<JoinList disabled={!mixed} key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
+          {join&&!pointAssign&&active&&(mixed||aggregate==='count')&&<JoinList existing={main?.columns||[]} disabled={!mixed} key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
             change={next=>{setMetrics(next);setResult(null);setError('');}}/>}
           {spatial&&grouped&&<label>{t('Output layer')}
             <input id="spatial-name" value={field} onChange={e=>setField(e.target.value)}/>
