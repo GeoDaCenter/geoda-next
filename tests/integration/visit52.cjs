@@ -34,6 +34,8 @@ async function exercise52(task){
     await wait(()=>iteration()===n,'step '+n);
     return probe();
   };
+  await click('[data-study-example]');
+  await set('[data-setting=seed]','12345');
   if(task==='momentum'){
     await click('[data-sne-presets] summary');
     await click('[data-sne-preset="3"]');

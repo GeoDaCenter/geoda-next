@@ -10,7 +10,7 @@ const defaults={
   pca:{solver:'SVD',transform:'z'},
   mds:{...mdsDefaults,localFit:false,inspectFit:false},
   pam:{...pam,method:'pam',centroid:0,initialization:'build',seed:123456789},
-  tsne:{...advanced.tsne.options,localFit:false,legacyVp:false},
+  tsne:{...advanced.tsne.options,iterations:5000,perplexity:30,seed:123456789,localFit:false,legacyVp:false},
   spectral:{...advanced.spectral.options},
   ...Object.fromEntries(rateKinds.map(k=>[k,{classification:'geoquantile',scale:k==='risk'?1:1000,classes:k==='risk'?6:5,
     ...(['spatialeb','spatialrate'].includes(k)?{weightsName:''}:{})}]))
@@ -36,7 +36,7 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=kind==='tsne'&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
@@ -72,19 +72,25 @@ function analysisOptions(kind,fields,options){
     if(kind==='pca')o.reverse=options.reverse===true;
     if(kind==='mds'){
       if(o.algorithm==='smacof'&&o.power||o.epsilon<=0)return null;
-      const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
-      const checks={shape:one('rectangle','circle','line'),background:hex,point:hex,
-        colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
-        origin:v=>typeof v==='boolean',fixed:v=>typeof v==='boolean',showStats:v=>typeof v==='boolean'};
-      for(const [key,test] of Object.entries(checks)){
-        if(options[key]===undefined)continue;
-        if(!test(options[key]))return null;
-        o[key]=options[key];
-      }
       const angles=options.angles??[0,0];
       if(!Array.isArray(angles)||angles.length!==2||!angles.every(number(-360,360)))return null;
       o.angles=angles;
     }
+  }
+  if(kind==='mds'||kind==='tsne'){
+    const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+    const checks={shape:one('rectangle','circle','line'),background:hex,point:hex,
+      colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
+      origin:v=>typeof v==='boolean',fixed:v=>typeof v==='boolean',showStats:v=>typeof v==='boolean'};
+    for(const [key,test] of Object.entries(checks)){
+      if(options[key]===undefined)continue;
+      if(!test(options[key]))return null;
+      o[key]=options[key];
+    }
+  }
+  if(kind==='tsne'&&options.captureIteration!==undefined){
+    if(!integer(1,o.iterations)(options.captureIteration))return null;
+    o.captureIteration=options.captureIteration;
   }
   return o;
 }
@@ -108,7 +114,10 @@ function analysisSpec({kind,fields:x,options:o}){
     return {model:'cluster_tool',method:kind,x,options:{...values,localFit,inspectFit}};
   }
   let options=settings;
-  if(kind==='tsne')options={...params,trace:true,...settings};
+  if(kind==='tsne'){
+    const {legacyVp,localFit,captureIteration}=settings;
+    options={...params,trace:true,legacyVp,localFit,...(captureIteration?{captureIteration}:{})};
+  }
   if(kind==='spectral')options={...params,statistics:true};
   if(kind==='pam'){
     const {method,initialization,centroid,seed,samples,sampling,keepMedoids,seedRows}=settings;

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核 PCA、MDS|两端实测 PCA、MDS 设置与保存，MCP 与 WebMCP 可指定列|下一项 t-SNE，按第 19 项顺序推进|
+|19|Clusters|操作，已核 PCA、MDS、t-SNE|两端实测主设置、坐标保存与回放，MCP 与 WebMCP 支持指定迭代|下一项 K Means，按第 19 项顺序推进|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -264,6 +264,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Next 初始空选、教材可一键选取，Run 弹出分轴勾选和命名框。关闭保存框允许保留图形而不写入表。空心点、原点轴、刻度和图下统计可调整，右键选择形状、视图、颜色、权重、PNG。geoda_view_open/update 共享显示配置。geoda_analysis_rows 读取当前投影，geoda_embedding_save 按原始轴编号写入，可反转。共享 Rust 在变换后居中计算经典距离坐标，复用 PCA 旋转和排序。
 - phase169 的 mds17 对齐旧版 Oaxaca 应力 0.055、秩相关 0.994 和教材三种方法。因分解函数共用，联测 pca17。visit169 在中文 Electron 和英文 Chrome 中验证 ItalyBanks 应力 0.3940827362、秩相关 0.8036518791、关闭保存框、打开权重、圆形选择设置、原点轴开关、PNG、3 维指定轴、18 类及按 V3、负 V1 顺序写回。新增图高断言捕获并修正刷选样式覆盖。
 - 仍有限制。权重入口提供坐标 K 近邻与地理交集，缺旧版完整距离带界面。旧版回归线颜色、单独保存选择及系统剪贴板粘贴待核。SMACOF 上限为 512 行和 2 亿次点对更新。高级诊断仍有英文。
+
+### 19.3　t-SNE
+
+- [卷二 §4 图 4.2–4.4](https://lanselin.github.io/introbook_vol2/implementation-2.html)。实机 Oaxaca 选择 ALTID、ppov_10、ppov_20，核对六种变换、距离、分类字段和种子对话框。默认困惑度 30、θ 0.5、5000 次、学习率 200、动量 0.5 → 0.8、第 250 次切换。改跑 300 次，最后误差 0.527452、最终代价 0.521722，回到 250 保存 V1tsne / V2tsne，右键核对权重、形状、精度、等比例、原点、统计、颜色及导出。
+- Next 共享设置从空选择开始。保留教材变量按钮。图、行、CSV、权重和 V1/V2 写表跟随当前步骤。回放为稀疏帧，输入指定步可用原种子重新计算并获取该步秩相关。工具用 captureIteration、geoda_analysis_rows、geoda_embedding_save。最终代价与分组保留完整拟合的含义。
+- phase170 实测 Electron/Metal 中文和 Chromium 英文，ItalyBanks 300 次，第 257 次秩相关 −0.1284646441，第 250 次经工具反序写表回读坐标 (0.0009866924, −0.0076586022)，两端一致。Rust exact_playback_step_preserves_the_fit 验证指定帧与截断拟合一致且不改变完整日志及结果。原生、Wasm 构建通过。
+- 差异仍有 Stop 仅暂停已算完的回放，种子可直接编辑，保存沿用当前图窗。未单独验证系统剪贴板及运行时取消。
 
 ## 复核依据
 

@@ -30,6 +30,7 @@ struct Options {
     distance: Option<String>,
     #[serde(default)]
     trace: bool,
+    capture_iteration: Option<usize>,
     #[serde(default)]
     local_fit: bool,
     match_test: Option<Value>,
@@ -54,6 +55,9 @@ impl Options {
             || self.switch >= self.iterations
         {
             return Err("Use 2–100000 iterations, an earlier momentum switch and a positive learning rate at most 100000.".into());
+        }
+        if self.capture_iteration.is_some_and(|frame| frame==0 || frame>self.iterations) {
+            return Err("Choose an iteration within the fitted timeline.".into());
         }
         if self.inspect.is_some_and(|slot| slot >= n || n > 1000) {
             return Err("Select one observation in a layer of up to 1,000 rows for the all-pairs comparison.".into());
@@ -533,7 +537,8 @@ fn optimize(
         } else {
             opt.iterations.div_ceil(intervals)
         };
-        if iter == 0 || (iter + 1) % stride == 0 || iter + 1 == opt.iterations {
+        if iter == 0 || (iter + 1) % stride == 0 || iter + 1 == opt.iterations
+            || opt.capture_iteration==Some(iter+1) {
             frames.push(json!({"iteration":iter+1,"points":points}));
         }
     }
@@ -609,7 +614,16 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         &data, opt.perplexity, opt.legacy_vp.then_some(opt.seed), opt.inspect
     )?;
     let mut trace = vec![];
-    let (points, frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
+    let (points, mut frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
+    // Retain the requested step in addition to the bounded playback samples.
+    // This diagnostic must not affect optimization or change final cost.
+    if let Some(at)=opt.capture_iteration.filter(|&at|at<opt.iterations) {
+        if let Some(frame)=frames.iter_mut().find(|v|v["iteration"]==at) {
+            let coords:Vec<Point>=serde_json::from_value(frame["points"].clone())
+                .map_err(|_|"Invalid saved coordinates")?;
+            frame["rank"]=json!(rank_correlation(&data,&coords,city));
+        }
+    }
     let index = kd::Index::new(&points);
     let mut hits = 0;
     for (i, top) in near.iter().enumerate() {
@@ -670,6 +684,30 @@ mod tests {
 
     fn legacy() -> Value {
         serde_json::from_str(include_str!("../../../tests/reference/tsne-legacy.json")).unwrap()
+    }
+
+    #[test]
+    fn exact_playback_step_preserves_the_fit() {
+        let ds=chicago();
+        let x=vec!["unemprt".into(),"medinc".into()];
+        let mut params=legacy()["cases"][0]["options"].clone();
+        params["iterations"]=json!(80);
+        params["trace"]=json!(true);
+        let full=run(&ds,&x,&params).unwrap();
+        params["captureIteration"]=json!(57);
+        let with_frame=run(&ds,&x,&params).unwrap();
+        assert_eq!(with_frame["points"],full["points"]);
+        assert_eq!(with_frame["metrics"],full["metrics"]);
+        assert_eq!(with_frame["trace"],full["trace"]);
+        let frame=&with_frame["frames"][2];
+        assert_eq!(frame["iteration"],57);
+        assert!(frame["rank"].is_number());
+        params["iterations"]=json!(57);
+        assert_eq!(frame["points"],run(&ds,&x,&params).unwrap()["points"]);
+        for at in [0,58] {
+            params["captureIteration"]=json!(at);
+            assert!(run(&ds,&x,&params).is_err());
+        }
     }
 
     #[test]

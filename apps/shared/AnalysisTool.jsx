@@ -1,4 +1,5 @@
 import {usePlotText} from './locale.jsx';
+import {read128,randomSeed128} from './preferences128.mjs';
 import {EmbeddingPlot,embeddingMenu} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
 import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
@@ -494,9 +495,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   const initialTheme='geoquantile';
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
-  const example=embedding&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
+  const example=(embedding||tsne)&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
   const init = () => {
-    if(embedding)return [];
+    if(embedding||tsne)return [];
     if (examples.length) return examples[0].x;
     if (chapter) return banks;
     if (spirals) return ['x','y'];
@@ -512,7 +513,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
     isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
-      Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
+      Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128().seed} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -543,9 +544,19 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     analysisSpec(view).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState(tsne&&restored?restored.settings:initialSne);
-  const [searchSettings,updateSearch]=useState({seeded:true,trace:ceara});
+  const [searchSettings,updateSearch]=useState(()=>({seeded:!tsne||!!saved||read128().fixed,trace:ceara}));
+  const [frameIndex,seekFrame]=useState(null);
+  const pauseReplay=React.useRef();
+  const frames=tsne?result?.frames:null;
+  const index=frameIndex??(frames?.length??0)-1;
+  const frame=frames?.[index];
+  const rank=frame&&index===frames.length-1?result.metrics.rank:frame?.rank;
+  function openFrame(fit,iteration){
+    const at=fit.frames.findIndex(f=>f.iteration===iteration);
+    seekFrame(at>=0?at:null);
+  }
   const [categoryName,setCategory]=useState(saved?.colorField??'');
-  const intFields=useMemo(()=>mds?columns.filter(c=>data.columns[c].every(Number.isInteger)):[],[mds,data]);
+  const intFields=useMemo(()=>mds||tsne?columns.filter(c=>data.columns[c].every(Number.isInteger)):[],[mds,tsne,data]);
   const svg=React.useRef(),openWeights=React.useRef();
   const [prompt,setPrompt]=useState(false);
   const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits']
@@ -561,6 +572,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     let live=true;
     function accept(fit){
       if(!live)return;
+      if(tsne)openFrame(fit,saved.captureIteration);
       show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
     }
     if(initialFit)accept(initialFit);
@@ -575,6 +587,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     if(isRate)setReferenceRate('');
     mapDimension(-1);
     if (embedding) chooseAxes([0,1]);
+    if (tsne) seekFrame(null);
     if (mds) setAngles([0,0]);
     if (pca) setReverse(false);
     show(null);
@@ -587,8 +600,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
     setFields(next);
   }
-  async function compute(e,swaps=[]) {
-    e.preventDefault();
+  async function compute(e,swaps=[],captureIteration) {
+    e?.preventDefault();
     if (busy || incomplete) return;
     clear();
     wait(true);
@@ -608,6 +621,13 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       if (fixedClasses) options.classes=classification==='unique'?5:6;
     }
     try {
+      if(tsne){
+        if(captureIteration)options.captureIteration=captureIteration;
+        else if(!searchSettings.seeded){
+          options.seed=randomSeed128();
+          setParams(p=>({...p,seed:options.seed}));
+        }
+      }
       const useSaved=localRate && weightsName;
       const azpOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):null;
       const answer = await run(useSaved ? {
@@ -623,6 +643,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
+      if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
       show(useSaved?{...answer,weightsName}:azpOptions?{...answer,searchOptions:azpOptions}:answer);
     } catch (e) {
@@ -637,9 +658,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       (result?.mds?.third && angles.some(Boolean) ? project3D(result,angles) :
         result?.mds?.third ? result.coordinates.map((p,i)=>axes.map(j=>j===2?result.mds.third[i]:p[j])) : result?.pca && (axes[0]!==0 || axes[1]!==1)
         ? result.coordinates.map((pair,i)=>axes.map(axis=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
-        : tsne ? result?.points : result?.coordinates) ||
+        : tsne ? frame?.points : result?.coordinates) ||
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
-    [result, kind, fields, data, axes, angles]
+    [result, kind, fields, data, axes, angles, frame]
   );
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
   useEffect(()=>{
@@ -652,7 +673,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     const base=extra?optionsForRun(params):{};
     const values=pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
-      tsne?{...base,...sne}:kind==='pam'?{...base,...pam,samples:+pam.samples,sampling:+pam.sampling}:
+      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?base:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
@@ -660,6 +681,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
+    if(tsne)Object.assign(summary,{kl:result.metrics.kl,iterations:result.metrics.iterations,
+      captureIteration:frame.iteration,rank:rank??null,frames:frames.map(f=>f.iteration),
+      categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(mds)Object.assign(summary,{...result.metrics,converged:result.mds.converged,
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
@@ -667,11 +691,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
     }else if(!summary.members&&data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
+      if(tsne)summary.outputs.axes=[0,1].map(k=>coords.map(p=>p[k]));
       if(mds)summary.outputs.axes=Array.from({length:result.mds.dimensions},(_,k)=>
         k===2?result.mds.third:result.coordinates.map(p=>p[k]));
     }
     record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
-  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName]);
+  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
     data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
@@ -710,10 +735,10 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 ))}
               </div>
             );
-  const menu=mds?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
-    openWeights,svg,epoch,fail,title:'MDS',enabled:!mapped&&!!coords&&coords.length<=5000}):null;
+  const menu=mds||tsne?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
+    openWeights,svg,epoch,fail,title:tsne?'t-SNE':'MDS',enabled:!mapped&&!!coords&&coords.length<=5000}):null;
   return (
-    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':title)+' · '+data.name}
+    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':title)+' · '+data.name}
       actions={<>
         {menu?.actions}
         <label><input type="checkbox" checked={summary} onChange={e=>setSummary(e.target.checked)}/>{t('Display Statistics')}</label>
@@ -724,12 +749,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 exportCSV(data.keys, {
                   model: kind,
                   valueName: smooth || kind === 'inference' ? title : undefined,
-                  labels: result.values,
-                  points: kind === 'tsne' ? result.points : undefined,
+                  labels: tsne ? coords.map(p=>p[0]) : result.values,
+                  points: tsne ? coords : undefined,
                 })
               }
             >
-              Save Results CSV
+              {t('Save Results CSV')}
             </button>
           )}
       </>} rows={data.keys.length} {...{result,busy,error,selected,onSelect,onClose}}
@@ -743,7 +768,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
           (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
-          embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
+          tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
@@ -781,6 +806,11 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
             preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
             change={v=>{clear();setClassification(v)}}/>}
+          {tsne&&<label>{t('Category Variable')}
+            <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
+              <option value="">{t('None')}</option>
+              {intFields.map(f=><option key={f}>{f}</option>)}</select>
+          </label>}
           {mds && <MdsSettings {...{fields,columns,categoryName,setCategory,intFields}} options={mdsOptions}
             onOptions={next=>{clear();setMdsOptions(next)}}/>}
           {pca && <PcaSettings {...pcaOptions}
@@ -805,7 +835,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
               {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={params.search}
                 change={patch=>{clear();updateSearch({...searchSettings,...patch})}}/>}
               <Parameters
-                search59={kind==='azp'?{
+                search59={tsne||kind==='azp'?{
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
                   change:setting=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
@@ -877,7 +907,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
                 if (spectral) {setGraphSlot('');setModeChoice('');}
                 if (kind==='pam') setPam(pamDefaults(pamSample));
-                if (tsne) {setSne(initialSne);setCategory('');}
+                if (tsne) {setSne(initialSne);setCategory('');setPlotStyle({});updateSearch({seeded:read128().fixed})}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
             >
@@ -959,7 +989,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>Select affected records</button>}
             </p>}
             {tsne && !mapped && (
-              <Playback result={result} comparison={data.geometry&&data.keys.length<=5000?points=>(
+              <Playback result={result} index={index} set={seekFrame} pauseRef={pauseReplay}
+                exact={step=>compute(null,[],step)} comparison={data.geometry&&data.keys.length<=5000?points=>(
                 <section data-replay-locations="" style={{minWidth:0}}>
                   <Regions {...{data,onSelect,onPreview,onCancel,mode}} selected={active}
                     pointColors={category?.colors||points.map(()=>'#217888')}
@@ -967,7 +998,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                   <small>Observation locations · {active.size} selected</small>
                 </section>
               ):null}>
-                {(points,iteration,pause) => (
+                {(points,iteration,pause) => points.length<=5000?
+                  <EmbeddingWeights {...{run,points,iteration,pause,openWeights}} keys={data.keys}>
+                    <EmbeddingPlot {...{svg,coords,fields,axes,onSelect,onPreview,onCancel}} style={plotStyle}
+                      metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
+                      pointColors={category?.colors} selected={active}/>
+                  </EmbeddingWeights>:(
                   <Scatter
                     weights={{run,points,iteration,pause}}
                     coords={points}
@@ -1029,7 +1065,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 </PairedMap>
               </div>
             )}
-            {(result.mds || tsne) && <MdsResults prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults frame={frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {kind === 'correlogram' && (
               <div className="aplot">
@@ -1082,7 +1118,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                   >
                     <strong>{key}</strong>{' '}
                     {kind === 'tsne'
-                      ? result.points[i].map((v) => +v.toPrecision(4)).join(', ')
+                      ? coords[i].map((v) => +v.toPrecision(4)).join(', ')
                       : result.probabilities
                       ? 'p ' + fmt(result.probabilities[i])
                       : result.values && fmt(result.values[i])}

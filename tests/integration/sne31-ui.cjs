@@ -9,6 +9,11 @@ async function exerciseSne31(){
     }
     throw Error('t-SNE '+label+' '+root()?.textContent.slice(0,220));
   }
+  await wait(()=>q('[data-study-example]'),'bank fields');
+  q('[data-study-example]').click();
+  const seed=q('[data-setting=seed]');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(seed,'12345');
+  seed.dispatchEvent(new Event('input',{bubbles:true}));
   await wait(()=>q('[data-legacy-vp]')&&root().querySelectorAll('[data-variable]').length===10,'banks');
   if(q('[data-legacy-vp]').checked)throw Error('compatibility must be opt-in');
   q('[data-legacy-vp]').click();

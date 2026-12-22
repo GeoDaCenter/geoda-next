@@ -150,7 +150,7 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   </section>
 }
 
-export function MdsResults({prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+export function MdsResults({frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const t=usePlotText();
   const initialNames=()=>Array.from({length:result.mds?.dimensions??2},(_,i)=>'V'+(i+1));
   const [names,setNames]=useState(()=>prompt?initialNames():null);
@@ -162,7 +162,7 @@ export function MdsResults({prompt=false,result,fields,transform,coords,selected
   const [inspect,showInspector]=useState(false);
   const [mirror,setMirror]=useState(false);
   const mds=result.mds || {dimensions:2,intersection:result.intersection,localFit:result.localFit};
-  const points=result.coordinates || result.points;
+  const points=result.coordinates || coords;
   const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
   async function save(){
     wait(true); fail('');
@@ -190,7 +190,7 @@ export function MdsResults({prompt=false,result,fields,transform,coords,selected
           {intFields.map(c=><option key={c}>{c}</option>)}
         </select>
       </label>
-      <button data-mds-save="" disabled={!!names} onClick={()=>{setOmit([]);setMirror(false);setNames(initialNames())}}>{t('Save Results')}</button>
+      <button data-mds-save="" disabled={!!names} onClick={()=>{pause?.();setOmit([]);setMirror(false);setNames(initialNames())}}>{t('Save Results')}</button>
     </div>
     {mds.third && <div className="abar">
       {['Rotate horizontally','Rotate vertically'].map((label,i)=><label key={i}>
@@ -211,7 +211,7 @@ export function MdsResults({prompt=false,result,fields,transform,coords,selected
       </button>)}
     </div>}
     {names && <ScoreDialog title={result.mds?'MDS':'t-SNE'} busy={busy} close={close}>
-      <strong>{t('Save Results')}: {result.mds?'MDS':'t-SNE'}</strong>
+      <strong>{t('Save Results')}: {result.mds?'MDS':'t-SNE · '+t('Iteration')+' '+frame?.iteration}</strong>
       {result.mds&&<label>
         <input type="checkbox" style={{width:15,minHeight:15}} data-mds-mirror=""
           checked={mirror} onChange={e=>setMirror(e.target.checked)}/>

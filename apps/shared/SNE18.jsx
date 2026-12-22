@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 import {NeighborSettings} from './MDS17.jsx';
 
@@ -16,24 +17,25 @@ export function sneOptions(params,options){
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
 }
 export function SneSettings({columns,options,setOptions,preset,rows,ids}){
+  const t=usePlotText();
   return <>
     <details style={{marginBottom:12}} data-sne-presets="">
-      <summary>t-SNE Settings · presets</summary>
-      <p>Replay the four 5,000-iteration examples with the same seed. Each uses Z scores and Euclidean distance.</p>
+      <summary>{t('t-SNE Settings · presets')}</summary>
+      <p>{t('Replay the four 5,000-iteration examples with the same seed. Each uses Z scores and Euclidean distance.')}</p>
       {snePresets.map(({label,params},i)=><button key={label}
         type="button" data-sne-preset={i} disabled={3*params.perplexity>=rows}
-        onClick={()=>preset(params)}>{label}</button>)}
+        onClick={()=>preset(params)}>{t(label)}</button>)}
     </details>
     <label>
       <input data-legacy-vp="" type="checkbox" style={{width:16,minHeight:16,verticalAlign:'middle'}}
         checked={!!options.legacyVp} onChange={e=>setOptions({...options,legacyVp:e.target.checked})}/>
-      GeoDa 1.x compatibility
+      {t('GeoDa 1.x compatibility')}
     </label>
-    {options.legacyVp&&<small>Replay the original macOS neighbor search. Tied observations can retain themselves as neighbors.</small>}
-    {ids&&rows<=1000&&<label>Inspect cost and Barnes–Hut cells
+    {options.legacyVp&&<small>{t('Replay the original macOS neighbor search. Tied observations can retain themselves as neighbors.')}</small>}
+    {ids&&rows<=1000&&<label>{t('Inspect cost and Barnes–Hut cells')}
       <select data-inspect-force="" value={options.inspect??''}
         onChange={e=>setOptions({...options,inspect:e.target.value===''?undefined:+e.target.value})}>
-        <option value="">None</option>
+        <option value="">{t('None')}</option>
         {ids.map((key,i)=><option key={key} value={i}>ID {key}</option>)}
       </select>
     </label>}

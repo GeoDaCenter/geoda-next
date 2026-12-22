@@ -55,7 +55,8 @@ function scale(points,j,start,end){
 export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}){
   const t=usePlotText(),night=useDark(),bg=style.background??paper(night);
   const dark=darkPaper(bg),ink=dark?'#dce8f2':'#17354d',point=style.point??(dark?'#87c6ff':'#2354ce');
-  const labels=axes.map(k=>'V'+(k+1));
+  const sne=metrics.kl!=null;
+  const labels=axes.map(k=>'V'+(k+1)+(sne?'tsne':''));
   const right=style.fixed===false?690:480;
   const {x,y,positions}=useMemo(()=>{
     const x=scale(coords,0,60,right),y=scale(coords,1,438,18);
@@ -101,7 +102,7 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
       <title>{keys[i]} · {coords[i].map(metric).join(', ')}</title></circle>)}
     {brush.overlay}
     {show&&<g data-fit-stats="">
-      <text x={mid} y="495">{t('stress value')}　{metric(metrics.stress)}　{t('rank correlation')}　{metric(metrics.rank)}
+      <text x={mid} y="495">{t(sne?'Final cost':'stress value')}　{metric(sne?metrics.kl:metrics.stress)}　{t('rank correlation')}　{metric(metrics.rank)}
         {metrics.iterations!=null?'　'+t('Iterations')+' '+metrics.iterations:''}</text>
       {lines.map((line,i)=><text key={i} x={mid} y={511+14*i}>{line}</text>)}
     </g>}

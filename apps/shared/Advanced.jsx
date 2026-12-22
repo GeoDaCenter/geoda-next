@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import { useMapBrush } from './Brush.jsx';
 import { ErrorTrace52 } from './ErrorTrace52.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -60,6 +61,7 @@ export function optionsForRun(params) {
 }
 
 export function Parameters({ kind, params, change, columns, search59 }) {
+  const t=usePlotText();
   const disabled = (k) =>
     (k === 'iterations' && params.search === 'azp') ||
     (k === 'bound' && !params.boundField) ||
@@ -84,7 +86,7 @@ export function Parameters({ kind, params, change, columns, search59 }) {
     return (
       <React.Fragment key={k}>
       {seed&&<label><input type="checkbox" data-seed-check="" style={{width:'auto'}} checked={search59.seeded}
-          onChange={e=>search59.change({seeded:e.target.checked})}/> Use Specified Seed</label>}
+          onChange={e=>search59.change({seeded:e.target.checked})}/>{t('Use Specified Seed')}</label>}
       <label>
         {k === 'minSize' && <span className="region-divider">Region constraints</span>}
         {k === 'k'
@@ -96,7 +98,7 @@ export function Parameters({ kind, params, change, columns, search59 }) {
           : k==='iterations' && params.search==='sa' ? 'Maxit'
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
-          : seed ? 'Random seed' : labels[k]}
+          : seed ? t(kind==='tsne'?'Change Seed':'Random seed') : t(labels[k])}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
             <option value="">None</option>
@@ -108,12 +110,12 @@ export function Parameters({ kind, params, change, columns, search59 }) {
           <select {...binding}>
             {Object.entries(search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
               <option key={key} value={key}>
-                {name}
+                {t(name)}
               </option>
             ))}
           </select>
         ) : (
-          <input {...binding} required={!auto} type="number" step="any" placeholder={auto?'Auto · '+search59.auto:undefined} />
+          <input {...binding} required={!auto} type="number" step={seed?1:'any'} min={seed?0:undefined} max={seed?4294967295:undefined} placeholder={auto?'Auto · '+search59.auto:undefined} />
         )}
         {auto && <span>Leave blank to use max(10, rows ÷ regions) rounded down.</span>}
         {search59&&k==='initialField'&&<span>Choose a saved cluster indicator with labels from 1 to the number of regions.</span>}
@@ -243,14 +245,19 @@ export function RegionAudit({ result, params, selected, onSelect, mode }) {
   );
 }
 
-export function Playback({ result, children, comparison }) {
+export function Playback({ result, children, comparison, index, set, pauseRef, exact }) {
+  const t=usePlotText();
+  const [step,setStep]=useState('');
   const frames = result.frames;
   const last = frames.length - 1;
-  const [index, set] = useState(last),
-    [playing, play] = useState(false),
+  const [playing, play] = useState(false),
     [speed, delay] = useState(400);
   const [stop,freeze]=useState(null);
   const [pair,showMap]=useState(false);
+  useEffect(()=>{
+    pauseRef.current=()=>play(false);
+    return ()=>{pauseRef.current=null};
+  },[pauseRef]);
   const limit=stop??last;
   const seek=i=>{play(false);set(i)};
   useEffect(() => {
@@ -272,20 +279,20 @@ export function Playback({ result, children, comparison }) {
             play(!playing);
           }}
         >
-          {playing ? 'Pause' : 'Play'}
+          {t(playing ? 'Pause' : 'Play')}
         </button>
         <button type="button" data-stop-replay="" disabled={stop!==null||index===last}
-          onClick={()=>{play(false);freeze(index)}}>Stop</button>
-        <button type="button" disabled={index===0} data-previous-frame="" onClick={()=>seek(index-1)}>Previous</button>
-        <button type="button" disabled={index===limit} data-next-frame="" onClick={()=>seek(index+1)}>Next</button>
+          onClick={()=>{play(false);freeze(index)}}>{t('Stop')}</button>
+        <button type="button" disabled={index===0} data-previous-frame="" onClick={()=>seek(index-1)}>{t('Previous')}</button>
+        <button type="button" disabled={index===limit} data-next-frame="" onClick={()=>seek(index+1)}>{t('Next')}</button>
         <button type="button" data-final-frame="" disabled={!playing && index===last}
-          onClick={()=>{freeze(null);seek(last)}}>Final</button>
+          onClick={()=>{freeze(null);seek(last)}}>{t('Final')}</button>
         {comparison&&<label><input type="checkbox" style={{width:16,minHeight:15}} data-replay-map=""
-          checked={pair} onChange={e=>showMap(e.target.checked)}/> Compare with map</label>}
+          checked={pair} onChange={e=>showMap(e.target.checked)}/>{t('Compare with map')}</label>}
       </div>
       <div className="abar">
         <span data-iteration={frames[index].iteration}>
-          Iteration {frames[index].iteration} / {frames[last].iteration}
+          {t('Iteration')} {frames[index].iteration} / {frames[last].iteration}
         </span>
         <input
           type="range"
@@ -310,20 +317,32 @@ export function Playback({ result, children, comparison }) {
           <option value={200}>2×</option>
         </select>
       </div>
-      {stop!==null&&<p role="status">Replay stopped at iteration {frames[stop].iteration}. Use Final to restore the full timeline.</p>}
+      <div className="abar">
+        <input data-exact-iteration="" aria-label={t('Exact iteration')} type="number" min="1" max={frames[limit].iteration}
+          placeholder={String(frames[index].iteration)} value={step} onChange={e=>setStep(e.target.value)} style={{width:86}}/>
+        <button type="button" data-go-iteration="" disabled={!Number.isInteger(+step)||+step<1||+step>frames[limit].iteration}
+          onClick={()=>{
+            const at=frames.findIndex(f=>f.iteration===+step);
+            if(at<0||at!==last&&frames[at].rank==null)exact(+step);
+            else seek(at);
+            setStep('');
+          }}>{t('Go to iteration')}</button>
+        <small>{t('Recompute with the same seed to inspect an unsaved step or its rank.')}</small>
+      </div>
+      {stop!==null&&<p role="status">{t('Replay stopped')} · {frames[stop].iteration}</p>}
       <div onPointerDownCapture={()=>play(false)} style={pair?{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(240px,100%),1fr))'}:{}}>
         <div style={{minWidth:0}}>{children(frames[index].points,frames[index].iteration,()=>play(false))}</div>
         {pair&&comparison?.(frames[index].points)}
       </div>
       {result.trace?.length>0&&<ErrorTrace52 trace={result.trace} frames={frames}
         index={index} limit={limit} seek={seek} final={result.metrics.kl}/>}
-      <small>{frames.length} sampled frames. Play replays a completed fit. Drag on either view to pause and select.</small>
+      <small>{frames.length} {t('sampled frames. Drag to pause and select.')}</small>
       {result.trace && <details className="region-audit" data-trace="">
-        <summary>Iteration errors · final cost {result.metrics.kl.toFixed(6)}</summary>
-        <p>Only entries with saved coordinates can be opened.</p>
+        <summary>{t('Iteration errors')} · {t('Final cost')} {result.metrics.kl.toFixed(6)}</summary>
+        <p>{t('Only entries with saved coordinates can be opened.')}</p>
         <div style={{maxHeight:155,overflowY:'auto'}}>
           <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
-            <thead><tr><th>Iteration</th><th>Error</th></tr></thead>
+            <thead><tr><th>{t('Iteration')}</th><th>{t('Error')}</th></tr></thead>
             <tbody>{result.trace.map(({iteration,error})=>{
               const at=frames.findIndex(f=>f.iteration===iteration);
               return <tr key={iteration} data-error-step={iteration}>
@@ -336,7 +355,7 @@ export function Playback({ result, children, comparison }) {
         </div>
       </details>}
       {index !== last && (
-        <p>Preview only. Statistics, groups and saved coordinates use the final iteration.</p>
+        <p>{t('Save uses the displayed coordinates. Fit diagnostics and groups describe the final iteration.')}</p>
       )}
     </div>
   );

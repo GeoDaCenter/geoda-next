@@ -38,7 +38,7 @@ const perKind={
   mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','axes','angles','showStats','shape','point','background','origin','fixed','displayDigits','axisDigits','colorField'],
   pam:['k','seed','transform','distance','initialization','maxIterations','fastSwap','medoidMethod','samples','sampling','keepMedoids'],
   spectral:['k','seed','transform','distance','affinity','neighborCount','sigma','init','starts','maxIterations'],
-  tsne:['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp'],
+  tsne:['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp','captureIteration','showStats','shape','point','background','origin','fixed','displayDigits','axisDigits','colorField'],
   neighborMatch:[...Object.keys(matchDefaults),'matchKeys','compareField','matchOperator','matchValue'],
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   pcp:[...classStyle,'displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
@@ -96,7 +96,7 @@ const plotArgs={
   point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.05,2),outlines:bool,boundary:bool,
   meanGroups:list(2,2,choice('selected','unselected','all')),periods:list(2,2,integer(0,4095)),
   valueRange:list(0,2,{type:'number'}),seriesName:string(1024,0),line:color,origin:bool,
-  scientific:bool,axisFixed:bool,displayFixed:bool,displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
+  captureIteration:integer(1,5000),scientific:bool,axisFixed:bool,displayFixed:bool,displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
   histogramMethod:string(135),binColumns:bool,multicolor:bool,
   showStats:bool,showAxes:bool,digits:integer(0,6),angles:list(2,2,number(-360,360)),zoom:number(.35,3),
   projectTo:list(0,3,integer(0,2)),rotate:bool,distances:bool,quality:integer(1,3),lineWidth:number(.5,5),
@@ -144,7 +144,7 @@ export const workspaceTools=[
     {epoch,kind:choice(...rateKinds),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('embedding_save','Write fitted MDS coordinates, before rotation, to new fields in one-based indices order. Optional reverse lists axes to negate.',
+  tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
     {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
   tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
@@ -255,8 +255,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.algorithm==='smacof'&&patch.power===undefined)settings.power=false;
       if(patch.algorithm==='classic'&&patch.distance===undefined)settings.distance='euclidean';
       if(patch.dimensions===2&&!patch.axes)Object.assign(settings,{axes:[0,1],angles:[0,0]});
-      if(settings.colorField&&!theme.columns.includes(settings.colorField))throw Error('Choose an existing category field');
     }
+    if(kind==='tsne'&&patch.maxIterations!==undefined&&patch.captureIteration===undefined)delete settings.captureIteration;
+    if((kind==='mds'||kind==='tsne')&&settings.colorField&&!theme.columns.includes(settings.colorField))
+      throw Error('Choose an existing category field');
     if(kind==='pam'&&fields)settings.centroid=0;
     if(kind==='tsne'&&3*settings.perplexity>=rows)throw Error('Use perplexity below one third of the rows');
     const view=viewState(kind,names,settings,prior?.rect);
@@ -748,8 +750,8 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_pca_save'||name==='geoda_embedding_save'){
     const pca=name==='geoda_pca_save';
-    if((pca?prior.kind!=='pca':prior.kind!=='mds')||!prior.ready)throw Error('Choose a fitted '+(pca?'PCA':'MDS'));
-    const count=pca?prior.fields.length:prior.options.dimensions;
+    if((pca?prior.kind!=='pca':!['mds','tsne'].includes(prior.kind))||!prior.ready)throw Error('Choose a fitted '+(pca?'PCA':'MDS or t-SNE'));
+    const count=pca?prior.fields.length:prior.kind==='tsne'?2:prior.options.dimensions;
     const {indices,reverse=[]}=args,fields=args.fields.map(s=>s.trim());
     if(indices.length!==fields.length||indices.some(k=>k>count)||new Set(indices).size!==indices.length||
         reverse.some(k=>!indices.includes(k))||new Set(reverse).size!==reverse.length)
