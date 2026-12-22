@@ -51,6 +51,7 @@ const style=`
 .time20 .t20-period-menu button{text-align:left}
 .time20 .t20-actions{flex-wrap:wrap;display:flex;gap:6px}
 .time20 .t20-dialog{padding:14px;display:grid;gap:10px;overflow:auto;max-height:48vh;border:1px solid #98bbc8;border-radius:8px}
+.time20 #time-export{flex:none}
 .time20 .t20-dialog label{justify-content:space-between}
 .time20 .t20-dialog select{min-width:170px;max-width:64%}
 .time20 .t20-end{margin-left:auto}
@@ -67,7 +68,7 @@ function Editor({state,query,onSelect}){
   const [editing,editGroup]=useState('');
   const [filter,search]=useState('');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[notice,info]=useState('');
-  const [exporting,setExporting]=useState(false);
+  const [exporting,setExporting]=useState(state.facet==='postgis'?'postgis':false);
   const groups=time?.groups||[];
   const used=new Set([...groups.filter(g=>g.name!==editing).flatMap(g=>g.fields),...draft]);
   const available=columns.filter(c=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -273,7 +274,7 @@ function Editor({state,query,onSelect}){
       </div>
     </div>}
     {error&&<div role="alert">{error}</div>}
-    {exporting&&time&&<TimeExport {...{state,query}} close={()=>setExporting(false)}/>}
+    {exporting&&time&&<TimeExport initial={exporting} {...{state,query}} close={()=>setExporting(false)}/>}
     {!dialog&&!exporting&&time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
       {...{time,busy,query,onSelect}} setBusy={wait} rows={state.rows}
       active={state.activeWeights||(hasAnalysis?'Analysis weights':'')}/>}

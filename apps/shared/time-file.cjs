@@ -42,6 +42,11 @@ async function timeFile({format,columns:names,rows,panel=false},engine){
     });
     if(size>MAX)throw Error('Space-time export exceeds 96 MiB.');
   }
+  if(format==='postgis'){
+    columns[0].type='BIGINT';
+    if(!panel&&period===3)columns[2].type='INTEGER';
+    return {batch:{columns,rows}};
+  }
   return tableBytes(format,columns,rows,engine,'SpaceTime');
 }
 

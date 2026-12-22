@@ -575,6 +575,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,selectedSlots:latest.current.selected};
           },
           windows:()=>automation.current?.windows()||[],
+          timeExport:()=>automation.current.timeExport(),
           show:(...args)=>automation.current.show(...args),
           close:id=>automation.current.close(id),
           query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,

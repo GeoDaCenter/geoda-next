@@ -585,7 +585,11 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   }
 });
 ipcMain.handle('database-create',async(event,{epoch,rev,input})=>{
-  if(!(fromTable(event,epoch)||fromGrid(event,epoch))||loading||savingExport||(rev!=null&&latest.rev!==rev))
+  const source=studies.views.get(event.sender.id);
+  const fromTime=source?.kind==='timeEditor'&&source.epoch===epoch&&latest?.epoch===epoch&&
+    event.senderFrame===event.sender.mainFrame&&!closing&&rev!=null&&latest.rev===rev&&
+    input?.batch?.columns?.[0]?.name==='STID'&&!input.batch.geometry;
+  if(!(fromTable(event,epoch)||fromGrid(event,epoch)||fromTime)||loading||savingExport||(rev!=null&&latest.rev!==rev))
     throw Error('Selection or dataset changed. Try again.');
   savingExport=true;
   try{return await require('../shared/database-writer.cjs').createTable(input)}

@@ -191,6 +191,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       return found;
     }
     automation.current={
+      timeExport(){open('timeEditor','postgis');return true},
       windows:()=>views.map(describe),
       close(id){
         closeItem(lookup(id));

@@ -326,8 +326,8 @@ export const workspaceTools=[
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
-  tool('time_table','Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
-    {epoch,offset:integer(0,2147483647),limit:integer(1,100),format:choice(...Object.keys(outputTypes),'gal')},['epoch']),
+  tool('time_table','Use format postgis alone to open the Time Editor database dialog. Credentials and table creation stay in the dialog. Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
+    {epoch,offset:integer(0,2147483647),limit:integer(1,100),format:choice(...Object.keys(outputTypes),'gal','postgis')},['epoch']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true with the entire reordered fields array to move variables between fixed periods. Use an empty string for a missing period. Each group needs at least one real numeric field.',
     {epoch,name:string(128),fields:list(2,128,string(1024,0)),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
   tool('time_period','Append a period with label and one new field per group in workspace order (empty string for an explicit placeholder), remove an index (zero-based) retaining the original columns, rename all labels, or ungroup one name. At least two periods must remain.',
@@ -1436,6 +1436,10 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_time_table'){
     if(args.format){
       if('offset' in args||'limit' in args||!theme.time)throw Error('Choose a complete grouped time table for file output.');
+      if(args.format==='postgis'){
+        if(!theme.time.groups?.length||!host.timeExport())throw Error('Open a grouped time table first.');
+        return {epoch,format:args.format,dialog:'timeEditor',requiresConfirmation:true};
+      }
       const {revision}=await query({});
       const size=3*1024*1024;
       const file=await prepareTime(spec=>host.query(epoch,spec),params=>host.encodeTime(epoch,params),

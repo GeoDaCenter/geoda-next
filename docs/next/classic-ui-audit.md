@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.6，七种时空表与 GAL 已测，远程数据库待补，下一项 Averages Chart|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.7，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，下一项 Averages Chart|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.3，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，远程写库待补，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
 
@@ -1391,6 +1391,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Chicago370 对称权重与 TOT_POP，对照[第一卷图 16.2](https://lanselin.github.io/introbook_vol1/local-moran.html)的两张地图，在 What windows to open? 额外勾选 Moran Scatter Plot。Window 列出三个窗口，散点图右键有选区、精度、分组回归、线性及 LOWESS、随机化、颜色、状态栏和导出。Save Results 默认勾选 MORAN_STD、MORAN_LAG。
 - 单变量子图接入同一个 Rust Moran 计算和双语独立散点图组件。仅选散点图时打开普通 moran，和地图一起打开时保留来源。MCP/WebMCP 可通过子窗 geoda_moran_results 分页、解析推断和写表，geoda_plot_image 读取 PNG。
 - visit371 Desktop 和 Web 都得到 0.374064609，轴界 ±3.50，与旧版一致。77 行标准值乘滞后值与局部统计量逐行相符，解析推断一致。右键保存默认项、象限联选、三窗重开、仅开散点图和实际写两列通过。独立子窗的显示偏好尚未单独写入工程。
+
+### 23.7　Save Space-Time Table 到 PostgreSQL · 阶段 372
+
+- 对照[第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)。在旧版 ChicagoCCA 勾选 2000_pop、2010_pop，两次右箭头建立 pop 组，Save Space-Time Table/Weights 从灰色转为可用。另存窗口的 Database 有类型、主机、端口、实例、用户、密码、表名。Cancel 保留分组。只导出属性表，无须 CRS。
+- Desktop/Web 增加 File / Database，复用原有 PostgreSQL 连接面板和事务建表，STID 为主键。已建立活动权重时可继续保存 GAL。geoda_time_table 的 format=postgis 打开预选窗口，不收凭据、不直接写库。Web 需本地启动器显式开启 --create-tables。补齐导出时数据变化提示的缺失引用。
+- visit372 / verify372 在一次性本地实例逐行读回两端各 1710 行，验证连续编号、选区、时间、三列哑变量、570 个缺测及首行两期值。未分组及带分页的数据库请求均被拒绝。未连接远程服务器，Oracle 和 MySQL 仍未验证。
 
 ## 复核依据
 

@@ -497,6 +497,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     automation:{
       query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
       categories:(epoch,edit)=>requestWorkspace(epoch,{op:'categories',edit}),
+      timeExport:()=>!!open('timeEditor','postgis'),
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),

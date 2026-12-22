@@ -1,5 +1,5 @@
 const max=96*1024*1024;
-const changed='The table or weights changed. Start the export again.';
+export const changed='The table or weights changed. Start the export again.';
 export const outputTypes={csv:'Comma Separated Value (*.csv)',parquet:'Parquet (*.parquet)',arrow:'Arrow (*.arrow)',
   gdb:'ESRI File Geodatabase (*.gdb · ZIP)',sqlite:'SQLite (*.sqlite)',dbf:'dBASE table (*.dbf)',ods:'OpenDocument Spreadsheet (*.ods)'};
 

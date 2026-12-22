@@ -1,12 +1,16 @@
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 
-import {prepareTime,outputTypes as formats} from './time-export.mjs';
+import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.jsx';
+import {changed,prepareTime,outputTypes as formats} from './time-export.mjs';
 
-export function TimeExport({state,query,close}){
+export function TimeExport({state,query,close,initial}){
   const t=usePlotText();
   const {theme:{time},epoch,rev,activeWeights}=state;
   const [name,setName]=useState(()=>state.name.replace(/[/\\:]/g,'_')+' Space-Time');
+  const [database,toggle]=useState(initial==='postgis');
+  const create=window.study?.createTimeTable;
+  const [target,setTarget]=useDatabaseTarget(database,create);
   const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState(null);
   const [error,warn]=useState(''),[status,notify]=useState('');
   const current=useRef();
@@ -16,14 +20,22 @@ export function TimeExport({state,query,close}){
   const clear=()=>{offer(null);warn('');notify('')};
   async function save(matrix){
     const base=name.trim();
-    if(!base||base.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(base)||new TextEncoder().encode(base).length>200)
+    const toTable=database&&!matrix;
+    if(!toTable&&(!base||base.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(base)||new TextEncoder().encode(base).length>200))
       return warn(t('Choose a file name without a path, up to 200 bytes.'));
     wait(true);warn('');notify('');
     try{
-      const {extension,bytes,gal}=matrix?{extension:'gal',bytes:weights.bytes}:
+      if(toTable)checkTarget(target,base);
+      const {extension,bytes,gal,batch}=matrix?{extension:'gal',bytes:weights.bytes}:
         await prepareTime(query,params=>window.study?.encodeTime?
-          window.study.encodeTime({epoch,params}):query({model:'time_file',params}),format,time,String(rev),activeWeights);
+          window.study.encodeTime({epoch,params}):query({model:'time_file',params}),toTable?'postgis':format,time,String(rev),activeWeights);
       if(current.current!==version)throw Error(changed);
+      if(toTable){
+        const result=await writeDatabase(create,epoch,rev,target,base,batch);
+        notify(t('Created table')+' '+result+' '+t('rows'));
+        offer(gal?{bytes:gal,version}:null);
+        return;
+      }
       if(bytes.length>96*1024*1024)throw Error('Space-time export exceeds 96 MiB.');
       const filename=base+'.'+extension;
       if(window.study?.saveTime){
@@ -42,15 +54,21 @@ export function TimeExport({state,query,close}){
   return <section id="time-export" className="t20-dialog" role="dialog" aria-label={t('Save As')}
     onKeyDown={e=>{if(e.key==='Escape'&&!busy)close()}}>
     <strong>{t('Save As')} · {t('Space-Time Table')}</strong>
-    <label>{t('Output file')}<input id="time-filename" type="text" autoFocus disabled={busy} value={name}
+    <div className="t20-row">{['File','Database'].map((k,i)=><label key={k}>
+      <input type="radio" id={'time-'+k.toLowerCase()} disabled={busy} checked={database===!!i}
+        onChange={()=>{clear();toggle(!!i)}}/>{t(k)}</label>)}</div>
+    <label>{t(database?'Table Name':'Output file')}<input id="time-filename" type="text" autoFocus disabled={busy} value={name}
       onChange={e=>{clear();setName(e.target.value)}}/></label>
-    <label>{t('Format')}<select id="time-format" disabled={busy} value={format} onChange={e=>{clear();choose(e.target.value)}}>
+    {database?<fieldset disabled={busy} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:10,border:0,margin:0,padding:0}}>
+      <legend>{t('PostgreSQL/PostGIS Database')}</legend>
+      <DatabaseTarget target={target} set={setTarget} create={create}/>
+    </fieldset>:<label>{t('Format')}<select id="time-format" disabled={busy} value={format} onChange={e=>{clear();choose(e.target.value)}}>
       {Object.entries(formats).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
-    </select></label>
+    </select></label>}
     <small>{t('Output rows')} · {state.rows} × {time.labels.length} = {state.rows*time.labels.length} · {t('Table only · No geometry or CRS')}</small>
     <div className="t20-actions">
       <button disabled={busy} onClick={close}>{t('Close')}</button>
-      <button id="time-save" disabled={busy||!name.trim()} className="primary" onClick={()=>save(false)}>{t('Save')}</button>
+      <button id="time-save" disabled={busy||!name.trim()||database&&!target} className="primary" onClick={()=>save(false)}>{t(database?'Create table':'Save')}</button>
       {weights?.version===version&&<button id="time-gal" disabled={busy} onClick={()=>save(true)}>{t('Save Weights')} (.gal)</button>}
       <output id="time-status">{busy?t('Working…'):status}</output>
     </div>
