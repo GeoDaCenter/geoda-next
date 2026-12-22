@@ -19,6 +19,9 @@ export function registerLisaMap(id,type,panel){
 export function getisInference(result,t){
   return t('pseudo p')+' ('+result.permutations+' '+t('permutations')+') · '+t(result.standard===false?'binary W':'row-standardized W');
 }
+export function getisSaveTitle(result,t){
+  return t(result.kind==='getis'?'Save Results: Gi-stats':'Save Results: Gi*-stats')+' · '+getisInference(result,t);
+}
 export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
@@ -122,7 +125,7 @@ function draw(panel,type){
   ctx.scale(2,2);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,['diffLocal','ebLocal','gearyLocal','lisa26'].includes(result.kind)?
+  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,['diffLocal','ebLocal','gearyLocal','lisa26','getis','getisStar'].includes(result.kind)?
     {...result,fields:result.fields.map(f=>periodLabel(panel.time,f))}:result,panel.weightsLabel)),16,26,width-32);
   ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';

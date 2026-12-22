@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -1050,6 +1050,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 核对[第一卷 §17.3 双图](https://lanselin.github.io/introbook_vol1/local-geary.html)。旧版首次设置为单列可滚动 First Variable (X)、Time、Weights、OK / Cancel。选择 p_PHA (2010) → 两图全开，默认 999 次。显著性图右键有 Time Variable Options、Connectivity。在显著性图单独打开 Show Graph，切换到聚类图没有边。旧版 LocalGearyMapCanvas::TimeSyncVariableToggle 通知同一分析各视图。Next 共用时间选择，各图保留自己的邻接显示。
 - visit311 Electron/Metal 中文、Chromium/Wasm 英文及 MCP/WebMCP。聚类 [443,53,50,5,19]，显著性 [443,83,34,10] 与旧版一致。核对十按钮，既有工具交互见 292–298。显著性图右键 Show Graph 为 1,653 条 Queen 边，聚类图不开启。右键取消同步，播放器切至 2020 后两窗仍为 2010。geoda_view_update 在显著性图启用 sync 后两窗更新，边保留，回到 2010 计数还原。见 runs/phase311/graph.png。
+
+### 22.4.1　Gi 与 Gi* 时间联动和权重 · 阶段 312
+
+- 按[第一卷 §17.4](https://lanselin.github.io/introbook_vol1/getis-ord-statistics.html)在旧版让 p_PHA (2010) 同时打开 Gi* 双图，关闭显著性图后聚类图保留。再从 Space → Local G 取消行标准化。两者均为单变量列表、Time、Weights、OK / Cancel，输出页默认聚类和行标准化。检查十按钮、右键时间同步和两个 Save Results。Gi 二元权重默认 G、C_ID、PP_VAL。Gi* 行标准化默认 G_STR、C_ID、PP_VAL。
+- 双端 visit312，桌面中文、Web 英文及 MCP/WebMCP。999 次均为 [454,52,64] 和 [454,72,35,9]，与实机一致。两窗保存标题注明方法、次数和权重。时间切换到 2020 后逐一对照新开同参数分析，统计量、伪 p、分类各 100 行完全一致。Abejones 的 Gi 二元值与行标准化之比为 6，与其 Queen 邻居数相符。见 runs/phase312/star.png。
 
 ## 复核依据
 

@@ -12,7 +12,7 @@ import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
 import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
-import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {groupOf,lisaPeriods} from './time20.mjs';
 import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
@@ -52,6 +52,7 @@ function InferenceSettings({model,apply,close}){
 function SaveLinked({model,host,close}){
   const t=usePlotText();
   const {title,choices,join}=model.saveInfo;
+  const heading=['getis','getisStar'].includes(model.result.kind)?getisSaveTitle(model.result,t):t(title);
   const [save,rename]=useState(choices);
   const [focalOnly,limit]=useState(false);
   const [busy,wait]=useState(false),[error,warn]=useState('');
@@ -67,11 +68,11 @@ function SaveLinked({model,host,close}){
     }catch(e){warn(e.message)}
     finally{wait(false)}
   }
-  return <form className="lisa-popup lisa-save" role="dialog" aria-label={t(title)} data-linked-save=""
+  return <form className="lisa-popup lisa-save" role="dialog" aria-label={heading} data-linked-save=""
     style={{position:'absolute',inset:0,height:'fit-content',margin:'auto',width:'min(392px,96%)'}}
     onSubmit={submit} onContextMenu={e=>e.stopPropagation()}
     onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&!busy)close()}}>
-    <div className="xp-row"><h3>{t(title)}</h3></div>
+    <div className="xp-row"><h3>{heading}</h3></div>
     <LisaSaveFields {...{save,rename}} rows={model.keys.length}/>
     {join&&<div className="xp-row"><label><input type="checkbox" checked={focalOnly}
       onChange={e=>limit(e.target.checked)}/>{t('Focal locations only')}</label></div>}

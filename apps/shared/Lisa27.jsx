@@ -10,7 +10,7 @@ export function initial27(data,time,kind){
 
 export function Lisa27({data,time,kind,fields,onChange}){
   const t=usePlotText();
-  if(kind==='gearyLocal')return <VariableLists single {...{data,time,fields,onChange}}/>;
+  if(['gearyLocal','getis','getisStar'].includes(kind))return <VariableLists single {...{data,time,fields,onChange}}/>;
   if(method[kind])return <Moran24 {...{data,time,fields,onChange}} kind={method[kind]}/>;
   const field=fields[0],group=groupOf(time,field);
   const period=group?.fields.indexOf(field)??time?.index;

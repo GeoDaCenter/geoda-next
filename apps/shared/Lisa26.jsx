@@ -4,7 +4,7 @@ import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
 import {timedLisaKinds,quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout} from './lisa-layout.mjs';
-import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {lisaOutline,getisSaveTitle,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
@@ -479,7 +479,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
-  const timed=timedLisaKinds.includes(kind),lists=kind==='ebLocal'||kind==='gearyLocal';
+  const timed=timedLisaKinds.includes(kind),lists=getis||kind==='ebLocal'||kind==='gearyLocal';
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=joinKinds.includes(kind),quantile=quantileKinds.includes(kind);
   const portable=localMaps.includes(kind);
@@ -578,10 +578,11 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       const nextSplit=regroup?await lisaPartition({...recipe,horizontalField:target.horizontalField,
         verticalField:target.verticalField},run,profiles,columns):split;
       const next=move?await request('lisa',{kind,fields:[target.field],seed:result.seed,ranges:result.ranges,
+        ...(getis?{standard}:{}),
         permutations:result.permutations,alpha:result.inference.alpha}):result;
       if(index!==period.current)return;
       if(move){
-        choose(next.fields);accept(next);
+        choose(next.fields);accept(getis?{...next,standard}:next);
         inspectBox(null);setGroups(null);showSensitivity(false);
       }
       condition(nextSplit);
@@ -868,7 +869,6 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
     savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
-  const getisTitle=kind==='getis'?'Gi':'Gi*';
   const saveTitle=geary?'Save Results: LocalGeary':'Save Results: LISA';
   const saveNames=getis?[kind==='getis'?'G':'G*','cluster category','pseudo p-value']:
     [geary?'LocalGeary Indices':'Lisa Indices','Clusters','Significance'];
@@ -1093,7 +1093,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     {popup==='Show As Conditional Map'?<ConditionalVariables variables={variables} field={result.fields[0]}
       recipe={split?.recipe} allowInline={portable&&!join} inline={join||!portable||!!split&&!detached}
       apply={conditional} close={()=>show('')} {...{busy,error}}/>:popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):
+      <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?getisSaveTitle(result,t):
         t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}
