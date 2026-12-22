@@ -14,6 +14,7 @@ import {usePlotText} from './locale.jsx';
 import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
+import {groupOf,lisaPeriods} from './time20.mjs';
 import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
@@ -142,10 +143,10 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
       <MatchMap {...m} data={{keys:m.keys}} selected={selected} {...links}/>
     </div>
   </section>;
-  const display=m.colors?{...m,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
+  const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
-  const title=m.split?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
+  const title=m.split||m.result?.kind==='lisa26'&&groupOf(state.theme?.time,m.result.fields[0])?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action){
     dismiss();wait(true);warn('');
     try{
@@ -154,6 +155,8 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     finally{wait(false)}
   }
   const bins=m.split?.recipe.conditionalWindow;
+  const time=state.theme?.time;
+  const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
   const apply=conditional=>{close();infer({conditional})};
   const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
     profiles={state.theme?.profiles} create={axis=>show({page:'editor',axis,model:m})}/>;
@@ -176,7 +179,18 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {bins&&menu?.page==='bins'?breaks:bins&&menu?.page==='view'?<>
+      {bins&&menu?.page==='time'?<>
+        {back('Time Variable Options')}
+        {timed.map(key=>{
+          const recipe=m.split.recipe,flag=key==='horizontalField'?'syncX':'syncY';
+          return <label key={key}><input type="checkbox" data-axis-sync={flag} checked={recipe[flag]!==false}
+            onChange={e=>{
+              const next={...recipe,[flag]:e.target.checked};
+              next[key]=lisaPeriods(time,null,null,next)[key];
+              apply(next);
+            }}/>{t('Synchronize with Time Player')} · {groupOf(time,recipe[key]).name}</label>;
+        })}
+      </>:bins&&menu?.page==='bins'?breaks:bins&&menu?.page==='view'?<>
         {back('View')}
         <button data-display-precision="" onClick={()=>show({page:'precision',model:m})}>{t('Set Display Precision')}</button>
       </>:linked&&menu?.page==='random'?<>
@@ -215,6 +229,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {breaks}
+        {timed.length>0&&submenu('Time Variable Options','time')}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}

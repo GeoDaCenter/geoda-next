@@ -4,6 +4,23 @@ export function groupOf(time,field){
   return time?.groups.find(g=>g.fields.includes(field));
 }
 
+
+// Local Moran and its conditioning axes follow the player independently.
+// Keep physical field names in projects, calculations and tool results.
+export function lisaPeriods(time,kind,field,options){
+  const follow=(name,sync)=>sync!==false&&groupOf(time,name)?.fields[time.index]||name;
+  return {
+    field:kind==='lisa26'&&!options.compareKind?follow(field,options.sync):field,
+    horizontalField:follow(options.horizontalField,options.syncX),
+    verticalField:follow(options.verticalField,options.syncY)
+  };
+}
+
+export function periodLabel(time,field){
+  const group=groupOf(time,field);
+  return group?group.name+' ('+time.labels[group.fields.indexOf(field)]+')':field;
+}
+
 export function groupedFields(columns,time) {
   if(!time)return columns.map(c=>[c,c]);
   const groups=new Map(time.groups.flatMap(g=>g.fields.map(f=>[f,g])));

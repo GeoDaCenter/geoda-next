@@ -377,6 +377,12 @@ function lisaOptions(input,kind,field){
     if(!(o.horizontalField||o.verticalField)||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
     o.axisDigits=input.axisDigits;
   }
+  for(const [key,allowed] of [['sync',kind==='lisa26'],['syncX',o.horizontalField],['syncY',o.verticalField]]){
+    if(key in input){
+      if(typeof input[key]!=='boolean'||!allowed)return null;
+      o[key]=input[key];
+    }
+  }
   if('conditionalWindow' in input){
     if(typeof input.conditionalWindow!=='boolean'||!(o.horizontalField||o.verticalField)||joinKinds.includes(kind))return null;
     if(input.conditionalWindow)o.conditionalWindow=true;

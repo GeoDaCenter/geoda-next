@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {groupOf,groupedFields,lisaPeriods,periodLabel} from './time20.mjs';
 import {validMoranTime} from './moranViews.cjs';
 import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
@@ -193,7 +194,7 @@ function ClusterGrid({split,setPage,...props}){
     return <span key={i} data-axis-break={value} title={String(value)}
       style={reverse?{top:position}:{left:position}}>{a.labels?t(value):value.toFixed(digits)}</span>;
   });
-  const label=a=>a&&a.method!=='none'&&<>{a.method.startsWith('custom:')?a.method.slice(7):t(lisaMethods[a.method])} · <b>{a.field}</b></>;
+  const label=a=>a&&a.method!=='none'&&<>{a.method.startsWith('custom:')?a.method.slice(7):t(lisaMethods[a.method])} · <b>{periodLabel(props.display?.time,a.field)}</b></>;
   return <div className="lm-grid">
     <svg aria-hidden="true" style={{position:'absolute',width:0,height:0,minHeight:0}}>
       <defs><path id={id} d={backdrop}/></defs>
@@ -300,7 +301,7 @@ function MoranPanel({type,display,...props}){
         </button>)}</div>
       <div ref={base.canvas} className="lm-canvas" style={{backgroundColor:!props.split?appearance.summary.background:undefined}} onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
-        {props.split?<ClusterGrid {...props} split={sheet} setPage={setPage}/>:
+        {props.split?<ClusterGrid {...props} display={display} split={sheet} setPage={setPage}/>:
           <GeoMap key={redraw} {...props} type={type} navigation={nav} appearance={appearance} border={border} graph={graph} stack={stack} base={base} outlines/>}
       </div>
     </div>
@@ -386,7 +387,7 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
   </div>;
 }
 
-export function ConditionalVariables({variables:{columns,text},field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
+export function ConditionalVariables({variables:{columns,text,time},field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
   const t=usePlotText();
   const [x,setX]=useState({field:recipe?.horizontalField??(recipe?.verticalField?'':field),method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
   const [y,setY]=useState({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
@@ -395,8 +396,8 @@ export function ConditionalVariables({variables:{columns,text},field,recipe,appl
       disabled={busy} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
     <h3>{t('Conditional LISA Map Variables')}</h3>
     <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
-      <Axis axis="Horizontal" value={x} update={setX} {...{columns,text}}/>
-      <Axis axis="Vertical" value={y} update={setY} {...{columns,text}}/>
+      <Axis axis="Horizontal" value={x} update={setX} {...{columns,text,time}}/>
+      <Axis axis="Vertical" value={y} update={setY} {...{columns,text,time}}/>
     </div>
     {error&&<div role="alert">{t(error)}</div>}
     <div className="xp-row">
@@ -404,6 +405,7 @@ export function ConditionalVariables({variables:{columns,text},field,recipe,appl
         onChange={e=>detach(e.target.checked)}/>{t('Open in a new window')}</label>}
       <button className="lisa-main" disabled={!x.field&&!y.field} id="lisa26-split" onClick={()=>apply({
         ...(x.field?{horizontalField:x.field,hm:x.method,hk:x.k}:{}),...(y.field?{verticalField:y.field,vm:y.method,vk:y.k}:{}),
+        ...(x.field&&recipe?.syncX!=null?{syncX:recipe.syncX}:{}),...(y.field&&recipe?.syncY!=null?{syncY:recipe.syncY}:{}),
         ...(recipe?.axisDigits!=null?{axisDigits:recipe.axisDigits}:{}),...(separate?{conditionalWindow:true}:{})
       })}>{t('OK')}</button>
       <button id="lisa26-done" onClick={close}>{t('Cancel')}</button>
@@ -411,14 +413,22 @@ export function ConditionalVariables({variables:{columns,text},field,recipe,appl
   </fieldset>;
 }
 
-function Axis({axis,value,update,columns,text}){
+function Axis({axis,value,update,columns,text,time}){
+  const group=groupOf(time,value.field);
+  const list=groupedFields(columns,time);
   const t=usePlotText();
   const set=v=>update({...value,...v});
   return <div style={{display:'grid',gap:6,alignContent:'start'}}>
     <label style={{display:'grid',gap:4}}>{t(axis+' Cells')}<select size={10} style={{height:'auto',width:'100%',maxWidth:'none'}} id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value,...(text.includes(e.target.value)?{method:'unique'}:text.includes(value.field)?{method:'geoquantile'}:{})})}>
       <option value="">{t('None')}</option>
-      {columns.map(name=><option key={name}>{name}</option>)}
+      {list.map(([field])=>{
+        const g=groupOf(time,field);
+        return <option key={field} value={g&&g===group?value.field:field}>{g?g.name+' ('+time.labels[0]+'–'+time.labels.at(-1)+')':field}</option>;
+      })}
     </select></label>
+    {group&&<label>{t('Time')} <select data-axis-time={axis} value={value.field} onChange={e=>set({field:e.target.value})}>
+      {group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>)}
+    </select></label>}
     {value.field&&<>
       {lisaBinsByMethod(value.method)&&<label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
         {lisaBins.map(n=><option key={n}>{n}</option>)}
@@ -496,8 +506,8 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const variables=useMemo(()=>{
     const text=Object.keys(data.textConditions??{});
-    return {columns:[...columns,...text],text};
-  },[columns,data.textConditions]);
+    return {columns:[...columns,...text],text,time};
+  },[columns,data.textConditions,time]);
   const [split,condition]=useState(initialResult?.partition??null);
   const detached=split?.recipe.conditionalWindow;
   // Large saved analyses wait for an explicit OK. Keep their axes until that run.
@@ -527,8 +537,38 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   const controls=React.useRef(null);
   const connectivity=useLisaConnectivity();
   const appearance=useLisaAppearance(shape,setShape,status,setStatus);
+  const [sync,follow]=useState(saved?.sync??true);
+  const period=React.useRef(time?.index);
+  const pendingTime=React.useRef(false);
+  useEffect(()=>{
+    if(period.current!==time?.index){
+      period.current=time?.index;
+      pendingTime.current=!!result;
+    }
+    if(!pendingTime.current||!time||busy||editing||popup||running.current)return;
+    pendingTime.current=false;
+    if(!result||other)return;
+    const recipe=split?.recipe;
+    const target=lisaPeriods(time,kind,result.fields[0],{sync,...recipe});
+    const move=target.field!==result.fields[0];
+    const regroup=target.horizontalField!==recipe?.horizontalField||target.verticalField!==recipe?.verticalField;
+    if(!move&&!regroup)return;
+    const index=time.index;
+    execute(async()=>{
+      const nextSplit=regroup?await lisaPartition({...recipe,horizontalField:target.horizontalField,
+        verticalField:target.verticalField},run,profiles,columns):split;
+      const next=move?await request('lisa',{kind,fields:[target.field],seed:result.seed,ranges:result.ranges,
+        permutations:result.permutations,alpha:result.inference.alpha}):result;
+      if(index!==period.current)return;
+      if(move){
+        choose(next.fields);accept(next);
+        inspectBox(null);setGroups(null);showSensitivity(false);
+      }
+      condition(nextSplit);
+    });
+  },[time?.index,sync,busy,editing,popup,result,split]);
   const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
-  const display={controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+  const display={time,controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
@@ -543,7 +583,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   React.useLayoutEffect(()=>{
     if(!portable||!result)return;
     record?.(result.fields,{
-      weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
+      ...(uni&&groupOf(time,result.fields[0])?{sync}:{}),weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(median?{separateMedians:separate}:{}),
       ...(getis?{rowStandardized:result.standard}:{}),
       ...(join?{upperTail:result.upperTail}:{}),
@@ -554,7 +594,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
     },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
         ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
-  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
+  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,time?.index]);
   useEffect(()=>{
     if(!saved)return;
     fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
@@ -817,9 +857,12 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
     {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
+  const sourceGroup=uni&&result&&!other&&groupOf(time,result.fields[0]);
+  const titled=sourceGroup?{...result,fields:[periodLabel(time,result.fields[0])]}:result;
+  const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
-    (split&&!detached?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
+    (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
   const counts=<label>{t('Permutations')}<select id="lisa26-permutations" value={count} onChange={e=>{
@@ -834,7 +877,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
     {!join&&!getis&&!(median&&chooseOutputs)&&(!geary||multi&&!chooseOutputs)&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
-  const paths={color:'Color',connectivity:'Connectivity',filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
+  const paths={time:'Time Variable Options',color:'Color',connectivity:'Connectivity',filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
   return <section className="xp-root lisa-root" data-choosing={chooseOutputs||join&&!result||undefined} data-lisa-results={result?'':undefined} onKeyDown={e=>{
     if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
@@ -901,11 +944,15 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
         <button id="lisa26-select" onClick={()=>show('Select All')}>{t('Select All…')}</button>
         {submenu('lisa-shape-menu','Selection Shape','shape')}
         {canStyle&&(!split||detached)&&submenu('lisa-color-menu','Color','color')}
+        {sourceGroup&&submenu('lisa-time-menu','Time Variable Options','time')}
         {submenu('lisa-display-menu','Map Display','display')}
         <hr/>
         <button id="lisa26-save" onClick={savePopup}>{t('Save Results…')}</button>
         {submenu('lisa-export-menu','Save & Export','save')}
       </div>
+      {sourceGroup&&page==='time'&&<label><input type="checkbox" data-lisa-sync="" checked={sync}
+        onChange={e=>{pendingTime.current=e.target.checked;follow(e.target.checked)}}/>
+        {t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
       <div hidden={page!=='color'}><MapColors appearance={appearance} edit={()=>controls.current?.colors()}/></div>
       <div hidden={page!=='connectivity'}><ConnectivityMenu state={connectivity}/></div>
       <div hidden={page!=='filter'}>
@@ -983,11 +1030,11 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}
-        caption={t('Conditional Map')+' · '+split.title+' · '+lisaTitle('cluster',result,display.weightsLabel,t)}
+        caption={t('Conditional Map')+' · '+splitTitle+' · '+lisaTitle('cluster',titled,display.weightsLabel,t)}
         display={display} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={detached?null:split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&!multi&&(mapType?<MapWindow role="localScatter"

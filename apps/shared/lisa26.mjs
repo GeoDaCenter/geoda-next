@@ -125,6 +125,7 @@ export async function lisaPartition(options,query,profiles=[],numeric){
   if(!options?.horizontalField&&!options?.verticalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
   const recipe={...(horizontalField?{horizontalField,hm,hk}:{}),...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
+  for(const key of ['syncX','syncY'])if(key in options)recipe[key]=options[key];
   const preview=async(field,method,k,axis)=>{
     if(numeric&&!numeric.includes(field)){
       if(method!=='unique')throw Error('Text conditions require Unique Values.');
