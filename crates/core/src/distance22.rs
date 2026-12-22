@@ -366,7 +366,7 @@ pub fn describe(ds: &Dataset, params: &Value) -> Result<Value, String> {
         }))
     };
     Ok(
-        json!({"threshold":threshold,"minDistance":min_distance,"maxDistance":max_distance,"exact":exact,"duplicates":duplicates,"units":s.units}),
+        json!({"threshold":threshold,"minDistance":min_distance,"maxDistance":max_distance,"halfDiagonal":s.diagonal().ok().map(|d| d*0.5),"exact":exact,"duplicates":duplicates,"units":s.units}),
     )
 }
 

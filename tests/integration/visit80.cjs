@@ -36,7 +36,7 @@ async function demo80(step){
   const cutoff=async()=>{
     await flag('Max Distance',true);
     await flag('Half of maximum distance',false);
-    if(q('[aria-label="Distance cutoff"]')==null)await flag('1/2 diagonal of bounding box',false);
+    await wait(()=>q('[aria-label="Distance cutoff"]'));
     await set('Distance cutoff',150000);
   };
   async function apply(){
@@ -78,24 +78,30 @@ async function demo80(step){
     await set('Sample size',1000000);
     const repeated=await draw();
     if(JSON.stringify(million)!==JSON.stringify(repeated))throw Error('Repeat million');
+    await click('[data-lisa-trigger]');await click('[data-submenu=View]');
     await flag('Display Statistics',true);
     await click('tbody button');
     await wait(()=>q('[data-bin="0"]').dataset.linked==='260');
     return {distinct,million,small,changed,repeat};
   }
   if(step==='diagonal'){
-    await flag('1/2 diagonal of bounding box',true);
+    await set('Slider limit','diagonal');
+    const slider=q('[data-max-distance]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,'1000');
+    slider.dispatchEvent(new Event('input',{bubbles:true}));await pause();
     const count=await apply();
     return {count,bound:+q('[data-bound]').dataset.bound};
   }
   const label='Variable Distance';
   if(step==='euclidean'){
     await cutoff();
-    await set('Variables',['TE_IN_16','LLP_16']);
+    await click('[data-candidate][value=TE_IN_16]');
     await set('Span',.5);
   }else await set(label,step);
   const count=await apply();
-  await flag('Adjust Value Range of Y-Axis',true);
+  await click('[data-lisa-trigger]');await click('[data-submenu="Axis Option"]');
+  await flag('Enable User Defined Value Range of Y-Axis',true);
+  q('article').dispatchEvent(new MouseEvent('pointerdown',{bubbles:true}));
   const curve=JSON.parse(q('[data-fit]').dataset.fit);
   await click('.pair-details80 summary');
   const get=()=>JSON.parse(q('[data-pair80]').dataset.pair80);

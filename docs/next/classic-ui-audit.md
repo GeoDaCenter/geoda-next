@@ -30,7 +30,7 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
-|21|Spatial Correlogram|操作，参数窗口、15 组和 Apply，菜单另核源码|两端 15 组、自相关、过零距离、联动和项目恢复通过|见 21.1，下一项 Distance Scatter Plot|
+|21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
@@ -384,6 +384,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 在旧版 Oaxaca 实开 Correlogram Parameters，核对变量、距离、10 组、Max Distance、All Pairs、Random Sample、种子和 Apply。570 个观测的全配对为 162,165。改 15 组运行并关闭参数框，图保留。右键自动化超时，Change Parameters、Edit LOWESS Parameters、View、Save Results 的菜单结构以 menus.xrc 和 CorrelParamsDlg.cpp 补核。尚未逐项实点旧版菜单和导出 CSV。
 - 对照[教材 §15.3](https://lanselin.github.io/introbook_vol1/spatial-correlogram.html)的频数图、空心点、零线和双图标尺。Rust 提供最近距离最小值和最大距离，大样本标明上界。千格滑块中点估算 17,095 对，估计与实测分列。Next 统计表纵向排布，Help 就地说明。默认不重复抽样，保留旧版有放回选项。
 - 桌面中文深色 Electron/Metal、Web 英文 Chromium/Wasm 实测 ItalyBanks 的 LLP_16、COORD_X/Y，150,000 内 6,579 对，15 组频数和自相关逐项对照，首次过零 52,203.683。右键 View 打开统计，末组 593 对联动 228 条，MCP/WebMCP 的 geoda_pair_rows 末页 8 个键。改 LOWESS 带宽后两端保存重开 .gda 恢复设置和分组。已修复桌面重开时距离范围与拟合并发争用。见 visit188.cjs 和 runs/phase188。
+
+### 21.2　Distance Scatter Plot · 阶段 189
+
+- 旧版 Space → Distance Scatter Plot 实开 Oaxaca。变量列表、两种距离默认 Euclidean，最大距离启用，Maximum pairwise distance 滑块 500/1000、估算 81,367 对、All Pairs，抽样数 162,165 不可编辑。切换多选和抽样时辅助功能超时，未确认旧版点击结果。菜单和对话框另查 DistancePlotView.cpp、LoessPlotCanvas.cpp、menus.xrc，对照[教材 §15.4，图 15.9–12](https://lanselin.github.io/introbook_vol1/smoothed-distance-scatter-plot.html)。
+- Next 点选候选列，再点取消。Rust 按坐标来源提供半对角线上限。右键分 View、Color、Axis Option，LOESS Setup 独立改带宽、次数和拟合方式，Close 放弃草稿，保留选区。旧版 Normalize predictors 仅 D>1 生效（Algorithms/loess.c），此处唯一预测变量是地理距离，省略无效开关。Next 还提供配对检查，绘制上限 20 万。默认颜色随外观，横轴取指定阈值。经纬度对角线用两角弧长，与旧版平面对角线换算不同。
+- Electron/Metal 中文深色、Chromium/Wasm 英文和 MCP/WebMCP 验证 ItalyBanks，150,000 范围 6,579 对。双变量欧氏距离、旧版曼哈顿、单变量稳健拟合三条曲线各 20 个点与 pairs23.json 逐点比对，容差 1e-10 × max(1, |x|)。第 76 对键 128 和 165；配色、Y 轴 0–1.8、点开关和两个窗口保存重开通过。Web 补测传统抽样百万次（197,151 对、3,947 自身配对）和半对角线 27,338 对。见 visit189、visit80 和 runs/phase189。旧 visit23/76 更新选择器，未跑整章；CSV 导出仍待复核。
 
 ## 复核依据
 

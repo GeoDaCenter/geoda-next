@@ -1,5 +1,6 @@
 import {useDark} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
+import {VariablePicker} from './VariablePicker.jsx';
 import {pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
 import {clusterColors} from './ClusterPages.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
@@ -35,12 +36,31 @@ function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}){
     {horizontal&&Array.from({length:6},(_,i)=><text key={i} x={sx(i,5)} y={bottom+19} textAnchor="middle">
       {format(bound*i/5,precision)}
     </text>)}
-    {horizontal&&<text x={(left+right)/2} y={bottom+40} fontSize={13} textAnchor="middle">{t('Geographic distance')} ({units})</text>}
+    {horizontal&&<text x={(left+right)/2} y={bottom+40} fontSize={13} textAnchor="middle">{t('Geographic distance')} ({t(units)})</text>}
   </g>
 }
 
 const defaults76={bandwidth:.2,iterations:5,delta:.02};
-const palette76={line:'#a72d47',points:'#226499',background:'#ffffff'};
+const palette76={line:null,points:null,background:null};
+function LoessSetup({o,busy,apply,close}){
+  const t=usePlotText();
+  return <form className="lowess76" data-loess="" onSubmit={e=>{
+    e.preventDefault();
+    const f=new FormData(e.currentTarget);
+    apply({span:+f.get('span'),degree:+f.get('degree'),family:f.get('family')});
+  }}>
+    <fieldset disabled={busy}>
+      <legend>{t('LOESS Setup')}</legend>
+      <label>{t('Span')}<input autoFocus name="span" required type="number" min=".01" max="1" step="any" defaultValue={o.span}/></label>
+      <label>{t('Degree')}<select name="degree" defaultValue={o.degree}>
+        <option value="1">{t('Linear')}</option><option value="2">{t('Quadratic')}</option></select></label>
+      <label>{t('Family')}<select name="family" defaultValue={o.family}>
+        <option value="gaussian">{t('Gaussian')}</option><option value="symmetric">{t('Symmetric')}</option></select></label>
+      <button>{t('Apply')}</button>
+      <button type="button" onClick={close}>{t('Close')}</button>
+    </fieldset>
+  </form>
+}
 function LowessEditor({current,apply,close,busy}){
   const t=usePlotText();
   return <form className="lowess76" onSubmit={e=>{
@@ -90,7 +110,7 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
         <text x={left-9} y={344} textAnchor="end">0</text>
         <line x1={left} y1={340} x2={right} y2={340} stroke="#8aa0b1"/>
         {Array.from({length:6},(_,i)=><text key={i} x={sx(i,5)} y={359} textAnchor="middle">{format(bound*i/5,axis)}</text>)}
-        <text x={371} y={381} textAnchor="middle" fontSize={13}>{t('Geographic distance')} ({units})</text>
+        <text x={371} y={381} textAnchor="middle" fontSize={13}>{t('Geographic distance')} ({t(units)})</text>
       </g>
       <line x1={left} x2={right} y1={y(0)} y2={y(0)} strokeDasharray="6 3" stroke="#5b6474"/>
       {r.range&&<line x1={sx(r.range.estimate,bound)} x2={sx(r.range.estimate,bound)}
@@ -124,8 +144,9 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
 }
 
 function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
+  const t=usePlotText();
   const [info,show]=useState('');
-  const {pairs,curve,units,max}=r;
+  const {pairs,curve,units,bound:max}=r;
   const domain=useMemo(()=>{
     let hi=Math.max(...curve.map(([,v])=>v)),lo=Math.min(0,...curve.map(([,v])=>v));
     for(const p of pairs)hi=Math.max(hi,p[3]);
@@ -159,12 +180,12 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
     if(e.buttons||!points||!showStatus)return;
     const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
     const row=pairs[nearest([pt.x,pt.y])];
-    show(row?'Distance '+format(row[2],precision)+' '+units+' · Variable distance '+format(row[3],precision):'');
+    show(row?t('Distance')+' '+format(row[2],precision)+' '+t(units)+' · '+t('Variable distance')+' '+format(row[3],precision):'');
   }
   return <>
-    <svg {...brush.bind} viewBox="0 0 720 393" className="pair-chart" data-highlighted={highlighted}
+    <svg {...brush.bind} viewBox="0 0 720 393" className="pair-chart" data-x-bound={max} data-highlighted={highlighted}
       onPointerMove={hover} aria-label="Distance Scatter Plot">
-      <text x={left} y={20} fill={ink}>Variable distance · standardized values</text>
+      <text x={left} y={20} fill={ink}>{t('Variable distance')} · {t('standardized values')}</text>
       <rect x={left} y={37} width={right-left} height={305} fill={palette.background}/>
       <Axis {...{lo,hi,units,precision:axis}} top={37} bottom={342} bound={max}/>
       <svg x={left} y={37} width={right-left} height={305} viewBox={left+' 37 '+(right-left)+' 305'} overflow="hidden">
@@ -177,8 +198,8 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
       </svg>
       {brush.overlay}
     </svg>
-    {showStatus&&<div role="status" className="pair-readout">{(points&&info)||'Drag across distances to select both endpoints of each pair.'}
-      {' · '}{format(highlighted)} visible pairs linked</div>}
+    {showStatus&&<div role="status" className="pair-readout">{(points&&info)||t('Drag across distances to select both endpoints of each pair.')}
+      {' · '}{format(highlighted)} {t('visible pairs linked')}</div>}
   </>
 }
 
@@ -192,20 +213,23 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
   const [fields,setFields]=useState(saved?.fields??[names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
   const [o,configure]=useState(()=>({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
     variableDistance:'euclidean',metric:example||data.epsg!==4326?'euclidean':'km',bins:10,
-    half:scatter,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
+    half:false,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
     size:scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000,
     sampling:'distinct',diagonal:false,...samplingSeed(read128()),span:.75,degree:2,family:'gaussian',
     ...v&&{source:v.coordinates.length?'xy':'geo',x:v.coordinates[0]??names[0],y:v.coordinates[1]??names[1],
-      metric:v.metric,bins:v.intervals,sample:!!v.sampleSize,size:v.sampleSize||1000000,fixed:true,seed:v.seed,
-      sampling:v.pairSampling,limit:!!(v.half||v.cutoff),half:v.half,cutoff:v.cutoff||''}}));
+      metric:v.metric,bins:v.intervals,sample:!!v.sampleSize,size:v.sampleSize||(scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000),fixed:true,seed:v.seed,
+      sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
+      ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
   function samplingSeed({fixed,seed}){return {fixed,seed}}
   useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState(null),[busy,setBusy]=useState(false),[error,note]=useState('');
-  const [stats,statistics]=useState(v?.statistics??false),[points,display]=useState(false);
-  const [precision,precisionTo]=useState(v?.digits??3),[range,adjust]=useState(null);
+  const [stats,statistics]=useState(v?.statistics??false),[points,display]=useState(v?.points??false);
+  const [precision,precisionTo]=useState(v?.digits??3),[range,adjust]=useState(v?.valueRange?.length?v.valueRange:null);
   const [smooth,setSmooth]=useState(v?{bandwidth:v.bandwidth,iterations:v.iterations,delta:v.delta}:defaults76),[editor,setEditor]=useState(false);
-  const [palette,paint]=useState(palette76),[axis,axisTo]=useState(v?.axisDigits??3),[showStatus,statusTo]=useState(v?.status??true);
-  const loessPanel=useRef(null);
+  const [palette,paint]=useState(v&&scatter?{line:v.line,points:v.markColor,background:v.background}:palette76),[axis,axisTo]=useState(v?.axisDigits??3),[showStatus,statusTo]=useState(v?.status??true);
+  const dark=useDark();
+  const colorsShown={line:palette.line??(dark?'#dd9af5':'#602267'),points:palette.points??(dark?'#75b7ed':'#226499'),
+    background:palette.background??(dark?'#141d27':'#ffffff')};
   // A native study accepts only one request at a time, including on project restore.
   const queue=useRef(Promise.resolve());
   function query(spec){
@@ -217,24 +241,30 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
   const location=JSON.stringify({metric:o.metric,fields:o.source==='xy'?[o.x,o.y]:[]});
   const info=bounds?.location===location?bounds:null;
   const n=data.keys.length,total=n*(n-1)/2;
-  const extent=info?info.maxDistance-info.minDistance:0;
+  const upper=o.diagonal?info?.halfDiagonal:info?.maxDistance;
+  const extent=info?Math.max(0,upper-info.minDistance):0;
   const ratio=info&&extent?Math.min(1,Math.max(0,((o.half?info.maxDistance/2:+o.cutoff)-info.minDistance)/extent)):1;
   const position=Math.round(1000*ratio);
   const estimated=o.limit&&info?Math.min(total,Math.trunc(n+(total-n)*position/1000)):total;
   useEffect(()=>{
-    if(scatter||!o.limit||info)return;
+    if(!o.limit||info)return;
     let stale=false;
     query({model:'weights22',options:{action:'distance',params:JSON.parse(location)}}).then(b=>{
       if(stale)return;
       setBounds({...b,location});
-      configure(prev=>prev.cutoff!==''?prev:{...prev,cutoff:(b.minDistance+b.maxDistance)/2});
+      configure(prev=>{
+        const high=prev.diagonal?b.halfDiagonal:b.maxDistance;
+        return prev.cutoff!==''?prev:{...prev,cutoff:prev.diagonal&&v?.diagonal?high:(b.minDistance+high)/2};
+      });
     }).catch(err=>{if(!stale)note(err.message)});
     return ()=>{stale=true};
   },[o.limit,location]);
   function recipe(seed){
-    return {coordinates:JSON.parse(location).fields,metric:o.metric,half:o.limit&&o.half,
-      cutoff:o.limit&&!o.half?+o.cutoff:0,sampleSize:o.sample?+o.size:0,seed,axisDigits:axis,digits:precision,status:showStatus,
-      intervals:+o.bins,pairSampling:o.sample?o.sampling:'distinct',...smooth,statistics:stats};
+    const shared={coordinates:JSON.parse(location).fields,metric:o.metric,half:o.limit&&o.half,
+      cutoff:o.limit&&!o.half?+o.cutoff:0,sampleSize:o.sample?+o.size:0,seed,axisDigits:axis,digits:precision,status:showStatus};
+    if(scatter)return {...shared,diagonal:o.limit&&o.diagonal,variableDistance:o.variableDistance,span:+o.span,
+      degree:+o.degree,family:o.family,points,valueRange:range??[],line:palette.line,markColor:palette.points,background:palette.background};
+    return {...shared,intervals:+o.bins,pairSampling:o.sample?o.sampling:'distinct',...smooth,statistics:stats};
   }
   useEffect(()=>{
     if(!saved)return;
@@ -242,12 +272,21 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
     else submit();
   },[]);
   useEffect(()=>{
-    if(!r||scatter)return;
+    if(!r)return;
     record?.(fields,recipe(r.draws?.seed??+o.seed),pairSummary(data.keys,r));
-  },[r,axis,showStatus,precision,stats]);
+  },[r,axis,showStatus,precision,stats,points,range,palette]);
   function reset(){
-    if(r&&!scatter)record?.(null,null);
+    if(r)record?.(null,null);
     result(null);note('');setEditor(false)
+  }
+  async function updateLoess(patch){
+    setBusy(true);note('');
+    try{
+      const next={...recipe(r.draws?.seed??+o.seed),...patch};
+      const fit=await query(pairSpec({kind,fields,options:next}));
+      configure({...o,...patch});
+      result(fit);setEditor(false);
+    }catch(err){note(err.message)}finally{setBusy(false)}
   }
   async function refit(next){
     setBusy(true);note('');
@@ -257,7 +296,7 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
       setSmooth(next);setEditor(false);
     }catch(err){note(err.message)}finally{setBusy(false)}
   }
-  function edit(p){reset();configure({...o,...(!scatter&&('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
+  function edit(p){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
   const options=names.map(n=><option key={n}>{n}</option>);
   function pick(k,label,dict){
     return <label>{t(label)}<select aria-label={label} value={o[k]} onChange={e=>edit({[k]:e.target.value})}>
@@ -273,62 +312,60 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
   }
   async function submit(e){
     e?.preventDefault();reset();setBusy(true);
-    const spatial={metric:o.metric,fields:o.source==='xy'?[o.x,o.y]:[]};
-    const options={spatial,...smooth,variableDistance:o.variableDistance,bins:+o.bins,
-      half:o.limit&&o.half,diagonal:o.limit&&o.diagonal,cutoff:o.limit&&!o.half&&!o.diagonal?+o.cutoff:null,
-      sample:o.sample?+o.size:null,sampling:o.sample?o.sampling:'distinct',
-      seed:o.sample&&!o.fixed?randomSeed128():+o.seed,degree:+o.degree,family:o.family,span:+o.span};
     try{
-      const config=!scatter&&pairOptions(kind,fields,recipe(options.seed));
-      if(!scatter&&(!config||o.limit&&!o.half&&!config.cutoff))throw Error(t('Choose valid distance and sampling parameters.'));
-      const v=await query(scatter?{model:'pairs',method:'scatter',x:fields,options}:pairSpec({kind,fields,options:config}));
+      const config=pairOptions(kind,fields,recipe(o.sample&&!o.fixed?randomSeed128():+o.seed));
+      if(!config||o.limit&&!o.half&&!o.diagonal&&!config.cutoff)throw Error(t('Choose valid distance and sampling parameters.'));
+      const v=await query(pairSpec({kind,fields,options:config}));
       result(v);
     }catch(err){note(err.message)}finally{setBusy(false)}
   }
+  const axisControl=<label>{t('Set Display Precision on Axes')}<select value={axis} onChange={e=>axisTo(+e.target.value)}>
+    {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>;
   const pairView=<>
-    {scatter?<>{check('Show Data Points',points,display)}
-      {check('Adjust Value Range of Y-Axis',!!range,b=>{note('');adjust(b?[0,2]:null)})}
-      {range&&<form className="pair-range" onSubmit={e=>{
-        e.preventDefault();
-        const [a,b]=[+e.target.low.value,+e.target.high.value];
-        if(a>=b){note('Y maximum must exceed the minimum.');return}
-        note('');adjust([a,b]);
-      }}>
-        <input required name="low" type="number" step="any" aria-label="Y minimum" defaultValue={range[0]}/>
-        <input required name="high" type="number" step="any" aria-label="Y maximum" defaultValue={range[1]}/>
-        <button>{t('Apply')}</button>
-      </form>}
-    </>:check('Display Statistics',stats,statistics)}
+    {scatter?check('Show Data Points',points,display):check('Display Statistics',stats,statistics)}
+    {check('Show Status Bar',showStatus,statusTo)}
     <label>{t('Precision')}<select aria-label="Precision" value={precision} onChange={e=>precisionTo(+e.target.value)}>
       {[1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
-      {check('Show Status Bar',showStatus,statusTo)}
-      <label>{t('Set Display Precision on Axes')}<select value={axis} onChange={e=>axisTo(+e.target.value)}>
-        {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
-      {scatter&&<details className="colors76"><summary>Color</summary>
-        <div>{Object.entries({line:'Regression Line',points:'Data Points',background:'Background'}).map(([k,label])=>
-          <label key={k}>{label}<input type="color" name={k} value={palette[k]} onChange={e=>paint({...palette,[k]:e.target.value})}/></label>)}
-          <button type="button" onClick={()=>paint(palette76)}>{t('Defaults')}</button></div>
-      </details>}
+    {!scatter&&axisControl}
   </>;
-  return <AnalysisFrame className="pairs23" pageLabel={t} heading={title+' · '+fields.join(', ')}
+  const colors=scatter&&<div className="colors76">
+    {Object.entries({line:'Regression Line Color',points:'Point Color',background:'Background Color'}).map(([k,label])=>
+      <label key={k}>{t(label)}<input type="color" name={k} value={colorsShown[k]} onChange={e=>paint({...palette,[k]:e.target.value})}/></label>)}
+    <button type="button" onClick={()=>paint(palette76)}>{t('Defaults')}</button>
+  </div>;
+  const axisPage=scatter&&<>
+    {axisControl}
+    {check('Enable User Defined Value Range of Y-Axis',!!range,b=>{note('');adjust(b?[0,2]:null)})}
+    {range&&<form className="pair-range" onSubmit={e=>{
+      e.preventDefault();
+      const [a,b]=[+e.target.low.value,+e.target.high.value];
+      if(a>=b){note(t('Y maximum must exceed the minimum.'));return}
+      note('');adjust([a,b]);
+    }}>
+      <b>{t('Adjust Value Range of Y-Axis')}</b>
+      <label>{t('Y minimum')}<input required name="low" type="number" step="any" aria-label="Y minimum" defaultValue={range[0]}/></label>
+      <label>{t('Y maximum')}<input required name="high" type="number" step="any" aria-label="Y maximum" defaultValue={range[1]}/></label>
+      <button>{t('Apply')}</button>
+    </form>}
+  </>;
+  return <AnalysisFrame className="pairs23" pageLabel={t} heading={title+' · '+fields.join(', ')+(scatter&&r?' ('+format(r.count)+' '+t('data points')+')':'')}
     result={r} {...{busy,error,onClose}} selected={linked.selected} rows={data.keys.length} onSelect={linked.onSelect}
-    actions={expand=><>
-      {scatter?<button type="button" onClick={()=>{expand();loessPanel.current.open=true;
-        requestAnimationFrame(()=>loessPanel.current?.querySelector('input')?.focus())}}>LOESS Setup…</button>:
-      <button type="button" aria-expanded={editor} onClick={()=>setEditor(!editor)}>{t('Edit LOWESS Parameters')}</button>}
+    actions={<>
+      <button type="button" data-edit-smoother="" aria-expanded={editor} onClick={()=>setEditor(!editor)}>
+        {t(scatter?'LOESS Setup…':'Edit LOWESS Parameters')}</button>
     <button type="button" onClick={()=>save(r)}>{t('Save Results…')}</button>
-    </>} pages={{View:pairView}}>
+    </>} pages={{View:pairView,Color:colors,'Axis Option':axisPage}}>
     <style>{style}</style>
     <form onSubmit={submit} className="pair-params">
       <h3>{t(scatter?'Distance Plot Parameters':'Correlogram Parameters')}</h3>
       <fieldset disabled={busy}>
-        <label>{t(scatter?'Variables':'Variable')}
-          <select aria-label="Variables" multiple={scatter} size={scatter?5:1}
-            value={scatter?fields:fields[0]??''}
-            onChange={e=>{reset();setFields(Array.from(e.target.selectedOptions,x=>x.value))}}>{options}</select>
-        </label>
+        {scatter?<VariablePicker id="distance-variables" title="Select Variables (Multi-Selection)"
+          columns={names} fields={fields} onChange={next=>{reset();setFields(next)}}/>:
+          <label>{t('Variable')}
+            <select aria-label="Variables" value={fields[0]??''} onChange={e=>{reset();setFields([e.target.value])}}>{options}</select>
+          </label>}
         {scatter&&pick('variableDistance','Variable Distance',{euclidean:'Euclidean',cityblock:'Manhattan',rootL1:'GeoDa legacy · √Manhattan'})}
-        {scatter&&o.variableDistance==='rootL1'&&<small>GeoDa’s original Manhattan option takes the square root of the sum of absolute standardized differences. Choose Manhattan for the sum itself.</small>}
+        {scatter&&o.variableDistance==='rootL1'&&<small>{t('GeoDa’s original Manhattan option takes the square root of the sum of absolute standardized differences. Choose Manhattan for the sum itself.')}</small>}
         {pick('source','Coordinates',{geo:'Geometric centroids',xy:'X and Y fields'})}
         {o.source==='xy'&&<div className="pair-xy">{pick('x','X')}{pick('y','Y')}</div>}
         {pick('metric','Geographic Distance',{euclidean:'Euclidean Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'})}
@@ -336,32 +373,38 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
         {!scatter&&number('bins','Number of Bins',2,200)}
         {check('Max Distance',o.limit,limit=>edit({limit}))}
         {o.limit&&<>
+          {scatter&&<label>{t('Slider limit')}<select aria-label="Slider limit" value={o.diagonal?'diagonal':'pairs'}
+            onChange={e=>{
+              const diagonal=e.target.value==='diagonal';
+              const hi=diagonal?info?.halfDiagonal:info?.maxDistance;
+              edit({diagonal,half:false,cutoff:hi?info.minDistance+Math.max(0,hi-info.minDistance)*ratio:''});
+            }}>
+            <option value="pairs">{t('Maximum pairwise distance')}</option>
+            <option value="diagonal">{t('1/2 diagonal of bounding box')}</option>
+          </select></label>}
           {check('Half of maximum distance',o.half,half=>edit({half,diagonal:false}))}
-          {scatter&&check('1/2 diagonal of bounding box',o.diagonal,diagonal=>edit({diagonal,half:false}))}
-          {!o.half&&!o.diagonal&&number('cutoff','Distance cutoff',0,undefined,'any')}
-        </>}
-        {!scatter&&<>
-          {o.limit&&info&&<label>
+          {!o.half&&number('cutoff','Distance cutoff',0,undefined,'any')}
+          {info&&<label>
             <input type="range" data-max-distance="" aria-label={t('Max Distance')} min="0" max="1000"
               value={position} disabled={!extent||o.half}
               onChange={e=>edit({cutoff:info.minDistance+extent*+e.target.value/1000})}/>
-            <small>{format(info.minDistance)} – {format(info.maxDistance)} {info.units} {!info.exact&&t('Upper bound')}</small>
+            <small>{format(info.minDistance)} – {format(upper)} {t(info.units)} {!info.exact&&!o.diagonal&&t('Upper bound')}</small>
           </label>}
-          {(!o.limit||info)&&!o.sample&&<output data-estimated={estimated}>{t('Estimated Pairs')} · {format(estimated)}</output>}
-          <details><summary>{t('Help')}</summary>{t('Choose a distance limit to group pairs into equal-width bins. Estimated pairs use the slider position. Counts after Apply use observed distances.')}</details>
         </>}
+        {(!o.limit||info)&&!o.sample&&<output data-estimated={estimated}>{t('Estimated Pairs')} · {format(estimated)}</output>}
+        {!scatter&&<details><summary>{t('Help')}</summary>{t('Choose a distance limit to group pairs into equal-width bins. Estimated pairs use the slider position. Counts after Apply use observed distances.')}</details>}
         <div className="pair-xy">{[false,true].map(b=><label className="pair-flag" key={String(b)}>
           <input name="sampling" type="radio" checked={o.sample===b} onChange={()=>edit({sample:b})}/>
           {t(b?'Random Sample':'All Pairs')}
         </label>)}</div>
         {o.sample&&<DrawOptions80 {...{o,edit,scatter,number,pick,check}}/>}
-        {scatter&&<details ref={loessPanel} open><summary>LOESS Setup</summary>
+        {scatter&&<details className="loess-params"><summary>{t('LOESS Setup')}</summary>
           {number('span','Span',.01,1,'any')}{pick('degree','Degree',{1:'Linear',2:'Quadratic'})}
           {pick('family','Family',{gaussian:'Gaussian',symmetric:'Symmetric'})}
         </details>}
       </fieldset>
       <div className="pair-launch">
-        <button type="submit" disabled={busy||!fields.length}>{t(busy?'Computing…':'Apply')}</button>
+        <button type="submit" disabled={busy||!fields.length||o.limit&&!o.half&&o.cutoff===''}>{t(busy?'Computing…':'Apply')}</button>
         <button type="button" onClick={onClose}>{t('Close')}</button>
       </div>
     </form>
@@ -370,14 +413,15 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
       {r?<div data-pairs={r.count} data-bound={r.bound}>
         <div className="pair-metrics">
           <div><b>{format(r.count)}</b>{t('pairs of')} {format(r.evaluated)} {t('evaluated')}</div>
-          <div><b>{format(r.bound,precision)}</b>{t('distance limit')} · {r.units}</div>
-          {scatter?<div><b>{o.span} · {o.degree===1||o.degree==='1'?'Linear':'Quadratic'}</b>span · {o.family}</div>:
+          <div><b>{format(r.bound,precision)}</b>{t('distance limit')} · {t(r.units)}</div>
+          {scatter?<div><b>{o.span} · {t(+o.degree===1?'Linear':'Quadratic')}</b>{t('Span')} · {t(o.family==='gaussian'?'Gaussian':'Symmetric')}</div>:
             <div data-range={r.range?.estimate}><b>{format(r.range?.estimate,precision)}</b>
               {r.range?t('zero crossing')+' · '+format(r.range.lower,precision)+' – '+format(r.range.upper,precision):t('no zero crossing')}</div>}
         </div>
         {r.draws&&<DrawReport80 r={r}/>}
-        {editor&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
-        {scatter?<Scatter {...{r,precision,axis,showStatus,palette,linked,range,points}}/>:
+        {editor&&scatter&&<LoessSetup o={o} apply={updateLoess} busy={busy} close={()=>{setEditor(false);note('')}}/>}
+        {editor&&!scatter&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
+        {scatter?<Scatter {...{r,precision,axis,showStatus,palette:colorsShown,linked,range,points}}/>:
           <Corr {...{r,precision,axis,showStatus,smooth,linked,statistics:stats}}/>}
         {scatter&&<PairDetails80 {...{r,fields,linked,data}} metric={o.variableDistance}/>}
         <small>{format(r.n)} {t('observations')} · {format(r.omitted)} {t('omitted')} · {format(linked.selected.length)} {t('selected')}
@@ -399,11 +443,11 @@ const style=`
 .pairs23 fieldset,.pairs23 details[open]{display:grid;gap:9px;border:0;padding:0;margin:0;min-width:0}
 .pairs23 details{border-top:1px solid #c6d8e5;padding-top:10px}
 .pairs23 summary{cursor:pointer;font-weight:600}
-.pairs23 label{display:grid;gap:3px;min-width:0}
+.pairs23 label:not(.vp-row){display:grid;gap:3px;min-width:0}
 .pairs23 select,.pairs23 input,.pairs23 button{font:inherit;min-width:0;max-width:100%;color:#204665;border:1px solid #bbcddd;background:#fff;border-radius:5px;padding:5px 7px;accent-color:#096c72}
 .pairs23 select[multiple]{min-height:108px}
 .pairs23 button{cursor:pointer}.pairs23 button:hover{background:#e1f3f4}
-.pairs23 .pair-flag,.pairs23 .pair-options label{display:flex;align-items:center;gap:5px}
+.pairs23 label.pair-flag:not(.vp-row),.pairs23 .pair-options label{display:flex;align-items:center;gap:5px}
 .pairs23 .pair-xy{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .pairs23 .pair-launch{position:sticky;bottom:-15px;padding:12px 0;background:#f5f8fb;display:flex;gap:10px}
 .pairs23 .pair-launch button:first-child{flex:1;color:white;background:#076e73;border-color:#076e73}

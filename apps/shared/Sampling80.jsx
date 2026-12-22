@@ -36,6 +36,7 @@ export function DrawReport80({r}){
   </div>
 }
 export function PairDetails80({r,fields,metric,linked,data}){
+  const t=usePlotText();
   const [index,move]=useState(0),[value,change]=useState('1');
   const [a,b,d,v]=r.pairs[index];
   function jump(next){
@@ -43,19 +44,19 @@ export function PairDetails80({r,fields,metric,linked,data}){
     if(Number.isInteger(+next)&&next>=1&&next<=r.count)move(+next-1);
   }
   return <details className="pair-details80">
-    <summary>Inspect pairs · {labels[metric]}</summary>
+    <summary>{t('Inspect pairs')} · {t(labels[metric])}</summary>
     <div className="pair-range">
-      <label>Pair by distance
+      <label>{t('Pair by distance')}
         <input type="number" min="1" max={r.count} value={value} aria-label="Pair by distance"
           onChange={e=>jump(e.target.value)} onBlur={()=>change(String(index+1))}/>
       </label>
-      <button type="button" aria-label="Previous pair" disabled={!index} onClick={()=>jump(String(index))}>←</button>
-      <button type="button" aria-label="Next pair" disabled={index+1===r.count} onClick={()=>jump(String(index+2))}>→</button>
-      <button id="link-pair80" onClick={e=>linked.onSelect([a,b],e.shiftKey?'add':'replace')}>Select both</button>
+      <button type="button" aria-label={t('Previous pair')} disabled={!index} onClick={()=>jump(String(index))}>←</button>
+      <button type="button" aria-label={t('Next pair')} disabled={index+1===r.count} onClick={()=>jump(String(index+2))}>→</button>
+      <button id="link-pair80" onClick={e=>linked.onSelect([a,b],e.shiftKey?'add':'replace')}>{t('Select both')}</button>
     </div>
     <table><thead><tr><th>ID</th>{fields.map(f=><th key={f}>{f}</th>)}</tr></thead>
       <tbody>{[a,b].map(i=><tr key={i}><th>{data.keys[i]}</th>{fields.map(f=><td key={f}>{data.columns[f][i]}</td>)}</tr>)}</tbody>
     </table>
-    <p data-pair80={JSON.stringify([a,b,d,v])}>Geographic distance {d.toFixed(4)} {r.units} · Standardized attribute distance <b>{v.toFixed(6)}</b></p>
+    <p data-pair80={JSON.stringify([a,b,d,v])}>{t('Geographic distance')} {d.toFixed(4)} {t(r.units)} · {t('Standardized attribute distance')} <b>{v.toFixed(6)}</b></p>
   </details>
 }

@@ -52,8 +52,9 @@ async function exercisePairs23(view){
     await input('Number of Bins',15);await run(6579);
     const fine=row();
     q('svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
-    await wait(()=>q('header button[aria-expanded=true]'),'context menu');
-    q('.pair-options input').click();
+    await wait(()=>q('[data-submenu=View]'),'context menu');
+    q('[data-submenu=View]').click();await tick();
+    q('.lisa-actions div:not([hidden]) .pair-flag input').click();
     await wait(()=>all('tbody tr').length===15,'statistics');
     const last=q('[data-bin="14"] rect');
     for(const e of ['down','up'])pointer(last,e,659,320);
@@ -68,11 +69,13 @@ async function exercisePairs23(view){
   await input('Degree',2);await input('Family','symmetric');await run(6579);
   const robust=curve();
   await input('Family','gaussian');await input('Span','.75');
-  await input('Variables',['LLP_16','TE_IN_16']);await run(6579);
+  q('[data-candidate][value=TE_IN_16]').click();await tick();await run(6579);
   const both=curve();
-  const flags=all('.pair-options input');
-  flags[0].click();await tick();
-  flags[1].click();await tick();
+  for(const name of ['View','Axis Option']){
+    q('svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await tick();q('[data-submenu="'+name+'"]').click();await tick();
+    q('.lisa-actions div:not([hidden]) .pair-flag input').click();await tick();
+  }
   const svg=q('svg.pair-chart');
   for(const [ev,x,y] of [['down',121,233],['move',160,277],['up',160,277]])pointer(svg,ev,x,y);
   await wait(()=>q('[data-brush=held]'),'retained rectangle');
