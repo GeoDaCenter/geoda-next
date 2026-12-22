@@ -13,6 +13,8 @@ const point={type:'array',items:{type:'number'},minItems:2,maxItems:2};
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
   tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
+    categoryOutlines:{type:'array',minItems:0,items:{type:'string',pattern:'^(?:#[0-9a-fA-F]{6})?$'},maxItems:66,
+      description:'Class outlines in original category order. Empty entries inherit outline. [] clears all overrides.'},
     position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},
     width:{type:'integer',minimum:0,maximum:480},dock:boolean,precision:{type:'integer',minimum:0,maximum:15},background:color,map_background:color,outline:color,outlines:boolean,scientific:boolean
   }),
@@ -84,6 +86,11 @@ export function mapCommand(name,args,state){
         return edit('legend',layout);
       }
       const style={...mapStyle(t),...changes};
+      if(changes.categoryOutlines){
+        if(changes.categoryOutlines.length>t.legend.length)throw Error('More outlines than map categories');
+        if(changes.categoryOutlines.some(Boolean))style.outlines=changes.outlines??true;
+        else delete style.categoryOutlines;
+      }
       if(style.outlines)style.boundary=false;
       const request=mapEdit(p,t,style);
       Object.assign(request.value,layout);

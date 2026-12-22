@@ -11,6 +11,12 @@ pub struct MapStyle {
     colors: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     order: Option<Vec<usize>>,
+    #[serde(
+        default,
+        rename = "categoryOutlines",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    category_outlines: Vec<String>,
     outline: String,
     outlines: bool,
     #[serde(default)]
@@ -40,6 +46,39 @@ impl Theme {
             .and_then(|s| s.map_background.as_deref())
             .and_then(|s| rgb(s).ok())
             .unwrap_or(paper)
+    }
+
+    pub fn has_class_edges(&self) -> bool {
+        self.style
+            .as_ref()
+            .is_some_and(|s| s.outlines && s.category_outlines.iter().any(|v| !v.is_empty()))
+    }
+
+    // An optional GPU suffix, indexed by slot. Transparent means inherit
+    // the global outline. Equal fills need not have equal outlines.
+    pub fn class_edges(&self) -> Option<Vec<u32>> {
+        if !self.has_class_edges() {
+            return None;
+        }
+        let palette: Vec<_> = self
+            .style
+            .as_ref()?
+            .category_outlines
+            .iter()
+            .map(|v| {
+                if v.is_empty() {
+                    return 0;
+                }
+                let [r, g, b] = rgb(v).expect("validated category outline");
+                u32::from_le_bytes([r, g, b, 255])
+            })
+            .collect();
+        Some(
+            self.assignments()
+                .iter()
+                .map(|&i| palette.get(i as usize).copied().unwrap_or(0))
+                .collect(),
+        )
     }
 
     pub fn outline_uniform(&self) -> [f32; 4] {
@@ -102,6 +141,12 @@ impl Theme {
                 rgb(color)?;
             }
             rgb(&s.outline)?;
+            if s.category_outlines.len() > self.legend.len() {
+                return Err("More outlines than map categories.".into());
+            }
+            for edge in s.category_outlines.iter().filter(|v| !v.is_empty()) {
+                rgb(edge)?;
+            }
             if let Some(color) = &s.background {
                 rgb(color)?;
             }
@@ -145,7 +190,8 @@ impl crate::model::Data {
                     .filter(|(_, p)| p[0] >= 0. && p[1] >= 0.)
                     .map(|(slot, p)| json!([slot, p[0], p[1]]))
                     .collect::<Vec<_>>();
-                json!({"polygons":polygons,"points":points,"colors":d.theme.colors})
+                json!({"polygons":polygons,"points":points,"colors":d.theme.colors,
+                    "edgeClasses":d.theme.has_class_edges().then(|| d.theme.assignments())})
             })
             .collect::<Vec<_>>();
         let selected = self
@@ -156,9 +202,7 @@ impl crate::model::Data {
             .enumerate()
             .filter_map(|(i, &flag)| (flag != 0).then_some(i))
             .collect::<Vec<_>>();
-        let tiles = self
-            .basemap()
-            .then(|| self.tiles());
+        let tiles = self.basemap().then(|| self.tiles());
         json!({"name":self.name,"project":project,"theme":self.theme.metadata(),"extent":self.extent,
         "layers":layers,"selected":selected,"tiles":tiles,"links":self.association_segments()})
     }
@@ -200,6 +244,34 @@ mod tests {
     }
 
     #[test]
+    fn category_edges_by_class_survive_project_and_keep_identical_fills_distinct() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap();
+        let mut d = Data::new("Ceara".into(), ds).unwrap();
+        d.set_theme("housing", "sanitation", "zika_d", "unique", 5)
+            .unwrap();
+        let mut edit = json!({"field":"zika_d","method":"unique","k":5,"style":{
+            "colors":["#227733","#227733"],"order":[1,0],"outline":"#abc123",
+            "categoryOutlines":["","#1234ab"],"outlines":true,"scientific":false}});
+        d.theme.change_style(edit.clone()).unwrap();
+        let copy = Data::from_project(&d.save().unwrap()).unwrap();
+        let packed = copy.theme.class_edges().unwrap();
+        assert_eq!(packed.iter().filter(|&&e| e != 0).count(), 32);
+        for (&class, edge) in copy.theme.assignments().iter().zip(packed) {
+            assert_eq!(edge, if class == 1 { 0xffab3412 } else { 0 });
+        }
+        for bad in [json!(["red"]), json!(["", "", ""])] {
+            edit["style"]["categoryOutlines"] = bad;
+            assert!(d.theme.change_style(edit.clone()).is_err());
+            assert_eq!(d.theme.metadata(), copy.theme.metadata());
+        }
+        edit["style"]["categoryOutlines"] = json!(["#1234ab"]);
+        edit["style"]["outlines"] = json!(false);
+        d.theme.change_style(edit).unwrap();
+        assert!(d.theme.class_edges().is_none());
+    }
+
+    #[test]
     fn legacy_and_styled_projects_keep_class_keys() {
         let ds =
             Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap();
@@ -233,7 +305,11 @@ mod tests {
         for (i, &class) in classes.iter().enumerate() {
             assert_eq!(
                 d.theme.colors[i],
-                if class == target { [204, 49, 69] } else { colors[i] }
+                if class == target {
+                    [204, 49, 69]
+                } else {
+                    colors[i]
+                }
             );
         }
         let styled = d.save().unwrap();

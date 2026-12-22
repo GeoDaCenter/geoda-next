@@ -161,10 +161,10 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       <Palettes106 theme={theme} colors={style.colors} change={change}/>
       <div className="lg-grid">
         <label>{t('Fill Color')}<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
-        {independent&&<label>{t('Category Outline')}<input type="color" id="legend-category-outline"
-          value={ownStroke||style.outline} onChange={e=>stroke(e.target.value)}/></label>}
-        {independent&&<button type="button" id="legend-inherit" disabled={!ownStroke} onClick={()=>stroke('')}>{t('Use default outline')}</button>}
-        <label>{t(independent?'Default Outline':'Outline Color')}<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
+        <label>{t('Category Outline')}<input type="color" id="legend-category-outline"
+          value={ownStroke||style.outline} onChange={e=>stroke(e.target.value)}/></label>
+        <button type="button" id="legend-inherit" disabled={!ownStroke} onClick={()=>stroke('')}>{t('Use default outline')}</button>
+        <label>{t('Default Outline')}<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
         <label>{t('Legend Background Color')}<input type="color" id="legend-bg" value={visual.background} onChange={e=>change({background:e.target.value})}/></label>
         <label>{t('Outlines Visible')}<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
         <label>{t('Map Background')}<input id="map-background" type="color" value={visual.map_background} onChange={e=>change({map_background:e.target.value})}/></label>

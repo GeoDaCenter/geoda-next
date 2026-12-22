@@ -10,7 +10,7 @@ function legendFor(theme){
   const style={background:"#ffffff",...mapStyle(theme)},auto=compactLegend(theme.legend);
   const order=legendOrder(theme);
   const labels=order.map(i=>theme.legend[i]).map(c=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
-  return legendBox(theme,{...style,colors:order.map(i=>style.colors[i])},labels,ink(style.background));
+  return legendBox(theme,{...style,colors:order.map(i=>style.colors[i]),categoryOutlines:order.map(i=>style.categoryOutlines?.[i])},labels,ink(style.background));
 }
 export function MapImage33({request,epoch}){
   const [view,setView]=useState();

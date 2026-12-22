@@ -473,7 +473,7 @@ impl Workspace {
                 .collect();
             let tiles = d.tiles();
             reply["scene"] = json!({"analysis":d.analysis.as_ref().map(|a|a.scene()),"name":d.name,"theme":d.theme.metadata(),"rows":d.rows,
-                "polygons":polygons(d),"colors":d.theme.colors,"total":d.plot.counts().0,
+                "polygons":polygons(d),"colors":d.theme.colors,"classEdges":d.theme.class_edges(),"total":d.plot.counts().0,
                 "extent":d.extent,"keys":d.table.dataset().keys,"project":d.metadata(),"overlays":overlays,"tiles":tiles});
         }
         Ok(reply)

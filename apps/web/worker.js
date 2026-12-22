@@ -117,7 +117,9 @@ async function connect() {
 function pack(scene, transfers) {
   const n = scene.rows.length;
   const rows = new Float32Array(n * 4),
-    colors = new Uint32Array(n);
+    colors = new Uint32Array(scene.classEdges ? 2*n : n);
+  if(scene.classEdges)colors.set(scene.classEdges,n);
+  delete scene.classEdges;
   let hasMapPoints = false;
   for (let i = 0; i < n; i++) {
     const row = scene.rows[i];

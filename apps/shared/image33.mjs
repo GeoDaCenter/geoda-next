@@ -56,6 +56,7 @@ export function sceneImage(snapshot,width,height){
     const show=l.active?(style?.outlines??true):a?.visible??true;
     const edge=l.active?style?.outline:a?rgb(a.outline):null;
     const boundary=l.active?style?.boundary:a?.boundary;
+    const category=j=>l.active&&show&&style?.categoryOutlines?.[layers[i].edgeClasses?.[j]];
     const stroke=edge||'#f7faff';
     const opacity=l.active?project.mapOpacity??l.opacity:l.opacity;
     const alpha=j=>n(opacity*(l.active&&chosen.size&&!chosen.has(j)?.28:1));
@@ -64,7 +65,7 @@ export function sceneImage(snapshot,width,height){
     if(!a?.boundary)for(const [slot,rings] of polygons){
       const d=path(rings);
       out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
-        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?(project.layers.length>1?(chosen.size&&!chosen.has(slot) ? .28 : 1):alpha(slot)):1)+'"/>');
+        '" stroke="'+(show?category(slot)||stroke:'none')+'" stroke-opacity="'+(l.active?(project.layers.length>1?(chosen.size&&!chosen.has(slot) ? .28 : 1):alpha(slot)):1)+'"/>');
     }
     if(boundary&&polygons.length){
       // Erode the combined fill once to isolate the outside boundary,
@@ -80,7 +81,7 @@ export function sceneImage(snapshot,width,height){
     const radius=unit*(a?.radius??(points.length<1000?3.8:1.6));
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
-      const symbol='<circle'+attrs+' stroke="'+(a?.visible?stroke:'none')+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
+      const symbol='<circle'+attrs+' stroke="'+(category(slot)||(a?.visible?stroke:'none'))+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
       if(l.active&&opacity&&chosen.has(slot))selectedShapes.push(symbol);
       else out.push(symbol);
     }
@@ -107,7 +108,7 @@ export function legendBox(theme,colors,labels,ink){
   for(const [i,s] of labels.entries()){
     const y=i*22+34;
     out.push('<rect x="13" y="'+y+'" width="15" height="14" fill="'+colors.colors[i]+
-      '" stroke="'+(colors.outlines?colors.outline:'none')+'"/><text x="37" y="'+(y+12)+'">'+esc(s)+'</text>');
+      '" stroke="'+(colors.outlines?colors.categoryOutlines?.[i]||colors.outline:'none')+'"/><text x="37" y="'+(y+12)+'">'+esc(s)+'</text>');
   }
   return {width,height,body:out.join('')+'</g>'};
 }

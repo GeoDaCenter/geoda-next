@@ -16,6 +16,11 @@ struct View {
 
 const orange = vec3f(255., 99., 19.) / 255.;
 fn is_map() -> bool {return v.kind == 0. || v.kind == 4. || v.kind == 5.;}
+fn class_edge(slot:u32)->vec4f {
+  let n=arrayLength(&rows);
+  if(v.kind==0. && arrayLength(&colors)>n){return unpack4x8unorm(colors[n+slot]);}
+  return vec4f(0.);
+}
 fn tint(slot: u32, chosen: bool) -> vec3f {
   if (chosen && !is_map()) { return orange; }
   let color = unpack4x8unorm(colors[slot]).rgb;
@@ -43,6 +48,8 @@ fn feature(p: vec2i) -> u32 {
         let flag = order[arrayLength(&rows) + id - 1u];
         c = unpack4x8unorm(colors[id - 1u]).rgb;
         var ink = select(vec4f(1.,1.,1.,.76), v.counts[3], v.kind == 0.);
+        let edge=class_edge(id-1u);
+        if(edge.a>0.){ink=edge;}
         if(v.kind == 0. && flag == 2u) {
           c = unpack4x8unorm(u32(v.counts[2].x)).rgb;
           ink = vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb, 1.);
@@ -96,7 +103,8 @@ fn feature(p: vec2i) -> u32 {
 struct Dot {
   @builtin(position) pos: vec4f,
   @location(0) uv: vec2f,
-  @location(1) @interpolate(flat) color: vec4f
+  @location(1) @interpolate(flat) color: vec4f,
+  @location(2) @interpolate(flat) edge: vec4f
 }
 override quads: u32;
 override pointLayer: u32 = 0u;
@@ -123,12 +131,13 @@ override pointLayer: u32 = 0u;
   }
   let neighbor=v.kind == 0. && (instance & 0x40000000u) != 0u;
   let fade=is_map() && v.hasSelection>0. && !chosen && !neighbor;
-  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, select(1., .28, fade)));
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, select(1., .28, fade)),select(class_edge(slot),vec4f(0.),neighbor));
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);
   let alpha = 1. - smoothstep(1. - max(.01, fwidth(r)), 1., r);
-  return vec4f(p.color.rgb * alpha, alpha) * (v.opacity * p.color.a);
+  let color=mix(p.color.rgb,p.edge.rgb,p.edge.a*smoothstep(.55,.85,r));
+  return vec4f(color * alpha, alpha) * (v.opacity * p.color.a);
 }
 
 fn association_pixels(p:vec2f) -> vec2f {return v.origin + ((p-v.center)*v.zoom*v.counts[2].zw+vec2f(.5))*v.size;}

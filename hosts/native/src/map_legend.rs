@@ -309,7 +309,8 @@ impl Legend {
             let border = if style["outlines"] == false {
                 fill
             } else {
-                style["outline"].as_str().map(rgb).unwrap_or_else(|| {
+                style["categoryOutlines"][i].as_str().filter(|s| !s.is_empty())
+                    .or_else(|| style["outline"].as_str()).map(rgb).unwrap_or_else(|| {
                     let mut darker = 0;
                     for shift in [0, 8, 16] {
                         darker |= ((((fill >> shift) & 255) * 9) / 10) << shift;

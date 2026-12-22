@@ -539,24 +539,31 @@ fn prepare_rows(staging: &mut Vec<u32>, bits: &[u8], colors: &[[u8; 3]], count: 
 }
 
 impl Gpu {
-    fn buffers(device: &g::Device, data: &Data) -> (g::Buffer, g::Buffer) {
+    fn buffers(device: &g::Device, queue: &g::Queue, data: &Data) -> (g::Buffer, g::Buffer) {
         let rows = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("rows"),
             contents: bytemuck::cast_slice(&data.rows),
             usage: g::BufferUsages::STORAGE,
         });
+        // Only a styled map needs an extra word per row. Keep those
+        // immutable edges beyond the brush upload and changed-slot stencil.
+        let edges = data.theme.class_edges();
+        let offset = 8 * data.rows.len() as u64 + 4 * FOOTPRINTS as u64;
         let mask = device.create_buffer(&g::BufferDescriptor {
             label: Some("selection"),
             // Two words per source row plus at most 4096 changed slots for
             // the incremental stencil. Larger changes use the scissor alone.
-            size: 8 * data.rows.len() as u64 + 4 * FOOTPRINTS as u64,
+            size: offset + 4 * edges.as_ref().map_or(0, Vec::len) as u64,
             usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        if let Some(edges) = edges {
+            queue.write_buffer(&mask, offset, bytemuck::cast_slice(&edges));
+        }
         (rows, mask)
     }
     pub fn reload(&mut self, data: &Data) {
-        (self.rows, self.mask) = Self::buffers(&self.device, data);
+        (self.rows, self.mask) = Self::buffers(&self.device, &self.queue, data);
         self.spatial = SpatialBuffers::new(&self.device, data);
     }
     pub fn new(data: &Data) -> Self {
@@ -573,7 +580,7 @@ impl Gpu {
             adapter.get_info().name,
             adapter.get_info().backend
         );
-        let (rows, mask) = Self::buffers(&device, data);
+        let (rows, mask) = Self::buffers(&device, &queue, data);
         let spatial = SpatialBuffers::new(&device, data);
         let layout = device.create_bind_group_layout(&g::BindGroupLayoutDescriptor {
             label: None,
@@ -916,6 +923,7 @@ impl Gpu {
         }
         // Map views share the unused final four histogram slots with WebGPU.
         if v.kind == Kind::Map {
+            params[16] = u8::from(data.theme.has_class_edges()) as f32;
             params[19] = crate::map_bar::status_height(v.kind,data);
             params[20..24].copy_from_slice(&v.legend.rect);
             params[28..32].copy_from_slice(&data.theme.outline_uniform());

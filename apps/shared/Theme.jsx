@@ -220,7 +220,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
                 onClick: e => click.select(e,()=>onSelect(index)),
               } : {})}
             >
-              <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color,boxShadow:style?(style.outlines?'inset 0 0 0 1px '+style.outline:'none'):undefined }} />
+              <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color,boxShadow:style?(style.outlines?'inset 0 0 0 1px '+(style.categoryOutlines?.[index]||style.outline):'none'):undefined }} />
               <span className="gda-class-label">
                 {legendLabel(theme,label,compact)}
               </span>

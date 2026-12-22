@@ -32,6 +32,12 @@ fn feature(p:vec2i)->u32 {
  let rgb=textureLoad(slots,clamp(p,vec2i(0),vec2i(textureDimensions(slots))-1),0).rgb;
  return rgb.r + rgb.g*256u + rgb.b*65536u;
 }
+fn class_edge(slot:u32)->vec4f {
+ if(v.kind==0. && v.counts[0].x>0.){
+   return unpack4x8unorm(mask[arrayLength(&mask)-arrayLength(&rows)+slot]);
+ }
+ return vec4f(0.);
+}
 fn tint(id:u32,selected:bool)->vec3f {
  if(selected && !isMap()){return vec3f(1.,.39,.075);}
  if(v.kind>=3.){
@@ -59,6 +65,8 @@ fn tint(id:u32,selected:bool)->vec3f {
      let opacity=select(v.opacity,1.,v.polygons==2.);
      var fill=select(color,mix(c,color,v.opacity),v.polygons==2.);
      var outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
+     let edge=class_edge(id-1u);
+     if(edge.a>0.){outline=edge;}
      if(neighbor){outline=vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb,1.);}
      let adjacent=vec4u(feature(pixel+vec2i(1,0)),feature(pixel+vec2i(0,1)),
          feature(pixel-vec2i(1,0)),feature(pixel-vec2i(0,1)));
@@ -107,21 +115,21 @@ fn tint(id:u32,selected:bool)->vec3f {
  let a=select(0.,select(wash,.94,min(d.x,d.y)<select(1.4,.6,isMap())),all(d>=vec2f(-.5)));
  return vec4f(ink*a,a);
 }
-struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f }
+struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f,@location(2) @interpolate(flat) edge:vec4f }
 @vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot {
  return vertex(k,j);
 }
 // All four corners have the same tint. Interpolate only the UVs.
-struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) @interpolate(flat) tint:vec4f }
+struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) @interpolate(flat) tint:vec4f,@location(2) @interpolate(flat) edge:vec4f }
 @vertex fn batched(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->SolidDot {
  return batched_at(batch*16384u+(j>>2u),j&3u);
 }
 fn batched_at(k:u32,j:u32)->SolidDot {
  let d=vertex(k,j);
- return SolidDot(d.pos,d.uv,d.tint);
+ return SolidDot(d.pos,d.uv,d.tint,d.edge);
 }
 @fragment fn solid_dot(input:SolidDot)->@location(0) vec4f {
- return shade(Dot(input.pos,input.uv,input.tint));
+ return shade(Dot(input.pos,input.uv,input.tint,input.edge));
 }
 // Only the selected suffix of a dense map or scatter plot. Keep exactly
 // the same projection, point radius, alpha and source order as vertex().
@@ -156,13 +164,14 @@ fn vertex(k:u32,j:u32)->Dot{
  var color=tint(id,selected);
  if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
  let fade=select(.18,.94*.28,isMap());
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,fade,v.hasSelection>0.&&!selected&&!neighbor)));
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,fade,v.hasSelection>0.&&!selected&&!neighbor)),select(class_edge(id),vec4f(0.),neighbor));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
 fn shade(input:Dot)->vec4f{
  let d=length(input.uv);
  let a=input.tint.a*(1.-smoothstep(1.-max(.01,fwidth(d)),1.,d));
- return vec4f(input.tint.rgb*a,a);
+ let color=mix(input.tint.rgb,input.edge.rgb,input.edge.a*smoothstep(.55,.85,d));
+ return vec4f(color*a,a);
 }
 
 fn association_pixels(p:vec2f) -> vec2f {return (v.origin + p*v.scale)*v.dpi;}
