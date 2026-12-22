@@ -229,7 +229,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     return job;
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
-  const axis=useMemo(()=>mainLabels(kind,['moranDiff','moranEB'].includes(kind)?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
+  const axis=useMemo(()=>mainLabels(kind,['moranDiff','moranEB','moranBi'].includes(kind)?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
@@ -343,7 +343,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     draft.current={fields,name,revision,result,random,analysis};edit(true);
   }}>{t('Variables & Weights')}…</button>;
   return <WindowFrame as="section" className="xp-root mor-root"
-    pageLabel={t} heading={linkedTitle??(t(commands.Space[kind])+' · '+(kind==='moranBi'?fields[0]+' / '+axis[1]:axis[0]))} optionId="moran23-options"
+    pageLabel={t} heading={linkedTitle??(t(commands.Space[kind])+' · '+(kind==='moranBi'?axis[0]+' / '+axis[1]:axis[0]))} optionId="moran23-options"
     locked={!result||busy||!!popup} count={selected.length} onClose={onClose}
     shortcuts={result&&variables}
     actions={<>
@@ -430,7 +430,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
             {t(label)} · {slots.length}
           </button>;
         })}
-        {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
+        {!linkedTitle&&name!=='@knn'&&kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
       {settings.status&&<footer className="mor-status" data-moran-status="">
         <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name==='@knn'?neighbors:name}</span>

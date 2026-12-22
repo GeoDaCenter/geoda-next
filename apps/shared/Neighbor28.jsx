@@ -1,7 +1,7 @@
 import {usePlotText} from './locale.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
-import {Moran24,initial24} from './Moran24.jsx';
+import {VariableLists,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {Match84} from './Match84.jsx';
@@ -38,7 +38,7 @@ export function Knn28({config,change,prefix='lisa28'}){
 export function Variables28({data,time,kind,fields,onChange,expanded=false}){
   const t=usePlotText();
   if(kind==='localBi')return <>
-    <Moran24 {...{data,time,fields,onChange}} kind="moranBi"/>
+    <VariableLists bivariate {...{data,time,fields,onChange}}/>
     <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>
   </>;
   const picker=<VariablePicker id="lisa28-fields" columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;

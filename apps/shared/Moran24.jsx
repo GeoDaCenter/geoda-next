@@ -49,9 +49,10 @@ function VariableColumn({index,label,fields,columns,time,onChange,single}){
     </label>}
   </div>;
 }
-export function VariableLists({data,single=false,...props}){
+export function VariableLists({data,single=false,bivariate=false,...props}){
   const columns=Object.keys(data.columns).filter(f=>!groupOf(props.time,f));
-  const labels=single?['First Variable (X)']:['Event Variable','Base Variable'];
+  const labels=single?['First Variable (X)']:bivariate?
+    ['First Variable (X)','Second Variable (Y)']:['Event Variable','Base Variable'];
   return <div className="rate-variables" data-single={single||undefined}>
     <style>{`
       .xp-root .xp-row .rate-variables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(446px,82vw);max-width:100%;min-width:0}

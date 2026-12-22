@@ -66,6 +66,7 @@ export const css=`
 .lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>div,.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label:not(:has(#lisa26-weights)){grid-column:1/-1}
 .lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label{grid-template-columns:auto minmax(0,1fr);align-items:center}
 .lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label select{min-width:0;width:100%}
+.lisa-root[data-choosing] .lisa-setup[data-rate] #lisa28-reverse{grid-column:1/-1;justify-self:center;max-width:none}
 .lisa-root[data-choosing] .xp-empty{display:none}
 .lisa-root[data-choosing] .lisa-popup{margin:auto;width:min(360px,96%);position:absolute;inset:0;height:fit-content}
 .lisa-root[data-choosing] .lisa-setup .xp-row label.vp-row{display:flex;flex-direction:row;align-items:center}
@@ -479,7 +480,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
-  const timed=timedLisaKinds.includes(kind),lists=getis||kind==='ebLocal'||kind==='gearyLocal';
+  const timed=timedLisaKinds.includes(kind),lists=getis||kind==='localBi'||kind==='ebLocal'||kind==='gearyLocal';
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=joinKinds.includes(kind),quantile=quantileKinds.includes(kind);
   const portable=localMaps.includes(kind);
@@ -888,13 +889,13 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
   const sourceGroup=timed&&result&&!other&&groupOf(time,result.fields[0]);
-  const titled=sourceGroup||['diffLocal','ebLocal'].includes(kind)&&result?
+  const titled=sourceGroup||['diffLocal','ebLocal','localBi'].includes(kind)&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
   const plotWeights={weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})};
   const moran=result&&visible.scatter&&scatterRecipe(kind,result.fields,plotWeights);
   const scatter=moran?{renderer:'localScatter',keys:data.keys,moran,
-    title:t(commands.Space[moran.kind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(kind==='ebLocal'?' / ':' - ')}:null;
+    title:t(commands.Space[moran.kind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(kind==='localBi'?' / '+t('Lagged')+' ':kind==='ebLocal'?' / ':' - ')}:null;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
