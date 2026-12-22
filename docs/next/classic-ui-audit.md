@@ -16,7 +16,7 @@
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
-|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度见 7.1，其他分面操作见第 18 项|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
@@ -644,6 +644,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 参照[卷一 §8.4.3 图 8.18](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)，旧版另用 ChicagoCCA，两个条件初始为空，地图主题默认首个数值。选 2000_POP、2010_POP 和 TOT_POP。默认 3×3，右键显示精度初始 3，未勾固定小数。改为固定一位，横轴 22675.0、43557.0，纵轴由下至上 21659.5、39693.5。六色图例 0、19、19、20、16、3。
 - Rust 对照 CatClassifData::GetBreakVal，用相邻类极值中点，只有一侧有数据就取该侧，无数据不标。自定义断点保留原值。地图和其他条件图共用分界标签，唯一值按格居中，未改变成员。MCP/WebMCP 返回 horizontalDividers、verticalDividers 和图例计数。条件字段目前只列数值，旧版的文本分组另核。
 - visit232 在中文 Electron/Metal 与英文 Chromium/Wasm 均通过。检查右键关闭放弃、固定一位、纵轴顺序、六色计数、九格 0/3/23、2/20/3、24/2/0 和 .gda 重开，再改为单轴，21999.25 和 45000.75 原样返回。截图核对后追加中文图例修正，conditional-labels232.cjs 核对两类离群点、保留用户文本、唯一值、空断点及三位小数。见 runs/phase232。
+
+### 7.2　文本分组与混合条件 · 阶段 233
+
+- 对照[卷一 §8.4 图 8.17–18](https://lanselin.github.io/introbook_vol1/conditionalplots.html)。实跑旧版 ChicagoCCA，横轴 district，纵轴留空，主题 TOT_POP。单行九列，按首次出现顺序从 South Side 到 Far Southwest Side。右键禁用文本轴的数值分类。上一节记录的数值限制已在这里补齐。
+- 条件列表允许文本，支持原列顺序和混合排序。主题和测量字段仍需数值。共享 Rust 用原行序分组，缺失不分组，保留 64 格上限。MCP/WebMCP 可通过 geoda_view_open/update 指定文本条件，自动按唯一值分组，summary 返回屏幕顺序的 horizontalLabels、verticalLabels。设置最小格宽，窄窗可滚动。
+- runs/phase233，中文 Electron/Metal 和英文 Chromium/Wasm 的 visit233 均通过。九列计数 12、12、6、5、9、3、12、12、6。第六格 Central 联动 3 行。核验右键锁定、排序、标签可读和滚动至末列，重开 .gda 保留次序，拒绝文本分位数、77 类和文本主题后原窗口仍在。切换为纵向箱线图，九类倒序均有中位数。再切为 2×9 混合条件直方图，18 格共 77 行。
 
 ## 复核依据
 

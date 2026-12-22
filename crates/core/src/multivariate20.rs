@@ -271,6 +271,43 @@ fn cube(
     Ok(json!({"n":rows.len(),"pairs":pairs,"neighbors":neighbors,"bounds":bounds}))
 }
 
+// GeoDa assigns string categories in source order. Keep a null slot distinct
+// from any literal label, including the string "No data".
+fn condition(ds: &Dataset, request: Option<Value>) -> Result<Value, String> {
+    let Some(spec) = request.as_ref() else {
+        return Ok(Value::Null);
+    };
+    let field = spec["field"].as_str().ok_or("Choose a conditioning variable")?;
+    if ds.numeric_buffer(field).is_some() {
+        return theme(ds, request);
+    }
+    let index = ds.columns.iter().position(|s| s == field)
+        .ok_or("Unknown conditioning variable")?;
+    if spec["method"] != "unique" || ds.variable_info()[index]["format"]["kind"] != "text" {
+        return Err("Text conditions require Unique Values.".into());
+    }
+    let mut ids = std::collections::HashMap::new();
+    let mut classes = Vec::with_capacity(ds.keys.len());
+    let mut legend = Vec::new();
+    for row in 0..ds.keys.len() {
+        let cell = ds.cell(row, index);
+        let Some(label) = cell.as_str() else {
+            classes.push(None);
+            continue;
+        };
+        let id = *ids.entry(label.to_owned()).or_insert_with(|| {
+            legend.push(json!({"label":label}));
+            legend.len() - 1
+        });
+        if id >= 64 {
+            return Err("Choose conditions with 1 to 64 axis combinations".into());
+        }
+        classes.push(Some(id));
+    }
+    Ok(json!({"theme":{"method":"unique","field":field,"legend":legend,"text":true},
+        "classes":classes}))
+}
+
 // Classic ConditionalMapView uses CatClassifData::GetBreakVal for the
 // displayed divider, without changing the classification cut or membership.
 fn axis_dividers(ds: &Dataset, axis: &Value, bins: usize) -> Value {
@@ -321,8 +358,8 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
     {
         return Err("Choose a conditional plot type and matching variables".into());
     }
-    let horizontal = theme(ds, o.horizontal)?;
-    let vertical = theme(ds, o.vertical)?;
+    let horizontal = condition(ds, o.horizontal)?;
+    let vertical = condition(ds, o.vertical)?;
     if horizontal.is_null() && vertical.is_null() {
         return Err("Choose at least one condition".into());
     }
@@ -337,7 +374,7 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
                     .filter_map(|(i, e)| {
                         // Vol. I Fig. 8.15: the empty outer thirds of a binary
                         // variable remain visible, even when every value ties.
-                        (e["label"] != "No data").then_some(i)
+                        (axis["theme"]["text"] == true || e["label"] != "No data").then_some(i)
                     })
                     .collect()
             })

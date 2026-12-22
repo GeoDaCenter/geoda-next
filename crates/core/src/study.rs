@@ -189,7 +189,11 @@ impl Spec {
                 } else {
                     Vec::new()
                 };
-                Ok(json!({"keys":ds.keys,"columns":columns,"geometry":geometry,"epsg":ds.epsg,"fields":ds.columns}))
+                let mut data = json!({"keys":ds.keys,"columns":columns,"geometry":geometry,"epsg":ds.epsg,"fields":ds.columns});
+                if self.method.as_deref() == Some("conditional") {
+                    data["textConditions"] = ds.text_conditions();
+                }
+                Ok(data)
             }
             "lowess" => Ok(json!(crate::lowess::fit(
                 ds,

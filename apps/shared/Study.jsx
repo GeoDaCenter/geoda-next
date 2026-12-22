@@ -62,7 +62,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
     if(kind==='mapOutput')return cancel;
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', ...(kind==='conditional'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })

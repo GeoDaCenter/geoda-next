@@ -16,12 +16,20 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
     return index>=0?index:time?.index;
   }));
   const [sorted,sort]=useState(false);
-  const fields=useMemo(()=>sorted?columns.slice().sort((a,b)=>a.localeCompare(b,undefined,
-    {numeric:true,sensitivity:'base'})):columns,[columns,sorted]);
-  const choices=(i)=>!time?fields.map(f=>[f,f]):groupedFields(fields,time).map(([f])=>{
-    const g=groupOf(time,f);
-    return g?[g.fields[years[i]],g.name+' ('+time.labels[years[i]]+')']:[f,f];
-  });
+  const [fields,conditions]=useMemo(()=>{
+    const order=items=>sorted?items.slice().sort((a,b)=>a.localeCompare(b,undefined,
+      {numeric:true,sensitivity:'base'})):items;
+    const mask=data.textConditions??{};
+    return [order(columns),condition?order((data.fields??columns).filter(f=>
+      Object.hasOwn(data.columns,f)||Object.hasOwn(mask,f))):null];
+  },[columns,sorted,data,condition]);
+  const choices=i=>{
+    const available=condition&&i<2?conditions:fields;
+    return !time?available.map(f=>[f,f]):groupedFields(available,time).map(([f])=>{
+      const g=groupOf(time,f);
+      return g?[g.fields[years[i]],g.name+' ('+time.labels[years[i]]+')']:[f,f];
+    });
+  };
   const dialog=useRef(null);
   useLayoutEffect(()=>{
     const el=dialog.current;
@@ -35,9 +43,15 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
   },[values,sorted]);
   const missing=condition&&!values[0]&&!values[1];
   const n=useMemo(()=>{
-    const used=(condition?values:values.slice(0,3)).filter(Boolean).map(name=>data.columns[name]);
+    const used=(condition?values:values.slice(0,3)).filter(Boolean).map(name=>{
+      if(condition&&Object.hasOwn(data.textConditions??{},name)){
+        const missing=new Set(data.textConditions[name]);
+        return i=>!missing.has(i);
+      }
+      return i=>Number.isFinite(data.columns[name]?.[i]);
+    });
     let valid=0;
-    for(let i=0;i<data.keys.length;i++)if(used.every(c=>Number.isFinite(c[i])))valid++;
+    for(let i=0;i<data.keys.length;i++)if(used.every(available=>available(i)))valid++;
     return valid;
   },[values,data,condition]);
   const choose=(i,value)=>{

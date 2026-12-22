@@ -30,6 +30,8 @@ export function conditionalSummary(result,keys){
       ...(bins?{frequencies:bins.map(b=>b.length)}:{})};
   });
   return {rows:rows.length,cols:cols.length,counts:cells.map(c=>c.count),cells,
+    horizontalLabels:result.horizontal?.theme.text?cols.map(i=>result.horizontal.theme.legend[i].label):undefined,
+    verticalLabels:result.vertical?.theme.text?rows.map(i=>result.vertical.theme.legend[i].label):undefined,
     horizontalDividers:result.horizontalDividers,verticalDividers:result.verticalDividers,
     ...(color?{legend:color.theme.legend.map(({count,label})=>({count,label}))}:{}),
     ...(edges?.length?{edges,peak}:{}),

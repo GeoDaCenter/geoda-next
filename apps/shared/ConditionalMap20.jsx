@@ -71,9 +71,9 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
   const active=new Set(selected);
   if(!paths.some(Boolean))return <p role="alert">Select a layer with coordinates or polygons.</p>;
   return <div style={{flex:1,minHeight:120,overflow:'auto'}}>
-    <svg ref={ref} style={{background:paper,minWidth:width*.47,minHeight:height*.47}} {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
+    <svg ref={ref} {...brush.bind} style={{...brush.bind.style,background:paper,minWidth:width*.62,minHeight:height*.62}} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
       <defs><path id={base} d={background} fill="#e2e5e8" stroke="#fff" strokeWidth=".38" fillRule="evenodd"/></defs>
-      <g fill={fg} fontSize="13" textAnchor="middle">
+      <g fill={fg} fontSize="17" textAnchor="middle">
         {horizontal&&<text fontWeight="600" x={X(cols.length/2)} y={height-13}>{title(horizontal)}</text>}
         {vertical&&<text fontWeight="600" transform={'translate(20 '+Y(rows.length/2)+') rotate(-90)'}>{title(vertical)}</text>}
         {conditionTicks(result,'horizontal',options).map(({label,at})=>
@@ -84,7 +84,7 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));
           return <g key={j}><rect x={x} y={y} width={cell} height={h} fill={paper} stroke={options.boundary?fg:"none"}/>
             {options.boundary&&<use href={'#'+base} x={x} y={y} pointerEvents="none" opacity=".7"/>}
-            <text x={x+7} y={y+16} textAnchor="start">n = {slots.length}</text></g>;
+            <text fontSize="14" x={x+7} y={y+18} textAnchor="start">n = {slots.length}</text></g>;
         })}
       </g>
       {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke={options.outlines?"#fff":"none"} strokeWidth=".38"

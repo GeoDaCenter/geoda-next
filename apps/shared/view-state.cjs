@@ -96,9 +96,18 @@ const relatedFields=['initialField','upperField','indicator','boundField','color
 function viewFields(v){
   return [...new Set([...v.fields,...(pairKinds.includes(v.kind)?v.options.coordinates:[]),...(['validity22','match22'].includes(v.kind)?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
+function conditionalAxes({hm,vm}){
+  return ['hm','vm'].filter(key=>({hm,vm})[key]!=='none');
+}
+function canRestoreFields(view,data){
+  const axes=view.kind==='conditional'?conditionalAxes(view.options):[];
+  return view.fields.every((f,i)=>Object.hasOwn(data.columns,f)||
+    i<axes.length&&view.options[axes[i]]==='unique'&&Object.hasOwn(data.textConditions??{},f));
+}
 function autoRestore(view,data){
   return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
-    viewFields(view).every(f=>Object.hasOwn(data.columns,f)||view.kind==='validity22'&&data.fields?.includes(f)&&!view.fields.includes(f));
+    canRestoreFields(view,data)&&viewFields(view).every(f=>view.fields.includes(f)||Object.hasOwn(data.columns,f)||
+      view.kind==='validity22'&&data.fields?.includes(f));
 }
 // Conditional fields follow the original dialog: active cell variables,
 // then X and (for scatter only) Y. Disabled conditions never block edits.
@@ -614,4 +623,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={conditionalAxes,canRestoreFields,resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

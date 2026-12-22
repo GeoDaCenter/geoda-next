@@ -425,6 +425,25 @@ impl Dataset {
         Ok(i)
     }
 
+    // A conditional plot can group by text (including a row identifier).
+    // Give the picker only the null mask, never a copy of every string.
+    pub(crate) fn text_conditions(&self) -> Value {
+        use arrow_array::Array;
+        let mut masks = serde_json::Map::new();
+        for (i, kind) in self.types().into_iter().enumerate() {
+            if self.format_at(i, kind).kind == Kind::Text {
+                let column = self.batch.column(i + 1);
+                let missing: Vec<_> = if column.null_count() == 0 {
+                    Vec::new()
+                } else {
+                    (0..column.len()).filter(|&row| column.is_null(row)).collect()
+                };
+                masks.insert(self.columns[i].clone(), json!(missing));
+            }
+        }
+        Value::Object(masks)
+    }
+
     pub(crate) fn text_column(&self, field: &str) -> Result<Value, String> {
         let i = self.recode_target(field)?;
         let values: Vec<_> = (0..self.keys.len()).map(|r| self.cell(r, i)).collect();

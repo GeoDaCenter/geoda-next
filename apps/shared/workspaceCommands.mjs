@@ -14,7 +14,7 @@ import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
@@ -201,7 +201,7 @@ export const workspaceTools=[
     {epoch,id,field:string(64),rawField:string(64),categoryField:string(64)},['epoch','id']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','revision','mode']),
-  tool('class_select','For a conditional plot, summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
+  tool('class_select','For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
@@ -344,7 +344,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   const centroid=kind==='pam'&&(patch.centroid??(fields?0:prior?.options.centroid));
   if(centroid&&fields?.length)throw Error('Use empty fields for centroid clustering');
   const names=centroid||centroidOnly?[]:fields??prior?.fields;
-  if((kind!=='match22'&&kind!=='validity22'&&!centroid&&!centroidOnly&&!names?.length)||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
+  if((kind!=='match22'&&kind!=='validity22'&&!centroid&&!centroidOnly&&!names?.length)||kind!=='conditional'&&names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   if(kind==='regression'){
     if(prior&&!prior.options.classic)throw Error('Open a new classic regression window');
     const view=viewState(kind,names,{...prior?.options,classic:true,...patch},prior?.rect);
@@ -475,6 +475,14 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }
   if(kind==='bubble'&&fields?.[2]&&fields[2]!==prior?.fields[2]&&!patch.colorField)o.colorField=fields[2];
   if(kind==='conditional'){
+    const axes=conditionalAxes(o);
+    names.forEach((f,i)=>{
+      if(theme.columns.includes(f))return;
+      if(i>=axes.length)throw Error('Choose existing numeric fields');
+      const key=axes[i];
+      if(key in patch&&patch[key]!=='unique')throw Error('Text conditions require Unique Values.');
+      o[key]='unique'; // Rust validates that the text field exists before opening a view.
+    });
     if(o.intervals>rows||patch.intervals!=null&&o.facet!=='histogram')throw Error('Choose 1 to min(200, rows) intervals for a conditional histogram');
     if(['lowess','span','delta','iterations'].some(k=>k in patch)&&o.facet!=='scatter')throw Error('LOWESS requires a conditional scatter plot');
     if(o.facet!=='scatter'||patch.lowess===false)o.smoother=null;

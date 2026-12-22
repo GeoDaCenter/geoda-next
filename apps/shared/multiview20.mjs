@@ -55,7 +55,7 @@ export function conditionTicks(result,axis,{digits=3,displayFixed=false}={}){
   if(!group)return [];
   const vertical=axis==='vertical',levels=vertical?result.rows:result.cols;
   const cuts=result[axis+'Dividers'];
-  if(!cuts)return levels.map((i,j)=>({at:j+.5,label:shortLabel(group.theme.legend[i].label)}));
+  if(!cuts)return levels.map((i,j)=>({at:j+.5,label:group.theme.text?group.theme.legend[i].label:shortLabel(group.theme.legend[i].label)}));
   return cuts.flatMap((value,i)=>{
     if(!Number.isFinite(value))return [];
     const label=!displayFixed&&Number.isInteger(value)?String(value):value.toFixed(digits);

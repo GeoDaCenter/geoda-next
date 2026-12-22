@@ -16,7 +16,7 @@ import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
-import {autoRestore,conditionalFields,conditionalNames} from './view-state.cjs';
+import {autoRestore,canRestoreFields,conditionalFields,conditionalNames} from './view-state.cjs';
 import {multiRequest,custom32,conditionalRequest} from './plots32.mjs';
 import {Breaks32,Outliers32} from './PlotOptions32.jsx';
 
@@ -78,6 +78,8 @@ function chooseFields(kind,columns,data,facet){
   }
   if(kind==='pcp')return [];
   const chosen=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n)).slice(0,4);
+  if(kind==='conditional'&&chosen.length===1&&Object.keys(data.textConditions??{}).length)
+    return [chosen[0],chosen[0],Object.keys(data.textConditions)[0],chosen[0]];
   if(kind==='conditional'&&chosen.length>=2)return [chosen[0],chosen[1],chosen[2]||chosen[1],chosen[3]||chosen[0]];
   return chosen;
 }
@@ -88,10 +90,10 @@ function Select({label,options,value,change,visible=label,...attrs}){
     {items.map(([id,text])=><option key={id} value={id}>{Array.isArray(options)||label==='Bubble Size'&&id||String(id).startsWith('custom:')?text:t(text)}</option>)}
   </select></label>;
 }
-function Classification({label,method,change,k,count,split,profiles,cuts,setCuts}){
+function Classification({locked,label,method,change,k,count,split,profiles,cuts,setCuts}){
   const saved=Object.fromEntries(profiles.map(p=>['custom:'+p.title,p.title]));
   return <>
-    <Select label={label} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
+    <Select label={label} disabled={locked} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
     {method==='inline'&&<Breaks32 {...{label,cuts}} change={setCuts}/>}
     {method.startsWith('geo')&&<Select visible="Classes" label={label+' classes'} value={k}
       options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
@@ -162,7 +164,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const stored=view?.kind===kind&&view.fields.every(f=>cols.includes(f))&&
+  const textField=f=>conditional&&Object.hasOwn(data.textConditions??{},f);
+  const stored=view?.kind===kind&&canRestoreFields(view,data)&&
     (!view.options?.colorField||cols.includes(view.options.colorField))?view:null;
   const opts=stored?.options;
   initialFacet=opts?.facet??initialFacet;
@@ -216,8 +219,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     }else if(conditional){
       const [horizontal,vertical,x,y]=values;
       setNames([x,y||names[1],horizontal||names[2],vertical||names[3]]);
-      setHm(horizontal?(hm==='none'?'geoquantile':hm):'none');
-      setVm(vertical?(vm==='none'?'geoquantile':vm):'none');
+      setHm(textField(horizontal)?'unique':horizontal?(hm==='none'?'geoquantile':hm):'none');
+      setVm(textField(vertical)?'unique':vertical?(vm==='none'?'geoquantile':vm):'none');
     }else setNames(values);
     configure(null);
   };
@@ -291,6 +294,11 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
     if(pc&&prev>=0)next[prev]=next[index];
+    if(conditional&&index>=2){
+      const set=index===2?setHm:setVm;
+      if(textField(value))set('unique');
+      else if(textField(names[index]))set('geoquantile');
+    }
     next[index]=value;
     setNames(next);
   }
@@ -333,7 +341,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         {(bubble?names.slice(0,2):names).map((n,j)=>{
           if((conditional&&j===1&&facet!=='scatter'))return null;
           const label=pc?t('Axis')+' '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
-          return <Select key={j} data-field={j} label={label} visible={pc?j+1:label} options={cols} value={n}
+          return <Select key={j} data-field={j} label={label} visible={pc?j+1:label}
+            options={conditional&&j>=2?[...cols,...Object.keys(data.textConditions??{})]:cols} value={n}
             change={v=>change(j,v)}/>;
         })}
         {bubble&&<>
@@ -353,8 +362,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         {pc&&<Select label="Color by" value={colorField} change={setColorField} options={cols}/>}
         {classify}
       </>,
-      'Horizontal Bins Breaks':conditional&&<Classification split label="Horizontal Bins Breaks" profiles={profiles} cuts={hCuts} setCuts={setHCuts} method={hm} change={setHm} k={hk} count={setHk}/>,
-      'Vertical Bins Breaks':conditional&&names[3]&&<Classification split label="Vertical Bins Breaks" profiles={profiles} cuts={vCuts} setCuts={setVCuts} method={vm} change={setVm} k={vk} count={setVk}/>,
+      'Horizontal Bins Breaks':conditional&&<Classification split locked={textField(names[2])} label="Horizontal Bins Breaks" profiles={profiles} cuts={hCuts} setCuts={setHCuts} method={hm} change={setHm} k={hk} count={setHk}/>,
+      'Vertical Bins Breaks':conditional&&names[3]&&<Classification split locked={textField(names[3])} label="Vertical Bins Breaks" profiles={profiles} cuts={vCuts} setCuts={setVCuts} method={vm} change={setVm} k={vk} count={setVk}/>,
       Hinge:conditional&&facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>,
       Smoother:conditional&&facet==='scatter'&&<>
           {facet==='scatter'&&<label><input type="checkbox" checked={regression}
@@ -422,9 +431,9 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       initial={micromap&&opening?['','',cols[0]]:conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
       cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
     {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
-      {error&&<p className="m20-error" role="alert">{error}</p>}
+      {error&&<p className="m20-error" role="alert">{t(error)}</p>}
       {(!result||!current&&(micromap||bubble))?<div className="xp-empty" role={answer?.error?'alert':'status'}>
-        {answer?.error||t('Calculating…')}</div>:<>
+        {answer?.error?t(answer.error):t('Calculating…')}</div>:<>
         {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label={t('Nearest pairs')}>
           {result.pairs.map(({slots,distance,dimensions,grid})=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
