@@ -8,6 +8,8 @@ const choice=(...values)=>({type:'string',enum:values});
 const tool=(name,description,properties={},required=[])=>({
   name:'geoda_map_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
+export const MIN_ZOOM=1/16, MAX_ZOOM=24;
+const point={type:'array',items:{type:'number'},minItems:2,maxItems:2};
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
   tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
@@ -21,10 +23,13 @@ export const mapTools=[
     source:choice(...sources),online:boolean,transparency:{type:'integer',minimum:0,maximum:100},
     labels:boolean,rivers:boolean,monochrome:boolean
   },['source']),
-  tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom 1..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
+  tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom 0.0625..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
     tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,statusBar:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
   }),
+  tool('navigate','First choose the tool via geoda_map_view. Send normalized world endpoints (data spans 0..1). Omit b for a click. Drag a box to zoom in. Zoom out halves scale at center. Optional frame is usable width and height divided by fitted data dimensions, default [1,1].',{
+    tool:choice('zoomIn','zoomOut','pan'),a:point,b:point,frame:point,reverse:boolean
+  },['tool','a']),
   tool('association','Set or clear linked highlighting from the active layer to another visible dataset. Supply target index and layerId from workspace_state. Use sourceField and targetField, or sourceSequence/targetSequence=true for the zero-based original row numbers. Lines default to off.',{
     index:{type:'integer',minimum:0,maximum:19},layerId:{type:'string',minLength:1,maxLength:60},
     sourceField:{type:'string',minLength:1,maxLength:1024},targetField:{type:'string',minLength:1,maxLength:1024},
@@ -97,8 +102,14 @@ export function mapCommand(name,args,state){
       if(tool)return edit('maptool',tool);
       if(fit)return edit('camera',[.5,.5,1]);
       const [x,y,z]=camera;
-      if(z<1||z>24||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
+      if(z<MIN_ZOOM||z>MAX_ZOOM||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
       return edit('camera',camera);
+    }
+    case 'geoda_map_navigate':{
+      const {tool,a,b,frame,reverse}=args;
+      if(tool!==p.mapTool)throw Error('Choose the same map tool with geoda_map_view first.');
+      if(frame?.some(n=>n<=0)||reverse&&tool!=='zoomIn'||tool==='pan'&&!b)throw Error('Invalid navigation gesture.');
+      return edit('navigate',{tool,a,b:b??a,click:!b||b.every((n,i)=>n===a[i]),frame,reverse});
     }
     case 'geoda_map_association':{
       const {index:target,layerId,clear,...config}=args;

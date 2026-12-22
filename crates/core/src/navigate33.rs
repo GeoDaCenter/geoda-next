@@ -20,7 +20,15 @@ pub struct Gesture {
     pub a: [f32; 2],
     pub b: [f32; 2],
     pub click: bool,
+    /// Usable frame divided by the dimensions of the data at full extent.
+    #[serde(default)]
+    pub frame: Option<[f32; 2]>,
+    #[serde(default)]
+    pub reverse: bool,
 }
+
+pub const MIN_ZOOM: f32 = 1. / 16.;
+pub const MAX_ZOOM: f32 = 24.;
 
 impl Data {
     /// Express Web Mercator's world edges in the project's normalized coordinates.
@@ -41,7 +49,7 @@ impl Data {
 
     pub fn valid_camera(&self, [x, y, z]: [f32; 3]) -> bool {
         let [[l, r], [t, b]] = self.camera_bounds();
-        (l..=r).contains(&x) && (t..=b).contains(&y) && (1.0..=24.0).contains(&z)
+        (l..=r).contains(&x) && (t..=b).contains(&y) && (MIN_ZOOM..=MAX_ZOOM).contains(&z)
     }
 
     pub fn navigate(&mut self, g: Gesture) -> Result<(), String> {
@@ -52,29 +60,32 @@ impl Data {
         {
             return Err("Choose a visible map and finish the active selection.".into());
         }
+        let [w, h] = g.frame.unwrap_or([1., 1.]);
+        if ![w, h].iter().all(|v| v.is_finite() && *v > 0.) {
+            return Err("Invalid map frame.".into());
+        }
         let [x, y, z] = self.camera;
         let dx = g.b[0] - g.a[0];
         let dy = g.b[1] - g.a[1];
         let [cx, cy, next] = match g.tool {
             MapTool::Select => return Err("Switch to Zoom or Pan before navigating.".into()),
-            MapTool::ZoomIn if g.click => [g.b[0], g.b[1], z * 2.],
+            MapTool::ZoomIn if g.reverse => [x, y, z / 2.],
+            MapTool::ZoomIn if g.click => return Ok(()),
             MapTool::ZoomIn => [
                 g.a[0].midpoint(g.b[0]),
                 g.a[1].midpoint(g.b[1]),
-                1. / dx.abs().max(dy.abs()).max(1. / 24.),
+                1. / (dx.abs() / w).max(dy.abs() / h).max(1. / MAX_ZOOM),
             ],
-            MapTool::ZoomOut => [g.b[0], g.b[1], z / 2.],
+            MapTool::ZoomOut => [x, y, z / 2.],
             MapTool::Pan => [x - dx, y - dy, z],
         };
-        let zoom = next.clamp(1., 24.);
-        // Fit is an explicit action. A pan can reveal the area outside
-        // the data even when the scale is still 1:1.
-        self.camera = if g.tool == MapTool::ZoomOut && zoom == 1. {
-            [0.5, 0.5, 1.]
-        } else {
-            let [[l,r],[t,b]] = self.camera_bounds();
-            [cx.clamp(l, r), cy.clamp(t, b), zoom]
-        };
+        // Only Full Extent resets the center. Zoom Out also works below 1x.
+        let [[l, r], [t, b]] = self.camera_bounds();
+        self.camera = [
+            cx.clamp(l, r),
+            cy.clamp(t, b),
+            next.clamp(MIN_ZOOM, MAX_ZOOM),
+        ];
         Ok(())
     }
 }
@@ -97,6 +108,8 @@ mod tests {
             a: [0.25, 0.25],
             b: [0.75, 0.75],
             click: false,
+            reverse: false,
+            frame: None,
         };
         assert!(d.navigate(g).is_err());
         d.map_tool = g.tool;
@@ -112,16 +125,38 @@ mod tests {
         assert_eq!(d.camera, [-0.125, 0.625, 2.]);
         let restored = Data::from_project(&d.save().unwrap()).unwrap();
         assert_eq!(restored.camera, d.camera);
-        assert!(!restored.valid_camera([restored.camera_bounds()[0][0]-1., 0., 1.]));
+        assert!(!restored.valid_camera([restored.camera_bounds()[0][0] - 1., 0., 1.]));
         g.tool = MapTool::ZoomOut;
         d.map_tool = g.tool;
         d.navigate(g).unwrap();
-        assert_eq!(d.camera, [0.5, 0.5, 1.]);
+        assert_eq!(d.camera, [-0.125, 0.625, 1.]);
         g.tool = MapTool::Pan;
         d.map_tool = g.tool;
         g.b = [0.375, 0.125];
         d.navigate(g).unwrap();
-        assert_eq!(d.camera, [0.375, 0.625, 1.]);
+        assert_eq!(d.camera, [-0.25, 0.75, 1.]);
+        d.map_tool = MapTool::ZoomIn;
+        g.tool = d.map_tool;
+        g.click = true;
+        d.navigate(g).unwrap();
+        assert_eq!(d.camera, [-0.25, 0.75, 1.]);
+        g.reverse = true;
+        for _ in 0..8 {
+            d.navigate(g).unwrap();
+        }
+        assert_eq!(d.camera, [-0.25, 0.75, MIN_ZOOM]);
+        assert_eq!(
+            Data::from_project(&d.save().unwrap()).unwrap().camera,
+            d.camera
+        );
+        g.reverse = false;
+        g.click = false;
+        g.frame = Some([2., 1.]);
+        g.b = [0.75, 0.5];
+        d.navigate(g).unwrap();
+        assert_eq!(d.camera, [0.5, 0.375, 4.]);
+        g.frame = Some([0., 1.]);
+        assert!(d.navigate(g).is_err());
         assert_eq!(d.table.store.bits(), mask);
         assert_eq!(d.table.store.revision(), rev);
     }

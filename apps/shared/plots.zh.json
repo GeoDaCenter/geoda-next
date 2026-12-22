@@ -1,4 +1,10 @@
 {
+  "Zoom In · Drag a rectangle, or hold Shift to zoom out": "放大 · 拖框放大，按住 Shift 可缩小",
+  "Zoom Out · Click to halve the scale around the view center": "缩小 · 单击可围绕视图中心缩小一半",
+  "Zoom In": "放大",
+  "Zoom Out": "缩小",
+  "Full Extent": "全图",
+  "Pan": "平移",
   "Map appearance": "地图外观",
   "Change Fill Color": "更改填色",
   "Change Outline Color": "更改轮廓色",

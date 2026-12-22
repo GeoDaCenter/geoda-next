@@ -214,7 +214,10 @@ impl App {
             v.brush.navigation=None;
             let click=(v.cursor[0]-press[0]).abs()+(v.cursor[1]-press[1]).abs()<=2.;
             let [a,b]=normalized(v.layout,[press,v.cursor]);
-            if self.data.navigate(Gesture {tool:self.data.map_tool,a,b,click}).is_ok(){
+            let size = crate::gpu::map_frame(&self.data, v.kind, v.layout.size);
+            let frame = Some(std::array::from_fn(|i| size[i] * self.data.camera[2] / v.layout.scale[i]));
+            let reverse = self.mods.shift_key() || self.mods.super_key() || self.mods.control_key();
+            if self.data.navigate(Gesture {tool:self.data.map_tool,a,b,click,frame,reverse}).is_ok(){
                 self.reset_brushes();
                 self.refresh_maps();
             } else {v.window.request_redraw();}

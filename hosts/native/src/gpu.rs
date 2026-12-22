@@ -216,6 +216,16 @@ fn host_metal_layer(window: &Window) {
     }
 }
 
+pub(crate) fn map_frame(data: &Data, kind: Kind, size: [f32; 2]) -> [f32; 2] {
+    let top = crate::map_bar::height(kind);
+    if top == 0. {
+        return [size[0], (size[1] - 2. * Base::map_margin(kind, size, data)).max(1.)];
+    }
+    let left = crate::map_legend::panel_width(size[0], data.legend_width);
+    let bottom = crate::map_bar::status_height(kind, data);
+    [(size[0] - left - 34.).max(1.), (size[1] - top - bottom - 24.).max(1.)]
+}
+
 // Projects store the map center in common dataset coordinates. Recompute
 // the per-window pan in logical pixels after resize, reload or device recovery.
 pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
@@ -227,9 +237,8 @@ pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout 
         // Resizing changes the inset. Moving the panel keeps the same projection.
         let left = crate::map_legend::panel_width(size[0], data.legend_width);
         let [_, _, dx, dy] = data.extent;
-        let w = (size[0] - left - 34.).max(1.) as f64;
+        let [w, h] = map_frame(data, kind, size).map(f64::from);
         let bottom = crate::map_bar::status_height(kind,data);
-        let h = (size[1] - top - bottom - 24.).max(1.) as f64;
         let fit = (w / dx).min(h / dy);
         let scale = [(fit * dx) as f32 * zoom, (fit * dy) as f32 * zoom];
         return Layout {
@@ -255,7 +264,8 @@ pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout 
 // the limits of the common extent.
 pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32, bounds: [[f32;2];2]) -> [f32; 3] {
     let old = camera[2];
-    let z = (old * (dy * 0.006).exp()).clamp(1., 24.);
+    use geoda_plot_core::navigate33::{MIN_ZOOM, MAX_ZOOM};
+    let z = (old * (dy * 0.006).exp()).clamp(MIN_ZOOM, MAX_ZOOM);
     for j in 0..2 {
         let p = (cursor[j] - layout.origin[j]) / layout.scale[j] - camera[j];
         camera[j] = (camera[j] + p * (1. - old / z)).clamp(bounds[j][0], bounds[j][1]);

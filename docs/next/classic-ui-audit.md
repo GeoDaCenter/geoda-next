@@ -103,10 +103,10 @@
 |2|Invert Select|Oaxaca 0 ↔ 570，Web 按钮和两端工具已核，见 242|
 |3|Add Map Layer|连接窗口、叠放、自动显示图层设置和当前地图保留见 243，最多 20 层|
 |4|Map Layer Settings|单层、多层、显隐计数与右键关联设置已核，见 244|
-|5|Zoom In|切换放大模式，待核鼠标锚点|
-|6|Zoom Out|切换缩小模式，待核缩放限制|
-|7|Pan|切换平移模式，待核触控板与拖动手势|
-|8|Full Extent|相机复位，待核多图层范围|
+|5|Zoom In|框选按可用画布比例放大，单击不变，Shift 反向，见 245|
+|6|Zoom Out|以当前中心减半，可小于全图，见 245|
+|7|Pan|拖动平移，空格临时平移，物理触控板待核，见 245|
+|8|Full Extent|双图层复位与项目重开已核，见 245|
 |9|Base Map|打开底图设置，已有覆盖时另有显示开关|
 |10|Refresh|保留当前相机并请求刷新，待核底图重新绘制|
 
@@ -720,6 +720,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实看单层 Oaxaca 与双层 Carjackings。单击显隐开关，设置窗口留在原处。当前、附加层均可右键 Set Highlight Association，字段起初空白，Show connect line 初始关闭。参照[卷一 §3.6.1.1](https://lanselin.github.io/introbook_vol1/multilayer.html#map-layer-setting-options)及[§3.8.1](https://lanselin.github.io/introbook_vol1/linkedmultilayer.html#specifying-an-inter-layer-linkage)。
 - Next 单独显示图层列表，保留 Layers & style 入口。关联与样式按需展开，当前层的关联菜单以列表中选定的另一层为目标。Rust 加入旧版从零开始的 (Use Sequences)，项目 fields 空串标记原始行号。geoda_layer_settings 打开窗口，geoda_map_association 设置或清除关联，校验 layerId，地图状态报告匹配数。
 - visit244 中文桌面和英文浏览器通过。单层右键、两层开关、样式与关联定位、连线开关、错误参数检查。Commu_Area ↔ area_num_1 为 1,412 对，改用目标行序号得 1,408 对和 4 条未匹配。双侧行序号匹配 77 对，保存重开 .gda 后仍关联所选 3 个社区，颜色 #446699，截图 runs/phase244/association.png。旧版直接使用自带列选择器显示的 id 演示，数值对照采用教材字段与本地数据独立统计。
+
+### 地图窗口 · Zoom In、Zoom Out、Pan、Full Extent · 阶段 245
+
+- 在旧版 Carjackings 上叠加 ChicagoCCA，对照[卷一 §4.5.2 图 4.10](https://lanselin.github.io/introbook_vol1/mapoptions.html#maptoolbar)。放大单击无变化，拖框放大后点击缩小，参照点从 (599,473) 到 (679,455)，平移到 (489,351)，全图回到 (511,259)。全图以下仍可缩小。另核 TemplateCanvas 与 GdaScaleTrans 的 Shift / Cmd 反向缩小和中心。
+- 共享 Rust 手势按窗口可用宽高拟合框，缩小每次减半，保留光标锚定滚轮、空格平移。Next 限制为 1/16 至 24 倍，属于保护范围。MCP / WebMCP 先 geoda_map_view 选工具，geoda_map_navigate 用归一化端点和可选 frame 执行，拒绝过期工具、无终点平移与非法相机。Web 增补中英文提示。
+- runs/phase245，Rust 定向测试、Electron/Metal 和 Chromium 均通过。两图层、3 行选择，矩形放大 4 倍，反向缩至 2 倍，平移后中心 (0.625,0.25) 连续缩至 1、0.5、0.25，选区版本不变。重开 .gda 仍是 0.25，全图恢复 (0.5,0.5,1)。Web 另用工具栏与指针事件核对反向拖框和 Shift。桌面此轮走原生会话工具，未实测物理触控板。
 
 ## 复核依据
 

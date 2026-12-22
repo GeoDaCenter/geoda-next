@@ -27,7 +27,9 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
   },[spatial]);
   function tool(id,icon,title,action,blocked,pressed,text){
     return <button type="button" id={'layer-'+id}
-      aria-label={t(title)} title={t(id==='pan'?'Pan · Drag, or hold Space and drag from Select':title)} disabled={!!blocked} aria-pressed={pressed}
+      aria-label={t(title)} title={t(id==='pan'?'Pan · Drag, or hold Space and drag from Select':
+        id==='zoomIn'?'Zoom In · Drag a rectangle, or hold Shift to zoom out':
+        id==='zoomOut'?'Zoom Out · Click to halve the scale around the view center':title)} disabled={!!blocked} aria-pressed={pressed}
       onClick={action}><img alt="" src={icon}/>{text}</button>
   }
   const mode=(id,icon,title)=>tool(id,icon,title,()=>change('maptool',id),id!=='select'&&disabled,mapTool===id);

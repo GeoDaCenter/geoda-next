@@ -8,7 +8,7 @@ import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
-import {clampCenter,mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
+import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
 import mapInfo from '../shared/mapinfo208.cjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
@@ -973,7 +973,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       const r = e.currentTarget.getBoundingClientRect();
       const [x, y, z] = pending ?? project.camera;
       const unit = e.deltaMode === 1 ? 10 : e.deltaMode === 2 ? r.height : 1;
-      const scale = Math.max(1, Math.min(24, z * Math.exp(-0.006 * e.deltaY * unit)));
+      const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z * Math.exp(-0.006 * e.deltaY * unit)));
       if (scale === z) return;
       const [fw,fh] = e.currentTarget.fit ?? [r.width,r.height];
       const delta = 1 / z - 1 / scale;
@@ -1066,7 +1066,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         showBox(el,null);
         const [x,y,z]=project.camera;
         const world=([a,b])=>[x+(a-r.width/2)/size[0]/z,y+(b-r.height/2)/size[1]/z];
-        editLayer({action:'navigate',value:{tool:g.tool,a:world(g.anchor),b:world(p),click:!g.moved}});
+        const frame=[Math.max(1,r.width-34)/size[0],Math.max(1,r.height-24)/size[1]];
+        const reverse=e.shiftKey||e.metaKey||e.ctrlKey;
+        editLayer({action:'navigate',value:{tool:g.tool,a:world(g.anchor),b:world(p),click:!g.moved,frame,reverse}});
       } else if(g.tool!=='zoomOut')showBox(el,box);
       return;
     }
