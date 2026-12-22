@@ -79,6 +79,16 @@ impl Spec {
             && matches!(self.options["model"].as_str(), Some("kernel" | "power" | "exponential"))
     }
 
+    // Native workers snapshot weights before parsing the full request.
+    pub fn cluster_uses_active_weights(v: &Value) -> bool {
+        v["model"] == "cluster_tool"
+            && matches!(
+                v["method"].as_str(),
+                Some("spatial21" | "regional21" | "azp" | "maxp" | "match22" | "validity22")
+            )
+            && v["options"]["weights"] == "active"
+    }
+
     pub fn parse(mut v: Value) -> Result<Self, String> {
         // The retired RE error class uses its own spectral estimator.
         let alias = match v["model"].as_str() {
@@ -91,6 +101,12 @@ impl Spec {
         };
         if let Some(name) = alias {
             v["model"] = json!(name);
+        }
+        if Self::cluster_uses_active_weights(&v) {
+            if !v["weights"].is_null() && v["weights"] != "active" {
+                return Err("Conflicting spatial weights settings".into());
+            }
+            v["weights"] = json!("active");
         }
         let simulation = matches!(v["model"].as_str(), Some("dgp" | "monte_carlo"));
         if simulation && v.get("y").is_some() {

@@ -9,7 +9,7 @@ import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
 import {RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
-import {swatch} from './Advanced.jsx';
+import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {buildGeometry} from './Models.jsx';
 
 const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
@@ -82,7 +82,7 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
     </p>}
     {r.boundSums && <p>{t('Bound totals')} · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
     <div hidden={page&&page!=='map'&&page!=='summary'}>
-    <RegionResults hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
+    <RegionResults onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21" hidden={compare||page==='summary'}>
         <label><input type="checkbox" data-show-tree="" checked={overlay} onChange={e=>draw(e.target.checked)}/> {t('Show tree')}</label>
@@ -189,7 +189,7 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
             onChange={e=>update({completeTree:e.target.checked})}/> {t('Save Complete Spanning Tree')}</label>}
           <label>{t('Save Cluster in Field')}<input data-region-field="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>
           <button type="button" data-region-publish="" disabled={!r||!output[0].trim()} onClick={()=>{
-            page('map');requestAnimationFrame(()=>article.current.querySelector('#hierarchy-save')?.click());
+            article.current.querySelector('#hierarchy-save')?.click();
           }}>{kind==='redcap'?'REDCAP · ':''}{t('Save / Show Map')}</button>
         </>}
         <div className="top21">

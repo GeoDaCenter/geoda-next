@@ -3,7 +3,7 @@
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
-const {densityMaps,clusterColors,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -255,9 +255,10 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 function resultViews(snapshot,view,fields){
   if(view.kind==='clusterMap'){
     const density=densityMaps.includes(view.method);
+    const limit=['skater','redcap'].includes(view.method)?64:20;
     const values=fields?.find(f=>f.field===view.field)?.values;
     if(!clusterMapKinds.includes(view.method)||!view.field||fields?.length>(view.method==='hdbscan30'?6:1)||
-        !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||(density?v<0:v<1||v>20)))
+        !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||(density?v<0:v<1||v>limit)))
       throw Error('Invalid cluster map output');
     const labels=[...new Set(values)].sort((a,b)=>a-b);
     if(density){
@@ -267,7 +268,7 @@ function resultViews(snapshot,view,fields){
     if(view.method==='ward'&&(!Number.isInteger(view.k)||view.k<2||labels.length!==view.k||
         labels.some((value,i)=>value!==i+1)))throw Error('Saved labels do not match the dendrogram cut.');
     const colors=Object.fromEntries(labels.flatMap((v,i)=>{
-      const color=clusterColors[density?i:v-1];
+      const color=clusterSwatch(density?i:v-1);
       return color?[[i,color]]:[];
     }));
     return checkedViews([...snapshot,{kind:'mapView',fields:[view.field],

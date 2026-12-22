@@ -18,8 +18,7 @@ const bankFields='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 
 const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'};
 const palette=i=>i?swatch(i-1):'#93a6b7';
 // GeoDa unique values, starting with the noise class (GdaConst.cpp).
-const paired=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#6a3d9a','#ffff99','#b15928','#ffffb3'];
-const classicPalette=i=>paired[i]??palette(i);
+import {clusterSwatch as classicPalette} from './clusterViews.cjs';
 const clusterPalette=r=>r.tieOrder==='classic'?classicPalette:palette;
 const dbColor=i=>['#afd3e5','#2085b7','#a7cf75'][i]||swatch(i-1);
 const mode=e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';

@@ -12,7 +12,8 @@ import {Repair111} from './Repair111.jsx';
 import {Features127} from './Features127.jsx';
 import {Coordinates99} from './Coordinates99.jsx';
 import {Assessment67} from './Assessment67.jsx';
-import {Regions,swatch} from './Advanced.jsx';
+import {Regions} from './Advanced.jsx';
+import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {SaveHierarchy} from './Hierarchy18.jsx';
 
 export const cearaFields='mobility environ housing sanitation infra gdpcap'.split(' ');
@@ -95,7 +96,7 @@ export function RegionalBound({o,patch,data,allowNone=false}){
   </>;
 }
 const fmtSum=v=>Number(v.toPrecision(7)).toLocaleString();
-export function RegionResults({hideMap=false,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
+export function RegionResults({hideMap=false,onSaveError,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
   const s=r.spatial;
   const t=usePlotText();
   const [localSource,chooseLocal]=useState(false);
@@ -135,8 +136,8 @@ export function RegionResults({hideMap=false,page,style,output,original,onSource
     </div>}
     <p>{display.metrics.components.every(v=>v===1)?t('All clusters contiguous'):display.metrics.components.filter(v=>v>1).length+' '+t('fragmented clusters')}</p>
     {children}
-    <div hidden={hideMap||page==='summary'}><Regions mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
-    {!source && <SaveHierarchy {...{data,run,output}} result={{labels:display.values,model:field}}/>}
+    <div hidden={hideMap||page==='summary'}><Regions pointColors={display.values.map(v=>swatch(v-1))} mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
+    {!source && <SaveHierarchy {...{data,run,output,onSaveError}} result={{labels:display.values,model:field}}/>}
     <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
     <RegionTable {...{result:display,selected:active,onSelect}}/></div>
   </>
@@ -283,6 +284,8 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
               <button type="button" onClick={()=>patch({seed:random()})}>{t('Change Seed')}</button></>}
           </>}
         </>}
+        {kind==='scmeans'&&<button type="button" data-region-publish="" disabled={!r||original||!output[0].trim()}
+          onClick={()=>article.current.querySelector('#hierarchy-save')?.click()}>{t('Save / Show Map')}</button>}
         {connected&&<label>{t('Save Cluster in Field')}<input data-region-output="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>}
         <div className="top21">
           <button type="submit" disabled={(o.mode!=='only'&&!fields.length)||(named&&!o.indicator)}>{t(busy?'Computing…':o.mode==='auto'?'Run Auto Weighting':'Run')}</button>
@@ -298,7 +301,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
       {r?.axesComparison&&<Features127 fits={r.axesComparison} change={setAxis} {...{axis,data,selected,...link}}/>}
-      {r?<RegionResults hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?<RegionResults hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={kind==='scmeans'?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{t(named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.')}</p>}
     </article>
   </AnalysisFrame>;

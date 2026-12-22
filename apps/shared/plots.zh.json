@@ -1,4 +1,8 @@
 {
+  "SC KMeans Cluster Map": "空间约束 K 均值聚类图",
+  "Skater Cluster Map": "SKATER 聚类图",
+  "REDCAP Cluster Map": "REDCAP 聚类图",
+  "Show the contiguous result before opening its map.": "请先显示空间连续的聚类结果，再打开地图。",
   "DBScan Cluster Map": "DBScan 聚类地图",
   "DBScan* Cluster Map": "DBScan* 聚类地图",
   "HDBScan Cluster Map": "HDBScan 聚类地图",

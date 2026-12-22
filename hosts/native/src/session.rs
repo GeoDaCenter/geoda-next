@@ -306,7 +306,9 @@ impl App {
                 let manager=(spec["model"]=="weights22").then(||self.data.weights22.clone());
                 let time_id=(spec["model"]=="time_table" && spec["weights"]=="active")
                     .then(||self.data.weights22.current().map(|e|e.id.clone())).flatten();
-                let active = if spec["weights"] == "active" {
+                let active = if spec["weights"] == "active"
+                    || geoda_plot_core::study::Spec::cluster_uses_active_weights(&spec)
+                {
                     self.data.weights22.current().map(|e|e.topology(&ds))
                         .or_else(||self.data.analysis.as_ref().map(|a| a.weights.clone()))
                 } else {

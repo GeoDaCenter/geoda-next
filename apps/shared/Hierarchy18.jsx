@@ -42,7 +42,7 @@ export function saveMembership(keys,result,field,show=false){
     field:name,...(result.model==='ward'?{k:result.k}:{})};
   return save;
 }
-export function SaveHierarchy({data,result,run,output,onSaved}){
+export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}){
   const t=usePlotText();
   const [local,setLocal]=useState('CL'+(result.options?.linkage||result.model));
   const [name,setName]=output??[local,setLocal];
@@ -59,7 +59,7 @@ export function SaveHierarchy({data,result,run,output,onSaved}){
       onSaved?.();
       requestAnimationFrame(()=>article.querySelector('#model-chart')?.scrollIntoView({block:'center'}));
 
-    }catch(e){fail(e.message)}
+    }catch(e){fail(e.message);onSaveError?.()}
     finally{busy(false)}
   }
   return <section>
