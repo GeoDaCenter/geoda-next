@@ -40,7 +40,7 @@ export function Study({version,...props}) {
   // Refresh linked results in place without resetting this window's brush or colors.
   const output=props.state.output;
   const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
-  return <MapHost.Provider value={props.mapHost}><Content key={key} {...props} reportLog={reportLog}/></MapHost.Provider>;
+  return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} {...props} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;

@@ -131,7 +131,7 @@ function draw(panel,type){
     const shape=paths[i];
     if(!shape)return;
     const marked=active.has(i);
-    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1);
+    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1)*(panel.stack?.opacity??1);
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
     ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
@@ -163,7 +163,9 @@ function draw(panel,type){
     ctx.beginPath();ctx.rect(195,41,605,377);ctx.clip();
     ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
     drawBackdrop(ctx,panel.base);
-    paths.forEach((_,i)=>paint(i));
+    panel.stack?.below.forEach(layer=>layer.draw(ctx));
+    if(panel.stack?.opacity!==0)paths.forEach((_,i)=>paint(i));
+    panel.stack?.above.forEach(layer=>layer.draw(ctx));
   }
   ctx.restore();
   if(panel.base?.image){
@@ -233,6 +235,7 @@ export async function readLisaMap(args){
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(panel.stack?.summary)Object.assign(meta,{layers:panel.stack.summary,layersReady:panel.stack.ready});
   if(panel.base?.image)meta.attribution=tileCredit;
   if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
   if(split)meta.conditional=cellSummary(split,view);

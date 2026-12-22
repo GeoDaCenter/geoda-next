@@ -38,6 +38,7 @@ function useLisaText(){
   return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
+import {useLisaLayers} from './LisaLayers.jsx';
 import {useLisaBase} from './LisaBase.jsx';
 import {useSvgNavigation} from './CartogramNavigation.jsx';
 import {MapHost,MapWindow,LinkedLisa} from './MapWindow.jsx';
@@ -131,7 +132,7 @@ export const css=`
 }
 `;
 
-function GeoMap({type,navigation,base,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
+function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
@@ -146,15 +147,17 @@ function GeoMap({type,navigation,base,boxValues,geo,keys,selected,onSelect,onPre
     const {color,label}=palette.get(view[type][i]);
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
-      fillRule="evenodd" fill={color} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)}
+      fillRule="evenodd" fill={color} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)*(stack?.opacity??1)}
       vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
   return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} {...navigation?.bind} aria-label={titles[type]}>
     {base?.layer}
+    {stack?.below.map(v=>v.artwork)}
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
-    {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
+    {(!stack||stack.opacity>0)&&(slots?slots.map(paint):geo.paths.map((_,i)=>paint(i)))}
+    {stack?.above.map(v=>v.artwork)}
     {overlay}
     {navigation&&navigation.mode!=='select'?navigation.overlay:brush.overlay}
   </svg>;
@@ -197,13 +200,14 @@ function MoranPanel({type,display,...props}){
   const tools=React.useRef(null);
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
+  const stack=useLisaLayers(props,display,camera[2]);
   const base=useLisaBase(props.geo,camera,epoch,display.run,props.split,redraw);
   const nav=useSvgNavigation(camera,setCamera,type,()=>{
     const marked=new Set(selected);
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
-  },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button});
+  },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
   const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
-    ...(!props.split&&{camera,setCamera,base})};
+    ...(!props.split&&{camera,setCamera,base,stack})};
   const title=t(titles[type]);
   const legend=view.legends[type];
   const tally=new Map();
@@ -241,7 +245,7 @@ function MoranPanel({type,display,...props}){
     </div>
     {!props.split&&nav.toolbar}
     {base.prompt}{base.connection}
-    <div className="lm-body">
+    <div className="lm-body" data-overlays-ready={stack.ready}>
       <div className="lisa-legend">{legend.map(({i,label,color,n})=>
         <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally.get(i)||0}
           onClick={e=>onSelect(matching(view[type],i),mode(e))}>
@@ -250,7 +254,7 @@ function MoranPanel({type,display,...props}){
       <div ref={base.canvas} className="lm-canvas" onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
         {props.split?<ClusterGrid {...props}/>:
-          <GeoMap key={redraw} {...props} type={type} navigation={nav} base={base} outlines/>}
+          <GeoMap key={redraw} {...props} type={type} navigation={nav} stack={stack} base={base} outlines/>}
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">

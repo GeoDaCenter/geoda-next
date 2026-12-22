@@ -903,6 +903,11 @@ function selectionMenu(context) {
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose,menuLanguage)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
+  layerTool(action){
+    if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');
+    if(action==='add')return addMapLayer();
+    mapPanel('layerSettings');
+  },
   openProject(){
     if(!closing&&!loading&&!pendingCsv&&!pendingEdit&&!pendingAnalysis)return fileDialog('OPEN','project');
   },

@@ -2,6 +2,8 @@ import {weightsRemoval} from '../shared/weightsCommand.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
+import {layerList,overlayShapes} from '../shared/map-windows.cjs';
+import {LayerSettings} from '../shared/Association18.jsx';
 import {layerViews} from '../shared/layer-views.cjs';
 import {resultViews,editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
@@ -1134,12 +1136,19 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             selectedSlots: selected,
             rows: rowCount,
             hasAnalysis: hasSpatial,
+            mapLayers:layerList(project),
             activeEpsg:active?.epsg,
             activeWeights:project.activeWeights, weightNames:project.weightNames,
           }}
           onSample={openSample}
           disabled={loading || running}
           query={async (spec) => {
+            if(spec.model==='lisa_layers'){
+              if(spec.action==='snapshot')return overlayShapes((await core.command({op:'study',epoch,spec:{model:'map_image'}})).result);
+              if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
+              if(spec.action==='add')return openSource({overlay:true});
+              if(spec.action==='settings')return setSettingsEpoch(epoch);
+            }
             if (spec.model==='open_weights'){
               window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
               return true;
@@ -1198,6 +1207,8 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         />
       </div>
       <div inert={loading || !!csv}>
+        {!mapVisible&&settingsEpoch===epoch&&<LayerSettings project={project} counts={data.associationCounts}
+          selectionCount={selected.length} onChange={editLayer} close={()=>setSettingsEpoch(null)}/>}
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
           (await core.command({op:'study',epoch,spec:{model:'map_image'}})).result}/>
       </div>

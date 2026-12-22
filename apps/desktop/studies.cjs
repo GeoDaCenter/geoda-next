@@ -1,7 +1,7 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
-const {position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
+const {layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -12,7 +12,7 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const classicMaps = require('../shared/classicMaps.cjs');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ openProject, send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
+module.exports = function studies({ layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -34,6 +34,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         owner: v.id,
         kind: v.kind,
         output:includeOutput?v.output:undefined,
+        mapLayers:lisaKinds.includes(v.kind)||v.output?.renderer==='lisa'?layerList(s.project):undefined,
         closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
         savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
@@ -236,6 +237,11 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
+    if(spec?.model==='lisa_layers'&&v&&v.epoch===epoch&&state()?.epoch===epoch&&
+        (lisaKinds.includes(v.kind)||v.output?.renderer==='lisa')){
+      if(spec.action==='snapshot')return requestWorkspace(epoch,{op:'study',spec:{model:'map_image'}}).then(overlayShapes);
+      if(spec.action==='add'||spec.action==='settings')return layerTool(spec.action);
+    }
     const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
     if(weights&&!v.busy&&spec?.model==='weights_removal'){
       v.busy=true;

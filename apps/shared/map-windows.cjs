@@ -51,4 +51,17 @@ function analysisRows({output,outputs}){
   if(output?.renderer==='rate'&&output.keys.length<=1000)return rateRows(output.keys,output.result);
   return outputs;
 }
-module.exports={analysisRows,permitted,placements,position,validModel};
+// Keep field lists and geometries out of brush notifications to result windows.
+function layerList(project){
+  return project?.layers?.map(({name,visible,active,opacity,appearance,epsg,rows},index)=>({
+    name,visible,active,opacity,appearance,epsg,rows,id:project.viewIds?.[index]??index
+  }));
+}
+function overlayShapes({project,extent,layers}){
+  const overlays={};
+  layerList(project).forEach(({id,epsg,active},index)=>{
+    if(!active&&epsg)overlays[id]=layers[index];
+  });
+  return {overlays,extent};
+}
+module.exports={layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};
