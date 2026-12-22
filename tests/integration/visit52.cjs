@@ -27,7 +27,7 @@ async function exercise52(task){
   const iteration=()=>+q('[data-iteration]')?.dataset.iteration;
   const probe=()=>({iteration:iteration(),error:+q('[data-active-error]').dataset.activeError,
     first:q('[data-scatter] [data-slot="0"]').dataset.coordinate.split(',').map(Number)});
-  const moved=n=>wait(()=>+root().dataset.count===n&&all('[data-scatter] [fill="#ff6313"]').length===n&&
+  const moved=n=>wait(()=>+root().dataset.count===n&&all('[data-embedding-plot] circle[fill="none"][opacity="1"]').length===n&&
     all('[data-replay-locations] [data-selected="true"]').length===n,'linked map '+n);
   const seek=async n=>{
     await click('[data-error-step="'+n+'"] button');
@@ -35,7 +35,9 @@ async function exercise52(task){
     return probe();
   };
   await click('[data-study-example]');
+  await click('[data-seed-change]');
   await set('[data-setting=seed]','12345');
+  await click('[data-seed-ok]');
   if(task==='momentum'){
     await click('[data-sne-presets] summary');
     await click('[data-sne-preset="3"]');
@@ -78,7 +80,7 @@ async function exercise52(task){
   const middle=probe();
   const late=await seek(4000);
   await moved(1);
-  if(q('[data-scatter] [data-slot="66"]').getAttribute('fill')!=='#ff6313')throw Error('retained ID');
+  if(q('[data-scatter] [data-slot="66"]').getAttribute('opacity')!=='1')throw Error('retained ID');
   q('[data-iteration]').scrollIntoView({block:'center'});
   return {kl,early,next,middle,late,final,slots:[66]};
 }

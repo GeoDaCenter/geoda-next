@@ -167,6 +167,9 @@ function analysisSpec({kind,fields:x,options:o}){
   }
   return {model:'cluster_tool',method:kind,x,options};
 }
+function snePerplexity(n){
+  return Math.min(defaults.tsne.perplexity,Math.floor((n-1)/3));
+}
 function autoAnalysis(kind,options,n){
   if(kind==='validity22')return n>=2&&(indicatorFields(options).length===1+Number(!!options.targetIndicator)+options.additional.length||options.k<=n);
   if(kind==='match22')return n>=2&&(indicatorFields(options).length===2||options.k<=n);
@@ -185,4 +188,4 @@ function samplingDefaults(method,n,k){
   return method==='clara'?{method,samples:n<=100?5:10,sampling:Math.min(n,n<=100?40+2*k:80+4*k),keepMedoids:true}:
          method==='clarans'?{method,samples:2,sampling:.025}:{method};
 }
-module.exports={samplingDefaults,themes,methods,rateKinds,defaults,mdsDefaults,analysisOptions,analysisSpec,splitAnalysis,autoAnalysis};
+module.exports={snePerplexity,samplingDefaults,themes,methods,rateKinds,defaults,mdsDefaults,analysisOptions,analysisSpec,splitAnalysis,autoAnalysis};

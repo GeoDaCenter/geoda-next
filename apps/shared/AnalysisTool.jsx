@@ -5,7 +5,7 @@ import {read128,randomSeed128} from './preferences128.mjs';
 import {ImageDimensions} from './ImageDimensions.jsx';
 import {EmbeddingPlot,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
-import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
+import {snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
 import {clusterSummary} from './clusterViews.cjs';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
@@ -531,7 +531,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     kind==='maxp'?{...config.options,starts:99,iterations:1,seed:123456789}:
     isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
-      Object.entries(spectral ? {...config.options,...spectralDefaults(data.keys.length,spirals?2:0),k:spirals?2:''} : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128(globalThis).seed} : config.options).map(([k, v]) => [
+      Object.entries(spectral ? {...config.options,...spectralDefaults(data.keys.length,spirals?2:0),k:spirals?2:''} : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,perplexity:snePerplexity(data.keys.length),seed:read128(globalThis).seed} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -645,6 +645,8 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     }
     try {
       if(tsne){
+        if(options.perplexity<1||options.perplexity>Math.floor((data.keys.length-1)/3))
+          throw Error('Perplexity must be between 1 and floor((rows − 1) / 3).');
         if(captureIteration){
           options.captureIteration=captureIteration;
           if(result?.metrics.iterations<options.iterations)options.stopIteration=result.metrics.iterations;

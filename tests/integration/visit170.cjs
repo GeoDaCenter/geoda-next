@@ -24,6 +24,9 @@ async function tsne({menu,toolbar,call,drive,capture}){
       await wait(()=>q(s).value===v);
     }
     await wait(()=>q('[data-study-example]'));
+    if(!q('[data-local-fit]').parentElement.textContent.includes(window.study?'共同覆盖率':'Common Coverage Percentage')||
+      !q('[data-mds-match]').parentElement.textContent.includes(window.study?'局部邻居匹配检验':'Local Neighbor Match Test'))
+      throw Error('Diagnostics language');
     if(window.study&&q('h2').innerText!=='t-SNE 设置')throw Error(q('h2').innerText);
     if(!q('[type=submit]').disabled||q('[data-setting=iterations]').value!=='5000'||
       q('[data-setting=perplexity]').value!=='30'||q('[data-setting=transform]').options.length!==6)
@@ -31,11 +34,15 @@ async function tsne({menu,toolbar,call,drive,capture}){
     q('[data-study-example]').click();
     await wait(()=>q('[data-variable="9"]'));
     q('[data-seed-check]').click();
-    await wait(()=>q('[data-setting=seed]').disabled);
+    await wait(()=>q('[data-seed-change]').disabled);
     q('[data-seed-check]').click();
-    await wait(()=>!q('[data-setting=seed]').disabled);
+    await wait(()=>!q('[data-seed-change]').disabled);
     await set('[data-setting=iterations]','300');
+    q('[data-seed-change]').click();
+    await wait(()=>q('[data-seed-dialog][open]'));
     await set('[data-setting=seed]','12345');
+    q('[data-seed-ok]').click();
+    await wait(()=>q('[data-seed-value]').textContent==='12345');
     await set('[data-category-input]','REGCODE');
     q('form button[type=submit]').click();
     await wait(()=>q('[data-iteration="300"]'));

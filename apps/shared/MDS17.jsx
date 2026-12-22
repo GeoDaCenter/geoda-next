@@ -59,41 +59,42 @@ export function MdsSettings({options,onOptions,fields,columns,categoryName,setCa
 }
 
 export function NeighborSettings({columns,options,modify,label}){
+  const t=usePlotText();
   return <>
     <label>
       <input style={{width:15,minHeight:15,verticalAlign:'middle'}} data-local-fit="" type="checkbox"
         checked={!!options.localFit} onChange={e=>modify({localFit:e.target.checked})}/>
-      Common Coverage Percentage
+      {t('Common Coverage Percentage')}
     </label>
-    <label>Local Neighbor Match Test
+    <label>{t('Local Neighbor Match Test')}
       <select data-mds-match="" value={options.match||''} onChange={e=>modify({match:e.target.value||undefined})}>
-        <option value="">Off</option>
-        <option value="dimensions">{label} coordinates</option>
-        <option value="variables">Input variables</option>
+        <option value="">{t('Off')}</option>
+        <option value="dimensions">{label} {t('coordinates')}</option>
+        <option value="variables">{t('Input variables')}</option>
       </select>
     </label>
     {options.match && <>
-      <label>Number of neighbors
+      <label>{t('Number of neighbors')}
         <input data-mds-k="" type="number" min={1} max={32} required value={options.neighbors} onChange={e=>modify({neighbors:e.target.value})}/>
       </label>
-      <label>Equal attribute distances
+      <label>{t('Equal attribute distances')}
         <select data-mds-ties="" value={options.ties} onChange={e=>modify({ties:e.target.value})}>
-          <option value="first">Earlier row first</option><option value="last">Later row first</option>
+          <option value="first">{t('Earlier row first')}</option><option value="last">{t('Later row first')}</option>
         </select>
       </label>
-      <label>Intersect with
+      <label>{t('Intersect with')}
         <select value={options.compare?'saved':'geo'} onChange={e=>modify({compare:e.target.value==='geo'?null:columns.slice(0,2)})}>
-          <option value="geo">Geographic KNN (arc)</option>
-          <option value="saved">Saved coordinates</option>
+          <option value="geo">{t('Geographic KNN (arc)')}</option>
+          <option value="saved">{t('Saved coordinates')}</option>
         </select>
       </label>
-      {options.compare?.map((name,i)=><label key={i}>Saved {i?'Y':'X'}
+      {options.compare?.map((name,i)=><label key={i}>{t('Saved')} {i?'Y':'X'}
         <select value={name} onChange={e=>modify({compare:options.compare.map((v,j)=>i===j?e.target.value:v)})}>
           {columns.map(c=><option key={c}>{c}</option>)}
         </select>
       </label>)}
     </>}
-    {(options.localFit || options.match) && <p>Up to 5,000 rows. Neighbor comparisons use Euclidean distance.</p>}
+    {(options.localFit || options.match) && <p>{t('Up to 5,000 rows. Neighbor comparisons use Euclidean distance.')}</p>}
   </>
 }
 
@@ -104,21 +105,23 @@ export function printedCoverage(density,k,n){
 }
 
 export function LocalFit({rows,n}){
+  const t=usePlotText();
   return <section data-coverage="">
-    <strong>Local Fit · Common Coverage Percentage</strong>
-    <p>Shared directed neighbors between the input variables and embedded coordinates. Equal distances favor earlier rows.</p>
+    <strong>{t('Local Fit · Common Coverage Percentage')}</strong>
+    <p>{t('Shared directed neighbors between the input variables and embedded coordinates. Equal distances favor earlier rows.')}</p>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
-      <thead><tr><th>k</th><th>Shared links</th><th>Non-zero</th><th>Coverage</th><th>Textbook</th></tr></thead>
+      <thead><tr><th>k</th><th>{t('Shared links')}</th><th>{t('Non-zero')}</th><th>{t('Coverage')}</th><th>{t('Textbook')}</th></tr></thead>
       <tbody>{rows.map(({k,links,density,coverage})=><tr key={k} data-fit-k={k}>
         <th scope="row">{k}</th><td>{links}</td><td>{density.toFixed(2)}%</td><td>{coverage.toFixed(2)}%</td>
         <td>{printedCoverage(density,k,n).toFixed(2)}%</td>
       </tr>)}</tbody>
     </table>
-    <p>Coverage uses exact link counts. The textbook column divides the displayed non-zero percentage by k / n. Rounding matters most for small k.</p>
+    <p>{t('Coverage uses exact link counts. The textbook column divides the displayed non-zero percentage by k / n. Rounding matters most for small k.')}</p>
   </section>
 }
 
 function InspectNeighborhood({result,data,coords,onSelect,selected}){
+  const t=usePlotText();
   const [name,setName]=useState(String(data.keys[0]));
   const [count,pickCount]=useState(result.mds.third?Math.min(3,data.keys.length-1):1);
   const anchor=data.keys.findIndex(key=>String(key)===name.trim());
@@ -127,18 +130,18 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   const focus=selected.values().next().value;
   const third=!!result.mds.third;
   return <section>
-    <p>Find neighbors in V1 × V2. {third&&'Rotate the plot to compare the same rows in the current projection.'}</p>
+    <p>{t('Find neighbors in V1 × V2.')} {third&&t('Rotate the plot to compare the same rows in the current projection.')}</p>
     <div className="abar">
       <label>ID<input type="text" data-mds-anchor="" style={{width:110}} value={name}
         onChange={e=>setName(e.target.value)}/></label>
-      <button type="button" disabled={focus==null} onClick={()=>setName(String(data.keys[focus]))}>Use selected ID</button>
-      <label>Neighbors<select data-mds-count="" value={count} onChange={e=>pickCount(+e.target.value)}>
+      <button type="button" disabled={focus==null} onClick={()=>setName(String(data.keys[focus]))}>{t('Use selected ID')}</button>
+      <label>{t('Neighbors')}<select data-mds-count="" value={count} onChange={e=>pickCount(+e.target.value)}>
         {Array.from({length:Math.min(12,data.keys.length-1)},(_,i)=><option key={i}>{i+1}</option>)}
       </select></label>
-      <button type="button" data-mds-near-select="" disabled={anchor<0} onClick={()=>onSelect(slots,'replace')}>Select group</button>
+      <button type="button" data-mds-near-select="" disabled={anchor<0} onClick={()=>onSelect(slots,'replace')}>{t('Select group')}</button>
     </div>
-    {anchor<0?<p>Enter a row ID from the table.</p>:<table>
-      <thead><tr><th>ID</th><th>V1 × V2</th>{third&&<><th>Current projection</th><th>3D distance</th></>}</tr></thead>
+    {anchor<0?<p>{t('Enter a row ID from the table.')}</p>:<table>
+      <thead><tr><th>ID</th><th>V1 × V2</th>{third&&<><th>{t('Current projection')}</th><th>{t('3D distance')}</th></>}</tr></thead>
       <tbody>{nearest.map(({slot,d,full})=>{
         const current=Math.hypot(coords[anchor][0]-coords[slot][0],coords[anchor][1]-coords[slot][1]);
         return <tr data-near-id={data.keys[slot]} data-near-d={d} data-near-current={current} data-near-full={full} key={slot}>
@@ -177,8 +180,8 @@ export function MdsResults({frame,pause,prompt=false,result,fields,transform,coo
   return <section className="region-audit">
     {mds.history && <InspectFit {...{data,result,fields,transform,onSelect,selected}}/>}
     {mds.localFit && <LocalFit rows={mds.localFit} n={data.keys.length}/>}
-    {result.mds && !mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
-    {result.mds && !mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}
+    {result.mds && !mds.diagnostic && <p>{t('Exact fit diagnostics require at most one million pairs.')}</p>}
+    {result.mds && !mds.converged && <p>{t('Iteration limit reached. Increase the maximum to check convergence.')}</p>}
     <div className="abar">
       {mds.third && <label>{t('Dimension pair')}
         <select value={axes.join(',')} onChange={e=>{chooseAxes(e.target.value.split(',').map(Number));setAngles([0,0]);}}>
@@ -194,7 +197,7 @@ export function MdsResults({frame,pause,prompt=false,result,fields,transform,coo
     </div>
     {mds.third && <div className="abar">
       {['Rotate horizontally','Rotate vertically'].map((label,i)=><label key={i}>
-        {label} · {angles[i]}°
+        {t(label)} · {angles[i]}°
         <input type="range" data-mds-rotation={i} min={-180} max={180} value={angles[i]}
           onChange={e=>{chooseAxes([0,1]);setAngles(angles.map((v,j)=>i===j?+e.target.value:v))}}/>
       </label>)}
@@ -254,6 +257,7 @@ function saveGal(filename,body) {
 }
 
 function NeighborResults({fit,data,run,onSelect,showMap}){
+  const t=usePlotText();
   const [names,setNames]=useState(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
@@ -268,9 +272,9 @@ function NeighborResults({fit,data,run,onSelect,showMap}){
   }
   const levels=[...new Set(fit.card)].sort((a,b)=>a-b);
   return <>
-    <strong>Local Neighbor Match Test · {fit.k} nearest neighbors</strong>
-    <p>{fit.links} shared directed links · {fit.density.toFixed(3)}% non-zero · {fit.coverage.toFixed(2)}% overlap</p>
-    <p>Select a match count to highlight the corresponding observations. Probabilities are for exactly that number of matches.</p>
+    <strong>{t('Local Neighbor Match Test')} · {fit.k} {t('nearest neighbors')}</strong>
+    <p>{fit.links} {t('shared directed links')} · {fit.density.toFixed(3)}% {t('non-zero')} · {fit.coverage.toFixed(2)}% {t('overlap')}</p>
+    <p>{t('Select a match count to highlight the corresponding observations. Probabilities are for exactly that number of matches.')}</p>
     <div className="abar">
       {levels.map(m=>{
         const slots=fit.card.flatMap((v,i)=>v===m?[i]:[]);
@@ -281,18 +285,18 @@ function NeighborResults({fit,data,run,onSelect,showMap}){
       })}
     </div>
     <div className="abar">
-      {data.geometry?.some(g=>g) && <button onClick={showMap}>Connectivity Map</button>}
-      <button onClick={()=>saveGal('attribute-k'+fit.k+'.gal',fit.attribute)}>Save KNN</button>
-      <button onClick={()=>saveGal('common-k'+fit.k+'.gal',fit.intersection)}>Save Intersection</button>
-      <button onClick={()=>setNames(['card','cpval'])}>Save Connectivity to Table</button>
+      {data.geometry?.some(g=>g) && <button onClick={showMap}>{t('Connectivity Map')}</button>}
+      <button onClick={()=>saveGal('attribute-k'+fit.k+'.gal',fit.attribute)}>{t('Save KNN')}</button>
+      <button onClick={()=>saveGal('common-k'+fit.k+'.gal',fit.intersection)}>{t('Save Intersection')}</button>
+      <button onClick={()=>setNames(['card','cpval'])}>{t('Save Connectivity to Table')}</button>
     </div>
     {names && <fieldset disabled={busy}>
-      <div className="alist">{names.map((name,i)=><label key={i}>{i?'Probability':'Cardinality'}
+      <div className="alist">{names.map((name,i)=><label key={i}>{t(i?'Probability':'Cardinality')}
         <input value={name} onChange={e=>setNames(names.map((v,j)=>i===j?e.target.value:v))}/>
       </label>)}</div>
       <div className="abar">
-        <button disabled={names.some(n=>!n.trim())} onClick={save}>OK</button>
-        <button onClick={()=>{setNames(null);fail('')}}>Cancel</button>
+        <button disabled={names.some(n=>!n.trim())} onClick={save}>{t('OK')}</button>
+        <button onClick={()=>{setNames(null);fail('')}}>{t('Cancel')}</button>
       </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>}

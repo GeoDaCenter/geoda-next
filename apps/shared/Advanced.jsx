@@ -1,3 +1,4 @@
+import {SeedControl} from './SeedControl.jsx';
 import {usePlotText} from './locale.jsx';
 import { useMapBrush } from './Brush.jsx';
 import { ErrorTrace52 } from './ErrorTrace52.jsx';
@@ -80,6 +81,8 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
       : k === 'cooling' && params.search !== 'sa';
   return Object.entries(params).map(([k, v]) => {
     const seed=search59 && k==='seed';
+    if(seed&&kind==='tsne')return <SeedControl key={k} fixed={search59.seeded} seed={v}
+      onFixed={seeded=>search59.change({seeded})} onSeed={value=>change(k,value)}/>;
     const auto=kind==='azp' && k==='iterations' && params.search==='tabu';
     const binding = {
       'data-setting': k,
@@ -105,7 +108,7 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
           : kind==='spectral'&&k==='starts'?t('Initialization Re-runs')
           : kind==='spectral'&&k==='iterations'?t('Maximum Iterations')
           : kind==='maxp'&&k==='search'?t('Local Search')
-          : seed ? t(kind==='tsne'?'Change Seed':'Random seed') : t(labels[k])}
+          : seed ? t('Random seed') : t(labels[k])}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
             <option value="">{t('None')}</option>
