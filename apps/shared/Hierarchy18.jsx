@@ -45,7 +45,7 @@ export function saveMembership(keys,result,field,show=false){
 export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}){
   const t=usePlotText();
   const mapLimit=['azp','maxp'].includes(result.model)&&new Set(result.labels).size>64;
-  const [local,setLocal]=useState('CL'+(result.options?.linkage||result.model));
+  const [local,setLocal]=useState(result.model==='validity22'?'CLVAL':'CL'+(result.options?.linkage||result.model));
   const [name,setName]=output??[local,setLocal];
   const [saving,busy]=useState(false),[error,fail]=useState('');
   async function save(e){

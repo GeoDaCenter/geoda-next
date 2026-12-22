@@ -19,7 +19,7 @@ function indicatorOptions(kind,fields,o){
   if(['rectangle','circle','line'].includes(o.shape))out.shape=o.shape;
   if(typeof o.background==='string'&&/^#[a-f0-9]{6}$/i.test(o.background))out.background=o.background;
   if(validation){
-    if(!Number.isInteger(epsg)||!(epsg===3857||epsg>=32601&&epsg<=32660||epsg>=32701&&epsg<=32760)||
+    if(!Number.isInteger(epsg)||!(epsg===4326||epsg===3857||epsg>=32601&&epsg<=32660||epsg>=32701&&epsg<=32760)||
        typeof inspectConnectivity!=='boolean'||!Number.isInteger(mapIndex)||mapIndex<0||mapIndex>=keys.length)return null;
     return {...out,additional:[...additional],epsg,inspectConnectivity,mapIndex};
   }

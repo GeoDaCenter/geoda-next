@@ -431,8 +431,10 @@ pub(crate) fn run(
     if !(2..=5000).contains(&ds.keys.len()) || x.len() > 30 {
         return Err("Choose 2–5,000 records and up to 30 attributes.".into());
     }
-    if !matches!(o.epsg,3857|32601..=32660|32701..=32760) {
-        return Err("Select a projected CRS for compactness.".into());
+    // Explicit 4326 reproduces classic planar statistics on longitudes and
+    // latitudes. Projected coordinates remain the default for metric output.
+    if !matches!(o.epsg, 4326 | 3857 | 32601..=32660 | 32701..=32760) {
+        return Err("Select a supported CRS for compactness.".into());
     }
     if x.is_empty()
         && (!o.origin.starts_with("field:")

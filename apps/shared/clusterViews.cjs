@@ -29,7 +29,7 @@ function matchLegend(data,ids){
   if(!legend.at(-1).count)legend.pop();
   return {...data,classes,legend,breaks:ids.slice(0,-1)};
 }
-const clusterMapNames={match22:'Cluster Match Map',kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
+const clusterMapNames={validity22:'Validation Cluster Map',match22:'Cluster Match Map',kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
   pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map',
   makespatial:'Make Spatial Cluster Map',scmeans:'SC KMeans Cluster Map',schc:'Hierarchical Cluster Map',
   azp:'AZP Cluster Map',maxp:'Max-p Cluster Map',

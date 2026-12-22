@@ -5,7 +5,9 @@ import {Information139} from './Information139.jsx';
 import {Pooled131} from './Pooled131.jsx';
 import {Connectivity95} from './Connectivity95.jsx';
 import {Counts63,Matrix63,SaveMatch63} from './Validation63.jsx';
-import {Regions,swatch} from './Advanced.jsx';
+import {Regions} from './Advanced.jsx';
+import {clusterSwatch as swatch} from './clusterViews.cjs';
+import {ValidationSummary,validationText} from './ValidationSummary.jsx';
 import {regionInputs,RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.jsx';
 
 import {usePlotText} from './locale.jsx';
@@ -96,7 +98,7 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
       {[a,b].map((p,k)=><section key={k} hidden={k!==mapIndex}>
         <h3 style={{color:colors[k]}}>{t(k?'Target':'Origin')} · {title(k?o.target:o.origin)}</h3>
         <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,mode,onSelect,onPreview,onCancel}} selected={active}
-          values={k&&mask?masked:p.values}/>
+          values={k&&mask?masked:p.values} pointColors={(k&&mask?masked:p.values).map(v=>v?swatch(v-1):'#ffffff')}/>
         <div className="legend22">
           {p.ids.map((id,i)=>{
             const count=k&&mask?sizes[i]:p.sizes[i];
@@ -172,14 +174,14 @@ function ValidationReport({r,o,data,run,update,labels,mapStyle,...link}){
           <aside>{p.ids.map((id,i)=><button key={id} data-cluster={'0-'+i} onClick={()=>select(i)}>
             {dot(i)}{id} ({p.sizes[i]})</button>)}</aside>
           <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,mode,onSelect,onPreview,onCancel}}
-            selected={new Set(selected)} values={p.values}/>
+            selected={new Set(selected)} values={p.values} pointColors={p.values.map(v=>swatch(v-1))}/>
         </div>
         <ValidityTable name={labels[0]} part={p} select={select}/>
     </>}
   </>;
 }
 
-export function Validity22({kind,data,run,onClose,epoch,view,record,initialFit,...link}){
+export function Validity22({kind,data,reportLog=[],run,onClose,epoch,view,record,initialFit,...link}){
   const t=usePlotText(),report=useRef(null),cols=Object.keys(data.columns),demo=cearaExample(data);
   const saved=view?.kind===kind?view:null;
   const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'ward':'',targetIndicator:demo?'kmeans':'',
@@ -216,14 +218,21 @@ export function Validity22({kind,data,run,onClose,epoch,view,record,initialFit,.
   },[]);
   const parts=r?[r.origin,r.target,...(r.matrix?.additional??[])].filter(Boolean):[];
   const active=parts[o.mapIndex];
+  const current=active?validationText(active,labels[o.mapIndex],o.epsg,t):null;
+  const reports=React.useMemo(()=>current?[current,...reportLog.filter((s,i)=>i||s!==current)].slice(0,10):[],
+    [current,reportLog]);
+  useEffect(()=>{
+    if(current)reportLog.splice(0,reportLog.length,...reports);
+  },[reports]);
   useEffect(()=>{
     if(!r)return;
     const {ids,values,sizes,detail,connected,balance,joins,neighbors,ratio,fit}=active;
     record(inputs,o,{ids,counts:sizes,connected,balance,joins,neighbors,ratio,fit,detail,
+      reportCount:reports.length,outputs:{reports},
       ...(r.comparison?{ari:r.comparison.ari,nid:r.comparison.nid,overlap:r.comparison.counts,
         comparisons:r.matrix?.columns.map(col=>col.map(({ari,nid})=>({ari,nid})))}:{}),
       ...(data.keys.length<=1000?{members:{keys:data.keys,labels:values}}:{})});
-  },[r,o]);
+  },[r,o,current]);
   const choices={...solutions,...Object.fromEntries((data.fields??cols).map(c=>['field:'+c,t('Table')+' · '+c]))};
   const settings={...o,origin,target};
   const {select,numeric}=regionInputs(settings,part=>{
@@ -244,8 +253,9 @@ export function Validity22({kind,data,run,onClose,epoch,view,record,initialFit,.
         {select('target','Compare indicators',{'':'None',...Object.fromEntries(Object.entries(choices).filter(([v])=>v!==origin))},!origin)}
         {target&&<button type="button" onClick={()=>patch({originIndicator:target,targetIndicator:origin})}>{t('Swap indicators')}</button>}
         {!stored&&numeric('k','Number of Clusters',2,Math.min(64,data.keys.length))}
-        {select('epsg','Compactness projection',{3857:'Web Mercator',...Object.fromEntries(
+        {select('epsg','Compactness projection',{3857:'Web Mercator',4326:'WGS 84 · legacy degrees',...Object.fromEntries(
           [32600,32700].flatMap(code=>Array.from({length:60},(_,i)=>[code+i+1,'UTM '+(i+1)+(code===32600?'N':'S')])) )})}
+        {o.epsg===4326&&<p role="note">{t('Planar degrees and square degrees')}</p>}
         {stored&&origin&&!target&&<label><input type="checkbox" checked={assess}
           onChange={e=>{assessFit(e.target.checked);patch({})}}/>{t('Include measures of fit')}</label>}
         {(!stored||target||assess)&&<RegionFields max={30} min={stored?0:1} fields={fields} columns={cols} change={v=>{choose(v);patch({})}}/>}
@@ -267,8 +277,8 @@ export function Validity22({kind,data,run,onClose,epoch,view,record,initialFit,.
     </form>
     <article ref={report}><div className="top21"><strong>{data.keys.length} {t('observations')} · {link.selected.length} {t('selected')}</strong>
       <button onClick={()=>link.onSelect([],'replace')}>{t('Clear selection')}</button></div>
-      {r?<><ValidationReport {...{r,o,data,run,update,labels,mapStyle,...link}}/>
-        <SaveHierarchy data={data} run={run} result={{labels:active.values,model:'VAL'}}/>
+      {r?<><ValidationSummary reports={reports}/><ValidationReport {...{r,o,data,run,update,labels,mapStyle,...link}}/>
+        <SaveHierarchy data={data} run={run} result={{labels:active.values,model:'validity22'}}/>
       </>:<p>{t('Choose a cluster indicator and spatial weights. A second indicator is optional.')}</p>}
     </article>
   </AnalysisFrame>;

@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {Regions} from './Advanced.jsx';
+import {clusterSwatch} from './clusterViews.cjs';
 
 const metrics={
   ratio:{title:'Join ratio',value:p=>p.ratio,note:'Higher means more neighboring pairs stay together.'},
@@ -52,13 +53,13 @@ export function Connectivity95({result,labels,mode,data,selected,onSelect,onPrev
     <p>{t(current.note)}</p>
     <div className="top21">
       <strong>{labels[idx]}</strong>
-      <label>Cluster <select data-connect-group="" value={group} onChange={e=>pick(+e.target.value)}>
+      <label>{t('Cluster')} <select data-connect-group="" value={group} onChange={e=>pick(+e.target.value)}>
         {p.ids.map((id,i)=><option value={i} key={i}>{id} ({p.sizes[i]})</option>)}
       </select></label>
       <button type="button" data-whole="" onClick={()=>select(members)}>{t('Select all')} {members.length}</button>
     </div>
     <div className="maps22" data-connect-map={idx}>
-      <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,values:p.values,mode,selected:active,onSelect,onPreview,onCancel}}>
+      <Regions pointColors={p.values.map(v=>clusterSwatch(v-1))} mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,values:p.values,mode,selected:active,onSelect,onPreview,onCancel}}>
         {d.path&&<Trace path={d.path}/>}
       </Regions>
       <section>

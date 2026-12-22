@@ -28,6 +28,21 @@ fn match_by_indicator_id_without_spatial_weights() {
 }
 
 #[test]
+fn geographic_compactness_is_opt_in_and_keeps_the_same_graph() {
+    let d = Dataset::from_geojson(GEO).unwrap();
+    let solve = |epsg: u32| {
+        run(&d, json!([]), json!({"origin":"field:micro_code","target":"","epsg":epsg}))
+            .unwrap()["origin"].clone()
+    };
+    let planar = solve(3857);
+    let degrees = solve(4326);
+    assert_eq!(degrees["connected"], true);
+    assert_eq!(degrees["joins"], planar["joins"]);
+    let area = |v: &Value| v["detail"][0]["area"].as_f64().unwrap();
+    assert!(area(&degrees) > 0. && area(&planar) > 1e9 * area(&degrees));
+}
+
+#[test]
 fn chapter12_variation_and_match() {
     let d = Dataset::from_geojson(GEO).unwrap();
     let reference: Value = serde_json::from_str(include_str!(
@@ -93,7 +108,7 @@ fn compare_arbitrary_saved_ids_and_degenerate_partitions() {
         assert!(run(&d, json!([]), json!({"origin":bad,"target":"field:A"})).is_err());
     }
     for bad in [
-        json!({"epsg":4326}),
+        json!({"epsg":4325}),
         json!({"weights":"active"}),
         json!({"k":0}),
         json!({"target":"unknown"}),

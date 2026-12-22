@@ -36,8 +36,8 @@ import {RegressionDialog} from './RegressionDialog.jsx';
 import {OutputMap} from './OutputMap.jsx';
 export function Study({version,...props}) {
   // A new recipe remounts the controls. Keep the report log local to the window.
-  const pcaLog=React.useMemo(()=>[],[props.owner,props.state.epoch,props.kind]);
-  return <MapHost.Provider value={props.mapHost}><Content key={version} {...props} pcaLog={pcaLog}/></MapHost.Provider>;
+  const reportLog=React.useMemo(()=>[],[props.owner,props.state.epoch,props.kind]);
+  return <MapHost.Provider value={props.mapHost}><Content key={version} {...props} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;
@@ -47,7 +47,7 @@ function Content(props) {
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
-function StatisticalStudy({ pcaLog, mapReady, record, kind, state, query, send, onClose, owner }) {
+function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const [spatial,setSpatial]=useState(null);
@@ -146,13 +146,13 @@ function StatisticalStudy({ pcaLog, mapReady, record, kind, state, query, send, 
       ) : kind==='match22' ? (
         <ClusterMatch {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='validity22' ? (
-        <Validity22 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <Validity22 {...props} reportLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
         <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (
-        <AnalysisTool {...props} owner={owner} pcaLog={pcaLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
+        <AnalysisTool {...props} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
         <RegressionDialog {...props} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (

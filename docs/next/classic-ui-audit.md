@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 16 种聚类与匹配独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -880,6 +880,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版选择 CL277 后提示 Cluster indicator is already spatially constrained。改用 K Means 的 KM280，TOT_POP、WHITE、UNEMP，Z、Classic230symmetric、SC280、Run，打开独立 Make Spatial Cluster Map，14/47/12/4。核对[教材 §9.5](https://lanselin.github.io/introbook_vol2/constructingspatialcontiguous.html) 分类图。核到地图按钮，本次该图右键未捕获，沿用 19.18 对照。
 - Desktop/Web 默认优先活动矩阵。Save / Show Map 保留输入窗口，移动步骤与最终分区颜色一致，仅允许发布最终地图。已连通时在拟合结果提示，不弹阻断式警告。MCP/WebMCP summary.alreadyConnected 指明原分区是否已连通，sourceClusters 查看原分区时禁止 openMap，工具仍可单独保存原始分区。
 - runs/phase280：Electron/Metal 中文、Chromium 英文通过。原始预览发布被拒且项目版本不变。77 行中 27 条改变归属，输出图大小 14/47/12/4 与旧版一致，4 组皆连通，SC280 逐行匹配分析。再次将 SC280 用作输入，变动 0 行并显示对应语言的提示。
+
+### 19.19.1　Spatial Validation Summary 与独立地图 · 阶段 281
+
+- 旧版 ChicagoCCA 用 Classic230symmetric 分别验证 SC280、KM280，每次独立 Cluster Map，右键包含保存类别、连通性、图形选择、状态栏、保存选择、复制与图片。Spatial Validation Summary 窗口将新报告置顶，右键 Copy / Select All。参照[教材 §12.2](https://lanselin.github.io/introbook_vol2/internal-validity.html) 的 Ward 和 AZP 结果图。
+- 两端提供中英文只读摘要、选择、复制、下载。按窗口与数据版本保留最多 10 份报告，连续相同文本合并，不写回项目。MCP/WebMCP geoda_validation_report(run=1) 返回最新一份。独立地图用显式 Save / Show Map 或 geoda_cluster_save(openMap:true)，保存 1 起始码。原始编号或文本见报告及 summary.ids。保留投影默认值，Rust 新增显式 EPSG 4326 旧版度数对照，标明长度为度、面积为平方度。此项用于复核旧版平面结果，不代表地表距离或面积。
+- runs/phase281：Native/Wasm 构建、Rust 投影差异单测、项目参数、80 项工具（70+10）接口校验及 Electron/Metal 中文、Chromium 英文通过。两端 KM280 子簇 7/0/3/0、同类邻接 200/370，SC280 为 288/370。直径 5/17/7/2，IPQ 0.041963/0.011066/0.040078/0.094715，均与旧版相符。旧版子簇表第 2 行复用上一行的 0.4675，Next 使用实际 22/77。实点右键全选，两次报告顺序、文本与工具相同。独立图 14/47/12/4。
+- runs/phase282：两端 Ceará 22 类，验证复制选区、全文及文本下载内容、两个窗口历史隔离。测试拦截剪贴板与下载，未改动系统剪贴板。摘要沿用窗口内折叠面板，旧版为单独窗口。
 
 ## 复核依据
 
