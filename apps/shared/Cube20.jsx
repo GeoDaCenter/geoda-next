@@ -7,6 +7,11 @@ const empty=()=>({center:[0,0,0],size:[.1,.1,.1]});
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
   const [angles,turn]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
+  const [pan,setPan]=useState(o.pan??[0,0]);
+  function navigate(camera,action,dx,dy){
+    if(action==='zoom')setZoom(clamp(camera.zoom*Math.exp(dy*.008),.35,3));
+    else setPan([clamp(camera.pan[0]+dx/camera.w,-1,1),clamp(camera.pan[1]+dy/camera.h,-1,1)]);
+  }
   const [roll,spin]=useState(o.roll??0);
   function setAngles(next,angle=roll){turn(next);spin(angle)}
   // Restore only the overlay. The active selection belongs to the whole layer,
@@ -23,12 +28,12 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
   const [neighbor,setNeighbor]=useState(o.neighbors??true),[connections,setConnections]=useState(o.connections??true);
   const [lineColor,color]=useState(o.lineColor??'#ffffff'),[lineWidth,width]=useState(o.lineWidth??1);
   const neighbors=!!(neighbor&&data.hasWeights);
-  const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors:neighbor,
+  const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,distances:showDistances,neighbors:neighbor,
     connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
-    [highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,showDistances,neighbor,connections,lineWidth,lineColor,box]);
+    [highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,showDistances,neighbor,connections,lineWidth,lineColor,box]);
   const drag=useRef(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
-  function reset(){ setAngles([0,0],0);setZoom(1);setPlanes([]); }
+  function reset(){ setAngles([0,0],0);setZoom(1);setPan([0,0]);setPlanes([]); }
   const pending=useRef();
   const [editing,setEditing]=useState(false);
   React.useEffect(()=>()=>clearTimeout(pending.current),[]);
@@ -168,7 +173,7 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
     <label>{t('Highlight Color')}<input type="color" data-highlight="" value={highlight} onChange={e=>setHighlight(e.target.value)}/></label>
     <label>{t('Background Color')}<input type="color" data-cube-paper="" value={background} onChange={e=>setBackground(e.target.value)}/></label>
   </>;
-  return {highlight,background,dataPoints,angles,roll,setAngles,rotate,zoom,projectTo,radius,quality,overlay,controls,options,
+  return {highlight,background,dataPoints,angles,roll,setAngles,rotate,zoom,pan,navigate,projectTo,radius,quality,overlay,controls,options,
     settings,distances:showDistances,neighbors,clear:()=>apply(null),
     bind:{onPointerDownCapture:start,onPointerMoveCapture:move,onPointerUpCapture:move,
       onPointerCancelCapture:cancel,onLostPointerCapture:cancel,onWheel:wheel}};

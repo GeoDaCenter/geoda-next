@@ -211,7 +211,7 @@ export function cubeLength(W,H,zoom=1){
 }
 // Fit the projected corners at 100% zoom. A rotated corner may be closer
 // to the eye than the original front face. Keep the pivot at the center.
-export function cubeFrame(W,H,angles,roll=0,zoom=1){
+export function cubeFrame(W,H,angles,roll=0,zoom=1,pan=[0,0]){
   const basis=cubeBasis(angles,roll);
   const frame={angles,roll,basis,W,H,zoom,length:1};
   let fit=cubeLength(W,H);
@@ -221,14 +221,16 @@ export function cubeFrame(W,H,angles,roll=0,zoom=1){
     fit=Math.min(fit,Math.max(1,W-36)/(2*Math.abs(x-W/2)),Math.max(1,H-36)/(2*Math.abs(y-H/2)));
   }
   frame.length=fit*zoom;
+  // Translate after fitting so panning cannot change the apparent scale.
+  frame.pan=pan;
   return frame;
 }
-export function project([x,y,z],{angles,roll=0,basis=cubeBasis(angles,roll),W,H,zoom=1,length=cubeLength(W,H,zoom)}){
+export function project([x,y,z],{angles,roll=0,basis=cubeBasis(angles,roll),W,H,pan=[0,0],zoom=1,length=cubeLength(W,H,zoom)}){
   const [a,b,c]=basis;
   const u=x*a[0]+y*a[1]+z*a[2],v=x*b[0]+y*b[1]+z*b[2];
   const depth=x*c[0]+y*c[1]+z*c[2];
   const scale=1.5/(1.5-depth);
-  return [W/2+length*u*scale,H/2-length*v*scale,depth,scale];
+  return [W*(.5+pan[0])+length*u*scale,H*(.5+pan[1])-length*v*scale,depth,scale];
 }
 function edges(center,size,segment){
   for(let j=0;j<3;j++)for(let mask=0;mask<8;mask++){
@@ -240,7 +242,7 @@ function edges(center,size,segment){
 export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
   const {columns,angles,zoom=1,projectTo=[],radius=3,point='#ffffff',night=true,t=s=>s}=opts;
   const roll=opts.roll??0;
-  const axes={...cubeFrame(W,H,angles,roll,zoom),ranges:opts.result?.bounds??ranges};
+  const axes={...cubeFrame(W,H,angles,roll,zoom,opts.pan),ranges:opts.result?.bounds??ranges};
   const view=p=>project(p,axes);
   const hues=night?['#ff40ff','#21ea55','#32eafa']:['#ac00ac','#12813f','#047a99'];
   edges([0,0,0],[1,1,1],(from,to,j,mask)=>{

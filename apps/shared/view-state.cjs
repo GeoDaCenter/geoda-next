@@ -190,6 +190,10 @@ function multiOptions(kind,fields,o){
     settings[key]=o[key];
   }
   if(kind==='3d'){
+    if(o.pan!==undefined){
+      if(!Array.isArray(o.pan)||o.pan.length!==2||!o.pan.every(v=>inRange(v,-1,1)))return null;
+      settings.pan=o.pan.slice();
+    }
     if(o.angles!==undefined){
       const a=o.angles;
       if(!Array.isArray(a)||a.length!==2||!inRange(a[0],-360,360)||!inRange(a[1],-90,90))return null;

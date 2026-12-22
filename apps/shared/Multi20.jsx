@@ -353,9 +353,9 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
     kind,t,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
-    standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
+    standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,pan:cube.pan,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,t,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,t,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.pan,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
@@ -535,7 +535,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
             </aside>}
             <div className="m20-chart" style={bubble||pc||cube3||conditional?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
-            rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
+            rotate={cube3&&cube.rotate} navigate={cube3?cube.navigate:undefined} setAngles={cube.setAngles}
             adjacent={links?.adjacent} overlay={cube3?cube.overlay(links):bubble&&display.origin?bubbleOrigin:undefined}>
             {pc&&showAxes&&<AxisHandles names={answer.request.x} reorder={reorder}
               stats={showStats} color={colorField} paint={setColorField}/>}
@@ -545,7 +545,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       </>}
       {status&&<div className="xp-foot">
         <span style={cube3?{'--cube-selection':cube.highlight}:undefined}>{t('Linked selection')}</span>
-        {t(pc?'Drag a handle to reorder axes':cube3&&cube.rotate?'Drag to rotate · Scroll to zoom':'Drag inside a selection to move it')}
+        {t(pc?'Drag a handle to reorder axes':cube3&&cube.rotate?'Drag to rotate · Right-drag to zoom · Drag both buttons to pan':'Drag inside a selection to move it')}
         <button disabled={!selected.length} onClick={()=>{cube.clear();onSelect([],'replace')}}>{t('Clear')}</button>
       </div>}
     </>}

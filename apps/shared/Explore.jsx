@@ -796,7 +796,7 @@ function anchor(scene) {
   return null;
 }
 const camera = [35, 23];
-export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay, adjacent, children }) {
+export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, navigate, setAngles, exportPlot, overlay, adjacent, children }) {
   const dark=useDark();
   const canvas = useRef(),
     layout = useRef(),
@@ -965,8 +965,12 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     const rect = canvas.current.getBoundingClientRect();
     return [e.clientX - rect.left, e.clientY - rect.top];
   }
+  const suppressMenu=useRef(0);
   function down(e) {
-    if (e.button !== 0 || drag.current || !scene.current) return;
+    const auxiliary=navigate&&(e.button===2||e.button===1);
+    if ((!auxiliary&&e.button!==0) || drag.current || !scene.current) return;
+    if(auxiliary)e.preventDefault();
+    suppressMenu.current=0;
     cancelAnimationFrame(tick.current);
     tick.current = null;
     const pos = point(e);
@@ -983,11 +987,14 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       start: pos,
       current: pos,
 
-      rotation: rotate ? {angles:options.angles,roll:options.roll,w:e.currentTarget.clientWidth,h:e.currentTarget.clientHeight} : null,
+      rotation: rotate||auxiliary ? {angles:options.angles,roll:options.roll,zoom:options.zoom,pan:options.pan,
+        w:e.currentTarget.clientWidth,h:e.currentTarget.clientHeight} : null,
+      action:auxiliary?(e.button===1?'pan':'zoom'):'rotate',
     };
   }
   function update(g, p) {
     if (g.rotation) {
+      g.moved ||= Math.hypot(p[0]-g.start[0],p[1]-g.start[1])>2;
       g.current = p;
       return;
     }
@@ -1001,6 +1008,10 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   }
   function apply(g, finish) {
     if (g.rotation) {
+      if(g.action!=='rotate'){
+        if(g.moved)navigate(g.rotation,g.action,g.current[0]-g.start[0],g.current[1]-g.start[1]);
+        return;
+      }
       const {angles,roll}=arcball(g.rotation,g.start,g.current);
       setAngles(angles,roll);
       return;
@@ -1052,6 +1063,15 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       return;
     }
     if (!g || g.id !== e.pointerId) return;
+    // Pointer Events reports a chord as pointermove, with no second
+    // pointerdown. Keep the pan latched until the final button is released.
+    if(navigate&&g.rotation&&(e.buttons&3)===3&&g.action!=='pan'){
+      if(g.moved){
+        g.start=g.current;
+        g.rotation={...g.rotation,zoom:options.zoom,pan:options.pan};
+      }
+      g.action='pan';
+    }
     update(g, p);
     if (!g.rotation && !g.moved) return;
     if (!tick.current)
@@ -1067,6 +1087,15 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     cancelAnimationFrame(tick.current);
     tick.current = null;
     update(g, point(e));
+    if(g.rotation&&g.action!=='rotate'){
+      if(g.moved)suppressMenu.current=performance.now()+400;
+      else if(g.menu){
+        // macOS may send contextmenu before pointerup. Replay a stationary
+        // click on the plot container, never after a zoom or pan.
+        e.currentTarget.parentElement.dispatchEvent(new MouseEvent('contextmenu',{
+          bubbles:true,cancelable:true,button:2,clientX:e.clientX,clientY:e.clientY}));
+      }
+    }
     if (!g.rotation) {
       if (g.moving && !g.moved) return;
       held.current = g.moved ? g : null;
@@ -1087,6 +1116,10 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
           onPointerDown={down}
           onContextMenu={(e) => {
             e.preventDefault();
+            if(navigate&&drag.current?.rotation){
+              drag.current.menu=true;
+              e.stopPropagation();
+            }else if(navigate&&performance.now()<suppressMenu.current)e.stopPropagation();
             if (!options.contextMenu) dismiss();
           }}
           onPointerMove={move}
