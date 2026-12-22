@@ -42,7 +42,7 @@ import {rememberPca,pcaReports} from './pca35.mjs';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
 import {rateLegend,rateRows} from './rates19.cjs';
-import { RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.jsx';
+import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.jsx';
 import { RateWeights22 } from './Lag22.jsx';
 const names = {
   rate: ['Event Variable', 'Base Variable'],
@@ -179,6 +179,10 @@ export const style = `
 .atool.rate-setup{grid-template-columns:minmax(0,580px);justify-content:center;padding:10px;grid-template-rows:minmax(0,1fr)}
 .atool.rate-setup>article{display:none}
 .atool.rate-setup>form{border:1px solid #d7e2ea;border-radius:9px;align-self:center;max-height:100%}
+.atool [data-rate-revise]{width:min(540px,94vw);max-height:94vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}
+.atool [data-rate-revise]::backdrop{background:#142f4933}
+.atool [data-rate-revise] form{border:0}
+.atool [data-rate-revise] [role=alert]{color:#982920}
 .atool.rate-setup .rate-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .atool.rate-setup .rate-head h2{margin:0}
 .atool.rate-setup .rate-head small{color:#526b7d}
@@ -547,7 +551,18 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     [params, setParams] = useState(()=>restored&&Object.keys(restored.params).length?restored.params:rateSetup?.params??defaults());
   // Rates is a change of method within the current map. Keep the event,
   // base and classification, even while displaying the fixed SMR bands.
+  const [revising,revise]=useState(false),[rateVersion,renew]=useState(0);
+  function applyRate(next,options,fit){
+    setFields(next);
+    setClassification(options.classification);
+    setParams({scale:options.scale,classes:options.classes});
+    setSolver(options.naturalBreaks??'classic');
+    if(localRate)pickWeights(options.weightsName);
+    setReferenceRate('');
+    show(fit);go(0);fail('');renew(n=>n+1);revise(false);
+  }
   function changeRate(id){
+    if(id===kind){revise(true);return}
     if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
     switchRate({id,fields,classification,solver,params,weightsName:weightsName||activeWeights||''});
@@ -865,8 +880,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       {imageSize&&plotReady&&<ImageDimensions {...imageSize} close={()=>resize(null)}/>}
       {missingWeights&&<NoWeights close={()=>warnWeights(false)}/>}
       <form onSubmit={compute}>
-        {isRate?<div className="rate-head"><h2>{t(kind==='risk'?'Excess Risk Map Variable Settings':
-          (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings')}</h2>
+        {isRate?<div className="rate-head"><h2>{t(rateHeading(kind))}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} {t('rows')}</small></div>:
           zoning?<h2>{t(kind==='azp'?'AZP Settings':'Max-p Settings')}</h2>:spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
@@ -875,16 +889,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             {t('Use textbook variables')} ({example.length})
           </button>}
           {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
-          {isRate&&<div className="rate-variables">{fields.map((field,i)=>
-            <label key={i}>{t(i?'Base Variable':'Event Variable')}
-              <select data-variable={i} size={Math.min(10,Math.max(3,columns.length))}
-                value={field} onChange={e=>{
-                  clear();
-                  setFields(fields.map((v,j)=>j===i?e.target.value:v));
-                }}>
-                {columns.map(c=><option key={c} title={c}>{c}</option>)}
-              </select>
-            </label>)}</div>}
+          {isRate&&<RateFields {...{columns,fields}} choose={selectFields}/>}
           {!isRate && !multiple && !centroids && fields.map((field, i) => (
             <label key={i}>
               {labels[i]||'Variable'}
@@ -1130,7 +1135,9 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
               </Playback>
             )}
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
-            {isRate && result.map && <RateResult legend={groupButtons} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {revising&&<RateRevision {...{kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
+              apply={applyRate} cancel={()=>revise(false)}/>}
+            {isRate && result.map && <RateResult key={rateVersion} legend={groupButtons} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

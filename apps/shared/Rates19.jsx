@@ -1,5 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
+import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
+import {RateWeights22} from './Lag22.jsx';
 import {usePlotText} from './locale.jsx';
 import {palette} from './palette106.mjs';
 import methods from './category18.json';
@@ -26,6 +28,73 @@ export function rateAppearance(result,naturalBreaks){
 }
 
 const classicThemes=['geoquantile','percentile','box15','box30','stddev','geojenks','geoequal','unique'];
+export function RateFields({columns,fields,choose}){
+  const t=usePlotText();
+  return <div className="rate-variables">{fields.map((field,i)=>
+    <label key={i}>{t(i?'Base Variable':'Event Variable')}
+      <select data-variable={i} size={Math.min(10,Math.max(3,columns.length))}
+        value={field} onChange={e=>choose(fields.map((v,j)=>j===i?e.target.value:v))}>
+        {columns.map(c=><option key={c} title={c}>{c}</option>)}
+      </select>
+    </label>)}</div>;
+}
+
+export const rateHeading=kind=>kind==='risk'?'Excess Risk Map Variable Settings':
+  rateTools[kind]+' Smoothed Variable Settings';
+
+// Retain the committed map and its queryable class codes until the new
+// calculation succeeds. Escape and validation errors leave it untouched.
+export function RateRevision({kind,fields:current,columns,scale,weightsName,weightNames,run,apply,cancel}){
+  const t=usePlotText(),ref=useRef(null);
+  const [fields,choose]=useState(current);
+  const [draft,edit]=useState({...defaults[kind],scale,weightsName,naturalBreaks:'classic'});
+  const [busy,wait]=useState(false),[error,fail]=useState('');
+  const local=Object.hasOwn(defaults[kind],'weightsName');
+  const {classification,classes,naturalBreaks}=draft;
+  const variable=kind!=='risk'&&['geoquantile','geojenks','geoequal','quantile'].includes(classification);
+  const same=fields[0]===fields[1];
+  const change=patch=>{fail('');edit(old=>({...old,...patch}))};
+  React.useLayoutEffect(()=>{
+    const el=ref.current;el.showModal();
+    return ()=>el.close();
+  },[]);
+  async function submit(e){
+    e.preventDefault();
+    if(busy||same)return;
+    const options=analysisOptions(kind,fields,{...draft,classes:variable?+classes:6,scale:+draft.scale});
+    if(!options){fail(t('Check the rate settings.'));return}
+    wait(true);fail('');
+    try{
+      const result=await run(analysisSpec({kind,fields,options}));
+      apply(fields,options,options.weightsName?{...result,weightsName:options.weightsName}:result);
+    }catch(err){fail(t(err.message));wait(false)}
+  }
+  return <dialog ref={ref} data-rate-revise="" aria-labelledby="rate-revise-title"
+    onCancel={e=>{e.preventDefault();if(!busy)cancel()}} onKeyDown={e=>e.stopPropagation()}>
+    <form onSubmit={submit}>
+      <h2 id="rate-revise-title">{t(rateHeading(kind))}</h2>
+      <fieldset disabled={busy}>
+        <RateFields {...{columns,fields}} choose={v=>{fail('');choose(v)}}/>
+        {local&&<RateWeights22 names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
+        <RateSettings cases={[]} {...{kind,classification}}
+          change={v=>change({classification:v})}
+          naturalBreaks={classification==='geojenks'?naturalBreaks:null} setSolver={v=>change({naturalBreaks:v})}/>
+        {kind!=='risk'&&<div className="rate-variables">
+          <label>{t('Rate multiplier')}<input data-setting="scale" required type="number" min="0.00000001" max="1000000000000" step="any"
+            value={draft.scale} onChange={e=>change({scale:e.target.value})}/></label>
+          {variable&&<label>{t('Categories')}<input data-setting="classes" required type="number" min="2" max={classification==='quantile'?9:10}
+            value={classes} onChange={e=>change({classes:e.target.value})}/></label>}
+        </div>}
+        {(same||error)&&<p role="alert">{same?t('Choose different event and base variables.'):error}</p>}
+        <div className="abar" style={{justifyContent:'flex-end'}}>
+          <button type="button" data-rate-cancel="" onClick={cancel}>{t('Cancel')}</button>
+          <button type="submit" disabled={same}>{t(busy?'Running…':'OK')}</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>;
+}
+
 export function RateSettings({cases,kind,classification,change,preset,naturalBreaks,setSolver}){
   const t=usePlotText();
   return <>
@@ -218,7 +287,7 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
         <strong style={{padding:'4px 6px'}}>{t('Rates')}</strong>
         {Object.entries(rateTools).map(([id,label])=><button key={id} role="menuitemradio"
           type="button" data-rate-method={id} aria-checked={kind===id}
-          onClick={()=>{setAt(null);if(kind!==id)switchRate(id)}}>{t(label)}</button>)}
+          onClick={()=>{setAt(null);switchRate(id)}}>{t(label)}</button>)}
       </div>}
     </div>
     <p data-rate-reference={reference}>

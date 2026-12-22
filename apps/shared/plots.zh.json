@@ -1,4 +1,5 @@
 {
+  "Check the rate settings.": "请检查率图设置。",
   "Divide events by the population at risk. Use 1 for rates per person or 100000 for rates per 100,000.": "用事件数除以风险人口。倍数为 1 时显示每人发生率，设为 100000 时显示每十万人发生率。",
   "Observed / expected events. A value of one matches the pooled rate.": "用观测事件数除以期望事件数。比值为 1 表示与总体率相同。",
   "Shrink each raw rate toward the pooled rate.": "将各地区的原始率向总体率收缩。",
