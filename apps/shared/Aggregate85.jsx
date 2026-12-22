@@ -7,6 +7,7 @@ export function GroupMethod({value,onChange}){
   return <>
     <label className="aggregate-compact">{t('Method')}
       <select id="join-aggregate" value={value} onChange={e=>onChange(e.target.value)}>
+        {!value&&<option value="" disabled>{t('Choose a method')}</option>}
         {Object.entries(methods).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
       </select>
     </label>
@@ -105,7 +106,11 @@ export function Aggregate85({filePanel,columns,fields,setFields,count,spatial,na
         <button type="button" id="agg-save" disabled={!show||!ready||!name.trim()}
           onClick={()=>save(spatial?'shp':format)}>{t(spatial?'Dissolve and Save':'Aggregate and Save')}</button>
       </div>
-      {spatial&&<small>{t('Uses the output layer name. The ZIP includes fields.json for shortened DBF names.')}</small>}
+      {spatial&&<>
+        <small>{t('Output projection')} · WGS 84 (EPSG:4326)</small>
+        <small>{t('Uses the output layer name. The ZIP includes fields.json for shortened DBF names.')}</small>
+        <button type="button" id="dissolve-cancel" onClick={()=>{filePanel.current.open=false}}>{t('Cancel')}</button>
+      </>}
       {status&&<output id="agg-saved">{status}</output>}
     </details>
   </div>;

@@ -14,7 +14,7 @@
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
-|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3|
+|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
@@ -614,6 +614,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 先在旧版实测单图层提示、点对面可选 ID 的 SA、面对点默认 SC、切换 Spatial Join 后 Beat 分别 Sum 和 Mean、结果 SJ_1 与 SJ_2 可单独取消。对照卷一 [图 3.24](https://lanselin.github.io/introbook_vol1/pics/pics03/03_24_spatialassigndialog.png)、[图 3.27](https://lanselin.github.io/introbook_vol1/pics/pics03/03_27_spatialjoin2.png)、[图 3.28](https://lanselin.github.io/introbook_vol1/pics/pics03/03_28_sc_intable.png)。
 - 双端共用两栏与逐项保存，修复桌面 CSP 拦截样式。MCP / WebMCP geoda_spatial_join 使用同一 DuckDB Spatial 计划及按键写入，可预览或明确 apply。保留额外的快速汇总和匹配审查，结果选择内嵌在预览前。按记录序号赋值仅限项目图层，临时导入表须选显式 ID。
 - 阶段 227 Electron/Metal 中文和 Chromium 英文实测通过。ChicagoCCA × Carjackings 用到 1,409 条，3 条未用，2 个空区，前十计数 19、4、10、31、11、3、9、11、20、7 和教材一致。四个运算同列预览，取消全部阻止写入，仅选均值后 77 行逐键核对且未创建 SJ_1。自连接、重复运算和覆盖保护均拒绝。
+
+### 5.4　Tools / Dissolve · 阶段 228
+
+- 旧版先试点图层，收到仅支持面数据的提醒。ChicagoCCA 先选 district，添加 TOT_POP，再选 Sum，Dissolve 打开带投影的 Save As，取消后设置保留。参考卷一[图 3.16](https://lanselin.github.io/introbook_vol1/pics/pics03/03_16_dissolvedialog.png)。旧版对该 GeoJSON 隐藏了浮点分组字段，Next 允许教材使用的 districtno。
+- Next 首字段预选，未选方法时可移动变量，按 Dissolve… 打开保存区，取消保留选项。预览后可另加图层。文件出口目前为 WGS 84 Shapefile ZIP，保留 DBF 名称映射。MCP / WebMCP 的 geoda_dissolve 使用同一 DuckDB Spatial 融合计划、成员映射及项目图层写入，预览最多十组。
+- runs/phase228 实测两端中英文通过。ChicagoCCA 按 districtno 将 77 个面融合成 9 组，三列逐组核对，点击第一组联动选中 12 条。工具拒绝错误配置并实际添加 9 面图层。GDAL 独立读取两端 ZIP，均为 9 个面，45 个字段值与按源行计算的参考结果相同。截图后仅调整了保存按钮和投影提示间距。
 
 ## 复核依据
 

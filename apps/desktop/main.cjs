@@ -1239,6 +1239,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
         join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
         merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
         aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),

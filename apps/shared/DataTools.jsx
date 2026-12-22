@@ -180,21 +180,22 @@ const spatialMethods = {
 };
 
 function SpatialSettings({ method, changeMethod, columns, group, setGroup, distance, setDistance, units, setUnits }) {
+  const t=usePlotText();
   return (
     <>
-      <div role="group" aria-label="Spatial operation" className="spatial-method">
+      <div role="group" aria-label={t('Spatial operation')} className="spatial-method">
         {Object.entries(spatialMethods).map(([id, [label]]) => (
           <button key={id} id={'spatial-' + id} aria-pressed={method === id} onClick={() => changeMethod(id)}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
-      <p className="tool-wide spatial-help">{spatialMethods[method][1]}</p>
+      <p className="tool-wide spatial-help">{t(spatialMethods[method][1])}</p>
       {method === 'dissolve' && (
         <label>
-          Select variable for dissolving
+          {t('Select variable for dissolving')}
           <select id="spatial-group" value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option value="">All polygons</option>
+            <option value="">{t('All polygons')}</option>
             {columns.filter((c) => !c.type.startsWith('GEOMETRY') && c.name !== '__geoda_id')
               .map((c) => <option key={c.name}>{c.name}</option>)}
           </select>
@@ -300,9 +301,9 @@ function Preview({ stats, client, result, busy, fail }) {
         <thead>
           <tr>
             <th>{result.groupLabel || 'Key'}</th>
-            <th>{result.replacement?'New · '+result.columns[1]:result.columns[1]}</th>
+            <th>{result.replacement?'New · '+result.columns[1]:result.detail?t(result.columns[1]):result.columns[1]}</th>
             {result.replacement&&<th>Current · {result.columns[1]}</th>}
-            {result.detail && <th>{result.groupLabel?'AGG_COUNT':'Source rows'}</th>}
+            {result.detail && <th>{result.groupLabel?'AGG_COUNT':t('Source rows')}</th>}
             {result.metric && <th>{result.metric}</th>}
             {result.extra?.map(label=><th key={label}>{label}</th>)}
           </tr>
@@ -353,7 +354,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [skip,setSkip]=useState([]);
   const [source, setSource] = useState('');
   const [predicate, setPredicate] = useState('intersects');
-  const [aggregate, setAggregate] = useState('count');
+  const [aggregate, setAggregate] = useState(initial==='spatial'?'':'count');
   const [column, setColumn] = useState('');
   const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
@@ -437,6 +438,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     if (id === method) return;
     const nextName = spatialMethods[id][0];
     if (!field || field === spatialMethods[method][0]) setField(nextName);
+    if(!aggregate&&id!=='dissolve')setAggregate('count');
+    setSaved('');
     setMethod(id);
     setResult(null);
     setError('');
@@ -494,7 +497,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const ready = !busy && tables.length > 0;
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
+  const nonPolygon=spatial&&grouped&&!!main&&!/Polygon$/.test(main.geometryType);
   const canPreview =
+    !nonPolygon&&(!grouped||!!aggregate)&&
     !data && !database && ready && (merging ? !!merge?.fields.length && (merge.mode==='order'||!!merge.currentKey&&!!merge.importKey) && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!existing || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!grouped || aggregate==='count' || measures.length<=510) &&
@@ -526,7 +531,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
 
   function updateCatalog(info, next) {
     setTables(info.tables);
-    if(groupTable&&next==null){
+    if(grouped&&next==null){
       const cols=info.tables.find(t=>t.name==='geoda')?.columns||[];
       setGroup(cols.find(c=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY'))?.name||'');
     }
@@ -712,10 +717,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       if (spatial) {
         next.detail = result.preview;
         if (grouped) {
-          next.groupLabel = group || 'Group';
-          if (aggregate!=='count') next.extra=additional.map(c=>summaries[aggregate]+' · '+c);
+          next.groupLabel = group || t('Group');
+          if (aggregate!=='count') next.extra=additional.map(c=>t(summaries[aggregate])+' · '+c);
         }
-        if (grouped || relation) next.metric = aggregate === 'count' ? 'Count' : summaries[aggregate] + ' · ' + variable;
+        if (relation||grouped&&aggregate!=='count') next.metric = aggregate === 'count' ? t('Count') : t(summaries[aggregate]) + ' · ' + variable;
       }
       await show(next);
     });
@@ -805,6 +810,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             <SpatialSettings {...{ method, changeMethod, group, setGroup:chooseKey, distance, setDistance, units, setUnits }}
               columns={main?.columns || []} />
           )}
+          {nonPolygon&&<small role="alert" className="tool-wide">{t('Dissolve only works on polygon datasets.')}</small>}
           {groupTable && <label>{t('Select key')}
             <select id="aggregate-group" value={group} onChange={e=>chooseKey(e.target.value)}>
               <option value="">{t('All observations')}</option>
@@ -959,6 +965,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {join&&!pointAssign&&<JoinModes aggregate={aggregate} choose={setJoinOperation}/>}
           {join&&!pointAssign&&active&&(mixed||aggregate==='count')&&<JoinList disabled={!mixed} key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
             change={next=>{setMetrics(next);setResult(null);setError('');}}/>}
+          {spatial&&grouped&&<label>{t('Output layer')}
+            <input id="spatial-name" value={field} onChange={e=>setField(e.target.value)}/>
+          </label>}
           {grouped&&<GroupMethod value={aggregate} onChange={setJoinOperation}/>}
           {!mixed&&relation && (
             <>
@@ -1015,10 +1024,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             </>
           )}
           {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }} />}
-          {spatial && (
+          {spatial && !grouped && (
             <>
               <label>
-                Output layer
+                {t('Output layer')}
                 <input id="spatial-name" value={field} onChange={(e) => setField(e.target.value)} />
               </label>
               {overlay && (
@@ -1073,15 +1082,16 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           <button id="tools-retry" onClick={() => execute(catalog)}>
             Retry
           </button>
-        ) : groupTable ? (
+        ) : grouped ? (
           <>
-            <button id="aggregate-run" disabled={!canPreview} onClick={preview}>{t('Preview')}</button>
+            <button id={spatial?'tools-preview':'aggregate-run'} disabled={!canPreview} onClick={preview}>{t('Preview')}</button>
+            {spatial&&result&&<button id="tools-apply" disabled={!ready} onClick={apply}>{t('Add Layer')}</button>}
             <button id="aggregate-file" disabled={!canPreview} onClick={()=>{
               const panel=aggregateFile.current;
               panel.open=true;
               panel.scrollIntoView({block:'nearest'});
               panel.querySelector('input')?.focus();
-            }}>{t('Aggregate')}…</button>
+            }}>{t(spatial?'Dissolve':'Aggregate')}…</button>
           </>
         ) : data ? (
           <>
@@ -1112,10 +1122,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ) : (
           <>
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
-              {grouped?'Dissolve':t('Preview')}
+              {t('Preview')}
             </button>
             <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
+              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? t('Add Layer') : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
         )}
