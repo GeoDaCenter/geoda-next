@@ -33,6 +33,19 @@ async function createEngine() {
       readTable:require('./tabular65.cjs').readTable,
       run,
       stage,
+      encodeVector(bytes,format){
+        return stage([{name:'source.gpkg',bytes}],async dir=>{
+          const {Worker}=require('node:worker_threads');
+          const worker=new Worker(path.join(__dirname,'vector-export.cjs'),{workerData:{input:dir+'source.gpkg',format}});
+          try{
+            return await new Promise((resolve,reject)=>{
+              worker.once('message',data=>data.error?reject(Error(data.error)):resolve(data.parts));
+              worker.once('error',reject);
+              worker.once('exit',()=>reject(Error('Vector writer exited without a result.')));
+            });
+          }finally{await worker.terminate()}
+        });
+      },
       output(write){
         return stage([],async dir=>{
           const file=dir+'output.parquet';

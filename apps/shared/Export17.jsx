@@ -12,6 +12,10 @@ const types={
   ods:'OpenDocument Spreadsheet (*.ods)',
   gml:'Geography Markup Language (*.gml)',
   csv:'Comma Separated Values (*.csv)',
+  sqlite:'SQLite (*.sqlite)',
+  gdb:'ESRI File Geodatabase (*.gdb · ZIP)',
+  tab:'MapInfo Native (*.tab · ZIP)',
+  mif:'MapInfo Interchange (*.mif · ZIP)',
   gpkg:'GeoPackage (*.gpkg)',
   shp:'ESRI Shapefile (*.zip)',
   dbf:'dBASE table (*.dbf)',
@@ -72,7 +76,7 @@ export function Export17({initial,stats,client,close}) {
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=selectedOnly?selected:rows;
   const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
-  const projected=spatial && (['gpkg','shp','gml','arrow','parquet'].includes(format) || (format==='csv' && coordinates));
+  const projected=spatial && (['gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
   // The desktop host only publishes selected slots while SQL is subscribed.
   // Prime its snapshot for File > Save Selected As opened from a fresh table.
@@ -164,6 +168,8 @@ export function Export17({initial,stats,client,close}) {
             onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
         </label>}
         {['arrow','parquet'].includes(format)&&<small className="tool-wide">{t('Stores geometry as WKB with projection metadata and a row ID.')}</small>}
+        {['gdb','tab','mif'].includes(format)&&<small className="tool-wide">{t('Extract the ZIP before opening. Keep companion files together. Field names may be adjusted for this format.')}</small>}
+        {format==='sqlite'&&<small className="tool-wide">{t('Creates an OGR SQLite database with WKB geometry.')}</small>}
         {format==='kml'&&<small className="tool-wide">{t('KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.')}</small>}
         {format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
         {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}

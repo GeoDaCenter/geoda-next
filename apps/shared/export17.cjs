@@ -18,9 +18,11 @@ function csv(values) {
   }).join(',')+'\r\n';
 }
 
-async function exportData(request,{query,describe,project,scalar,sqlite,parquet},summary=null) {
+async function exportData(request,{query,describe,project,scalar,sqlite,parquet,encodeVector},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
-  if (!['csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
+  const convert=['sqlite','tab','mif','gdb'].includes(format);
+  const wkb=convert||['gpkg','arrow'].includes(format);
+  if (!convert&&!['csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
   if(format==='kml'&&epsg!==4326)throw Error('KML requires WGS84 longitude and latitude.');
   wkt(epsg);
@@ -99,7 +101,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet}
           geom=',ST_AsText(geometry)';
           columns.push({name:available('WKT'),type:'VARCHAR'});
         }
-      } else geom=['gpkg','arrow'].includes(format)?',hex(ST_AsWKB(geometry))':',ST_AsGeoJSON(geometry)::VARCHAR';
+      } else geom=wkb?',hex(ST_AsWKB(geometry))':',ST_AsGeoJSON(geometry)::VARCHAR';
     }
     const rows=[], geometry=[], output=[];
     if (format==='csv') output.push(csv(columns.map(c=>c.name)));
@@ -120,7 +122,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet}
           output.push(JSON.stringify({type:'Feature',id:row[0],geometry:JSON.parse(feature),properties}));
         } else {
           rows.push(row);
-          if (useGeom) geometry.push(['gpkg','arrow'].includes(format)?feature:JSON.parse(feature));
+          if (useGeom) geometry.push(wkb?feature:JSON.parse(feature));
         }
       }
     }
@@ -137,9 +139,16 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet}
         gml(columns,rows,geometry,extent,epsg);
     }
     if (format==='arrow') bytes=geoArrow(columns,rows,geometry,metadata(epsg,geometryType,extent));
-    if (format==='gpkg') bytes=await geopackage(sqlite,epsg,columns,rows,geometry,extent,geometryType);
+    if(convert&&['mif','tab'].includes(format)&&rows.some(row=>row.some(v=>typeof v==='string'&&encoder.encode(v).length>254)))
+      throw Error('MapInfo text values are limited to 254 bytes. Choose GeoPackage.');
+    if (format==='gpkg'||convert) bytes=await geopackage(sqlite,epsg,columns,rows,geometry,extent,geometryType);
+    if(convert){
+      if(bytes.length>MAX)throw Error('Export exceeds 96 MiB.');
+      const parts=await encodeVector(bytes,format);
+      bytes=format==='sqlite'?parts['features.sqlite']:require('./export-shape17.cjs').zip(parts);
+    }
     if (!bytes?.length || bytes.length>MAX) throw Error('Export exceeds 96 MiB. Select fewer observations.');
-    return {bytes,rows:total,extension:format==='shp'?'zip':format,epsg:useGeom?epsg:null};
+    return {bytes,rows:total,extension:['shp','mif','tab','gdb'].includes(format)?'zip':format,epsg:useGeom?epsg:null};
   } finally {
     await query('DROP TABLE IF EXISTS temp.main.'+data);
     if (selected) await query('DROP TABLE IF EXISTS temp.main.'+ids);

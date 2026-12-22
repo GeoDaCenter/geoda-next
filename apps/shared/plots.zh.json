@@ -1,4 +1,7 @@
 {
+  "Extract the ZIP before opening. Keep companion files together. Field names may be adjusted for this format.": "解压 ZIP 后打开，所有配套文件须保存在一起。字段名可能根据目标格式调整。",
+  "Creates an OGR SQLite database with WKB geometry.": "创建使用 WKB 几何的 OGR SQLite 数据库。",
+  "MapInfo text values are limited to 254 bytes. Choose GeoPackage.": "MapInfo 文本值限 254 字节。请选择 GeoPackage。",
   "Keyhole Markup Language (*.kml)": "地理标记文件 (*.kml)",
   "OpenDocument Spreadsheet (*.ods)": "开放文档电子表格 (*.ods)",
   "KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.": "KML 使用 WGS 84 经纬度。属性保存在 ExtendedData 中。",

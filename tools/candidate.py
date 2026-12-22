@@ -46,6 +46,10 @@ def assemble(folder):
     for module in ("saxes", "xmlchars", "@e965/xlsx"):
         folder = Path("node_modules") / module
         shutil.copytree(ROOT / folder, app / folder)
+    gdal=Path("node_modules/gdal3.js")
+    for asset in ("node.js","LICENSE","dist/package/gdal3.node.js","dist/package/gdal3WebAssembly.wasm","dist/package/gdal3WebAssembly.data"):
+        (app/gdal/asset).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(ROOT/gdal/asset,app/gdal/asset)
     # Standalone UMD distribution, no transitive Node dependencies.
     arrow=Path("node_modules/apache-arrow/Arrow.es2015.min.js")
     (app/arrow).parent.mkdir(parents=True,exist_ok=True)

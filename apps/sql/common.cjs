@@ -40,7 +40,7 @@ const settings = (dir) => [
 
 const {featureLayers}=require('./package45.cjs');
 // Each feature layer carries its own CRS. Never treat projected values as lon/lat.
-function engine({ readTable, readMapInfo, run, query, stage, output, sqlite, loadIPC, close }) {
+function engine({ readTable, readMapInfo, run, query, stage, output, encodeVector, sqlite, loadIPC, close }) {
   async function materialize(name, src, ipc, crs, append = false) {
     const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
     const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
@@ -179,6 +179,7 @@ function engine({ readTable, readMapInfo, run, query, stage, output, sqlite, loa
   return {
     query: (sql, limit) => query(sql, limit),
     sqlite,
+    encodeVector,
     // A fixed filename in the private staging area. Neither SQL nor a path
     // can be supplied in the File > Save As request.
     parquet(select,geo){

@@ -49,6 +49,10 @@ export async function createEngine() {
       run,
       close,
       sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),
+      async encodeVector(bytes,target){
+        const reply=await vectorRead({files:[new File([bytes],'source.gpkg')],target});
+        return reply.parts;
+      },
       async output(write){
         const file=dir+'output-'+crypto.randomUUID()+'.parquet';
         await db.registerEmptyFileBuffer(file);

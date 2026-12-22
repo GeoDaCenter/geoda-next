@@ -1,9 +1,13 @@
 // Classic worker. WORKERFS exposes only the in-memory files provided below.
 // Use one isolated instance per conversion, with no user-supplied GDAL flags.
 importScripts('./gdal3.js');
-self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer}})=>{
+self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
   try{
     const g=await self.initGdalJs({useWorker:false,path:new URL('.',self.location.href).href});
+    if(target){
+      importScripts('./vector-export.js');
+      return self.postMessage({parts:await self.encodeVector(g,files,target)});
+    }
     const {datasets}=await g.open(files);
     if(datasets.length!==1||datasets[0].type!=='vector')throw Error('Choose one vector dataset.');
     const dataset=datasets[0];
