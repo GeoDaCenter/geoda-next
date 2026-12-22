@@ -171,10 +171,10 @@ export function Export17({initial,stats,client,close}) {
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
-        {(spatial||groupTable)&&<div className="tool-wide join61-modes">
+        <div className="tool-wide join61-modes">
           {['File','Database'].map((key,i)=><label key={key}><input name="destination" type="radio" id={'export-'+key.toLowerCase()}
-            checked={database===!!i} onChange={()=>setFormat(i?'postgis':groupTable?'csv':'geojson')}/>{t(key)}</label>)}
-        </div>}
+            checked={database===!!i} onChange={()=>setFormat(i?'postgis':spatial?'geojson':'csv')}/>{t(key)}</label>)}
+        </div>
         <label>{t(database?'Table Name':'Output file')}
           <input id="export-name" value={name} onChange={e=>setName(e.target.value)} />
         </label>
@@ -182,14 +182,15 @@ export function Export17({initial,stats,client,close}) {
           <select disabled><option>{t('PostgreSQL/PostGIS Database')}</option></select></label>
           <DatabaseTarget target={target} set={setTarget} create={create}/></>:<label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
-            {Object.entries(types).filter(([k])=>spatial || (groupTable?tableFormats:['csv','dbf','ods']).includes(k))
-              .map(([id,label])=><option key={id} value={id}>{t(groupTable?label.replace(/^Geo(Arrow|Parquet)/,'$1'):label)}</option>)}
+            {Object.entries(types).filter(([k])=>spatial || tableFormats.includes(k))
+              .map(([id,label])=><option key={id} value={id}>{t(!spatial?label.replace(/^Geo(Arrow|Parquet)/,'$1'):label)}</option>)}
           </select>
         </label>}
         {format==='csv' && spatial && <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
           <input type="checkbox" id="export-xy" style={{width:15,height:15}} checked={coordinates}
             onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
         </label>}
+        {!spatial&&!groupTable&&<small className="tool-wide">{t('Saves attributes and row IDs without geometry.')}</small>}
         {groupTable&&<small className="tool-wide">{t('Saves the group, count and summary fields without geometry.')}</small>}
         {spatial&&['arrow','parquet'].includes(format)&&<small className="tool-wide">{t('Stores geometry as WKB with projection metadata and a row ID.')}</small>}
         {['gdb','tab','mif'].includes(format)&&<small className="tool-wide">{t('Extract the ZIP before opening. Keep companion files together. Field names may be adjusted for this format.')}</small>}

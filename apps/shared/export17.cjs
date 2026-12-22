@@ -30,7 +30,9 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
   // FROM clause, membership list or generated identity field for an aggregate.
   const main=summary??await describe({name:'geoda'});
   const relation=summary?'('+summary.sql+')':'geoda';
-  const tableOnly=summary?.grouped&&!main.geometryType;
+  const tableOnly=!main.geometryType;
+  if(tableOnly&&(!require('./geometry-outputs.cjs').tableFormats.includes(format)||coordinates))
+    throw Error('Choose a compatible export format.');
   const useGeom=!tableOnly&&!(['dbf','ods'].includes(format) || (format==='csv' && !coordinates));
   if (useGeom && !main.geometryType) throw Error('No spatial features. Save the table as CSV or DBF.');
   const selected=request.op==='exportSelected';
@@ -134,8 +136,8 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
       }
     }
     if(format==='postgis')return {rows:total,batch:tableOnly?{columns,rows}:{columns,rows,geometry,geometryType,epsg}};
-    if(tableOnly&&format!=='csv')return {rows:total,...await require('./time-file.cjs').tableBytes(
-      format,columns,rows,{sqlite,parquetTable,encodeVector},'Aggregate')};
+    if(tableOnly&&format!=='csv'&&(summary||format!=='dbf'))return {rows:total,...await require('./time-file.cjs').tableBytes(
+      format,columns,rows,{sqlite,parquetTable,encodeVector},summary?'Aggregate':'Attributes')};
     let bytes;
     if (format==='csv') bytes=encoder.encode(output.join(''));
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');

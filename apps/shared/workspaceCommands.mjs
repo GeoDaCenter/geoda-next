@@ -1154,7 +1154,7 @@ export async function workspaceCommand(name,args,host){
     if(selectedOnly&&!selected)throw Error('Please select features first.');
     if(filename!==undefined&&(!filename.trim()||filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename)||new TextEncoder().encode(filename).length>200))
       throw Error('Choose a file name without a path, up to 200 bytes.');
-    if(!sourceEpsg&&!['csv','dbf','ods'].includes(format)||coordinates&&(!sourceEpsg||format!=='csv'))
+    if(!sourceEpsg&&(!tableFormats.includes(format)||epsg!=null)||coordinates&&(!sourceEpsg||format!=='csv'))
       throw Error('Choose a compatible export format.');
     if(epsg!=null){
       if(!coordinates&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format))throw Error('This format does not accept an EPSG code.');

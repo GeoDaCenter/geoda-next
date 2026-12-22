@@ -12,7 +12,7 @@
 |---:|---|---|---|---|
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
-|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.6。保留原数据，未实现就地覆盖和追加远程表|
+|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.7。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
@@ -1439,6 +1439,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版临时 Arrow 层实开 File → Save，未编辑时无提示。Save Project 先询问 Create Project File Now?，Yes → Untitled.gda，取消后留在原地图。Save As 的 Database 页仅看到表名、连接、CRS 和项目复选框，没有追加模式。对照[卷一图 2.26](https://lanselin.github.io/introbook_vol1/queries.html#saveselected)单独另存选区的工作流和 GeoDa.cpp 的 OnSaveProject / OnSaveAsProject。
 - File → Save Project… 合并说明与文件名，Desktop 独立窗口后接系统选择器，Web 确认后下载。两端 File → Save 与工具栏均保留快速保存完整 .gda 的行为，避免用项目内容覆盖外部数据源。MCP / WebMCP 新增 geoda_save_project，禁止路径，只打开预填面板，不触发写入。
 - 中文桌面和英文 Web 的 visit379 验证菜单、取消、路径拒绝、工具预填 Guerry379.gda、实际保存 DuckDB 和重开 85 条。截图发现桌面继承工具栏的窄按钮尺寸，改为自适应并加入两端按钮可见性检查。两项工具合同测试通过，76 个工作区工具、10 个地图工具。见 runs/phase379。
+
+### 3.7　普通表 Save As 与 Save Selected As · 阶段 380
+
+- 旧版先前实开 Annual totals 普通表及 Save As 的文件与数据库页。对照教材第一卷图 2.26 和 `DialogTools/ExportDataDlg.cpp` 的 is_table_only 分支，普通表去掉要求几何的格式。锁屏期间未实点旧版普通表的另存组合。
+- 两端的普通表现在可保存 CSV、DBF、ODS、Arrow、Parquet、SQLite、FileGDB，也可向 PostgreSQL 新建表。Desktop 中文和 Web 英文测试由 MCP / WebMCP 的 `geoda_save_as` 预填，拒绝 Shapefile 和指定投影，需用户确认写入。
+- `visit380.cjs` 从 SQLite 三行中只选后两行，`read380.py` 用 GDAL 独立回读两端新增四种文件，psql 查临时库的两张表。均无几何，行键、前导零、中文、空值和负小数一致。截图 `runs/phase380/table.png`。
 
 ## 复核依据
 

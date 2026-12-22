@@ -1,4 +1,5 @@
 {
+  "Saves attributes and row IDs without geometry.": "保存属性与行标识，不包含几何。",
   "The .gda project includes the data, variable order, time groups and open views. Saving leaves the original data source unchanged.": ".gda 项目包含数据、变量顺序、时间分组和已打开的视图。保存项目会保留原始数据文件。",
   "Project filename": "项目文件名",
   "Enter a project name without a path.": "请输入不含路径的项目名称。",
