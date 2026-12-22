@@ -265,7 +265,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
   tool('regression_save','Save one or more results from a classic regression to distinct new table columns. Prediction error is available only for spatial models.',
     {epoch,id,fitted:string(128),residuals:string(128),pred_error:string(128)},['epoch','id']),
-  tool('averages_panel','Read the active Averages Chart regression and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision.',
+  tool('averages_panel','Read the active Averages Chart regression, its localized reportText and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision.',
     {epoch,id,revision:string(24),offset:integer(0,2147483647),limit:integer(1,100),results:bool,showReport:bool},['epoch','id','revision']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. For match22 category 0 means unmatched, targetId is the original label or null. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -500,8 +500,8 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(kind==='averages'){
     if(!patch.periods&&(fields||patch.meanGroups))o.periods=[0,o.meanGroups&&o.meanGroups[0]===o.meanGroups[1]&&names.length>1?1:0];
     if(fields&&!patch.seriesName)o.seriesName='';
-    if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields)!==JSON.stringify(names))
-      throw Error('Use all fields of the named time group in order');
+    if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields.filter(Boolean))!==JSON.stringify(names))
+      throw Error('Use all nonempty fields of the named time group in period order');
   }
   if(kind==='matrix'&&patch.resetColors){
     if(patch.line||patch.point)throw Error('Choose automatic or explicit matrix colors.');

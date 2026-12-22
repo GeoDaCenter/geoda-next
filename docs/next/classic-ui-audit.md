@@ -33,7 +33,7 @@
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.6，七种时空表与 GAL 已测，远程数据库待补，下一项 Averages Chart|
-|24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
+|24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.2，下一项虚拟变量文件|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
 
 ## 打开项目、连接数据和表格
@@ -1139,6 +1139,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 按上一项旧版 File 菜单补齐另外六种格式。无几何的 Arrow IPC、Parquet、SQLite、DBF、ODS 和压缩 File Geodatabase 均用相同 Rust 类型化页，保留文本标识和缺失值。MCP/WebMCP geoda_time_table 可传 format 请求完整小文件（base64，文件上限 3 MiB），较大数据按页读取。没有启用未验证的远程写库。
 - visit328 在桌面、网页实存六种文件，工具返回的 Arrow 文件与同端 UI 一致。独立 GDAL 读取发现 SQLite 的 INTEGER PRIMARY KEY 被识别为内部行号，改成显式唯一列后只重测 SQLite，UI 及工具均通过。read328.py 逐行验证两端六种格式各 1,710 个 STID、ID、TIME、三列哑变量、p_CAR00/20 和 570 个空值。原结果见 runs/phase328，最终 SQLite 见 runs/phase328-sqlite。
+
+### 24.2　Averages Chart 独立报告 · 阶段 329
+
+- 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)设置和报告截图。旧版含 2030 占位的 Oaxaca 中，p_PHA、All、2000 对 2020，报告 1,140 行，R² 0.825679，T2000_2020 系数 62.4603、标准误 0.850749。右键有 Copy，工具栏 Save Regression Results 打开 txt 文件选择器。
+- 两端显示并明确标注缺测期，估计和工具的序号只使用实际字段。右键复制选中文字，工具栏复制全文，桌面原生另存、网页下载，geoda_averages_panel 同步返回本地化 reportText。中文导出按全角字符对齐。
+- visit329 两端通过，R² 0.82567941357、系数 62.4603157、标准误 0.8507494064。UTF-8 文件与 UI 及工具文本相同。复制测试截获 clipboard.writeText 入参，未改动、读取用户系统剪贴板。修正全角列宽后仅重测桌面中文，见 runs/phase329/report.png。
 
 ## 复核依据
 

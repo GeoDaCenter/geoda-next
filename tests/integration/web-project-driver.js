@@ -25,7 +25,7 @@ async function run(){
           if(this.download!==name)throw Error('Unexpected export '+this.download);
           file=blobs.get(this.href);
         };
-        q(aggregate==='time'?(name.endsWith('.gal')?'#time-gal':'#time-save'):aggregate?'#agg-save':'#export-save').click();
+        q(aggregate==='report'?'[data-save-report]':aggregate==='time'?(name.endsWith('.gal')?'#time-gal':'#time-save'):aggregate?'#agg-save':'#export-save').click();
         await wait(()=>{
           if(q('.tool-error'))throw Error(q('.tool-error').textContent);
           return !!file;

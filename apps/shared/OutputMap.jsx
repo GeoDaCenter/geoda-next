@@ -109,7 +109,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   });
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
   if(m.renderer==='regressionReport')return <RegressionReport text={m.text}/>;
-  if(m.renderer==='averagesReport')return <AverageReport model={m}/>;
+  if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>
     <Parallel28 data={m} result={m} probe={m.probe} selected={selected} {...links}/>

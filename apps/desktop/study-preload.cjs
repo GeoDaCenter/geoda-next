@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('study', {
   },
   copyImage:bytes=>ipcRenderer.invoke('copy-map-image',bytes),
   encodeTime:options=>ipcRenderer.invoke('time-encode',options),
+  saveReport:options=>ipcRenderer.invoke('study-report',options),
   saveTime:options=>ipcRenderer.invoke('time-export',options),
   savePairCsv:options=>ipcRenderer.invoke('pair-export',options),
   savePlot:options=>ipcRenderer.invoke('plot-export',options),

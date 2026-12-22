@@ -1,0 +1,46 @@
+import React,{useState} from 'react';
+import {usePlotText} from './locale.jsx';
+
+export function TextReport({text,epoch,name,...attrs}){
+  const t=usePlotText();
+  const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState(null);
+  async function save(){
+    setBusy(true);message('');
+    try{
+      if(window.study?.saveReport){
+        const result=await window.study.saveReport({epoch,name,bytes:new TextEncoder().encode(text),extension:'txt'});
+        if(result==='Canceled')return;
+      }else{
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+        a.download=name+'.txt';
+        try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+      }
+      message(t(window.study?'Saved':'Download requested for')+' '+name+'.txt');
+    }catch(e){message(t(e.message))}finally{setBusy(false)}
+  }
+  async function copy(value){
+    place(null);
+    try{await navigator.clipboard.writeText(value);message(t('Copied'))}catch(e){message(e.message)}
+  }
+  function context(e){
+    e.preventDefault();e.stopPropagation();
+    const node=e.currentTarget,box=node.parentElement,rect=box.getBoundingClientRect();
+    const selection=window.getSelection();
+    const part=selection&&node.contains(selection.anchorNode)&&node.contains(selection.focusNode)&&selection.toString();
+    place({value:part||text,
+      top:box.scrollTop+Math.max(0,Math.min(e.clientY-rect.top,rect.height-42)),
+      left:box.scrollLeft+Math.max(0,Math.min(e.clientX-rect.left,rect.width-104))});
+  }
+  return <article {...attrs} className="xp-root" style={{height:'100%',overflow:'auto',position:'relative'}}
+    onClick={()=>place(null)} onKeyDown={e=>{if(e.key==='Escape')place(null)}}>
+    <div className="xp-row" style={{display:'flex',gap:8,padding:10,position:'sticky',top:0,background:'Canvas',color:'CanvasText'}}>
+      <button data-copy-report="" onClick={()=>copy(text)}>{t('Copy report')}</button>
+      <button data-save-report="" onClick={save} disabled={busy}>{t('Save Regression Results')}</button>
+      <span role="status">{notice}</span>
+    </div>
+    <pre style={{userSelect:'text',font:'13px/1.5 ui-monospace,monospace',margin:14}} onContextMenu={context}>{text}</pre>
+    {menu&&<button data-copy-selection="" autoFocus style={{position:'absolute',top:menu.top,left:menu.left,minWidth:92,padding:6}}
+      onClick={()=>copy(menu.value)} onBlur={()=>place(null)}>{t('Copy')}</button>}
+  </article>;
+}

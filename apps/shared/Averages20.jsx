@@ -4,6 +4,7 @@ import {registerLisaMap} from './lisa-image.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {export116} from './panel116.mjs';
+import {reportText} from './AverageReport.jsx';
 import {Save116} from './Save116.jsx';
 
 const groups={all:'All',selected:'Selected',unselected:'Unselected'};
@@ -59,7 +60,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const [inline,setInline]=useState(false),[confirm,ask]=useState(false);
   const saved=view?.options??{};
   const restoreSeries=saved.seriesName&&time?.groups.some(g=>g.name===saved.seriesName&&
-    JSON.stringify(g.fields)===JSON.stringify(view.fields));
+    JSON.stringify(g.fields.filter(Boolean))===JSON.stringify(view.fields));
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [file,prepare]=useState(null);
   const [field,variable]=useState(restoreSeries?'time:'+saved.seriesName:view?.fields[0]||data.x||cols[0]);
@@ -75,8 +76,9 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   submit.current=run;
   const available=time?.groups||[];
   const series=available.find(g=>field==='time:'+g.name);
-  const names=series?.fields||(extra?[field,extra]:[field]);
-  const labels=series?time.labels:names;
+  const names=series?.fields.filter(Boolean)||(extra?[field,extra]:[field]);
+  const labels=series?time.labels.filter((_,i)=>series.fields[i]):names;
+  const gaps=series?time.labels.filter((_,i)=>!series.fields[i]):[];
   const g1=all?'all':left, g2=all?'all':right;
   const a=first<names.length?first:0,b=last<names.length?last:0;
   const options=JSON.stringify([names,a,b,g1,g2]);
@@ -143,11 +145,12 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const makePanel=results=>export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
     variable:series?.name||field,report,results});
   const title=series?series.name+' ('+labels[0]+'–'+labels.at(-1)+')':names.join(' × ');
+  const snapshot=()=>({report,mode,dataset:data.name,variable:series?.name||field,periods:[labels[a],labels[b]]});
   function runReport(automatic=false){
     if(!current||!report)return;
     if(host&&(!inline||automatic)){
       host.publish('averagesReport',{renderer:'averagesReport',title:t('Diff-in-Diff Regression Report'),
-        keys:data.keys,report,mode,dataset:data.name,variable:series?.name||field,periods:[labels[a],labels[b]]},true);
+        keys:data.keys,...snapshot()},true);
     }else show(true);
     if(saveResults&&!automatic)ask(true);
   }
@@ -157,9 +160,9 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       if(String(revision)!==expected)throw Error('Selection changed');
       const panel=makePanel(results).page(offset,limit);
       if(showReport)runReport(true);
-      return {revision,report,...panel};
+      return {revision,report,reportText:reportText(snapshot(),t),...panel};
     }});
-  },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b]]);
+  },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b],t]);
   const fields=cols.map(c=><option key={c}>{c}</option>);
   const periods=labels.map((l,i)=><option key={i} value={i}>{l}</option>);
   const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{t(setup?'Hide Parameters':'Parameters…')}</button>;
@@ -185,6 +188,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
           {available.map(g=><option key={g.name} value={'time:'+g.name}>{g.name} ({time.labels[0]}–{time.labels.at(-1)})</option>)}
           {fields}
         </select></label>
+        {!!gaps.length&&<small data-omitted-periods="">{t('No variable for this period')} · {gaps.join(', ')}</small>}
         {!series&&<label>{t('Compare with')}<select aria-label="Second period column" value={extra}
           onChange={e=>{second(e.target.value);from(0);to(e.target.value?1:0);}}>
           <option value="">{t('Single period')}</option>{fields.filter(c=>c.key!==field)}
