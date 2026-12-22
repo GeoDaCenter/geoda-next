@@ -116,6 +116,7 @@ function Workspace({ stats, client }) {
         setOpen(null);
         return;
       }
+      if(id?.type==='save-as'){setSignal(null);setOpen(id);return}
       if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);
@@ -153,7 +154,7 @@ function Workspace({ stats, client }) {
   if (open)
     return (
       <SqlEditor
-        key={open + version(stats.epoch, stats.project?.layers || [])}
+        key={JSON.stringify(open) + version(stats.epoch, stats.project?.layers || [])}
         stats={{...stats, tableOrder:state}}
         client={client}
         sql={sql}

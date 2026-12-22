@@ -324,7 +324,7 @@ function Preview({ stats, client, result, busy, fail }) {
 }
 
 export function DataTools(props) {
-  if (['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
+  if (props.initial?.type==='save-as'||['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
   return <ToolPanel {...props}/>;
 }
 

@@ -370,6 +370,14 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       async rates({epoch,settings}) {
         return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
       },
+      async exportProject({epoch,rev,spec}){
+        const valid=()=>latest.current.epoch===epoch&&(!spec.selectedOnly||rev===latest.current.rev);
+        if(!valid())throw Error('Selection or dataset changed. Try again.');
+        const {result:text}=await core.command({op:'study',epoch,spec});
+        const bytes=await projectFile({text,views:[]});
+        if(!valid())throw Error('Selection or dataset changed. Try again.');
+        return bytes;
+      },
       async conversion({epoch,options}){
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },
@@ -455,6 +463,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             // WebMCP must observe the committed table even after a pending brush.
             flushSync(revealTable);
             return !!tablePanel.current&&!tablePanel.current.hidden;
+          },
+          tableTool(detail){
+            flushSync(()=>window.dispatchEvent(new CustomEvent('geoda-selection',{detail})));
           },
           preview:readTablePreview,
           lisaMap:readLisaMap,

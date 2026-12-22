@@ -404,6 +404,13 @@ impl Data {
 
     pub fn study(&self, spec: Value) -> Result<Value, String> {
         let ds=self.table.dataset();
+        if spec["model"] == "export_project" {
+            let name = spec["name"].as_str().ok_or("Missing layer name")?;
+            let subset = spec["selectedOnly"].as_bool().ok_or("Specify the export scope")?;
+            let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
+            let bytes = self.export_project(name.into(), subset, epsg)?;
+            return String::from_utf8(bytes).map(Value::String).map_err(|e| e.to_string());
+        }
         if spec["model"]=="project_info" {return Ok(self.project_information())}
         if spec["model"]=="field_info" {
             let i=ds.columns.iter().position(|f|spec["field"]==f.as_str()).ok_or("Unknown table field")?;

@@ -611,6 +611,34 @@ impl Data {
         Ok(false)
     }
 
+    /// File → Save As creates a new, independent layer. Do not copy graph
+    /// indices, fitted results, hidden layers or brush state into the subset.
+    pub fn export_project(
+        &self,
+        name: String,
+        selected_only: bool,
+        epsg: u32,
+    ) -> Result<Vec<u8>, String> {
+        if self.table.store.is_active() || !valid_name(&name) || name.trim().is_empty() {
+            return Err("Finish selecting features and enter a layer name".into());
+        }
+        let ds = self.table.dataset();
+        let records = ds.keys.iter().enumerate()
+            .filter(|(i, _)| !selected_only || self.table.store.bits()[*i] != 0)
+            .map(|(i, key)| {
+                let row = (0..ds.columns.len()).map(|j| ds.cell(i, j)).collect();
+                Ok((key.clone(), ds.geometries[i].clone(), row))
+            });
+        // Core geometry is already WGS84. Only the source CRS metadata changes.
+        let mut layer = Dataset::from_rows(epsg, ds.columns.clone(), records)?;
+        layer.source_order = ds.source_order;
+        let bytes = Self::new(name, layer)?.save()?;
+        if bytes.len() > 96 * 1024 * 1024 {
+            return Err("Export a smaller project or select fewer features".into());
+        }
+        Ok(bytes)
+    }
+
     pub fn save(&self) -> Result<Vec<u8>, String> {
         if self.table.store.is_active() {
             return Err("Finish the current brush before saving".into());

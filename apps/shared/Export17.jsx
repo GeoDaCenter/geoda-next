@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {parseCRS,wkt,proj4} from './export-crs17.cjs';
 import {spatialFiles,vectorFiles} from './DataTools.mjs';
@@ -35,17 +36,22 @@ export async function writeFile({bytes,extension},name,epoch,rev) {
 }
 
 export function Export17({initial,stats,client,close}) {
+  const t=usePlotText();
+  const preset=typeof initial==='object'?initial:{};
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
   const source=layers.find(l=>l.active)?.epsg;
   const spatial=!!source;
-  const selectedOnly=initial==='export-selected';
-  const [name,setName]=useState(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy'));
-  const [format,setFormat]=useState(spatial?'geojson':'csv');
-  const [coordinates,setCoordinates]=useState(false);
+  const selectedOnly=initial==='export-selected'||preset.selectedOnly;
+  const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
+  const [format,setFormat]=useState(preset.format||(spatial?'geojson':'csv'));
+  const [companion,toggle]=useState(!!preset.createProject);
+  const [ready,offer]=useState(null);
+  const [coordinates,setCoordinates]=useState(!!preset.coordinates);
   const [version,setVersion]=useState('2');
-  const [code,updateCode]=useState(String(source||4326));
-  const [definition,setDefinition]=useState(()=>proj4(source||4326));
+  const initialCRS=preset.epsg||source||4326;
+  const [code,updateCode]=useState(String(initialCRS));
+  const [definition,setDefinition]=useState(()=>proj4(initialCRS));
   function setCode(value){
     updateCode(value);
     try{setDefinition(proj4(parseCRS(value)));}catch{setDefinition('');}
@@ -71,9 +77,9 @@ export function Export17({initial,stats,client,close}) {
   },[epoch,selectedOnly]);
   async function run(task){
     if(busy) return;
-    setBusy(true);setError('');setStatus('');
+    setBusy(true);setError('');setStatus('');offer(null);
     try {await task();}
-    catch(e){setError(e.message || String(e));}
+    catch(e){setError(t(e.message || String(e)));}
     finally {setBusy(false);}
   }
   function inspect(input){
@@ -94,7 +100,7 @@ export function Export17({initial,stats,client,close}) {
         wkt(epsg);
       }
       setCode(String(epsg));
-      setStatus('Copied EPSG:'+epsg);
+      setStatus(t('Copied EPSG:')+epsg);
     });
   }
   function submit(e){
@@ -111,84 +117,105 @@ export function Export17({initial,stats,client,close}) {
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       });
+      const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
+        spec:{model:'export_project',name:base,selectedOnly:!!selectedOnly,epsg:spatial?(projected||format==='geojson'?epsg:source):0}}):null;
       if (!latest.current || latest.current.epoch!==epoch ||
           (selectedOnly && latest.current.rev!==rev) || result.rows!==count)
         throw Error('Selection or dataset changed. Try again.');
       const message=await writeFile(result,base,epoch,selectedOnly?rev:null);
-      setStatus(message);
+      setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m)));
+      if(copy&&message!=='Canceled'){
+        if(window.geoTable?.saveExport){
+          const saved=await writeFile({bytes:copy,extension:'gda'},base,epoch,selectedOnly?rev:null);
+          setStatus(previous=>previous+' · '+(saved==='Canceled'?t('Project canceled'):saved.replace(/^Saved /,t('Saved '))));
+        }else offer({copy,base});
+      }
     });
   }
+  if(selectedOnly&&!count)return <section id="export-empty" role="alertdialog" aria-labelledby="export-info"
+    style={{padding:24}} onKeyDown={e=>{if(e.key==='Escape')close()}}>
+    <p id="export-info">{t('Please select features first.')}</p>
+    <button autoFocus onClick={close}>{t('OK')}</button>
+  </section>;
   return <form id="export-dialog" className="sql-workspace tool-workspace" onSubmit={submit}
       onKeyDown={e=>{if(e.key==='Escape' && !busy) close();}}>
     <header>
-      <button id="export-close" type="button" disabled={busy} onClick={close}>‹ Table</button>
-      <h1>{selectedOnly?'Save Selected As':'Save As'}</h1>
-      <span>{count.toLocaleString('en-US')} of {rows.toLocaleString('en-US')}</span>
+      <button id="export-close" type="button" disabled={busy} onClick={close}>‹ {t('Table')}</button>
+      <h1>{t(selectedOnly?'Save Selected As':'Save As')}</h1>
+      <span>{count.toLocaleString('en-US')} / {rows.toLocaleString('en-US')}</span>
     </header>
-    <section aria-label="Export data">
-      <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');}}>
-        <label>Output file
+    <section aria-label={t('Export data')}>
+      <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
+        <label>{t("Output file")}
           <input id="export-name" value={name} onChange={e=>setName(e.target.value)} />
         </label>
-        <label>Format
+        <label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
             {Object.entries(types).filter(([k])=>spatial || ['csv','dbf'].includes(k))
-              .map(([id,label])=><option key={id} value={id}>{label}</option>)}
+              .map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
           </select>
         </label>
         {format==='csv' && spatial && <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
           <input type="checkbox" id="export-xy" style={{width:15,height:15}} checked={coordinates}
-            onChange={e=>setCoordinates(e.target.checked)}/> Include geometry (X / Y for points, WKT for polygons)
+            onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
         </label>}
-        {format==='geojson' && <small className="tool-wide">GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.</small>}
+        {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
-          <label>GML version
+          <label>{t("GML version")}
             <select id="export-gml" value={version} onChange={e=>setVersion(e.target.value)}>
               <option value="2">GML 2 · MultiPolygon</option>
               <option value="3.2">GML 3.2 · MultiSurface</option>
             </select>
           </label>
-          <small className="tool-wide">Geometry and attributes are written together. Field names are adjusted for XML compatibility.</small>
+          <small className="tool-wide">{t("Geometry and attributes are written together. Field names are adjusted for XML compatibility.")}</small>
         </>}
-        {format==='shp' && <small className="tool-wide">Open the ZIP directly or extract its files. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.</small>}
-        {['shp','dbf'].includes(format) && <small className="tool-wide">DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.</small>}
+        {format==='shp' && <small className="tool-wide">{t("Open the ZIP directly or extract its files. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.")}</small>}
+        {['shp','dbf'].includes(format) && <small className="tool-wide">{t("DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.")}</small>}
         {projected && <>
-          <label>Coordinate reference system
-            {source && <small>Source EPSG:{source}</small>}
+          <label>{t("Coordinate reference system")}
+            {source && <small>{t('Source EPSG:')}{source}</small>}
             <select id="export-crs" value={Object.hasOwn(projections,code)?code:'custom'}
                 onChange={e=>setCode(e.target.value==='custom'?'':e.target.value)}>
-              {Object.entries(projections).map(([n,text])=><option key={n} value={n}>{text}</option>)}
-              <option value="custom">Other WGS 84 UTM zone…</option>
+              {Object.entries(projections).map(([n,text])=><option key={n} value={n}>{t(text)}</option>)}
+              <option value="custom">{t("Other WGS 84 UTM zone…")}</option>
             </select>
           </label>
-          <label>EPSG code
+          <label>{t("EPSG code")}
             <input id="export-epsg" placeholder="32601–32660 / 32701–32760" value={code}
               onChange={e=>setCode(e.target.value)}/>
           </label>
-          <label className="tool-wide">CRS (proj4 format)
+          <label className="tool-wide">{t("CRS (proj4 format)")}
             <input id="export-proj4" value={definition} onChange={e=>setProjection(e.target.value)}
-              placeholder="Paste PROJ.4 or an EPSG code" spellCheck={false}/>
+              placeholder={t('Paste PROJ.4 or an EPSG code')} spellCheck={false}/>
           </label>
           <div className="tool-open tool-wide" id="export-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{
             e.preventDefault();
             if(!busy&&e.dataTransfer.files.length)inspect([...e.dataTransfer.files]);
           }}>
-            <button type="button" id="export-copy" onClick={()=>file.current.click()}>Copy CRS from file…</button>
+            <button type="button" id="export-copy" onClick={()=>file.current.click()}>{t("Copy CRS from file…")}</button>
             <input type="file" hidden multiple ref={file} accept={vectorFiles+',.zip'} id="export-source"
               onChange={e=>{const files=[...e.target.files];e.target.value='';if(files.length) inspect(files);}} />
             {layers.filter(l=>!l.active && l.epsg).map((l,i)=>
-              <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>Copy from {l.name}</button>)}
+              <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>{t('Copy from')} {l.name}</button>)}
           </div>
-          <small className="tool-wide">Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.</small>
+          <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>
         </>}
-        {selectedOnly && !count && <small className="tool-wide">Select observations in the map, plot or table first.</small>}
+        <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
+          <input id="export-project" type="checkbox" style={{width:15,height:15}} checked={companion}
+            onChange={e=>toggle(e.target.checked)}/>{t('Create a project file?')}
+        </label>
+        {companion&&<small className="tool-wide">{t('The separate .gda contains these rows of the active layer, with original field names and geometry.')}</small>}
+        {ready&&<button id="export-download-project" type="button"
+          onClick={()=>writeFile({bytes:ready.copy,extension:'gda'},ready.base).then(()=>offer(null)).catch(e=>setError(e.message))}>
+          {t('Download project')} · {ready.base}.gda</button>}
         {status && <p id="export-result" className="tool-wide" role="status">{status}</p>}
       </fieldset>
     </section>
     {error && <div role="alert" className="tool-error">{error}</div>}
     <footer>
-      <span>{busy?'Preparing export…':stats.name}</span>
-      <button id="export-save" disabled={!enabled} type="submit">Save</button>
+      <span>{busy?t('Preparing export…'):stats.name}</span>
+      <button id="export-cancel" disabled={busy} type="button" onClick={close}>{t('Cancel')}</button>
+      <button id="export-save" disabled={!enabled} type="submit">{t('Save')}</button>
     </footer>
   </form>;
 }

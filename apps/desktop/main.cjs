@@ -125,6 +125,21 @@ ipcMain.handle('map-image', (event, epoch)=>{
   return studies.mapImage(epoch,win);
 });
 ipcMain.handle('map-export',(event,options)=>saveExport(event,options,true));
+ipcMain.handle('table-project-copy',async(event,{epoch,rev,spec})=>{
+  const valid=()=>fromTable(event,epoch)&&!loading&&!closing&&(!spec.selectedOnly||rev===latest.rev);
+  if(spec?.model!=='export_project'||!valid())throw Error('Selection or dataset changed. Try again.');
+  const text=await studies.automation.query(epoch,spec);
+  if(!valid())throw Error('Selection or dataset changed. Try again.');
+  const tmp=sql.stageProject();
+  try{
+    const target=tmp.target+'.gda';
+    await fs.promises.writeFile(tmp.target,text,{flag:'wx',mode:0o600});
+    await sql.project(tmp.target,target,true,[]);
+    if(!valid())throw Error('Selection or dataset changed. Try again.');
+    if((await fs.promises.stat(target)).size>96*1024*1024)throw Error('Export exceeds 96 MiB.');
+    return await fs.promises.readFile(target);
+  }finally{await tmp.cleanup()}
+});
 ipcMain.handle('table-export',(event,options)=>saveExport(event,options,false));
 ipcMain.handle('classification-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
@@ -161,7 +176,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
+  const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
@@ -1211,6 +1226,7 @@ app.whenReady().then(async () => {
           if(!panels.has('connect'))throw Error('Cannot open source window');
         },
         openSample:openSampleFromTool,
+        tableTool,
         showTable(){
           showTable();
           return table.isVisible();

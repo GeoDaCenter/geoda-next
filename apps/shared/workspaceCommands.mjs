@@ -1,5 +1,6 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {parseCRS as parseExportCRS} from './export-crs17.cjs';
 import fileTypes from './formats82.cjs';
 import {endpoint53} from './request53.js';
 import {classicSpec,saveColumns} from './classicRegression.cjs';
@@ -171,6 +172,8 @@ export const workspaceTools=[
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326.',
     {epoch,name:string(128),x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
+  tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records.',
+    {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice('geojson','gpkg','shp','gml','csv','dbf'),epsg:integer(1,99999)},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
@@ -764,6 +767,23 @@ export async function workspaceCommand(name,args,host){
     const info=await host.query(epoch,{model:'project_info'});
     current();
     return {epoch,...info};
+  }
+  if(name==='geoda_save_as'){
+    const {selectedOnly=false,createProject=false,filename,coordinates=false,epsg}=args;
+    const {records,sourceEpsg,selected}=await host.query(epoch,{model:'project_info'});
+    current();
+    const format=args.format??(sourceEpsg?'geojson':'csv');
+    if(selectedOnly&&!selected)throw Error('Please select features first.');
+    if(filename!==undefined&&(!filename.trim()||filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename)||new TextEncoder().encode(filename).length>200))
+      throw Error('Choose a file name without a path, up to 200 bytes.');
+    if(!sourceEpsg&&!['csv','dbf'].includes(format)||coordinates&&(!sourceEpsg||format!=='csv'))
+      throw Error('Choose a compatible export format.');
+    if(epsg!=null){
+      if(!coordinates&&!['shp','gpkg','gml'].includes(format))throw Error('This format does not accept an EPSG code.');
+      parseExportCRS(String(epsg));
+    }
+    await host.tableTool({type:'save-as',...args,format,selectedOnly});
+    return {epoch,format,selectedOnly,rows:selectedOnly?selected:records,createProject,awaitingInput:true};
   }
   if(name==='geoda_table_show'){
     const visible=await host.showTable();

@@ -12,7 +12,7 @@
 |---:|---|---|---|---|
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
-|3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
+|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1，源数据覆盖与其他格式待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
@@ -506,6 +506,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。实操旧版 File → New → ESRI File Geodatabase，选择 .gdb 目录后 Layer names 默认 towns。单击第二项 projected 后 OK，地图和项目信息显示 2 行、3 字段及米制范围。其 EPSG 标签与实际投影不一致，按源数据和 GDAL 的 EPSG:3857 核对。
 - Connect 新增目录选择和图层列表。MCP / WebMCP 的 geoda_connect_source 支持 source=file、format=gdb 和可选 layer，仅预选，仍需用户选择目录并确认。限单个目录 64 MiB，只采集顶层白名单数据文件。桌面用 DuckDB，浏览器以独立 GDAL Worker 绕开文件占用冲突，继续交给共享 Rust 导入。未实现写回 GDB。
 - tests/integration/filegdb209.py 用 ogr2ogr 生成两层。visit209 向真实目录控件注入 FileList（未自动点击系统选择器），Desktop 中文、Web 英文均核对顺序、3/2 行、投影、经纬边界误差 < 1e-7°、001/002 文本、City、count 及 .gda 重开。证据 runs/phase209。共用 Worker 调用改动后另核 Web MapInfo；book82 历史菜单按原始摘要回放，保留新采集的完整格式检查。
+
+### 3.1　Save As / Save Selected As · 阶段 210
+
+- 旧版在没有选择时直接提示 Please select features first。存在选择时 File 和 Database 两页，文件页可选格式、复制或输入 proj4，Create a project file? 默认关闭，勾选未增加输入框，Cancel 返回原图。对照[卷一图 2.26](https://lanselin.github.io/introbook_vol1/queries.html#saveselected)和[§3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection)。
+- Next 使用双语表格工具页，空选择显示提示。MCP / WebMCP 的 geoda_save_as 仅打开和预填，禁止路径和无效 CRS 组合。勾选后共享 Rust 核心从活动图层复制行键、原始字段和几何，独立 .gda 不含外部路径、其他层、原分析结果、格式设置或权重。桌面第二次选择保存位置，Web 显式点击下载项目。源文件不覆盖，桌面仅独占创建。
+- visit210 通过。Electron 中文、Chromium 英文以 Carjackings 的 Date 筛出十一月 207/1412 行，验证无选区提示、另存全部默认值、取消和无效参数，实际生成 November.gpkg 和 November.gda。原选区及版本未变。重开逐一核对 207 个键，16 列、EPSG:32616、单层、无残留选择。ogrinfo 独立读取桌面 GeoPackage 确认 207 点、同一投影。截图及结果 runs/phase210。未做远程数据库写回，其他导出格式另列。
 
 ## 复核依据
 

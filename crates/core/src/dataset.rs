@@ -24,7 +24,7 @@ pub const MAX_COLUMNS: usize = 512;
 type Position = [f64; 2];
 type Polygon = Vec<Vec<Position>>;
 
-#[derive(Debug, serde::Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, Deserialize)]
 pub enum Geometry {
     Empty,
     Point(Position),

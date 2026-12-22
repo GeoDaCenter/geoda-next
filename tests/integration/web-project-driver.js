@@ -16,6 +16,22 @@ async function run(){
       const image=reply.content.find(c=>c.type==='image'&&c.mimeType==='image/png');
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
+    async exportPair(wait){
+      const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+      const blobs=new Map(),files=new Map();
+      try{
+        URL.createObjectURL=blob=>{const url=create.call(URL,blob);blobs.set(url,blob);return url};
+        HTMLAnchorElement.prototype.click=function(){files.set(this.download,blobs.get(this.href))};
+        q('#export-save').click();
+        await wait(()=>{
+          if(q('.tool-error'))throw Error(q('.tool-error').textContent);
+          return !!q('#export-download-project:enabled');
+        },'Prepare project');
+        q('#export-download-project').click();
+        project=files.get('November.gda');
+        if(await project.slice(8,12).text()!=='DUCK'||await files.get('November.gpkg').slice(0,6).text()!=='SQLite')throw Error('Format');
+      }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
+    },
     async save(wait){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       try{
