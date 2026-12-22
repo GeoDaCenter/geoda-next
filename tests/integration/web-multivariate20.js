@@ -52,6 +52,9 @@ async function ready(kind){
 async function open(kind,facet){
   await menu('Explore',facet?'conditional-'+facet:kind,facet?'conditional':null);
   if(['bubble','3d','pcp','conditional'].includes(kind)){
+    if(kind==='bubble'||kind==='3d'){
+      for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
+    }
     await click(plot(kind)+' [data-variables40][open] [data-variable-ok]');
     await wait(()=>!q(plot(kind)+' [data-variables40]'),kind+' accept variables');
   }
@@ -90,24 +93,35 @@ async function run(ctx){
   await ctx.settled();
   await open('bubble');
   await counts('bubble','[data-multi-class]',[0,90,225,152,82,21]);
-  await set('[data-bubble-scale]','0.25');
+  await click('[data-multi-options]');
+    await click('[data-adjust-bubble]');
+    await set('[data-bubble-scale]','0.25');
+    await click('dialog button[type=submit]');
+    await click('[data-multi-options]');
+    await click('[data-submenu="Classification Themes"]');
   await set('select[aria-label="Classification Themes"]','none');
   await ready('bubble');
   q(area('bubble')).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
-  await set('[data-fill-opacity]','0');
+  await click('[data-submenu=Color]');
+    await set('[data-fill-opacity]','0');
   await click('[data-multi-options]');
-  await set('[data-field="1"]','ppov_20');
+  await click('[data-multi-options]');
+    await click('[data-submenu=Data]');
+    await set('[data-field="1"]','ppov_20');
   await set('[data-field="2"]','');
   await set('[data-field="3"]','Region');
-  await set('select[aria-label="Classification Themes"]','unique');
+  await click('[data-back]');
+    await click('[data-submenu="Classification Themes"]');
+    await set('select[aria-label="Classification Themes"]','unique');
   const regions=[45,50,41,155,20,68,70,121];
   await counts('bubble','[data-multi-class]',regions);
   await click('[data-multi-class="7"]');
   await linked(slots(r=>r.Region===8));
   await click('[data-multi-options]');
   const epoch=ctx.state().epoch;
-  const save=all('.lisa-actions button').find(b=>b.textContent==='Save Categories');
-  check(save,'Save Categories');save.click();
+  await click('[data-submenu="Save & Export"]');
+  await click('[data-save-classes]');
+  await click('.m20 dialog button[type=submit]');
   await wait(()=>ctx.state().epoch!==epoch,'Save categories to table');
   await ctx.settled();
   await close('bubble');
@@ -125,6 +139,8 @@ async function run(ctx){
   await click('[data-project="2"]');
   await set('input[aria-label="Zoom"]','1.5');
   await click('[data-cube-select]');
+    for(let j=0;j<3;j++)await set('[data-cube-axis="size'+j+'"]','0.2');
+    await wait(()=>q('.cube165[data-editing=false]'),'3D box gesture');
   const extrema=axes.map(n=>{const values=rows.map(r=>r[n]);return [Math.min(...values),Math.max(...values)]});
   const subset=slots(r=>axes.every((n,j)=>Math.abs((r[n]-extrema[j][0])/(extrema[j][1]-extrema[j][0])-.5)<=.1+1e-12));
   await linked(subset);

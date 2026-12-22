@@ -133,13 +133,16 @@ export function cubeSelection(columns,names,ranges,{center,size}){
   }
   return slots;
 }
+export function cubeLength(W,H,zoom=1){
+  // A unit cube viewed from 1.5 units has a 2:1 front/back ratio.
+  return Math.max(1,Math.min(W-36,H-36))*(2/3)*zoom;
+}
 export function project([x,y,z],{angles,W,H,zoom=1}){
-  // +Y is vertical before rotating. X and Z span the floor.
   const [yaw,pitch]=angles.map(a=>a*Math.PI/180);
   const u=x*Math.cos(yaw)-z*Math.sin(yaw),v=x*Math.sin(yaw)+z*Math.cos(yaw);
   const depth=v*Math.cos(pitch)-y*Math.sin(pitch);
-  const scale=3.8/(3.8+depth);
-  const length=Math.max(1,Math.min(W-128,H-44))*.57*zoom;
+  const scale=1.5/(1.5-depth);
+  const length=cubeLength(W,H,zoom);
   return [W/2+length*u*scale,H/2-length*(v*Math.sin(pitch)+y*Math.cos(pitch))*scale,depth,scale];
 }
 function edges(center,size,segment){
@@ -150,30 +153,32 @@ function edges(center,size,segment){
   }
 }
 export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
-  const {columns,angles,zoom=1,projectTo=[],radius=4.5,point}=opts;
-  const axes={angles,W,H,zoom,ranges};
+  const {columns,angles,zoom=1,projectTo=[],radius=3,point='#ffffff',night=true,t=s=>s}=opts;
+  const axes={angles,W,H,zoom,ranges:opts.result?.bounds??ranges};
   const view=p=>project(p,axes);
-  const hues=['#138573','#3977a6','#8b5ab2'];
+  const hues=night?['#ff40ff','#21ea55','#32eafa']:['#ac00ac','#12813f','#047a99'];
   edges([0,0,0],[1,1,1],(from,to,j,mask)=>{
-    path([view(from),view(to)],mask?'#c9d9e1':hues[j],mask?1:1.8);
+    path([view(from),view(to)],mask?(night?'#dadada':'#516373'):hues[j],mask?1:1.8);
     if(!mask){
       const [u,v]=view(to);
-      label('XYZ'[j]+' · '+names[j],u+(u>W/2?9:-9),v,u>W/2?'left':'right',hues[j],12,true,Math.max(1,Math.min(116,u-10,W-u-10)));
+      label('XYZ'[j],Math.max(10,Math.min(W-10,u+(u>W/2?12:-12))),
+        Math.max(10,Math.min(H-10,v-10)),'center',hues[j],13,true,22);
     }
   });
-  const xyz=valid.map(i=>{
-    const p=cubePoint(columns,names,i,ranges);
+  const xyz=[];
+  for(const i of valid){
+    const p=cubePoint(columns,names,i,axes.ranges);
     for(const axis of projectTo){
       const projected=p.slice(); projected[axis]=-.5;
-      const [x,y]=view(projected);
-      ctx.beginPath();ctx.arc(x,y,Math.max(1,radius*.6),0,2*Math.PI);
-      ctx.fillStyle=hues[axis]+'66';ctx.fill();
+      const [x,y,,k]=view(projected);
+      ctx.beginPath();ctx.arc(x,y,Math.max(1,radius*.6*k*zoom),0,2*Math.PI);
+      ctx.fillStyle=point+'99';ctx.fill();
     }
-    return [i,...view(p)];
-  });
-  xyz.sort((u,v)=>v[3]-u[3]);
-  for(const [i,x,y,z,scale] of xyz)dot(x,y,i,radius*scale,point||(z>0?'#508db2':'#116190'));
-  return {axes,caption:'Perspective · '+angles[0]+'° azimuth · '+angles[1]+'° elevation · '+Math.round(zoom*100)+'%'};
+    if(opts.dataPoints!==false)xyz.push([i,...view(p)]);
+  }
+  xyz.sort((u,v)=>u[3]-v[3]);
+  for(const [i,x,y,z,scale] of xyz)dot(x,y,i,radius*scale*zoom,point);
+  return {axes,caption:t('Perspective')+' · '+t('Azimuth')+' '+angles[0]+'° · '+t('Elevation')+' '+angles[1]+'° · '+Math.round(zoom*100)+'%'};
 }
 export function cubeOverlay(ctx,axes,options){
   const {names,columns,box,selected,neighbors,connections,lineWidth,lineColor}=options;

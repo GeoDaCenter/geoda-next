@@ -27,7 +27,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase164'?require('./visit164.cjs').bubble:
+  const special=stage==='--phase165'?require('./visit165.cjs').cube:
+    stage==='--phase164'?require('./visit164.cjs').bubble:
     stage==='--phase163'?require('./visit163.cjs').matrix:
     process.argv.includes('--appearance')?require('./visit162.cjs').appearance:
     process.argv.includes('--toolbar-hd')?require('./desktop-toolbar-hd.cjs').desktopToolbar:
@@ -39,20 +40,21 @@ async function run(){
     process.argv.includes('--animation')?require('./visit155.cjs').animation:null;
   const visit=special??(scenario?require('./visit145.cjs')[scenario]:roundTrip?require('./visit144.cjs').roundTrip:controls);
   const output=path.join(tmp,'cartogram.png');
-  const plots=stage==='--phase164'||stage==='--phase163'||process.argv.includes('--classic-plots');
+  const plots=stage==='--phase165'||stage==='--phase164'||stage==='--phase163'||process.argv.includes('--classic-plots');
   if(plots||process.argv.includes('--cartogram-output'))dialog.showSaveDialog=async()=>({canceled:false,filePath:output});
   const result=await visit({call,
     menu(_,id){Menu.getApplicationMenu().getMenuItemById(id).click()},
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }
       throw Error('Missing '+page+' for '+step);
     },
     async save(wait){
+      if(plots)await wait(()=>fs.existsSync(output)&&fs.statSync(output).size>1000,'Finish PNG export before switching dialogs');
       dialog.showSaveDialog=async()=>({canceled:false,filePath:project});
       await js(windowFor('index'),()=>document.querySelector('[data-tool=SAVE]').click());
       await wait(()=>fs.existsSync(project)&&js(windowFor('index'),()=>document.querySelector('[data-tool=SAVE]').innerText.includes('Saved')),'DuckDB save');

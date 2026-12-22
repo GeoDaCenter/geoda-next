@@ -61,6 +61,9 @@ struct Quad {
     // GeoDa's multicolor histogram shows the selected fraction in the
     // original bin color, dimming the remainder of each bar.
     if (!overlay && view.selection != 0u) { color.a *= .18; }
+  } else if (overlay && mark.kind == 7u) {
+    let rgb = u32(mark.xyuv.z);
+    color = vec4f(f32(rgb >> 16u),f32((rgb >> 8u) & 255u),f32(rgb & 255u),255.) / 255.;
   } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
   else if (view.selection != 0u) { color.a *= .84; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
@@ -68,10 +71,17 @@ struct Quad {
 }
 @fragment fn fragment(q:Quad) -> @location(0) vec4f {
   let edge = abs(q.local)-q.radius;
-  let outer = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u || q.kind==6u);
+  let outer = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u || q.kind==6u || q.kind==7u);
   let d = select(outer,abs(outer+0.55)-0.55,q.kind==6u);
   // Keep a visible 1px outline even for fully transparent bubble fills.
   let opacity = select(q.color.a,max(q.color.a,.90),q.kind==4u && d > -1.);
   let alpha = opacity * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
-  return vec4f(q.color.rgb*alpha,alpha);
+  var rgb = q.color.rgb;
+  if (q.kind == 7u) {
+    let xy = q.local / max(q.radius,vec2f(.001));
+    let normal = vec3f(xy,sqrt(max(0.,1.-dot(xy,xy))));
+    let light = max(0.,dot(normal,normalize(vec3f(-.35,-.6,.75))));
+    rgb = rgb * (.24 + .76*light) + vec3f(.14*pow(light,24.));
+  }
+  return vec4f(rgb*alpha,alpha);
 }

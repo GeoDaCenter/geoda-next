@@ -22,6 +22,14 @@ struct Options {
     lowess: Option<Smoother>,
     neighbors: bool,
     distances: bool,
+    brush: Option<CubeBrush>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CubeBrush {
+    center: [f64; 3],
+    size: [f64; 3],
 }
 
 fn theme(ds: &Dataset, request: Option<Value>) -> Result<Value, String> {
@@ -208,6 +216,39 @@ fn cube(
     if rows.is_empty() {
         return Err("No complete observations".into());
     }
+    // Each axis uses its own finite range. A hit requires a complete XYZ
+    // observation. Camera orientation and projection planes never enter the test.
+    let bounds: Vec<[f64; 2]> = c
+        .iter()
+        .map(|column| {
+            let mut lo = f64::INFINITY;
+            let mut hi = f64::NEG_INFINITY;
+            for &v in column.iter().filter(|v| v.is_finite()) {
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+            if lo == hi { [lo - 1., hi + 1.] } else { [lo, hi] }
+        })
+        .collect();
+    if let Some(brush) = o.brush {
+        if brush.center.iter().any(|v| !(-0.5..=0.5).contains(v))
+            || brush.size.iter().any(|v| !(0.0001..=1.).contains(v))
+        {
+            return Err("Invalid normalized 3D selection box".into());
+        }
+        let keys: Vec<_> = rows
+            .iter()
+            .filter(|&&i| {
+                (0..3).all(|j| {
+                    let [lo, hi] = bounds[j];
+                    let u = (c[j][i] - lo) / (hi - lo) - 0.5;
+                    (u - brush.center[j]).abs() <= brush.size[j] / 2. + 1e-12
+                })
+            })
+            .map(|&i| &ds.keys[i])
+            .collect();
+        return Ok(json!({"keys":keys,"bounds":bounds}));
+    }
     let mut pairs = Vec::new();
     if o.distances {
         if rows.len() < 2 {
@@ -226,7 +267,7 @@ fn cube(
     } else {
         None
     };
-    Ok(json!({"n":rows.len(),"pairs":pairs,"neighbors":neighbors}))
+    Ok(json!({"n":rows.len(),"pairs":pairs,"neighbors":neighbors,"bounds":bounds}))
 }
 
 fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {

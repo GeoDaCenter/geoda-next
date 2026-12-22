@@ -7,7 +7,8 @@ const rectangle = 0,
   disc = 2,
   square = 3,
   coloredBin = 5,
-  ring = 6;
+  ring = 6,
+  sphere = 7;
 
 function rgba(hex, alpha = 1) {
   const rgb = parseInt(hex.slice(1), 16);
@@ -94,17 +95,18 @@ export function pack(scene, buffer) {
   for (const l of lines) polyline(l.coords, 1.15, l.color ? rgba(l.color, scene.lineAlpha) : wire, l.i + 1);
   polyline(curve, 2.7, teal, 0);
   const dense = !scene.bubble && points.count > 50000;
+  const highlight=scene.sphere?parseInt(scene.highlight.slice(1),16):0;
   const colors = scene.palette.map((c) => rgba(c, dense ? 1 : (scene.opacity ?? 0.72)));
   for (let j = 0; j < points.count; j++)
     emit(
       points.x[j],
       points.y[j],
-      0,
+      highlight,
       0,
       dense ? 1 : points.radius[j],
       colors[scene.colors[j]],
       points.slots[j] + 1,
-      scene.bubble ? (scene.outlines===false?disc:4) : dense ? square : scene.hollow ? ring : disc
+      scene.sphere && !dense ? sphere : scene.bubble ? (scene.outlines===false?disc:4) : dense ? square : scene.hollow ? ring : disc
     );
   if (Math.max(stride, offset * 4) !== buffer.byteLength) throw Error('Incorrect plot geometry size');
 }

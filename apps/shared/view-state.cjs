@@ -131,7 +131,7 @@ const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
 function multiOptions(kind,fields,o){
   const settings={};
-  const flags=kind==='bubble'?['axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats']:kind==='3d'?['rotate','distances','neighbors','connections']:[];
+  const flags=kind==='bubble'?['axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
   for(const key of [...flags,'status']){
     if(key in o){
       if(typeof o[key]!=='boolean')return null;
@@ -157,7 +157,7 @@ function multiOptions(kind,fields,o){
       settings.projectTo=a.slice();
     }
     if(o.brushCenter!==undefined||o.brushSize!==undefined){
-      if(!triple(o.brushCenter,-.5,.5)||!triple(o.brushSize,.01,1))return null;
+      if(!triple(o.brushCenter,-.5,.5)||!triple(o.brushSize,.0001,1))return null;
       settings.brushCenter=o.brushCenter.slice();
       settings.brushSize=o.brushSize.slice();
     }
@@ -169,7 +169,7 @@ function multiOptions(kind,fields,o){
     settings.colorField=color;
     if(!classification(settings,{theme:kind==='bubble'?'stddev':'none',k:6,...o},'theme','k','colorCuts',true))return null;
   }
-  for(const key of kind==='3d'?['point','lineColor']:kind==='bubble'?['point','background','legendBackground']:['point']){
+  for(const key of kind==='3d'?['point','lineColor','background','highlight']:kind==='bubble'?['point','background','legendBackground']:['point']){
     if(o[key]===undefined)continue;
     if(typeof o[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(o[key]))return null;
     settings[key]=o[key];

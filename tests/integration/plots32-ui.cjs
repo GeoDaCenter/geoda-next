@@ -60,19 +60,32 @@ async function exercisePlots32(kind){
     await click('[data-distribution-options]');
     return {mean,selected:await linked(5)};
   }
-  if(kind==='bubble'||kind==='3d'||kind==='pcp'||kind==='conditional')await click('[data-variables40][open] [data-variable-ok]');
+  if(kind==='bubble'||kind==='3d'){
+      for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
+    }
+    await click('[data-variables40][open] [data-variable-ok]');
   await wait(draw,'drawing');
   if(kind==='bubble'){
     const initial=await counts('[data-multi-class]',[0,90,225,152,82,21]);
+    await click('[data-multi-options]');
+    await click('[data-adjust-bubble]');
     await set('[data-bubble-scale]','0.25');
+    await click('dialog button[type=submit]');
+    await click('[data-multi-options]');
+    await click('[data-submenu="Classification Themes"]');
     await set('select[aria-label="Classification Themes"]','none');
     await wait(()=>draw()&&!q('[data-multi-class]'),'Themeless');
     context();
+    await click('[data-submenu=Color]');
     await set('[data-fill-opacity]','0');
     await click('[data-multi-options]');
+    await click('[data-multi-options]');
+    await click('[data-submenu=Data]');
     await set('[data-field="1"]','ppov_20');
     await set('[data-field="2"]','');
     await set('[data-field="3"]','Region');
+    await click('[data-back]');
+    await click('[data-submenu="Classification Themes"]');
     await set('select[aria-label="Classification Themes"]','unique');
     const regions=await counts('[data-multi-class]',[45,50,41,155,20,68,70,121]);
     await click('[data-multi-class="7"]');
@@ -85,14 +98,16 @@ async function exercisePlots32(kind){
     await click('[data-nearest="3"]');
     await linked(2);
     if(pairs[2].split(' ↔ ').sort().join()!=='20156,20405')throw Error('Nearest pair '+pairs);
-    context();
+    await click('[data-cube-page="1"]');
     await set('[aria-label="Rendering quality"]','2');
     await set('[aria-label="Point radius"]','6');
     await set('[aria-label="Line width"]','2');
-    await click('[data-multi-options]');
+    await click('[data-cube-page="0"]');
     await click('[data-project="2"]');
     await set('[aria-label="Zoom"]','1.5');
     await click('[data-cube-select]');
+    for(let j=0;j<3;j++)await set('[data-cube-axis="size'+j+'"]','0.2');
+    await wait(()=>q('.cube165[data-editing=false]'),'3D box gesture');
     const center=await linked(3);
     await set('[data-cube-axis="size0"]','0.4');
     return {pairs,center,selected:await linked(9)};

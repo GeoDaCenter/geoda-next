@@ -72,9 +72,9 @@ const defaultCuts=()=>custom32('0');
 const isDefault=(cols,fields)=>fields.every(f=>cols.includes(f));
 import {bank2013} from './mds36.mjs';
 function chooseFields(kind,columns,data,facet){
-  if(kind==='bubble'&&columns.length>=2){
+  if((kind==='bubble'||kind==='3d')&&columns.length>=2){
     const [x,y]=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n));
-    return [x,y,columns[0]];
+    return kind==='3d'?[x,y,...columns.filter(f=>f!==x&&f!==y).slice(0,1)]:[x,y,columns[0]];
   }
   if(kind==='pcp'&&isDefault(columns,bank2013))return bank2013;
   const fields=kind==='conditional'?facet==='map'?['ppov_20','pfood_20','peduc_20','pheal_20']:
@@ -195,7 +195,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   }));
   const update=patch=>editDisplay(current=>({...current,...patch}));
   const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??1);
-  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':'#2c74b0'));
+  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':'#2c74b0'));
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState(null);
@@ -248,13 +248,13 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const result=answer?.result;
   useEffect(()=>{
     if(!current)return;
-    if(!result){if(bubble||pc)record?.(null,null);return}
+    if(!result){if(bubble||pc||cube3)record?.(null,null);return}
     const shared={shape,point,status};
     if(conditional){
       record?.(conditionalFields(names,settings),{...settings,regression,hinge,...shared},
         {rows:result.rows.length,cols:result.cols.length,counts:result.panels.map(p=>p.slots.length)});
     }else if(cube3){
-      record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length});
+      record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length,bounds:result.bounds});
     }else{
       const style=bubble?{scale,opacity,standard,...display}:{standard,showStats,showAxes,digits};
       const values=result.color&&categoryCodes(result.color);
@@ -281,10 +281,10 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     onStatistics(stats);
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
-    kind,t,...(bubble?{...display,paper:display.background}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    kind,t,...(bubble?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,t,bubble,display,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,t,bubble,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
@@ -305,7 +305,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         const values=categoryCodes(result.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
-      const image=action==='legend'?legendPng(spec):exportPlot.current(bubble?display.background:undefined);
+      const image=action==='legend'?legendPng(spec):exportPlot.current(bubble?display.background:cube3?cube.background:undefined);
       await plotImage(action!=='image',image,epoch,titles[kind]);
     }catch(e){warn(e.message);}
   }
@@ -364,8 +364,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         <label><input data-origin="" type="checkbox" checked={display.origin}
           onChange={e=>update({origin:e.target.checked})}/>{t('Show Axes Through Origin')}</label>
       </>}
-        {cube3&&cube.controls}
-      {cube3&&cube.options}
+
       {pc&&<>
         <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>
         <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>Show Axes</label>
@@ -374,7 +373,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>{t('Show Status Bar')}</label>
       </>,
       Color:!micromap&&<>
-      {!micromap&&<label>{t('Color')}<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
+      {!micromap&&<label>{t(cube3?'Point Color':'Color')}<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
+      {cube3&&cube.options}
       {bubble&&<>
         <label><input type="checkbox" data-outlines="" checked={display.outlines} onChange={e=>update({outlines:e.target.checked})}/>{t('Outlines Visible')}</label>
         <label>{t('Background Color')}<input type="color" value={display.background??background} onChange={e=>update({background:e.target.value})}/></label>
@@ -411,11 +411,11 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       {error&&<p className="m20-error" role="alert">{error}</p>}
       {(!result||!current&&(micromap||bubble))?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error||t('Calculating…')}</div>:<>
-        {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label="Nearest pairs">
+        {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label={t('Nearest pairs')}>
           {result.pairs.map(({slots,distance,dimensions,grid})=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
             onClick={()=>onSelect(slots,'replace')}>
-            {dimensions}D · {grid} grid points · min {+distance.toPrecision(5)}
+            {dimensions}D · {grid} {t('grid points')} · {t('min')} {+distance.toPrecision(5)}
           </button>)}
         </div>}
         {pc&&standard&&<Outliers32 names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
@@ -424,13 +424,14 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
           <strong>{names[0]}</strong>
           {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
           </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/></div>:
-          <div className={classes?'m20-classified':'m20-unclassified'}>
+          <div className={classes||cube3?'m20-classified':'m20-unclassified'}>
+            {cube3&&cube.controls}
             {classes&&<aside onContextMenu={bubble?e=>{e.preventDefault();e.stopPropagation();open('legend')}:undefined}
               style={spec?{background:spec.style.background,color:contrast(spec.style.background)}:undefined}>
               <strong>{legendTitle}</strong>
               <Legend side spec={spec} color={classes} {...{selected,onSelect}}/>
             </aside>}
-            <div className="m20-chart" style={bubble?{'--plot-paper':display.background??background}:undefined}>
+            <div className="m20-chart" style={bubble||cube3?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
             overlay={cube3?cube.overlay(result):undefined}>

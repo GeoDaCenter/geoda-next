@@ -25,7 +25,7 @@
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
 |15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
-|16|3D Scatter Plot|实看，X、Y、Z|进入三维散点图窗口|轴顺序、旋转、选择盒待核|
+|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|实看，Exclude / Include|进入平行坐标图窗口|变量移入、移出和重排待核|
 |18|Conditional Plot|源码，按条件分组展示图表|从菜单选 Box Plot，确认变量设置。另检查 Map 菜单的 Conditional Map|行、列、仅一个条件和空分面待核|
 |19|Clusters|源码，聚类与降维菜单|从菜单选 PCA|层次聚类、DBSCAN 等入口及各自参数待逐项核验|
@@ -226,6 +226,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Adjust Bubble Size 的 −95 至 +80 映射到 5% 至 180%，Reset 恢复 100%。保留工具接口先前支持的 200% 上限。右键 View、Color 和图例设置精度、科学计数法、底色、轮廓、原点线和标准化。Save Categories 默认勾选 CATEGORIES。图例命令合并在对话框中，未照搬通用菜单里的地图边界项。
 - 本地 runs/phase164，原生 core 与 Wasm 对照通过，570 个气泡半径相对旧版 C++ 最大绝对误差 8.0e−15 以内。大小使用总体标准差，坐标标准化使用完整观测的样本标准差。截图复查后按 ScatterNewPlotView 的五等分修正刻度，bubble-axis.test.mjs 单独核对 X 的 −1 至 64 及 Y 的 −10 至 110。
 - visit164 实测 Electron 中文与 Chromium 英文。标准差六组人数 0、90、225、152、82、21，工具选择最后一组 21 条。检查缩放及重置、图例精度、关闭轮廓和原点线、取消分类写表、PNG（桌面宽 1700）、改大小联动颜色。改固定大小与 Region 八类后保存并重开 DuckDB 项目，两端 geoda_view_save_categories 写回 570 行。工具读写分类限 1000 行，复制图例到系统剪贴板未实测。
+
+## 第 16 项　3D Scatter Plot
+
+- 对照本机旧版 3D Plot 和[第一册 §8.3.2 图 8.11–8.13](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)。旧版在本次气泡图后沿用三变量。Next 选择 X、Y 和可用的第三列，用户可独立更改。恢复左侧 Data、Rendering，默认直接旋转，黑底、白球、黄选中，X 洋红、Y 绿色向上、Z 青色，前后面宽度为 2:1。独立控制点云、Z-Y、X-Z、X-Y 投影，滚轮缩放，Ctrl / ⌘ 拖动红框。旧版图上右键未弹出专用菜单，Options → Color 三项在 Next 可从右键进入。
+- 旧版滑块中心初值 10000，半边长 1000，折算为归一化中心 0 和完整边长 0.1。连续输入走一次预览和提交，避免 StaleRevision。MCP 和 WebMCP 的 geoda_view_update 配置框，geoda_cube_select 按当前版本用 Rust 计算成员。仅恢复框不会改项目选区。
+- runs/phase165 的 visit165 在 Electron 中文、Chromium 英文均使用 WebGPU。显隐点云 570 → 0 → 570，保留 X-Y 投影。调整质量及六个滑块至中心 (−0.4,−0.4,−0.4)、各边 0.2，界面命中 21 个。工具 toggle 后为 0，改变视角再 replace 的 21 个键与界面一致。核对 PNG、DuckDB 重开、移除选框及最近点对。Linked multivariate 项目校验通过。
+- 保留两角视图和屏幕框选模式，未复刻任意角度的轨迹球翻滚。旧版 OpenGL 细分精度改为画布像素倍率上限。没有活动权重时禁用邻居及连接线，带权重的图形效果仍需另核。
 
 ## 复核依据
 

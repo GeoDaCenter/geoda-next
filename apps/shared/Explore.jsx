@@ -394,7 +394,7 @@ export function makeScene(ctx, W, H, opts) {
   if (kind === '3d') {
     ({axes,caption}=cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}));
   }
-  if (!visible.size)
+  if (!visible.size && !(kind==='3d'&&valid.length))
     label('No complete observations for these variables', W / 2, H / 2, 'center', ink, 13, true);
   const lineAlpha = Math.min(0.64, Math.max(0.045, 6 / Math.sqrt(valid.length)));
   return {
@@ -411,7 +411,8 @@ export function makeScene(ctx, W, H, opts) {
     classicBox:kind==='box',
     hollow:kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
-    opacity:kind==='bubble'?opts.opacity:undefined,
+    sphere:kind==='3d',highlight:opts.highlight??'#ffec21',
+    opacity:kind==='bubble'?opts.opacity:kind==='3d'?1:undefined,
     rows: a.length,
     palette,
     colors,
@@ -420,6 +421,13 @@ export function makeScene(ctx, W, H, opts) {
 
 // Construct a fallback layer only after a failed device request or device
 // loss. The display list and brush coordinates remain exactly the same.
+function sphereFill(ctx,p,j,color){
+  const x=p.x[j],y=p.y[j],r=p.radius[j];
+  const g=ctx.createRadialGradient(x-r*.3,y-r*.5,0,x,y,r);
+  g.addColorStop(0,'#ffffff');g.addColorStop(.25,color);g.addColorStop(1,'#151515');
+  ctx.fillStyle=g;
+}
+
 function fallbackLayer(scene, canvas) {
   const { points, palette, colors, lines, curve, bars, boxes } = scene;
   const base = document.createElement('canvas');
@@ -481,6 +489,7 @@ function fallbackLayer(scene, canvas) {
     else {
       ctx.beginPath();
       ctx.arc(points.x[j], points.y[j], points.radius[j], 0, Math.PI * 2);
+      if(scene.sphere)sphereFill(ctx,points,j,palette[colors[j]]);
       if(scene.hollow){
         ctx.strokeStyle=ctx.fillStyle;
         ctx.lineWidth=1.1;
@@ -598,6 +607,7 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
       if (!scene.bubble && points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
       else {
         ctx.beginPath();
+        if(scene.sphere)sphereFill(ctx,points,j,scene.highlight);
         ctx.arc(points.x[j], points.y[j], points.radius[j] + 1, 0, Math.PI * 2);
         ctx.fill();
       }
