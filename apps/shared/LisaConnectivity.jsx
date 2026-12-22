@@ -3,7 +3,7 @@ import {usePlotText} from './locale.jsx';
 
 const initial={showGraph:false,showNeighbors:false,hideMap:false,thickness:'normal',edgeColor:'#373737',
   selectedOutline:'#e02020',selectedFill:null,neighborFill:null};
-const widths={light:.5,normal:1,strong:2};
+export const widths={light:.5,normal:1,strong:2};
 
 // Each LISA result owns these display settings. Do not change the project's
 // active weight or create a new selection just to inspect a neighborhood.
@@ -19,7 +19,7 @@ export function useLisaConnectivity(){
   return {options,configure};
 }
 
-export function ConnectivityMenu({state:{options:o,configure}}){
+export function ConnectivityMenu({state:{options:o,configure},defaults=initial}){
   const t=usePlotText();
   function toggle(key,label,disabled=false){
     return <label><input type="checkbox" data-connect={key} checked={o[key]} disabled={disabled}
@@ -43,7 +43,7 @@ export function ConnectivityMenu({state:{options:o,configure}}){
     {toggle('hideMap','Hide Map',!o.showGraph)}
     {color('selectedOutline','Change Outline Color of Selected',null,!o.showGraph&&!o.showNeighbors)}
     {color('selectedFill','Change Fill Color of Selected','#ef4444',!o.showGraph&&!o.showNeighbors)}
-    <button data-connect="reset" onClick={()=>configure(initial)}>{t('Reset')}</button>
+    <button data-connect="reset" onClick={()=>configure(defaults)}>{t('Reset')}</button>
   </>;
 }
 

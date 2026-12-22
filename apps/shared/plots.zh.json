@@ -1,4 +1,6 @@
 {
+  "This view requires point or polygon geometry.": "此视图需要点或面几何。",
+  "Change Outline Color of Neighbors": "更改邻居轮廓颜色",
   "Choose an available weights matrix.": "请选择可用的权重矩阵。",
   "Exact boundaries": "精确边界",
   "Tolerance": "容差",

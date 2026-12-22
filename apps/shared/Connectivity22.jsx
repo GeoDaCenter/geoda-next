@@ -1,5 +1,6 @@
 import {usePlotText} from './locale.jsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
+import {widths} from './LisaConnectivity.jsx';
 import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
 import {useBrush,useMapBrush} from './Brush.jsx';
@@ -153,7 +154,9 @@ export function layout(geometry,mercator=false){
   return {centers,paths,bounds,...(extent&&{extent})};
 }
 
-function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
+function MapView({result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}){
+  const graph=display?.showGraph??previewGraph;
+  const showNeighbors=display?.showNeighbors??true;
   const {centers,paths}=useMemo(()=>layout(data.geometry),[data.geometry]);
   const t=usePlotText();
   const {matrix:{neighbors:rows},ids,colors}=result;
@@ -170,9 +173,12 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
     return list.join('');
   },[knn,minimum,result,centers,rows]);
   const held=useRef(false);
-  const [edge,setEdge]=useState('#151f29'),[width,setWidth]=useState('1');
-  const [fill,setFill]=useState('#ffbd59'),[outline,setOutline]=useState('#8f5512');
-  const [hide,setHide]=useState(false),[opacity,setOpacity]=useState(85);
+  const [line,setEdge]=useState('#151f29'),[weight,setWidth]=useState('1');
+  const [neighbor,setFill]=useState('#ffbd59'),[border,setOutline]=useState('#8f5512');
+  const [hidden,setHide]=useState(false),[opacity,setOpacity]=useState(85);
+  const edge=display?.edgeColor??line,width=display?widths[display.thickness]:weight;
+  const hide=display?.hideMap??hidden,fill=display?.neighborFill??neighbor,outline=display?'#101820':border;
+  const chosen=display?.selectedFill??'#f3621c';
   const [zoom,setZoom]=useState(1);
   const [hover,setHover]=useState(!graph);
   const brush=useMapBrush(centers,{onSelect,onPreview,onCancel});
@@ -194,18 +200,19 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
     if(held.current){held.current=false;onCancel()}
   }
   function over(e){
-    if(!hover||e.buttons)return;
+    if(!hover||!showNeighbors||e.buttons)return;
     const i=e.target.dataset.slot;
     if(i==null){leave();return}
     if(+i===focus)return;
     setFocus(+i);held.current=true;onPreview([+i],'replace');
   }
-  if(!centers.some(Boolean))return <p role="alert">This view requires point or polygon geometry.</p>;
+  useEffect(()=>{if(!showNeighbors)leave()},[showNeighbors]);
+  if(!centers.some(Boolean))return <p role="alert">{t('This view requires point or polygon geometry.')}</p>;
   return <>
-    <div className="wm-tools">
+    {!display&&<div className="wm-tools">
       <label><input type="checkbox" checked={hover} onChange={e=>{leave();setHover(e.target.checked)}}/>{t('Hover')}</label>
-      <label title="Change Fill Color of Neighbors">Neighbors<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>
-      <label title="Change Outline Color of Neighbors">{t('Outline')}<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>
+      <label title={t('Change Fill Color of Neighbors')}>{t('Neighbors')}<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>
+      <label title={t('Change Outline Color of Neighbors')}>{t('Outline')}<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>
       {graph&&<>
         <label>{t('Edges')}<input type="color" value={edge} onChange={e=>setEdge(e.target.value)}/></label>
         <select aria-label="Edge thickness" value={width} onChange={e=>setWidth(e.target.value)}>
@@ -216,10 +223,10 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
       </>}
       <button disabled={zoom<=1} aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom/1.4))}>−</button>
       <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
-    </div>
+    </div>}
     {knn&&<LinkRange {...{result,minimum,setMinimum,onSelect}}/>}
     <div className="wm-viewport">
-      <svg {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={graph?'Connectivity Graph':'Connectivity Map'}
+      <svg {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
         onPointerMove={e=>{brush.bind.onPointerMove(e);over(e)}} onPointerLeave={leave}
         onPointerDown={e=>{
           // Commit a hover through the existing preview transaction. Cancel
@@ -228,16 +235,18 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
           brush.bind.onPointerDown(e)
         }}>
         {!hide&&paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"
-          data-related={around.has(i)} strokeWidth={around.has(i)||active.has(i) ? .86 : .44}
-          stroke={around.has(i)?outline:'#728996'}
-          fillOpacity={active.has(i)||around.has(i)?1:opacity/100}
-          fill={active.has(i)?'#f3621c':around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':'#e2edf2'}>
+          data-related={showNeighbors&&around.has(i)} strokeWidth={(showNeighbors&&around.has(i))||active.has(i) ? .86 : .44}
+          stroke={active.has(i)&&display?display.selectedOutline:showNeighbors&&around.has(i)?outline:display?'#24683b':'#728996'}
+          opacity={display&&active.size&&!active.has(i)&&!(showNeighbors&&around.has(i))?.3:1}
+          fillOpacity={display||active.has(i)||around.has(i)?1:opacity/100}
+          fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':display?'#359f56':'#e2edf2'}>
           <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></path>)}
         {graph&&<>
-          <path d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
+          <path data-connectivity-edges="" d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
           {marked&&<path data-links35="" d={marked} fill="none" stroke="#0072d4" strokeWidth="2.4" pointerEvents="none"/>}
-          {centers.map((p,i)=>p&&<circle key={i} data-slot={i} data-related={around.has(i)} cx={p[0]} cy={p[1]}
-            r={active.has(i)?4:around.has(i)?3:2} fill={active.has(i)?'#f3621c':around.has(i)?fill:edge}>
+          {centers.map((p,i)=>p&&<circle key={i} data-slot={i} data-related={showNeighbors&&around.has(i)} cx={p[0]} cy={p[1]}
+            stroke={display&&active.has(i)?display.selectedOutline:undefined}
+            r={active.has(i)?4:showNeighbors&&around.has(i)?3:display?1:2} fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:edge}>
             <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></circle>)}
         </>}
         {brush.overlay}

@@ -464,7 +464,9 @@ function viewState(kind,fields,options={},rect){
     if(fields.length||!['histogram','map','graph'].includes(connectivity)||typeof axes!=='boolean'||
       typeof statistics!=='boolean'||barColor!==undefined&&(typeof barColor!=='string'||!/^#[0-9a-f]{6}$/i.test(barColor))||
       !Number.isInteger(intervals)||intervals<0||intervals>120)return null;
-    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor}),...(weightsName&&{weightsName})};
+    const display=weightsName&&connectivity!=='histogram'?connectivityDisplay(connectivity,options.display):undefined;
+    if(display===null||options.display!==undefined&&!display)return null;
+    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor}),...(weightsName&&{weightsName}),...(display&&{display})};
   }
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
@@ -699,6 +701,21 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
+// Standalone graph and map windows start in different modes. Normalize
+// saved projects and tool updates before passing settings to a renderer.
+function connectivityDisplay(view,patch={}){
+  if(!['graph','map'].includes(view)||!patch||typeof patch!=='object'||Array.isArray(patch))return null;
+  const style={showGraph:view==='graph',showNeighbors:view==='map',hideMap:false,
+    thickness:'normal',edgeColor:'#373737',neighborFill:'#ffffff',selectedOutline:'#101820',selectedFill:'#359f56'};
+  for(const [key,v] of Object.entries(patch)){
+    if(!Object.hasOwn(style,key)||typeof v!==typeof style[key])return null;
+    if(key==='thickness'?!['light','normal','strong'].includes(v):
+      typeof v==='string'&&!/^#[0-9a-f]{6}$/i.test(v))return null;
+    style[key]=v;
+  }
+  return style.hideMap&&!style.showGraph?null:style;
+}
+
 function connectivityWindow(spec,names){
   const {connectivity,weightsName}=spec;
   const view=viewState('weights22',[],{connectivity,weightsName});
@@ -706,4 +723,4 @@ function connectivityWindow(spec,names){
   return view;
 }
 
-module.exports={connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

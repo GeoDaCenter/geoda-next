@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {kernelNames,bandwidthNames} from './kernel22.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
+import {ConnectivityMenu} from './LisaConnectivity.jsx';
+import {connectivityDisplay} from './view-state.cjs';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
@@ -106,6 +108,10 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
   const [field,setField]=useState('NUM_NBRS');
   const settings=savedView?.options;
   const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
+  const [display,configure]=useState(()=>pinned&&view!=='histogram'?connectivityDisplay(view,settings?.display):null);
+  const connection={options:display,configure:patch=>configure(prev=>({
+    ...prev,...patch,...(patch.showGraph===false&&{hideMap:false})
+  }))};
   const [stats,showStats]=useState(settings?.statistics??false);
   const [axes,showAxes]=useState(settings?.axes??true);
   const [barColor,setColor]=useState(settings?.barColor);
@@ -250,10 +256,10 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
   const contig=kind==='queen'||kind==='rook';
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
-    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned})},
+    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned}),...(display&&{display})},
       {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
     else if(!active||preview)record?.(null,null);
-  },[view,stats,axes,intervals,barColor,active,result,preview]);
+  },[view,stats,axes,intervals,barColor,active,result,preview,display]);
   const graph=target||result;
   const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
   const connectivity=<>
@@ -288,6 +294,7 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
       <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button></>}
     </>}
     pages={{
+      Connectivity:result&&display&&<ConnectivityMenu state={connection} defaults={connectivityDisplay(view)}/>,
       View:result&&(!pinned||view==='histogram')&&<>{!pinned&&connectivity}
         {view==='histogram'&&<>
           <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
@@ -416,7 +423,7 @@ export function Weights22({view:savedView,record,data,names=[],active:currentWei
           <Isolates {...{result,onSelect}}/></>}
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
-            query={query} canPreview={!point&&!pinned} standalone={!!pinned} save={graph=>setSave(graph||true)}/>
+            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={graph=>setSave(graph||true)}/>
           {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>
