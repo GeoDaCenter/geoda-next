@@ -240,8 +240,9 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
   return {quantiles:bins,noColocation};
 }
 // Carry only a validated recipe across the indicator edit, never a write instruction.
-function quantileViews(snapshot,view,fields){
-  if(!quantileKinds.includes(view.kind))throw Error('Expected a Quantile LISA window');
+function resultViews(snapshot,view,fields){
+  if(view.kind==='neighborMatch')return checkedViews([...snapshot,view]);
+  if(!quantileKinds.includes(view.kind))throw Error('Expected a local result window');
   const [next]=checkedViews([view]);
   if(fields.length!==next.options.quantiles.length||fields.some((f,i)=>f.field!==next.options.quantiles[i].field))
     throw Error('Indicator fields do not match the selected quantiles');
@@ -256,7 +257,9 @@ function lisaStyle(kind){
   if(kind==='gearyMulti')return multiDefaults;
   return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
 }
-const matchDefaults={neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
+const matchDisplay={connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
+  highlight:'#162f45',neighborColor:'#ffc363',shape:'rectangle',status:true};
+const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 function validGeography({neighborCount,metric,epsg}){
   return Number.isInteger(neighborCount)&&neighborCount>=1&&['euclidean','mi','km'].includes(metric)&&
@@ -267,6 +270,9 @@ const matchOperators={eq:'=',le:'≤',ge:'≥',lt:'<',gt:'>'};
 function matchOptions(fields,input){
   const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   // The first preview only had a Geary comparison.
+  if(!['connections','neighbors','hideMap','status'].every(k=>typeof o[k]==='boolean')||
+     !['lineColor','highlight','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
+     !['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
   if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
   if(o.matchPanel==='selection'){
     const keys=input.matchKeys??[];
@@ -607,4 +613,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={quantileViews,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

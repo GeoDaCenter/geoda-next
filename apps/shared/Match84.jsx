@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import {MapWindow} from './MapWindow.jsx';
 import React,{useEffect,useState} from 'react';
 import {useSeed128} from './useSeed128.js';
@@ -23,18 +24,19 @@ function Links({geo,detail,hover}){
 }
 
 function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
+  const t=usePlotText();
   const [sort,orderBy]=useState(null);
   const rows=sort===null?detail.rows:detail.rows.slice().sort((a,b)=>a.overallRanks[sort]-b.overallRanks[sort]);
   return <div className="nm-details84" onPointerLeave={()=>hover(null)}>
-    <header><label>Site <select aria-label="Inspect site" disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
+    <header><label>{t('Site')} <select aria-label="Inspect site" disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
       {batch.map(i=><option key={i} value={i}>{keys[i]}</option>)}
     </select></label>
       {score!=null&&<span data-geary84={score}>Local Geary <b>{format(score)}</b></span>}
-      <button onClick={back} disabled={busy}>Back to maps</button></header>
-    <p>Mean squared attribute distance</p>
+      <button onClick={back} disabled={busy}>{t('Back to maps')}</button></header>
+    <p>{t('Mean squared attribute distance')}</p>
     <div className="nm-values84">
-      <span>Geographic neighbors <b>{format(detail.spatial)}</b></span>
-      <span>Attribute neighbors <b>{format(detail.attribute)}</b></span>
+      <span>{t('Geographic neighbors')} <b>{format(detail.spatial)}</b></span>
+      <span>{t('Attribute neighbors')} <b>{format(detail.attribute)}</b></span>
     </div>
     <table>
       <thead><tr><th>ID</th>{['Geographic','Attribute'].map((label,i)=>
@@ -54,6 +56,7 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
 }
 
 export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,correct,MapPanel,config,run,cutoff,busy,wait,warn,fields,transform,distance,...props}){
+  const t=usePlotText();
   const [perms,change]=useState(geary?.permutations||saved?.matchPermutations||999);
   const {fixed,seed,setSeed:seedTo,ranges,setRanges,fix}=useSeed128();
   useEffect(()=>{
@@ -86,14 +89,14 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
   return <>
     <style>{style}</style>
     {isGeary&&<fieldset className="xp-row" disabled={busy}>
-      <label>Permutations<select id="perms84" value={perms} onChange={e=>{change(+e.target.value);clear()}}>
+      <label>{t('Permutations')}<select id="perms84" value={perms} onChange={e=>{change(+e.target.value);clear()}}>
         {[999,9999,99999].map(n=><option key={n}>{n}</option>)}
       </select></label>
-      <label>Seed<input className="nm-seed" type="number" min="0" max={Number.MAX_SAFE_INTEGER} disabled={!fixed} value={seed}
+      <label>{t('Seed')}<input className="nm-seed" type="number" min="0" max={Number.MAX_SAFE_INTEGER} disabled={!fixed} value={seed}
         onChange={e=>{seedTo(e.target.value);clear()}}/></label>
       <label><input type="checkbox" id="bound84" checked={adjust} onChange={e=>correct(e.target.checked)}/> Bonferroni · α = 0.01</label>
       <button id="geary84" className="nm-primary" disabled={!eligible||!seed||+seed<0||!Number.isSafeInteger(+seed)} onClick={()=>query(null)}>
-        {busy?'Computing…':'Multivariate Local Geary'}
+        {t(busy?'Computing…':'Multivariate Local Geary')}
       </button>
       {!eligible&&<span>Use Euclidean, Standardize (Z) and at least two fields.</span>}
     </fieldset>}
@@ -101,7 +104,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
       <div className="xp-row">
         {Object.entries(groups).map(([key,title])=><button key={key} data-group84={key==='reference'&&isGeary?'geary':key} data-size={sites[key].length}
           disabled={!validCut||!sites[key].length||busy} onClick={()=>{inspect(null);focus(null);onSelect(sites[key],'replace')}}>
-          {key==='reference'&&isGeary?'Geary only':title} · {sites[key].length}</button>)}
+          {t(key==='reference'&&isGeary?'Geary only':title)} · {sites[key].length}</button>)}
         {!validCut&&<span role="alert">Choose a match probability from 0 to 1.</span>}
         {isGeary?<small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} cores · Seed {geary.seed} · {geary.ranges} CPU ranges</small>:
           <small>{view.cores.length} reference rows{view.omitted?' · '+view.omitted+' missing values excluded':''}</small>}
@@ -120,7 +123,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
       </>}
     </div>
     {!detail&&active.length>0&&<div className="xp-row nm-inspect">
-      <span>Inspect distances</span>
+      <span>{t('Inspect distances')}</span>
       {active.map(slot=><button disabled={busy} data-inspect84={slot} key={slot}
           onClick={()=>query(slot)}>{data.keys[slot]}</button>)}
     </div>}

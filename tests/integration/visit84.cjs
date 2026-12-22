@@ -35,7 +35,7 @@ async function match84(step,argument){
     const epsg=q('#lisa28-epsg');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(epsg,'3435');
     epsg.dispatchEvent(new Event('input',{bubbles:true}));await tick();
-    await click('#neighbor28-run');
+    await click('#neighbor28-run');await click('#neighbor28-preview');
     await click('#neighbor28-select');
     await wait(()=>+root().dataset.count===10);
     const compare=q('#compare84');

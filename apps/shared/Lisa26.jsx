@@ -516,10 +516,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         standard:useRows,medianAxes:separate?'separate':'legacy'});
       if(quantile)next.quantiles=bins;
       if(write){
-        const quantileView={kind,fields,options:{...options,quantiles:bins,
+        const resultView={kind,fields,options:{...options,quantiles:bins,
           weights:name,permutations:n,seed:value,ranges:next.ranges,threshold:next.inference.alpha,correction:method,
           shape,status,clusterColors:colors.cluster,significanceColors:colors.significance,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})}};
-        await run({model:'save_lisa',keys:data.keys,fields:next.extra.slice(1).map(({field,values})=>({field,values})),quantileView});
+        await run({model:'save_lisa',keys:data.keys,fields:next.extra.slice(1).map(({field,values})=>({field,values})),resultView});
         return;
       }
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);

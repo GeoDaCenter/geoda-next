@@ -2,7 +2,7 @@ import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
 import {layerViews} from '../shared/layer-views.cjs';
-import {quantileViews,editViews} from '../shared/view-state.cjs';
+import {resultViews,editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
@@ -364,7 +364,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },
       async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit},quantileView) {
+      async apply({epoch, ...edit},resultView) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
         if (edit.geojson && typeof edit.geojson === 'object') {
@@ -374,7 +374,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           edit.geojson = '';
         }
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
-        const views=quantileView?quantileViews(studyWindows.current?.()||[],quantileView,edit.fields):edit.variable||edit.history?
+        const views=resultView?resultViews(studyWindows.current?.()||[],resultView,edit.fields):edit.variable||edit.history?
           editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):
           edit.action?studyWindows.current?.()||[]:null;
         const result=await core.command({op:'applydata',epoch,edit,layer});
@@ -1080,7 +1080,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.quantileView);
+            if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {

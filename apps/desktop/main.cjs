@@ -187,7 +187,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
 }
-const {quantileViews,localMaps,editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
+const {resultViews,localMaps,editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
 ipcMain.handle('table-conversion',(event,{epoch,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'conversion_preview',options});
@@ -201,7 +201,7 @@ let openingLayer=false;
 let pendingEdit;
 ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
   applyEdit(epoch, edit, () => fromTable(event,epoch)));
-async function applyEdit(epoch, edit, valid, quantileView) {
+async function applyEdit(epoch, edit, valid, resultView) {
   if (!valid() || loading || pendingAnalysis || pendingEdit)
     throw Error('Wait for the active operation and refresh the preview.');
   let staged;
@@ -214,7 +214,7 @@ async function applyEdit(epoch, edit, valid, quantileView) {
     if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
-    const views=quantileView?quantileViews(studies.snapshot(),quantileView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):
+    const views=resultView?resultViews(studies.snapshot(),resultView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):
       edit.action?studies.snapshot():null;
     await new Promise((resolve, reject) => {
       pendingEdit = {resolve, reject, views, epoch};
@@ -805,8 +805,8 @@ const studies = require('./studies.cjs')({
   saveShape(epoch, {name,method,epsg}) {
     return applyEdit(epoch,{name,shape:{kind:'derived',method,epsg}},()=> !closing && latest?.epoch===epoch);
   },
-  saveMds(epoch, {keys,fields}, quantileView) {
-    return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch,quantileView);
+  saveMds(epoch, {keys,fields}, resultView) {
+    return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch,resultView);
   },
   savePca(epoch, {components,x,options}) {
     return applyEdit(epoch,{components,x,options},()=> !closing && latest?.epoch===epoch);

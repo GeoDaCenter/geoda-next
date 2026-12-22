@@ -47,7 +47,7 @@ async function exerciseLisa28(kind,reverse=false){
     if(+q('#lisa28-epsg').value!==3435||+q('#lisa28-k').value!==6)throw Error('Expected Illinois East k6');
   }
   if(kind==='neighborMatch'){
-    await click('#neighbor28-run');
+    await click('#neighbor28-run');await click('#neighbor28-preview');
     await wait(()=>stats()?.k===6&&q('[data-match-card="2"]'));
     const counts=stats().counts;
     if(counts.map(g=>g.n).join()!=='680,101,10'||Math.abs(counts[2].p-.000707376907933235)>1e-13)
