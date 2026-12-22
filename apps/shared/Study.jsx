@@ -67,7 +67,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
     if(kind==='mapOutput')return cancel;
     let disposed = false;
     current.current
-      .query({ model: 'data', ...(kind==='conditional'||kind==='HISTOGRAM'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', ...(lisaKinds.includes(kind)?{method:'conditional'}:kind==='conditional'||kind==='HISTOGRAM'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })

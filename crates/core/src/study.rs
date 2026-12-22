@@ -143,6 +143,10 @@ impl Spec {
             "averages" => crate::averages20::run(ds, &self.x, &self.options),
             "scatter" => crate::scatter19::run(ds, &self.x, &self.options),
             "distribution" => crate::distribution19::run(ds, &self.options),
+            "lisa_text_axis" => crate::multivariate20::lisa_text_axis(
+                ds,
+                self.options["field"].as_str().ok_or("Choose a text condition.")?,
+            ),
             "category_preview" => crate::category18::preview(ds, &self.options),
             "category_sources" => Ok(crate::category18::sources(ds)),
             "spatial_tool" | "cluster_tool" => {

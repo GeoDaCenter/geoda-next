@@ -19,7 +19,7 @@ import {Indicator88,focalFields88,groups as joinGroups} from './Indicator88.jsx'
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
-import {inferenceAction,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
+import {inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
 import commands from './commands.json';
 
 const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
@@ -115,7 +115,7 @@ export const css=`
 .lisa-root .lm-pair-map .lm-body{align-items:stretch}
 .lisa-root .lm-pair-map .lm-body .lisa-legend{min-width:128px}
 .lisa-root .lm-pair-map .lm-body .lisa-legend button{font-size:11px}
-.lisa-root .lm-grid{display:flex;flex:1;min-width:0;overflow:auto;font-size:12px}
+.lisa-root .lm-grid{display:flex;flex-direction:column;flex:1;min-width:0;overflow:auto;font-size:12px}
 .lisa-root .lm-matrix{flex:1;display:grid;grid-template:1fr auto/auto 1fr;padding:6px}
 .lisa-root .lm-grid .lisa-facets{grid-area:1/2;min-height:0;padding:0;gap:0}
 .lisa-root .lm-grid .lisa-cell{border:0;border-radius:0;overflow:hidden;position:relative;padding:3px}
@@ -127,7 +127,7 @@ export const css=`
 .lisa-root .lm-x{grid-area:2/2;padding:24px 0 3px}
 .lisa-root .lm-y{grid-area:1/1;writing-mode:vertical-rl;transform:rotate(180deg);padding-left:25px}
 .lisa-root :is(.lm-x,.lm-y) span{position:absolute;white-space:nowrap}
-.lisa-root .lm-x span{top:2px;transform:translateX(-50%)}
+.lisa-root .lm-x span{max-width:144px;text-overflow:ellipsis;overflow:hidden;top:2px;transform:translateX(-50%)}
 .lisa-root .lm-y span{left:1px;transform:translateY(-50%)}
 .lisa-root .lm-menu{position:absolute;z-index:10;top:38px;right:7px;padding:6px;display:grid;gap:3px;border:1px solid #b9cad3;border-radius:8px;box-shadow:0 6px 24px #17385729;background:white;max-height:calc(100% - 44px);overflow:auto}
 .lisa-root .lm-menu button{text-align:left;font-size:12px}
@@ -180,11 +180,12 @@ function GeoMap({type,navigation,base,stack,graph,appearance,border,boxValues,ge
 
 // A normal univariate map has one legend and one export target. Split
 // panels and cross-statistic comparisons retain their own legends.
-function ClusterGrid({split,...props}){
+function ClusterGrid({split,setPage,...props}){
   const id=React.useId();
   const backdrop=useMemo(()=>props.geo.paths.join(' '),[props.geo]);
   const active=new Set(props.selected);
   const t=usePlotText();
+  const {sheet}=split;
   const [x,y]=split.recipe.horizontalField?split.axes:[null,split.axes[0]];
   const digits=split.recipe.axisDigits??3;
   const ticks=(a,n,reverse)=>(a?.labels??a?.ticks??a?.breaks)?.map((value,i)=>{
@@ -197,11 +198,19 @@ function ClusterGrid({split,...props}){
     <svg aria-hidden="true" style={{position:'absolute',width:0,height:0,minHeight:0}}>
       <defs><path id={id} d={backdrop}/></defs>
     </svg>
+    {sheet&&<div className="xp-row" data-lisa-sheet={sheet.index}>
+      <button data-sheet-prev="" disabled={sheet.index===0} onClick={()=>setPage(sheet.index-1)}>{t('Previous page')}</button>
+      <select data-sheet-picker="" aria-label={t('Page')} value={sheet.index} onChange={e=>setPage(+e.target.value)}>
+        {Array.from({length:sheet.pages},(_,i)=><option key={i} value={i}>{i+1} / {sheet.pages}</option>)}
+      </select>
+      <button data-sheet-next="" disabled={sheet.index+1>=sheet.pages} onClick={()=>setPage(sheet.index+1)}>{t('Next page')}</button>
+    </div>}
     <div className="lm-matrix" style={{minWidth:split.cols*145+(y?80:0),minHeight:split.rows*48+(x?54:0)}}>
       {y&&<div className="lm-y">{label(y)}{ticks(y,split.rows,true)}</div>}
       <div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+',minmax(0,1fr))',
         gridTemplateRows:'repeat('+split.rows+',minmax(0,1fr))'}}>
-        {split.groups.map(({label,slots},i)=>{
+        {split.groups.map(({label,slots,cell},index)=>{
+          const i=cell??index;
           const n=slots.filter(slot=>active.has(slot)).length;
           return <div className="lisa-cell" key={i}>
             <button data-lisa-bin={i} data-selected={n} title={label+' ('+slots.length+')'}
@@ -236,7 +245,9 @@ function MoranPanel({type,display,...props}){
     const marked=new Set(selected);
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
   },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
-  const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
+  const [page,setPage]=useState(0);
+  const sheet=useMemo(()=>lisaSheet(props.split,page),[props.split,page]);
+  const panel={...props,sheet,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
     ...(!props.split&&{camera,setCamera,base,stack,graph,appearance,border})};
   const title=t(titles[type]);
   const legend=view.legends[type];
@@ -289,7 +300,7 @@ function MoranPanel({type,display,...props}){
         </button>)}</div>
       <div ref={base.canvas} className="lm-canvas" style={{backgroundColor:!props.split?appearance.summary.background:undefined}} onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
-        {props.split?<ClusterGrid {...props}/>:
+        {props.split?<ClusterGrid {...props} split={sheet} setPage={setPage}/>:
           <GeoMap key={redraw} {...props} type={type} navigation={nav} appearance={appearance} border={border} graph={graph} stack={stack} base={base} outlines/>}
       </div>
     </div>
@@ -375,7 +386,7 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
   </div>;
 }
 
-export function ConditionalVariables({columns,field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
+export function ConditionalVariables({variables:{columns,text},field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
   const t=usePlotText();
   const [x,setX]=useState({field:recipe?.horizontalField??(recipe?.verticalField?'':field),method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
   const [y,setY]=useState({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
@@ -384,8 +395,8 @@ export function ConditionalVariables({columns,field,recipe,apply,close,allowInli
       disabled={busy} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
     <h3>{t('Conditional LISA Map Variables')}</h3>
     <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
-      <Axis axis="Horizontal" value={x} update={setX} columns={columns}/>
-      <Axis axis="Vertical" value={y} update={setY} columns={columns}/>
+      <Axis axis="Horizontal" value={x} update={setX} {...{columns,text}}/>
+      <Axis axis="Vertical" value={y} update={setY} {...{columns,text}}/>
     </div>
     {error&&<div role="alert">{t(error)}</div>}
     <div className="xp-row">
@@ -400,11 +411,11 @@ export function ConditionalVariables({columns,field,recipe,apply,close,allowInli
   </fieldset>;
 }
 
-function Axis({axis,value,update,columns}){
+function Axis({axis,value,update,columns,text}){
   const t=usePlotText();
   const set=v=>update({...value,...v});
   return <div style={{display:'grid',gap:6,alignContent:'start'}}>
-    <label style={{display:'grid',gap:4}}>{t(axis+' Cells')}<select size={10} style={{height:'auto',width:'100%',maxWidth:'none'}} id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value})}>
+    <label style={{display:'grid',gap:4}}>{t(axis+' Cells')}<select size={10} style={{height:'auto',width:'100%',maxWidth:'none'}} id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value,...(text.includes(e.target.value)?{method:'unique'}:text.includes(value.field)?{method:'geoquantile'}:{})})}>
       <option value="">{t('None')}</option>
       {columns.map(name=><option key={name}>{name}</option>)}
     </select></label>
@@ -412,7 +423,7 @@ function Axis({axis,value,update,columns}){
       {lisaBinsByMethod(value.method)&&<label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
         {lisaBins.map(n=><option key={n}>{n}</option>)}
       </select></label>}
-      <select id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
+      <select disabled={text.includes(value.field)} id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
         {value.method.startsWith('custom:')&&<option value={value.method}>{value.method.slice(7)}</option>}
         {Object.entries(lisaMethods).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
       </select>
@@ -483,6 +494,10 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   const [method,adjust]=useState(saved?.correction??'alpha'),[target,input]=useState(String(saved?.threshold??.05));
   const [save,rename]=useState([]);
   const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
+  const variables=useMemo(()=>{
+    const text=Object.keys(data.textConditions??{});
+    return {columns:[...columns,...text],text};
+  },[columns,data.textConditions]);
   const [split,condition]=useState(initialResult?.partition??null);
   const detached=split?.recipe.conditionalWindow;
   // Large saved analyses wait for an explicit OK. Keep their axes until that run.
@@ -639,7 +654,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
       const value=config?.seed??(fixed?Number(seed):Date.now());
       if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
       const recipe=config??pendingAxes.current;
-      const partition=split??await lisaPartition(recipe,run,profiles);
+      const partition=split??await lisaPartition(recipe,run,profiles,columns);
       const useRows=getis&&popup==='What windows to open?'?draftStandard:standard;
       const bins=quantile?options.quantiles.map(q=>({...q,field:q.field.trim()})):[];
       const write=quantile&&!config&&!result&&writeIndicators;
@@ -722,9 +737,9 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
   function conditional(options){
     const axes=viewState(kind,result.fields,{...(quantile?{quantiles:result.quantiles,noColocation:result.noColocation}:{}),...options,weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       cluster:!join,significance:true});
-    if(!(axes?.options.horizontalField||axes?.options.verticalField)||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||columns.includes(k)))return false;
+    if(!(axes?.options.horizontalField||axes?.options.verticalField)||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||variables.columns.includes(k)))return false;
     return execute(async()=>{
-      const partition=await lisaPartition(axes.options,run,profiles);
+      const partition=await lisaPartition(axes.options,run,profiles,columns);
       setGroups(null);compare(null);
       inspectBox(null);inspectQuantiles(false);condition(partition);
       if(!partition.recipe.conditionalWindow)toggle({cluster:!join,significance:join,scatter:false});
@@ -968,7 +983,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" variables={!join?columns:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}
@@ -992,7 +1007,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
       <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} {t('selected')}</span>
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
-    {popup==='Show As Conditional Map'?<ConditionalVariables columns={columns} field={result.fields[0]}
+    {popup==='Show As Conditional Map'?<ConditionalVariables variables={variables} field={result.fields[0]}
       recipe={split?.recipe} allowInline={portable&&!join} inline={join||!portable||!!split&&!detached}
       apply={conditional} close={()=>show('')} {...{busy,error}}/>:popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):

@@ -294,6 +294,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         !(['mds','tsne'].includes(v.kind)&&v.epoch===epoch&&spec?.model==='weights_edit'&&
           spec.edit?.action==='create'&&['distance','advanced'].includes(spec.edit.kind)&&spec.edit.params?.embedding) &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
+        !(lisaKinds.includes(v.kind)&&spec?.model==='lisa_text_axis') &&
         !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
         !((v.role==='conditionalLisa'||['cartogram','mapView','HISTOGRAM'].includes(v.kind)) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
         !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&

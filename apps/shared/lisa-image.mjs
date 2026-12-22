@@ -109,7 +109,7 @@ function draw(panel,type){
   const legend=view.legends[type],active=new Set(selected);
   const palette=new Map(legend.map(row=>[row.i,row.color]));
   const canvas=document.createElement('canvas');
-  const {split}=panel;
+  const split=panel.sheet??panel.split;
   const width=split?Math.min(4096,Math.max(800,210+split.cols*260)):800;
   const height=split?Math.min(4096,Math.max(450,128+split.rows*192)):450;
   canvas.width=width*2;canvas.height=height*2;
@@ -255,7 +255,7 @@ export async function readLisaMap(args){
   if(panel.stack?.summary)Object.assign(meta,{layers:panel.stack.summary,layersReady:panel.stack.ready});
   if(panel.base?.image)meta.attribution=tileCredit;
   if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
-  if(split)meta.conditional=cellSummary(split,view);
+  if(split)meta.conditional={...cellSummary(split,view),...(panel.sheet?.sheet?{sheet:panel.sheet.sheet}:{})};
   if(['png','bmp','svg'].includes(output)){
     if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for image');
     if(args.layout||output!=='png'){

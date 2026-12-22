@@ -1,4 +1,9 @@
 {
+  "Previous page": "上一页",
+  "Next page": "下一页",
+  "Choose a text condition.": "请选择文本分组字段。",
+  "Choose a smaller conditional grid.": "请减少分组数量后再试。",
+  "Page": "页码",
   "Unknown custom classification": "找不到自定义分类",
   "Box Map (Hinge = 1.5)": "箱线地图（铰链值 1.5）",
   "Box Map (Hinge = 3.0)": "箱线地图（铰链值 3.0）",

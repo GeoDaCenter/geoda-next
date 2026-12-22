@@ -273,7 +273,7 @@ fn cube(
 
 // GeoDa assigns string categories in source order. Keep a null slot distinct
 // from any literal label, including the string "No data".
-fn condition(ds: &Dataset, request: Option<Value>) -> Result<Value, String> {
+fn condition(ds: &Dataset, request: Option<Value>, limit: usize) -> Result<Value, String> {
     let Some(spec) = request.as_ref() else {
         return Ok(Value::Null);
     };
@@ -299,13 +299,27 @@ fn condition(ds: &Dataset, request: Option<Value>) -> Result<Value, String> {
             legend.push(json!({"label":label}));
             legend.len() - 1
         });
-        if id >= 64 {
-            return Err("Choose conditions with 1 to 64 axis combinations".into());
+        if id >= limit {
+            return Err(format!("Choose conditions with 1 to {limit} axis combinations"));
         }
         classes.push(Some(id));
     }
     Ok(json!({"theme":{"method":"unique","field":field,"legend":legend,"text":true},
         "classes":classes}))
+}
+
+// Linked LISA windows page large text dimensions. Other conditional plots
+// keep their own grid limit and share the same source-order assignments.
+pub(crate) fn lisa_text_axis(ds: &Dataset, field: &str) -> Result<Value, String> {
+    if ds.numeric_buffer(field).is_some() {
+        return Err("Choose a text condition.".into());
+    }
+    let spec = json!({"field":field, "method":"unique"});
+    let result = condition(ds, Some(spec), 1000)?;
+    if result["theme"]["legend"].as_array().is_none_or(Vec::is_empty) {
+        return Err("No non-missing observations for this variable.".into());
+    }
+    Ok(result)
 }
 
 // Classic ConditionalMapView uses CatClassifData::GetBreakVal for the
@@ -358,8 +372,8 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
     {
         return Err("Choose a conditional plot type and matching variables".into());
     }
-    let horizontal = condition(ds, o.horizontal)?;
-    let vertical = condition(ds, o.vertical)?;
+    let horizontal = condition(ds, o.horizontal, 64)?;
+    let vertical = condition(ds, o.vertical, 64)?;
     if horizontal.is_null() && vertical.is_null() {
         return Err("Choose at least one condition".into());
     }

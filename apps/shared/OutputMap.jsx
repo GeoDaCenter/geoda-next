@@ -155,7 +155,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   }
   const bins=m.split?.recipe.conditionalWindow;
   const apply=conditional=>{close();infer({conditional})};
-  const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe}
+  const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
     profiles={state.theme?.profiles} create={axis=>show({page:'editor',axis,model:m})}/>;
   function submitRandomization(e){
     e.preventDefault();
@@ -234,7 +234,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     {opened==='editor'&&<AxisEditor axis={dialog.axis} split={m.split}
       {...{state,owner,onSelect,run,apply,close}}/>}
     {opened==='precision'&&<Precision {...{apply,close}} recipe={m.split.recipe}/>}
-    {opened==='conditional'&&<ConditionalVariables columns={m.variables} field={m.result.fields[0]}
+    {opened==='conditional'&&<ConditionalVariables variables={m.variables} field={m.result.fields[0]}
       close={close} apply={conditional=>{close();infer({conditional})}}/>}
     {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings model={m} close={close} apply={action=>{close();infer(action)}}/>}

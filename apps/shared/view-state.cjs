@@ -109,6 +109,8 @@ function canRestoreFields(view,data){
 function autoRestore(view,data){
   return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
     canRestoreFields(view,data)&&viewFields(view).every(f=>view.fields.includes(f)||Object.hasOwn(data.columns,f)||
+      localMaps.includes(view.kind)&&Object.hasOwn(data.textConditions??{},f)&&
+        (view.options.horizontalField===f&&view.options.hm==='unique'||view.options.verticalField===f&&view.options.vm==='unique')||
       view.kind==='validity22'&&data.fields?.includes(f));
 }
 // Conditional fields follow the original dialog: active cell variables,

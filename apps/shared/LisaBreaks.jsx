@@ -4,12 +4,12 @@ import {usePlotText} from './locale.jsx';
 import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.cjs';
 
 const title={h:'Horizontal Bins Breaks',v:'Vertical Bins Breaks'};
-export function BreakOptions({menu,setMenu,recipe,apply,profiles=[],create}){
+export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}){
   const t=usePlotText();
   const {axis,method}=menu;
   const sub=(axis,method)=>setMenu({...menu,page:'bins',axis,method});
   if(!axis)return <>
-    {['v','h'].map(key=><button key={key} data-submenu={key} disabled={key==='v'?!recipe.verticalField:!recipe.horizontalField}
+    {['v','h'].map(key=><button key={key} data-submenu={key} disabled={!recipe[key==='v'?'verticalField':'horizontalField']||axes[key==='v'&&recipe.horizontalField?1:0]?.text}
       onClick={()=>sub(key)}>{t(title[key])}</button>)}
     <button data-submenu="view" onClick={()=>setMenu({...menu,page:'view'})}>{t('View')}</button>
   </>;

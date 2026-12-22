@@ -100,7 +100,7 @@ export function outputs(result,view){
 export function facets(x,y){
   if(y&&y.classes.length!==x.classes.length)throw Error('Mismatched conditional columns.');
   const cols=x.theme.legend.length,rows=y?.theme.legend.length||1;
-  if(cols*rows>121)throw Error('Use fewer conditional categories.');
+  if(!cols||!rows||cols*rows>4096)throw Error('Choose a smaller conditional grid.');
   const groups=Array.from({length:cols*rows},(_,i)=>{
     const col=i%cols,row=rows-1-Math.floor(i/cols);
     return {label:[x.theme.legend[col].label,y?.theme.legend[row].label].filter(Boolean).join(' · '),slots:[]};
@@ -116,16 +116,20 @@ export function facets(x,y){
   });
   // Rust appends a selectable No data class after the numeric intervals.
   const missing=cells.filter((cell,i)=>cell===null||
-    x.classes[i]>x.theme.breaks.length||y&&y.classes[i]>y.theme.breaks.length).length;
+    !x.theme.text&&x.classes[i]>x.theme.breaks.length||y&&!y.theme.text&&y.classes[i]>y.theme.breaks.length).length;
   return {cols,rows,groups,cells,missing};
 }
 
 // Always rebuild membership from the current dataset. Projects store only axis options.
-export async function lisaPartition(options,query,profiles=[]){
+export async function lisaPartition(options,query,profiles=[],numeric){
   if(!options?.horizontalField&&!options?.verticalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
   const recipe={...(horizontalField?{horizontalField,hm,hk}:{}),...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
   const preview=async(field,method,k,axis)=>{
+    if(numeric&&!numeric.includes(field)){
+      if(method!=='unique')throw Error('Text conditions require Unique Values.');
+      return query({model:'lisa_text_axis',options:{field}});
+    }
     if(method!=='none'){
       const profile=profiles.find(p=>'custom:'+p.title===method);
       if(!profile&&method?.startsWith('custom:'))throw Error('Unknown custom classification');
@@ -139,8 +143,8 @@ export async function lisaPartition(options,query,profiles=[]){
   const y=verticalField?await preview(verticalField,vm,vk,'v'):null;
   const x=horizontalField?await preview(horizontalField,hm,hk,'h'):
     {classes:y.classes.map(()=>0),theme:{breaks:[],legend:[{label:''}]}};
-  const axes=[horizontalField&&x,y].filter(Boolean).map(({theme:{field,method,breaks,legend}})=>({
-    field,method,breaks,...(method==='unique'?{labels:legend.map(item=>item.label)}:{}),
+  const axes=[horizontalField&&x,y].filter(Boolean).map(({theme:{field,method,breaks=[],legend,text}})=>({
+    field,method,breaks,...(text?{text:true}:{}),...(method==='unique'?{labels:legend.map(item=>item.label)}:{}),
     // Classic GetBreakVal labels a quantile boundary midway between observed
     // neighbors. The interpolation cut still governs membership and ties.
     ...(method==='geoquantile'?{ticks:breaks.map((cut,i)=>{
@@ -150,6 +154,29 @@ export async function lisaPartition(options,query,profiles=[]){
   }));
   const legends={h:x.theme.legend,v:y?.theme.legend};
   return {...facets(x,y),recipe,axes,legends,title:axes.map(a=>a.field).join(' × ')};
+}
+
+// A sheet is a viewport on the original row-major matrix. Brushing, row
+// queries, and project state always use the global identifiers.
+export function lisaSheet(split,page){
+  if(!split)return null;
+  const w=split.cols>11?4:split.cols,h=split.rows>11?6:split.rows;
+  const across=Math.ceil(split.cols/w),pages=across*Math.ceil(split.rows/h);
+  if(pages===1)return split;
+  const index=Math.min(page,pages-1);
+  const left=index%across*w,top=Math.floor(index/across)*h;
+  const cols=Math.min(w,split.cols-left),rows=Math.min(h,split.rows-top);
+  const groups=Array.from({length:cols*rows},(_,i)=>{
+    const cell=(top+Math.floor(i/cols))*split.cols+left+i%cols;
+    return {...split.groups[cell],cell};
+  });
+  const axes=split.axes.map((a,i)=>{
+    if(!a.labels)return a;
+    const y=i===1||!split.recipe.horizontalField;
+    const first=y?split.rows-top-rows:left;
+    return {...a,labels:a.labels.slice(first,first+(y?rows:cols))};
+  });
+  return {...split,cols,rows,groups,axes,sheet:{index,pages,left,top,cols,rows}};
 }
 
 export function cellSummary(split,view){
