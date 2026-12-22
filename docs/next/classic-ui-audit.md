@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.4，下一项 Bivariate Local Moran|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.5，下一项 Multivariate Local Geary|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -414,6 +414,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版分别启动 Local G、Local G*，首步 X 和权重，次步显著性图未选、聚类图与行标准化已选。Gi 取消行标准化后标题含 pseudo p (999 perm), binary W，实看十按钮、Options、Save Results 默认 G、C_ID、PP_VAL，Close 保留源数据。G* 结果字段 G_STR 与右键共用菜单由 GetisOrdMapNewView.cpp 补核，未逐一操作每个子菜单。Next 只保留一个 Show Status Bar。
 - 对照[第一卷 §17.4 的 Gi* 图](https://lanselin.github.io/introbook_vol1/getis-ord-statistics.html)。按两步配置、按 High / Low 分类，标题区分 Gi、Gi* 及权重，取消丢弃草稿。主分析 rowStandardized 独立于 compareStandard，项目和两端工具均支持。
 - visit194，Electron/Metal 中文和 Chromium/Wasm 英文、MCP/WebMCP。Oaxaca p_PHA10 Queen 行标准化 99,999 次，两类统计量均 [453,54,63]，Gi* 显著性 [453,70,34,11,1,1]，各前 100 行与旧版核对。重开保留 Gi 二元、Gi* 行标准化，自动化写入 570 行 G_STR、C_ID、PP_VAL 后核对前 25 行。见 runs/phase194。
+
+### 22.5　Bivariate Local Moran’s I · 阶段 195
+
+- 旧版 Open Project 打开临时 ChicagoSDOH 项目，权重取旧版参考六近邻，按 OBJECTID 与地理键逐行核对。First Variable (X)、Second Variable (Y)、Weights → 默认仅 Cluster Map，可勾选 Significance Map 和 Moran Scatter Plot。实跑 ChldPvt14 w/ EP_CROWD，十个地图按钮，直接右击检查随机化、阈值、选择、图、颜色、状态和导出，打开 Save Results，核对三列默认值并关闭。
+- 对照[第一卷图 18.5](https://lanselin.github.io/introbook_vol1/bivlocalmoran.html)。Next 补两步流程、禁止重复字段、交换顺序、标题和空间滞后 Y 轴、中英文字段标签。完整网络和图层管理控件尚待补齐。
+- visit195，Electron/Metal 中文和 Chromium/Wasm 英文、MCP/WebMCP。999 次 [475,90,154,34,38] 与实机图例一致，点选 Low-High 34 区。99,999 次、阈值 .01，正向 [609,58,95,15,14]、反向 [560,72,119,38,2]，两方向各对照旧版末 91 行，三窗口项目重开后交换字段、保存 791 行。见 runs/phase195。
 
 ## 复核依据
 

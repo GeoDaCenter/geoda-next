@@ -27,6 +27,7 @@ async function multi54(kind,step,arg){
   if(step==='run'){
     await wait(()=>q('#lisa26-weights')&&q('#lisa28-epsg'));
     if(q('#lisa26-weights').value!=='@knn'||+q('#lisa28-epsg').value!==3435||+q('#lisa28-k').value!==6)throw Error('Chicago weights');
+    if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
     await click('#lisa26-run');
     await wait(()=>q('#lisa26-filter'));

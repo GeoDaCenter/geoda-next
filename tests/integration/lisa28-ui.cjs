@@ -58,6 +58,7 @@ async function exerciseLisa28(kind,reverse=false){
     await wait(()=>q('[data-match-graph="attribute"]')&&q('[data-match-graph="spatial"]'));
     return stats();
   }
+  if(q('#lisa26-next'))await click('#lisa26-next');
   await click('#lisa26-run');
   await wait(()=>stats()?.permutations===999&&q('[data-lisa-cluster="1"]'));
   const counts=stats().counts;

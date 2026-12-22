@@ -217,12 +217,14 @@ const lisaDefaults={
 };
 const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
 const uniDefaults={...lisaDefaults,significance:false};
+const biDefaults={...uniDefaults,clusterColors:schemes.lisa.colors};
 const localMoranKinds=['lisa26','medianLocal','diffLocal','ebLocal'];
 const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
   significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
 const getisDefaults={...gearyDefaults,clusterColors:schemes.localG.colors,rowStandardized:true};
 function lisaStyle(kind){
   if(kind==='getis'||kind==='getisStar')return getisDefaults;
+  if(kind==='localBi')return biDefaults;
   if(kind==='gearyLocal')return gearyDefaults;
   if(kind==='gearyMulti')return multiDefaults;
   return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
@@ -364,6 +366,7 @@ function viewState(kind,fields,options={},rect){
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
+  if(kind==='localBi'&&fields[0]===fields[1])return null;
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
     if(new Set(fields).size!==fields.length)return null;

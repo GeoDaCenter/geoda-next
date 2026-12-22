@@ -1,4 +1,9 @@
 {
+  "Bivariate Local Moran’s I": "双变量局部 Moran’s I",
+  "BiLISA Cluster Map": "BiLISA 聚类图",
+  "BiLISA Significance Map": "BiLISA 显著性图",
+  "Geographic Distance Metric": "地理距离度量",
+  "Reverse X and Y": "反转 X 和 Y",
   "Local G": "局部 G",
   "Local G*": "局部 G*",
   "High": "高值",

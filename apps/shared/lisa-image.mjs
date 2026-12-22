@@ -16,7 +16,9 @@ export function getisInference(result,t){
 export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
-  const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
+  if(bi)return t(type==='cluster'?'BiLISA Cluster Map':'BiLISA Significance Map')+
+    ' · '+result.fields.join(' w/ ')+' · '+(override||weights)+' · '+result.permutations+' '+t('permutations');
+  const fields=result.fields.join(', ');
   if(result.kind==='getis'||result.kind==='getisStar'){
     return (result.kind==='getis'?'Gi':'Gi*')+' '+t(type==='cluster'?'Cluster Map':'Significance Map')+
       ' ('+(override||weights)+') · '+fields+' · '+getisInference(result,t);
@@ -29,7 +31,7 @@ export function lisaTitle(type,result,override,t=s=>s){
     const variable=result.fields.join(result.kind==='diffLocal'?' − ':' / ');
     return t(label)+(subtitle?' ('+t(subtitle)+')':'')+' · '+variable+' · '+(override||weights);
   }
-  return (bi?'BiLISA ':result.kind==='gearyMulti'?'Multivariate Local Geary ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
+  return (result.kind==='gearyMulti'?'Multivariate Local Geary ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
 }
 export function mapStatus(panel){
   const {keys,selected,result,view}=panel;

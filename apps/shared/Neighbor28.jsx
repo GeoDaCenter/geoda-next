@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Moran24,initial24} from './Moran24.jsx';
@@ -22,21 +23,23 @@ export function geographic(data){
   return {k:6,metric:'euclidean',epsg:sdoh(data)?3435:data.epsg||4326};
 }
 export function Knn28({config,change,prefix='lisa28'}){
+  const t=usePlotText();
   const set=patch=>change({...config,...patch});
   return <>
-    <label>Number of Neighbors<input id={prefix+'-k'} min={1} type="number" value={config.k||''}
+    <label>{t('Number of Neighbors')}<input id={prefix+'-k'} min={1} type="number" value={config.k||''}
       onChange={e=>set({k:+e.target.value})}/></label>
-    <label>Geographic Distance Metric<select id={prefix+'-geo'} value={config.metric} onChange={e=>set({metric:e.target.value})}>
-      <option value="euclidean">Euclidean</option><option value="mi">Arc Distance (mi)</option><option value="km">Arc Distance (km)</option>
+    <label>{t('Geographic Distance Metric')}<select id={prefix+'-geo'} value={config.metric} onChange={e=>set({metric:e.target.value})}>
+      <option value="euclidean">{t('Euclidean')}</option><option value="mi">{t('Arc Distance (mi)')}</option><option value="km">{t('Arc Distance (km)')}</option>
     </select></label>
     {config.metric==='euclidean'&&<label>EPSG<input id={prefix+'-epsg'} min={1} type="number" value={config.epsg||''}
       onChange={e=>set({epsg:+e.target.value})}/></label>}
   </>;
 }
 export function Variables28({data,time,kind,fields,onChange}){
+  const t=usePlotText();
   if(kind==='localBi')return <>
     <Moran24 {...{data,time,fields,onChange}} kind="moranBi"/>
-    <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>Swap X and Y</button>
+    <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>
   </>;
   return <details className="vars28" onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}
     onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>

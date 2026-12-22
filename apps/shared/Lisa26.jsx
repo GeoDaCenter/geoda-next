@@ -287,7 +287,8 @@ export function Panel({type,split,caption,...props}){
 export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}){
   const t=usePlotText();
   const options=useMemo(()=>{
-    const names=[t('Standardized value'),t('Spatial lag')];
+    const names=result.kind==='localBi'?[result.fields[0],t('Spatial lag')+' ('+result.fields[1]+')']:
+      [t('Standardized value'),t('Spatial lag')];
     const columns={[names[0]]:result.z,[names[1]]:result.lag};
     return {kind:'SCATTER',t,columns,names,origin:!result.center,fixed:true,standard:true,axisDigits:1,
       shape:'rectangle',curve:[],point:'#327bab',contextMenu:true};
@@ -336,7 +337,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const t=usePlotText();
   const geary=kind==='gearyLocal';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
-  const classic=localMoranKinds.includes(kind)||geary||getis;
+  const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const portable=localMaps.includes(kind);
   const hiddenMaps=React.useContext(MapHost)?.closed;
@@ -826,7 +827,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {popup==='Compare Cluster Maps'&&<div className="xp-row">
         <b>{comparisonTitle(result)}</b>
         <label>Compare with <select id="lisa46-other" value={comparison} onChange={e=>chooseOther(e.target.value)}>
-          {kind==='localBi'&&<option value="localBi">Reverse X and Y</option>}
+          {kind==='localBi'&&<option value="localBi">{t('Reverse X and Y')}</option>}
           {Object.entries(alternatives).map(([v,title])=><option key={v} value={v}>{title}</option>)}
         </select></label>
         {comparison==='localBi'?<small>{fields[1]} with spatial lag of {fields[0]}</small>:
