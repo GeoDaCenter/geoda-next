@@ -1,3 +1,8 @@
+// DataMovieDlg truncates twice. TimeChooserDlg has a different interval.
+export function movieDelay(speed){
+  return 50+Math.floor(950*Math.floor((100-speed)**2/100)/100);
+}
+
 // Match the six decimals displayed by GeoDa (e.g. 0.53600001 is 0.536).
 // The Rust order excludes missing values. Include the entire boundary tie.
 export const displayValue=value=>Number(value.toFixed(6));

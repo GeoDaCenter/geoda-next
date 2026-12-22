@@ -11,7 +11,9 @@ import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
-import {cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
+import {usePlotText} from './locale.jsx';
+import {groupOf,groupedFields} from './time20.mjs';
+import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,schemes} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
@@ -126,6 +128,11 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
 function Animation({meta,state,query,send,owner,record,onClose}){
   const opts=state.savedView?.options;
   const [field,choose]=useState(state.savedView?.fields[0]??'');
+  const time=state.theme?.time,group=groupOf(time,field);
+  const [lastPeriod,setPeriod]=useState(0);
+  const period=group?group.fields.indexOf(field):Math.min(lastPeriod,(time?.labels.length??1)-1);
+  const columns=groupedFields(meta.fields,time&&{...time,index:period})
+    .map(([f])=>[f,groupOf(time,f)?.name??f]);
   const [descending,sort]=useState(opts?.descending??false);
   const [answer,receive]=useState();
   const queue=useRef(Promise.resolve()),live=useRef();
@@ -152,20 +159,25 @@ function Animation({meta,state,query,send,owner,record,onClose}){
       data-slots={state.probe?JSON.stringify([...selected].sort((a,b)=>a-b)):undefined}>
     <style>{css}</style>
     <Movie result={current?.result} fields={settings.x} keys={meta.keys} rev={state.rev} showSettings
-      movieRevision={state.movieRevision} controls={{columns:meta.fields,choose,sort,onClose,error:current?.error}}
+      movieRevision={state.movieRevision} controls={{columns,group,time,period,choose:f=>{setPeriod(period);choose(f)},sort,onClose,error:current?.error}}
       {...{links,descending,selected,opts,record}}/>
   </div>;
 }
 
 function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,controls}){
   const field=fields[0];
+  const t=usePlotText();
+  const {time,group,period}=controls||{};
   const orderGroup=React.useId();
   // Restoring a paused cursor must leave the project's actual selection intact.
   // Only a live command with a matching revision or a user gesture can brush.
   const [position,seek]=useState(()=>({rank:opts?.frame??0,base:movieRevision}));
   const [cumulative,accumulate]=useState(opts?.cumulative??true);
   const [playing,play]=useState(false),[loop,repeat]=useState(opts?.loop??true);
-  const [reverse,flip]=useState(opts?.reverse??false),[speed,rate]=useState(opts?.speed??3);
+  const [reverse,flip]=useState(opts?.reverse??false);
+  const [timing,rate]=useState(()=>opts?.speed?{speed:opts.speed}:{movieSpeed:opts?.movieSpeed??33});
+  const delay=timing.speed?1000/timing.speed:movieDelay(timing.movieSpeed);
+  const speed=timing.movieSpeed??Math.round(100-100*Math.sqrt((delay-50)/950));
   const [cutoff,typeCutoff]=useState('');
   const {order,left}=result||{},count=order?.length||0;
   const frame=Math.min(position?.rank??0,count);
@@ -192,17 +204,19 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   useEffect(()=>{
     if(!result||(!shown&&position.base!==undefined&&position.base===rev))return;
     const slot=order[frame-1];
-    record?.(fields,{frame,cumulative,loop,reverse,speed,descending,showSettings},
-      {count,linked:!!shown,playing,selectedCount:selected.size,
+    record?.(fields,{frame,cumulative,loop,reverse,...timing,descending,showSettings},
+      {count,linked:!!shown,playing,selectedCount:selected.size,delayMs:delay,
+        ...(group?{group:group.name,period,periodLabel:time.labels[period]}:{}),
+        ...(count?{minimum:left.values[order[descending?count-1:0]],maximum:left.values[order[descending?0:count-1]]}:{}),
         ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],displayValue:displayValue(left.values[slot])}:{})});
-  },[result,position,frame,cumulative,loop,reverse,speed,descending,showSettings,shown,playing,rev]);
+  },[result,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);
   useEffect(()=>{
     if(!playing||!shown)return;
     const next=nextFrame(frame,count,reverse,loop);
     if(next===null){play(false);return;}
-    const timer=setTimeout(()=>show(next),1000/speed);
+    const timer=setTimeout(()=>show(next),delay);
     return ()=>clearTimeout(timer);
-  },[playing,request,shown,frame,count,speed,loop,reverse]);
+  },[playing,request,shown,frame,count,delay,loop,reverse]);
   if(!order&&!controls)return null;
   const slot=order?.[frame-1];
   const change=action=>{
@@ -216,57 +230,68 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     show(manualFrame(frame,count,back));
   }
   return <div className="movie-tools">
-    {controls&&<label className="animation-field">Variable
-      <select data-stat-field="0" autoFocus value={field} onChange={e=>change(()=>controls.choose(e.target.value))}>
-        <option value="" disabled>Select a variable</option>
-        {controls.columns.map(f=><option key={f}>{f}</option>)}
-      </select>
-    </label>}
+    {controls&&<div className="animation-field">
+      <label>{t('Variable')}
+        <select data-stat-field="0" autoFocus value={field} onChange={e=>change(()=>controls.choose(e.target.value))}>
+          <option value="" disabled>{t('Select a variable')}</option>
+          {controls.columns.map(([f,label])=><option key={f} value={f}>{label}</option>)}
+        </select>
+      </label>
+      {!!time?.groups.length&&<label>{t('Time')}
+        <select id="movie-period" disabled={!group} value={period}
+          onChange={e=>change(()=>controls.choose(group.fields[+e.target.value]))}>
+          {time.labels.map((v,i)=><option value={i} key={i}>{v}</option>)}
+        </select>
+      </label>}
+    </div>}
     <form className="movie-seek" onSubmit={e=>{
       e.preventDefault();
       play(false);
       show(cutoffFrame(result,e.currentTarget.elements.cutoff.valueAsNumber,descending));
     }}>
-      <label htmlFor="movie-cutoff">{controls?'Cutoff':field} {descending?'≥':'≤'}</label>
+      <label htmlFor="movie-cutoff">{controls?t('Cutoff'):field} {descending?'≥':'≤'}</label>
       <input disabled={!count} id="movie-cutoff" name="cutoff" type="number" step="any" required value={cutoff}
-        placeholder="Cutoff" title="Include ties at six displayed decimals"
+        placeholder={t('Cutoff')} title={t('Include ties at six displayed decimals')}
         onChange={e=>typeCutoff(e.target.value)}/>
-      <button type="submit" disabled={!count||!cutoff}>Go</button>
+      <button type="submit" disabled={!count||!cutoff}>{t('Go')}</button>
     </form>
     <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
       data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
-      {frame?frame+' / '+count+' · Obs. '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):
-        count?'Ready · '+count+' records':controls?.error?<span role="alert">{controls.error}</span>:
-        field?'Loading…':'Observation —     Value —'}
+      {frame?frame+' / '+count+' · '+t('Observation')+' '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):
+        count?t('Ready')+' · '+count+' '+t('records'):controls?.error?<span role="alert">{controls.error}</span>:
+        field?t('Loading…'):t('Observation')+' —     '+t('Value')+' —'}
     </output>
     <div className="animation-range">
-      <input disabled={!count} aria-label="Observation" id="movie-frame" type="range" min={0} max={count} value={frame}
+      <input disabled={!count} aria-label={t('Observation')} id="movie-frame" type="range" min={0} max={count} value={frame}
         onChange={e=>{play(false);show(+e.target.value);}}/>
       <small className="movie-range">
-        <span>{descending?'Max':'Min'} {order?format(left.values[order[0]]):'—'}</span>
-        <span>{descending?'Min':'Max'} {order?format(left.values[order[count-1]]):'—'}</span>
+        <span>{t(descending?'Max':'Min')} {order?format(left.values[order[0]]):'—'}</span>
+        <span>{t(descending?'Min':'Max')} {order?format(left.values[order[count-1]]):'—'}</span>
       </small>
     </div>
     <div className="stat-row">
-      <button disabled={!count} id="movie-back" aria-label="Step backward" onClick={()=>step(true)}>◀◀</button>
+      <button disabled={!count} id="movie-back" aria-label={t('Step backward')} onClick={()=>step(true)}>◀◀</button>
       <button disabled={!count} id="movie-play" aria-pressed={playing} onClick={()=>{
         if(!playing)show(nextFrame(frame,count,reverse,true));
         play(!playing);
-      }}>{playing?'Pause':'Play'}</button>
-      <button disabled={!count} id="movie-next" aria-label="Step forward" onClick={()=>step(false)}>▶▶</button>
+      }}>{t(playing?'Pause':'Play')}</button>
+      <button disabled={!count} id="movie-next" aria-label={t('Step forward')} onClick={()=>step(false)}>▶▶</button>
     </div>
-    <label className="animation-speed">Speed · {speed} steps/s<input id="movie-speed" aria-label="Speed" type="range" min={1} max={10} value={speed} onChange={e=>rate(+e.target.value)}/></label>
+    <label className="animation-speed">{t('Speed')} · {speed} ({Math.round(delay)} {t('ms')})
+      <input id="movie-speed" data-delay={delay} aria-label={t('Speed')} type="range" min={0} max={100} value={speed}
+        onChange={e=>rate({movieSpeed:+e.target.value})}/>
+    </label>
     <div className="movie-modes">
-      <label><input id="movie-loop" type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> Loop</label>
-      <label><input id="movie-reverse" type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse</label>
-      <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>{accumulate(e.target.checked);if(frame)show(frame);}}/> Cumulative</label>
+      <label><input id="movie-loop" type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> {t('Loop')}</label>
+      <label><input id="movie-reverse" type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> {t('Reverse')}</label>
+      <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>{accumulate(e.target.checked);if(frame)show(frame);}}/> {t('Cumulative')}</label>
     </div>
-    {controls&&<div className="animation-order" role="radiogroup" aria-label="Order">
+    {controls&&<div className="animation-order" role="radiogroup" aria-label={t('Order')}>
       {[false,true].map(d=><label key={String(d)}><input type="radio" name={orderGroup} checked={descending===d}
-        value={d?'desc':'asc'} onChange={()=>change(()=>controls.sort(d))}/>{d?'Descending':'Ascending'} order</label>)}
+        value={d?'desc':'asc'} onChange={()=>change(()=>controls.sort(d))}/>{t(d?'Descending order':'Ascending order')}</label>)}
     </div>}
-    <button disabled={!count} id="movie-reset" onClick={()=>{play(false);show(0);}}>Reset</button>
-    {controls&&<button className="animation-close" onClick={controls.onClose}>Close</button>}
+    <button disabled={!count} id="movie-reset" onClick={()=>{play(false);show(0);}}>{t('Reset')}</button>
+    {controls&&<button className="animation-close" onClick={controls.onClose}>{t('Close')}</button>}
   </div>;
 }
 
@@ -604,7 +629,9 @@ export const css=`
  "modes modes modes" "order order order" "cutoff reset close";
  align-items:center;gap:13px 10px;padding:0;border:0}
 .animation-field{grid-area:variable;display:flex;align-items:center;gap:14px;font-weight:600}
-.animation .animation-field select{flex:1;margin:0}
+.animation-field label{display:flex;align-items:center;gap:8px;min-width:0}
+.animation-field label:first-child{flex:1}
+.animation .animation-field select{flex:1;min-width:0;margin:0}
 .animation output{grid-area:readout;overflow-wrap:anywhere;white-space:pre-wrap}
 .animation .animation-range{grid-area:range}
 .animation .stat-row{grid-area:transport}

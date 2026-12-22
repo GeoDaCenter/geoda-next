@@ -392,11 +392,12 @@ function viewState(kind,fields,options={},rect){
   }
   if(kind==='movie'){
     if(fields.length!==1&&fields.length!==2)return null;
-    const {frame=0,speed=3,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
-    if(!Number.isSafeInteger(frame)||frame<0||!Number.isInteger(speed)||speed<1||speed>10||
+    const {frame=0,speed,movieSpeed,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
+    if(!Number.isSafeInteger(frame)||frame<0||(speed!==undefined&&(movieSpeed!==undefined||!Number.isInteger(speed)||speed<1||speed>10))||
+        (movieSpeed!==undefined&&(!Number.isInteger(movieSpeed)||movieSpeed<0||movieSpeed>100))||
         [cumulative,descending,loop,reverse,showSettings].some(v=>typeof v!=='boolean'))return null;
     // Save a paused cursor. Never serialize a pending selection or playback.
-    view.options={frame,speed,cumulative,descending,loop,reverse,showSettings};
+    view.options={frame,...(speed===undefined?{movieSpeed:movieSpeed??33}:{speed}),cumulative,descending,loop,reverse,showSettings};
   }
   if(kind==='regression')view.options=options.classic===true?classicOptions(fields,options):checkedRegression(fields,options);
   if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
