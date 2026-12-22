@@ -41,12 +41,17 @@ async function conditional112(step){
   }
   if(step==='cells'){
     await click('[data-variable-ok]');
-    await wait(()=>ready(3));
+    await wait(()=>ready(9));
     const tied=counts();
+    await click('[data-multi-options]');
+    await click('[data-submenu="Horizontal Bins Breaks"]');
     await set('select[aria-label="Horizontal Bins Breaks"]','unique');
     await wait(()=>ready(6));
     const before=fits();
-    await click('[data-lowess112=toolbar]');
+    await click('[data-back]');
+    await click('[data-submenu=Smoother]');
+    await click('[data-lowess112=menu]');
+    await click('[data-multi-options]');
     await wait(()=>ready(6)&&stats()?.smoother?.span===.2);
     return {tied,before,counts:counts(),...stats()};
   }
@@ -57,6 +62,7 @@ async function conditional112(step){
   }
   if(step==='edit'){
     q('.m20').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await click('[data-submenu=Smoother]');
     await wait(()=>q('[data-lowess112=menu]')?.checked);
     await set('[data-lowess-param=span]',0);
     const blocked=q('#lowess112-apply').disabled;
@@ -88,7 +94,7 @@ async function conditional112(step){
   await set(variable(2),'ALTID');
   q(modal).dispatchEvent(new Event('cancel',{cancelable:true}));
   await wait(()=>!q(modal)&&ready(3));
-  return {reset,horizontal,vertical,cancelled:q('[data-field="0"]').value,linked:+root().dataset.count};
+  return {reset,horizontal,vertical,cancelled:stats().fields[0],linked:+root().dataset.count};
 }
 
 async function visit112(h){

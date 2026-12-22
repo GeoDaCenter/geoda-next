@@ -8,7 +8,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
   const t=usePlotText();
   const labels=scatter?['Independent Var X','Dependent Var Y']:condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
-    ['Independent Var (x-axis)','Dependent Var (y-axis)']:[facet==='map'?'Map Theme':'Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
+    ['Independent Var (x-axis)','Dependent Var (y-axis)']:[facet==='map'?'Map Theme':facet==='box'?'Box Plot Variable':'Histogram Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
   const title=scatter?'Scatter Plot Variables':condition?'Conditional '+({map:'Map',box:'Box Plot',scatter:'Scatter Plot',histogram:'Histogram'}[facet]||'Plot')+' Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
   const [values,set]=useState(initial);
   const [years,setYears]=useState(()=>initial.map(f=>{
@@ -78,7 +78,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
           <select aria-label={t(label)} data-variable={i} value={values[i]} size="10"
             onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
             onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
-            {condition&&i<2&&<option value="">No condition</option>}
+            {condition&&i<2&&<option value="">{t('No condition')}</option>}
             {bubble&&i===2&&<option value="">{t('Constant')}</option>}
             {choices(i).map(([field,text])=><option key={field} value={field}>{text}</option>)}
           </select>
@@ -93,8 +93,8 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
             }}>{time.labels.map((t,j)=><option key={j} value={j}>{t}</option>)}</select>
         </label>}</div>)}
       </div>
-      <p>{missing?'Choose at least one conditioning variable.':!n?t('The selected variables have no complete observations.'):
-        condition?'Condition by columns, rows or both. Use Unique Values for discrete categories.':bubble?
+      <p>{missing?t('Choose at least one conditioning variable.'):!n?t('The selected variables have no complete observations.'):
+        condition?t('Condition by columns, rows or both. Use Unique Values for discrete categories.'):bubble?
         t('Size also sets the color. Choose another color variable to show a fourth dimension.'):
         scatter?t('Choose one variable in each list. Double-click to confirm.'):
         'X and Z are horizontal. Y is vertical. Double-click a variable to confirm.'}</p>

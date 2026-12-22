@@ -29,6 +29,7 @@ export function conditionalRequest([x,y,h,v],o,profiles){
   const scatter=o.facet==='scatter';
   return {model:'multivariate',method:'conditional',x:scatter?[x,y]:[x],options:{
     facet:o.facet,horizontal:spec(h,o.hm,o.hk,o.hCuts),vertical:spec(v,o.vm,o.vk,o.vCuts),
+    ...(o.facet==='histogram'?{intervals:o.intervals}:{}),
     ...(scatter&&o.smoother?{lowess:o.smoother}:{}),
     color:o.facet==='map'?spec(x,o.theme,o.k,o.colorCuts):null}};
 }

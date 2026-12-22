@@ -802,7 +802,7 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 
 设置 Horizontal Cells 和 Vertical Cells，先用分位数，再用 Unique Values。选右上格，显示 LOWESS，调整并重置平滑参数，切换为仅按单轴分组。
 
-图 8.15 中三组大小为 190、191、189。图 8.16 的六组为 109、81、46、145、64、125。选中 81 个市镇，逐格拟合保持不变。
+图 8.15 保留 3×3 分面，左、右两列为空，中列三组大小为 190、191、189。图 8.16 的六组为 109、81、46、145、64、125。选中 81 个市镇，逐格拟合保持不变。
 
 [§8.4.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#implementation-5) · [§8.4.1.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditional-plot-options) · [§8.4.2](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalgraphs)　[book112](results/book112/book112.json)
 

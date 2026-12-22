@@ -27,7 +27,7 @@
 |15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
-|18|Conditional Plot|源码，按条件分组展示图表|从菜单选 Box Plot，确认变量设置。另检查 Map 菜单的 Conditional Map|行、列、仅一个条件和空分面待核|
+|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|源码，聚类与降维菜单|从菜单选 PCA|层次聚类、DBSCAN 等入口及各自参数待逐项核验|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
@@ -239,6 +239,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 本机旧版 Explore → Parallel Coordinate Plot 与[第一册 §8.5 图 8.19、8.20、8.21](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html)。Exclude 进入 Include，双击可反向移出并追加到候选末尾。新建不再按数据集预选，零或一轴时禁止提交。支持单个、全部、双击和键盘移动，编辑时 Close 还原旧配置。
 - 左栏默认 Themeless (570)，绿色折线。轴名按分类字段着色，圆柄移到实际轴起点。Data 切换标准化，View 含 Statistics、坐标轴、精度、状态栏，另有分类、选择形状、背景色、保存类别与图例菜单。共享 Rust 给出样本统计量，标准化后各轴共用范围、整数虚线。选中时保留原线色、减弱未选中线条。工具可读 summary.axes 和分类，geoda_class_select 联动，geoda_view_save_categories 写表。
 - runs/phase166 的 visit166 在 Electron 中文、Web 英文 WebGPU 验证通过。四个变量按图 8.19，peduc_20 均值 30.7288、样本标准差 10.3429，pss_20 样本标准差 11.5710。旧版实际拖动第 3 轴到第 2 轴，Next 本次用键盘移到同一位置。切换到 pepov_20 分类后第六组 21 个，工具反选归零。PNG 桌面宽 1700，Web 检查 MIME 与数据。重开保留顺序、精度、图例，写入 570 行。另查看桌面端原始和标准化结果截图。
+
+## 第 18 项　Conditional Plot
+
+- 在旧版 Explore → Conditional Plot 分别打开 Map、Histogram、Scatter Plot、Box Plot。先选水平、垂直分组，再选主题变量或 X、Y。对照[第一卷 §8.4 图 8.15–18](https://lanselin.github.io/introbook_vol1/conditionalplots.html) 与 Oaxaca 实窗，默认分位数保留空格，右键 Horizontal Bins Breaks → Unique Values 可展开二元变量。旧版还可将另一轴设为 Themeless。新版允许直接留空一个条件。
+- 右键对照了两个方向的分类、线性与 LOWESS、Hinge、Choose Intervals（默认 7）、Selection Shape、Map Color Classification、边界、背景、状态、保存分类和图片。共享 Rust 保留空格，直方图统一切点和频数上限。两端中英文界面及 geoda_view_open/update、geoda_class_select、geoda_view_save_categories 共享分面次序与参数，空格不可点。
+- phase167 的 multivariate20.cjs 比对原生与 Wasm；visit167 在中文 Electron 和英文 Chrome 通过。图 8.15 中列 190、191、189，斜率 0.389、0.341、0.348；图 8.16 六格 109、81、46、145、64、125，选中第二格联动 81。单轴 Region 得到 8 个箱线图，中位数首尾 15.8、35.8。直方图改为 10 组，最高频数 51。条件地图四格 151、136、130、153，PNG、关闭后重开 .gda 和 570 行分类写回通过。
+- 限制为最多 64 格。旧版地图显示位数、剪贴板实际粘贴及全部形状的鼠标操作仍需逐项验证。更新了第 112 阶段的旧断言及菜单路径，未重跑整套旧教材测试。
 
 ## 复核依据
 

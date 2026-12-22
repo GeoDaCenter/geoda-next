@@ -55,6 +55,10 @@ async function open(kind,facet){
     if(kind==='bubble'||kind==='3d'){
       for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
     }
+    if(kind==='conditional'){
+      const fields=facet==='scatter'?['pch12','ALTID','peduc_20','pfood_20']:facet==='box'?['Region','','pheal_20']:['peduc_20','pheal_20','ppov_20'];
+      for(const [i,v] of fields.entries())await set('[data-variable="'+i+'"]',v);
+    }
     if(kind==='pcp')for(const field of ['peduc_20','pserv_20','pepov_20','pss_20']){
       const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
       option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
@@ -186,7 +190,7 @@ async function run(ctx){
   await linked(high);
   await close('pcp');await close('3d');
   await open('conditional','scatter');
-  await counts('conditional','[data-panel]',[190,191,189]);
+  await counts('conditional','[data-panel]',[0,190,0,0,191,0,0,189,0]);
   await checkControls(q('[data-study="conditional"]'),'conditional');
   await set('select[aria-label="Horizontal Bins Breaks"]','unique');
   await counts('conditional','[data-panel]',[109,81,46,145,64,125]);
@@ -196,6 +200,7 @@ async function run(ctx){
   await linked(slots(r=>r.pch12===1&&r.ALTID>top));
   await close('conditional');
   await open('conditional','box');
+  await set('[data-setting="Horizontal Bins Breaks"]','unique');
   await counts('conditional','[data-panel]',regions);
   const medians=all('[data-panel]').map(el=>+el.dataset.median);
   check(medians[0]===15.8&&medians[7]===35.8,'Health medians');
@@ -203,6 +208,7 @@ async function run(ctx){
   await counts('conditional','[data-panel]',regions);
   await close('conditional');
   await open('conditional','map');
+  for(const axis of ['Horizontal','Vertical'])await set('[data-setting="'+axis+' Bins Breaks classes"]','2');
   await counts('conditional','[data-panel]',[151,136,130,153]);
   const marks=all('[data-micromap] path[data-slot]');
   check(marks.length===570,'Four map cells');

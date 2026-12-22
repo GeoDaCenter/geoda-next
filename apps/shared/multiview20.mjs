@@ -48,56 +48,91 @@ export function bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts,domain
     axes:{x,y,w,h,dx,dy}};
 }
 
-export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram}){
-  const {facet,hinge,result}=opts;
-  const {panels,cols,rows,horizontal,vertical}=result;
-  const w=(W-116)/cols.length,h=(H-74)/rows.length;
-  const center=100+(W-116)/2;
-  label(horizontal?.theme.field||'',center,14,'center',ink,12,true,W-128);
-  if(vertical)label(vertical.theme.field,90,35,'right',ink,12,true,80);
-  cols.forEach((k,j)=>label(shortLabel(horizontal?.theme.legend[k].label||''),100+w*(j+.5),34,'center',ink,11,false,w-6));
+export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,line,box,ctx,bar}){
+  const {facet,hinge=1.5,result,t=s=>s,night}=opts;
+  const {panels,cols,rows,horizontal,vertical,peak,edges}=result;
+  const ink=night?'#deebf7':'#183e61';
+  const w=(W-99)/cols.length,h=(H-62)/rows.length;
+  const fmt=v=>plotNumber(v,opts.axisDigits??1,opts.axisFixed??false);
+  const number=v=>plotNumber(v,opts.digits??3,opts.displayFixed??true);
+  const left=horizontal?.theme.field,side=vertical?.theme.field;
+  const xTitle=[left,facet==='scatter'?names[0]:null].filter(Boolean).join(' · ');
+  label(xTitle,84+(W-99)/2,H-10,'center',ink,12,true,W-90);
+  if(side)label(side,79,13,'right',ink,12,true,76);
+  label(facet==='scatter'?names[1]:names[0],84,13,'left',ink,12,true,W-90);
+  cols.forEach((k,j)=>label(shortLabel(horizontal?.theme.legend[k].label||''),84+w*(j+.5),H-29,'center',ink,11,false,w-6));
   const stats=panels.map(({box})=>box&&({...box,lower:box.q1-hinge*box.iqr,upper:box.q3+hinge*box.iqr}));
   const dy=domain(stats.flatMap(s=>s?[s.min,s.max,s.lower,s.upper]:[]));
-  panels.forEach(({slots,fit,curve},index)=>{
+  const scatter=facet==='scatter',hist=facet==='histogram';
+  const Xaxis=scatter?matrixAxis(ranges[0]):null;
+  const Yaxis=scatter?matrixAxis(ranges[1]):null;
+  const dx=Xaxis?.bounds??ranges[0],yr=Yaxis?.bounds??(hist?[0,Math.max(peak,1)]:dy);
+  panels.forEach(({slots,fit,curve,bins},index)=>{
     const row=Math.floor(index/cols.length),col=index%cols.length;
-    const x=100+col*w,y=48+row*h;
-    if(vertical&&col===0)label(shortLabel(vertical.theme.legend[rows[row]].label),90,y+h/2,'right',ink,11,false,82);
-    frame(x,y,w-6,h-6);
+    const x=84+col*w,y=21+row*h;
+    if(vertical&&col===0)label(shortLabel(vertical.theme.legend[rows[row]].label),77,y+h/2,'right',ink,11,false,72);
     const slope=fit?.slope?.value,p=fit?.slope?.p;
     const stars=p==null?'':p<.01?'**':p<.05?'*':'';
-    label('n = '+slots.length+(finite(slope)?' · β '+(+slope.toPrecision(3))+stars:''),
-      x+7,y+11,'left',ink,10,false,w-15);
-    if(facet==='box') box(slots,vars[0],dy,x+5,y+10,w-16,h-26,stats[index]);
-    else if(facet==='histogram') histogram(slots,vars[0],ranges[0],x+5,y+22,w-16,h-33);
+    const axes=opts.showAxes!==false;
+    const l=x+(axes?32:6),top=y+(scatter?14:6);
+    const width=Math.max(4,w-(l-x)-12),height=Math.max(4,h-(top-y)-(axes?22:8));
+    const X=v=>l+width*unit(v,dx),Y=v=>top+height*(1-unit(v,yr));
+    if(axes){
+      line(l,top,l,top+height,ink);
+      if(facet!=='box')line(l,top+height,l+width,top+height,ink);
+      const ticks=Yaxis?Yaxis.ticks.filter((_,i)=>!(i%2)):[0,.5,1].map(f=>[f,yr[0]+f*(yr[1]-yr[0])]);
+      for(const [f,v] of ticks){
+        if(hist&&!Number.isInteger(v))continue;
+        const u=top+height*(1-f);
+        line(l-3,u,l,u,ink);
+        label(fmt(v),l-5,u,'right',ink,10,false,29);
+      }
+      if(facet!=='box'){
+        const marks=Xaxis?Xaxis.ticks.filter((_,i)=>!(i%2)):[[0,edges[0]],[1,edges.at(-1)]];
+        for(const [f,v] of marks){
+          const u=l+width*f;
+          line(u,top+height,u,top+height+3,ink);
+          label(fmt(v),u,top+height+11,'center',ink,10,false,Math.max(6,width/3));
+        }
+      }
+    }
+    if(facet==='box')box(slots,vars[0],dy,l,top,width,height,stats[index]);
+    else if(hist)bins.forEach((ids,k)=>{
+      if(!ids.length)return;
+      const a=Y(ids.length);
+      bar({slots:ids,x:l+k*width/bins.length,y:a,w:Math.max(.4,width/bins.length-1),h:top+height-a,
+        color:opts.point,lo:edges[k],hi:edges[k+1]});
+    });
     else {
-      const X=v=>x+8+(w-22)*unit(v,ranges[0]),Y=v=>y+20+(h-34)*(1-unit(v,ranges[1]));
-      if (fit && opts.regression!==false) {
-        let [lo,hi]=ranges[0];
+      if(finite(slope)&&opts.slopes!==false)
+        label(number(slope)+stars,l+width/2,y+6,'center',ink,11,true,width);
+      if(finite(slope)&&opts.regression!==false){
+        let [lo,hi]=dx;
         if(slope!==0){
-          const ends=ranges[1].map(v=>(v-fit.intercept.value)/slope).sort((a,b)=>a-b);
+          const ends=yr.map(v=>(v-fit.intercept.value)/slope).sort((a,b)=>a-b);
           lo=Math.max(lo,ends[0]);hi=Math.min(hi,ends[1]);
         }
-        if(hi>=lo) line(X(lo),Y(fit.intercept.value+slope*lo),X(hi),Y(fit.intercept.value+slope*hi),teal,1.8);
+        if(hi>=lo)line(X(lo),Y(fit.intercept.value+slope*lo),X(hi),Y(fit.intercept.value+slope*hi),opts.line??teal,1.6);
       }
       if(curve?.length>1){
         const points=slots.map((slot,i)=>[vars[0][slot],curve[i]]).sort((a,b)=>a[0]-b[0]);
         // Each subplot has a shared data domain but a different viewport.
         // Clip at both Y limits so a local fit never bleeds into another row.
-        const [min,max]=ranges[1];
+        const [min,max]=yr;
         for(let i=1;i<points.length;i++){
           const [a,b]=points[i-1],[c,d]=points[i];
           if(a===c||!finite(b)||!finite(d)||Math.max(b,d)<min||Math.min(b,d)>max)continue;
           const p=Math.max(min,Math.min(max,b)),q=Math.max(min,Math.min(max,d));
           const start=p===b?a:a+(c-a)*(p-b)/(d-b);
           const end=q===d?c:a+(c-a)*(q-b)/(d-b);
-          line(X(start),Y(p),X(end),Y(q),'#9c356c',2);
+          line(X(start),Y(p),X(end),Y(q),night?'#eda3ff':'#9c356c',2);
         }
       }
       for(const i of slots) dot(X(vars[0][i]),Y(vars[1][i]),i,2.7,opts.point);
     }
   });
-  label(facet==='scatter'?names[1]+' × '+names[0]:names[0],center,H-12,'center',ink,11,true);
-  return facet==='scatter'?(panels.some(p=>p.curve)?'LOWESS in purple · ':'')+'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale · green dot = mean · line = median':'Shared intervals · separate counts';
+  return scatter?(panels.some(p=>p.curve)?t('LOWESS in purple')+' · ':'')+t('Common scales · * p < 0.05 · ** p < 0.01'):
+    facet==='box'?t('Common vertical scale · green dot = mean · line = median'):t('Shared intervals and frequency scale');
 }
 
 // Test an actual line segment, including unselected segments whose

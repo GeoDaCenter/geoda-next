@@ -26,6 +26,16 @@ struct Request {
     method: Method,
 }
 
+// Shared equal-width boundaries for ordinary and conditional histograms.
+pub(crate) fn intervals(min: f64, max: f64, n: usize, bins: usize) -> Result<Vec<f64>, String> {
+    if !(1..=MAX_INTERVALS).contains(&bins) {
+        return Err("Choose between 1 and 200 intervals".into());
+    }
+    let k = if min == max { 1 } else { bins.min(n) };
+    let width = (max - min) / k as f64;
+    Ok((1..k).map(|i| min + width * i as f64).collect())
+}
+
 pub fn run(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let Request { field, method } =
         serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
@@ -83,12 +93,7 @@ pub fn run(ds: &Dataset, options: &Value) -> Result<Value, String> {
     }
     let (breaks, boundary, profile, unique) = match method {
         Method::Histogram { bins } => {
-            if !(1..=MAX_INTERVALS).contains(&bins) {
-                return Err("Choose between 1 and 200 intervals".into());
-            }
-            let k = if min == max { 1 } else { bins.min(n) };
-            let width = (max - min) / k as f64;
-            let breaks = (1..k).map(|i| min + width * i as f64).collect();
+            let breaks = intervals(min, max, n, bins)?;
             (breaks, Boundary::Lower, None, false)
         }
         Method::Unique {} => {

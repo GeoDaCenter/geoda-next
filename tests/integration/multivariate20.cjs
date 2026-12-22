@@ -117,7 +117,7 @@ for(const {dimensions:k,distance,grid,slots} of native.cube.pairs){
   assert.equal(grid,10**k);
 }
 const sizes=m=>m.panels.map(p=>p.slots.length);
-assert.deepEqual(sizes(native.scatter),[190,191,189]);
+assert.deepEqual(sizes(native.scatter),[0,190,0,0,191,0,0,189,0]);
 assert.deepEqual(sizes(native.unique),[109,81,46,145,64,125]);
 assert.deepEqual(sizes(native.health),regions);
 assert.deepEqual(sizes(native.hist),regions);
@@ -135,7 +135,14 @@ for(const [j,{slots,fit}] of native.unique.panels.entries()){
   assert.equal(fit.slope.p<.01,j%2===1);
   slots.forEach(i=>assert.equal(rows[i].pch12,j%2));
 }
-for(const {fit} of native.scatter.panels)assert(fit.slope.p<.01&&fit.slope.value>0);
+assert.deepEqual(native.scatter.panels.filter(p=>p.fit).map(p=>p.fit.slope.value.toFixed(3)),['0.389','0.341','0.348']);
+for(const {slots,fit} of native.scatter.panels)assert(slots.length?fit.slope.p<.01:!fit);
+assert.equal(native.hist.edges.length,8);
+for(const {slots,bins} of native.hist.panels){
+  assert.equal(bins.length,7);
+  assert.deepEqual(bins.flat().sort(ascending),slots);
+}
+assert.equal(native.hist.peak,Math.max(...native.hist.panels.flatMap(p=>p.bins.map(b=>b.length))));
 const geo=features.map(f=>f.geometry.type==='Polygon'?{type:'MultiPolygon',coordinates:[f.geometry.coordinates]}:f.geometry);
 const {paths}=conditionalPaths(geo,native.map);
 assert.equal(paths.filter(p=>p.startsWith('M')&&!p.includes('NaN')).length,570);
@@ -218,7 +225,7 @@ assert.deepEqual(sim.pairs.map(p=>p.slots),[[2,4],[0,1],[2,4]]);
 [0.00012432923540472984,0.04042206130600913,0.10903899964625718].forEach((value,i)=>near(sim.pairs[i].distance,value));
 const report={passed:true,dataset:'Oaxaca',cppMaxAbsError,cppRadii:original.radii.length,uniform:sim.pairs,rows:rows.length,sha256:createHash('sha256').update(bytes).digest('hex'),
   recipes:Object.keys(recipe),checks,nearest:native.cube.pairs,regions,medians,bubbles:counts(native.bubble),
-  collapsed:sizes(native.scatter),panels:sizes(native.unique),slopes:native.unique.panels.map(p=>p.fit.slope),
+  tiedQuantiles:sizes(native.scatter),panels:sizes(native.unique),slopes:native.unique.panels.map(p=>p.fit.slope),
   maps:sizes(native.map),low:low.map(i=>keys[i]),high:keys[high],links};
 fs.writeFileSync(join(out,'multivariate20.json'),JSON.stringify(report,null,2));
 console.log(JSON.stringify(report));

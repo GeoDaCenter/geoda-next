@@ -192,9 +192,9 @@ export function makeScene(ctx, W, H, opts) {
       ...(finite(stats.mean) ? {mean:Y(stats.mean)} : {}),
     });
     for (const i of rows) {
-      const offset = kind==='box'?0:(((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
+      const offset = kind==='box'||kind==='conditional'?0:(((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
       const outlier = v[i] < lower || v[i] > upper;
-      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier && kind!=='box' ? '#ac3781' : opts.markColor || blue);
+      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, kind==='conditional'?opts.point:outlier && kind!=='box' ? '#ac3781' : opts.markColor || blue);
     }
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
@@ -337,7 +337,8 @@ export function makeScene(ctx, W, H, opts) {
     caption=t('Columns X · rows Y · ** p < 0.01 · * p < 0.05 · drag inside a selection to move it');
   }
   if (kind === 'conditional') {
-    caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram});
+    caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,line,box,ctx,
+      bar:b=>{bars.push(b);for(const i of b.slots)visible.add(i)}});
   }
   if (kind === 'bubble') {
     ({axes,caption}=bubbleScene({dot,ctx,line,label,valid,domain,vars,names,W,H,opts}));
@@ -402,8 +403,8 @@ export function makeScene(ctx, W, H, opts) {
     curve: smooth,
     axes,
     lineAlpha,pcp:kind==='pcp',
-    classicBox:kind==='box',
-    hollow:kind==='box'||kind==='SCATTER'||kind==='matrix',
+    classicBox:kind==='box'||kind==='conditional'&&facet==='box',
+    hollow:kind==='conditional'||kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
     sphere:kind==='3d',highlight:opts.highlight??'#ffec21',
     opacity:kind==='bubble'?opts.opacity:kind==='3d'?1:undefined,

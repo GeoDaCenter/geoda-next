@@ -63,6 +63,8 @@ async function exercisePlots32(kind){
   if(kind==='bubble'||kind==='3d'){
       for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
     }
+  if(kind==='conditional')for(const [i,v] of ['pch12','ALTID','peduc_20','pfood_20'].entries())
+    await set('[data-variable="'+i+'"]',v);
   if(kind==='pcp')for(const field of ['peduc_20','pserv_20','pepov_20','pss_20']){
       const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
       option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
@@ -125,7 +127,7 @@ async function exercisePlots32(kind){
     await click('[data-pcp-outliers="pepov_20-high"]');
     return {outliers,selected:await linked(21)};
   }
-  const initial=await counts('[data-panel]',[190,191,189]);
+  const initial=await counts('[data-panel]',[0,190,0,0,191,0,0,189,0]);
   await set('[aria-label="Horizontal Bins Breaks"]','unique');
   const unique=await counts('[data-panel]',[109,81,46,145,64,125]);
   await set('[aria-label="Vertical Bins Breaks"]','inline');

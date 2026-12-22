@@ -1,4 +1,6 @@
-import React,{useId,useMemo} from 'react';
+import {encodeImage,legendBox} from './image33.mjs';
+import {ink,legendLabel} from './Map33.jsx';
+import React,{useId,useMemo,useLayoutEffect,useRef} from 'react';
 import {useMapBrush} from './Brush.jsx';
 import {shortLabel,swatch} from './multiview20.mjs';
 
@@ -35,32 +37,50 @@ export function conditionalPaths(geometry,result){
   });
   return {background,paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+10};
 }
-export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCancel}){
+export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
+  const ref=useRef(null);
+  const paper=options.background;
+  const fg=ink(paper);
   const {panels,cols,rows,horizontal,vertical,color}=result;
   const base=useId();
   const {background,paths,cell,h,X,Y,width,height}=useMemo(()=>conditionalPaths(data.geometry,result),[data.geometry,result]);
-  const brush=useMapBrush(paths,{onSelect,onPreview,onCancel});
+  const brush=useMapBrush(paths,{onSelect,onPreview,onCancel,shape});
+  useLayoutEffect(()=>{
+    if(!exportPlot)return;
+    exportPlot.current=()=>{
+      const node=ref.current.cloneNode(true);
+      node.setAttribute('width',String(width));node.setAttribute('height',String(height));
+      const xml=new XMLSerializer().serializeToString(node);
+      const {theme,style}=spec;
+      const legend=legendBox(theme,style,theme.legend.map(c=>legendLabel(theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
+      const w=width+legend.width,h=Math.max(height,legend.height);
+      const body='<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale(2)">'+legend.body+
+        '<g transform="translate('+legend.width+' 0)">'+xml+'</g></g>';
+      return encodeImage(body,legend,{width:w*2,height:h*2,dpi:144,show:false,x:0,y:0,scale:1},'png');
+    };
+    return ()=>{exportPlot.current=null};
+  },[exportPlot,spec,width,height,paper]);
   const active=new Set(selected);
   if(!paths.some(Boolean))return <p role="alert">Select a layer with coordinates or polygons.</p>;
   return <div style={{flex:1,minHeight:120,overflow:'auto'}}>
-    <svg {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
+    <svg ref={ref} style={{background:paper}} {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
       <defs><path id={base} d={background} fill="#e2e5e8" stroke="#fff" strokeWidth=".38" fillRule="evenodd"/></defs>
-      <g fill="#20435f" fontSize="13" textAnchor="middle">
+      <g fill={fg} fontSize="13" textAnchor="middle">
         <text x={X(cols.length/2)} y="16">{horizontal?.theme.field}</text>
         <text x="56" y="16">{vertical?.theme.field}</text>
         {cols.map((c,i)=><text key={i} x={X(i+.5)} y="42">{shortLabel(horizontal?.theme.legend[c].label||'')}</text>)}
         {rows.map((r,i)=><text key={i} x="56" y={Y(i+.5)}>{shortLabel(vertical?.theme.legend[r].label||'')}</text>)}
         {panels.map(({slots},j)=>{
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));
-          return <g key={j}><rect x={x} y={y} width={cell} height={h} fill="#f6fafc" stroke="#cddce5"/>
-            <use href={'#'+base} x={x} y={y} pointerEvents="none"/>
+          return <g key={j}><rect x={x} y={y} width={cell} height={h} fill={paper} stroke={options.boundary?fg:"none"}/>
+            {options.boundary&&<use href={'#'+base} x={x} y={y} pointerEvents="none" opacity=".7"/>}
             <text x={x+7} y={y+16} textAnchor="start">n = {slots.length}</text></g>;
         })}
       </g>
-      {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke="#fff" strokeWidth=".38"
+      {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke={options.outlines?"#fff":"none"} strokeWidth=".38"
         data-selected={active.has(i)} opacity={active.size&&!active.has(i)?.28:1}
-        fill={swatch(color,i,'#87aaba')}>
-        <title>{data.keys[i]+' · '+data.columns[color.theme.field][i]}</title>
+        fill={swatch(color,i,point)}>
+        <title>{data.keys[i]+' · '+data.columns[spec.theme.field][i]}</title>
       </path>)}
       {brush.overlay}
     </svg>

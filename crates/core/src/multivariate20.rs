@@ -23,6 +23,7 @@ struct Options {
     neighbors: bool,
     distances: bool,
     brush: Option<CubeBrush>,
+    intervals: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -298,8 +299,9 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
                     .iter()
                     .enumerate()
                     .filter_map(|(i, e)| {
-                        (e["count"].as_u64().unwrap_or(0) > 0 && e["label"] != "No data")
-                            .then_some(i)
+                        // Vol. I Fig. 8.15: the empty outer thirds of a binary
+                        // variable remain visible, even when every value ties.
+                        (e["label"] != "No data").then_some(i)
                     })
                     .collect()
             })
@@ -308,7 +310,7 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
     let cols = bins(&horizontal);
     let rows = bins(&vertical).into_iter().rev().collect::<Vec<_>>();
     if cols.is_empty() || rows.is_empty() || cols.len() * rows.len() > 64 {
-        return Err("Choose conditions with 1 to 64 nonempty axis combinations".into());
+        return Err("Choose conditions with 1 to 64 axis combinations".into());
     }
     let locate = |axis: &Value, levels: &[usize], i: usize| {
         if axis.is_null() {
@@ -327,9 +329,35 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
             groups[y * cols.len() + x].push(i);
         }
     }
+    // A common domain and frequency scale keep the cells comparable.
+    let mut edges = Vec::new();
+    let mut peak = 0;
+    if facet == "histogram" {
+        let k = o.intervals.unwrap_or(7.min(ds.keys.len()));
+        if k > ds.keys.len() {
+            return Err("Choose no more intervals than observations".into());
+        }
+        let (min, max) = values[0].iter().filter(|v| v.is_finite()).fold(
+            (f64::INFINITY, f64::NEG_INFINITY), |(l,h), &x| (l.min(x),h.max(x)));
+        if !min.is_finite() || !(max-min).is_finite() {
+            return Err("Choose a finite histogram range".into());
+        }
+        edges.push(min);
+        edges.extend(crate::distribution19::intervals(min, max, ds.keys.len(), k)?);
+        edges.push(max);
+    }
     let mut panels = Vec::new();
     for ids in &groups {
         let mut panel = json!({"slots":ids});
+        if facet == "histogram" {
+            let mut bins = vec![Vec::new(); edges.len() - 1];
+            for &i in ids {
+                let bin = category18::Boundary::Lower.index(&edges[1..edges.len()-1], values[0][i]);
+                bins[bin].push(i);
+                peak = peak.max(bins[bin].len());
+            }
+            panel["bins"] = json!(bins);
+        }
         if !ids.is_empty() {
             if facet == "scatter" {
                 // §8.4.1.1. Compute each fit from the complete pairs of
@@ -360,7 +388,7 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
         panels.push(panel);
     }
     Ok(
-        json!({"horizontal":horizontal,"vertical":vertical,"cols":cols,"rows":rows,"panels":panels,"color":color}),
+        json!({"horizontal":horizontal,"vertical":vertical,"cols":cols,"rows":rows,"panels":panels,"color":color,"edges":edges,"peak":peak}),
     )
 }
 

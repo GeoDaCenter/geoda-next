@@ -115,8 +115,18 @@ function conditionalOptions(fields,o){
   const count=Number(o.hm!=='none')+Number(o.vm!=='none');
   if(!count||fields.length!==count+(o.facet==='scatter'?2:1))return null;
   const options={facet:o.facet};
+  if(o.intervals!==undefined){
+    if(!Number.isInteger(o.intervals)||o.intervals<1||o.intervals>200)return null;
+    options.intervals=o.intervals;
+  }
+  if(o.legendBackground!==undefined){
+    if(typeof o.legendBackground!=='string'||!/^#[0-9a-f]{6}$/i.test(o.legendBackground))return null;
+    options.legendBackground=o.legendBackground;
+  }
+  if(o.displayDigits!==undefined&&Number.isInteger(o.displayDigits)&&o.displayDigits>=0&&o.displayDigits<=9)
+    options.displayDigits=o.displayDigits;
   for(const [key,n,cut] of [['hm','hk','hCuts'],['vm','vk','vCuts'],['theme','k','colorCuts']]){
-    if(!classification(options,o,key,n,cut,key!=='theme'))return null;
+    if(!classification(options,o,key,n,cut,true))return null;
   }
   if(o.smoother!=null){
     const {span,iterations,delta}=o.smoother;
@@ -330,7 +340,7 @@ function viewState(kind,fields,options={},rect){
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
   const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
-    kind==='conditional'?['regression','status']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
+    kind==='conditional'?['regression','status','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
     for(const key of ['displayDigits','axisDigits'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<=9)view.options[key]=options[key];
