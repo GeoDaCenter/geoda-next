@@ -52,8 +52,11 @@ function Opacity({ value, disabled, commit }) {
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
-export function Layers({ standalone=false, children, project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
+export function Layers({ autoSettings=false, settingsShown, standalone=false, children, project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
   const [settings,setSettings]=useState(false);
+  React.useLayoutEffect(()=>{
+    if(autoSettings){setSettings(true);settingsShown()}
+  },[autoSettings]);
   const drawer=useRef(null);
   const desktop=!!window.geo;
   const open=()=>{if(!standalone)drawer.current?.showPopover()};

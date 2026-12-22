@@ -8,6 +8,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ThemeControls, Legend, OverviewVariables, compactLegend } from '../shared/Theme.jsx';
 import { CsvDialog } from '../shared/Csv.jsx';
+import {LayerSettings} from '../shared/Association18.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
 import {mapEdit,LegendOptions} from '../shared/Map33.jsx';
@@ -163,6 +164,10 @@ function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,
             onClear={() => window.geo.spatial(s.epoch, 'clear_analysis')}
             onViews={() => window.geo.spatial(s.epoch, 'views')}
           />;
+  if(kind==='layerSettings')return <div className="gda-layers">
+    <LayerSettings project={s.project} counts={s.associationCounts} selectionCount={s.selected}
+      onChange={edit=>api.layer(epoch,edit)} close={close}/>
+  </div>;
   if(kind==='layers')return <Layers standalone
               project={s.project} theme={s.theme} onTheme={settings=>window.geo.theme(s.epoch,settings)}
               onEdit={facet=>window.geo.openStudy('categories',facet)}
@@ -183,7 +188,7 @@ function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,
       edit={()=>api.legendAction('categories')} inspect={rank=>api.legendAction('inspect',rank)} close={close}
       apply={style=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
   }
-  return <Connect entry={entry} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={name=>api.practice(name,epoch)}
+  return <Connect entry={entry} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={entry?.overlay?undefined:name=>api.practice(name,epoch)}
     onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
     onClose={close} onFiles={files=>api.drop(files[0],epoch)}
     onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type)}/>;

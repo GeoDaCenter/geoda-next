@@ -72,7 +72,8 @@ async function connect() {
         options,
         fields,
         classic,
-        add,
+        add:!!add,
+        overlay:add==='overlay',
         sizes,
         format: shp
           ? 'shp'

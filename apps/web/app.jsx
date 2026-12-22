@@ -60,8 +60,10 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   const input=useRef(),adding=useRef(false);
   const [csv,setCsv]=useState(null);
   const [picker,setPicker]=useState(false);
+  const overlay=picker?.overlay?'overlay':false;
+  const [settingsEpoch,setSettingsEpoch]=useState(null);
   function openSource(entry='sample'){
-    if(!canOpen)return;
+    if(!canOpen&&!entry?.overlay)return;
     if(entry==='project')choose(false,'project');
     else setPicker(entry);
   }
@@ -82,7 +84,8 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       try{
         await Promise.all(files.map(f=>f.slice(0,1).arrayBuffer()));
       }catch{throw Error('File unavailable or changed. Choose it again from File.');}
-      await pick(files,false);
+      if(overlay&&files.some(f=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
+      await pick(files,overlay);
     });
   }
   async function openPractice(name){
@@ -108,7 +111,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   function choose(add,type) {
     adding.current = add;
     input.current.multiple=type!=='project';
-    input.current.accept=fileTypes.accept(type);
+    input.current.accept=fileTypes.accept(type).split(',').filter(x=>!add||!/^\.gdan?$/i.test(x)).join(',');
     input.current.click();
   }
   async function pick(files, add, source=add?null:browserSource(files)) {
@@ -145,6 +148,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     opening.current = true;
     setLoading(true);
     try {
+      if(add&&files.some(f=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
       if(files.some(f=>mapInfo.match(f.name)))files=[await convertSpatial(mapInfo.group(files))];
       else if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
@@ -157,6 +161,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       const opened=await core.open(files, options, add, classic);
       if(!add)showTable(opened.scene.project.layers.every(l=>!l.epsg));
       apply(opened,undefined,add?undefined:views);
+      if(add==='overlay'&&!dialogImport)setSettingsEpoch(opened.epoch);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
       return opened.epoch;
@@ -185,13 +190,18 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           }}
         />
       )}
-      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={async(bytes,classic)=>{
-        if(!await load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic,[],true))throw Error('Could not open these features.');
+      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={overlay?undefined:openPractice} onWeb={async(bytes,classic)=>{
+        const version=await load([new File([bytes],'Web Features.geojson')],undefined,overlay,null,classic,[],true);
+        if(!version)throw Error('Could not open these features.');
+        if(overlay)setSettingsEpoch(version);
       }} onPackage={async(bytes,layer,kind)=>{
         const result=await packageFile(bytes,layer,kind);
         if(layer===null)return result;
-        await load([result],undefined,!!picker?.database?.add,undefined,undefined,[],true);
-      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={type=>choose(false,type)} onSample={openSample} />}
+        const add=overlay||picker?.database?.add;
+        const version=await load([result],undefined,add,undefined,undefined,[],true);
+        if(add==='overlay')setSettingsEpoch(version);
+      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
+        onSample={overlay?name=>sample(name).then(files=>load(files,undefined,overlay)).catch(report):openSample} />}
     </>;
   const fileInput=(
         <input
@@ -209,7 +219,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           }}
         />
   );
-  return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load};
+  return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch};
 }
 
 function EmptyWorkspace({core,activate}){
@@ -492,6 +502,13 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          async addMapLayer(id){
+            if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
+            if(!id){flushSync(()=>openSource({overlay:true}));return}
+            const version=latest.current.epoch, files=await sample(id);
+            if(version!==latest.current.epoch)throw Error('Layer changed while loading the sample.');
+            return load(files,undefined,'overlay',null,null,[],true);
+          },
           showTable(){
             // WebMCP must observe the committed table even after a pending brush.
             flushSync(revealTable);
@@ -591,7 +608,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     window.addEventListener('geoda-selection',revealTable);
     return ()=>window.removeEventListener('geoda-selection',revealTable);
   },[]);
-  const {dialogs,fileInput,choose,openSource,openSample,csv,pick,load}=useSources({
+  const {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch}=useSources({
     core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen:demo
   });
   async function recoverWorker() {
@@ -1213,7 +1230,8 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             {i===0&&<>
               {mapVisible&&<Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
                 selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length}
-                counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>choose(true)}/>}
+                counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>openSource({overlay:true})}
+                autoSettings={settingsEpoch===epoch} settingsShown={()=>setSettingsEpoch(null)}/>}
               {(mapVisible||hasSpatial)&&<OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>}
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>

@@ -88,7 +88,7 @@ enum Event {
     Analyzed(u64, AnalysisResult),
     DeviceLost(u64),
     Line(String, Instant),
-    Loaded(Result<Box<(Data, bool)>, String>),
+    Loaded(Result<Box<(Data, bool, bool)>, String>),
 }
 struct App {
     data: Data,
@@ -520,7 +520,7 @@ impl ApplicationHandler<Event> for App {
                 self.loading = false;
                 match result {
                     Ok(pair) => {
-                        let (d, add) = *pair;
+                        let (d, add, overlay) = *pair;
                         if self.start_empty {
                             self.start_empty = false;
                             self.data = d;
@@ -528,7 +528,7 @@ impl ApplicationHandler<Event> for App {
                                 self.open(el, Kind::Map);
                             }
                             self.refresh(true);
-                        } else if let Err(e) = self.install(d, add) {
+                        } else if let Err(e) = self.install(d, add, overlay) {
                             println!("GEODA_ERROR {}", json!({"op":"open","error":e}));
                         }
                     }

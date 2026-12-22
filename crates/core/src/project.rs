@@ -448,7 +448,24 @@ impl Data {
         self.camera = FIT;
     }
 
-    pub fn add(&mut self, mut data: Data) -> Result<(), String> {
+    pub fn add(&mut self, data: Data) -> Result<(), String> {
+        self.add_layer(data, false)
+    }
+
+    fn move_layer(&mut self, mut i: usize, dest: usize) {
+        while i != dest {
+            let next = if i < dest { i + 1 } else { i - 1 };
+            self.layers.swap(i, next);
+            for link in &mut self.associations {
+                link.move_layer(i, Some(next));
+            }
+            i = next;
+        }
+    }
+
+    /// Map > Add Map Layer keeps the active table and inserts below it.
+    /// Derived data and ordinary table imports still activate their result.
+    pub fn add_layer(&mut self, mut data: Data, overlay: bool) -> Result<(), String> {
         if self.table.store.is_active() {
             return Err("Finish the current brush first".into());
         }
@@ -463,7 +480,11 @@ impl Data {
             visible: true,
             opacity: 1.,
         });
-        self.switch(self.layers.len() - 1);
+        if overlay {
+            self.move_layer(self.layers.len() - 1, self.active());
+        } else {
+            self.switch(self.layers.len() - 1);
+        }
         self.fit();
         Ok(())
     }
@@ -548,13 +569,7 @@ impl Data {
             }
             "move" => {
                 let dest=value.as_u64().filter(|&j|j<n as u64).ok_or("Invalid layer position.")? as usize;
-                let mut start=i;
-                while start!=dest {
-                    let next=if start<dest {start+1} else {start-1};
-                    self.layers.swap(start,next);
-                    for link in &mut self.associations {link.move_layer(start,Some(next));}
-                    start=next;
-                }
+                self.move_layer(i, dest);
             }
             "associate" => self.set_association(i,value)?,
             "clear_association" => self.clear_association(i)?,
@@ -870,6 +885,21 @@ mod tests {
             );
         }
         assert!(Data::from_project(&bytes[..bytes.len() / 2]).is_err());
+    }
+
+    #[test]
+    fn add_map_layer_preserves_domain_selection_and_stack() {
+        let mut d = sample("a");
+        d.table.rows("0", "replace", &["02".into()]).unwrap();
+        d.add_layer(sample("b"), true).unwrap();
+        d.add_layer(sample("c"), true).unwrap();
+        assert_eq!(d.metadata()["viewIds"], json!([1, 2, 0]));
+        let mut d = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!((d.active(), d.name.as_str()), (2, "a"));
+        assert_eq!(d.table.store.bits(), &[0, 1, 0]);
+        assert_eq!(d.metadata()["layers"][0]["name"], "b");
+        d.add(sample("result")).unwrap();
+        assert_eq!((d.active(), d.name.as_str()), (3, "result"));
     }
 
     #[test]

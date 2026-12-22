@@ -119,6 +119,8 @@ pub enum Command {
         classic: Option<geoda_plot_core::category18::Classic>,
         #[serde(default)]
         add: bool,
+        #[serde(default)]
+        overlay: bool,
     },
     Tableview { epoch: String, view: geoda_plot_core::TableView },
     Save {
@@ -552,7 +554,8 @@ impl App {
                     self.refresh(domain);
                 }
             }
-            Command::Open { path, options, fields, add, classic } => {
+            Command::Open { path, options, fields, add, overlay, classic } => {
+                let add = add || overlay;
                 if add
                     && path
                         .extension()
@@ -569,7 +572,7 @@ impl App {
                     let geojson = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("geojson"));
                     let result = crate::model::load_options(&path, options, fields)
                         .and_then(|d| d.with_classic(classic, geojson && !add))
-                        .map(|d| Box::new((d, add)));
+                        .map(|d| Box::new((d, add, overlay)));
                     let _ = proxy.send_event(Event::Loaded(result));
                 });
             }
@@ -598,9 +601,9 @@ impl App {
             Err(error) => println!("GEODA_ERROR {}", json!({"op":"analyze","error":error})),
         }
     }
-    pub fn install(&mut self, data: Data, add: bool) -> Result<(), String> {
+    pub fn install(&mut self, data: Data, add: bool, overlay: bool) -> Result<(), String> {
         if add {
-            self.data.add(data)?
+            self.data.add_layer(data, overlay)?
         } else {
             self.data = data;
         }

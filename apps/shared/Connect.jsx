@@ -17,6 +17,7 @@ function normalized(text) {
 
 export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const t=usePlotText();
+  const adding=entry?.overlay===true;
   const [error,warning]=useState('');
   const folderInput=useRef(null);
   const [folder,setFolder]=useState(null),[reading,setReading]=useState(false);
@@ -40,6 +41,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     drag(false);
     try{
       const inputs=Array.from(e.dataTransfer.files);
+      if(adding&&inputs.some(f=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
       if(onWeb&&inputs.length>1&&inputs.some(f=>/\.gda$/i.test(f.name))){
         setFormat('');setTab('File');warning('');setPair(inputs);
         return;
@@ -70,7 +72,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     }
   }
   const [tab,setTab]=useState(entry?.source==='database'?'Database':['geojson','wfs'].includes(entry?.source)?'Web':'File');
-  const [library,setLibrary]=useState(entry==='recent'&&onRecent?'Recent':'Sample Data');
+  const [library,setLibrary]=useState((adding||entry==='recent')&&onRecent?'Recent':'Sample Data');
   const [collapsed,collapse]=useState(()=>{
     try{return entry!=='recent'&&localStorage.getItem('geoda.hideSamples')==='1'}catch{return false}
   });
@@ -115,10 +117,10 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     else onFile(format);
   }
   return <dialog id="connect-source" ref={ref} aria-labelledby="connect-title"
-    data-layer-choice={!!activeDb} onCancel={onClose} onDrop={activeDb?e=>e.preventDefault():drop} onDragOver={e=>{e.preventDefault();drag(true);}}
+    data-overlay={!!adding} data-layer-choice={!!activeDb} onCancel={onClose} onDrop={activeDb?e=>e.preventDefault():drop} onDragOver={e=>{e.preventDefault();drag(true);}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
-    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(activeDb?'Layer names':'Connect to Data Source')}</strong>
+    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(activeDb?'Layer names':adding?'Add Map Layer':'Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
     {activeDb?<Database45 {...{onPackage,onClose}} database={activeDb}/>:<>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
@@ -129,7 +131,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       <div className="co-formats">
         <label>{t('Input file')}<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
           <option value="">{t('All supported files')}</option>
-          {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{t(label)} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
+          {fileTypes.formats.filter(([id])=>!adding||id!=='project').map(([id,label,extensions])=><option key={id} value={id}>{t(label)} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
         </select></label>
         <button id="connect-file" disabled={reading} onClick={()=>open(null)}>{t(format==='gdb'?'Choose folder…':'Browse…')}</button>
         {format==='gdb'&&<input id="database209-folder" hidden type="file" multiple webkitdirectory="" ref={folderInput} onChange={selectFolder}/>}
@@ -143,8 +145,9 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       {(!format||format==='shp')&&<p data-hint82="">
         {t(window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.')}
         {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
-      {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
-      {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
+      {adding&&<p data-add-hint>{t('The current map and selection stay active. New layers appear underneath.')}</p>}
+      {!adding&&(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
+      {!adding&&onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
       {format==='mapinfo'&&<p>{t(window.geo?.drop?'Choose the .tab or .mif file. Keep its companion files in the same folder.':'Select .mif and .mid together, or .tab with its .dat, .map and .id files.')}</p>}
       {format==='sqlite'&&<p>{t('Choose a feature layer after opening the database.')}</p>}
       {format==='kml'&&<p>{t('Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.')}</p>}

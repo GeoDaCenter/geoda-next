@@ -101,7 +101,7 @@
 |---:|---|---|
 |1|Select|矩形、圆和线、Shift 单击切换和拖选追加已核，见 242|
 |2|Invert Select|Oaxaca 0 ↔ 570，Web 按钮和两端工具已核，见 242|
-|3|Add Map Layer|有添加图层入口，Next 上限为 20 层|
+|3|Add Map Layer|连接窗口、叠放、自动显示图层设置和当前地图保留见 243，最多 20 层|
 |4|Map Layer Settings|按图层数选择设置入口，待核单层与多层切换|
 |5|Zoom In|切换放大模式，待核鼠标锚点|
 |6|Zoom Out|切换缩小模式，待核缩放限制|
@@ -708,6 +708,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[卷一图 2.28](https://lanselin.github.io/introbook_vol1/queries.html#selectionbyshape)。旧版 Oaxaca 1200×800 地图，右键 Selection Shape 从 (1010,440) 到 (1145,560) 矩形 4，圆 42，线 0。单击 1，Shift 另一块 2，重复 Shift 剩 1。空选区反选 570，再按归零。
 - visit242 两端 geoda_spatial_select 按完整地图投影范围归一化，固定长边 1000，使用相同 Rust 命中函数。三形状计数一致，联动 ID 为 20066、20265、20505、20525。拒绝过期 revision 和越界坐标。Web 另经实际右键菜单及指针和反选按钮验证；Electron 通过 MCP 验证并核中文菜单模板，未对 winit 合成鼠标操作。
 - Rust 单测验证重复命中、追加拖选和撤销；中文状态栏测量、字形与截图 runs/phase242/chinese.png 实看，英文/中文切换重新绘制图例。缺少中文字库时保留英文状态栏。
+
+### 地图窗口 · Add Map Layer · 阶段 243
+
+- [卷一 §3.6.1](https://lanselin.github.io/introbook_vol1/multilayer.html#loadmultiplelayers)图示和旧版实测：点击加号，另开 Connect to Data Source。关闭不动地图；在 Carjackings 从 Recent 选 ChicagoCCA，自动打开设置，原点层在上且为 current map，面层在下。
+- Next 为地图添加单独传递 overlay 模式，复用 File / Database / Web / Recent / Sample Data 选择器，隐藏项目类型。Rust 在当前层下插入并重排关联，不切换表格，不改变派生图层自动激活行为。geoda_layer_add 省略 name 打开窗口，提供内置名称则直接添加。重建分析窗口时沿用原图层配置。
+- visit243 中文 Electron 与英文 Web 均由连接窗口选 ChicagoCCA，自动出现两层列表；再用工具添加 ChicagoSDOH。保存并重开 .gda 仍是 1,412 行、11 月 207 个选中，Beat 直方图可用。Rust 另测层 ID、顺序与选择持久化。新增图层入口实测为样例数据，未逐格式回放。
 
 ## 复核依据
 

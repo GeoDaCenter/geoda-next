@@ -18,7 +18,8 @@ function layerViews(){
     const before=active(prev),after=active(p);
     if(before===after){
       prune(p);
-      return edited||[];
+      // An overlay changes the project epoch but not the current row domain.
+      return edited||(p.layers.length>prev.layers.length?snapshot():[]);
     }
     const views=snapshot();
     if(views.length)parked.set(before,views);

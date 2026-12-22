@@ -23,6 +23,8 @@ enum Request {
         classic: Option<crate::category18::Classic>,
         #[serde(default)]
         add: bool,
+        #[serde(default)]
+        overlay: bool,
     },
     Applydata {
         edit: crate::project::DataEdit,
@@ -187,15 +189,17 @@ impl Workspace {
             fields,
             classic,
             add,
+            overlay,
         } = cmd
         {
+            let add = add || overlay;
             if add && format == "project" {
                 return Err("Open projects separately".into());
             }
             let next = import(name, &format, sizes, options, fields, &self.input[header..])?
                 .with_classic(classic, format == "geojson" && !add)?;
             if add {
-                self.data.as_mut().ok_or("No open dataset")?.add(next)?;
+                self.data.as_mut().ok_or("No open dataset")?.add_layer(next, overlay)?;
             } else {
                 self.data = Some(next);
             }

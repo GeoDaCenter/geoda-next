@@ -66,6 +66,19 @@ function closeProject(){
   layerWindows.open(latest.project,[]);
   showEmpty();
 }
+function addMapLayer(name){
+  if(!latest?.project||latest.project.layers.length>=20||closing||loading||pendingCsv||pendingEdit||pendingAnalysis||sampleRequest)
+    throw Error('Cannot add a layer right now.');
+  if(!name){
+    panel('connect',{entry:{overlay:true}});
+    return;
+  }
+  if(!Object.hasOwn(require('../shared/samples.json'),name))throw Error('Unknown sample');
+  return new Promise((resolve,reject)=>{
+    sampleRequest={resolve,reject};
+    openFile(path.resolve(__dirname,'../../assets/demo',name+'.geojson'),undefined,'overlay');
+  });
+}
 function openSampleFromTool(name){
   if(!latest.empty||loading||pendingCsv||sampleRequest||!Object.hasOwn(require('../shared/samples.json'),name))
     throw Error('Choose a bundled sample in an empty workspace');
@@ -353,6 +366,11 @@ function fromPanel(event,kind){
   return !!host&&!closing&&!bench&&host.epoch===latest?.epoch&&!host.window.isDestroyed()&&
     event.sender===host.window.webContents&&event.senderFrame===event.sender.mainFrame;
 }
+function sourceMode(e){
+  if(!fromPanel(e,'connect'))return false;
+  const entry=panels.get('connect').args.entry;
+  return entry?.overlay?'overlay':entry?.database?.add||false;
+}
 const fromSource=e=>fromToolbar(e)||fromPanel(e,'connect');
 function dismissPanel(kind){
   const panel=panels.get(kind);
@@ -364,7 +382,8 @@ function panel(kind,args={}){
   if(previous&&!['legend','image'].includes(kind)){previous.window.focus();return}
   if(previous)dismissPanel(kind);
   const [title,w,h]={
-    connect:args.entry?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
+    layerSettings:[menuLanguage==='zh'?'地图图层设置':'Map Layer Settings',884,560],
+    connect:args.entry?.overlay?[menuLanguage==='zh'?'添加地图图层':'Add Map Layer',986,594]:args.entry?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
     csv:['Import Table',1000,568],
     basemap:['Basemap Configuration',470,520],
     information:['Project Information',570,570],
@@ -443,7 +462,8 @@ ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
   return recent.act(action,id,async source=>{
     const file=await checkSource(source);
     if(!current())throw Error('Workspace changed or busy.');
-    try{await importFile(file.key,false,file);}
+    const add=sourceMode(event);
+    try{await importFile(file.key,add,add?null:file);}
     catch{throw Error('Could not reopen the selected file. Choose it again from File.');}
   });
 });
@@ -481,7 +501,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   if(!['gpkg','sqlite','gdb.zip'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
       !(layer===null||typeof layer==='string'))throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
   if(layer===null)return sql.packageFile(bytes,null,kind);
-  const add=!!panels.get('connect')?.args.entry?.database?.add;
+  const add=sourceMode(event);
   loading=true;
   try{
     converted=await sql.packageFile(bytes,layer,kind);
@@ -496,6 +516,8 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
 // The renderer fetched bytes with ordinary browser CORS. No URLs or
 // renderer-selected paths are accepted here. Only parse as local GeoJSON.
 ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
+  const add=sourceMode(event);
+  if(add&&classic)throw Error('Open projects separately.');
   if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project settings and weights exceed 256 KiB.');
   if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
@@ -505,7 +527,7 @@ ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
   try{
     converted=await sql.webFile(bytes);
     if(closing||epoch!==latest?.epoch)return finishImport();
-    openFile(converted.target,undefined,false,undefined,undefined,classic);
+    openFile(converted.target,undefined,add,undefined,undefined,classic);
   }catch(error){
     loading=false;
     finishImport();
@@ -524,7 +546,7 @@ function openFile(path, options, add = false, fields, source, classic) {
   pendingRecent=source;
   openingLayer=add;
   loading = true;
-  send({ op: 'open', path, options, add, fields, classic });
+  send({ op: 'open', path, options, add:!!add, overlay:add==='overlay', fields, classic });
 }
 let projectSave;
 function saveFile(file) {
@@ -640,7 +662,7 @@ ipcMain.on('csv-confirm', async (event, options) => {
   }
 });
 ipcMain.on('layer', (event, epoch, edit) => {
-  if (!(fromToolbar(event)||fromPanel(event,'layers')||
+  if (!(fromToolbar(event)||fromPanel(event,'layers')||fromPanel(event,'layerSettings')||
     fromPanel(event,'basemap')&&['basemap','background'].includes(edit?.action)||
     fromPanel(event,'legend')&&edit?.action==='mapstyle') || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
   const { action, index, value } = edit;
@@ -696,13 +718,14 @@ async function importFile(file,add=false,source){
 }
 ipcMain.on('open-drop', async (event,file,epoch)=>{
   if(!fromSource(event))return;
+  const add=sourceMode(event);
   const current=()=>!closing&&epoch===latest?.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current()||typeof file!=='string'||!path.isAbsolute(file)||
     !fileTypes.extensions().includes(path.extname(file).slice(1).toLowerCase()))return;
   try{
     if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
-    const source=await localSource(file);
-    if(current())await importFile(file,false,source);
+    const source=add?null:await localSource(file);
+    if(current())await importFile(file,add,source);
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
 async function fileDialog(action,filter) {
@@ -718,7 +741,8 @@ async function fileDialog(action,filter) {
       if (!closing && !result.canceled) saveFile(result.filePath);
       return;
     }
-    const add = action === 'ADD';
+    const add = action==='OVERLAY'?'overlay':action==='ADD';
+    const epoch=latest?.epoch;
     const extensions = dataExtensions;
     const chosen = fileTypes.filter(filter);
     const result = await dialog.showOpenDialog(win, {
@@ -732,10 +756,10 @@ async function fileDialog(action,filter) {
       ],
       properties: ['openFile'],
     });
-    if (closing || result.canceled) return;
+    if (closing || result.canceled || epoch!==latest?.epoch) return;
     const file=result.filePaths[0];
     if(filter==='project'&&!/\.gdan?$/i.test(file))throw Error('Choose a GeoDa project (.gda or .gdan).');
-    if(add&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
+    if(add===true&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
     const source=add?null:await localSource(file);
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source);
   } catch (error) {
@@ -783,6 +807,11 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
   if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
   if(action==='CLOSE')return closeProject();
   if (action === 'TABLE') return showTable();
+  if(action==='ADD'&&fullToolbar){
+    if(!loading&&!pendingAnalysis&&!pendingEdit&&latest.project.layers.length<20)addMapLayer();
+    return;
+  }
+  if(action==='OPEN'&&sourceMode(event)==='overlay'&&!loading)return fileDialog('OVERLAY',fileType);
   if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
@@ -887,7 +916,7 @@ ipcMain.handle('practice-database',async(event,name,epoch)=>{
   return {source,geo,bytes};
 });
 ipcMain.on('open-practice',async(event,name,epoch)=>{
-  if(!fromSource(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
+  if(!fromSource(event)||sourceMode(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
     !require('../shared/practice.json').some(([file])=>file===name))return;
   try{await importFile(path.join(__dirname,'../../dist/practice',name));}
   catch(error){dialog.showErrorBox('Exercise data',error.message)}
@@ -895,7 +924,7 @@ ipcMain.on('open-practice',async(event,name,epoch)=>{
 ipcMain.on('open-sample', (event, name, epoch) => {
   if (!fromSource(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
       typeof name !== 'string' || !Object.hasOwn(require('../shared/samples.json'), name)) return;
-  openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
+  openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'),undefined,sourceMode(event));
 });
 const studyResults = [];
 ipcMain.on('commit', (event, rev, n) => {
@@ -987,7 +1016,7 @@ function startNative(empty){
     if (line.startsWith('GEODA_MAP_TOOL ')) {
       const {id,epoch,index,base}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
       if(closing||loading||pendingCsv||epoch!==latest?.epoch)return;
-      if(id==='add')return fileDialog('ADD');
+      if(id==='add'&&!pendingAnalysis&&!pendingEdit&&latest.project.layers.length<20)return addMapLayer();
       if(['undo','invert','clear'].includes(id))return selectRows(id.toUpperCase(),epoch,base);
       if(id==='legendOptions')return configureLegend(index);
       if(id==='legendClick'){
@@ -1066,7 +1095,7 @@ function startNative(empty){
         return;
       }
       if (message.op === 'open') {
-        loading = false; pendingRecent=null;
+        loading = false; pendingRecent=null; openingLayer=false;
         if(sampleRequest){sampleRequest.reject(Error(message.error));sampleRequest=null;return}
       }
       if (sustained) return fail(message);
@@ -1087,6 +1116,7 @@ function startNative(empty){
     const wasEmpty=!!latest?.empty;
     const first = !latest||wasEmpty;
     let restore;
+    const addedMap=openingLayer==='overlay'&&!sampleRequest&&message.epoch!==latest?.epoch;
     const replacing=!first && loading && !openingLayer && message.epoch!==latest?.epoch;
     const tableOnly=message.project?.layers?.every(layer=>!layer.epsg);
     // A table-only replacement can reuse the open grid. Link tests keep
@@ -1112,13 +1142,14 @@ function startNative(empty){
     const profileTitles=s=>JSON.stringify(s?.theme?.profiles?.map(p=>p.title)??[]);
     const oldTitles=profileTitles(latest);
     latest = message;
-    for(const kind of ['layers','spatial','overview']){
+    if(addedMap)panel('layerSettings',{state:latest});
+    for(const kind of ['layers','layerSettings','spatial','overview']){
       const host=panels.get(kind);
       if(host){host.args.state=message;host.window.webContents.send('stats',message)}
     }
     if(wasEmpty||fullToolbar&&oldTitles!==profileTitles(message))studies.menu(false,demoSession&&!emptyEpoch);
     if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
-    if(sampleRequest){sampleRequest.resolve(message.epoch);sampleRequest=null}
+    if(sampleRequest&&!loading){sampleRequest.resolve(message.epoch);sampleRequest=null}
     sql.refresh();
     studies.publish(message);
     if(restore?.length){
@@ -1256,6 +1287,10 @@ app.whenReady().then(async () => {
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
           panel('connect',{entry});
           if(!panels.has('connect'))throw Error('Cannot open source window');
+        },
+        addMapLayer(name){
+          if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');
+          return addMapLayer(name);
         },
         openSample:openSampleFromTool,
         tableTool,

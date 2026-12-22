@@ -260,6 +260,8 @@ export const workspaceTools=[
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
+  tool('layer_add','Add a bundled sample under the current map without replacing its table, windows or selection. Omit name to show Connect to Data Source for the user to choose a file, database, URL or sample. Maximum 20 layers.',
+    {epoch,name:choice(...Object.keys(samples))},['epoch']),
   tool('layer_activate','Switch to a layer from workspace_state by zero-based index and layerId. Each layer restores its own configured windows. Set snapshot=true to read the target layer and its new window IDs under the same version guard.',
     {epoch,index:integer(0,19),layerId:string(60),snapshot:bool},['epoch','index','layerId']),
   tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
@@ -904,6 +906,15 @@ export async function workspaceCommand(name,args,host){
     await host.select(epoch,{base,mode,keys});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys};
+  }
+  if(name==='geoda_layer_add'){
+    if(initial.project.layers.length>=20)throw Error('Up to 20 layers.');
+    const next=await host.addMapLayer(args.name);
+    if(!args.name)return {epoch,awaitingInput:true};
+    const state=host.state();
+    if(!next||state.epoch!==next||state.project.layers.length!==initial.project.layers.length+1)
+      throw Error('Layer stack changed. Refresh geoda_workspace_state.');
+    return {epoch:next,layers:state.project.layers.map(({name,rows,active},index)=>({name,rows,active,index}))};
   }
   if(name==='geoda_layer_activate'){
     const {index,layerId}=args;

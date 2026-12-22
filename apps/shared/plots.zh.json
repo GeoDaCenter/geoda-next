@@ -1,4 +1,6 @@
 {
+  "The current map and selection stay active. New layers appear underneath.": "保留当前地图和选区，新图层将放在当前图层下方。",
+  "Open projects separately.": "请单独打开项目文件。",
   "Undo Selection": "撤销选择",
   "Change Current Map Type": "更改当前地图类型",
   "Heat Map": "热力图",
