@@ -136,7 +136,9 @@ async function averaged39(){
   await wait(()=>q('#tools-ready[data-ready=true][data-tool=calculate]'));
   await click('#calc-lag');
   await wait(()=>q('#calc-weights')?.value==='average'&&q('#calc-standard'));
-  if(q('#calc-x').value!=='SERV_16'||q('#calc-standard').checked)throw Error('Expected stored weights');
+  const input=q('#calc-x');input.value='SERV_16';input.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>q('#calc-x').value==='SERV_16');
+  if(q('#calc-standard').checked)throw Error('Expected stored weights');
   const sum=await preview();
   await click('#calc-standard');
   const weighted=await preview();

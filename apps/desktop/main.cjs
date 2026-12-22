@@ -248,6 +248,9 @@ async function applyEdit(epoch, edit, valid, resultView) {
     await staged?.cleanup();
   }
 }
+ipcMain.on('table-open-weights',(event,epoch)=>{
+  if(fromTable(event,epoch)&&!loading)studies.open('weights22');
+});
 ipcMain.handle('table-weights22', (event, {epoch, options}) => {
   if (!fromTable(event, epoch) || loading) throw Error('Inactive table.');
   return studies.tableWeights(epoch, options, table);

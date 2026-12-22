@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('geoTable', {
     return () => { if (listener === callback) listener = undefined; };
   },
   verify: process.argv.includes('--verify-dom'),
+  openWeights: epoch => ipcRenderer.send('table-open-weights',epoch),
   weights22: message => ipcRenderer.invoke('table-weights22',message),
   rates: message => ipcRenderer.invoke('table-rates',message),
   selectionFilter: message => ipcRenderer.invoke('table-selection-filter',message),

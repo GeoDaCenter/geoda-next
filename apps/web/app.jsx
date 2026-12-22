@@ -364,6 +364,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     return {
       encode:()=>choose(true,'csv'),
       sql: sql.invoke,
+      openWeights(epoch){
+        if(epoch===latest.current.epoch)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
+      },
       async weights22({epoch,options}) {
         return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
       },

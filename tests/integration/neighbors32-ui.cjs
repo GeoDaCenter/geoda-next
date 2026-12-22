@@ -134,6 +134,7 @@ async function calculate32(part){
     await wait(()=>q('#calc-standard'));
     if(q('#calc-standard').checked||q('#calc-diagonal').checked)throw Error('Inverse distance defaults');
     if(part==='window'){
+      await set('#calc-x','SERV_16');
       await set('#calc-field','IDS_SERV16');
       await click('#calc-diagonal');
       await preview('sum',.733908521);

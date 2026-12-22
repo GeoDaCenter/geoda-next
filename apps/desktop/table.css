@@ -369,6 +369,25 @@ nav button { width: 26px; font-size: 16px; }
   background: #ffebdf;
   color: #8a3519;
 }
+/* The desktop table allows external stylesheets only. */
+.lag69{background:color-mix(in srgb,currentColor 5%,transparent);color:inherit;padding:7px 10px;margin:0 4px 6px;border-radius:6px}
+.lag69 button,.lag69 select,.lag69 input{padding:3px 6px;height:auto;border:1px solid #b5c7da;border-radius:4px;
+  color:inherit;font:inherit;background:transparent;min-width:0;max-width:100%}
+.lag69 button[aria-pressed=true]{background:#176e68;color:white}
+.lag69 button:enabled{cursor:pointer}
+.lag69 button:disabled{opacity:.5}
+.lag69 .controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lag69 [role=alert]{color:#a84332}
+.lag69 .controls+.controls,.lag69 footer{margin-top:6px}
+.lag69 input{width:85px}
+.lag69 .terms{max-height:215px;overflow:auto}
+.lag69 [role=table]{display:table;width:100%;font-variant-numeric:tabular-nums}
+.lag69 [role=row]{display:table-row}
+.lag69 [role=row]>span{display:table-cell;text-align:right;padding:3px 5px;white-space:nowrap}
+.lag69 [role=columnheader]{color:inherit;font-weight:600}
+.lag69 [role=row]>span:first-child{text-align:left}
+.lag69 [data-focal=true]{background:#168e822a}
+.lag69 .total{margin:8px 0;overflow-wrap:anywhere}
 .tool-result p { margin: 0; padding: 5px 10px; color: #006861; font-size: 11px; }
 .tool-grid .spatial-method { grid-column: 1 / -1; display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }

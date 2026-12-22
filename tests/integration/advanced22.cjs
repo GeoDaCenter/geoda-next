@@ -69,7 +69,8 @@ async function exerciseLag22(){
   await wait(()=>q('#tools-ready[data-ready=true][data-tool=calculate]'));
   await click('#calc-lag');
   await choose('d73k6');
-  if(q('#calc-x').value!=='SERV_16')throw Error('Wrong variable');
+  const input=q('#calc-x');input.value='SERV_16';input.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>q('#calc-x').value==='SERV_16');
   await preview('mean',.605840);
   await click('#calc-standard');
   await preview('sum',3.635042);
@@ -78,6 +79,7 @@ async function exerciseLag22(){
   await preview('median',.637403);
   await click('#calc-median');
   await click('#calc-diagonal');
+  await click('#calc-standard');
   await preview('windowSum',4.275251);
   await click('#calc-standard');
   await preview('window',.610750);

@@ -105,7 +105,7 @@ async function table69(step,opt={}){
     await wait(()=>q('#tools-ready[data-ready=true][data-tool=calculate]'));
     await click('#calc-lag');
     await wait(()=>q('#calc-weights')?.value==='epa'&&q('#calc-standard'));
-    if(q('#calc-x').value!=='SERV_16')throw Error('Wrong variable');
+    await set('#calc-x','SERV_16');
     return q('#calc-weights').value;
   }
   if(step==='run'){

@@ -43,8 +43,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
     if(id==='univariate')return update({mode:id,op:'assign',x:'',a:''});
     const name=stats.project?.activeWeights||'';
     if (id==='lag') {
-      const x=numeric.find(c=>c.name==='SERV_16')?.name||numeric[0]?.name||'';
-      return update({mode:id,op:'lag',x,name});
+      return update({mode:id,op:'lag',x:'',name});
     }
     if (id==='rates') {
       const names=numeric.map(c=>c.name);

@@ -376,7 +376,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
     if (next.mode==='rates' && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
-    if (next.mode==='lag' && (!field.trim() || field===rateFields[settings.op] || field==='W_'+settings.x))
+    if (next.mode==='lag' && next.x && (!field.trim() || field===rateFields[settings.op] || field==='W_'+settings.x))
       setField('W_'+next.x);
     setResult(null);
     setError('');
