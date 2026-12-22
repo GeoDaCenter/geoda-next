@@ -25,12 +25,12 @@ function Properties({entry,matrix,epsg}){
     [matrix,kind,method,p.threshold]);
   const derived={inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection',union:'Union',intersection:'Intersection',average:'Average with transpose'};
   const fields={
-    Type:derived[method]?t(derived[method]):kernel?t('Kernel'):[kind,p.family,method].filter(Boolean).join(' · '),
+    Type:derived[method]?t(derived[method]):kernel?t('Kernel'):[kind,p.family,method].filter(Boolean).map(k=>t(({queen:'Queen',rook:'Rook'})[k]||k)).join(' · '),
     ...(kernel?{'Kernel function':t(kernelNames[p.kernel??'epanechnikov']),
       Bandwidth:t(bandwidthNames[p.bandwidth??'manual']),
       Diagonal:t(p.diagonal?'Apply kernel to diagonal weights':'Diagonal weights = 1')}:{}),
     'ID variable':id==='__geoda_id'?t('Record key'):id,
-    ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
+    ...(p.order?{Order:p.order,'Include lower orders':t(p.includeLower?'Yes':'No'),'Precision threshold':p.precision}:{}),
     ...(p.family==='inverse'?{Power:p.power??1}:{}),
     ...(p.k&&method==='knn'?{'Neighbors (k)':p.k}:{}),
     ...(!kernel&&p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
@@ -89,8 +89,10 @@ function IntervalDialog({intervals,entry,apply,close}){
   </dialog>;
 }
 
-export function Weights22({view:savedView,record,data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+export function Weights22({view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
+  const pinned=savedView?.options?.weightsName;
+  const active=pinned||currentWeights;
   const thematic=initialFacet==='connectivity';
   const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
   const [id,setId]=useState('');
@@ -141,7 +143,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     setSave(false);setFile(null);showPreview(isPreview);
     if(next?.entry)onStatistics?.(next.entry);
   }
-  const signature=JSON.stringify([active,names,thematic?theme:null]);
+  const signature=JSON.stringify([active,pinned?names.includes(pinned):names,thematic?theme:null]);
   useEffect(()=>{
     setWarning(null);
     job(async t=>{
@@ -248,7 +250,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   const contig=kind==='queen'||kind==='rook';
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
-    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals},
+    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned})},
       {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
     else if(!active||preview)record?.(null,null);
   },[view,stats,axes,intervals,barColor,active,result,preview]);
@@ -258,11 +260,16 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
       onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
   </>;
-  return <WindowFrame className="wm22" pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||choosing||!!warning||!!file||!!removing}
+  const launch=<div className="wm-row" data-open-connectivity="">
+    {Object.entries(views).map(([id,label])=><button key={id} data-open={id} disabled={busy||!active||active!==text||preview||!!selectedNames.length}
+      onClick={()=>job(()=>submit({model:'open_connectivity',connectivity:id,weightsName:active}))}>
+      {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
+  </div>;
+  return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
+    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
-    shortcuts={<>
+    shortcuts={!pinned&&<>
       <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy||creating}>{t('Create…')}</button>
       <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>{t('Load…')}</button>
       <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>requestRemoval()}>{t('Remove')}</button>
@@ -275,12 +282,13 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <hr/>
       </>}
-      <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>{t('View File…')}</button>
+      <button data-connectivity-selection="" onClick={()=>job(()=>submit({model:'plot_selection'}))}>{t('Save Selection')}…</button>
+      {!pinned&&<><button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>{t('View File…')}</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>{t('Save As…')}</button>
-      <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button>
+      <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button></>}
     </>}
     pages={{
-      View:result&&<>{connectivity}
+      View:result&&(!pinned||view==='histogram')&&<>{!pinned&&connectivity}
         {view==='histogram'&&<>
           <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
           <label><input type="checkbox" checked={axes} onChange={e=>showAxes(e.target.checked)}/> {t("Show Axes")}</label>
@@ -303,7 +311,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       onCreate={()=>{setWarning(null);handle('create',warning.edit)}}/>}
     {file&&result&&text===active&&<WeightsFile32 {...{file,result,onSelect,download,busy}} onClose={()=>setFile(null)}/>}
     <div className="wm-body">
-      <section className="wm-options">
+      {!pinned&&<section className="wm-options">
           <label className="wm-matrices">{t('Weights Name')}
             <select id="weights22-active" multiple size={Math.max(2,Math.min(6,names.length))}
               disabled={!active||busy||creating} value={active?[active,...selectedNames]:[]}
@@ -334,7 +342,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
             <button onClick={()=>saveField(newId,data.keys.map((_,i)=>i+1))}>Save 1–{data.keys.length}</button>
           </div>}
           <fieldset disabled={!id} style={{border:0,padding:0,margin:0,minWidth:0}}>
-          <div className="wm-tabs">
+          <div className="wm-tabs"><small>{t('Preview')}</small>
             {Object.entries(tabs).map(([key,label])=><button key={key} id={'weights22-'+(key==='queen'?'contiguity':key)}
               aria-pressed={key==='queen'?contig:kind===key} onClick={()=>change(key)}>{t(label)}</button>)}
           </div>
@@ -381,42 +389,44 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
           <div className="wm-row"><button>{t('Intersection')}</button><button>{t('Union')}</button></div>
           <div className="wm-row"><button>{t('Make Symmetric')}</button><label><input type="checkbox"/>{t('mutual')}</label></div>
         </fieldset>:<>
+          {launch}
           <WeightOperations key={text} entry={result.entry} entries={entries} selected={selectedNames}
             busy={busy||text!==active} create={edit=>handle('create',edit)}/>
           <strong>{t('Properties')}</strong>
           <Properties entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <small>{t('Save the project to retain the method and all weights on this layer.')}</small>
         </>}
-      </section>
+      </section>}
       <main>
         {!result?<div className="wm-empty"><strong>{t(busy?'Reading weights…':'Choose a spatial relationship')}</strong>
           <p>{t('Use a unique ID for each observation. Preview the distribution of neighbors or load a GAL, GWT or KWT file.')}</p>
           <small>{t('Queen neighbors share a corner or an edge. Rook neighbors share an edge.')}</small>
         </div>:<>
-          <div className="wm-row">
+          {!pinned&&<><div className="wm-row">
             <b>{preview?t('Preview')+' · ':''}{text}</b>
             <small>{display(result.entry.summary.mean)} {t('mean neighbors')} · {result.entry.summary.islands} {t('isolates')}</small>
             {['rook','queen'].includes(result.entry.kind)&&!point&&<small data-precision108={result.entry.params.precision}>
-              {result.entry.params.precision?'Tolerance '+result.entry.params.precision:'Exact boundaries'}
+              {result.entry.params.precision?t('Tolerance')+' '+result.entry.params.precision:t('Exact boundaries')}
             </small>}
           </div>
           <div className="wm-tabs">
             {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
               onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
           </div>
-          <Isolates {...{result,onSelect}}/>
+          <Isolates {...{result,onSelect}}/></>}
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
-            query={query} canPreview={!point} save={graph=>setSave(graph||true)}/>
-          <div className="wm-row">
+            query={query} canPreview={!point&&!pinned} standalone={!!pinned} save={graph=>setSave(graph||true)}/>
+          {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>
             <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear')}</button>
-          </div>
+          </div>}
           {save&&<div className="wm-row">
             {save.entry&&<small>{t('Number of neighbors')} · {save.entry.kind}</small>}
             <input id="weights22-count-field" value={field} onChange={e=>setField(e.target.value)} aria-label="Number of neighbors variable"/>
             <button id="weights22-save-count" disabled={busy} onClick={()=>saveField(field,count)}>{t('Save')}</button>
+            <button disabled={busy} onClick={()=>setSave(false)}>{t('Close')}</button>
           </div>}
         </>}
       </main>
@@ -442,6 +452,10 @@ const style=`
 .wm22 input:is([type=radio],[type=checkbox]){width:auto;accent-color:#116f79;margin:0}
 .wm22 input[type=color]{width:38px}.wm22 input[type=range]{width:90px}
 .wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
+.wm22[data-standalone] .wm-body{display:flex;min-height:0}
+.wm22[data-standalone] main{width:100%;height:100%;border:none;border-radius:0}
+.wm22[data-standalone]{gap:4px;padding:5px}
+.wm22 [data-open-connectivity] button{flex:1 1 100px}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
 .wm-bin-stats{max-width:100%;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}
 .wm-bin-stats table{width:100%;white-space:nowrap;border-collapse:collapse;color:inherit;font:inherit}

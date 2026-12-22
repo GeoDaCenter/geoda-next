@@ -59,7 +59,7 @@ function Difference({pair,selected,onSelect}){
 
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
-export function Histograms108({Chart,query,canPreview,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
+export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
   const t=usePlotText();
   const [compare,set]=useState(null);
   const {entry}=result;
@@ -78,12 +78,12 @@ export function Histograms108({Chart,query,canPreview,result,selected,onSelect,o
     }catch(e){set({base:result,error:e.message});}
   }
   return <>
-    <div className="wm-row">
+    {!standalone&&<div className="wm-row">
       <label><input type="checkbox" id="stats108" checked={stats}
         onChange={e=>show(e.target.checked)}/> {t("Display Statistics")}</label>
       {canCompare&&<button type="button" id="compare108" aria-pressed={!!other} disabled={paired&&!!compare?.busy}
         onClick={toggle}>{t(paired&&compare.busy?'Comparing…':'Compare Rook and Queen')}</button>}
-    </div>
+    </div>}
     {paired&&compare.error&&<div role="alert">{compare.error}</div>}
     <div style={{flex:1,display:'grid',gap:10,minHeight:'fit-content',
       gridTemplateColumns:'repeat(auto-fit,minmax(min(248px,100%),1fr))'}}>

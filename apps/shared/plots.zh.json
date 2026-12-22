@@ -1,4 +1,8 @@
 {
+  "Choose an available weights matrix.": "请选择可用的权重矩阵。",
+  "Exact boundaries": "精确边界",
+  "Tolerance": "容差",
+  "A project can restore up to 16 windows": "每个项目最多可恢复 16 个窗口。",
   "Restore category colors": "恢复分类配色",
   "Interval statistics": "区间统计",
   "#obs": "观测数",

@@ -1,6 +1,6 @@
 import {usePlotText} from '../shared/locale.jsx';
 import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
-import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
+import {connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
@@ -412,7 +412,14 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             }}
             mapReady={()=>{v.ready=true}}
             state={state}
-            query={spec=>spec.model==='weights_removal'?query({...spec,owner:state.epoch+'/'+v.id}):query(spec)}
+            query={async spec=>{
+              if(v.kind==='weights22'&&spec.model==='open_connectivity'){
+                if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                open('weights22',undefined,connectivityWindow(spec,state.weightNames));
+                return true;
+              }
+              return spec.model==='weights_removal'?query({...spec,owner:state.epoch+'/'+v.id}):query(spec);
+            }}
             send={send}
             z={20 + i}
             focus={() => {

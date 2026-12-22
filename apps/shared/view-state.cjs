@@ -459,11 +459,12 @@ function viewState(kind,fields,options={},rect){
   if(kind==='regression')view.options=options.classic===true?classicOptions(fields,options):checkedRegression(fields,options);
   if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
   if(kind==='weights22'){
-    const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor}=options;
+    const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor,weightsName}=options;
+    if(weightsName!==undefined&&(typeof weightsName!=='string'||!weightsName.trim()||weightsName.length>256))return null;
     if(fields.length||!['histogram','map','graph'].includes(connectivity)||typeof axes!=='boolean'||
       typeof statistics!=='boolean'||barColor!==undefined&&(typeof barColor!=='string'||!/^#[0-9a-f]{6}$/i.test(barColor))||
       !Number.isInteger(intervals)||intervals<0||intervals>120)return null;
-    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor})};
+    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor}),...(weightsName&&{weightsName})};
   }
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
@@ -698,4 +699,11 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+function connectivityWindow(spec,names){
+  const {connectivity,weightsName}=spec;
+  const view=viewState('weights22',[],{connectivity,weightsName});
+  if(!view||!weightsName||!names?.includes(weightsName))throw Error('Choose an available weights matrix.');
+  return view;
+}
+
+module.exports={connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

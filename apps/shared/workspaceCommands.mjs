@@ -202,8 +202,8 @@ export const workspaceTools=[
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
     {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
-  tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
-    {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
+  tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
+    {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
@@ -1476,10 +1476,12 @@ export async function workspaceCommand(name,args,host){
     if(args.id&&prior?.kind!=='weights22')throw Error('Choose an open Weights Manager');
     if(!prior&&list.filter(v=>v.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
     const {id,epoch:unused,...settings}=args;
-    const view=viewState('weights22',[],{...prior?.options,...settings},prior?.rect);
+    const weightsName=settings.weightsName??prior?.options?.weightsName??initial.project.activeWeights;
+    if(!initial.project.weightNames?.includes(weightsName))throw Error('Choose an available weights matrix.');
+    const view=viewState('weights22',[],{...prior?.options,...settings,weightsName},prior?.rect);
     if(!view)throw Error('Choose 0 to 120 intervals');
     const histogram=view.options.connectivity==='histogram'?await host.query(epoch,{model:'weights22',
-      options:{action:'connectivity',name:initial.project.activeWeights,intervals:view.options.intervals}}):null;
+      options:{action:'connectivity',name:weightsName,intervals:view.options.intervals}}):null;
     current();
     const target=host.show(view,id);
     const ready=await waitFor(()=>windows().find(w=>w.id===target.id&&w.version===target.version&&w.ready));

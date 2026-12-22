@@ -1,6 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
-const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
+const {connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
@@ -75,7 +75,11 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     v.savedView=v.settings;
     if(v.savedView){
       const title=v.kind==='mapView'?'Map':v.kind==='movie'&&fields.length===1?'Animation':labels[v.savedView.kind];
-      v.win.setTitle(title+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
+      const {weightsName,connectivity}=v.savedView.options||{};
+      const header=v.kind==='weights22'
+        ?weightsName?'Connectivity '+({map:'Map',graph:'Graph',histogram:'Histogram'})[connectivity]+' · '+weightsName:title
+        :title+' · '+(fields.join(' × ')||'Point coordinates');
+      v.win.setTitle(header+' · '+state().name);
     }
   });
   function bounds(v){
@@ -243,6 +247,12 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       if(spec.action==='add'||spec.action==='settings')return layerTool(spec.action);
     }
     const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
+    if(weights&&!v.busy&&spec?.model==='open_connectivity'){
+      if([...views.values()].filter(item=>item.kind!=='mapOutput').length>=16)
+        throw Error('A project can restore up to 16 windows');
+      const view=connectivityWindow(spec,state().project?.weightNames);
+      return !!open('weights22',undefined,view);
+    }
     if(weights&&!v.busy&&spec?.model==='weights_removal'){
       v.busy=true;
       return weightsRemoval({...spec,epoch},{...matrixHost,owner:epoch+'/'+v.id}).finally(()=>{v.busy=false});
@@ -265,7 +275,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='plot_selection' && v?.role==='significance' && v.output?.renderer==='lisa' &&
         v.ready && !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
-    if (spec?.model==='plot_selection' && [...lisaKinds,'mds','tsne','cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
+    if (spec?.model==='plot_selection' && [...lisaKinds,'weights22','mds','tsne','cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
     if (category && !v.busy && spec?.model==='save_category_preview') return saveMds(epoch,spec);
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
