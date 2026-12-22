@@ -62,7 +62,7 @@ close(l.ratio,.870416,.0000005);close(l.distanceRatio,.34,.005);
 close(l.mean[7],.413,.0005);close(l.mean[5],.745,.0005);close(l.mean[1],.702,.0005);
 assert.deepEqual(l.sizes,[114,111,109,105,95,89,89,79]);
 const panel=html(h(Models,{kind:'kmedians',data,selected:[]}));
-for(const label of ['K-Medians Clustering Settings','Random initialization','Manhattan distance','Initialization Re-runs'])assert(panel.includes(label),label);
+for(const label of ['K-Medians Clustering Settings','data-kmeans-setting="init"','Manhattan','Initialization Re-runs'])assert(panel.includes(label),label);
 assert(!panel.includes('Elbow plot'));
 const summary=html(h(PartitionSummary,{result:native.medians,dot:()=> 'blue',selected:new Set()}));
 assert(summary.includes('0.527177'));

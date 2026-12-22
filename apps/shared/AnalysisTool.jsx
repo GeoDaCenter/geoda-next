@@ -1,4 +1,5 @@
 import {usePlotText} from './locale.jsx';
+import {clusterColors,clusterPages} from './ClusterPages.jsx';
 import {read128,randomSeed128} from './preferences128.mjs';
 import {EmbeddingPlot,embeddingMenu} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
@@ -206,6 +207,13 @@ export const style = `
 .atool .alist button{display:flex;justify-content:space-between;font-size:12px;gap:6px}
 .atool [aria-pressed=true]{background:#fff1df;color:#913900;border-color:#e98b52}
 .atool [role=alert]{color:#963417;background:#fff4eb;padding:10px;border-radius:8px}
+.atool [data-distances] table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.atool [data-distances] :is(td,th){text-align:right;padding:5px 9px;white-space:nowrap;border-bottom:1px solid #a0b5c433}
+.atool .cluster-map-grid{display:grid;grid-template-columns:minmax(110px,22%) minmax(0,1fr);gap:8px;align-items:center}
+.atool .cluster-map-grid>.abar{display:grid;grid-template-columns:1fr;overflow:auto;max-height:400px}
+.atool .cluster-map-grid>.abar button{text-align:left;white-space:normal}
+.atool .cluster-map-grid .aplot{min-width:0}
+.atool .cluster-map-grid svg{width:100%;max-height:none}
 .atool .akey{display:inline-block;height:10px;width:13px;margin:0 5px;background:var(--swatch)}
 `;
 function range(a) {
@@ -477,6 +485,10 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
   const azExample=zoning && data.name==='Arizona14' && ['ue90','PO90','INITIAL'].every(f=>columns.includes(f));
   const [schc,setSchc]=useState(false);
+  const medoid=kind==='pam';
+  const classicMap=medoid;
+  const clusterReport=React.useRef();
+  const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
@@ -497,7 +509,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const example=(embedding||tsne)&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
   const init = () => {
-    if(embedding||tsne)return [];
+    if(embedding||tsne||medoid)return [];
     if (examples.length) return examples[0].x;
     if (chapter) return banks;
     if (spirals) return ['x','y'];
@@ -513,7 +525,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
     isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
-      Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128().seed} : config.options).map(([k, v]) => [
+      Object.entries(spirals ? spiralDefaults(config.options) : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,seed:read128(globalThis).seed} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -544,7 +556,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     analysisSpec(view).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState(tsne&&restored?restored.settings:initialSne);
-  const [searchSettings,updateSearch]=useState(()=>({seeded:!tsne||!!saved||read128().fixed,trace:ceara}));
+  const [searchSettings,updateSearch]=useState(()=>({seeded:(!tsne&&!medoid)||!!saved||read128(globalThis).fixed,trace:ceara}));
   const [frameIndex,seekFrame]=useState(null);
   const pauseReplay=React.useRef();
   const frames=tsne?result?.frames:null;
@@ -628,6 +640,11 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
           setParams(p=>({...p,seed:options.seed}));
         }
       }
+      let medoidOptions=pam;
+      if(medoid&&!searchSettings.seeded){
+        medoidOptions={...pam,seed:randomSeed128()};
+        setPam(medoidOptions);
+      }
       const useSaved=localRate && weightsName;
       const azpOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):null;
       const answer = await run(useSaved ? {
@@ -639,7 +656,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         x: centroids ? [] : fields,
         options: zoning ? (azpOptions||{...options,statistics:true,
           ...(searchSettings.growth?{inspectGrowth:true}:{}),
-          ...(searchSettings.serial&&params.search==='sa'?{serialSa:true}:{})}) : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds
+          ...(searchSettings.serial&&params.search==='sa'?{serialSa:true}:{})}) : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -673,7 +690,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     const base=extra?optionsForRun(params):{};
     const values=pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
-      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,samples:+pam.samples,sampling:+pam.sampling}:
+      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?base:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
@@ -681,6 +698,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
+    if(medoid)Object.assign(summary,{cost:result.metrics.cost,distances:result.distances,
+      medoids:result.medoids.map((slot,i)=>({row:slot+1,key:data.keys[slot],cluster:i+1,
+        coordinates:result.coordinatesOfMedoids?.[i]??fields.map(f=>data.columns[f][slot])}))});
     if(tsne)Object.assign(summary,{kl:result.metrics.kl,iterations:result.metrics.iterations,
       captureIteration:frame.iteration,rank:rank??null,frames:frames.map(f=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
@@ -713,6 +733,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       .filter(x=>x<sorted.at(-1));
     return {values,metrics:{'断点':breaks}};
   }, [spatialScores,coords,dimension,result]);
+  const clusterColor=i=>clusterColors[i]??swatch(i);
+  const hasMap=classicMap&&result&&data.geometry?.some(Boolean);
   const groupButtons = result && result.groups.length > 0 && (
               <div className="abar">
                 {result.groups.map(({ label, slots }, i) => (
@@ -727,20 +749,24 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                   >
                     {regions &&
                       (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && (
-                        <i className="akey" style={{ '--swatch': swatch(i) }} />
+                        <i className="akey" style={{ '--swatch': classicMap?clusterColor(i):swatch(i) }} />
                       )}
                     {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
-                    <span title={label}>{result.map?rateLabel(label):t(label)}</span> · {slots.length}
+                    <span title={label}>{result.map?rateLabel(label):classicMap&&/^Cluster [0-9]+$/.test(label)?t('Cluster')+' '+(i+1):t(label)}</span> · {slots.length}
                   </button>
                 ))}
               </div>
             );
-  const menu=mds||tsne?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
+  const menu=hasMap&&data.keys.length<=3000?{pages:clusterPages({t,report:clusterReport,style:plotStyle,
+    update:setPlotStyle,epoch,fail,title,fit:result.metrics,colors:k=>clusterColor(k-1)})}:mds||tsne?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
     openWeights,svg,epoch,fail,title:tsne?'t-SNE':'MDS',enabled:!mapped&&!!coords&&coords.length<=5000}):null;
   return (
-    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':title)+' · '+data.name}
+    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':t(title))+' · '+data.name}
+      shortcuts={hasMap&&<button data-show-clusters="" onClick={()=>
+        clusterReport.current?.querySelector('[data-cluster-map]')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
       actions={<>
         {menu?.actions}
+        {classicMap&&<button onClick={()=>clusterReport.current?.querySelector('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
         <label><input type="checkbox" checked={summary} onChange={e=>setSummary(e.target.checked)}/>{t('Display Statistics')}</label>
           {(extra || smooth) && result && (
             <button
@@ -768,9 +794,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
           (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
-          tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
+          medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
-          {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
+          {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
             {t('Use textbook variables')} ({example.length})
           </button>}
@@ -893,6 +919,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 : undefined
             }
           >
+            {classicMap&&<label>{t('Save Cluster in Field')}<input data-cluster-output="" maxLength={64}
+              value={clusterOutput[0]} onChange={e=>clusterOutput[1](e.target.value)}/></label>}
             <button type="submit" disabled={incomplete}>{t(busy ? 'Running…' : isRate?'OK':'Run')}</button>
             <button
               type="button"
@@ -906,7 +934,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');setPlotStyle({});}
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
                 if (spectral) {setGraphSlot('');setModeChoice('');}
-                if (kind==='pam') setPam(pamDefaults(pamSample));
+                if (medoid) {setPam(pamDefaults(pamSample));setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:read128().fixed})}
                 if (tsne) {setSne(initialSne);setCategory('');setPlotStyle({});updateSearch({seeded:read128().fixed})}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
@@ -919,7 +947,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         </fieldset>
         <p>{embedding ? t('Select 2–32 complete numeric variables. Save scores to the active table.') : config.note}</p>
       </form>
-      <article className={zoning?"zone-results":undefined}>
+      <article ref={clusterReport} className={zoning?"zone-results":undefined}>
         <div className="astatus" style={result?{display:"none"}:undefined}>
           <strong>
             {data.name} · {data.keys.length.toLocaleString()} rows
@@ -944,7 +972,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
             <dl className="asummary" style={summary?undefined:{display:"none"}}>
               {Object.entries(result.metrics).map(([key, value]) => (
                 <div key={key}>
-                  <dt>{spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key}</dt>
+                  <dt>{t(spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key)}</dt>
                   <dd data-metric={key} title={JSON.stringify(value)}>
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
@@ -956,7 +984,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 </div>
               ))}
             </dl>
-            {!zoning && !embedding && !(isRate&&result.map) && groupButtons}
+            {!hasMap&&!zoning && !embedding && !(isRate&&result.map) && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
@@ -968,9 +996,9 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect,params}} selected={active}/>}
-            {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect,compute}} selected={active}/>}
+            {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
-              <p data-medoids="">Medoid keys · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>
+              <p data-medoids="">{t('Medoid keys')} · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>
             )}
             {kind === 'inference' && result.metrics.fdr < result.metrics['最小可达 p'] && (
               <p>
@@ -978,7 +1006,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 probabilities.
               </p>
             )}
-            {regions && !zoning && (
+            {hasMap&&<div className="cluster-map-grid">
+              {groupButtons}
+              <Regions mapStyle={plotStyle} pointColors={result.values.map(v=>clusterColor(v-1))}
+                {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values,medoids:result.medoids}}/>
+            </div>}
+            {regions && !hasMap && !zoning && (
               <Regions
                 {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values, medoids:result.medoids }}
               />

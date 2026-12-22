@@ -9,7 +9,7 @@ export const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors}){
   async function image(copy){
     try{
-      const map=report.current.querySelector('svg#model-chart');
+      const map=report.current.querySelector('svg#model-chart,svg[data-cluster-map]');
       if(!map)throw Error(t('Choose a geographic result with up to 3000 rows.'));
       const doc=map.ownerDocument,ns=map.namespaceURI;
       const create=(name,attrs)=>{

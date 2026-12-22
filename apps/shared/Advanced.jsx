@@ -92,7 +92,7 @@ export function Parameters({ kind, params, change, columns, search59 }) {
         {k === 'k'
           ? kind === 'azp'
             ? 'Number of Regions'
-            : 'Number of Clusters'
+            : t('Number of Clusters')
           : k==='starts' && kind==='maxp' ? 'Number of Iterations'
           : k==='starts' && kind==='azp' ? 'ARiSeL Re-runs'
           : k==='iterations' && params.search==='sa' ? 'Maxit'
@@ -136,7 +136,7 @@ export function Parameters({ kind, params, change, columns, search59 }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors, fit=false }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors, fit=false, mapStyle }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const viewBox=useMemo(()=>{
     if(!fit)return '0 0 500 250';
@@ -149,11 +149,12 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
     const pad=Math.max(6,(r-l)*.035,(b-t)*.035);
     return [l-pad,t-pad,r-l+2*pad,b-t+2*pad].join(' ');
   },[shapes,fit]);
-  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
+  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel,shape:mapStyle?.shape });
   if (!shapes.some(Boolean)) return null;
   return (
     <div className="aplot">
-      <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox={viewBox}>
+      <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox={viewBox} data-cluster-map={mapStyle?'':undefined}
+        style={mapStyle?.background?{...brush.bind.style,background:mapStyle.background}:brush.bind.style}>
         {shapes.map((shape, i) => {
           if (!shape) return null;
           const props = {
@@ -161,8 +162,8 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
             'data-medoid': medoids?.includes(i) || undefined,
             'data-selected': selected.has(i),
             fill: medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
-            stroke: 'white',
-            strokeWidth: 0.55,
+            stroke: selected.has(i)?'#ff7315':'white',
+            strokeWidth: selected.has(i)?1.35:0.55,
             opacity: selected.size && !selected.has(i) ? 0.28 : 1,
             onClick: (e) => onSelect([i], mode(e)),
           };

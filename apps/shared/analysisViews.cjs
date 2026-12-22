@@ -9,7 +9,7 @@ const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transfo
 const defaults={
   pca:{solver:'SVD',transform:'z'},
   mds:{...mdsDefaults,localFit:false,inspectFit:false},
-  pam:{...pam,method:'pam',centroid:0,initialization:'build',seed:123456789},
+  pam:{...pam,method:'pam',centroid:0,distance:'manhattan',initialization:'lab',seed:123456789},
   tsne:{...advanced.tsne.options,iterations:5000,perplexity:30,seed:123456789,localFit:false,legacyVp:false},
   spectral:{...advanced.spectral.options},
   ...Object.fromEntries(rateKinds.map(k=>[k,{classification:'geoquantile',scale:k==='risk'?1:1000,classes:k==='risk'?6:5,
@@ -36,7 +36,7 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=kind==='tsne'&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=(kind==='tsne'||kind==='pam')&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
@@ -77,7 +77,7 @@ function analysisOptions(kind,fields,options){
       o.angles=angles;
     }
   }
-  if(kind==='mds'||kind==='tsne'){
+  if(kind==='mds'||kind==='tsne'||kind==='pam'){
     const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
     const checks={shape:one('rectangle','circle','line'),background:hex,point:hex,
       colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
@@ -135,4 +135,8 @@ function autoAnalysis(kind,options,n){
   if(kind==='spectral')return options.starts<=200&&options.iterations<=1000;
   return true;
 }
-module.exports={themes,methods,rateKinds,defaults,mdsDefaults,analysisOptions,analysisSpec,splitAnalysis,autoAnalysis};
+function samplingDefaults(method,n,k){
+  return method==='clara'?{method,samples:n<=100?5:10,sampling:Math.min(n,n<=100?40+2*k:80+4*k),keepMedoids:true}:
+         method==='clarans'?{method,samples:2,sampling:.025}:{method};
+}
+module.exports={samplingDefaults,themes,methods,rateKinds,defaults,mdsDefaults,analysisOptions,analysisSpec,splitAnalysis,autoAnalysis};

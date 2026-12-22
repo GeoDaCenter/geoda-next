@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 K Medians|两端实测 PCA、MDS、t-SNE、K Means、K Medians 与工具读写|下一项 K Medoids，按第 19 项顺序推进|
+|19|Clusters|操作，已核至 K Medoids|两端实测降维、K Means、K Medians、K Medoids 和工具读写|下一项 Spectral，按第 19 项顺序推进|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -283,6 +283,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷二 §7.2 图 7.1、7.2](https://lanselin.github.io/introbook_vol2/k-medians.html)。实开旧版，同一组变量运行 4 簇 KMED4，核实固定 Manhattan、无可切换初始化项，结果图右键同 K Means。
 - phase172 实测桌面中文与 Web 英文，8 簇大小 160、124、107、91、91、77、76、65。BSS/TSS 为 0.663951，簇内与总曼哈顿距离比为 0.527177。工具读取两类指标及簇中心，实写 791 行并比对前 100 行。两端断言左侧图例不遮图，复查中文深色截图。
 - 两项共同差异：结果仍在分析窗口内，通过“聚类地图”定位。先 Run 再显式保存，不在项目恢复时写表。质心加权沿用专门的空间聚类入口。地图导出限 3000 行以内的地理 SVG，未实测系统剪贴板，完整地图类型菜单仍待接入。
+
+### 19.6　K Medoids
+
+- [卷二 §7.3 图 7.13、7.14](https://lanselin.github.io/introbook_vol2/kmedoids.html)。实开旧版 Oaxaca，逐项切换 FastPAM / FastCLARA / FastCLARANS。FastPAM 默认 LAB、Manhattan，可选 BUILD。FastCLARA 开启保留上轮中心点，FastCLARANS 初始化锁定，2 次、0.025。实跑 4 簇 KPAM4 并打开结果图右键。
+- Next 将普通输入改为空选择，保留 ChicagoSDOH 的 EPSG 3435 教材预设。界面与工具共享抽样默认值，支持固定种子开关、列名、图例、颜色、选择形状、保存类别和地图导出。工具可用 fields=[]、centroid=3435/32616/3857 并读取中心点行号、记录键和坐标。表格行号从 1 开始，内部索引仍从 0 开始。
+- phase173 Electron/Metal 中文和 Web 英文验证。表、图和工具核对 275、744、567、315、608、482、335、387，点击单点和全体中心点联动。BSS/TSS 0.870416，FastCLARA 10 次抽 112 条得 584.580830，FastCLARANS 得 576.492204。复查截图后补译指标并调整表格间距，额外通过打包检查。
+- 尚沿用结果内嵌图，独立地图及其完整菜单待接入。保存使用显式按钮，未另测剪贴板。
 
 ## 复核依据
 

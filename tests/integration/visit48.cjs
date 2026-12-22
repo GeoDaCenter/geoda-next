@@ -33,7 +33,7 @@ async function inspect48(task){
     await set('[data-setting=k]','2');
     await set('[data-setting=transform]','raw');
     await set('[data-setting=distance]','manhattan');
-    await click('[data-clear-variables]');
+    if(!q('[data-clear-variables]').disabled)await click('[data-clear-variables]');
     await click('[data-candidate][value=X]');
     await click('[data-candidate][value=Y]');
     await click('[data-pam-id="4"]');

@@ -26,7 +26,7 @@ async function controls(kind){
   const row=name=>candidates().find(c=>c.value===name).closest('label');
   check(new Set(candidates().map(c=>c.value)).size===n,'duplicate candidate');
   if(kind==='regression')check(!candidates().some(c=>c.value===document.querySelector('#model-y').value),'dependent variable');
-  if(['colocation','pca','mds','tsne','kmeans','kmedians'].includes(kind))check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
+  if(['colocation','pca','mds','tsne','kmeans','kmedians','pam'].includes(kind))check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
   else await click(q('[data-clear-variables]'));
   check(!chosen().length&&submit().disabled,'empty selection');
   const cap={pca:32,regression:16,scmeans:30}[kind];
