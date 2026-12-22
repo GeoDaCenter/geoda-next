@@ -1,6 +1,7 @@
 // One contract for geometry exports from the owning map and both tool transports.
+const outputFormats=['geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb','postgis'];
 function shapePreset(epoch,{method,filename,format='shp',createProject=false}){
-  if(!['mean','centroid','thiessen'].includes(method)||!['geojson','shp'].includes(format)||
+  if(!['mean','centroid','thiessen'].includes(method)||!outputFormats.includes(format)||
      typeof createProject!=='boolean'||typeof filename!=='string'||!filename.trim()||
      filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename)||new TextEncoder().encode(filename.trim()).length>200)
     throw Error('Choose a valid shape and file name without a path.');
@@ -28,4 +29,4 @@ function shapeFields(data,{xField,yField,duplicateField}){
   if(!fields.length)throw Error('Choose output fields for this geometry.');
   return {keys,fields};
 }
-module.exports={shapePreset,shapeFields};
+module.exports={shapePreset,shapeFields,outputFormats};

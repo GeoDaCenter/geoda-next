@@ -304,6 +304,7 @@ function createTools(engine, stage) {
     return {columns,rows,total,offset};
   }
 
+  const writers={query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,encodeVector:engine.encodeVector};
   async function aggregateExport(request) {
     const {format}=request;
     const dissolve=format==='shp';
@@ -335,8 +336,9 @@ function createTools(engine, stage) {
           throw Error('Choose a spatial layer up to 64 MiB.');
         return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);
       }
+      case 'generatedExport': return require('./generated-export.cjs').generatedExport(request,engine,writers);
       case 'export':
-      case 'exportSelected': return exportData(request,{query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,encodeVector:engine.encodeVector});
+      case 'exportSelected': return exportData(request,writers);
       case 'merge': return merge(request,{tables,describe,query,project,scalar,label,layer});
       case 'bounds':
       case 'selection':

@@ -26,7 +26,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
   if(format==='kml'&&epsg!==4326)throw Error('KML requires WGS84 longitude and latitude.');
   wkt(epsg);
-  // summary is an internal groups() plan. Never accept a renderer-supplied
+  // summary is an internal aggregate or generated geometry plan. Never accept a renderer-supplied
   // FROM clause, membership list or generated identity field for an aggregate.
   const main=summary??await describe({name:'geoda'});
   const relation=summary?'('+summary.sql+')':'geoda';
@@ -47,7 +47,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
         await query(`INSERT INTO ${ids} SELECT unnest([${keys}]), ${i}+generate_subscripts([${keys}],1)`);
       }
     }
-    const shape=epsg===4326?'a.geometry':
+    const shape=epsg===4326||summary?.epsg===epsg?'a.geometry':
       `ST_Transform(a.geometry,'EPSG:4326','EPSG:${epsg}',always_xy:=true)`;
     const columns=main.columns.filter(c=>!['__geoda_id','geometry'].includes(c.name));
     const names=new Set(columns.map(c=>c.name.toLowerCase()));

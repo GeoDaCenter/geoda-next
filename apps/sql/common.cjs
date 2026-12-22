@@ -182,6 +182,10 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     encodeVector,
     // A fixed filename in the private staging area. Neither SQL nor a path
     // can be supplied in the File > Save As request.
+    withGenerated(bytes,use){
+      if(!(bytes instanceof Uint8Array)||bytes.file)throw Error('Expected generated feature data.');
+      return loadIPC(bytes,use);
+    },
     parquetTable(bytes){
       return loadIPC(bytes,src=>output(file=>run('COPY (SELECT * FROM '+src+') TO '+literal(file)+
         ' (FORMAT PARQUET, USE_TMP_FILE FALSE, COMPRESSION SNAPPY)')));

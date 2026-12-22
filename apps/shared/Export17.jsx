@@ -126,12 +126,14 @@ export function Export17({initial,stats,client,close}) {
         throw Error('Choose a file name without a path, up to 200 bytes.');
       if(database)checkTarget(target,base);
       const epsg=projected?parseCRS(code||definition):4326;
-      const result=shape?await shapeOutput(client,epoch,shape,format,epsg):await request({
-        op:selectedOnly?'exportSelected':'export',format,epsg,
-        ...(selectedOnly && {slots:Array.from(selectedSlots)}),
-        ...(['dbf','shp'].includes(format)&&{dbfFields:project?.dbfFields}),
+      const settings={
+        ...(['dbf','shp'].includes(format)&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
+      };
+      const result=shape?await shapeOutput(client,epoch,shape,format,epsg,settings):await request({
+        ...settings,op:selectedOnly?'exportSelected':'export',format,epsg,
+        ...(selectedOnly && {slots:Array.from(selectedSlots)}),
       });
       const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
         spec:{model:'export_project',name:base,...(shape&&{shape}),selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
@@ -141,7 +143,7 @@ export function Export17({initial,stats,client,close}) {
       const message=database?t('Created table')+' '+await writeDatabase(create,epoch,selectedOnly?rev:null,target,base,result.batch)+' '+t('rows'):
         await writeFile(result,base,epoch,selectedOnly?rev:null);
       setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m))+
-        (shape?' · '+result.rows+' '+t('rows'):''));
+        (shape&&!database?' · '+result.rows+' '+t('rows'):''));
       if(copy&&message!=='Canceled'){
         if(window.geoTable?.saveExport){
           const saved=await writeFile({bytes:copy,extension:'gda'},base,epoch,selectedOnly?rev:null);
@@ -164,7 +166,7 @@ export function Export17({initial,stats,client,close}) {
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
-        {spatial&&!shape&&<div className="tool-wide join61-modes">
+        {spatial&&<div className="tool-wide join61-modes">
           {['File','Database'].map((key,i)=><label key={key}><input name="destination" type="radio" id={'export-'+key.toLowerCase()}
             checked={database===!!i} onChange={()=>setFormat(i?'postgis':'geojson')}/>{t(key)}</label>)}
         </div>}
@@ -175,7 +177,7 @@ export function Export17({initial,stats,client,close}) {
           <select disabled><option>{t('PostgreSQL/PostGIS Database')}</option></select></label>
           <DatabaseTarget target={target} set={setTarget} create={create}/></>:<label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
-            {Object.entries(types).filter(([k])=>shape?['geojson','shp'].includes(k):spatial || ['csv','dbf','ods'].includes(k))
+            {Object.entries(types).filter(([k])=>spatial || ['csv','dbf','ods'].includes(k))
               .map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
           </select>
         </label>}
@@ -188,7 +190,7 @@ export function Export17({initial,stats,client,close}) {
         {format==='sqlite'&&<small className="tool-wide">{t('Creates an OGR SQLite database with WKB geometry.')}</small>}
         {format==='kml'&&<small className="tool-wide">{t('KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.')}</small>}
         {format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
-        {format==='geojson' && <small className="tool-wide">{t(shape?'GeoJSON uses WGS 84. Choose Shapefile to change the CRS.':"GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
+        {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
           <label>{t("GML version")}
             <select id="export-gml" value={version} onChange={e=>setVersion(e.target.value)}>

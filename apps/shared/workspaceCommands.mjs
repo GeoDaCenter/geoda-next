@@ -19,7 +19,7 @@ import {lisaPeriods} from './time20.mjs';
 import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
-import {shapePreset,shapeFields} from './geometry-outputs.cjs';
+import {shapePreset,shapeFields,outputFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
@@ -187,15 +187,15 @@ export const workspaceTools=[
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
   tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Set saveAs to open a detached export instead, without adding a layer.',
-    {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
+    {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
   tool('geometry','Compute mean centers, centroids, point Thiessen cells or a minimum spanning tree in EPSG 4326. For tree read keyed edges (degrees) with optional idField from identifiers for GWT text. Concatenate the pages in order. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
     {epoch,method:choice('mean','centroid','thiessen','tree'),idField:string(128),offset:integer(0,49999),limit:integer(1,100),
-      xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice('shp','geojson'),createProject:bool},['epoch','method']),
+      xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice(...outputFormats),createProject:bool},['epoch','method']),
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
-    {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
+    {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
   tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table.',
-    {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice('geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb','postgis'),epsg:integer(1,99999)},['epoch']),
+    {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
