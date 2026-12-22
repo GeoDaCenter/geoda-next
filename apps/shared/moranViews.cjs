@@ -1,6 +1,6 @@
 // Recipes contain inputs to the shared Moran calculation, never arrays of simulated values.
 const moranKinds=['moran','moranBi','moranDiff','moranEB'];
-const scatterKinds={diffLocal:'moranDiff'};
+const scatterKinds={diffLocal:'moranDiff',ebLocal:'moranEB'};
 function scatterRecipe(kind,fields,options){
   if(!Object.hasOwn(scatterKinds,kind))return null;
   const {weights,neighborCount,metric,epsg}=options;

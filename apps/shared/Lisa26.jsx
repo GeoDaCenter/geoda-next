@@ -62,6 +62,10 @@ export const css=`
 .lisa-root[data-choosing] .lisa-setup[data-diff] label:has(#lisa26-weights){flex-basis:65%}
 .lisa-root[data-choosing] .lisa-setup[data-diff] [role=alert]{flex-basis:100%;color:#ac4326}
 .lisa-root[data-choosing] .lisa-setup[data-diff] [aria-hidden]{align-self:end;margin-bottom:7px}
+.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:end}
+.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>div,.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label:not(:has(#lisa26-weights)){grid-column:1/-1}
+.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.lisa-root[data-choosing] .lisa-setup[data-rate] .xp-row>label select{min-width:0;width:100%}
 .lisa-root[data-choosing] .xp-empty{display:none}
 .lisa-root[data-choosing] .lisa-popup{margin:auto;width:min(360px,96%);position:absolute;inset:0;height:fit-content}
 .lisa-root[data-choosing] .lisa-setup .xp-row label.vp-row{display:flex;flex-direction:row;align-items:center}
@@ -877,13 +881,13 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
   const sourceGroup=uni&&result&&!other&&groupOf(time,result.fields[0]);
-  const titled=sourceGroup||kind==='diffLocal'&&result?
+  const titled=sourceGroup||['diffLocal','ebLocal'].includes(kind)&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
   const plotWeights={weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})};
   const moran=result&&visible.scatter&&scatterRecipe(kind,result.fields,plotWeights);
   const scatter=moran?{renderer:'localScatter',keys:data.keys,moran,
-    title:t(commands.Space[moran.kind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(' - ')}:null;
+    title:t(commands.Space[moran.kind])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled.fields.join(kind==='ebLocal'?' / ':' - ')}:null;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
@@ -918,9 +922,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           <circle cx="6.5" cy="7" r="5.5"/><circle cx="12.5" cy="7" r="5.5"/>
         </svg>Overlap</button>}
       {result&&trigger}
-      {!result&&<button onClick={onClose}>{t('Close')}</button>}
+      {!result&&!(kind==='ebLocal'&&chooseOutputs)&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
-    <div className="lisa-setup" data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
+    <div className="lisa-setup" data-rate={kind==='ebLocal'||undefined} data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
     {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
@@ -945,6 +949,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':quantile?'Run':'OK')}</button>
+      {kind==='ebLocal'&&chooseOutputs&&<button type="button" onClick={onClose}>{t('Cancel')}</button>}
     </fieldset>
     <footer>
       {!join&&!result&&!chooseOutputs&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>{t('Randomization…')}</button>}

@@ -13,12 +13,65 @@ export function initial24(data,time,kind){
   return Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,2);
 }
 
+// Each list has its own clock. Keep it even when a static field is selected.
+function RateColumn({index,label,fields,columns,time,onChange}){
+  const t=usePlotText();
+  const field=fields[index],group=groupOf(time,field);
+  const [clock,setClock]=useState(time?.index??0);
+  const at=group?group.fields.indexOf(field):clock;
+  const set=next=>onChange(fields.map((f,i)=>i===index?next:f));
+  const list=React.useRef(null);
+  React.useLayoutEffect(()=>{
+    const node=list.current,option=node?.selectedOptions[0];
+    if(!option)return;
+    if(option.offsetTop<node.scrollTop||option.offsetTop+option.offsetHeight>node.scrollTop+node.clientHeight)
+      node.scrollTop=option.offsetTop-node.clientHeight/2;
+  },[field]);
+  return <div className="rate-choice">
+    <label>{t(label)}
+      <select ref={list} size={12} id={'moran24-variable-'+index} value={group?.fields[0]??field}
+        onChange={e=>{
+          const key=e.target.value;
+          setClock(at);set(groupOf(time,key)?.fields[at]??key);
+        }}>
+        {columns.map(key=><option key={key}>{key}</option>)}
+        {time?.groups?.map(g=><option key={g.name} value={g.fields[0]}>{g.name} ({time.labels[at]})</option>)}
+      </select>
+    </label>
+    {!!time?.groups?.length&&<label>{t('Time')}
+      <select id={'moran24-period-'+index} aria-label={t(label)+' · '+t('Time')} value={at}
+        onChange={e=>{
+          const period=Number(e.target.value);
+          setClock(period);if(group)set(group.fields[period]);
+        }}>
+        {time.labels.map((name,j)=><option key={j} value={j}>{name}</option>)}
+      </select>
+    </label>}
+  </div>;
+}
+function RateVariables({data,...props}){
+  const columns=Object.keys(data.columns).filter(f=>!groupOf(props.time,f));
+  return <div className="rate-variables">
+    <style>{`
+      .xp-root .xp-row .rate-variables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(446px,82vw);max-width:100%;min-width:0}
+      .xp-root .xp-row .rate-variables .rate-choice label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center}
+      .xp-root .xp-row .rate-variables .rate-choice label+label{grid-template-columns:auto minmax(0,1fr);align-items:center;margin-top:7px}
+      .xp-root .xp-row .rate-variables .rate-choice select{min-width:0;max-width:100%;width:100%;padding:4px}
+      .xp-root .xp-row .rate-variables .rate-choice select[size]{height:clamp(125px,37vh,274px);text-align:left}
+      .xp-root .rate-choice option{padding:3px 6px}
+    `}</style>
+    {['Event Variable','Base Variable'].map((label,index)=>
+      <RateColumn key={label} {...{...props,columns,label,index}}/>)}
+  </div>;
+}
+
 export function Moran24({data,time,kind,fields,onChange}){
   const t=usePlotText(),diff=kind==='moranDiff',eb=kind==='moranEB';
   if(diff&&!time?.groups?.length){
     return <span role="status">{t('Use Time → Time Editor to group at least two observations of the same variable across time.')}</span>;
   }
-  const labels=diff?['Time 1','Time 2']:eb?['Event Variable','Base Variable']:['First Variable (X)','Second Variable (Y)'];
+  if(eb)return <RateVariables {...{data,time,fields,onChange}}/>;
+  const labels=diff?['Time 1','Time 2']:['First Variable (X)','Second Variable (Y)'];
   const options=(time?.groups||[]).map(g=>[g.fields[0],g.name]);
   if(!diff)for(const f of Object.keys(data.columns))if(!groupOf(time,f))options.push([f,f]);
   function set(i,field){

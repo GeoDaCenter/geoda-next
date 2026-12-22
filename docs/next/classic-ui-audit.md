@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分见 22.2.1–3，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -400,7 +400,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 ### 22.2　Median / Differential / EB Local Moran · 阶段 192
 
-- 旧版 Oaxaca，Median 第一变量和权重 → 仅显著性图及聚类图两项，默认聚类图 → 999 次窗口。差分在未分组时提示先打开 Time Editor，EB 的 Rates Variable Settings 为事件、基数及权重。参考[第一卷 §17.2 图 17.6、17.8、17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)。Next 增加两步输出选择、时间组约束、独立滞后中位数和派生列保存。差分分组后的菜单见 22.2.1，EB 全部输出及地图右键操作仍待逐项复核。
+- 旧版 Oaxaca，Median 第一变量和权重 → 仅显著性图及聚类图两项，默认聚类图 → 999 次窗口。差分在未分组时提示先打开 Time Editor，EB 的 Rates Variable Settings 为事件、基数及权重。参考[第一卷 §17.2 图 17.6、17.8、17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)。Next 增加两步输出选择、时间组约束、独立滞后中位数和派生列保存。差分分组后的菜单、EB 三窗与右键保存见 22.2.1–4。
 - visit192，Electron/Metal 中文和 Chromium/Wasm 英文，MCP/WebMCP。Oaxaca Queen 99,999 次，p_PHA10 中位数 [471,35,49,10,5]，p_PHA20 减 p_PHA10 [412,57,78,11,12]，DIS20 / PTOT20 [424,50,67,11,18]。差分与 EB 最后 70 行各自对照 lisa50 旧版参考 p 值及统计量，保存重开三种分析，写回差分 570 行，前 25 行方向正确。见 runs/phase192。
 
 ### 22.3　Univariate Local Geary · 阶段 193
@@ -1040,6 +1040,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 延续教材第一卷图 17.8，旧版重新点击 Space → Differential Local Moran’s I，默认恢复首组 p_P614NS 的 2010 减 2000，取消 Cluster Map，仅勾选 Moran Scatter Plot。窗口只有完整全局散点图，I=0.198，坐标 −7 至 5、步长 2，Set Display Precision on Axes 仍显示 2。Next 同样省略局部置换和地图。无任何勾选时禁用 OK。
 - 双端 visit309。Electron/Metal 中文与 Chromium/Wasm 英文从菜单单开，I=0.1984926069230924，检查两轴、范围及窗口数。MCP/WebMCP 通过 diffLocal + scatter=true、cluster=false、significance=false 返回可独立操作的 moranDiff，再设 6 近邻、线色和 99 次置换。保存并重开 .gda 后，两张独立散点图保留 Queen 与临时近邻、统计量、颜色及伪 p=0.01。见 runs/phase309/solo.png。联动子窗的个性化设置另核。
+
+### 22.2.4　Local Moran’s I with EB Rate · 阶段 310
+
+- 对照[第一卷图 17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)和旧版 Oaxaca 的 Rates Variable Settings。事件和基数并列单选列表，左右独立选择时间，键盘键入 DIS20 和 PTOT20，Weights、OK、Cancel。第二步默认仅 Cluster Map。三项全开，查看两幅图的十个工具、显著性图右键、散点图 Options、两个 Save Results 和 Close。标题分开显示 EB Rate、分子、分母、权重和置换次数，省略旧版拼接的冗余 I_DIS20。列表遵循 Next 提供的字段顺序。
+- visit310，桌面中文及 Web 英文，MCP/WebMCP。分组后左右各 402 项。选同组的 2010 和 2000 允许继续，同一期禁用，改选静态字段后保留两个年份。默认 999 次五类 [426,47,69,12,16]，显著性 [426,91,37,16]，I=0.26802139，与旧版一致。地图 LISA_I、LISA_CL、LISA_P、LISA_EB。散点图保存 MORAN_STD、MORAN_LAG、MORAN_EB 到表后核对前 100 行。见 runs/phase310/rates.png、plot.png，教材 99,999 次结果见 192。
 
 ## 复核依据
 

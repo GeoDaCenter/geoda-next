@@ -21,7 +21,7 @@ const description={full:'All',selected:'Selected',other:'Unselected'};
 const quad=['','High–High','Low–Low','Low–High','High–Low'];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 const mainLabels=(kind,fields,t)=>{
-  const x=kind==='moranDiff'?fields.join(' − '):kind==='moranEB'?'EB · '+fields.join(' / '):fields[0];
+  const x=kind==='moranDiff'?fields.join(' − '):kind==='moranEB'?fields.join(' / '):fields[0];
   return [x,t('Lagged')+' '+(kind==='moranBi'?fields[1]:x)];
 };
 // LisaScatterPlotCanvas shares the full sample's symmetric extent across
@@ -229,7 +229,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     return job;
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
-  const axis=useMemo(()=>mainLabels(kind,kind==='moranDiff'?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
+  const axis=useMemo(()=>mainLabels(kind,['moranDiff','moranEB'].includes(kind)?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
@@ -352,7 +352,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>{t('Analytical Inference')}…</button>}
       <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>{t('Save Results')}…</button>
       <hr/>
-        {!linkedTitle&&kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
+        {!linkedTitle&&name!=='@knn'&&kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
         {!linkedTitle&&name!=='@knn'&&kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
     </>}
     pages={{
@@ -393,7 +393,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     if(e.key==='Escape'&&popup){e.stopPropagation();open('');}
     }}>
     <style>{style+css}</style>
-    <fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
+    {!linkedTitle&&<fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
       <legend>{t(kind==='moranDiff'?'Differential Moran Variable Settings':kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
       {!weightNames.length&&!activeWeights&&<div role="status" data-moran-no-weights="" style={{flexBasis:'100%'}}>
         <strong>{t('No Weights Found')}</strong> · {t('Load weights in Tools → Weights Manager or use first-order Queen or Rook below.')}
@@ -410,7 +410,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       </label>
       <button className="mor-primary" id="moran23-run" disabled={!ready} onClick={go}>{t('OK')}</button>
       <button id="moran23-cancel" onClick={cancel}>{t('Cancel')}</button>
-    </fieldset>
+    </fieldset>}
     {error&&!popup&&<div role="alert">{t(error)}</div>}
     {result?<>
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>

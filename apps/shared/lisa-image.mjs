@@ -41,7 +41,9 @@ export function lisaTitle(type,result,override,t=s=>s){
   const label=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
   if(result.kind==='diffLocal')return t(type==='cluster'?'Differential LISA Cluster Map':'Differential Significance Map')+
     ': '+(override||weights)+', '+result.fields.join(' - ')+' ('+result.permutations+' '+t('perm')+')';
-  const subtitle={medianLocal:'Median',ebLocal:'EB Rate'}[result.kind];
+  if(result.kind==='ebLocal')return t(label)+': '+(override||weights)+', '+t('EB Rate')+': '+
+    result.fields.join(' / ')+' ('+result.permutations+' '+t('perm')+')';
+  const subtitle={medianLocal:'Median'}[result.kind];
   if(result.kind==='lisa26'||subtitle){
     const variable=result.fields.join(' / ');
     return t(label)+(subtitle?' ('+t(subtitle)+')':'')+' · '+variable+' · '+(override||weights);
@@ -120,7 +122,7 @@ function draw(panel,type){
   ctx.scale(2,2);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,result.kind==='diffLocal'?
+  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,['diffLocal','ebLocal'].includes(result.kind)?
     {...result,fields:result.fields.map(f=>periodLabel(panel.time,f))}:result,panel.weightsLabel)),16,26,width-32);
   ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';
