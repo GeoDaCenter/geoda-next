@@ -242,7 +242,7 @@ export const workspaceTools=[
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','revision','mode']),
-  tool('class_select','For pcp, geoda_view_update fields sets the axis order independently of colorField. summary.legend gives the colors and observed ranges for quantiles. For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for dividers. Conditional maps use displayDigits and legendFixed for the legend, legendWidth 140–480 or 0 for automatic width, legendPosition [x,y] in 0–1 to float or dockLegend=true to dock. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records. For one histogram bin, use click or shiftClick to complete a partial bin or deselect a full bin. shiftClick preserves other bins.',
+  tool('class_select','For pcp, geoda_view_update fields sets the axis order independently of colorField. summary.legend gives the colors and observed ranges for quantiles. For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for dividers. Conditional maps use displayDigits and legendFixed for the legend, legendWidth 140–480 or 0 for automatic width, legendPosition [x,y] in 0–1 to float or dockLegend=true to dock. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, cartogram or its outline (one-based display order), box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records. For one histogram bin, use click or shiftClick to complete a partial bin or deselect a full bin. shiftClick preserves other bins.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle','click','shiftClick'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
@@ -788,6 +788,12 @@ export function describeWindow(item,epoch){
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
+    ...(item.role==='outline'&&item.output.style?.cartogram?{summary:{
+      method:item.output.style.method,breaks:item.output.style.breaks,
+      legend:(item.output.style.coOrder??item.output.style.legend.map((_,i)=>i)).map(id=>{
+        const {label,count}=item.output.style.legend[id];return {id,label,count};
+      })
+    }}:{}),
     ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
     fields:item.output.moran?.fields??item.output.fields??item.output.result?.fields??[],map:item.output.renderer==='neighbor'?'matches':item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
@@ -1589,7 +1595,8 @@ export async function workspaceCommand(name,args,host){
   }
   const linkedPlot=prior?.kind==='mapOutput'&&prior.role==='localScatter'&&moranKinds.includes(prior.plotKind);
   const plotRead=linkedPlot&&['geoda_plot_image','geoda_moran_results'].includes(name);
-  if(!referenceRows&&!plotRead&&!(name==='geoda_lisa_save'&&linkedLisa&&prior.ready&&lisaSource?.ready)&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
+  const outlineClass=prior?.kind==='mapOutput'&&prior.role==='outline'&&name==='geoda_class_select';
+  if(!outlineClass&&!referenceRows&&!plotRead&&!(name==='geoda_lisa_save'&&linkedLisa&&prior.ready&&lisaSource?.ready)&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
@@ -1648,7 +1655,7 @@ export async function workspaceCommand(name,args,host){
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
   }
   if(name==='geoda_class_select'){
-    if(!prior.ready||(!referenceRows&&!rateKinds.includes(prior.kind)&&!['box','HISTOGRAM','bubble','pcp','conditional'].includes(prior.kind)))
+    if(!prior.ready||(!outlineClass&&!referenceRows&&!rateKinds.includes(prior.kind)&&!['cartogram','box','HISTOGRAM','bubble','pcp','conditional'].includes(prior.kind)))
       throw Error('Choose a classified plot or rate map');
     const out=host.analysisRows(prior.id);
     if(!out?.categories||out.keys.length!==initial.rows)throw Error('Use a classified result with up to 1000 rows');

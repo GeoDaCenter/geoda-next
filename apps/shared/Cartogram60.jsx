@@ -5,13 +5,13 @@ import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
-import {useCartogramNavigation} from './CartogramNavigation.jsx';
+import {useCartogramNavigation,useSvgNavigation} from './CartogramNavigation.jsx';
 import {circleLayout} from './statmaps19.mjs';
 import {mapLayout} from './geometry18.mjs';
 
 import {MapCategoryDialog} from './Category18.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
-import {styles,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
+import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
 
 function Variables({fields,integer,initial,apply,cancel}){
   const t=useMapText();
@@ -166,6 +166,40 @@ const css=`
 .stat-view .cart60-grid:focus-visible{outline:2px solid #167e7e;outline-offset:-2px}
 `;
 
+// Geographic companion has its own camera and legend. Brushing operates
+// on the shared row slots, never on the displaced circle coordinates.
+export function CartogramOutline({model,Panel,selected,links,epoch,owner}){
+  const t=usePlotText();
+  const [camera,move]=useState([.5,.5,1]);
+  const [shape,setShape]=useState('rectangle');
+  const [legendWidth,width]=useState();
+  const [legendPosition,placeLegend]=useState(null);
+  const [appearance,changeAppearance]=useState({});
+  const [local,paint]=useState(null);
+  const {layout,keys,title,style,colors}=model;
+  const signature=JSON.stringify([title,style.method,style.legend,colors]);
+  const fill=local?.signature===signature?local.colors:colors??{};
+  const active=new Set(selected);
+  const [generation,redraw]=useState(0);
+  const nav=useSvgNavigation(camera,move,layout,()=>
+    links.onSelect(keys.flatMap((_,i)=>active.has(i)?[]:[i]),'replace'),
+    ()=>redraw(i=>i+1),620,500,'Map tools');
+  const tools={t,epoch,owner,legendPosition,placeLegend,legendWidth,
+    resizeLegend:(w,p)=>{width(w||undefined);if(p)placeLegend(p)},
+    appearance:{outlines:true,outline:'#657e8a',...appearance},changeAppearance,
+    pages:{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}};
+  return <div className="stat-view" data-compact="true" data-cart-outline="">
+    <style>{css}</style>
+    <section className="cart60-grid">
+      <div className="cart-actions">{nav.toolbar}</div>
+      <Panel key={generation+signature} {...{tools,title,keys,layout}} method={style.method}
+        style={{...style,cartogram:false,codes:undefined}} selected={active}
+        links={{...links,shape}} values={style.values} compare navigation={nav.bind}
+        navigationOverlay={nav.overlay} sharedColors={[fill,next=>paint({signature,colors:next})]}/>
+    </section>
+  </div>;
+}
+
 export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}){
   const t=usePlotText();
   const n=meta.keys.length;
@@ -311,7 +345,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       legendWidth,legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
       {iterations:data.iterations,breaks:data.color.breaks,naturalBreaks,
         naturalSeed:naturalBreaks&&cartStyle(spec).naturalSeed,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
-        outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
+        outputs:n<=1000?{keys:meta.keys,values:data.color.codes,...cartClasses(thematic),circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
   },[spec,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
   function variables(next){
     choose(false);

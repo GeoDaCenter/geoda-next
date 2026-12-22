@@ -6,6 +6,7 @@ import {RegressionReport} from './RegressionReport.jsx';
 import {AverageReport} from './AverageReport.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
+import {CartogramOutline} from './Cartogram60.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
@@ -134,6 +135,10 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
       </section>
     </WindowFrame>;
   }
+  if(m.renderer==='stat'&&m.style.cartogram)return <>
+    <style>{statCss}</style>
+    <CartogramOutline model={m} Panel={StatPanel} {...{selected,links,epoch,owner}}/>
+  </>;
   if(m.renderer==='stat')return <div className="stat-view" data-compact="true">
     <style>{statCss}</style><section>
       <StatPanel {...m} selected={new Set(selected)} links={links} values={m.style.values} compare

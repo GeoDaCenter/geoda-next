@@ -1,5 +1,6 @@
 // Only window placement travels in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
+const {cartClasses}=require('./cartogram.cjs');
 const {rateRows}=require('./rates19.cjs');
 const slots={
   regression:['regressionReport'],
@@ -59,6 +60,8 @@ function validModel(kind,role,model,n){
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }
 function analysisRows({output,outputs}){
+  if(output?.renderer==='stat'&&output.style.cartogram&&output.keys.length<=1000)
+    return {keys:output.keys,...cartClasses(output.style)};
   if(output?.renderer==='rate'&&output.keys.length<=1000)return rateRows(output.keys,output.result);
   return outputs;
 }

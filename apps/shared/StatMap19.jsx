@@ -28,7 +28,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
-export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation,navigationOverlay}){
   const t=tools?.t??(name=>name);
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
@@ -105,7 +105,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
-      {overlay}
+      {overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>

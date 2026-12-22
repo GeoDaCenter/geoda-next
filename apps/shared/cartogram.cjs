@@ -34,4 +34,11 @@ function cartStyle({style,k,naturalBreaks},profiles=[]){
   if(!profile)throw Error('Unknown custom classification. Choose a saved scheme or another map type.');
   return {style,k:profile.colors.length,profile};
 }
-module.exports={defaultIterations,improvements,automaticLimit,cartStyle,cartOptions,styles,automaticCartogram};
+// Selection follows the visible order. Saved field codes retain their original ids.
+function cartClasses({classes,legend,coOrder}){
+  const order=coOrder??legend.map((_,i)=>i);
+  const ids=[];
+  order.forEach((id,i)=>{ids[id]=i+1});
+  return {categoryCount:order.length,categories:classes.map(id=>ids[id])};
+}
+module.exports={cartClasses,defaultIterations,improvements,automaticLimit,cartStyle,cartOptions,styles,automaticCartogram};
