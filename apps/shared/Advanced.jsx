@@ -80,7 +80,7 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
       : k === 'cooling' && params.search !== 'sa';
   return Object.entries(params).map(([k, v]) => {
     const seed=search59 && k==='seed';
-    const auto=search59 && k==='iterations' && params.search==='tabu';
+    const auto=kind==='azp' && k==='iterations' && params.search==='tabu';
     const binding = {
       'data-setting': k,
       value: v,
@@ -104,6 +104,7 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
           ? t('ConvTabu')
           : kind==='spectral'&&k==='starts'?t('Initialization Re-runs')
           : kind==='spectral'&&k==='iterations'?t('Maximum Iterations')
+          : kind==='maxp'&&k==='search'?t('Local Search')
           : seed ? t(kind==='tsne'?'Change Seed':'Random seed') : t(labels[k])}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
@@ -114,7 +115,7 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
           </select>
         ) : choices[k] ? (
           <select {...binding}>
-            {Object.entries(k==='weights'?weights:search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
+            {Object.entries(k==='weights'?weights:kind==='maxp'&&k==='search'?{azp:'Greedy',tabu:'Tabu Search',sa:'Simulated Annealing'}:search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
               <option key={key} value={key}>
                 {t(name)}
               </option>
@@ -129,13 +130,13 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
         {auto && <span>{t('Leave blank to use max(10, rows ÷ regions) rounded down.')}</span>}
         {search59&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
       </label>
-      {seed&&params.search==='sa'&&<label>
+      {seed&&kind!=='maxp'&&params.search==='sa'&&<label>
         <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!search59.serial}
           onChange={e=>search59.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
         {t('Use GeoDa serial search order')}
         <span>{t('Reproduce the Boost 1.90 candidate order and rounding. This can take longer on large data.')}</span>
       </label>}
-      {seed&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
+      {seed&&kind!=='maxp'&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
         onChange={e=>search59.change({trace:e.target.checked})}/> {t('Inspect search steps')}</label>}
       </React.Fragment>
     );

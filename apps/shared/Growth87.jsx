@@ -1,17 +1,20 @@
+import {usePlotText} from './locale.jsx';
 import React,{useState} from 'react';
 
 export function GrowthControls87({settings,change,search}){
+  const t=usePlotText();
   return <section>
     <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}
-      onChange={e=>change({growth:e.target.checked})}/> Inspect construction and finalists</label>
+      onChange={e=>change({growth:e.target.checked})}/> {t('Inspect construction and finalists')}</label>
     {search==='sa'&&<label><input type="checkbox" data-serial-maxp="" style={{width:'auto'}} checked={!!settings.serial}
-      onChange={e=>change({serial:e.target.checked})}/> Use GeoDa serial search order</label>}
-    {settings.growth&&<p>Compare each retained partition before and after local search. The table supports up to 200,000 finalist row assignments.</p>}
-    {settings.serial&&search==='sa'&&<p>GeoDa’s serial candidate order can take longer, especially with many tied constructions.</p>}
+      onChange={e=>change({serial:e.target.checked})}/> {t('Use GeoDa serial search order')}</label>}
+    {settings.growth&&<p>{t('Compare each retained partition before and after local search. The table supports up to 200,000 finalist row assignments.')}</p>}
+    {settings.serial&&search==='sa'&&<p>{t('GeoDa’s serial candidate order can take longer, especially with many tied constructions.')}</p>}
   </section>;
 }
 
 export function Growth87({result:r,onSelect,selected}){
+  const t=usePlotText();
   const g=r.growth,rows=g.finalists;
   const [index,pick]=useState(g.best);
   const row=rows[index];
@@ -22,8 +25,8 @@ export function Growth87({result:r,onSelect,selected}){
   const num=x=>x.toFixed(3);
   return <section className="region-audit" data-maxp-candidates={rows.length} data-serial={g.serial}
       data-growth-bound={g.bound} data-winner={g.best} data-map-p={p}>
-    <strong>Construction · {g.counts.length.toLocaleString()} attempts</strong>
-    <p>Each bar counts how often growth produced p regions before enclave assignment. The largest feasible p was {p}. Local search compared {rows.length} retained candidates.</p>
+    <strong>{t('Construction')} · {g.counts.length.toLocaleString()} {t('attempts')}</strong>
+    <p>{t('Each bar counts how often growth produced p regions before enclave assignment. The largest feasible p was')} {p}. {t('Local search compared')} {rows.length} {t('retained candidates.')}</p>
     <div style={{maxHeight:190,overflow:'auto'}}>
       {Object.entries(freq).map(([k,count])=><div key={k} data-growth-p={k} data-frequency={count}
         style={{display:'grid',gridTemplateColumns:'56px 1fr 64px',alignItems:'center',marginBottom:4,fontVariantNumeric:'tabular-nums'}}>
@@ -33,30 +36,30 @@ export function Growth87({result:r,onSelect,selected}){
         <span style={{textAlign:'right'}}>{count.toLocaleString()}</span>
       </div>)}
     </div>
-    <p>Finalists are sorted by initial within SS. The map shows the lowest final within SS.</p>
-    <label>Inspect finalist
+    <p>{t('Finalists are sorted by initial within SS. The map shows the lowest final within SS.')}</p>
+    <label>{t('Inspect finalist')}
       <select data-pick-finalist="" value={index} onChange={e=>pick(+e.target.value)}>
         {rows.map((v,i)=><option key={i} value={i}>
-          {i+1} · {num(v.initialSS)} → {num(v.withinSS)}{i===g.best?' · Winner':''}
+          {i+1} · {num(v.initialSS)} → {num(v.withinSS)}{i===g.best?' · '+t('Winner'):''}
         </option>)}
       </select>
     </label>
     <p data-finalist-index={index} data-start-cost={row.initialSS} data-end-cost={row.withinSS}
       data-growth-seed={row.seed} data-local-seed={row.searchSeed}>
-      Construction seed {row.seed} · Local search seed {row.searchSeed}<br/>
-      Within SS {num(row.initialSS)} → {num(row.withinSS)} · Gain {num(row.initialSS-row.withinSS)}
+      {t('Construction seed')} {row.seed} · {t('Local search seed')} {row.searchSeed}<br/>
+      {t('Within SS')} {num(row.initialSS)} → {num(row.withinSS)} · {t('Gain')} {num(row.initialSS-row.withinSS)}
     </p>
     <div className="abar">
-      <button type="button" data-pick-best="" onClick={()=>pick(g.best)}>Winner · {g.best+1}</button>
+      <button type="button" data-pick-best="" onClick={()=>pick(g.best)}>{t('Winner')} · {g.best+1}</button>
       <button type="button" data-maxp-moved={moved.length} disabled={!moved.length} onClick={()=>onSelect(moved,'replace')}>
-        Select reassigned · {moved.length}
+        {t('Select reassigned')} · {moved.length}
       </button>
     </div>
-    <p>{moved.filter(i=>selected.has(i)).length} of {moved.length} reassigned observations selected. Region IDs follow construction order during search.</p>
+    <p>{moved.filter(i=>selected.has(i)).length} / {moved.length} {t('reassigned observations selected. Region IDs follow construction order during search.')}</p>
     <details>
-      <summary>Compare the legacy initial value</summary>
-      <p>The serial C++ report uses the last candidate’s initial SS ({num(rows.at(-1).initialSS)}).
-        The winning candidate started at {num(rows[g.best].initialSS)}.</p>
+      <summary>{t('Compare the legacy initial value')}</summary>
+      <p>{t('The serial C++ report uses the last candidate’s initial SS')} ({num(rows.at(-1).initialSS)}).
+        {t('The winning candidate started at')} {num(rows[g.best].initialSS)}.</p>
     </details>
   </section>;
 }

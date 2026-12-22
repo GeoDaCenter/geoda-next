@@ -1024,6 +1024,7 @@ fn improve(
     Ok(s)
 }
 
+#[cfg(test)]
 pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
     run_with_weights(ds, x, options, None)
 }
@@ -1038,12 +1039,21 @@ pub(crate) fn run_with_weights(
 }
 
 pub fn maxp(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
+    maxp_with_weights(ds, x, options, None)
+}
+
+pub(crate) fn maxp_with_weights(
+    ds: &Dataset,
+    x: &[String],
+    options: &Value,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
     if options.get("k").is_some() || options.get("initialField").is_some() {
         return Err(
             "Max-p determines the number of regions. Do not specify k or Initial Regions.".into(),
         );
     }
-    solve(ds, x, options, true, None)
+    solve(ds, x, options, true, active)
 }
 
 // Expose candidate moves from the actual initial partition, before labels
@@ -1323,6 +1333,19 @@ mod tests {
         assert_eq!(run_with_weights(&ds, &fields, &o, Some(&w)).unwrap(), reference);
         w.neighbors.iter_mut().find(|row| !row.is_empty()).unwrap().pop();
         assert!(run_with_weights(&ds, &fields, &o, Some(&w)).unwrap_err().contains("symmetric"));
+    }
+
+    #[test]
+    fn maxp_uses_active_graph_and_rejects_fixed_region_counts() {
+        let ds = chicago();
+        let fields = ["medinc".to_owned()];
+        let w = Weights::build(&ds, crate::weights::Contiguity::Queen).unwrap();
+        let mut o = json!({"minSize":5,"starts":9});
+        let expected = maxp(&ds, &fields, &o).unwrap();
+        o["weights"] = json!("active");
+        assert_eq!(maxp_with_weights(&ds, &fields, &o, Some(&w)).unwrap(), expected);
+        o["k"] = json!(4);
+        assert!(maxp_with_weights(&ds, &fields, &o, Some(&w)).is_err());
     }
 
     #[test]

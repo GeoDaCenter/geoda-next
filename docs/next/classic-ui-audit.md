@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 AZP|AZP 搜索与初始化、活动权重、项目恢复与分类工具|下一项 max-p|
+|19|Clusters|操作，已核至 max-p|增加活动权重、人口下界、构造次数、搜索和分类工具|下一项 Cluster Match Map|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -345,6 +345,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实操旧版 Oaxaca 三列 Queen、5 区。AZP / Tabu / 模拟退火对应不同参数，模拟退火默认 0.85 / 1，改 0.8 / 5，勾选 ARiSeL 后构造次数 10，AZP5，Run 出 5 区图。右键有分类、连通性、选择形状、背景、选择保存、复制和图片。参照[教材 §11.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) 局部搜索和 ARiSeL 50 图。
 - 共享 Rust 支持活动对称权重，SCHC 初始化与搜索使用相同图。Desktop/Web 整合下界滑块、左侧图例、选择形状与导出，MCP/WebMCP 支持搜索方法、约束、初始解、统计与分类写回；DuckDB 项目恢复实际种子、参数与样式。沿用区内平方和目标及显式写表，未加入其他距离目标或独立结果窗口。
 - runs/phase182，活动 Rook 和内建 Rook 相等，不对称时拒绝；Native/Wasm 构建通过。两端 Ceará 固定种子 123456789，局部搜索 670.704092、Tabu 50/25 为 658.326264，SCHC 初始化后模拟退火 588.391490 → 549.596509。首区联选 95、恢复圈选和结果、写回 184 行。中文搜索轨迹及接受率另做渲染检查。局部搜索的固定基准与书中 689.208 有差异，未宣称逐区一致。
+
+### 19.16　max-p · 阶段 183
+
+- 实操旧版 Oaxaca 三列、Queen、Min Region Size 20、99 次构造、Tabu Search、MAX20，Run 出 22 区地图。下拉为 Greedy、Tabu Search 和 Simulated Annealing，右键含分类、连通性、选择形状、背景色、保存选择及图片。核看[教材 §11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 5% 和 3% 地图、摘要。
+- Native/Wasm 的共享 Rust 使用活动权重并拒绝固定 k。Desktop/Web 增加种子开关、人口百分比、左侧联选图例、导出和中英文构造诊断。MCP/WebMCP 及项目参数分别记录 constructionAttempts 对应的构造次数与局部搜索 maxIterations。保留显式写表与窗口内结果图。
+- runs/phase183，两端通过。Ceará 10% 构造 99 次、5% 与 3% 串行退火各构造 9999 次，分别得到 6/12/19 个连通区域，最小人口为 845538/438299/254382，首区联选 59，写回 184 行。后两组区域数与教材相同，区内平方和 678.971/617.740 与固定 C++ 参考相符，与书中 675.707/616.048 有差异。
 
 ## 复核依据
 

@@ -38,12 +38,12 @@ export function ZoningSettings({kind,data,chapter,params,change,schc}){
       <summary>Ceará · {t(variable?'Population thresholds':'Search options')}</summary>
       <div style={{display:'flex',gap:4,flexWrap:'wrap',padding:'7px 0'}}>
         {variable?[10,5,3].map(p=><button type="button" key={p} data-zone={'max'+p}
-          onClick={()=>change(populationPreset(p,data.columns.pop),false)}>{p}% of population</button>):
+          onClick={()=>change(populationPreset(p,data.columns.pop),false)}>{p}% {t('of population')}</button>):
           Object.entries(zonePresets).map(([name,o])=><button type="button" key={name} data-zone={name}
             onClick={()=>change({...o,initialField:''},name==='schc')}>{t(labels[name])}</button>)}
       </div>
     </details>}
-    {variable && +params.starts>100 && <p>Searching {params.starts} initial partitions. This can take longer than a default run.</p>}
+    {variable && +params.starts>100 && <p>{t('Searching')} {params.starts} {t('initial partitions. This can take longer than a default run.')}</p>}
   </section>
 }
 export function ZoningSummary({result:r,data,selected,onSelect,run,kind,output}){

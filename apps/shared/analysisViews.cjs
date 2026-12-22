@@ -4,10 +4,12 @@ const advanced=require('./advanced.json');
 const {modeOptions79}=require('./spectralOptions.cjs');
 const pam=require('./extensions.json').pam.options;
 const rateKinds=['rate','risk','eb','spatialrate','spatialeb'];
-const methods=['azp','pca','mds','pam','tsne','spectral',...rateKinds];
+const methods=['maxp','azp','pca','mds','pam','tsne','spectral',...rateKinds];
 const themes=[...Object.keys(require('./category18.json')),'quantile'];
 const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
+const maxp=require('./extensions.json').maxp.options;
 const defaults={
+  maxp:{...maxp,iterations:1,starts:99,seed:123456789,minSize:1,serialSa:false,inspectGrowth:false},
   azp:{...advanced.azp.options,iterations:1,seed:123456789,initialSchc:false,serialSa:false,searchTrace:false},
   pca:{solver:'SVD',transform:'z'},
   mds:{...mdsDefaults,localFit:false,inspectFit:false},
@@ -43,12 +45,13 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=kind==='azp'&&zoneChecks[name]?zoneChecks[name]:['tsne','pam','spectral'].includes(kind)&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=kind==='maxp'&&name==='starts'?integer(1,9999):(kind==='azp'||kind==='maxp')&&zoneChecks[name]?zoneChecks[name]:['tsne','pam','spectral'].includes(kind)&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
   }
-  if(kind==='azp'){
+  if(kind==='azp'||kind==='maxp'){
+    if(kind==='maxp'&&o.minSize<=1&&o.bound<=0)return null;
     if(fields.length>32||o.search==='tabu'&&o.iterations<2||o.serialSa&&o.search!=='sa'||
       o.initialSchc&&(o.initialField||o.k>20)||o.starts>1&&(o.initialSchc||o.initialField)||
       o.bound&&!o.boundField||o.upperBound&&!o.upperField||o.maxSize&&o.minSize>o.maxSize)return null;
@@ -118,7 +121,7 @@ function analysisOptions(kind,fields,options){
   return o;
 }
 function splitAnalysis(kind,o){
-  const base=kind==='pam'?pam:advanced[kind]?.options;
+  const base=kind==='maxp'?maxp:kind==='pam'?pam:advanced[kind]?.options;
   const params=base?Object.fromEntries(Object.keys(base).map(k=>[k,o[k]])):
     rateKinds.includes(kind)?{scale:o.scale,classes:o.classes}:{};
   const settings=Object.fromEntries(Object.entries(o).filter(([k])=>!Object.hasOwn(params,k)&&!['angles','axes','reverse'].includes(k)));
@@ -126,6 +129,7 @@ function splitAnalysis(kind,o){
 }
 function analysisSpec({kind,fields:x,options:o}){
   const {params,settings}=splitAnalysis(kind,o);
+  if(kind==='maxp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,inspectGrowth:o.inspectGrowth,serialSa:o.serialSa}};
   if(kind==='azp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,
     initialSchc:o.initialSchc,serialSa:o.serialSa,searchTrace:o.searchTrace}};
   if(rateKinds.includes(kind)){
@@ -154,6 +158,7 @@ function analysisSpec({kind,fields:x,options:o}){
   return {model:'cluster_tool',method:kind,x,options};
 }
 function autoAnalysis(kind,options,n){
+  if(kind==='maxp')return n>=3&&options.minSize<=n&&options.starts*n<=10000000;
   if(kind==='azp')return n>=3&&options.k<n&&options.minSize*options.k<=n;
   if(options.k>n||options.axes?.some(i=>i>=n))return false;
   if(kind==='mds'&&options.algorithm==='smacof'&&(n>512||n*(n-1)/2*options.iterations>200000000))return false;
