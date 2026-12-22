@@ -14,6 +14,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   }
   const result=await visit({
     attached,
+    ...(number===76?{pairFile:require('./pair-export.cjs')}:{}),
     ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
     async load(name,n,format){
       const epoch=getState().epoch;

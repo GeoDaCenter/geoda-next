@@ -169,6 +169,12 @@ ipcMain.handle('classification-export',(event,options)=>{
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
 });
+ipcMain.handle('pair-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(!require('../shared/pairViews.cjs').pairKinds.includes(view?.kind)||options?.extension!=='csv')
+    throw Error('Save CSV from a distance plot.');
+  return saveExport(event,options,false,view);
+});
 ipcMain.handle('plot-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(!pngPlots.has(view?.kind)||options?.extension!=='png')

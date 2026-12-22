@@ -30,7 +30,7 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
-|21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
+|21|Spatial Correlogram / Distance Scatter Plot|实开两个参数框和右键，统计、LOWESS 重置、抽样、LOESS 及保存|双端界面、工具、原生 CSV 及 Web 下载，15 组和 6579 对与旧版一致|见 21.1–3，继续图形样式|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
@@ -905,6 +905,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 复核 20.3 截图时发现分组提示和比较面板中夹有英文。补齐两端的跨组有向边、孤岛、置换推断、比较列表和辅助标签。扩展说明与教材卷一第 13 章的动态权重解释相对应。
 - 补测先选后开发现 Web 命令状态遗漏 selectedSlots，桌面在首个分析窗订阅前也可能缺失选区。现在预计算附上实际选区，首次渲染只复用与当前选择一致的分组结果。
 - visit285 用 ChicagoCCA 先选 7 个再打开 INCPERCAP，移除 52 条有向边、1 个组内孤岛。99 次置换 p = 0.01，界面与 MCP / WebMCP 一致。Electron 中文保存原生 PNG 宽 2182，Web 英文检查下载 PNG 的左、中、右区域均有彩色像素。截图 runs/phase285/comparison.png。
+
+### 21.3　空间相关图和距离散点图 CSV · 阶段 286
+
+- 旧版 ~/Applications/GeoDa.app。临时 Banks286.shp 使用 ItalyBanks 的 COORD_X/Y 建点，同一 LLP_16 先算 15 组、截断 150000，再算距离散点图。两种右键均实开。前者 View → Display Statistics 展开 Autocorr.、Min、Max、# Pairs，末尾有首次过零区间。Edit LOWESS Parameters 中 0.35 点 Reset 恢复 0.2、5、0.02。后者 Random Sample 启用样本数，All Pairs 禁用，Loess Settings 显示 .75、2、gaussian 和归一化。实看[教材 §15.3](https://lanselin.github.io/introbook_vol1/spatial-correlogram.html)与[§15.4](https://lanselin.github.io/introbook_vol1/smoothed-distance-scatter-plot.html)图。
+- 两端 Save Results 输出旧版 CSV，另留全精度长表。桌面通过所属图窗弹出原生保存对话框，沿用新文件保护。geoda_pair_rows 的 format 可取 classicCsv、rowsCsv，相关图整份返回，散点图按距离分页，首段含标题。表头保持跨语言稳定，空分组、无过零值留空。LOWESS 重置仅修改草稿，Help 中英文。
+- visit286 Electron 中文实际写文件，Chromium 英文拦截下载，均核对两种格式与 MCP / WebMCP。旧版 15 组报告逐字符一致，含 6579 对和 52203.7。桌面散点 CSV 另与旧版逐行按重数比对，6579 行全部一致，Next 使用按距离排序的顺序。截图 runs/phase286/lowess.png。原 visit76 调整为另存长表，未重跑整章。
 
 ## 复核依据
 

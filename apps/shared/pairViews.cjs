@@ -48,4 +48,27 @@ function pairSummary(keys,r){
   out.members={keys,bins:r.bins.map(b=>b.slots)};
   return out;
 }
-module.exports={scatterDefaults,pairKinds,pairArgs,pairOptions,pairSpec,pairSummary};
+// Stable CSV headings across locales. Preserve all numeric precision in
+// row mode and use the classic report layout for Save Results.
+function pairCsv(r,format='classicCsv',offset=0,limit=Infinity){
+  const classic=format==='classicCsv';
+  if(r.pairs){
+    const lines=offset?[]:[classic?'geo_distance, var_distance':'geo_distance,var_distance'];
+    for(const [,,d,v] of r.pairs.slice(offset,offset+limit))
+      lines.push(classic?d.toFixed(6)+','+v.toFixed(6):[d,v].join(','));
+    return lines.length?lines.join('\n')+'\n':'';
+  }
+  const {bins,range}=r;
+  if(!classic)return ['distance_lower,distance_upper,num_pairs,autocorrelation',
+    ...bins.map(b=>[b.lower,b.upper,b.count,b.avg].join(','))].join('\n')+'\n';
+  const fmt=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'';
+  const series=(label,key)=>[label,...bins.map(b=>fmt(b[key]))].join(',');
+  return [
+    ','+bins.map((_,i)=>'bin-'+i).join(','),
+    series('Autocorr.','avg'),series('Min','lower'),series('Max','upper'),series('# Pairs','count'),
+    '','Summary:','min dist, max dist, total # pairs, Autocorr.=0 range, est. distance',
+    [fmt(bins[0].lower),fmt(bins.at(-1).upper),r.count,
+      range?'['+fmt(range.lower)+' : '+fmt(range.upper)+']':'',fmt(range?.estimate)].join(',')
+  ].join('\n')+'\n';
+}
+module.exports={pairCsv,scatterDefaults,pairKinds,pairArgs,pairOptions,pairSpec,pairSummary};

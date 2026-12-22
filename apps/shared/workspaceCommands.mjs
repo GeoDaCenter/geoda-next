@@ -47,7 +47,7 @@ import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
 import {moranColumns,moranOutputs,moranKinds,moranArgs,moranSpec,validMoranTime} from './moranViews.cjs';
-import {pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
+import {pairCsv,pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
 const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
@@ -245,8 +245,8 @@ export const workspaceTools=[
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
   tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral, Hierarchical, DBSCAN, DBSCAN*, HDBSCAN, SC K Means, SCHC, SKATER, REDCAP, AZP, max-p, Make Spatial or Validation with a label field to open a linked Unique Values map. Match maps also support openMap. They retain all target categories, save original target IDs and leave unmatched rows blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),openMap:bool,coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
-  tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins.',
-    {epoch,id,bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
+  tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins. For CSV without a bin use format classicCsv (Save Results) or rowsCsv (full precision). Correlogram returns the entire report. For scatter concatenate pages in order, with a header only at offset 0.',
+    {epoch,id,format:choice('classicCsv','rowsCsv'),bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
   tool('lisa_save','Save selected outputs from a fitted local spatial analysis. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
   tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
@@ -1500,6 +1500,15 @@ export async function workspaceCommand(name,args,host){
     if(!prior.ready||!pairKinds.includes(prior.kind))throw Error('Choose a fitted distance plot');
     const {offset=0,limit=100}=args;
     const data=host.clusterMembers(prior.id);
+    if(args.format){
+      const scatter=prior.kind==='distanceScatter';
+      if(args.bin!==undefined||(!scatter&&(args.offset!==undefined||args.limit!==undefined)))
+        throw Error('CSV takes no bin. Only scatter CSV accepts offset and limit.');
+      if(scatter?!data?.pairs:!prior.summary?.bins)throw Error('Wait for distance results');
+      const total=scatter?data.pairs.length:prior.summary.bins.length;
+      const csv=pairCsv(scatter?data:prior.summary,args.format,offset,limit);
+      return {epoch,id:prior.id,offset,total,csv};
+    }
     if(prior.kind==='distanceScatter'){
       if(args.bin!==undefined||!data?.pairs)throw Error('Read distance scatter pairs without a bin');
       const rows=data.pairs.slice(offset,offset+limit).map(([a,b,d,v])=>({

@@ -53,12 +53,13 @@ async function demo76(step){
       z:+e.querySelector('[data-z76]').dataset.z76}));
   }
   async function csv(){
+    if(window.study)return null;
     const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
     let blob,filename;
     try{
       URL.createObjectURL=b=>{blob=b;return old.call(URL,b)};
       HTMLAnchorElement.prototype.click=function(){filename=this.download};
-      all('.lisa-actions button').find(b=>b.textContent.startsWith('Save Results')).click();
+      q('[data-pair-save=rowsCsv]').click();
     }finally{
       URL.createObjectURL=old;
       HTMLAnchorElement.prototype.click=click;
@@ -130,12 +131,20 @@ async function visit76(h){
   await h.close();
   await h.load('ItalyBanks',261);
   await h.open('spatialCorrelogram','Space');
-  const corr=await h.study(demo76,'corr');
+  async function rows(step){
+    const result=await h.study(demo76,step);
+    if(!h.pairFile)return result;
+    const {filename,csv}=await h.pairFile(()=>h.study(()=>document.querySelector('[data-pair-save=rowsCsv]').click()));
+    const [header,...lines]=csv.trim().split(/\r?\n/);
+    result.csv={filename,header,count:lines.length,values:(step==='corr'?lines:[0,75,300,6578].map(i=>lines[i])).map(r=>r.split(',').map(Number))};
+    return result;
+  }
+  const corr=await rows('corr');
   corr.keys=await h.selected(102);
   await h.capture('correlation');
   await h.close();
   await h.open('distanceScatter','Space');
-  const distance=await h.study(demo76,'distance');
+  const distance=await rows('distance');
   distance.keys=await h.selected(102);
   await h.capture('distance');
   await h.close();

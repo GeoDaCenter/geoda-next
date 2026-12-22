@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('study', {
     }
   },
   copyImage:bytes=>ipcRenderer.invoke('copy-map-image',bytes),
+  savePairCsv:options=>ipcRenderer.invoke('pair-export',options),
   savePlot:options=>ipcRenderer.invoke('plot-export',options),
   saveCartogram:options=>ipcRenderer.invoke('cartogram-export',options),
   saveLisa:options=>ipcRenderer.invoke('lisa-export',options),

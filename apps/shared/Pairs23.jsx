@@ -1,7 +1,7 @@
 import {useDark} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
-import {pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
+import {pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
 import {clusterColors} from './ClusterPages.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -16,12 +16,15 @@ const left=61,right=681;
 const sx=(d,bound)=>left+d/bound*(right-left);
 const mid=b=>(b.lower+b.upper)/2;
 const orange='#f5681c',ink='currentColor';
-function save(r){
-  const csv=r.pairs?['geo_distance,var_distance',...r.pairs.map(p=>p.slice(2).join(','))]:
-     ['distance_lower,distance_upper,num_pairs,autocorrelation',...r.bins.map(b=>[b.lower,b.upper,b.count,b.avg].join(','))];
-  const url=URL.createObjectURL(new Blob([csv.join('\r\n')+'\r\n'],{type:'text/csv'}));
+async function save(r,format,epoch,project){
+  const rows=format==='rowsCsv';
+  const csv=pairCsv(r,format);
+  const stem=String(project||'GeoDa').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,100);
+  const name=rows?(r.pairs?'distance':'correlogram'):(r.pairs?stem+'_dist':stem+'_correlogram');
+  if(window.study?.savePairCsv)return window.study.savePairCsv({name,extension:'csv',epoch,bytes:new TextEncoder().encode(csv)});
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');
-  a.href=url;a.download=r.pairs?'distance.csv':'correlogram.csv';a.click();
+  a.href=url;a.download=name+'.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}){
@@ -73,7 +76,11 @@ function LowessEditor({current,apply,close,busy}){
       <label>{t('Bandwidth')}<input name="bandwidth" type="number" min=".000001" max="1" step="any" defaultValue={current.bandwidth} required/></label>
       <label>{t('Iterations')}<input name="iterations" type="number" min="0" max="10" step="1" defaultValue={current.iterations} required/></label>
       <label>{t('Delta factor')}<input name="delta" type="number" min=".01" max="1" step="any" defaultValue={current.delta} required/></label>
-      <button>{t('Apply')}</button><button type="button" onClick={()=>apply(defaults76)}>{t('Defaults')}</button>
+      <button>{t('Apply')}</button><button type="button" data-lowess-reset="" title={t('Restore the original smoothing settings before applying.')} onClick={e=>{
+        const inputs=e.currentTarget.form.elements;
+        for(const [key,value] of Object.entries(defaults76))inputs.namedItem(key).value=value;
+      }}>{t('Reset')}</button>
+      <details><summary>{t('Help')}</summary>{t('Bandwidth controls the local share of observations. Iterations reduce outlier influence. Delta skips nearby fits.')}</details>
       <button type="button" onClick={close}>{t('Cancel')}</button>
     </fieldset>
   </form>
@@ -203,7 +210,7 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
   </>
 }
 
-export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}){
+export function Pairs23({data,kind,epoch,onClose,run,view,record,initialFit,...linked}){
   const t=usePlotText();
   const saved=view?.kind===kind?view:null,v=saved?.options;
   const names=Object.keys(data.columns);
@@ -279,6 +286,11 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
     if(r)record?.(null,null);
     result(null);note('');setEditor(false)
   }
+  async function exportResults(format){
+    note('');
+    try{await save(r,format,epoch,data.name)}
+    catch(err){note(t('Could not save CSV.')+' '+err.message)}
+  }
   async function updateLoess(patch){
     setBusy(true);note('');
     try{
@@ -353,7 +365,8 @@ export function Pairs23({data,kind,onClose,run,view,record,initialFit,...linked}
     actions={<>
       <button type="button" data-edit-smoother="" aria-expanded={editor} onClick={()=>setEditor(!editor)}>
         {t(scatter?'LOESS Setup…':'Edit LOWESS Parameters')}</button>
-    <button type="button" onClick={()=>save(r)}>{t('Save Results…')}</button>
+      <button type="button" data-pair-save="classicCsv" onClick={()=>exportResults('classicCsv')}>{t('Save Results…')}</button>
+      <button type="button" data-pair-save="rowsCsv" onClick={()=>exportResults('rowsCsv')}>{t('Save Rows (full precision)…')}</button>
     </>} pages={{View:pairView,Color:colors,'Axis Option':axisPage}}>
     <style>{style}</style>
     <form onSubmit={submit} className="pair-params">
