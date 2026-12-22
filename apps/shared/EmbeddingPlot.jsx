@@ -1,35 +1,37 @@
 import React,{useMemo} from 'react';
 import {usePlotText} from './locale.jsx';
 import {paper,useDark,darkPaper} from './Appearance.jsx';
+import {plotDimensions} from './ImageDimensions.jsx';
 import {encodeImage} from './image33.mjs';
 import {plotImage,usePlotPng} from './PlotSettings.jsx';
 import {useBrush} from './Brush.jsx';
 import {containsCenter} from './rectangle.mjs';
 
-export function embeddingPng(svg){
+export function embeddingPng(svg,size){
   const el=svg.current.cloneNode(true);
-  const {width,height}=el.viewBox.baseVal;
+  const box=el.viewBox.baseVal;
+  const {width,height,dpi}=size??{width:box.width*3,height:box.height*3,dpi:144};
   el.removeAttribute('style');
-  el.setAttribute('width',width*3);
-  el.setAttribute('height',height*3);
+  el.setAttribute('width',width);
+  el.setAttribute('height',height);
   return encodeImage(new XMLSerializer().serializeToString(el),{width:1,height:1},
-    {width:width*3,height:height*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
+    {width,height,dpi,show:false,x:0,y:0,scale:1},'png');
 }
 
 export function useEmbeddingPng(epoch,owner,ready,svg){
-  usePlotPng(epoch,owner,ready,()=>embeddingPng(svg));
+  usePlotPng(epoch,owner,ready,(_,size)=>embeddingPng(svg,size&&plotDimensions(svg.current.viewBox.baseVal,size)));
 }
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled}){
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize}){
   const toggle=(key,label)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
     checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   const precision=(key,label)=><label key={key}>{t(label)}
     <select value={style[key]??(key==='axisDigits'?2:3)} data-embedding-precision={key}
       onChange={e=>update({[key]:+e.target.value})}>
       {Array.from({length:10},(_,i)=><option key={i}>{i}</option>)}</select></label>;
-  async function exportImage(copy){
+  async function exportImage(copy,size){
     try{
-      await plotImage(copy,embeddingPng(svg),epoch,title);
+      await plotImage(copy,embeddingPng(svg,size),epoch,title);
     }catch(e){fail(e.message)}
   }
   return {
@@ -49,7 +51,7 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
           try{await run({model:'plot_selection'})}catch(e){fail(e.message)}
         }}>{t('Save Selection')}…</button>
         <button disabled={!enabled} data-copy-plot="" onClick={()=>exportImage(true)}>{t('Copy Image To Clipboard')}</button>
-        <button disabled={!enabled} data-save-plot="" onClick={()=>exportImage(false)}>{t('Save Image As')}…</button></>
+        <button disabled={!enabled} data-save-plot="" onClick={()=>resize({box:svg.current.viewBox.baseVal,save:size=>exportImage(false,size)})}>{t('Save Image As')}…</button></>
     }
   };
 }

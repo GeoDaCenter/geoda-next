@@ -194,8 +194,8 @@ export const workspaceTools=[
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. Does not touch the clipboard.',
-    {epoch,id,part:choice('plot','legend')},['epoch','id']),
+  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+    {epoch,id,part:choice('plot','legend'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('embedding_weights','Preview or create named weights from all unrotated MDS axes or the displayed t-SNE frame (up to 5000 rows). For band, omit threshold for max–min. For band or knn, set power for inverse distance. KNN defaults to four neighbors and source order. Use tieSeed with random ties. Use manual, maximum or adaptive bandwidth for kernel. Inspect saved links with geoda_weights.',
@@ -1261,7 +1261,11 @@ export async function workspaceCommand(name,args,host){
     const part=args.part??'plot';
     if(!prior.ready||!['matrix','conditional','mds','tsne',...multiKinds].includes(prior.kind)||
       part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
-    const detail=await host.lisaMap({id:prior.id,map:'plot',part});
+    const {width,height,dpi}=args;
+    const resize=width!=null||height!=null||dpi!=null;
+    if(resize&&(!['mds','tsne'].includes(prior.kind)||width!=null&&height!=null))
+      throw Error('Specify one side of an MDS or t-SNE plot.');
+    const detail=await host.lisaMap({id:prior.id,map:'plot',part,...(resize?{size:{width,height,dpi}}:{})});
     current();
     if(!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Plot changed. Read again.');
     return {epoch,id:prior.id,kind:prior.kind,part,...detail};

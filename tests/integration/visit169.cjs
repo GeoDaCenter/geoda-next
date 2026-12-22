@@ -59,14 +59,17 @@ async function mds({menu,toolbar,call,drive,capture}){
     await open('Selection Shape');q('[data-embedding-shape=circle]').click();
     await wait(()=>q('[data-embedding-shape=circle]').checked);
     await open('Save & Export');
-    if(window.study)q('[data-save-plot]').click();
+    q('[data-save-plot]').click();
+    await wait(()=>q('.image-dimensions[open]'));
+    const confirm=()=>q('.image-dimensions button[type=submit]').click();
+    if(window.study)confirm();
     else{
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       let image;
       try{
         URL.createObjectURL=b=>{image=b;return create.call(URL,b)};
         HTMLAnchorElement.prototype.click=function(){};
-        q('[data-save-plot]').click();
+        confirm();
         await wait(()=>image?.type==='image/png'&&image.size>2500);
       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
     }

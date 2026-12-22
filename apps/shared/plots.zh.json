@@ -1,4 +1,12 @@
 {
+  "Image Dimension Settings": "图像尺寸设置",
+  "Width": "宽度",
+  "Height": "高度",
+  "Resolution (dpi)": "分辨率 (dpi)",
+  "inches": "英寸",
+  "mm": "毫米",
+  "Units": "单位",
+  "Use 100–10,000 pixels per side, up to 25 MP and 36–2400 dpi.": "每边 100 至 10,000 像素，总计不超过 2,500 万像素，分辨率为 36 至 2400 dpi。",
   "Binary KNN": "二元 K 近邻",
   "Weight type": "权重类型",
   "Distance values": "距离值",

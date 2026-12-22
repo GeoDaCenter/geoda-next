@@ -2,6 +2,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {clusterColors,clusterPages} from './ClusterPages.jsx';
 import {read128,randomSeed128} from './preferences128.mjs';
+import {ImageDimensions} from './ImageDimensions.jsx';
 import {EmbeddingPlot,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
 import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
@@ -796,11 +797,12 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
                 ))}
               </div>
             );
+  const [imageSize,resize]=useState(null);
   const plotReady=(mds||tsne)&&!mapped&&!!coords&&coords.length<=5000;
   useEmbeddingPng(epoch,owner,plotReady,svg);
   const menu=hasMap&&data.keys.length<=3000?{pages:clusterPages({t,report:clusterReport,style:plotStyle,
     update:setPlotStyle,epoch,fail,title,fit:result.metrics,colors:k=>clusterColor(k-1)})}:mds||tsne?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
-    openWeights,svg,epoch,fail,run,selected:active.size,title:tsne?'t-SNE':'MDS',enabled:plotReady}):null;
+    openWeights,svg,epoch,fail,run,resize,selected:active.size,title:tsne?'t-SNE':'MDS',enabled:plotReady}):null;
   return (
     <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':t(title))+' · '+data.name}
       shortcuts={hasMap&&<button data-show-clusters="" onClick={()=>
@@ -830,6 +832,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       style={isRate&&result?{gridTemplateColumns:'minmax(310px,min(540px,65%)) minmax(0,1fr)'}:extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
     >
       <style>{style}</style>
+      {imageSize&&plotReady&&<ImageDimensions {...imageSize} close={()=>resize(null)}/>}
       {missingWeights&&<NoWeights close={()=>warnWeights(false)}/>}
       <form onSubmit={compute}>
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
