@@ -12,11 +12,13 @@ const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions}=require('./colocation.cjs');
-const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
+const counts={...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
 function analysisOptions(kind,fields,o){
+  if(regionKinds.includes(kind))return regionOptions(kind,fields,o);
   if(partitions.includes(kind))return partitionOptions(kind,fields,o);
   const ward=kind==='ward',heat=kind==='heat30',hdb=kind==='hdbscan30';
   if(fields.length>128||new Set(fields).size!==fields.length)return null;
@@ -86,12 +88,12 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
-const relatedFields=['boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
+const relatedFields=['indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
   return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
-  return !!view&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
+  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
     viewFields(view).every(f=>Object.hasOwn(data.columns,f));
 }
 // Conditional fields follow the original dialog: active cell variables,

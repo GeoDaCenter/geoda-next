@@ -13,6 +13,9 @@ use serde_json::{json, Value};
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     method: String,
+    init: String,
+    bound: f64,
+    bound_field: String,
     mode: String,
     epsg: u32,
     k: usize,
@@ -34,6 +37,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             method: "kmeans".into(),
+            init: "kmeans++".into(),
+            bound: 0.,
+            bound_field: String::new(),
             mode: "attributes".into(),
             epsg: 32724,
             k: 12,
@@ -540,6 +546,14 @@ pub(crate) fn run(
                 .into(),
         );
     }
+    if !matches!(o.init.as_str(), "random" | "kmeans++")
+        || !o.bound.is_finite()
+        || o.bound < 0.
+        || ((o.bound > 0. || o.init == "random")
+            && (o.mode != "repair" || o.method != "kmeans" || !o.indicator.is_empty()))
+    {
+        return Err("Choose computed SC K Means to set initialization or a minimum bound.".into());
+    }
     let mut names = x.to_vec();
     let mut rows = if o.mode == "only" {
         vec![vec![]; n]
@@ -578,6 +592,23 @@ pub(crate) fn run(
             return Err("Choose 2–20 clusters.".into());
         }
         labels = match o.mode.as_str() {
+            // As in SpatialKMeansDlg, the bound filters initial partitions.
+            // The subsequent connectivity repair can change their sums.
+            "repair" if o.bound > 0. || o.init == "random" => {
+                let fit = super::partition::run(
+                    ds,
+                    x,
+                    o.k,
+                    o.seed,
+                    &json!({"init":o.init,"distance":"euclidean","starts":o.starts,
+                        "iterations":o.iterations,"bound":o.bound,"boundField":o.bound_field,
+                        "transform":options.get("transform").cloned().unwrap_or(json!("zscore"))}),
+                    false,
+                )?;
+                let labels: Vec<usize> = serde_json::from_value(fit["labels"].clone())
+                    .map_err(|e| e.to_string())?;
+                labels.into_iter().map(|g| g - 1).collect()
+            }
             "attributes" | "repair" => solve(&rows, &o)?,
             "only" | "include" | "manual" | "auto" => {
                 if o.epsg == 4326 {
@@ -769,6 +800,19 @@ pub(crate) fn run(
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,
         "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
+    if o.bound > 0. {
+        let field = ds.numeric(&o.bound_field);
+        let sums = |groups: &Value| -> Vec<f64> {
+            let mut sums = vec![0.; o.k];
+            for (i, &value) in field.iter().enumerate() {
+                sums[groups[i].as_u64().unwrap() as usize - 1] += value;
+            }
+            sums
+        };
+        result["spatial"]["bound"] = json!({"field":o.bound_field,"minimum":o.bound,
+            "initial":sums(&result["spatial"]["before"]["values"]),
+            "final":sums(&result["values"])});
+    }
     if o.compare_scale {
         result["scaled"] = compare_scale(&rows, &names, &o, &adj)?;
     }

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 HDBScan|降维、常规与密度聚类，HDBScan 凝聚树与多字段写回已核|下一项 SC K Means|
+|19|Clusters|操作，已核至 SC K Means|空间约束聚类支持初始下界、修复前后、自动权重与工具读写|下一项 SCHC|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -315,6 +315,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实操（Oaxaca 副本）：默认最小簇和最少点均 10，Z、Euclidean。三个变量运行后地图 3 簇，右键含形状、颜色、保存类别及图像。回到设置，切换 Dendrogram、Condensed Tree、Summary。Save 中 HDB_CORE、HDB_PVAL、HDB_OUT 三项默认勾选，可逐个取消。参考[第一册 §20.5.5](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25) 凝聚树及成员概率图。
 - Next 按结果分页。凝聚树 λ 自上而下增加，带宽与颜色随 Rust 输出的退出点变化，显示点数色阶、保留分支、键盘选择、部分命中、缩放及重置。地图可选位置、得分、选择形状与背景色。界面保留显式保存，标签和三项分数可组合保存。geoda_cluster_save 支持 field / coreField / membershipField / outlierField，对重名先拒绝，使用一次表编辑。两端可读取分支及自然断点。
 - visit177 在 Electron 中文和 Chromium 英文通过。ItalyBanks 教材并列边顺序，13 个分支保留 7 个，67/41/22/20/19/13/10，69 个未聚类。核对方向、分支部分选择、字段开关、重名拒绝、成员概率第一档与 GLOSH 切换。写入 261 行四列并对前 100 行逐值复核。当前 GeoDa 的等距边顺序仍是默认值；旧版有独立地图，Next 采用结果页。检查页部分说明仍为英文。
+
+### 19.11　SC K Means · 阶段 178
+
+- 旧版 Oaxaca 副本实际操作：下界复选框、字段、百分比滑块，默认 Z、KMeans++、150 次、1000 次迭代，欧氏距离锁定。无权重时 Run 报 No Weights Found。点权重旁按钮，在 Weights Manager 以 ID 创建临时一阶 Queen。重新进入保留三个变量、k=4 和 SCK4，运行得到 4 类地图。右键核对 Connectivity、Selection Shape、Color、保存与图像操作。按 KMeansDlg.cpp，先运行 KMeans 再做连通修复。另参考[第二册 §9.4 连接检查与自动加权截图](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#implementation-9)，区分质心加权和连通修复。
+- Rust 复用 partition 和 spatial21，支持随机初始化、下界字段和合计。单独报告连通修复前后下界，修复后不足提示。两端增加种子、输出、形状、颜色、图像菜单。MCP/WebMCP 的 scmeans 支持 spatialMode、sourceClusters、权重、种子、下界及标签写回；项目仅保留参数。Next 可直接构建 Queen/Rook 或选活动权重，未从此窗口直达管理器。表字段需显式保存。扩展分析附页仍有英文。
+- visit178 在 macOS Electron/Metal 和 Chromium/Wasm 通过。Ceará 六变量、12 簇，设置 pop 下界后初始 0.682038，连通修复 0.285235，114 条变更，全部连通。自动加权 0.8900146484375，滑块应用 0.89，拟合度 0.247392。另测随机起点 4 簇与 184 行写回。
 
 ## 复核依据
 

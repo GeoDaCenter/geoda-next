@@ -27,7 +27,8 @@ const list=(minItems,maxItems,items=string())=>({type:'array',items,minItems,max
 const epoch={...string(24),description:'Current layer version from geoda_workspace_state. Read again after a table edit.'};
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
-const analyses=[...partitions,'ward','dbscan30','hdbscan30','heat30'];
+import {regionKinds,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
+const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
 const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
@@ -58,6 +59,7 @@ const perKind={
   box:[...distributionStyle,'hinge','count'],
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
+  scmeans:['spatialMode','clusterMethod','weights','weight','indicator','k','epsg','starts','maxIterations','seed','neighborCount','transform','init','bound','boundField','traceRepair','sourceClusters','shape','background'],
   ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius','mapSpace','panel','shape','background'],
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel','shape','background'],
@@ -114,6 +116,8 @@ const plotArgs={
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
   hinge:{type:'number',enum:[1.5,3]},intervals:integer(1,200),count:integer(0,4095),
   transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),
+  spatialMode:choice('attributes','repair','manual','auto','only','include'),clusterMethod:choice('kmeans','kmedians','pam','spectral','ward'),
+  weight:number(0,1),indicator:string(1024,0),traceRepair:bool,sourceClusters:bool,
   treeOrientation:choice('right','top'),hierarchyPage:choice('tree','summary','map'),legacy_ward:bool,explain:bool,dissimilarity:bool,
   k:integer(2,20),linkage:choice('ward','single','complete','average'),order:choice('size','source'),
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
@@ -174,7 +178,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_save','Save displayed labels (field, zero for noise). HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
-  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
+  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
@@ -231,6 +235,7 @@ function initial(kind,n){
     case 'matrix':return {...matrixDefaults,intervals:matrixIntervals(n)};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'kmeans':case 'kmedians':return {...partitionDefaults(false,kind==='kmedians'),k:2,seed:1};
+    case 'scmeans':return spatialDefaults(n);
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
     case 'dbscan30':return {...density,minSize:density.minPts,method:'dbscan',radius:''};
     case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
@@ -249,10 +254,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(!allowed||Object.keys(patch).some(k=>!allowed.includes(k))||preset&&!allowed.includes('preset'))
     throw Error('Unsupported options for '+kind);
   if(prior&&!fields&&!preset&&!Object.keys(patch).length)throw Error('Provide fields or settings');
+  const centroidOnly=kind==='scmeans'&&(patch.spatialMode??prior?.options.mode)==='only';
   const centroid=kind==='pam'&&(patch.centroid??(fields?0:prior?.options.centroid));
   if(centroid&&fields?.length)throw Error('Use empty fields for centroid clustering');
-  const names=centroid?[]:fields??prior?.fields;
-  if((!centroid&&!names?.length)||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
+  const names=centroid||centroidOnly?[]:fields??prior?.fields;
+  if((!centroid&&!centroidOnly&&!names?.length)||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   if(methods.includes(kind)){
     if(rows>1000||names.length>32)throw Error('Use up to 1000 rows and 32 variables');
     const settings={...studyDefaults[kind],...prior?.options};
@@ -357,6 +363,23 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(o[key].startsWith('custom:')&&!mapStyles(theme).includes(o[key]))throw Error('Unknown custom classification');
       if(patch[cut]&&o[key]!=='inline')throw Error('Invalid break settings. Select inline for '+key);
     }
+  }
+  if(kind==='scmeans'){
+    if(patch.spatialMode!==undefined)o.mode=patch.spatialMode;
+    if(patch.clusterMethod!==undefined)o.method=patch.clusterMethod;
+    if(patch.neighborCount!==undefined)o.neighbors=patch.neighborCount;
+    if(patch.maxIterations!==undefined)o.iterations=patch.maxIterations;
+    if(o.mode!=='repair'){
+      if(patch.indicator||patch.traceRepair||patch.sourceClusters)throw Error('Choose repair mode');
+      Object.assign(o,{indicator:'',traceRepair:false,sourceClusters:false});
+    }
+    if(o.method!=='kmeans'||o.mode!=='repair'||o.indicator){
+      if(patch.bound||patch.boundField||patch.init==='random')throw Error('Minimum bound requires SC K Means');
+      Object.assign(o,{bound:0,boundField:'',init:'kmeans++'});
+    }
+    if(patch.boundField==='')o.bound=0;
+    if([o.indicator,o.boundField].some(f=>f&&!theme.columns.includes(f))||!regionAuto({kind,options:o},rows))
+      throw Error('Review regional fields or reduce the search size');
   }
   if(partitions.includes(kind)){
     if(patch.maxIterations!==undefined)o.iterations=patch.maxIterations;
@@ -973,7 +996,7 @@ export async function workspaceCommand(name,args,host){
   if(analyses.includes(next.kind)){
     const {kind,fields:x,options:o}=next;
     const {k,treeOrientation,hierarchyPage,shape,background,...options}=o;
-    const spec=partitions.includes(kind)?partitionSpec(next):kind==='ward'?{model:'ward',x,k,options}:
+    const spec=regionKinds.includes(kind)?regionSpec(next):partitions.includes(kind)?partitionSpec(next):kind==='ward'?{model:'ward',x,k,options}:
       {model:'cluster_tool',method:'density30',x,options:{
         method:kind==='heat30'?'heat':kind==='hdbscan30'?'hdbscan':o.method,
         distance:o.distance,transform:o.transform,
@@ -982,7 +1005,7 @@ export async function workspaceCommand(name,args,host){
           .filter(k=>o[k]!=null).map(k=>[k,o[k]])),...(o.source==='mds'?{mds:true}:{})}};
     const fit=await host.query(epoch,spec);
     current();
-    if(partitions.includes(kind)||kind==='ward'||kind==='dbscan30'||kind==='hdbscan30')lisaRun={result:{fit}};
+    if(regionKinds.includes(kind)||partitions.includes(kind)||kind==='ward'||kind==='dbscan30'||kind==='hdbscan30')lisaRun={result:{fit}};
   }
   if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
     const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
