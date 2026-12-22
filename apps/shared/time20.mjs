@@ -1,8 +1,8 @@
-// Virtual groups always resolve to a real source column. Row keys, SQL,
+// Empty names represent classic time placeholders, never source columns. Row keys, SQL,
 // arrows and calculator inputs never depend on the displayed column label.
 import {timedLisaKinds} from './view-state.cjs';
 export function groupOf(time,field){
-  return time?.groups.find(g=>g.fields.includes(field));
+  return field?time?.groups.find(g=>g.fields.includes(field)):undefined;
 }
 
 
@@ -45,22 +45,25 @@ export function groupedFields(columns,time) {
   for(const field of columns){
     const group=groups.get(field);
     if(!group)result.push([field,field]);
-    else if(group.fields[0]===field)result.push([group.fields[time.index],group.name+' ('+time.labels[time.index]+')']);
+    else if(group.fields.find(Boolean)===field && group.fields[time.index])result.push([group.fields[time.index],group.name+' ('+time.labels[time.index]+')']);
   }
   return result;
 }
 
 export function groupGrid(columns,time,order){
-  if(!time)return {order,names:columns,resolve:i=>i};
+  const missing=new Set();
+  if(!time)return {order,names:columns,missing,resolve:i=>i};
   const names=[...columns], indices=new Map();
   for(const group of time.groups){
-    const index=columns.indexOf(group.fields[time.index]);
+    const active=group.fields[time.index];
+    const index=columns.indexOf(active||group.fields.find(Boolean));
     if(index<0)continue;
+    if(!active)missing.add(index);
     names[index]=group.name+' ('+time.labels[time.index]+')';
-    for(const field of group.fields)indices.set(columns.indexOf(field),index);
+    for(const field of group.fields)if(field)indices.set(columns.indexOf(field),index);
   }
   const resolve=i=>indices.get(i)??i;
-  return {order:[...new Set(order.map(resolve))],names,resolve};
+  return {order:[...new Set(order.map(resolve))],names,missing,resolve};
 }
 
 // TimeChooserDlg uses an integer, quadratic 0–100 slider.

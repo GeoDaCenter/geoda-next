@@ -22,6 +22,29 @@ fn define(d: &mut Data) {
 }
 
 #[test]
+fn placeholder_periods_preserve_sources_and_export_blanks() {
+    let mut d = dataset();
+    define(&mut d);
+    let before = d.theme.metadata()["time"].clone();
+    let columns = d.table.dataset().columns.clone();
+    let change = json!({"operation":"add","label":"2030","fields":["","","",""]});
+    edit(&mut d, json!({"action":"period","before":before,"change":change})).unwrap();
+    edit(&mut d, json!({"action":"seek","index":3})).unwrap();
+    let mut restored = Data::from_project(&d.save().unwrap()).unwrap();
+    assert_eq!(restored.table.dataset().columns, columns);
+    let time = restored.theme.metadata()["time"].clone();
+    assert_eq!(time["index"], 3);
+    let batch = geoda_plot_core::time20::export(restored.table.dataset(), None,
+        &json!({"time":time,"start":1710,"limit":1})).unwrap();
+    assert_eq!(batch["csv"], "1711,0,2030,0,0,0,1,,,,\n");
+    let mut groups = time["groups"].clone();
+    groups[0]["fields"] = json!(["","","",""]);
+    assert!(edit(&mut restored, json!({"action":"define","before":time,
+        "labels":time["labels"],"groups":groups})).is_err());
+    assert_eq!(time, restored.theme.metadata()["time"]);
+}
+
+#[test]
 fn grouped_variables_preserve_projects_and_reject_corrupt_or_stale_definitions() {
     let mut d = dataset();
     let old = d.save().unwrap();

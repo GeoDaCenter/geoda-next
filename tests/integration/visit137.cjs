@@ -35,7 +35,7 @@ async function project(){
   }
   const files=[['Flow.gwt',gwt]];
   await upload(xml,[]);
-  await upload(xml.replace('<var>b</var>','<placeholder/>'),files);
+  await upload(xml.replace('<var>a</var><var>b</var>','<placeholder/><placeholder/>'),files);
   await upload(xml.replace('<id_variable>id','<id_variable>other'),files);
   await upload(xml,files,true);
   const periods=q('#classic-periods').textContent;

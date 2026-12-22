@@ -104,8 +104,13 @@ function timeGroups(layer){
   const order=one(layer,'variable_order',false);
   if(!order)return null;
   const groups=children(order,'group').map(group=>{
-    if(children(group,'placeholder').length)reject('Time groups with empty periods are not supported.');
-    return {name:read(group,'name'),fields:children(group,'var').map(text)};
+    const fields=Array.from(group.children).filter(el=>['var','placeholder'].includes(el.tagName)).map(el=>{
+      const value=text(el);
+      if((el.tagName==='placeholder')!==!value)reject('Check the time group labels and variables.');
+      return value;
+    });
+    if(!fields.some(Boolean))reject('Keep at least one source variable per time group');
+    return {name:read(group,'name'),fields};
   });
   if(!groups.length)return null;
   const labels=children(one(order,'time_ids'),'id').map(text);
@@ -119,7 +124,7 @@ function variableOrder(time,columns){
   const used=new Set(time.groups.flatMap(g=>g.fields));
   return '<variable_order><time_ids>'+time.labels.map(t=>tag('id',t)).join('')+'</time_ids>'+
     columns.filter(c=>!used.has(c)).map(c=>tag('var',c)).join('')+
-    time.groups.map(g=>'<group>'+tag('name',g.name)+g.fields.map(f=>tag('var',f)).join('')+'</group>').join('')+
+    time.groups.map(g=>'<group>'+tag('name',g.name)+g.fields.map(f=>f?tag('var',f):'<placeholder/>').join('')+'</group>').join('')+
     '</variable_order>';
 }
 

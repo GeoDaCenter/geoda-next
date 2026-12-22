@@ -1,4 +1,4 @@
-//! One ordered, balanced sequence per layer. Group names are virtual table
+//! One ordered sequence per layer. An empty field is a classic placeholder. Group names are virtual table
 //! headings and never replace or duplicate the Arrow source columns.
 use crate::{
     dataset::{Dataset, MAX_COLUMNS},
@@ -97,7 +97,10 @@ impl Config {
             if group.fields.len() != self.labels.len() {
                 return Err("Every group must have exactly one variable per time period".into());
             }
-            for f in &group.fields {
+            if group.fields.iter().all(String::is_empty) {
+                return Err("Keep at least one source variable per time group".into());
+            }
+            for f in group.fields.iter().filter(|f| !f.is_empty()) {
                 if ds.numeric_buffer(f).is_none() || !used.insert(f) {
                     return Err(format!(
                         "Variable '{f}' must be numeric and belong to a single period and group"
@@ -232,6 +235,9 @@ impl Data {
         let field = resolve(&t.field);
         // The dependent axis and map follow the player. Independent X
         // remains anchored for the time-lagged scatter in Figure 9.9.
+        if y.is_empty() || field.is_empty() {
+            return Err("The active map or Y variable is missing at this period. Fill the placeholder first.".into());
+        }
         if y != t.y || field != t.field {
             self.set_theme(&t.x.clone(), &y, &field, &t.method.clone(), t.k)?;
         }
@@ -312,7 +318,7 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
         let buffers = time
             .groups
             .iter()
-            .map(|g| ds.numeric_buffer(&g.fields[t]).unwrap())
+            .map(|g| ds.numeric_buffer(&g.fields[t]))
             .collect::<Vec<_>>();
         for i in start.saturating_sub(offset)..n.min(end - offset) {
             let stid = offset + i + 1;
@@ -334,8 +340,8 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
             }
             for v in &buffers {
                 csv.push(',');
-                if v[i].is_finite() {
-                    write!(csv, "{}", v[i]).unwrap();
+                if let Some(value) = v.as_ref().map(|col| col[i]).filter(|v| v.is_finite()) {
+                    write!(csv, "{value}").unwrap();
                 }
             }
             csv.push('\n');

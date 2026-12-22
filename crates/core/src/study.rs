@@ -422,7 +422,7 @@ impl Data {
         }
         let fields = ds.columns.len();
         let groups = self.theme.time.as_ref().map(|t| t.groups.as_slice()).unwrap_or_default();
-        let grouped = groups.iter().map(|g| g.fields.len().saturating_sub(1)).sum::<usize>();
+        let grouped = groups.iter().map(|g| g.fields.iter().filter(|f|!f.is_empty()).count().saturating_sub(1)).sum::<usize>();
         json!({"layer":self.name,"layerCount":self.layers.len(),"records":ds.keys.len(),
             "fields":fields,"tableColumns":fields.saturating_sub(grouped),"tableGroups":groups.len(),
             "sourceEpsg":(ds.epsg!=0).then_some(ds.epsg),"boundsWgs84":bounds,

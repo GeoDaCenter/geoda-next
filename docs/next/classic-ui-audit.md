@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.3，已保存组的空时期与数据库导出待补|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.4，占位符、只读表格、项目恢复已测，数据库导出待补|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
 
@@ -1122,6 +1122,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版对照[第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)和三栏截图。多选 ppov_10、ppov_20 后显示 2 / 3。右键 Add Time 新增 time 0，双击改成 2030。Move Down 将 ppov_20 移至 2020，保留 2010 空位。原版未补齐时向右成组箭头禁用。
 - Next 支持向空行移动、原位移除、指定起点补空、双击全选时期名、放弃草稿和解组回填。已有组的时间增删保留草稿，未分组也可从右键增删草稿时期。现有 MCP/WebMCP geoda_time_group replace 提交完整顺序，继续由 Rust 校验。草稿空位与可存入工程的缺测时期分开处理。
 - visit325，Electron/Metal 中文、Chromium/Wasm 英文均通过。Oaxaca 下移、补入 ppovch、原位退回、解组 p_CAR、增删第四期、反向交换与工具恢复均通过，年份保持 2000/2010/2020。见 runs/phase325/group.png。阶段 324 本地包签名检查、69 项样本校验和 73+10 个工具加载通过。
+
+### 23.4　缺测时期与占位符 · 阶段 326
+
+- 旧版参照[第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)与工程截图。添加 2030 后解组 p_CAR，最后一行显示 `<placeholder>`，计数 4 / 4，点击右箭头可以直接重新成组。旧 XML 保存为 `<placeholder/>`。
+- 两端及 MCP/WebMCP geoda_time_group、geoda_time_period 用空字符串表示明确占位，UI 支持逐组选择和一键补齐。草稿未选仍不可提交。Rust 拒绝全空组，支持重复占位且不添加源字段。表格缺测单元只读，时空表留空。当前主地图或 Y 轴依赖缺测列时拒绝切换并提示补齐，独立同步视图尚需分别检查。
+- 新 Rust 定向测试、release/Wasm 构建和 visit326 通过。Electron/Metal 中文及 Chromium/Wasm 英文分别加载含中间占位的 XML、追加 2030、解组重组、切到 2010、验证表格未泄露 2000 值和编辑入口，重开 .gda 后仍为 2010，工具补入 p_CAR10 并追加缺测 2040。见 runs/phase326。
 
 ## 复核依据
 

@@ -78,9 +78,9 @@ function CellInput({cell,close,apply}) {
 
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, order, widths, variables, sourceColumns, editor, separators }) {
+  function Cells({ values, missing, order, widths, variables, sourceColumns, editor, separators }) {
     return order.map((index) => {
-      const value = values[index];
+      const value = missing.has(index)?null:values[index];
       const diagnostic = index >= sourceColumns;
       const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6))
         : displayValue(value,variables?.[index]?.format,separators);
@@ -88,17 +88,18 @@ const Cells = memo(
         <td
           key={index}
           style={size(widths[index])}
-          data-cell-index={diagnostic ? undefined : index}
+          data-placeholder={missing.has(index)||undefined}
+          data-cell-index={diagnostic||missing.has(index) ? undefined : index}
           data-metric={diagnostic ? index - sourceColumns : undefined}
           className={value == null ? 'missing' : typeof value}
           title={String(value ?? 'Missing')}
         >
-          {editor?.index===index?editor.node:label == null ? '—' : String(label)}
+          {!missing.has(index)&&editor?.index===index?editor.node:label == null ? '—' : String(label)}
         </td>
       );
     });
   },
-  (a, b) => a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
+  (a, b) => a.missing===b.missing && a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
 export function Grid({ stats, client }) {
@@ -276,7 +277,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     [grouped, layout.order, layout.hidden]);
   useLayoutEffect(()=>{
     if(!page || !time)return;
-    const index=grouped.resolve(sort);
+    const index=grouped.missing.has(grouped.resolve(sort))?null:grouped.resolve(sort);
     if(index!==sort)setQuery({...query,start:0,sort:index});
     if(activeCell.current!=null)activeCell.current=grouped.resolve(activeCell.current);
   },[grouped,query]);
@@ -351,7 +352,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     client.send({ op: 'rows', epoch, base: page.rev, mode, keys });
   }
   function editCell(row, index, dialog=false) {
-    if (ready && client.apply && index != null && index < sourceColumns) {
+    if (ready && client.apply && index != null && !grouped.missing.has(index) && index < sourceColumns) {
       const item = items[row];
       clearTimeout(pickTimer.current);
       const cell={action:'cell',index,key:item.key,field:columns[index],value:item.values[index]};
@@ -508,6 +509,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   >
                     <button
                       data-column={field}
+                      disabled={grouped.missing.has(index)}
                       draggable
                       onDragStart={e=>{
                         dragged.current=index;
@@ -526,7 +528,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                       <span>{grouped.names[index]}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
                     </button>
-                    {client.apply&&index<sourceColumns&&page.variables?.[index]&&<button
+                    {client.apply&&!grouped.missing.has(index)&&index<sourceColumns&&page.variables?.[index]&&<button
                       type="button" className="field-type" data-edit-type={field}
                       aria-label={t('Change type of')+' '+field}
                       title={t(typeNames[page.variables[index].format.kind])+' · '+t('Change type or edit properties')}
@@ -571,7 +573,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   data-rank={showRanks?start+index+1:undefined}>
                   {key}
                 </th>
-                <Cells separators={separators} editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
+                <Cells missing={grouped.missing} separators={separators} editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
                   apply={variable=>client.apply({epoch,variable})} close={()=>editInline(v=>v===inline?null:v)}/>} : null}
                   values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
               </tr>

@@ -1,4 +1,10 @@
 {
+  "<placeholder>": "<占位符>",
+  "Use placeholders": "使用占位符",
+  "No variable for this period": "本期无变量",
+  "Keep at least one source variable per time group": "每个时间组至少保留一个源变量",
+  "The active map or Y variable is missing at this period. Fill the placeholder first.": "当前地图或 Y 变量在此时期缺测，请先补齐占位符。",
+  "Empty periods have no values. Choose a variable later in Edit group.": "空白时期没有数据。可稍后在“编辑组”中指定变量。",
   "Empty period": "空白时期",
   "Discard draft": "放弃草稿",
   "Numeric": "数值型",

@@ -79,8 +79,11 @@ function Editor({state,query,onSelect}){
   const available=columns.filter(c=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
   const current=groups.find(g=>g.name===group);
   const count=draft.filter(Boolean).length;
-  const slots=labels.map((_,i)=>draft[i]||'');
-  const canGroup=!busy && count>=2 && count===labels.length && name.trim();
+  // null = unfinished draft, '' = a deliberate, persistable placeholder.
+  const slots=labels.map((_,i)=>draft[i]??null);
+  const filled=slots.filter(f=>f!==null).length;
+  const show=f=>f===''?t('<placeholder>'):f;
+  const canGroup=!busy && count>0 && labels.length>=2 && filled===labels.length && name.trim();
   const changed=time&&JSON.stringify(labels)!==JSON.stringify(time.labels);
   function add(fields){
     const next=fields.filter(f=>available.includes(f));
@@ -107,8 +110,8 @@ function Editor({state,query,onSelect}){
     return 'time '+n;
   }
   function remove(){
-    if(!slots[row])return;
-    setDraft(slots.map((v,i)=>i===row?'':v));
+    if(slots[row]==null)return;
+    setDraft(slots.map((v,i)=>i===row?null:v));
   }
   function move(d){
     [slots[row+d],slots[row]]=[slots[row],slots[row+d]];
@@ -125,7 +128,7 @@ function Editor({state,query,onSelect}){
     });
   }
   function commitGroup(){
-    const next={name:name.trim(),fields:draft};
+    const next={name:name.trim(),fields:slots};
     return define(editing?groups.map(g=>g.name===editing?next:g):[...groups,next],()=>{
       pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
     });
@@ -141,7 +144,7 @@ function Editor({state,query,onSelect}){
       results(null);
       after();
       info(nextGroups.length+' '+t('grouped variables · Save Project to keep your changes.'));
-    }catch(e){warn(e.message);}finally{wait(false);}
+    }catch(e){warn(t(e.message));}finally{wait(false);}
   }
   async function save(){
     wait(true);warn('');info('');
@@ -150,7 +153,7 @@ function Editor({state,query,onSelect}){
       results(output);
       download(output.csv,layer+' Space-Time.csv');
       info(output.total+' '+t('rows exported')+(output.gal?' · '+t('Download the matching GAL using Save Weights.'):''));
-    }catch(e){warn(e.message);}finally{wait(false);}
+    }catch(e){warn(t(e.message));}finally{wait(false);}
   }
   const editingDefinition=busy||!!editing||!!count||!!dialog;
   const reset=()=>{prompt(null);select([]);mark(0);pick('');rename('');search('')};
@@ -161,7 +164,7 @@ function Editor({state,query,onSelect}){
     try{
       if(source.size>maxXmlBytes)throw Error('Use a classic XML project up to 2 MiB.');
       const incoming=readTimeGroups(await source.text());
-      const missing=incoming.groups.flatMap(g=>g.fields).filter(f=>!columns.includes(f));
+      const missing=incoming.groups.flatMap(g=>g.fields).filter(f=>f&&!columns.includes(f));
       if(missing.length)throw Error(t('Choose existing numeric fields')+' · '+missing.slice(0,5).join(', '));
       prompt({operation:'load',...incoming});
     }catch(e){warn(t(e.message))}finally{wait(false)}
@@ -177,7 +180,7 @@ function Editor({state,query,onSelect}){
       }
       return;
     }
-    prompt({operation,index:row,label:newLabel(labels),fields:groups.map(()=>'')});
+    prompt({operation,index:row,label:newLabel(labels),fields:groups.map(()=>null)});
   }
   const confirm=()=>dialog.operation==='load'?define(dialog.groups,reset,dialog.labels):
     define(groups,()=>{
@@ -204,12 +207,12 @@ function Editor({state,query,onSelect}){
       </section>
       <div>
         <button aria-label={t('Include variables')} disabled={!left.length||busy||!!time&&count+left.length>labels.length} onClick={()=>add(left)}>&gt;</button>
-        <button aria-label={t('Return variable')} disabled={!draft[row]||busy} onClick={remove}>&lt;</button>
+        <button aria-label={t('Return variable')} disabled={slots[row]==null||busy} onClick={remove}>&lt;</button>
       </div>
       <section>
         <details><summary>{t(editing?'Edit Group Details':'New Group Details')}</summary><p>{t('Group fields in chronological order. All groups share the same time labels.')}</p></details>
         <label>{t('Group name')}<input type="text" aria-label={t('Group name')} value={name} onChange={e=>rename(e.target.value)}/></label>
-        <small data-included={count}>{t('Numeric')} · {count} / {labels.length} {t('variables to include')}</small>
+        <small data-included={filled}>{t('Numeric')} · {filled} / {labels.length} {t('variables to include')}</small>
         <div className="t20-list" onContextMenu={e=>{
           if(busy||dialog||editing||changed)return;
           e.preventDefault();
@@ -225,7 +228,7 @@ function Editor({state,query,onSelect}){
             <tbody>{labels.map((label,i)=><tr key={i} data-time-row={i} aria-selected={row===i} onClick={()=>{mark(i);setMenu(false)}}>
               <td><input aria-label={t('Time')+' '+i} onDoubleClick={e=>e.target.select()} value={label}
                 onChange={e=>setLabels(labels.map((v,j)=>i===j?e.target.value:v))}/></td>
-              <td><button data-slot={slots[i]} onClick={()=>mark(i)}>{slots[i]||t('Empty period')}</button></td>
+              <td><button data-slot={slots[i]??''} data-placeholder={slots[i]===''} onClick={()=>mark(i)}>{show(slots[i])??t('Empty period')}</button></td>
             </tr>)}</tbody>
           </table>
         </div>
@@ -238,7 +241,7 @@ function Editor({state,query,onSelect}){
         </div>
       </section>
       <div>
-        <button id="time-create" title={count<labels.length?t('Fill the empty periods before creating the group.'):undefined} aria-label={t(editing?'Update group':'Create group')} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
+        <button id="time-create" title={filled<labels.length?t('Fill the empty periods before creating the group.'):undefined} aria-label={t(editing?'Update group':'Create group')} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
         <button id="time-ungroup" aria-label={t('Ungroup variable')} disabled={!current||busy||!!editing||!!count||!!changed} onClick={ungroup}>&lt;</button>
       </div>
       <section>
@@ -256,26 +259,32 @@ function Editor({state,query,onSelect}){
           editGroup(current.name);rename(current.name);setDraft(current.fields.slice());select([]);mark(0);
         }}>{t('Edit group…')}</button>}
         {current && <div className="t20-list">
-          {current.fields.map((f,i)=><p key={i}><b>{time.labels[i]}</b> · {f}</p>)}
+          {current.fields.map((f,i)=><p key={i}><b>{time.labels[i]}</b> · {show(f)}</p>)}
         </div>}
       </section>
     </div>
     {dialog&&<div className="t20-dialog" role="dialog" aria-label={t('Time definition')} onKeyDown={e=>{if(e.key==='Escape'&&!busy)prompt(null)}}>
       {dialog.operation==='load'?<>
         <strong>{t(time?'Replace time groups':'Use these time groups')} · {dialog.labels.join(' / ')}</strong>
-        {dialog.groups.map((g,i)=><div key={i}><b>{g.name}</b> · {g.fields.join(' / ')}</div>)}
+        {dialog.groups.map((g,i)=><div key={i}><b>{g.name}</b> · {g.fields.map(show).join(' / ')}</div>)}
       </>:dialog.operation==='remove'?<strong>{t('Remove Time')} · {labels[dialog.index]}</strong>:<>
         <label>{t('Time label')}<input type="text" id="time-new-label" value={dialog.label}
           onChange={e=>prompt({...dialog,label:e.target.value})}/></label>
-        {groups.map(({name},i)=><label key={name}>{name}<select data-add-field={i} value={dialog.fields[i]}
-          onChange={e=>prompt({...dialog,fields:dialog.fields.map((v,j)=>j===i?e.target.value:v)})}>
+        {groups.map(({name},i)=><label key={name}>{name}<select data-add-field={i} value={dialog.fields[i]===null?'':dialog.fields[i]||' '}
+          onChange={e=>prompt({...dialog,fields:dialog.fields.map((v,j)=>j===i?(e.target.value===''?null:e.target.value.trim()):v)})}>
           <option value="">{t('Choose a variable')}</option>
+          <option value=" ">{t('<placeholder>')}</option>
           {columns.filter(f=>!used.has(f)).map(f=><option key={f} disabled={dialog.fields.includes(f)&&dialog.fields[i]!==f}>{f}</option>)}
         </select></label>)}
+        <div className="t20-actions">
+          <button id="time-blanks" disabled={!dialog.fields.includes(null)}
+            onClick={()=>prompt({...dialog,fields:dialog.fields.map(f=>f??'')})}>{t('Use placeholders')}</button>
+          <small>{t('Empty periods have no values. Choose a variable later in Edit group.')}</small>
+        </div>
       </>}
       <small>{t('Original columns will be kept.')}</small>
       <div className="t20-actions">
-        <button id="time-apply" className="primary" onClick={confirm} disabled={busy||dialog.operation==='add'&&(!dialog.label.trim()||dialog.fields.includes(''))}>{t('OK')}</button>
+        <button id="time-apply" className="primary" onClick={confirm} disabled={busy||dialog.operation==='add'&&(!dialog.label.trim()||dialog.fields.includes(null))}>{t('OK')}</button>
         <button onClick={()=>{prompt(null);warn('')}} disabled={busy}>{t('Cancel')}</button>
       </div>
     </div>}
@@ -303,7 +312,7 @@ function Player({state,query}){
     if(busy||index===time.index)return;
     wait(true);warn('');
     try{await query({model:'time_edit',edit:{action:'seek',index}})}
-    catch(e){play(false);warn(e.message)}
+    catch(e){play(false);warn(t(e.message))}
     finally{wait(false)}
   }
   function manual(i){play(false);seek(i)}
@@ -329,6 +338,7 @@ function Player({state,query}){
         {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
       </select>
     </label>
+    {time.groups.some(g=>!g.fields[time.index])&&<small role="status">{t('No variable for this period')} · {time.groups.filter(g=>!g.fields[time.index]).map(g=>g.name).join(', ')}</small>}
     <input id="time-track" className="t20-track" type="range" aria-label={t('Time period')} aria-valuetext={time.labels[time.index]}
       min="0" max={length-1} value={time.index} disabled={busy} onChange={e=>manual(+e.target.value)}/>
     <div className="t20-row">
