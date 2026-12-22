@@ -16,7 +16,8 @@ export function GrowthControls87({settings,change,search}){
 export function Growth87({result:r,onSelect,selected}){
   const t=usePlotText();
   const g=r.growth,rows=g.finalists;
-  const [index,pick]=useState(g.best);
+  const [chosen,pick]=useState(null);
+  const index=chosen!==null&&rows[chosen]?chosen:g.best;
   const row=rows[index];
   const moved=row.final.flatMap((v,i)=>v===row.initial[i]?[]:[i]);
   const freq={};

@@ -751,10 +751,11 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
     if(zoning){
       const {initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums}=result.metrics;
+      if(result.growth&&summary.members)summary.members.finalists=result.growth.finalists;
       Object.assign(summary,{initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums,
         centers:result.statistics.centers,seed:recipe.seed,chosen:result.searchTrace?.chosen,
         steps:result.searchTrace?.total,regions:result.groups.length,
-        ...(result.growth?{finalists:result.growth.finalists.length,winningIndex:result.growth.best,constructions:result.growth.counts.length}:{})});
+        ...(result.growth?{finalists:result.growth.finalists.length,winningIndex:result.growth.best,winningFinalist:result.growth.best+1,constructions:result.growth.counts.length}:{})});
     }
     if(spectral){
       const {within,eigenvalues,ncut,isolates}=result.metrics;
@@ -1214,15 +1215,15 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
                 </svg>
               </div>
             )}
-            <div className="astatus">
-              <strong>{mds?t('Coordinate')+' 1':config.value || 'Observation keys'}</strong>
+            <div className="astatus" data-record-pages="">
+              <strong>{mds?t('Coordinate')+' 1':t(config.value || 'Observation keys')}</strong>
               <span>
                 <button disabled={!page} onClick={() => go(page - 1)}>
-                  Previous
+                  {t('Previous page')}
                 </button>{' '}
                 {page + 1} / {Math.ceil(data.keys.length / 60)}{' '}
                 <button disabled={(page + 1) * 60 >= data.keys.length} onClick={() => go(page + 1)}>
-                  Next
+                  {t('Next page')}
                 </button>
               </span>
             </div>

@@ -113,16 +113,22 @@ function clusterSummary(keys,labels,counts,noise=0,hierarchy=null){
     outlier:hierarchy.hierarchy.outlier});
   return {counts,noise,members};
 }
-function clusterPage(members,{category,offset=0,limit=100}){
+function clusterPage(members,{category,offset=0,limit=100,finalist}){
   if(!members)throw Error('Read a fitted cluster window with at most 1000 rows.');
   const {keys,labels}=members;
+  const candidate=members.finalists?.[finalist-1];
+  if(finalist!==undefined&&!candidate)throw Error('Choose an available Max-p finalist with inspectGrowth enabled.');
+  // Growth IDs remain stable through local search. Map classes are
+  // renumbered separately by size, including for the winner.
+  const {initial,final,...costs}=candidate??{};
   const matches=[];
   for(let i=0;i<keys.length;i++){
     if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i],
+      ...(candidate?{beforeSearch:initial[i],afterSearch:final[i],reassigned:initial[i]!==final[i]}:{}),
       ...(members.targetIds?{targetId:members.targetIds[i]}:{}),
       ...(members.roles?{role:members.roles[i],coreDistance:members.core[i]}:
         members.core?{coreDistance:members.core[i],membership:members.membership[i],outlier:members.outlier[i]}:{})});
   }
-  return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
+  return {total:keys.length,matches:matches.length,offset,...(candidate?{finalist,...costs}:{}),rows:matches.slice(offset,offset+limit)};
 }
 module.exports={validMatchIds,matchLegend,densityMaps,clusterMapNames,clusterMapKinds,clusterColors,clusterSwatch,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -867,7 +867,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 实操旧版 ChicagoCCA、Classic230symmetric、TOT_POP/WHITE/UNEMP。对照[教材 §11.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) Ceará p=12 局部搜索截图、[§11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 422619 人下界截图。旧版 AZP 填 4 区、max-p 最小 10 且 99 次 Greedy，均以 Run 生成独立 Unique Values 图，左图例，右键可见分类、保存类别、连通性、选择形状、颜色、状态栏、保存选择、复制与图片。
 - Desktop/Web 试算与 Run & Show Map 分开，已经拟合也可 Save / Show Map。MCP/WebMCP geoda_cluster_save 的 openMap 使用同一字段。超过 64 区的结果保留写表，提示唯一值图限制。区域审计的颜色与地图一致。
-- runs/phase277 中文 Electron/Metal、英文 Chromium/Wasm 均通过。实点 AZP 发布，工具保存 max-p，154 个字段值逐行对应分析、各区连通且活动权重得到保留。AZP 38/25/9/5 与旧版一致。max-p 两端均为 7 区 12/11/11/11/11/11/10，旧版 7×11。源码检查两边构造允许等于下界，移出后要求高于下界。尚未取得旧版每次构造与局部搜索的中间分区，保留为数值差异，不宣称复现相同成员。
+- runs/phase277 中文 Electron/Metal、英文 Chromium/Wasm 均通过。实点 AZP 发布，工具保存 max-p，154 个字段值逐行对应分析、各区连通且活动权重得到保留。AZP 38/25/9/5 与旧版一致。max-p 两端均为 7 区 12/11/11/11/11/11/10，旧版 7×11。源码检查两边构造允许等于下界，移出后要求高于下界。尚未取得旧版每次构造与局部搜索的中间分区，此处为当次记录，后续独立导出与逐行复核见 19.16.2。
 
 ### 19.17.1　Cluster Match Map 保留空类别 · 阶段 279
 
@@ -1378,6 +1378,13 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 ChicagoCCA 条件散点图按 UND5 和 A5_19 分组，横纵轴右键 Bins Breaks → Quantile 均可选 10，X 为 A65_74，Y 为 A75_84。参考[教材图 8.15](https://lanselin.github.io/introbook_vol1/pics/pics08/08_21_condscat1.png)保留空格，高值在上。
 - 共享 Rust 将组合上限由 64 提至 100，单轴仍最多 64 类。Desktop/Web 及 MCP/WebMCP 沿用相同分组和显示顺序。窗口可滚动，导出保留整个网格。
 - runs/phase369 中英文双端通过。77 行分布在 38 个非空格，九个横向切点与旧版一致。第 10、9、91 格的斜率分别为 0.512、0.724、0.496。旧版小窗第 92 格首位难以辨认，按 O’Hare、Edison Park 两行独立计算为 169/9。第 93 格禁选，工具合选 91–93 得 8 行，PNG 及 .gda 重开逐格计数通过。
+
+### 19.16.2　max-p 候选与搜索前后分区 · 阶段 370
+
+- 回看[第二卷 §11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 422619 人下界地图。旧版 ChicagoCCA 载入四近邻对称并集，GAL 仅将首行键名 id 改为 area_num_1。再次核对 TOT_POP、WHITE、UNEMP，Min Region Size 10、Greedy、99、Z、Euclidean、指定种子 123456789。Run 后另存 CSV，按社区 ID 抽取 MX370 并与原输入逐行对齐。
+- 旧版这次为 12/11/11/11/11/11/10。独立调用 tests/reference/maxp12.py 的 4052f761 C++ 实现，按 maxp87.py 采集构造和搜索（Boost 1.90，单线程，见 runs/phase370/cpp.log）。旧版导出和 C++ 的 77 行图例编号完全相同。未确定阶段 277 当时 7×11 的原因，未为此修改 Rust 算法。
+- MCP/WebMCP geoda_cluster_rows 接受开启 inspectGrowth 后的一基 finalist，返回两阶段种子、代价、beforeSearch、afterSearch 与 reassigned。按构造编号比较变动，cluster 和 category 仍按获胜地图编号。保留原零基 winningIndex，新增与界面一致的 winningFinalist。切换较少候选的结果时避免越界，记录分页使用语言包。
+- runs/phase370 中文 Electron/Metal、英文 Chromium/Wasm 均通过。99 次构造中 5/6/7 区分别 10/55/34 次。34 个候选的最终区内平方和与 C++ 差均小于 1e−8。第 20 个候选从 155.310651 降到 119.702376，15 行变动，搜索前后各 77 行及最终地图编码均吻合。筛选分页、无效候选和界面 60+17 翻页通过。
 
 ## 复核依据
 
