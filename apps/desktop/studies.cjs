@@ -310,7 +310,8 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     // Reading adjacency for a graph overlay can overlap a navigation
     // acknowledgement or a time change without altering the analysis.
     const task=spec.model==='statmap'&&spec.method==='basemap'?'backgroundBusy':
-      spec.model==='weights22'&&spec.options?.action==='lisaGraph'?'graphBusy':'busy';
+      spec.model==='weights22'&&spec.options?.action==='lisaGraph'?'graphBusy':
+      spec.model==='geometry'&&v.kind==='neighborMatch'?'overlayBusy':'busy';
     if (v[task]) throw Error('Please wait for the current calculation.');
     if(spec.job){
       if(v.kind!=='tsne'||spec.model!=='cluster_tool'||spec.method!=='tsne'||spec.job.id!==epoch+'/'+v.id)

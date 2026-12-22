@@ -42,7 +42,7 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
       <thead><tr><th>ID</th>{['Geographic','Attribute'].map((label,i)=>
         <th key={i} aria-sort={sort===i?'ascending':'none'}><button title={t('Sort by '+label.toLowerCase()+' rank')}
           onClick={()=>orderBy(sort===i?null:i)}>{t(i?'Attr.':'Geo')} {sort===i?'↑':'↕'}</button></th>)}
-        <th title={t('Geographic distance')}>{detail.units}</th><th title={t(score==null?'Attribute distance':'Squared standardized attribute distance')}>{score==null?t('Distance'):'Σ(Δz)²'}</th></tr></thead>
+        <th title={t('Geographic distance')}>{t(detail.units)}</th><th title={t(score==null?'Attribute distance':'Squared standardized attribute distance')}>{score==null?t('Distance'):'Σ(Δz)²'}</th></tr></thead>
       <tbody>{rows.map(({slot,ranks,overallRanks,geographic,squared,attributeDistance})=>
         <tr key={slot} data-slot84={slot} data-dist84={geographic} data-squared84={squared} onPointerEnter={()=>hover(slot)}>
           <td><button style={{color:colors[linkType(ranks)]}} onFocus={()=>hover(slot)} onBlur={()=>hover(null)}

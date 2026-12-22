@@ -13,6 +13,7 @@ import {useLisaBase} from './LisaBase.jsx';
 import {useLisaLayers} from './LisaLayers.jsx';
 import {registerLisaMap} from './lisa-image.mjs';
 import {screen,matchReference,matchGroups} from './lisa26.mjs';
+import {useShapeLayers} from './ShapeLayers.jsx';
 import {useMapBrush} from './Brush.jsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
@@ -130,7 +131,7 @@ export function MatchViewport({children,geo,epoch,owner,run,warn,keys,selected,o
   </>;
 }
 
-export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,display=matchDisplay}){
+export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,display=matchDisplay}){
   const t=usePlotText();
   const {nav,base,stack,redraw}=viewport;
   const legend=view&&new Map(view.legends.cluster.map(entry=>[entry.i,entry]));
@@ -168,6 +169,7 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
         <title>{data.keys[i]} · {view?t(legend.get(view.cluster[i]).label):result.card[i]+' '+t('shared')}{(!view||geary)&&' · '+t('Probability')+' '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
       {stack.above.map(v=>v.artwork)}
+      {shapeLayers}
       {display.connections&&<path data-match-edges="" vectorEffect="non-scaling-stroke" pointerEvents="none" d={lines}
         stroke={network==='matches'?display.lineColor:'#126980'} opacity={active.size?1:.85}
         strokeWidth={{light:.35,normal:.75,strong:1.65}[display.edgeWidth]} fill="none"/>}
@@ -216,6 +218,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
+  const shapes=useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled:!!result});
   const groups=useMemo(()=>{
     const groups=new Map();
     result?.card.forEach((count,i)=>{
@@ -361,6 +364,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         </label>
         <button disabled={!display.selectedOpacity} onClick={()=>setDisplay({...display,selectedOpacity:0})}>{t('Use category colors')}</button>
       </>,
+      ...(result?shapes.pages:{}),
       'Selection Shape':result&&['Rectangle','Circle','Line'].map(s=><button key={s} aria-pressed={display.shape===s.toLowerCase()}
         onClick={()=>setDisplay({...display,shape:s.toLowerCase()})}>{t(s)}</button>),
       'Select by Probability':result&&<>
@@ -385,6 +389,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       {!result&&onClose&&<button onClick={onClose}>{t('Close')}</button>}
     </fieldset>
     {pending>0&&result&&isGeary&&<div className="xp-row" role="status">{t('Review the saved permutation count, then click Multivariate Local Geary.')}</div>}
+    {shapes.error&&<div role="alert">{shapes.error}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
     {panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>
       {panel!=='weights'?<>
@@ -428,11 +433,11 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {!view&&<span role="alert">{t('Choose a numeric field and value.')}</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
-        <MatchMap viewport={viewport} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
+        <MatchMap viewport={viewport} shapeLayers={shapes.overlay} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
         {['spatial','attribute'].map(network=>
           <MapWindow key={network} role={network} track={[result,geo,t]} model={{renderer:'neighbor',network,
             title:t(network==='spatial'?'Geographic neighbors':'Attribute neighbors'),keys:data.keys,geo,result}}/>)}
-      </div>:<Match84 viewport={viewport} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
+      </div>:<Match84 viewport={viewport} shapeLayers={shapes.overlay} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
     </div></div>}</MatchViewport>:!draft&&<div className="xp-empty">{t('Choose variables and geographic neighbors, then click Run.')}</div>}
   </WindowFrame>;

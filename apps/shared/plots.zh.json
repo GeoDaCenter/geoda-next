@@ -1,4 +1,10 @@
 {
+  "Display Mean Centers": "显示平均中心",
+  "Display Centroids": "显示质心",
+  "Display Minimum Spanning Tree": "显示最小生成树",
+  "Display Thiessen Polygons": "显示泰森多边形",
+  "Refresh the map before continuing.": "请先刷新地图。",
+  "This overlay is unavailable for the current geometry.": "当前几何类型不支持此叠加图层。",
   "Selected fill opacity": "选中填色不透明度",
   "Use category colors": "使用分类颜色",
   "shared": "个共同邻居",

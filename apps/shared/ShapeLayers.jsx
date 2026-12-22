@@ -1,0 +1,85 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import menu from './geometry18.json';
+import {usePlotText} from './locale.jsx';
+
+const layers={mean:'meanCenters',centroid:'centroids',tree:'spanningTree',thiessen:'thiessen'};
+const widths={light:.5,normal:1,strong:2};
+
+// Output from the Rust geometry model is in degrees. Use the exact Mercator
+// transform of the owning map. Refitting an overlay would shift its features.
+function artwork(result,extent){
+  const [left,top,w,h]=extent,rad=Math.PI/180;
+  const project=([x,y])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
+  const points=result.points.map(project);
+  if(result.method==='tree')return <path data-tree-edges={result.edges.length} vectorEffect="non-scaling-stroke"
+    d={result.edges.map(([a,b])=>'M'+points[a]+'L'+points[b]).join('')}/>;
+  if(result.method==='thiessen')return <path data-cells={result.rings.length} vectorEffect="non-scaling-stroke"
+    d={result.rings.map(r=>r.length?'M'+r.map(project).join('L')+'Z':'').join('')}/>;
+  return points.map(([cx,cy],i)=><circle key={i} {...{cx,cy}} r="2.1" vectorEffect="non-scaling-stroke"/>);
+}
+
+export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
+  const t=usePlotText();
+  const points=useMemo(()=>data.geometry.every(g=>g?.type==='Point'),[data.geometry]);
+  const [ready,setReady]=useState({});
+  const [error,report]=useState('');
+  const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);
+  query.current=run;
+  const supported=!!geo.extent&&data.keys.length<=50000;
+  function request(method){
+    const key=epoch+'/'+method;
+    if(!pending.current.has(key)){
+      const job=queue.current.then(()=>query.current({model:'geometry',method,options:{epsg:4326,precise:true}})).then(result=>{
+        if(result.keys.length!==data.keys.length||result.keys.some((key,i)=>key!==data.keys[i]))throw Error(t('Refresh the map before continuing.'));
+        return result;
+      });
+      pending.current.set(key,job);
+      queue.current=job.then(()=>{},()=>pending.current.delete(key));
+    }
+    return pending.current.get(key);
+  }
+  const active=Object.keys(layers).filter(k=>enabled&&display[layers[k]]).join(',');
+  useEffect(()=>{
+    let stale=false;
+    report('');
+    if(!active)return;
+    for(const method of active.split(',')){
+      const load=async()=>{
+        if(!supported||method==='thiessen'&&!points)throw Error(t('This overlay is unavailable for the current geometry.'));
+        const result=await request(method);
+        if(!stale)setReady(last=>last[method]===result?last:{...last,[method]:result});
+      };
+      load().catch(e=>{if(!stale)report(e.message)});
+    }
+    return ()=>{stale=true};
+  },[active,epoch,supported,points]);
+  const shapes=useMemo(()=>geo.extent?Object.fromEntries(Object.entries(ready).map(([method,result])=>
+    [method,artwork(result,geo.extent)])):{},[ready,geo]);
+  const update=patch=>setDisplay(prev=>({...prev,...patch}));
+  function toggle(method,label){
+    const key=layers[method];
+    return <label><input type="checkbox" data-shape-layer={method} checked={display[key]}
+      disabled={!display[key]&&(!supported||method==='thiessen'&&(!points||data.keys.length>4096))}
+      onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
+  }
+  const pages={
+    [menu.centers.label]:<>
+      {toggle('mean',menu.centers.actions.mean)}
+      {toggle('centroid',menu.centers.actions.centroid)}
+    </>,
+    [menu.thiessen.label]:toggle('thiessen',menu.thiessen.actions.display),
+    [menu.tree.label]:<>
+      {toggle('tree',menu.tree.actions.display)}
+      <label>{t('Change Edge Thickness')}<select data-tree-width="" value={display.treeWidth} onChange={e=>update({treeWidth:e.target.value})}>
+        {['Light','Normal','Strong'].map(label=><option key={label} value={label.toLowerCase()}>{t(label)}</option>)}
+      </select></label>
+      <label><input data-tree-color="" type="color" value={display.treeColor} onChange={e=>update({treeColor:e.target.value})}/>{t('Change Edge Color')}</label>
+    </>
+  };
+  const overlay=<g pointerEvents="none" fill="none" stroke="#172a34">
+    {['thiessen','tree','mean','centroid'].map(method=>display[layers[method]]&&shapes[method]&&
+      <g key={method} data-geometry={method} stroke={method==='tree'?display.treeColor:undefined}
+        strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
+  </g>;
+  return {pages,overlay,error};
+}

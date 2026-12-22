@@ -303,7 +303,8 @@ function lisaStyle(kind){
   if(kind==='gearyMulti')return multiDefaults;
   return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
 }
-const matchDisplay={connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
+const matchDisplay={meanCenters:false,centroids:false,spanningTree:false,thiessen:false,treeWidth:'normal',treeColor:'#276f98',
+  connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
   highlight:'#162f45',selectedFill:'#ffc363',selectedOpacity:0,neighborColor:'#ffc363',shape:'rectangle',status:true};
 const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
@@ -312,10 +313,10 @@ const matchOperators={eq:'=',le:'≤',ge:'≥',lt:'<',gt:'>'};
 function matchOptions(fields,input){
   const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   // The first preview only had a Geary comparison.
-  if(!['connections','neighbors','hideMap','status'].every(k=>typeof o[k]==='boolean')||
+  if(!['connections','neighbors','hideMap','status','meanCenters','centroids','spanningTree','thiessen'].every(k=>typeof o[k]==='boolean')||
      !Number.isInteger(o.selectedOpacity)||o.selectedOpacity<0||o.selectedOpacity>100||
-     !['lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
-     !['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
+     !['treeColor','lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
+     !['light','normal','strong'].includes(o.treeWidth)||!['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
   if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
   if(o.matchPanel==='selection'){
     const keys=input.matchKeys??[];
