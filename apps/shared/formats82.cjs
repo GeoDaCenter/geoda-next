@@ -5,6 +5,7 @@ const formats=[
   ['gdb','ESRI File Geodatabase',['gdb']],
   ['json','GeoJSON',['geojson','json']],
   ['gpkg','GeoPackage',['gpkg']],
+  ['parquet','GeoParquet',['parquet']],
   ['sqlite','SQLite/SpatiaLite',['sqlite']],
   ['gml','Geography Markup Language',['gml']],
   ['kml','Keyhole Markup Language',['kml']],

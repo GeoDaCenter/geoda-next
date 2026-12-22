@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
@@ -1415,6 +1415,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 参照[卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File → New → SQLite/SpatiaLite 打开 Mixed375.sqlite，Layer names 的前 3 项是 towns、projected、Annual totals。选最后一个并点 OK，单独出现 Table，3 行 4 列。前导零、第二行空值、末行中文保持。
 - Connect 两端共用只读内存 SQLite 副本，跳过空间元数据、视图、虚表和空表。空间图层仍交给 GDAL，普通表交给现有 Rust 类型化表导入。MCP/WebMCP geoda_connect_source 的 format=sqlite 可用 layer 提示预选，仍由用户选本地文件并确认。二进制字段不支持，沿用 CSV 空串视作缺失值的规则。单库 64 MiB，选中表最多 512 列、800 万单元格，不写回原库。
 - visit375 中文 Electron、英文 Web 均通过。核对混合库三个选项和预选、纯属性库唯一选项、geoda_table_read 逐值比较、保存 .gda 再开，007、008、009、中文、负小数和 null 一致。见 runs/phase375。
+
+### 1.10　GeoParquet 和 Parquet 表读入 · 阶段 376
+
+- [第一卷 §2.2 文件菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)尚未列出 GeoParquet。旧版 File → New → Input file 实有该项。打开阶段 211 的 old211parquet.parquet，直接出地图，Project Information 有 2 行 3 字段、Mercator 米制边界，但 EPSG 标签为 4326。文件 PROJJSON 与原图层均为 3857。
+- Desktop、Web 和 geoda_connect_source 新增 format=parquet。私有目录内由 DuckDB 读取，保留 Rust 支持的源坐标系，其他 EPSG 转 4326。去除元数据声明的 bbox 辅助结构列。标量表复用 Rust 表导入。限 64 MiB 文件、128 MiB 解压数据、10 万行及 800 万单元格。暂限单 WKB 几何列，未覆盖嵌套属性。
+- visit376 中文桌面与英文 Web 通过。Classic 为旧版从阶段 207 的 projected 另存的文件，Next 和 Time 分别来自阶段 211 和 328 桌面输出。两端核对原版文本键 001/002、三列、EPSG:3857 和 WGS84 反投影误差 < 1e-7°，Next 两条记录的键与 ID 数值类型，以及 1,710 行非空间表的首条 STID、ID、TIME 与 Cars。样本和结果在 runs/phase376。
 
 ## 复核依据
 

@@ -155,14 +155,15 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     try {
       if(add&&files.some(f=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
       if(files.some(f=>mapInfo.match(f.name)))files=[await convertSpatial(mapInfo.group(files))];
-      else if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
+      else if (files.length === 1 && /\.(gpkg|parquet|fgb|gml|kml)$/i.test(files[0].name))
       {
         const result=await convertSpatial(files[0]);
         if(result.layers){
           setPicker({database:{file:files[0],add,layer,layers:result.layers}});
           return;
         }
-        files=[result];
+        files=[result.file??result];
+        if(result.options)options=result.options;
       }
       let views=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){

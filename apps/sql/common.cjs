@@ -210,6 +210,9 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
           ()=>importFile('temp_geoda_import',files,'layers'));
         if(result)return result;
       }
+      if(files.length===1&&/\.parquet$/i.test(files[0].name))
+        return stage([{name:'input.parquet',bytes:files[0].bytes}],dir=>
+          require('./columnar376.cjs').parquet(literal(dir+'input.parquet'),query));
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);

@@ -77,7 +77,8 @@ export async function convertSpatial(file) {
   }
   if (file.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const {geojson,layers}=await readSpatial(start,[{name:file.name,bytes}],{choose:/\.kml$/i.test(file.name)});
+  const {geojson,layers,csv,options}=await readSpatial(start,[{name:file.name,bytes}],{choose:/\.kml$/i.test(file.name)});
+  if(csv)return {file:new File([csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'}),options};
   if(layers)return {layers};
   return new File([geojson], file.name.replace(/\.[^.]+$/,'.geojson'), {type:'application/geo+json'});
 }

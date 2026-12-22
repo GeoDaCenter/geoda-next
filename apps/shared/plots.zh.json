@@ -1,4 +1,9 @@
 {
+  "Open WKB points or polygons with CRS metadata, or a table of scalar values.": "可打开含坐标系信息的 WKB 点或多边形，也可以打开普通属性表。",
+  "Choose a GeoParquet file with one WKB geometry column.": "请选择仅含一个 WKB 几何列的 GeoParquet 文件。",
+  "Choose a file with a known geometry CRS.": "请选择几何坐标系已知的文件。",
+  "Choose scalar attributes and one supported geometry column.": "请选择普通属性字段和一个支持的几何列。",
+  "Choose 1–100,000 rows and at most eight million cells.": "请选择 1 至 10 万行且不超过 800 万个单元格的数据。",
   "Attribute table": "属性表",
   "No geometry": "无几何",
   "Choose a feature layer or an attribute table after opening the database.": "打开数据库后，选择空间图层或属性表。",

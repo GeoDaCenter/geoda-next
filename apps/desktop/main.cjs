@@ -568,7 +568,7 @@ async function openSpatial(file, add = false, source, layer) {
     }
     converted=result;
     if (closing) return finishImport();
-    openFile(converted.target, undefined, add, converted.fields, source);
+    openFile(converted.target, converted.options, add, converted.fields, source);
   } catch (e) {
     loading = false;
     throw e;
@@ -801,7 +801,7 @@ async function importFile(file,add=false,source,layer){
         panel('connect',{entry:{database:{bytes,name:path.basename(file),add,layer}}});
     }finally{await handle.close()}
   }
-  else if (/\.(gpkg|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source,layer);
+  else if (/\.(gpkg|parquet|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source,layer);
   else if(/\.gda$/i.test(file)){
     if(add)throw Error('Open projects separately.');
     if(loading||closing||pendingAnalysis||pendingEdit)throw Error('Wait for the active operation.');
