@@ -1,4 +1,11 @@
 {
+  "Select ID Variable Dialog": "选择 ID 变量",
+  "Add New ID Variable": "新增 ID 变量",
+  "New ID variable": "新 ID 变量",
+  "Existing Variables": "已有变量",
+  "Save Minimum Spanning Tree": "保存最小生成树",
+  "Only complete unique IDs are listed.": "这里只列出无缺失且不重复的 ID。",
+  "Choose a unique, complete ID without spaces.": "请选择无缺失、不重复且不含空格的 ID。",
   "X-Coordinates": "X 坐标",
   "Y-Coordinates": "Y 坐标",
   "Duplicate ID": "重复点 ID",

@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–4，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–5，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -442,7 +442,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 22.9　Local Neighbor Match Test · 阶段 199
 
 - 旧版 ChicagoSDOH 样本副本，Shift 连选 ChldPvt14、EP_CROWD、EP_UNINSUR。默认 6 邻居、两种欧氏距离、Standardize (Z)。Run 弹出 Cardinality/card 与 Probability/cpval，均已勾选。Close 回设置且保留选择，再次 Run → OK 出图。核对十个地图按钮，右键有 Save Local Match Weights、Connectivity、中心点、Thiessen、最小生成树、热图、选择形状、颜色、状态和保存/复制。对照[第一卷邻居匹配](https://lanselin.github.io/introbook_vol1/localneighbormatch.html)的左图例和红边。
-- Next 展开变量列表和双语参数，默认不预选，增加保存确认、单列勾选、仅看地图。左侧图例、匹配线、邻居着色、隐藏地图、边线颜色和粗细、选中轮廓、选择形状、状态开关随项目恢复。比较对象默认无，可选选区、表格字段或单独的 Geary 地图。MCP/WebMCP 可指定样式和坐标，用 geoda_neighbor_match 读取、geoda_lisa_save 显式保存。十按钮、距离详情、几何叠加、中心写表与导出见 22.9.1–4，生成树导出、热图和图像输出另核。
+- Next 展开变量列表和双语参数，默认不预选，增加保存确认、单列勾选、仅看地图。左侧图例、匹配线、邻居着色、隐藏地图、边线颜色和粗细、选中轮廓、选择形状、状态开关随项目恢复。比较对象默认无，可选选区、表格字段或单独的 Geary 地图。MCP/WebMCP 可指定样式和坐标，用 geoda_neighbor_match 读取、geoda_lisa_save 显式保存。十按钮、距离详情、几何叠加、中心写表与导出、生成树见 22.9.1–5，热图和图像输出另核。
 - visit199，Electron/Metal 中文和 Chromium/Wasm 英文。从菜单运行、取消再确认、右键改线宽、按匹配数选十行、保存重开。791 行逐项比对匹配数、概率及共同邻居数。EPSG 3435 计数 680/101/10 与教材相同，同一数据改成 EPSG 4326 得到 684/99/8，与旧版直接打开 GeoJSON 相同。见 runs/phase199。
 
 ### 23.1　Time Player · 阶段 200
@@ -1100,6 +1100,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版 ChicagoSDOH 逐项打开两种中心的写表和另存为。初始勾选 X、Y，取消 Y 后仍可编辑该名称。Save As 显示 WGS84、加载 CRS 和未勾选的创建项目。Next 复用另存为，提供 Shapefile、GeoJSON 和配套 .gda；共享 Rust 生成独立几何层，不激活它。MCP / WebMCP 新增 geoda_geometry，可分页读取、显式写坐标或重复点来源行号、打开导出对话框。匹配图自动打开和恢复放宽到 4096 行且最多 100 万条有向邻接，Geary 置换仍限 1000 行。
 - visit321 桌面中文 ChicagoSDOH 791 个质心、Web 英文 Carjackings 1412 个泰森多边形。双端实际读回 GeoJSON 核对行数、前 25 个键和点坐标或环起点与长度，平均中心 Shapefile ZIP 与配套项目签名通过，原工程版本不变。并未重开这份配套项目。均取消 Y 写入 COORD_X 并核对前 25 行。工具分别写 CentroidY、DUPS。两个接口清单校验通过（73 工作区 + 10 地图）。见 runs/phase321。
+
+### 22.9.5　最小生成树权重与独立派生项目重开 · 阶段 322
+
+- 卷一邻居连线和显著匹配截图。旧版普通地图能从 Save Minimum Spanning Tree 打开 Select ID Variable Dialog，初始为空，Add ID Variable… 进入 Add New ID Variable，默认 POLY_ID，显示已有变量。匹配图未观察到同一对话框，Next 直接提供此流程。生成树与匹配交集为两个独立网络。只列出 Rust 检查过的完整唯一 ID，最多 16 个。geoda_geometry 的 tree 可按页读取边，指定 idField 同时返回 GWT 分段。
+- visit322 双端 ChicagoCCA，检查默认未选、添加 ID 名称并取消，选择 area_num_1，捕获下载内容与两页工具返回逐字一致。77 条记录、76 条边，152 条正反向记录，反向距离相同。导出 Centers322.zip 和配套 .gda，关闭原项目重开后只有一层，77 个键和坐标逐行比对通过（误差不超过 1e-9 度）。见 runs/phase322。未在本次测试提交新增 ID。
 
 ## 复核依据
 

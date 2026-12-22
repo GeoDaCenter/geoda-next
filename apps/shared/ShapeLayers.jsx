@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {gwt} from './geometry18.mjs';
 import {shapeFields} from './geometry-outputs.cjs';
 import menu from './geometry18.json';
 import {usePlotText} from './locale.jsx';
@@ -17,6 +18,61 @@ function artwork(result,extent){
   if(result.method==='thiessen')return <path data-cells={result.rings.length} vectorEffect="non-scaling-stroke"
     d={result.rings.map(r=>r.length?'M'+r.map(project).join('L')+'Z':'').join('')}/>;
   return points.map(([cx,cy],i)=><circle key={i} {...{cx,cy}} r="2.1" vectorEffect="non-scaling-stroke"/>);
+}
+
+function TreeFile({request,run,close,layer}){
+  const t=usePlotText(),dialog=useRef(null);
+  const [tree,set]=useState(null),[field,select]=useState(''),[adding,add]=useState(false);
+  const [error,warn]=useState(''),[busy,wait]=useState(false),[name,rename]=useState('POLY_ID');
+  useEffect(()=>{
+    const el=dialog.current;
+    let live=true;
+    el.showModal();
+    request('tree').then(data=>{if(live)set(data)},e=>{if(live)warn(e.message)});
+    return ()=>{live=false;el.close()};
+  },[]);
+  async function submit(e){
+    e.preventDefault();
+    if(!tree||busy)return;
+    wait(true);warn('');
+    try{
+      if(adding){
+        const field=name.trim();
+        if(!field||tree.columns.some(k=>k.toLowerCase()===field.toLowerCase()))throw Error(t('Choose distinct new field names.'));
+        await run({model:'shape_fields',keys:tree.keys,fields:[{field,values:tree.keys.map((_,i)=>i+1)}]});
+      }else{
+        const file=new Blob([gwt(tree,layer,field)],{type:'text/plain'});
+        const a=document.createElement('a'),url=URL.createObjectURL(file);
+        a.download=layer+' MST.gwt';a.href=url;
+        try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
+      }
+      close();
+    }catch(e){warn(t(e.message));wait(false)}
+  }
+  const title=t(adding?'Add New ID Variable':'Select ID Variable Dialog');
+  const cancel=()=>{warn('');if(adding)add(false);else close()};
+  return <dialog ref={dialog} data-tree-dialog="" aria-label={title} style={{border:'1px solid #a3baca',borderRadius:8,color:'inherit'}}
+    onCancel={e=>{e.preventDefault();if(!busy)cancel()}}>
+    <form onSubmit={submit}><fieldset className="nm-save" disabled={!tree||busy} style={{border:0}}>
+      <strong>{title}</strong>
+      {adding?<>
+        <label>{t('New ID variable')}<input type="text" value={name} onChange={e=>rename(e.target.value)} maxLength={64}/></label>
+        <label>{t('Existing Variables')}<select size="5" aria-label={t('Existing Variables')}>
+          {tree.columns.map(k=><option key={k}>{k}</option>)}
+        </select></label>
+      </>:<>
+        <label>{t('Select ID Variable')}<select value={field} onChange={e=>select(e.target.value)}>
+          <option value="">{t('Choose…')}</option>
+          {tree?.identifiers.map(([id])=><option key={id}>{id}</option>)}
+        </select></label>
+        <button type="button" data-add-id="" onClick={()=>add(true)}>{t('Add ID Variable…')}</button>
+        <small>{t('Only complete unique IDs are listed.')}</small>
+      </>}
+      <button type="submit" className="nm-primary" disabled={adding?!name.trim():!field}>{t('OK')}</button>
+    </fieldset></form>
+    {error&&<div role="alert">{error}</div>}
+    <div className="xp-row"><button type="button" disabled={busy} onClick={cancel}>{t('Cancel')}</button></div>
+  </dialog>;
 }
 
 function ShapeFields({method,request,close,run}){
@@ -128,6 +184,7 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
     </>,
     [menu.tree.label]:<>
       {toggle('tree',menu.tree.actions.display)}
+      <button data-shape-action="treeSave" disabled={!supported} onClick={()=>open('tree')}>{t(menu.tree.actions.save)}</button>
       <label>{t('Change Edge Thickness')}<select data-tree-width="" value={display.treeWidth} onChange={e=>update({treeWidth:e.target.value})}>
         {['Light','Normal','Strong'].map(label=><option key={label} value={label.toLowerCase()}>{t(label)}</option>)}
       </select></label>
@@ -139,6 +196,6 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
       <g key={method} data-geometry={method} stroke={method==='tree'?display.treeColor:undefined}
         strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
   </g>;
-  const dialog=fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
+  const dialog=fields==='tree'?<TreeFile request={request} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
   return {pages,overlay,error,dialog};
 }

@@ -18,7 +18,7 @@ import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields} from './geometry-outputs.cjs';
-import {mapLayout} from './geometry18.mjs';
+import {gwt,mapLayout} from './geometry18.mjs';
 import {timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
@@ -184,8 +184,8 @@ export const workspaceTools=[
     {name:string(128)},['name']),
   tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
-  tool('geometry','Compute mean centers, centroids or point Thiessen cells in EPSG 4326. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
-    {epoch,method:choice('mean','centroid','thiessen'),offset:integer(0,49999),limit:integer(1,100),
+  tool('geometry','Compute mean centers, centroids, point Thiessen cells or a minimum spanning tree in EPSG 4326. For tree read keyed edges (degrees) with optional idField from identifiers for GWT text. Concatenate the pages in order. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
+    {epoch,method:choice('mean','centroid','thiessen','tree'),idField:string(128),offset:integer(0,49999),limit:integer(1,100),
       xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice('shp','geojson'),createProject:bool},['epoch','method']),
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
@@ -1083,12 +1083,26 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_geometry'){
     const {method,offset=0,limit=50,saveAs,filename,createProject}=args;
     const write=['xField','yField','duplicateField'].some(k=>k in args);
+    if(method==='tree'?(write||saveAs||initial.rows>4096):'idField' in args)
+      throw Error('Only tree accepts idField. Read up to 4096 sites without writing fields.');
     if((write||saveAs)&&('offset' in args||'limit' in args)||write&&saveAs||!saveAs&&(filename||createProject!==undefined))
       throw Error('Choose one geometry operation: read, write columns, or export.');
     const result=await host.query(epoch,{model:'geometry',method,options:{epsg:4326,precise:true}});
     current();
     const {points,keys,duplicates,rings}=result;
     if(keys.length!==initial.rows||points.length!==keys.length)throw Error('Incomplete geometry');
+    if(method==='tree'){
+      const identifiers=result.identifiers.map(([id])=>id);
+      const edges=result.edges.slice(offset,offset+limit);
+      const rows=edges.map(([a,b,distance])=>({from:keys[a],to:keys[b],distance}));
+      const page={epoch,method,epsg:4326,identifiers,total:result.edges.length,offset,rows};
+      if(args.idField){
+        const layer=initial.project.layers.find(l=>l.active)?.name??'Layer';
+        const lines=gwt(result,layer,args.idField).split('\n');
+        page.gwt=(offset?'':lines[0]+'\n')+lines.slice(1+2*offset,1+2*(offset+rows.length)).map(s=>s+'\n').join('');
+      }
+      return page;
+    }
     if(saveAs){
       await host.tableTool(shapePreset(epoch,{method,filename,format:saveAs,createProject}));
       return {epoch,format:saveAs,awaitingInput:true};
