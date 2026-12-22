@@ -1155,6 +1155,7 @@ pub fn completion() {
         (fixture!("spreg-compatibility.json"), 60, 8311),
         (fixture!("spreg-regional.json"), 44, 12337),
         (fixture!("spreg-split.json"), 71, 26735),
+        (fixture!("spreg-inference.json"), 98, 32192),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1185,15 +1186,22 @@ pub fn completion() {
                 let t = match (key.as_str(), field.as_str()) {
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "se") => "bfgs_se",
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "vm") => "bfgs_vm",
-                    (k, _) if k.starts_with("split_gmm_") => "gmm",
+                    (k, _) if k.starts_with("split_gmm_") || k.starts_with("iter_gmm_") => "gmm",
                     _ => "phase5",
+                };
+                let abs_key = if key.starts_with("iter_gmm_")
+                    && matches!(field.as_str(), "predy" | "residuals" | "e_filtered")
+                {
+                    "grid_row_atol"
+                } else {
+                    "atol"
                 };
                 let path = format!("/{field}");
                 count += compare_numbers(
                     &format!("{key}{path}"),
                     v.pointer(&path).unwrap(),
                     target,
-                    limits[t]["atol"].as_f64().unwrap(),
+                    limits[t][abs_key].as_f64().unwrap(),
                     limits[t]["rtol"].as_f64().unwrap(),
                 );
             }
@@ -1530,4 +1538,105 @@ fn split_regime_defaults_and_guards() {
         s["options"][key] = value;
         assert!(fit(s).is_err(), "{id} {key}");
     }
+}
+
+#[test]
+fn regional_hac_covariance_and_stability() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-inference.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |v: Value| Spec::parse(v)?.run(&grid, None);
+    for name in ["hac_gm_lag_0_1", "hac_gm_lag_1_0", "hac_tsls_1_0"] {
+        let r = fit(recipe(&format!("{name}_edges"))).unwrap();
+        assert_eq!(r["solver"]["method"], "Joint regimes");
+        assert_eq!(r["solver"]["robust"], "hac");
+        assert_eq!(r["vm_names"], r["names"]);
+        assert!(r["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("HAC")));
+        assert!(r["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v["id"] != "ak"));
+        let names = r["names"].as_array().unwrap();
+        let j = names.iter().position(|v| v == "2_CONSTANT").unwrap();
+        assert!(r["vm"][0][j].as_f64().unwrap().abs() > 1e-8);
+        let coords = fit(recipe(&format!("{name}_coords"))).unwrap();
+        compare_numbers("HAC covariance", &r["vm"], &coords["vm"], 1e-10, 1e-10);
+    }
+    let mut lag = recipe("hac_gm_lag_0_1_coords");
+    let r = fit(lag.clone()).unwrap();
+    assert_eq!(r["solver"]["reduced_available"], false);
+    assert_eq!(r["groups"][0]["reduced_available"], false);
+    assert!(r["groups"][1]["rho"].as_f64().unwrap().abs() < 1.);
+    assert!(r["fitted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_f64().unwrap() != 0.));
+    lag["options"]["hard_bound"] = json!(true);
+    assert!(fit(lag).is_err());
+    let mut bad = recipe("hac_tsls_1_0_edges");
+    bad["options"]["kernel"]["gwk"] = json!([[0, 1, 0.1], [0, 1, 0.1]]);
+    assert!(fit(bad).is_err());
+}
+
+#[test]
+fn gmm_regime_iteration_and_reporting_controls() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-inference.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |v: Value| Spec::parse(v)?.run(&grid, None);
+    for key in ["iter_gmm_hom_combo_1_iter", "iter_gmm_het_combo_0_iterwx"] {
+        let mut s = recipe(key);
+        let r = fit(s.clone()).unwrap();
+        assert_eq!(r["solver"]["converged"], false);
+        assert!(r["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("before convergence")));
+        s["options"]["return_last"] = json!(false);
+        assert!(fit(s).unwrap_err().contains("did not converge"));
+    }
+    let mut mask = recipe("split_gmm_het_combo_1_mask");
+    let r = fit(mask.clone()).unwrap();
+    assert!(r["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_str().unwrap().contains("cols2regi")));
+    mask["options"]["cols2regi"] = json!([false]);
+    assert!(fit(mask).is_err());
+    for key in [
+        "split_gmm_het_combo_1_inverse",
+        "split_gmm_het_endog_0_inverse",
+    ] {
+        let mut s = recipe(key);
+        let r = fit(s.clone()).unwrap();
+        s["options"].as_object_mut().unwrap().remove("inv_method");
+        assert_eq!(r["beta"], fit(s.clone()).unwrap()["beta"]);
+        s["options"]["inv_method"] = json!("invalid");
+        assert!(fit(s).is_err());
+    }
+    let mut spec = recipe("ml_1_0_vary");
+    let r = fit(spec.clone()).unwrap();
+    assert!(r["impacts"].is_object());
+    let has_cfh = |v: &Value| {
+        v["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == "cfh")
+    };
+    assert!(!has_cfh(&r));
+    spec["options"]["spat_diag"] = json!(true);
+    spec["options"]["spat_impacts"] = json!("none");
+    let no_impacts = fit(spec).unwrap();
+    assert!(no_impacts["impacts"].is_null() && has_cfh(&no_impacts));
+    assert_eq!(r["beta"], no_impacts["beta"]);
+    assert_eq!(r["vm"], no_impacts["vm"]);
 }

@@ -17,7 +17,7 @@ REPORT = {'vm','predflag','verbose','mprint','trace','finmod','summ','latex',
           'conv_flag','names'}
 LIMITED = {
     'gwk':'kernel settings only',
-    'inv_method':'step 1c for supported IV models',
+    'inv_method':'accepted with or without step 1c for Het IV, used in step 1c',
     'slx_vars':'boolean column mask',
     'cols2regi':'boolean column mask',
     'spat_impacts':'supported impact methods only',
@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():

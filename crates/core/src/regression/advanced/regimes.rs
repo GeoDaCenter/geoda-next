@@ -165,9 +165,13 @@ pub(super) fn run(
             "many" => true,
             _ => return Err("Choose one or many intercepts".into()),
         };
+        // Unlike White, HAC couples observations on opposite sides of a
+        // regime boundary. Fit a joint IV design even if every slope varies.
+        // The spatial lag switch still determines whether rho is local.
+        let hac = iv && options["robust"] == "hac";
         let mixed_iv = iv
             && separate
-            && (!varying || args.cols2regi.as_ref().is_some_and(|m| m.contains(&false)));
+            && (hac || !varying || args.cols2regi.as_ref().is_some_and(|m| m.contains(&false)));
         if separate && !mixed_iv {
             let mut count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
             if model == "gm_sdm"
@@ -180,12 +184,12 @@ pub(super) fn run(
                         .as_array()
                         .map_or(x.len(), |mask| mask.iter().filter(|v| **v == true).count());
             }
-            if !varying
-                || args
-                    .cols2regi
-                    .as_ref()
-                    .is_some_and(|m| m.len() != count || m.contains(&false))
-            {
+            let reset_mask =
+                combo && !iv && args.cols2regi.as_ref().is_some_and(|m| m.contains(&false));
+            if args.cols2regi.as_ref().is_some_and(|m| m.len() != count) {
+                return Err("Provide one regime flag per X, WX and endogenous variable".into());
+            }
+            if !varying || (!combo && args.cols2regi.as_ref().is_some_and(|m| m.contains(&false))) {
                 return Err("Separate GMM requires all coefficients to vary".into());
             }
             if options["robust"] == "classic" {
@@ -247,7 +251,7 @@ pub(super) fn run(
                 } else {
                     None
                 };
-                return independent(
+                let mut fit = independent(
                     ds,
                     w,
                     model,
@@ -258,7 +262,13 @@ pub(super) fn run(
                     groups,
                     None,
                     full.as_ref(),
-                );
+                )?;
+                if reset_mask {
+                    fit["warnings"].as_array_mut().unwrap().push(json!(
+                        "Separate Combo estimates require varying coefficients. Reset cols2regi to all."
+                    ));
+                }
+                return Ok(fit);
             }
             return run(ds, w, model, y, x, field, &options);
         }
@@ -277,7 +287,11 @@ pub(super) fn run(
                     .or_insert(json!(1));
             }
             let mut fit = joint_iv(ds, w, model, y, x, options, spec, mixed_iv && combo)?;
-            if mixed_iv && !combo {
+            if hac && separate {
+                fit["warnings"].as_array_mut().unwrap().push(json!(
+                    "HAC requires joint estimation. Disabled separate errors and retained cross-regime covariance."
+                ));
+            } else if mixed_iv && !combo {
                 fit["warnings"].as_array_mut().unwrap().push(json!(
                     "Shared TSLS coefficients require joint estimation. Used a pooled variance."
                 ));
@@ -291,8 +305,7 @@ pub(super) fn run(
             y,
             x,
             &options,
-            Some(spec),
-            None,
+            gmm::Sample::Joint(spec),
         );
     }
     if mixed {
@@ -438,8 +451,17 @@ fn independent(
                     y,
                     x,
                     opts,
-                    None,
-                    Some((full, rows)),
+                    gmm::Sample::Subset(full, rows),
+                )
+            } else if gmm::supports(model) && !durbin::handles(model, opts) {
+                gmm::estimate(
+                    &sub,
+                    graph.as_ref().ok_or("GMM requires weights")?,
+                    model,
+                    y,
+                    x,
+                    opts,
+                    gmm::Sample::Local,
                 )
             } else if let Some(full) = &durbin {
                 durbin::fit_split(&sub, graph.as_ref(), model, y, x, opts, Some((full, rows)))
@@ -578,6 +600,14 @@ fn independent(
                 &inv,
             )?);
         }
+    }
+    if summaries
+        .iter()
+        .any(|group| group["solver"]["converged"].is_boolean())
+    {
+        result["solver"]["converged"] = json!(summaries
+            .iter()
+            .all(|group| group["solver"]["converged"] == true));
     }
     let more = json!({"df":df,"links":links,"groups":summaries,"names":labels,"vm":vm,
         "vm_names":labels.chunks(terms.len()).flat_map(|v|&v[..k]).collect::<Vec<_>>(),
@@ -1043,11 +1073,14 @@ fn joint_iv(
     if o.get("robust").is_some_and(|m| m == "classic") {
         o.remove("robust");
     }
-    let opts: IvOptions = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    let mut opts: IvOptions = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    let skip_ak = opts.spat_diag && opts.robust == Some(Robust::Hac);
+    if skip_ak {
+        opts.spat_diag = false;
+    }
     if opts.dwh
         || (!lag && opts.hard_bound.is_some())
         || (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some()
-        || opts.spat_diag && opts.kernel.is_some()
     {
         return Err("Invalid joint IV diagnostic or kernel options".into());
     }
@@ -1076,6 +1109,10 @@ fn joint_iv(
         x,
         &opts,
     )?;
+    if skip_ak {
+        d.warnings
+            .push("Spatial diagnostics disabled for HAC estimation.".into());
+    }
     let terms = d.names.clone();
     // Reuse the varying endogenous block for Wy. Keep shared X ahead of it.
     if local_rho {
@@ -1120,7 +1157,7 @@ fn joint_iv(
     let mut result = inference_result(&beta, &vm, None)?;
     let mut local = vec![];
     let mut fit = pred.clone();
-    let mut unstable = false;
+    let mut unavailable = vec![false; n];
     if local_rho {
         let graph = w.unwrap();
         let mut inv = vec![usize::MAX; n];
@@ -1139,7 +1176,11 @@ fn joint_iv(
                 if opts.hard_bound == Some(true) {
                     return Err(format!("Regime {label}: |rho| must be below 1"));
                 }
-                unstable = true;
+                // sp_att_reg fills only this group's unavailable predictions
+                // with zeros. Other groups still have valid reduced forms.
+                for &i in rows {
+                    unavailable[i] = true;
+                }
                 d.warnings.push(format!(
                     "Regime {label}: spatial lag outside bounds. Reduced predictions unavailable."
                 ));
@@ -1152,7 +1193,9 @@ fn joint_iv(
                 }
             }
             let selected = opts.slx_vars.clone().unwrap_or_else(|| vec![true; x.len()]);
-            let order = opts.slx_lags.unwrap_or(0);
+            let order = opts
+                .slx_lags
+                .unwrap_or(usize::from(opts.slx_vars.is_some()));
             let count = x.len() + order * selected.iter().filter(|&&b| b).count();
             let slopes = terms[1..=count]
                 .iter()
@@ -1180,7 +1223,7 @@ fn joint_iv(
             local.push(summary);
         }
     } else if lag && beta[k - 1].abs() >= 1. && opts.hard_bound != Some(true) {
-        unstable = true;
+        unavailable.fill(true);
         d.warnings
             .push("Spatial lag outside bounds. Reduced predictions unavailable".into());
     } else if lag {
@@ -1191,11 +1234,15 @@ fn joint_iv(
         )?
         .0;
     }
-    if unstable {
-        fit.fill(0.);
+    let mut prediction_errors = minus(&d.outcome, 1., &fit);
+    for (i, &missing) in unavailable.iter().enumerate() {
+        if missing {
+            fit[i] = 0.;
+            prediction_errors[i] = 0.;
+        }
     }
     let more = json!({"model":model,"x":x,"y":y,"names":d.names,"instruments":d.instruments,
-        "n":n,"df":n-k,"fitted":fit,"predy":pred,"residuals":u,"pred_error":minus(&d.outcome,1.,&fit),
+        "n":n,"df":n-k,"fitted":fit,"predy":pred,"residuals":u,"pred_error":prediction_errors,
         "sse":sse,"sigma2":sigma,"links":d.links,"warnings":d.warnings,"pr2":extensions::pseudo_r2(&d.outcome,&pred)?,
         "solver":{"robust":opts.robust,"sig2n_k":opts.sig2n_k}});
     result
@@ -1233,10 +1280,9 @@ fn joint_iv(
             mtol,
         )?;
     }
-    if unstable {
+    if unavailable.contains(&true) {
         result["solver"]["reduced_available"] = json!(false);
         result["pr2_e"] = Value::Null;
-        result["pred_error"] = json!(vec![0.; n]);
     } else if lag {
         result["pr2_e"] = json!(extensions::pseudo_r2(&d.outcome, &fit)?);
     }
@@ -1433,6 +1479,12 @@ fn grouped_impacts(
     method: Value,
     tol: Option<f64>,
 ) -> Result<(), String> {
+    // A masked Durbin fit can retain impacts without a common-factor
+    // restriction. Conversely, turning off impacts must not remove CFH.
+    let need_cfh = cfh.is_some() && order == 1 && mask.iter().all(|v| *v);
+    if !need_cfh && (method == "none" || method.is_null()) && tol.is_none() {
+        return Ok(());
+    }
     let mut positions = vec![];
     let mut predictors = vec![];
     let mut slopes = vec![];
@@ -1464,10 +1516,7 @@ fn grouped_impacts(
         }
     }
     if let Some(vm) = cfh {
-        if order == 1
-            && mask.iter().all(|v| *v)
-            && positions.iter().all(|&i| !names[i].starts_with("_Global_"))
-        {
+        if need_cfh && positions.iter().all(|&i| !names[i].starts_with("_Global_")) {
             let (left, right) = positions.split_at(predictors.len());
             let pairs: Vec<_> = left.iter().copied().zip(right.iter().copied()).collect();
             durbin::common_factor(result, beta, vm, beta.len() - 1, &pairs)?;

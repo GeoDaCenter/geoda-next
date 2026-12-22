@@ -65,7 +65,11 @@ function normalize(spec,field) {
       check(v.length>0&&new Set(v).size===v.length&&v.every(m=>choices[k].includes(m)&&!['none','all'].includes(m)));
     }else if(k==='legacy_tsls')check(spec.model==='tsls'&&spec.options.regimes!=null&&spec.options.regime_err_sep===true&&typeof v==='boolean');
     else if(k==='strict_rho')check((spec.model.startsWith('gm_combo')||spec.model==='gns'||(spec.model==='gmm_error'&&spec.options.add_wy))&&typeof v==='boolean');
-    else if(k==='return_last')check(spec.model==='probit'&&typeof v==='boolean');
+    else if(k==='return_last'){
+      const iterativeGmm=(modelsGmm.has(spec.model)&&/_(hom|het)$/.test(spec.model))||
+        (spec.model==='gmm_error'&&spec.options.estimator!=='kp98');
+      check((spec.model==='probit'||iterativeGmm)&&typeof v==='boolean');
+    }
     else if(k==='leafsize')check(spec.model==='nslx'&&Number.isSafeInteger(v)&&v>0);
     else if(k==='scorer')check(spec.model==='skater_reg'&&['ols','tsls','gm_lag'].includes(v)&&spec.options.criterion!=='attributes'&&spec.options.model_family!=='statsmodels');
     else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=200);

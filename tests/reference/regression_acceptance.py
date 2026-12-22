@@ -14,7 +14,7 @@ from regression_parameters import audit
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311), 'regional': (44,12337), 'split': (71,26735)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311), 'regional': (44,12337), 'split': (71,26735), 'inference': (98,32192)
 }
 
 
@@ -77,6 +77,8 @@ def coverage(sp):
                  'GM_Combo_Het_Regimes','GM_Lag_Regimes','GM_Lag_Endog_Regimes',
                  'TSLS_Regimes','SURerrorGM','SURerrorML','Chow','AKtest'):
         rows[name]['evidence'] += ' + split'
+    for name in ('TSLS_Regimes','GM_Lag_Regimes','GMM_Error_Regimes','ML_Lag_Regimes','Chow'):
+        rows[name]['evidence'] += ' + inference'
     public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
             and inspect.isclass(c) and c.__module__.startswith('spreg.')}
     assert not public-set(rows), sorted(public-set(rows))
@@ -110,15 +112,15 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
-        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split'):
+        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference'):
             assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==635 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==733 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
-    for group in ('simulation','controls','completion','expansion','defaults','compatibility','regional','split'):
+    for group in ('simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference'):
         cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
         assert {group+'/'+key for key in cases}=={
             key for key in host['byCase'] if key.startswith(group+'/')}

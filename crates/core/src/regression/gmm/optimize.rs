@@ -153,10 +153,13 @@ pub(super) fn solve(rows: Vec<[f64; 4]>) -> Result<f64, String> {
 }
 
 pub(in crate::regression) fn solve_initial(rows: Vec<[f64; 4]>) -> Result<[f64; 2], String> {
-    solve_moments(rows, false)
+    solve_moments(rows, None)
 }
 
-pub(super) fn solve_moments(mut rows: Vec<[f64; 4]>, high_order: bool) -> Result<[f64; 2], String> {
+pub(super) fn solve_moments(
+    mut rows: Vec<[f64; 4]>,
+    horner_step: Option<f64>,
+) -> Result<[f64; 2], String> {
     let variance = rows.len() == 3;
     // The unused variance slot of a two-equation system is padding.
     let scale = rows
@@ -177,7 +180,7 @@ pub(super) fn solve_moments(mut rows: Vec<[f64; 4]>, high_order: bool) -> Result
             // problem. Cancellation near the spatial boundary amplifies
             // rounding in the numerical gradient and the covariance.
             .map(|r| {
-                let estimate = if variance || !high_order {
+                let estimate = if variance || horner_step.is_none() {
                     r[0] * l + r[1] * (l * l) + r[2] * s
                 } else {
                     l * r[1].mul_add(l, r[0])
@@ -186,7 +189,13 @@ pub(super) fn solve_moments(mut rows: Vec<[f64; 4]>, high_order: bool) -> Result
             })
             .sum()
     };
-    minimize([0., 1.], if variance { 2 } else { 1 }, objective)
+    search(
+        [0., 1.],
+        if variance { 2 } else { 1 },
+        objective,
+        false,
+        horner_step.unwrap_or(1e-8),
+    )
 }
 
 pub(in crate::regression) fn minimize<const N: usize>(
@@ -194,7 +203,7 @@ pub(in crate::regression) fn minimize<const N: usize>(
     active: usize,
     objective: impl Fn([f64; N]) -> f64,
 ) -> Result<[f64; N], String> {
-    search(x, active, objective, false)
+    search(x, active, objective, false, 1e-8)
 }
 
 // Historical panel RE used a fully bounded search. A singular trial at
@@ -202,7 +211,7 @@ pub(in crate::regression) fn minimize<const N: usize>(
 pub(in crate::regression) fn legacy_re(
     objective: impl Fn([f64; 2]) -> f64,
 ) -> Result<[f64; 2], String> {
-    search([0., 0.1], 2, objective, true)
+    search([0., 0.1], 2, objective, true, 1e-8)
 }
 
 fn search<const N: usize>(
@@ -210,6 +219,7 @@ fn search<const N: usize>(
     active: usize,
     objective: impl Fn([f64; N]) -> f64,
     legacy: bool,
+    eps: f64,
 ) -> Result<[f64; N], String> {
     let radius: f64 = if legacy { 1. } else { 0.99 };
     let ceiling = if legacy { 10000. } else { f64::INFINITY };
@@ -238,7 +248,7 @@ fn search<const N: usize>(
                 grad[i] = (objective(y) - objective(z)) / (y[i] - z[i]);
                 continue;
             }
-            y[i] += if x[i] + 1e-8 > hi { -1e-8 } else { 1e-8 };
+            y[i] += if x[i] + eps > hi { -eps } else { eps };
             grad[i] = (objective(y) - f) / (y[i] - x[i]);
         }
         (f, grad)

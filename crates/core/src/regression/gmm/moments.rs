@@ -114,7 +114,7 @@ impl Moments {
     pub(super) fn estimate(
         eq: [[f64; 4]; 2],
         weight: Option<&Weight>,
-        high_order: bool,
+        horner_step: Option<f64>,
     ) -> Result<f64, String> {
         let mut rows = eq;
         if let Some(weight) = weight {
@@ -126,7 +126,7 @@ impl Moments {
                 rows[1][j] = (c - b * b / a).sqrt() * eq[1][j];
             }
         }
-        optimize::solve_moments(rows.into(), high_order).map(|v| v[0])
+        optimize::solve_moments(rows.into(), horner_step).map(|v| v[0])
     }
 
     // e is the filtered structural error. The instrument span stays fixed

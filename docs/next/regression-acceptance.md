@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 77 saved model settings in the real dialog and
+The Chrome test opens 87 saved model settings in the real dialog and
 compares fresh Wasm fits and SKATER partitions with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 812 cases and 364,244 numerical comparisons. This includes 69 joint GMM
+requires 910 cases and 396,436 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 635 recipes. See [extensions](regression-extended.md) for
+fields from 733 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 615 self-contained recipes. The standard host run adds nine generated
+for 713 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -226,6 +226,56 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 88–97
+
+The [regional inference suite](../../tests/reference/regression_inference.py)
+adds 98 cases and 32,192 comparisons. It uses the same study command as
+the application. The [frozen inputs and outputs](../../tests/reference/spreg-inference.json)
+also run in the Rust tests. Rebuild the release study example and run
+`python3 tests/reference/regression_inference.py --spreg-source ~/github/spreg`
+to repeat the live comparison.
+
+- **88–91**. For TSLS, GM Lag and GM-SDM, `robust: "hac"` uses one
+  covariance matrix across all regimes. The estimator warns when it
+  disables separate errors or requested AK diagnostics. GM Lag retains
+  a separate ρ per group when `regime_lag_sep` is true. The instrument
+  graph follows phase 83. Kernel coordinates and explicit `kernel.gwk`
+  edges always refer to the full sample. Tests compare both forms, all
+  covariance blocks and Chow statistics, including direct Wald contrasts.
+  When a group's ρ is outside the stability bounds, only that group
+  receives zero reduced-form placeholders. Check each group's
+  `reduced_available` flag. A missing flag indicates no reported failure.
+  The overall reduced R² is unavailable when any group fails.
+- **92–93**. Independent Combo models warn and reset a valid partial
+  slope mask to all varying slopes. Shared intercepts and malformed
+  masks remain invalid. Het IV accepts `inv_method` set to `power_exp`
+  or `true_inv`. Only the optional step 1c needs this inverse.
+- **94**. For Hom and Het regime models with more than one requested
+  iteration, reaching the update limit before convergence returns the
+  last estimate and a warning. Inspect `solver.converged` and each
+  group's solver. In advanced JSON set `return_last` to false to reject
+  unconverged results. A single update remains a fixed-step estimate.
+  Boundary controls are independent of the iteration limit.
+- **95**. Het Combo with higher-order instruments constructed inside
+  a regime evaluates the quadratic moments using Horner's rule and a
+  forward difference step of √(machine epsilon). Other fits retain their
+  previous step. Project version 6 stores inputs. Refitting affected
+  settings can change cross-regime HAC inference or the last digits of
+  the local Het estimates. Use `names` and `vm_names` to identify terms.
+- **96**. The diagnostic and impact switches are independent. Some
+  spreg wrappers fail while constructing the common-factor report or
+  impacts for shared slopes and partially lagged designs. The live tests
+  disable the affected section in both requests. For the two separate
+  ML Lag cases where the wrapper cannot name a subset of WX, tests
+  construct WX on the original graph and run spreg BaseML_Lag per group.
+  These check the estimates and covariance only.
+- **97**. The new tests use the existing GMM parameter tolerances
+  (1e-8 absolute plus 1e-6 relative). Iterated grid predictions and
+  residuals use the existing GMM grid observation tolerance of 1e-6
+  absolute plus 1e-6 relative. Other models use the phase 5 limits.
+  The browser restore test checks HAC names, covariance and joint
+  Chow in addition to refitting coefficients.
 
 ## Phases 78–87
 
@@ -384,7 +434,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 591 settings through JSON and 77 in Chrome. See the commands above.
+  also check 689 settings through JSON and 87 in Chrome. See the commands above.
 
 ## Phases 37–47
 

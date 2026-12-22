@@ -151,6 +151,8 @@ function methodNote(result) {
     (result.e_filtered && solver.method==='Joint regimes' ? ' · Full graph · Shared λ'+
       ((solver.estimator??result.model).startsWith('gm_combo')?' and ρ':'')+
       (solver.iterations?' · GMM updates '+solver.iterations:'') : '') +
+    (solver.robust==='hac' ? ' · Joint HAC covariance across regimes' : '') +
+    (solver.converged===false ? ' · Iteration limit reached before convergence' : '') +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
     (result.regionalization?.selected ? ' · '+(result.regionalization.automatic?'Automatic':'Fixed')+' selection · '+result.regionalization.selected+' regions' : '') +
     (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient.' : '') +
@@ -1074,7 +1076,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const hom=(model==='gmm_error'?estimator==='hom':gmm&&model.endsWith('_hom'));
   const het=(model==='gmm_error'?estimator==='het':gmm&&model.endsWith('_het'));
   const ivHet=het && (model.startsWith('gm_combo')||model.startsWith('gm_endog_error')||model==='gmm_error'&&(includeWy||yend.length>0));
-  const jointUpdates=jointGmm && model==='gmm_error' && estimator!=='kp98';
+  const regimeUpdates=!!regimes && model==='gmm_error' && estimator!=='kp98';
   const [unit, setUnit] = useState(opts.unit??'');
   const [time, setTime] = useState(opts.time??'');
   const [suffix, setSuffix] = useState(opts.key_time_suffix??false);
@@ -1127,7 +1129,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     ...(gmmRegimes && {regime_err_sep:!mixed, ...(regimeCombo && {regime_lag_sep:!mixed}),
       ...((allowBoundary!==null || softBound) && {hard_bound:!softBound}),
       ...(gmmWX>0 && {slx_lags:gmmWX}), ...(jointHom && {A1:a1==='default'?'het':a1}),
-      ...(jointUpdates && {max_iter:Number(updates)})}),
+      ...(regimeUpdates && {max_iter:Number(updates)})}),
   } : {};
   const options = {
     ...(model==='wls' && {observation_weights:observation}),
@@ -1657,10 +1659,11 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       onChange={e => setFullWeights(e.target.checked)}/>
                     Use full KKP moment weights
                   </label>}
-                  {(iterative || jointUpdates) && <label>Maximum GMM updates
+                  {(iterative || regimeUpdates) && <label>Maximum GMM updates
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}
+                  {regimes && (hom || het) && Number(updates)>1 && <p>At the iteration limit, GMM reports the last update with a warning. Set return_last to false in JSON options to require convergence.</p>}
                   {(durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && <label>Covariate lag order
                     <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}

@@ -119,7 +119,7 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
 
 test('all supported reference recipes survive save, JSON and restore',()=>{
   let count=0;
-  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split']){
+  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split','inference']){
     const data=require('../reference/spreg-'+suite+'.json');
     for(const group of Object.values(data.samples??{single:data})){
       for(const {spec} of Object.values(group.cases)){
@@ -129,7 +129,7 @@ test('all supported reference recipes survive save, JSON and restore',()=>{
       }
     }
   }
-  assert.equal(count,591);
+  assert.equal(count,689);
 });
 
 test('old shared OLS fits retain pooled variance and new fits preserve omission',()=>{
@@ -202,4 +202,15 @@ test('version 5 preserves independent GMM and the formerly implicit independent 
     }
     assert.deepEqual(restoreRegression(saveRegression(migrated)),migrated);
   }
+});
+
+test('GMM iteration policy survives project storage and is restricted to iterative estimators',()=>{
+  const {spec}=require('../reference/spreg-inference.json').cases.iter_gmm_hom_combo_1_iter;
+  const withPolicy=(estimator,return_last)=>({...spec,options:{...spec.options,estimator,return_last}});
+  for(const value of [true,false]){
+    const request=withPolicy('hom',value);
+    assert.deepEqual(restoreRegression(saveRegression(request)),request);
+    assert.throws(()=>saveRegression(withPolicy('kp98',value)));
+  }
+  assert.throws(()=>saveRegression(withPolicy('het','true')));
 });

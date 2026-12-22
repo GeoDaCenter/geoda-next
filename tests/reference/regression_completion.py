@@ -224,8 +224,11 @@ def check_cases(generate, expected_counts):
                 for part in field.split('/'):
                     v=v[int(part) if isinstance(v,list) else part]
                 tol=LIMITS['phase5']
-                if key.startswith('split_gmm_'):
+                if key.startswith(('split_gmm_', 'iter_gmm_')):
                     tol={k:LIMITS['gmm'][k] for k in ('atol','rtol')}
+                    if key.startswith('iter_gmm_') and field in ('predy', 'residuals', 'e_filtered'):
+                        # Same observation gate as regression_gmm.compare on the synthetic grid.
+                        tol['atol'] = LIMITS['gmm']['grid_row_atol']
                 if key in ('bfgs','bfgs_eps','bfgs_norm','bfgs_leaf') and field in ('vm','se'):
                     tol=LIMITS['bfgs_'+field]
                 close(metrics,key+'/'+field.replace('/','.'),v,target,**tol)

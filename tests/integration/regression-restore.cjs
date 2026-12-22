@@ -63,6 +63,12 @@ for(const key of ['split_gmm_hom_error_1','split_gmm_het_combo_iv_2','split_gmm_
   'endog_iv_False','endog_iv_True','sur_error_gm_True_vm','sur_error_gm_False_spat_diag']){
   specs['split_'+key]=split[key].spec;
 }
+const inference=require('../reference/spreg-inference.json').cases;
+for(const key of ['hac_tsls_1_1_edges','hac_gm_lag_0_1_coords','hac_gm_lag_1_0_edges',
+  'split_gmm_hom_combo_1_mask','split_gmm_het_combo_iv_1_inverse','split_gmm_het_combo_1_higher',
+  'iter_gmm_hom_combo_1_iter','iter_gmm_het_endog_0_iterwx','ml_base_1','iv_fixed_q_1']){
+  specs['inference_'+key]=inference[key].spec;
+}
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){
@@ -73,6 +79,9 @@ const file=path.join(dir,'study.json');
 fs.writeFileSync(file,JSON.stringify(specs));
 const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
 const fixture={views,keys,specs,
+  hac: Object.fromEntries(keys.filter(k=>k.startsWith('inference_hac_')).map(k=>[k,{
+    names:native[k].names, vm:native[k].vm, chow:native[k].diagnostics.find(t=>t.id==='chow_joint').stat
+  }])),
   betas:keys.map(k=>native[k].beta??native[k].regionalization.labels),data:fs.readFileSync(grid,'base64'),
   wasm:fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm','base64')};
 fs.writeFileSync(path.join(dir,'fixture.js'),'window.fixture='+JSON.stringify(fixture));
@@ -107,6 +116,13 @@ function run(i,spec){
   const values=result.beta??result.regionalization.labels;
   if(values.length!==betas[i].length||!values.every((b,j)=>Math.abs(b-betas[i][j])<1e-9))
     throw Error('Coefficient drift '+key);
+  const hac=window.fixture.hac[key];
+  if(hac){
+    const chow=result.diagnostics.find(t=>t.id==='chow_joint');
+    if(!sameRecipe(result.vm_names,hac.names)||!chow||Math.abs(chow.stat-hac.chow)>1e-9||
+        !hac.vm.every((row,r)=>row.every((v,c)=>Math.abs(result.vm[r][c]-v)<1e-9)))
+      throw Error('Restored HAC inference drift '+key);
+  }
   checked.add(i);
   return result;
 }

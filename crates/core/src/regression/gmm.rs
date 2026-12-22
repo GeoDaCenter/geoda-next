@@ -60,6 +60,7 @@ struct Options {
     w_lags: Option<usize>,
     lag_q: Option<bool>,
     max_iter: Option<usize>,
+    return_last: Option<bool>,
     epsilon: Option<f64>,
     #[serde(rename = "A1")]
     a1: Option<A1>,
@@ -260,7 +261,16 @@ pub(super) fn run(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
-    estimate(ds, w, model, y, x, options, None, None)
+    estimate(ds, w, model, y, x, options, Sample::Single)
+}
+
+// Regional fits either construct instruments on the local graph or
+// take rows of the full graph's design. A joint fit never subsets rows.
+pub(super) enum Sample<'a> {
+    Single,
+    Joint(Regimes<'a>),
+    Local,
+    Subset(&'a Design, &'a [usize]),
 }
 
 pub(super) fn estimate(
@@ -270,9 +280,15 @@ pub(super) fn estimate(
     y: &str,
     x: &[String],
     options: &Value,
-    regimes: Option<Regimes<'_>>,
-    split: Option<(&Design, &[usize])>,
+    sample: Sample<'_>,
 ) -> Result<Value, String> {
+    let local = matches!(sample, Sample::Local);
+    let regional = !matches!(sample, Sample::Single);
+    let (regimes, split) = match sample {
+        Sample::Joint(spec) => (Some(spec), None),
+        Sample::Subset(design, rows) => (None, Some((design, rows))),
+        _ => (None, None),
+    };
     let (family, variant) = parse(model).ok_or("Unknown GMM estimator")?;
     if !options.is_null() && !options.is_object() {
         return Err("Regression options must be an object".into());
@@ -292,7 +308,8 @@ pub(super) fn estimate(
     if opts.epsilon.is_some() && opts.max_iter.unwrap_or(1) <= 1 {
         return Err("Convergence tolerance requires more than one GMM update".into());
     }
-    if classic && (opts.max_iter.is_some() || opts.epsilon.is_some()) {
+    if classic && (opts.max_iter.is_some() || opts.epsilon.is_some() || opts.return_last.is_some())
+    {
         return Err("Iteration settings require Hom or Het".into());
     }
     let limit = opts.max_iter.unwrap_or(1);
@@ -304,13 +321,15 @@ pub(super) fn estimate(
         return Err("A1 is available for homoskedastic GMM only".into());
     }
     if opts.step1c && !het
-        || opts.inv_method.is_some() && (!opts.step1c || family == Family::Error)
+        || opts.inv_method.is_some() && (!het || family == Family::Error)
         || !matches!(
             opts.inv_method.as_deref(),
             None | Some("power_exp" | "true_inv")
         )
     {
-        return Err("Step 1c needs Het. Select power_exp or true_inv only for IV step 1c".into());
+        return Err(
+            "Step 1c needs Het. Select power_exp or true_inv only for Het IV models".into(),
+        );
     }
     let soft_het = het && combo && regimes.is_none() && opts.hard_bound.is_none();
     let check_lambda = |v: f64| {
@@ -325,9 +344,16 @@ pub(super) fn estimate(
     } else {
         A1::HomSc
     });
-    // Higher-order instrument powers make the Het Combo moment quadratic
-    // particularly sensitive to cancellation. Keep prior arithmetic elsewhere.
-    let high_order = het && combo && split.is_none() && opts.slx_lags.unwrap_or(0) > 1;
+    // Higher powers amplify cancellation in finite differences. For
+    // local higher-order IVs choose the square-root epsilon step for a forward
+    // difference on the bounded lambda scale. Keep existing WX behavior.
+    let horner_step = if local && het && combo && opts.w_lags.unwrap_or(1) > 1 {
+        Some(f64::EPSILON.sqrt())
+    } else if het && combo && split.is_none() && opts.slx_lags.unwrap_or(0) > 1 {
+        Some(1e-8)
+    } else {
+        None
+    };
     let endog = opts.yend.len();
     let mut data = if let Some((design, rows)) = split {
         request::validate(ds, w, false)?;
@@ -371,6 +397,10 @@ pub(super) fn estimate(
     let mut classic_variance = None;
     let mut clipped = fit.clipped;
     let mut iterations = 0;
+    let mut capped = false;
+    let return_last = opts
+        .return_last
+        .unwrap_or(regional || het && combo && joint.is_none() && opts.hard_bound != Some(true));
     let (l, vm, e) = if classic {
         let l = check_lambda(moments::classic(w, &fit.residuals)?)?;
         fit = solve(&data, l, false)?;
@@ -391,7 +421,7 @@ pub(super) fn estimate(
         (l, vm, e)
     } else {
         let a = Moments::new(w, het, a1)?;
-        let mut l = Moments::estimate(a.equations(w, &fit.residuals), None, high_order)?;
+        let mut l = Moments::estimate(a.equations(w, &fit.residuals), None, horner_step)?;
         if !het {
             check_lambda(l)?;
         }
@@ -403,7 +433,7 @@ pub(super) fn estimate(
                 iv,
                 Some((w, l, opts.inv_method.as_deref() == Some("true_inv"))),
             )?;
-            l = Moments::estimate(a.equations(w, &fit.residuals), Some(&initial), high_order)?;
+            l = Moments::estimate(a.equations(w, &fit.residuals), Some(&initial), horner_step)?;
         }
         // The regimes Hom and IV-Het loops in spreg keep lambda1
         // in the regression step while updating the moment weights.
@@ -415,15 +445,15 @@ pub(super) fn estimate(
             clipped |= fit.clipped;
             let eq = a.equations(w, &fit.residuals);
             let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv, None)?;
-            let next = Moments::estimate(eq, Some(&weight), high_order)?;
+            let next = Moments::estimate(eq, Some(&weight), horner_step)?;
             iterations += 1;
             let change = (next - l).abs();
             l = next;
             if !het {
                 check_lambda(l)?;
             }
-            let capped = iterations >= limit && limit > 1 && change > eps;
-            if capped && het && combo && joint.is_none() && opts.hard_bound != Some(true) {
+            capped = iterations >= limit && limit > 1 && change > eps;
+            if capped && return_last {
                 data.warnings.push(
                     "Iteration limit reached before convergence. Reporting the last GMM update."
                         .into(),
@@ -512,6 +542,9 @@ pub(super) fn estimate(
         "fitted":fitted,"pred_error":pred_error,"e_filtered":e,
         "solver":{"method":"Spatial error GMM","iterations":iterations,"fixed_step":limit==1,"clipped":clipped},
         "diagnostics":data.diagnostics,"warnings":data.warnings});
+    if limit > 1 {
+        result["solver"]["converged"] = json!(!capped);
+    }
     if unstable {
         result["solver"]["reduced_available"] = json!(false);
     }
