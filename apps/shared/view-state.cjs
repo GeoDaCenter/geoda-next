@@ -176,7 +176,7 @@ function multiOptions(kind,fields,o){
     }
   }
   const controls=kind==='bubble'?[['opacity',0,1],['scale',.05,2],['axisDigits',0,9],['displayDigits',0,9]]:kind==='pcp'?[['digits',0,6],['displayDigits',0,9]]:
-    [['zoom',.35,3],['quality',1,3],['radius',1,12],['lineWidth',.5,5]];
+    [['zoom',.35,3],['roll',-180,180],['quality',1,3],['radius',1,12],['lineWidth',.5,5]];
   for(const [key,lo,hi] of controls){
     if(!(key in o))continue;
     if(!inRange(o[key],lo,hi)||(['digits','quality','axisDigits','displayDigits'].includes(key)&&!Number.isInteger(o[key])))return null;
@@ -185,7 +185,7 @@ function multiOptions(kind,fields,o){
   if(kind==='3d'){
     if(o.angles!==undefined){
       const a=o.angles;
-      if(!Array.isArray(a)||a.length!==2||!inRange(a[0],-360,360)||!inRange(a[1],-89,89))return null;
+      if(!Array.isArray(a)||a.length!==2||!inRange(a[0],-360,360)||!inRange(a[1],-90,90))return null;
       settings.angles=a.slice();
     }
     if(o.projectTo!==undefined){

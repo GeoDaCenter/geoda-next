@@ -1,3 +1,4 @@
+import {cubeBasis} from './arcball.mjs';
 import {matrixAxis} from './matrix19.mjs';
 import {plotNumber} from './plot-number.mjs';
 // Plot coordinates stay in CSS pixels, with source slots retained through
@@ -189,13 +190,26 @@ export function cubeLength(W,H,zoom=1){
   // A unit cube viewed from 1.5 units has a 2:1 front/back ratio.
   return Math.max(1,Math.min(W-36,H-36))*(2/3)*zoom;
 }
-export function project([x,y,z],{angles,W,H,zoom=1}){
-  const [yaw,pitch]=angles.map(a=>a*Math.PI/180);
-  const u=x*Math.cos(yaw)-z*Math.sin(yaw),v=x*Math.sin(yaw)+z*Math.cos(yaw);
-  const depth=v*Math.cos(pitch)-y*Math.sin(pitch);
+// Fit the projected corners at 100% zoom. A rotated corner may be closer
+// to the eye than the original front face. Keep the pivot at the center.
+export function cubeFrame(W,H,angles,roll=0,zoom=1){
+  const basis=cubeBasis(angles,roll);
+  const frame={angles,roll,basis,W,H,zoom,length:1};
+  let fit=cubeLength(W,H);
+  for(let i=0;i<8;i++){
+    const corner=[1,2,4].map(bit=>(i&bit)?.5:-.5);
+    const [x,y]=project(corner,frame);
+    fit=Math.min(fit,Math.max(1,W-36)/(2*Math.abs(x-W/2)),Math.max(1,H-36)/(2*Math.abs(y-H/2)));
+  }
+  frame.length=fit*zoom;
+  return frame;
+}
+export function project([x,y,z],{angles,roll=0,basis=cubeBasis(angles,roll),W,H,zoom=1,length=cubeLength(W,H,zoom)}){
+  const [a,b,c]=basis;
+  const u=x*a[0]+y*a[1]+z*a[2],v=x*b[0]+y*b[1]+z*b[2];
+  const depth=x*c[0]+y*c[1]+z*c[2];
   const scale=1.5/(1.5-depth);
-  const length=cubeLength(W,H,zoom);
-  return [W/2+length*u*scale,H/2-length*(v*Math.sin(pitch)+y*Math.cos(pitch))*scale,depth,scale];
+  return [W/2+length*u*scale,H/2-length*v*scale,depth,scale];
 }
 function edges(center,size,segment){
   for(let j=0;j<3;j++)for(let mask=0;mask<8;mask++){
@@ -206,7 +220,8 @@ function edges(center,size,segment){
 }
 export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
   const {columns,angles,zoom=1,projectTo=[],radius=3,point='#ffffff',night=true,t=s=>s}=opts;
-  const axes={angles,W,H,zoom,ranges:opts.result?.bounds??ranges};
+  const roll=opts.roll??0;
+  const axes={...cubeFrame(W,H,angles,roll,zoom),ranges:opts.result?.bounds??ranges};
   const view=p=>project(p,axes);
   const hues=night?['#ff40ff','#21ea55','#32eafa']:['#ac00ac','#12813f','#047a99'];
   edges([0,0,0],[1,1,1],(from,to,j,mask)=>{
@@ -230,7 +245,7 @@ export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
   }
   xyz.sort((u,v)=>u[3]-v[3]);
   for(const [i,x,y,z,scale] of xyz)dot(x,y,i,radius*scale*zoom,point);
-  return {axes,caption:t('Perspective')+' · '+t('Azimuth')+' '+angles[0]+'° · '+t('Elevation')+' '+angles[1]+'° · '+Math.round(zoom*100)+'%'};
+  return {axes,caption:t('Perspective')+' · '+t('Azimuth')+' '+Math.round(angles[0])+'° · '+t('Elevation')+' '+Math.round(angles[1])+'° · '+t('Roll')+' '+Math.round(roll)+'° · '+Math.round(zoom*100)+'%'};
 }
 export function cubeOverlay(ctx,axes,options){
   const {names,columns,box,selected,neighbors,connections,lineWidth,lineColor}=options;

@@ -25,7 +25,7 @@
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
-|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
+|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、三轴旋转、导出和重开|见第 16 项与 16.1，带权重邻居另核|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
@@ -745,6 +745,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Carjackings X Beat、Y District、尺寸 Ward、颜色 Commu_Area。图例右键提供显示精度、科学记数法、底色和 Copy Legend To Clipboard，Options 提供 Copy Image To Clipboard 和 Save Image As。对照[卷一 §8.3 图 8.10](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) 的 Region 八类。
 - 修复 Desktop 图片复制权限遗漏，使用保存 PNG 的图表窗口清单，保留当前项目、主框架、焦点、字节数和图像检查。图例导出保留分类法与变量名。geoda_plot_image 按窗口 ID 读取 plot 或 legend PNG，MCP 与 WebMCP 用图像内容块，不访问剪贴板。可读矩阵、气泡、PCP、3D 与条件图，图例仅限实际存在者。
 - runs/phase249，中文桌面图例 430×512、图 1700×1136，英文 Web 图例 506×512、图 718×519。两端从菜单发起，在最终 clipboard.writeImage / ClipboardItem.write 边界截取解码，与工具返回的尺寸逐项匹配。未改写用户剪贴板，未验证外部程序粘贴。矩阵 PNG 分别 2148×1140 和 942×521。已关闭图和无图例的矩阵不可读图例。工具清单校验通过。
+
+### 16.1　三维轨迹球与选择框 · 阶段 250
+
+- 旧版实开 Carjackings 的 Beat、District、Ward，切换 Data 的 X-Y 投影、邻居与连线，查看 Options 三种颜色。两次自动拖动没有观察到旧版视角变化，旋转依据为 [卷一 §8.3.2 图 8.12](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) 及旧版 Explore/3DPlotView.cpp、Geom3D.cpp 的 Arcball 实现。
+- Desktop、Web 共用轨迹球与三轴反投影。平移选框沿当前屏幕方向移动，默认缩放按八个角适配。中英文翻滚角、geoda_view_update 的 roll、项目恢复和 geoda_plot_image 共用视角，旧项目 roll 默认为零。保留滚轮缩放与右键菜单，旧版双键平移和右拖缩放另核。
+- arcball250.mjs 覆盖 75 组角度的边界与反投影。visit250 两端实测相同拖动得方位 −84.494°、仰角 21.117°、翻滚 −34.504°，90° 视角右拖只改变 Y，PNG 分别为 1700×1136 和 718×519，保存重开视角一致。
 
 ## 复核依据
 

@@ -1,11 +1,14 @@
 import React,{useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
-import {project,cubeLength,cubeBounds,cubeSelection,cubeOverlay} from './multiview20.mjs';
+import {screenDelta} from './arcball.mjs';
+import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multiview20.mjs';
 
 const empty=()=>({center:[0,0,0],size:[.1,.1,.1]});
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
-  const [angles,setAngles]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
+  const [angles,turn]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
+  const [roll,spin]=useState(o.roll??0);
+  function setAngles(next,angle=roll){turn(next);spin(angle)}
   // Restore only the overlay. The active selection belongs to the whole layer,
   // and may have changed in another window since this box was last moved.
   const [box,setBox]=useState(()=>o.brushCenter?{center:o.brushCenter,size:o.brushSize}:null);
@@ -20,12 +23,12 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
   const [neighbor,setNeighbor]=useState(o.neighbors??true),[connections,setConnections]=useState(o.connections??true);
   const [lineColor,color]=useState(o.lineColor??'#408582'),[lineWidth,width]=useState(o.lineWidth??1);
   const neighbors=!!(neighbor&&data.hasWeights);
-  const settings=useMemo(()=>({highlight,background,dataPoints,angles,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors,
+  const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors,
     connections:neighbors&&connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
-    [highlight,background,dataPoints,angles,rotate,zoom,projectTo,radius,quality,showDistances,neighbors,connections,lineWidth,lineColor,box]);
+    [highlight,background,dataPoints,angles,roll,rotate,zoom,projectTo,radius,quality,showDistances,neighbors,connections,lineWidth,lineColor,box]);
   const drag=useRef(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
-  function reset(){ setAngles([0,0]);setZoom(1);setPlanes([]); }
+  function reset(){ setAngles([0,0],0);setZoom(1);setPlanes([]); }
   const pending=useRef();
   const [editing,setEditing]=useState(false);
   React.useEffect(()=>()=>clearTimeout(pending.current),[]);
@@ -69,16 +72,15 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
     if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId);
     const {width,height}=e.target.getBoundingClientRect();
     if(pending.current)endSlider();
-    drag.current={x:e.clientX,y:e.clientY,box,id:e.pointerId,scale:cubeLength(width,height,zoom)*project(box.center,{angles,W:width,H:height,zoom})[3]};
+    const frame=cubeFrame(width,height,angles,roll,zoom);
+    drag.current={x:e.clientX,y:e.clientY,box,id:e.pointerId,scale:frame.length*project(box.center,frame)[3]};
   }
   function move(e){
     const d=drag.current;
     if(!d || d.id!==e.pointerId)return;
     e.stopPropagation();
     const dx=(e.clientX-d.x)/d.scale,dy=(d.y-e.clientY)/d.scale;
-    const [yaw,pitch]=angles.map(a=>a*Math.PI/180);
-    const delta=[dx*Math.cos(yaw)+dy*Math.sin(yaw)*Math.sin(pitch),dy*Math.cos(pitch),
-      -dx*Math.sin(yaw)+dy*Math.cos(yaw)*Math.sin(pitch)];
+    const delta=screenDelta(angles,roll,dx,dy);
     const next={...d.box,center:d.box.center.map((v,j)=>clamp(v+delta[j],-.5,.5))};
     const finish=e.type==='pointerup';
     if(finish)drag.current=null;
@@ -157,6 +159,8 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
       <button aria-pressed={!rotate} onClick={()=>setRotate(false)}>{t('Brush')}</button>
       <button aria-pressed={rotate} onClick={()=>setRotate(true)}>{t('Rotate')}</button>
     </nav>
+    <label>{t('Roll')}<input type="range" data-roll="" aria-label={t('Roll')} min="-180" max="180"
+      value={Math.round(roll)} onChange={e=>spin(+e.target.value)}/><output>{Math.round(roll)}°</output></label>
     <label>{t('Zoom')}<input type="range" aria-label={t('Zoom')} min=".35" max="3" step=".05"
       value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
     <button data-reset-3d="" onClick={reset}>{t('Reset view')}</button>
@@ -165,7 +169,7 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
     <label>{t('Highlight Color')}<input type="color" data-highlight="" value={highlight} onChange={e=>setHighlight(e.target.value)}/></label>
     <label>{t('Background Color')}<input type="color" data-cube-paper="" value={background} onChange={e=>setBackground(e.target.value)}/></label>
   </>;
-  return {highlight,background,dataPoints,angles,setAngles,rotate,zoom,projectTo,radius,quality,overlay,controls,options,
+  return {highlight,background,dataPoints,angles,roll,setAngles,rotate,zoom,projectTo,radius,quality,overlay,controls,options,
     settings,distances:showDistances,neighbors,clear:()=>apply(null),
     bind:{onPointerDownCapture:start,onPointerMoveCapture:move,onPointerUpCapture:move,
       onPointerCancelCapture:cancel,onLostPointerCapture:cancel,onWheel:wheel}};

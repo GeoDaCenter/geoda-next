@@ -5,6 +5,7 @@ import {schemes} from './colocation.cjs';
 import {matrixIntervals,matrixAxis} from './matrix19.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import { standardAxes } from './plots32.mjs';
+import {arcball} from './arcball.mjs';
 import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -895,7 +896,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       start: pos,
       current: pos,
 
-      rotation: rotate ? options.angles : null,
+      rotation: rotate ? {angles:options.angles,roll:options.roll,w:e.currentTarget.clientWidth,h:e.currentTarget.clientHeight} : null,
     };
   }
   function update(g, p) {
@@ -913,13 +914,8 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   }
   function apply(g, finish) {
     if (g.rotation) {
-      const [u, v] = g.start,
-        [x, y] = g.current;
-      const [a, b] = g.rotation;
-      setAngles([
-        Math.round(a + (x - u) * 0.65) % 360,
-        Math.min(89, Math.max(-89, Math.round(b + (y - v) * 0.5))),
-      ]);
+      const {angles,roll}=arcball(g.rotation,g.start,g.current);
+      setAngles(angles,roll);
       return;
     }
     const slots = hits(scene.current, g.start, g.current, g.shape);
@@ -1027,7 +1023,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
               const [a, b] = options.angles;
               setAngles([
                 (a + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0)) % 360,
-                Math.max(-89, Math.min(89, b + (e.key === 'ArrowDown' ? 5 : e.key === 'ArrowUp' ? -5 : 0))),
+                Math.max(-90, Math.min(90, b + (e.key === 'ArrowDown' ? 5 : e.key === 'ArrowUp' ? -5 : 0))),
               ]);
             }
           }}
