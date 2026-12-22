@@ -91,6 +91,12 @@ test('Movie seek includes displayed ties, preserves zero and never serializes ac
   assert.throws(()=>buildView({...request,frame:21},null,workspace));
   assert.throws(()=>buildView({frame:1},view,workspace));
   assert.throws(()=>buildView({speed:11},view,workspace));
+  const live={...standalone,ready:true};
+  for(const request of [{movieAction:'play'},{movieAction:'pause',revision:'7'},
+    {movieAction:'reset',frame:2,revision:'7'},{movieAction:'stepForward',movieSpeed:10,revision:'7'}])
+    assert.throws(()=>buildView(request,live,workspace));
+  const play=buildView({movieAction:'play',revision:'7'},live,workspace);
+  assert.deepEqual(play,standalone);
   const saved=attachViews('{}',[{...view,movieRevision:'7',options:{...view.options,playing:true,revision:'7'}}]);
   assert.deepEqual(detachViews(saved).views,[view]);
   assert.ok(!/revision|playing/i.test(saved));

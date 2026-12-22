@@ -37,7 +37,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         mapLayers:v.kind==='weights22'||lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer)?layerList(s.project):undefined,
         closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
-        savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
+        savedView:v.savedView,movieRevision:v.movieRevision,moviePlay:v.moviePlay,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
         ...(v.role==='conditionalLisa'||lisaKinds.includes(v.kind)||['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare','cartogram'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
@@ -507,12 +507,13 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       lisaRun:id=>activeWindow(id).lisaRun,
       infer:(id,version,action)=>infer(activeWindow(id),version,action),
       lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
-      show(view,id,allowTiles,lisaRun,movieRevision){
+      show(view,id,allowTiles,lisaRun,movieRevision,moviePlay){
         const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);
         if(!v)throw Error('Could not open study');
         if(!id&&view.kind==='weights22')v.connectivityView=true;
         v.lisaRun=lisaRun;
         v.movieRevision=movieRevision;
+        v.moviePlay=moviePlay;
         if(id){
           for(const peer of views.values())if(peer.sourceId===v.id){
             v.outlets[peer.role]=bounds(peer);

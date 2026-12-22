@@ -171,12 +171,12 @@ function Animation({meta,state,query,send,owner,record,onClose}){
       data-slots={state.probe?JSON.stringify([...selected].sort((a,b)=>a-b)):undefined}>
     <style>{css}</style>
     <Movie result={current?.result} fields={settings.x} keys={meta.keys} rev={state.rev} showSettings
-      movieRevision={state.movieRevision} controls={{columns,group,time,period,choose:f=>{setPeriod(period);choose(f)},sort,onClose,error:current?.error}}
+      movieRevision={state.movieRevision} startPlaying={state.moviePlay} controls={{columns,group,time,period,choose:f=>{setPeriod(period);choose(f)},sort,onClose,error:current?.error}}
       {...{links,descending,selected,opts,record}}/>
   </div>;
 }
 
-function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,controls}){
+function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,startPlaying,controls}){
   const field=fields[0];
   const t=usePlotText();
   const {time,group,period}=controls||{};
@@ -185,7 +185,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   // Only a live command with a matching revision or a user gesture can brush.
   const [position,seek]=useState(()=>({rank:opts?.frame??0,base:movieRevision}));
   const [cumulative,accumulate]=useState(opts?.cumulative??true);
-  const [playing,play]=useState(false),[loop,repeat]=useState(opts?.loop??true);
+  const [playing,play]=useState(!!startPlaying&&movieRevision===rev),[loop,repeat]=useState(opts?.loop??true);
   const [reverse,flip]=useState(opts?.reverse??false);
   const [timing,rate]=useState(()=>opts?.speed?{speed:opts.speed}:{movieSpeed:opts?.movieSpeed??33});
   const delay=timing.speed?1000/timing.speed:movieDelay(timing.movieSpeed);
@@ -200,7 +200,11 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   useEffect(()=>{
     // One request per revision. A rapid drag keeps only the latest rank
     // while the shared selection is still applying the previous one.
-    if(!request||pending.current===rev||(!position.manual&&position.base!==rev))return;
+    if(!request||pending.current===rev)return;
+    if(!position.manual&&position.base!==rev){
+      if(playing&&!shown)play(false);
+      return;
+    }
     if(last.current!==request){
       last.current=request;
       if(!shown){
@@ -284,7 +288,9 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     <div className="stat-row">
       <button disabled={!count} id="movie-back" aria-label={t('Step backward')} onClick={()=>step(true)}>◀◀</button>
       <button disabled={!count} id="movie-play" aria-pressed={playing} onClick={()=>{
-        if(!playing)show(nextFrame(frame,count,reverse,true));
+        // A Play click takes a manual step (including rank zero). Only
+        // subsequent timer ticks advance directly between observations.
+        if(!playing)show(manualFrame(frame,count,reverse));
         play(!playing);
       }}>{t(playing?'Pause':'Play')}</button>
       <button disabled={!count} id="movie-next" aria-label={t('Step forward')} onClick={()=>step(false)}>▶▶</button>
