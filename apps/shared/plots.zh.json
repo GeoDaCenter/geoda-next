@@ -1,4 +1,9 @@
 {
+  "Neighbor links": "邻居连线",
+  "geary": "Geary",
+  "reference": "参考",
+  "attribute": "属性",
+  "spatial": "地理",
   "Select Quantile": "所选分位组",
   "{n} locations overlap. Choose Co-location Join Count or two non-overlapping variables.": "有 {n} 个位置重叠。请改用共址连接计数，或选择两个不重叠的变量。",
   "Choose two different binary variables.": "请选择两个不同的二元变量。",

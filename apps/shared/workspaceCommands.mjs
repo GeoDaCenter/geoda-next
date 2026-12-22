@@ -318,8 +318,8 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
-    {epoch,id,map:choice('cluster','significance'),camera:list(3,3,number(-1,24)),
+  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
+    {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
       appearance:{type:'object',properties:{outlines:bool,boundary:bool,background:color,shape:choice('rectangle','circle','line'),status:bool},required:[],additionalProperties:false},
       connectivity:{type:'object',properties:{showGraph:bool,showNeighbors:bool,hideMap:bool,thickness:choice('light','normal','strong'),
         edgeColor:color,selectedFill:color,selectedOutline:color,neighborFill:color},required:[],additionalProperties:false},
@@ -741,7 +741,7 @@ export function describeWindow(item,epoch){
       inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
     ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
-    fields:item.output.moran?.fields??item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
+    fields:item.output.moran?.fields??item.output.fields??item.output.result?.fields??[],map:item.output.renderer==='neighbor'?'matches':item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
   const options=view?.options;
@@ -1375,8 +1375,12 @@ export async function workspaceCommand(name,args,host){
   const targetMap=prior?.kind!=='mapOutput'&&args.map==='significance'&&prior
     ?list.find(w=>w.sourceId===prior.id&&w.role==='significance')??prior:prior;
   if(name==='geoda_lisa_navigate'){
-    if(!prior.ready||!targetMap.ready||(prior.kind==='mapOutput'?prior.map!==args.map||!linkedLisa:
-       !localMaps.includes(prior.kind)||!prior.options[args.map]||prior.options.compareKind))
+    const match=args.map==='matches';
+    if(match&&(args.connectivity||args.appearance))throw Error('Set match styles on the source window.');
+    const allowed=match?prior.kind==='neighborMatch'||prior.kind==='mapOutput'&&prior.map==='matches':
+      prior.kind==='mapOutput'?linkedLisa&&prior.map===args.map:
+      localMaps.includes(prior.kind)&&prior.options[args.map]&&!prior.options.compareKind;
+    if(!prior.ready||!targetMap.ready||!allowed)
       throw Error('Choose a ready LISA map.');
     const camera=args.camera;
     if(camera&&(camera[0]>2||camera[1]>2||camera[2]<1))throw Error('Invalid map camera.');

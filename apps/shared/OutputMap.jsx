@@ -7,7 +7,7 @@ import {AverageReport} from './AverageReport.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
-import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
+import {MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
@@ -140,9 +140,11 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     </section>
   </div>;
   if(m.renderer==='neighbor')return <section className="xp-root nm-root">
-    <style>{style+matchCss}</style><div className="nm-work">
-      <MatchMap {...m} data={{keys:m.keys}} selected={selected} {...links}/>
-    </div>
+    <style>{style+matchCss}</style>
+    {error&&<div role="alert">{error}</div>}
+    <MatchViewport geo={m.geo} keys={m.keys} {...{epoch,owner,run,warn,selected,onSelect}}>{viewport=>
+      <div className="nm-work"><MatchMap viewport={viewport} {...m} data={{keys:m.keys}} selected={selected} {...links}/></div>}
+    </MatchViewport>
   </section>;
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,

@@ -8,6 +8,9 @@ import {Match84} from './Match84.jsx';
 import {periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
+import {useSvgNavigation} from './CartogramNavigation.jsx';
+import {useLisaBase} from './LisaBase.jsx';
+import {useLisaLayers} from './LisaLayers.jsx';
 import {registerLisaMap} from './lisa-image.mjs';
 import {screen,matchReference,matchGroups} from './lisa26.mjs';
 import {useMapBrush} from './Brush.jsx';
@@ -79,6 +82,12 @@ export const css=`
 .nm-root .nm-save{padding:16px;display:grid;gap:12px;margin:auto}
 .nm-root .nm-save label{display:flex;gap:8px;align-items:center}
 .nm-root .nm-save label input[type=text]{margin-left:auto}
+.nm-root .cart-tools{display:flex;gap:3px;padding:3px 7px;border-bottom:1px solid #ccd9e2;flex:none;overflow-x:auto}
+.nm-root .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
+.nm-root .cart-tools img{width:22px;height:22px}
+.nm-root .cart-tools button:nth-child(2){margin-right:8px}
+.nm-root .cart-tools button[aria-pressed=true]{border-color:#52918d;background:#ddf3ef}
+.nm-root .nm-canvas{display:flex;flex:1;min-width:0;min-height:0}
 .nm-root .nm-body{display:flex;min-height:340px;flex:1}
 .nm-root .nm-legend{min-width:125px;max-width:26%;flex-shrink:0;border-right:1px solid #b5c7d5;padding:10px;overflow:auto}
 .nm-root .nm-legend button{display:block;background:transparent;font:inherit;color:inherit;border:0;padding:5px;cursor:pointer;white-space:nowrap}
@@ -98,15 +107,32 @@ export const css=`
 .nm-root .nm-work{display:flex;overflow-x:auto;flex:1;min-height:270px}
 .nm-root .nm-side{flex:1;min-width:255px;border-right:1px solid #cfdde7;display:flex;flex-direction:column}
 .nm-root h3{font-size:14px;margin:8px 14px}
-.nm-root svg{min-height:210px;flex:1;width:100%}
+.nm-root .nm-canvas>svg{min-height:210px;flex:1;width:100%}
 .nm-root .nm-key{display:inline-block;vertical-align:middle;width:12px;height:12px;border-radius:3px;margin-right:5px}
 .nm-root [role=alert]{color:#982c0b;background:#fff1db;padding:6px 14px}
 `;
 const palette=['#e6f4fa','#82c9bd','#2ba465','#14774a','#075136'];
 const swatch=n=>palette[Math.min(palette.length-1,n)];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
-export function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,display=matchDisplay}){
+export function MatchViewport({children,geo,epoch,owner,run,warn,keys,selected,onSelect}){
+  const [camera,setCamera]=useState([.5,.5,1]);
+  const [redraw,refresh]=useState(0);
+  const stack=useLisaLayers({geo},{epoch,run,warn},camera[2]);
+  const base=useLisaBase(geo,camera,epoch,run,false,redraw);
+  const nav=useSvgNavigation(camera,setCamera,owner,()=>{
+    const marked=new Set(selected);
+    onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
+  },()=>refresh(n=>n+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
+  React.useLayoutEffect(()=>registerLisaMap(epoch+'/'+owner,'matches',{camera,setCamera,base,stack}));
+  return <>
+    {nav.toolbar}{base.prompt}{base.connection}
+    {children({nav,base,stack,redraw})}
+  </>;
+}
+
+export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,display=matchDisplay}){
   const t=usePlotText();
+  const {nav,base,stack,redraw}=viewport;
   const legend=view&&new Map(view.legends.cluster.map(entry=>[entry.i,entry]));
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel,shape:display.shape});
   const active=new Set(selected);
@@ -122,19 +148,25 @@ export function MatchMap({result,data,geo,network,selected,onSelect,onPreview,on
   },[result,network,geo,selected,view,overlay]);
   return <div className="nm-side" data-match-graph={network}>
     {(overlay||view||network!=='matches')&&<h3>{t(overlay?'Geographic and attribute neighbors':view?view.title:network==='spatial'?'Geographic neighbors':'Attribute neighbors')}</h3>}
-    <svg viewBox={geo.bounds.join(' ')} {...brush.bind} aria-label={'Neighbor links · '+network}>
-      {geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
+    <div className="nm-canvas" ref={base.canvas}>
+    <svg key={redraw} {...brush.bind} {...nav.bind} aria-label={t('Neighbor links')+' · '+t(network)}>
+      {base.layer}
+      {stack.below.map(v=>v.artwork)}
+      {stack.visible!==false&&geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
         fillRule="evenodd" fill={display.hideMap?'transparent':neighbors.has(i)&&!active.has(i)?display.neighborColor:view?legend.get(view.cluster[i]).color:swatch(result.card[i])}
         stroke={active.has(i)?display.highlight:display.hideMap?'none':'#809aa6'} strokeWidth={active.has(i)?1.6:.25}
-        opacity={active.size&&!active.has(i)&&!neighbors.has(i) ? .32 : 1}>
+        vectorEffect="non-scaling-stroke" fillOpacity={stack.opacity}
+        opacity={(active.size&&!active.has(i)&&!neighbors.has(i) ? .32 : 1)*(base.opacity??1)}>
         <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'}{(!view||geary)&&' · Probability '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
-      {display.connections&&<path data-match-edges="" pointerEvents="none" d={lines}
+      {stack.above.map(v=>v.artwork)}
+      {display.connections&&<path data-match-edges="" vectorEffect="non-scaling-stroke" pointerEvents="none" d={lines}
         stroke={network==='matches'?display.lineColor:'#126980'} opacity={active.size?1:.85}
         strokeWidth={{light:.35,normal:.75,strong:1.65}[display.edgeWidth]} fill="none"/>}
       {overlay}
-      {brush.overlay}
+      {nav.mode==='select'?brush.overlay:nav.overlay}
     </svg>
+    </div>
     {view&&<div className="xp-row">{view.legends.cluster.map(item=>
       <button key={item.i} onClick={e=>onSelect(view.cluster.flatMap((v,i)=>v===item.i?[i]:[]),
         e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace')}>
@@ -175,7 +207,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [panel,open]=useState(''),[cutoff,filter]=useState(String(saved?.threshold??.001));
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
-  const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
+  const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
   const groups=useMemo(()=>{
     const groups=new Map();
     result?.card.forEach((count,i)=>{
@@ -354,7 +386,8 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         <button id="neighbor28-close" onClick={()=>{stage(null);open('');warn('')}}>{t('Close')}</button>
       </div>
     </fieldset>}
-    {result?<div className="nm-body">
+    {result?<MatchViewport keys={data.keys} {...{epoch,owner,geo,run,warn,selected,onSelect}}>{viewport=>
+    <div className="nm-body">
       <aside className="nm-legend"><strong>{t('Cardinality')}</strong>
         {groups.map(([n,slots])=><button key={n} data-match-card={n} title={n?'p = '+result.p[slots[0]].toPrecision(4):undefined}
           onClick={e=>onSelect(slots,modes(e))}>
@@ -380,12 +413,12 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {!view&&<span role="alert">Choose a numeric field and value.</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
-        <MatchMap display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
+        <MatchMap viewport={viewport} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
         {['spatial','attribute'].map(network=>
-          <MapWindow key={network} role={network} track={[result,geo]} model={{renderer:'neighbor',network,
-            title:network==='spatial'?'Geographic neighbors':'Attribute neighbors',keys:data.keys,geo,result}}/>)}
-      </div>:<Match84 display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
+          <MapWindow key={network} role={network} track={[result,geo,t]} model={{renderer:'neighbor',network,
+            title:t(network==='spatial'?'Geographic neighbors':'Attribute neighbors'),keys:data.keys,geo,result}}/>)}
+      </div>:<Match84 viewport={viewport} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
-    </div></div>:!draft&&<div className="xp-empty">{t('Choose variables and geographic neighbors, then click Run.')}</div>}
+    </div></div>}</MatchViewport>:!draft&&<div className="xp-empty">{t('Choose variables and geographic neighbors, then click Run.')}</div>}
   </WindowFrame>;
 }
