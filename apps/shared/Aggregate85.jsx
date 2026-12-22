@@ -88,30 +88,23 @@ export function Aggregate85({filePanel,columns,fields,setFields,count,spatial,na
           </label>
         </div>
       </details>}
-    <details ref={filePanel} onToggle={e=>{
+    {!spatial&&<details ref={filePanel} onToggle={e=>{
       setShow(e.currentTarget.open);
       if(e.currentTarget.open)e.currentTarget.scrollIntoView({block:'nearest'});
     }}>
-      <summary id="aggregate-save-as">{t(spatial?'Save dissolved polygons…':'Save aggregated table…')}</summary>
+      <summary id="aggregate-save-as">{t('Save aggregated table…')}</summary>
       <div>
-        {!spatial && <label>{t('File name')}<input id="agg-name" value={name} onChange={e=>setName(e.target.value)}/></label>}
+        <label>{t('File name')}<input id="agg-name" value={name} onChange={e=>setName(e.target.value)}/></label>
         <label>{t('File type')}
-          <select id="agg-format" value={spatial?'shp':format} onChange={e=>setFormat(e.target.value)}>
-            {spatial?<option value="shp">ESRI Shapefile (.zip) · WGS 84</option>:<>
+          <select id="agg-format" value={format} onChange={e=>setFormat(e.target.value)}>
               <option value="csv">{t('CSV table (.csv)')}</option>
               <option value="dbf">{t('dBASE table (.dbf)')}</option>
-            </>}
           </select>
         </label>
         <button type="button" id="agg-save" disabled={!show||!ready||!name.trim()}
-          onClick={()=>save(spatial?'shp':format)}>{t(spatial?'Dissolve and Save':'Aggregate and Save')}</button>
+          onClick={()=>save(format)}>{t('Aggregate and Save')}</button>
       </div>
-      {spatial&&<>
-        <small>{t('Output projection')} · WGS 84 (EPSG:4326)</small>
-        <small>{t('Uses the output layer name. The ZIP includes fields.json for shortened DBF names.')}</small>
-        <button type="button" id="dissolve-cancel" onClick={()=>{filePanel.current.open=false}}>{t('Cancel')}</button>
-      </>}
       {status&&<output id="agg-saved">{status}</output>}
-    </details>
+    </details>}
   </div>;
 }

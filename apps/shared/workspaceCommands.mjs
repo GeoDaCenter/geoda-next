@@ -303,8 +303,8 @@ export const workspaceTools=[
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
   tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag.',
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','aggregate']),
-  tool('dissolve','Union active polygons by an optional group, or all together. Count without fields or summarize distinct numeric fields. Returns up to ten groups with member keys. Set apply=true to add the linked output layer.',
-    {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool},['epoch','aggregate']),
+  tool('dissolve','Union active polygons by an optional group, or all together. Count without fields or summarize distinct numeric fields. Returns up to ten groups with member keys. Set apply=true to add the linked output layer or saveAs to review a separate file or PostGIS export. Optional epsg for projected formats.',
+    {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch','aggregate']),
   tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
     {epoch,table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch','table']),
   tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson or wfs) to open the Merge data source dialog. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
@@ -1208,13 +1208,22 @@ export async function workspaceCommand(name,args,host){
     const {group,aggregate,fields=[],output='Dissolve',apply=false}=args;
     if((aggregate==='count')!==(fields.length===0)||fields.includes(group))
       throw Error('Choose a group and distinct measures, or Count without measures.');
-    const result=await host.dissolve(epoch,{group,aggregate,name:output,column:fields[0],additional:fields.slice(1),original:true});
+    const {saveAs,epsg}=args;
+    if(apply&&saveAs||epsg&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(saveAs))
+      throw Error('Choose one destination and a compatible export format.');
+    if(epsg)parseExportCRS(String(epsg));
+    const dissolve={group,aggregate,column:fields[0],additional:fields.slice(1)};
+    const result=await host.dissolve(epoch,{...dissolve,name:output,original:true});
     current();
     const preview=toolPreview(result,initial.rows);
     const sample=result.preview.slice(0,10).map(({keys,label,group,value,extra})=>({
       group,geometry:label,count:keys.length,keys:keys.slice(0,100),truncated:keys.length>100,
       values:aggregate==='count'?[]:[value,...(extra??[])]
     }));
+    if(saveAs){
+      await host.tableTool({type:'save-as',epoch,filename:output,dissolve,format:saveAs,epsg});
+      return {epoch,format:saveAs,total:result.rows,awaitingInput:true};
+    }
     const next=apply?await host.edit(epoch,preview.apply):epoch;
     if(apply&&(!next||next===epoch))throw Error('No layer confirmed.');
     return {epoch:next,applied:apply,output:result.name,total:result.rows,fields,sample};

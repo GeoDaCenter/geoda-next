@@ -30,7 +30,7 @@ async function run(){
           const err=q('.tool-error,[data-panel116] [role=alert]');if(err)throw Error(err.textContent);
           return !!file;
         },'Save '+name);
-        if(file.size>1024*1024)throw Error('Use a smaller fixture');
+        if(file.size>(/^Areas341_/.test(name)?4:1)*1024*1024)throw Error('Use a smaller fixture');
         return btoa(Array.from(new Uint8Array(await file.arrayBuffer()),v=>String.fromCharCode(v)).join(''));
       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
     },

@@ -59,11 +59,17 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     const position=available('__geo_position_'+token);
     const id=available('geoda_id');
     const attrs=columns.map(c=>project('a',c.name,c.type)+' AS '+ident(c.name));
-    if(!summary){
+    // Nullable grouping values must remain attributes. Writers that consume
+    // the first column as a feature ID need their own non-null key.
+    const groupId=summary?.grouped&&['postgis','geojson','kml','gml','arrow','parquet'].includes(format);
+    if(!summary||groupId){
       columns.unshift({name:id,type:'VARCHAR',numeric:false});
-      attrs.unshift('a.__geoda_id AS '+ident(id));
+      attrs.unshift((groupId?'CAST(row_number() OVER () AS VARCHAR)':'a.__geoda_id')+' AS '+ident(id));
     }
-    if (useGeom) attrs.push('ST_Force2D('+shape+') AS geometry');
+    // A union can return Polygon and MultiPolygon in the same layer.
+    // OpenFileGDB requires a declared, homogeneous geometry family.
+    const multi=summary?.grouped&&format==='gdb';
+    if (useGeom) attrs.push('ST_Force2D('+(multi?'ST_Multi('+shape+')':shape)+') AS geometry');
     // Never depend on rowid (it may be a user field), or rescan and
     // sort a potentially very large prefix on every batch.
     attrs.push((selected?'s.pos':'row_number() OVER ()')+' AS '+position);

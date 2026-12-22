@@ -14,7 +14,7 @@
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
-|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4|
+|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
@@ -61,7 +61,7 @@
 |Tools → Shape → Points from Table|New Map Coordinates，X/Longitude 和 Y/Latitude 两个列表|SevenPoints 自动识别 X、Y。取消后通过共用接口生成 7 行点图层。保留 CRS、预览与缺失值处理|
 |Shape → Create Grid|手填坐标初值 0.0，行列各 2。另有 ASCII、空间文件、已有图层范围|默认无效范围不能创建。选择 Oaxaca 范围预览 4 格。另用明确范围创建 4 格网格|
 |Spatial Join|只有一个图层时提示再加载一层|不再把当前层作为自己的来源。网格与 SevenPoints 计数预览匹配 7 条，关系对共 7 个|
-|Dissolve|分组、可选属性双列表、Count、Average、Max、Min、Sum|选择 Oaxaca 的 Region，另在网格按 ROW 预览两个多边形，各含 2 格。保留额外统计方法。未覆盖输出文件写入|
+|Dissolve|分组、可选属性双列表、Count、Average、Max、Min、Sum|选择 Oaxaca 的 Region，另在网格按 ROW 预览两个多边形，各含 2 格。保留额外统计方法。输出见 5.4、5.4.1|
 |Weights Manager → Create|未指定 ID 时参数不可用。Queen 一阶默认，含低阶和精度可选|选 ID 创建 Oaxaca 的 Queen，3,306 条有向邻接记录。查看 Connectivity Graph，取消和确认移除|
 |Distance Weight|查看质心、变量、欧氏距离、距离带、KNN 默认 4、Kernel 默认 Uniform|Next 保留 Distance Weight 和 Advanced 分页。Kernel 的位置、带宽和对角线选项未逐项对齐|
 |Load、切换、交集|旧版空列表下依赖矩阵的操作禁用|4 格网格用 POLY_ID 建 Queen，12 条连接。导入合成 Chain.gal，6 条连接。切回 Queen，看 Connectivity Map，选 Chain 取交集，邻居数为 1、2、2、1。未逐项复核 Union、Make Symmetric、mutual|
@@ -618,7 +618,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 5.4　Tools / Dissolve · 阶段 228
 
 - 旧版先试点图层，收到仅支持面数据的提醒。ChicagoCCA 先选 district，添加 TOT_POP，再选 Sum，Dissolve 打开带投影的 Save As，取消后设置保留。参考卷一[图 3.16](https://lanselin.github.io/introbook_vol1/pics/pics03/03_16_dissolvedialog.png)。旧版对该 GeoJSON 隐藏了浮点分组字段，Next 允许教材使用的 districtno。
-- Next 首字段预选，未选方法时可移动变量，按 Dissolve… 打开保存区，取消保留选项。预览后可另加图层。文件出口目前为 WGS 84 Shapefile ZIP，保留 DBF 名称映射。MCP / WebMCP 的 geoda_dissolve 使用同一 DuckDB Spatial 融合计划、成员映射及项目图层写入，预览最多十组。
+- Next 首字段预选，未选方法时可移动变量，按 Dissolve… 打开保存区，取消保留选项。预览后可另加图层。本阶段文件出口为 WGS 84 Shapefile ZIP（扩展见 5.4.1），保留 DBF 名称映射。MCP / WebMCP 的 geoda_dissolve 使用同一 DuckDB Spatial 融合计划、成员映射及项目图层写入，预览最多十组。
 - runs/phase228 实测两端中英文通过。ChicagoCCA 按 districtno 将 77 个面融合成 9 组，三列逐组核对，点击第一组联动选中 12 条。工具拒绝错误配置并实际添加 9 面图层。GDAL 独立读取两端 ZIP，均为 9 个面，45 个字段值与按源行计算的参考结果相同。截图后仅调整了保存按钮和投影提示间距。
 
 ### 6.1　Weights Manager / Distance Weight / Kernel · 阶段 229
@@ -1205,6 +1205,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 本机旧版 Chicago Community Areas 加载 Carjackings，对照[卷一图 3.27](https://lanselin.github.io/introbook_vol1/pics/pics03/03_27_spatialjoin2.png)。Spatial Count 默认选中，改为 Spatial Join，双击 Beat 选中但未添加，Shift 再选 District，按 > 连续写入两行 Sum。右键选中结果行，无独立菜单，< 删除该行。再次添加相同批次时旧版弹出 Beat 已存在的错误，确认后却多出一行 District。
 - Next 用原生多选列表、Shift 与 Ctrl / ⌘，按候选列表顺序整批添加，避免已有字段名与自定义输出名冲突。重复组合或超过 32 个操作整批阻止，保留原计划。右侧可逐行删除。工具继续接收平行 fields、operations 列表。
 - 更新 visit227 中英文桌面与 Web 均通过。两列 Sum、部分重复拒绝、两列 Mean、移除和清空，核对 MCP 与 WebMCP 的 4 种混合操作、1,409 条已用点记录和 77 行指定字段写表。记录在 runs/phase340。
+
+### 5.4.1　Dissolve / Save As · 阶段 341
+
+- 旧版 Chicago Community Areas 选择 districtno，通过 > 和双击加入三个人口字段，切换 Sum，Dissolve 打开 Save As。文件菜单含 13 种格式，数据库默认为 PostgreSQL/PostGIS，可编辑 PROJ.4。取消后保留变量和方法。对照[卷一图 3.16](https://lanselin.github.io/introbook_vol1/pics/pics03/03_16_dissolvedialog.png)。
+- Next 的融合界面沿用共享另存为窗口，默认 Shapefile ZIP，另提供 GeoPackage，复用 DuckDB Spatial 的分组和几何并集。首列用作标识的格式单独生成 ID，保留原分组键。仅对 File Geodatabase 统一面和多面为多面。geoda_dissolve 在 MCP 和 WebMCP 可用 saveAs、epsg 预填，须用户确认，不能同时 apply。未开放其他数据库或伴随项目。
+- runs/phase341，中文桌面和英文网页用同一 ChicagoCCA 样本，独立 GDAL 读回两端各 13 种新文件，每种 9 行，逐区核对 districtno、AGG_COUNT 和三个年份人口，含几何的核对环及坐标范围。两端写入临时 PostGIS 并读回 EPSG:3857、面积、计数和人口。DBF、GDB、GML 和 MapInfo 会按格式规则更改数字开头的字段名。visit228 验证默认 ZIP、取消返回、预览、选区和添加图层。
 
 ## 复核依据
 

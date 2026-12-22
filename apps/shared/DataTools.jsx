@@ -422,6 +422,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   const [extra, setExtra] = useState([]);
   const [groupFields,setGroupFields]=useState([]);
   const aggregateFile=useRef(null);
+  const [dissolvePreset,setDissolvePreset]=useState(null);
   const [saveName,setSaveName]=useState('Aggregate');
   const [saved,setSaved]=useState('');
   function pickGroupFields(fields){
@@ -771,6 +772,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         }
       : close;
 
+  if(dissolvePreset)return <Export17 initial={dissolvePreset} stats={stats} client={client} close={()=>setDissolvePreset(null)}/>;
   return (
     <div
       className="sql-workspace tool-workspace"
@@ -1092,6 +1094,10 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
             <button id={spatial?'tools-preview':'aggregate-run'} disabled={!canPreview} onClick={preview}>{t('Preview')}</button>
             {spatial&&result&&<button id="tools-apply" disabled={!ready} onClick={apply}>{t('Add Layer')}</button>}
             <button id="aggregate-file" disabled={!canPreview} onClick={()=>{
+              if(spatial)return setDissolvePreset({
+                filename:field.trim().replace(/\.(?:zip|shp)$/i,''),format:'shp',
+                dissolve:{aggregate,group,column:variable,additional:aggregate==='count'?[]:measures.slice(1)}
+              });
               const panel=aggregateFile.current;
               panel.open=true;
               panel.scrollIntoView({block:'nearest'});

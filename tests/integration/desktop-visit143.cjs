@@ -28,7 +28,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase339'?require('./visit339.cjs').emptyGrid:
+  const special=stage==='--phase341'?require('./visit341.cjs').dissolveFiles:
+    stage==='--phase339'?require('./visit339.cjs').emptyGrid:
     stage==='--phase338'?require('./visit338.cjs').generatedFiles:
     stage==='--phase337'?require('./visit337.cjs').importWidths:
     stage==='--phase336'?require('./visit336.cjs').dbfWidths:
@@ -252,7 +253,7 @@ async function run(){
           /\.(csv|gal|parquet|arrow|zip|sqlite|dbf|ods)$/.test(document.querySelector('#time-status')?.textContent);
       }),'Save '+name);
       const bytes=fs.readFileSync(file);
-      if(bytes.length>1024*1024)throw Error('Use a smaller fixture');
+      if(bytes.length>(/^Areas341_/.test(name)?4:1)*1024*1024)throw Error('Use a smaller fixture');
       return bytes.toString('base64');
     },
     async exportPair(wait,file='November.gpkg',signature='SQLite'){

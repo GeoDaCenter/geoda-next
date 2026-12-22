@@ -41,13 +41,15 @@ async function dissolve({call,toolbar,menu,drive,capture,exportFormat}){
     if(q('.aggregate-methods').offsetWidth)await click('[name=aggregate-method][value=sum]');
     else await set('#join-aggregate','sum');
     await set('#spatial-name','District228');
+    const label=q('#aggregate-file').textContent;
     await click('#aggregate-file');
-    await click('#dissolve-cancel');
-    if(q('#agg-included').length!==3||q('#agg-save').closest('details').open)throw Error('Cancel');
+    await click('#export-cancel');
+    if(q('#agg-included').length!==3||q('#join-aggregate').value!=='sum'||q('#spatial-group').value!=='districtno')throw Error('Cancel');
+    const fields=Array.from(q('#agg-included').options,o=>o.value);
     await click('#aggregate-file');
-    await wait(()=>q('#agg-save:enabled'));
-    if(!q('#agg-save').closest('details').textContent.includes('EPSG:4326'))throw Error('CRS');
-    return {label:q('#aggregate-file').textContent,fields:Array.from(q('#agg-included').options,o=>o.value)};
+    await wait(()=>q('#export-save:enabled'));
+    if(q('#export-crs').value!=='4326'||q('#export-format').value!=='shp'||q('#export-project'))throw Error('CRS');
+    return {label,fields};
   },'dissolve228');
   same(choices,{label:menu?'融合…':'Dissolve…',fields});
   if(capture)await capture('table');
@@ -55,10 +57,12 @@ async function dissolve({call,toolbar,menu,drive,capture,exportFormat}){
     for(let i=0;i<500;i++){if(await f())return;await new Promise(r=>setTimeout(r,30))}
     throw Error(l);
   };
-  const zip=await exportFormat('District228.zip',wait,true);
+  const zip=await exportFormat('District228.zip',wait);
   if(!zip.startsWith('UEs'))throw Error('Expected a ZIP');
   const preview=await drive('table',async()=>{
     const q=s=>document.querySelector(s);
+    q('#export-cancel').click();
+    await new Promise(requestAnimationFrame);
     q('#tools-preview').click();
     for(let i=0;i<400;i++){
       if(q('.tool-error'))throw Error(q('.tool-error').textContent);

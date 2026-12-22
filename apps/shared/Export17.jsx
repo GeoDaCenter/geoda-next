@@ -51,6 +51,7 @@ export function Export17({initial,stats,client,close}) {
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
   const shape=preset.shape;
+  const dissolve=preset.dissolve;
   const source=shape?.epsg??layers.find(l=>l.active)?.epsg;
   const spatial=!!source;
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
@@ -127,23 +128,25 @@ export function Export17({initial,stats,client,close}) {
       if(database)checkTarget(target,base);
       const epsg=projected?parseCRS(code||definition):4326;
       const settings={
-        ...(['dbf','shp'].includes(format)&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
+        ...(['dbf','shp'].includes(format)&&!dissolve&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       };
-      const result=shape?await shapeOutput(client,epoch,shape,format,epsg,settings):await request({
+      const result=dissolve?await request({
+        ...dissolve,...settings,op:'aggregateExport',dissolve:true,format,epsg,
+      }):shape?await shapeOutput(client,epoch,shape,format,epsg,settings):await request({
         ...settings,op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
       });
       const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
         spec:{model:'export_project',name:base,...(shape&&{shape}),selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
       if (!latest.current || latest.current.epoch!==epoch ||
-          (selectedOnly && latest.current.rev!==rev) || (shape?.skip_missing?!(result.rows>0&&result.rows<=count):result.rows!==count))
+          (selectedOnly && latest.current.rev!==rev) || (dissolve||shape?.skip_missing?!(result.rows>0&&result.rows<=count):result.rows!==count))
         throw Error('Selection or dataset changed. Try again.');
       const message=database?t('Created table')+' '+await writeDatabase(create,epoch,selectedOnly?rev:null,target,base,result.batch)+' '+t('rows'):
         await writeFile(result,base,epoch,selectedOnly?rev:null);
       setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m))+
-        (shape&&!database?' · '+result.rows+' '+t('rows'):''));
+        ((dissolve||shape)&&!database?' · '+result.rows+' '+t('rows'):''));
       if(copy&&message!=='Canceled'){
         if(window.geoTable?.saveExport){
           const saved=await writeFile({bytes:copy,extension:'gda'},base,epoch,selectedOnly?rev:null);
@@ -162,7 +165,7 @@ export function Export17({initial,stats,client,close}) {
     <header>
       <button id="export-close" type="button" disabled={busy} onClick={close}>‹ {t(shape?'Shape':'Table')}</button>
       <h1>{t(selectedOnly?'Save Selected As':'Save As')}</h1>
-      <span>{shape?(shape.skip_missing?t('Complete pairs only'):t('Output rows')+' · '+count.toLocaleString()):count.toLocaleString('en-US')+' / '+rows.toLocaleString('en-US')}</span>
+      <span>{dissolve?t('Dissolve')+' · '+(dissolve.group||t('All')):shape?(shape.skip_missing?t('Complete pairs only'):t('Output rows')+' · '+count.toLocaleString()):count.toLocaleString('en-US')+' / '+rows.toLocaleString('en-US')}</span>
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
@@ -231,10 +234,10 @@ export function Export17({initial,stats,client,close}) {
           </div>
           <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>
         </>}
-        <label className="tool-wide export-companion">
+        {!dissolve&&<label className="tool-wide export-companion">
           <input id="export-project" type="checkbox" checked={companion}
             onChange={e=>toggle(e.target.checked)}/>{t('Create a project file?')}
-        </label>
+        </label>}
         {companion&&<small className="tool-wide">{t(shape?'The separate .gda contains only the generated layer.':'The separate .gda contains these rows of the active layer, with original field names and geometry.')}</small>}
         {ready&&<button id="export-download-project" type="button"
           onClick={()=>writeFile({bytes:ready.copy,extension:'gda'},ready.base).then(()=>offer(null)).catch(e=>setError(e.message))}>

@@ -62,12 +62,15 @@ async function drive85(step,spatial=false){
           if(!file||this.download!=='Chicago_district_2020.'+(spatial?'zip':'csv'))throw Error('Unexpected download');
         };
       }
-      await click('#aggregate-save-as');
+      await click(spatial?'#aggregate-file':'#aggregate-save-as');
       if(!spatial)await set('#agg-name','Chicago_district_2020');
-      await click('#agg-save');
-      await wait(()=>q('#agg-saved')?.textContent.includes('9 rows'));
+      await click(spatial?'#export-save':'#agg-save');
+      const status=spatial?'#export-result':'#agg-saved';
+      await wait(()=>q(status)?.textContent.includes('9 rows'));
+      const saved=q(status).textContent;
+      if(spatial)await click('#export-cancel');
       if(file)return new Uint8Array(await file.arrayBuffer());
-      if(!q('#agg-saved').textContent.startsWith('Saved '))throw Error('Save did not finish');
+      if(!saved.startsWith('Saved '))throw Error('Save did not finish');
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=clickLink;}
     return;
   }

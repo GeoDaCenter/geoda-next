@@ -307,7 +307,7 @@ function createTools(engine, stage) {
   const writers={query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,encodeVector:engine.encodeVector};
   async function aggregateExport(request) {
     const {format}=request;
-    const dissolve=format==='shp';
+    const dissolve=request.dissolve===true||format==='shp';
     if(!dissolve&&!['csv','dbf'].includes(format))throw Error('Choose Shapefile, CSV or DBF.');
     const source=await describe({name:'geoda'});
     const config={...request,original:true};
@@ -317,7 +317,9 @@ function createTools(engine, stage) {
       sql=await spatial({...config,method:'dissolve'},{describe,query,layer:({sql})=>sql});
     }else sql=groups(config,source.columns).sql;
     const columns=(await schema(select(sql))).filter(c=>!c.type.endsWith('[]'));
-    return exportData({format},{query,project,scalar},{columns,sql,geometryType:dissolve?'Polygon':null});
+    const {epsg,version,layerName,coordinates}=request;
+    return exportData({format,epsg,version,layerName,coordinates},writers,
+      {columns,sql,grouped:true,geometryType:dissolve?'Polygon':null});
   }
 
   return async request => {
