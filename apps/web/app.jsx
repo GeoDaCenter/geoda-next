@@ -61,7 +61,7 @@ function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
 function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}){
-  const input=useRef(),adding=useRef(false);
+  const input=useRef(),adding=useRef(false),preferred=useRef();
   const [csv,setCsv]=useState(null);
   const [picker,setPicker]=useState(false);
   const overlay=picker?.overlay?'overlay':false;
@@ -114,11 +114,12 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   }
   function choose(add,type) {
     adding.current = add;
+    preferred.current=type==='kml'?picker?.layer:undefined;
     input.current.multiple=type!=='project';
     input.current.accept=fileTypes.accept(type).split(',').filter(x=>!add||!/^\.gdan?$/i.test(x)).join(',');
     input.current.click();
   }
-  async function pick(files, add, source=add?null:browserSource(files)) {
+  async function pick(files, add, source=add?null:browserSource(files),layer=picker?.layer) {
     if(files.length===1&&/\.sqlite$/i.test(files[0].name)){
       if(!opening.current)setPicker({database:{file:files[0],add}});
       return;
@@ -135,7 +136,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       finally{opening.current=false;setLoading(false);}
       return;
     }
-    if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add, source);
+    if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add, source,undefined,[],false,layer);
     try {
       const prefix=new Uint8Array(await files[0].slice(0,65536).arrayBuffer());
       setCsv({ files, prefix, add, source });
@@ -143,7 +144,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       report(e);
     }
   }
-  async function load(files, options, add = false, source, classic, sampleViews=[],dialogImport=false) {
+  async function load(files, options, add = false, source, classic, sampleViews=[],dialogImport=false,layer) {
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
       return;
@@ -155,7 +156,14 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       if(add&&files.some(f=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
       if(files.some(f=>mapInfo.match(f.name)))files=[await convertSpatial(mapInfo.group(files))];
       else if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
-        files = [await convertSpatial(files[0])];
+      {
+        const result=await convertSpatial(files[0]);
+        if(result.layers){
+          setPicker({database:{file:files[0],add,layer,layers:result.layers}});
+          return;
+        }
+        files=[result];
+      }
       let views=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){
         if(add)throw Error('Open projects separately.');
@@ -217,7 +225,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           onChange={(e) => {
             const files=[...e.target.files];
             if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
-            else pick(files, adding.current);
+            else pick(files, adding.current,undefined,preferred.current);
             adding.current = false;
             e.target.value = '';
           }}

@@ -186,7 +186,7 @@ import samples from './samples.json' with {type:'json'};
 const connectionStyle={type:'object',properties:{showGraph:bool,showNeighbors:bool,hideMap:bool,thickness:choice('light','normal','strong'),
         edgeColor:color,selectedFill:color,selectedOutline:color,neighborFill:color},required:[],additionalProperties:false};
 export const workspaceTools=[
-  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. Only the user can enter credentials, start a request or choose local files.',
+  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder or multi-layer KML) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. Only the user can enter credentials, start a request or choose local files.',
     {source:choice('file','database','geojson','wfs'),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
@@ -905,7 +905,7 @@ export async function workspaceCommand(name,args,host){
     }
     if(name==='geoda_connect_source'){
       const {source,address,version='2.0.0',layer}=args;
-      const folder=source==='file'&&args.format==='gdb';
+      const folder=source==='file'&&['gdb','kml'].includes(args.format);
       if((args.driver&&source!=='database')||(args.format&&source!=='file')||(address&&!['wfs','geojson'].includes(source))||
          (args.version&&source!=='wfs')||(layer&&!folder&&!(source==='wfs'&&address)))throw Error('Check data source parameters');
       if(address)endpoint53({address,version,layer,action:source==='geojson'?'geojson':layer?'features':'catalog'});

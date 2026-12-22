@@ -101,7 +101,11 @@ module.exports = function database(send, state) {
       const {shp,dbf,prj,cpg,fields}=await readSpatial(start,files,{shapeZip:true});
       return {...await stageOpen(file,shp,'.shp',{dbf,prj,cpg}),fields};
     }
-    const {geojson} = await readSpatial(start, files);
+    const kml=/\.kml$/i.test(file);
+    // Keep the original bytes for the picker. The worker transfers its input.
+    const bytes=kml?Uint8Array.from(files[0].bytes):null;
+    const {geojson,layers}=await readSpatial(start,files,{choose:kml});
+    if(kml&&layers)return {layers,bytes};
     return stageOpen(file,geojson);
   }
   async function packageFile(bytes,layer,kind='gpkg') {

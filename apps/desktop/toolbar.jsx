@@ -191,7 +191,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,pro
   return <Connect entry={entry} queryDatabase={input=>api.readDatabase(epoch,input)} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={entry?.overlay?undefined:name=>api.practice(name,epoch)}
     onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
     onClose={close} onFiles={files=>api.drop(files[0],epoch)}
-    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type)}/>;
+    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,entry?.layer)}/>;
 }
 
 const root=createRoot(document.querySelector('main'));

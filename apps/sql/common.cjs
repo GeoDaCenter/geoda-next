@@ -199,12 +199,12 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     register(name, bytes, append = false) {
       return loadIPC(bytes, (src) => materialize(name, src, true, undefined, append));
     },
-    async readSpatial(files,{list=false,layer,tabular=false,sheet,preserveCrs=false}={}) {
+    async readSpatial(files,{list=false,layer,choose=false,tabular=false,sheet,preserveCrs=false}={}) {
       if(tabular)return readTable(files,sheet);
       if(!list&&layer===undefined&&readMapInfo&&files.some(f=>require('../shared/mapinfo208.cjs').match(f.name)))
         return readMapInfo(files,preserveCrs);
-      if(!list&&layer===undefined&&files.length===1&&/\.kml$/i.test(files[0].name))
-        return require('./kml205.cjs').kml(files[0].bytes);
+      if(files.length===1&&/\.kml$/i.test(files[0].name))
+        return require('./kml205.cjs').kml(files[0].bytes,{list,layer,choose});
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);

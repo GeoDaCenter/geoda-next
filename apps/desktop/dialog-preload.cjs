@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('geo',{
   saveImage:options=>ipc.invoke('map-export',options),
   init:()=>ipc.invoke('dialog-init'),
   close:()=>ipc.send('dialog-close'),
-  file:(epoch,type)=>ipc.send('action','OPEN',epoch,null,type),
+  file:(epoch,type,layer)=>ipc.send('action','OPEN',epoch,layer,type),
   drop:(file,epoch)=>ipc.send('open-drop',webUtils.getPathForFile(file),epoch),
   sample:(name,epoch)=>ipc.send('open-sample',name,epoch),
   practice:(name,epoch)=>/\.(?:gpkg|gda)$/.test(name)?

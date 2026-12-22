@@ -46,9 +46,12 @@ function convert(value,type){
     (type[0]==='u'&&+v<0))throw Error('Invalid KML numeric field.');
   return +v;
 }
-function kml(bytes){
+function kml(bytes,{list=false,layer,choose=false}={}){
   if(bytes.length>64*1024*1024)throw Error('Choose a KML file up to 64 MiB.');
-  const parser=new SaxesParser({xmlns:true}),stack=[],schemas=new Map(),features=[],typed=[];
+  const parser=new SaxesParser({xmlns:true}),stack=[],schemas=new Map(),typed=[];
+  // Associate each Placemark with its nearest container, including
+  // features directly under Document beside named or nested folders.
+  const groups=new Map();
   const reject=()=>{throw Error('Choose standalone UTF-8 KML with point or polygon Placemarks.');};
   parser.on('doctype',reject);
   parser.on('processinginstruction',reject);
@@ -67,6 +70,8 @@ function kml(bytes){
   parser.on('cdata',text);
   parser.on('closetag',()=>{
     const node=stack.pop();
+    if(node.key==='name'&&['Folder','Document'].includes(stack.at(-1)?.key))
+      stack.at(-1).title=node.text.trim().slice(0,256);
     if(node.key==='Schema'){
       if(!node.id||schemas.has('#'+node.id))reject();
       schemas.set('#'+node.id,new Map(children(node,'SimpleField').map(f=>[f.name,f.type])));
@@ -96,11 +101,30 @@ function kml(bytes){
         }
       }
     }
-    features.push({type:'Feature',id:restored??node.id,properties,geometry:shape(node)});
+    const owner=stack.at(-1);
+    if(!['Document','Folder','kml'].includes(owner?.key))reject();
+    if(!groups.has(owner)){
+      if(groups.size>=512)throw Error('Choose a KML with at most 512 layers.');
+      groups.set(owner,[]);
+    }
+    groups.get(owner).push({type:'Feature',id:restored??node.id,properties,geometry:shape(node)});
   });
   parser.write(new TextDecoder('utf-8',{fatal:true}).decode(bytes)).close();
-  if(!features.length)reject();
+  if(!groups.size)reject();
   for(const {properties,key,schema} of typed)properties[key]=convert(properties[key],schemas.get(schema)?.get(key));
+  const byName=new Map(),layers=[];
+  for(const [owner,features] of groups){
+    const base=owner.title||'Layer '+(layers.length+1);
+    let name=base,n=2;
+    while(byName.has(name))name=base+' ('+(n++)+')';
+    byName.set(name,features);
+    const geometry=[...new Set(features.map(f=>f.geometry.type))].join(', ');
+    layers.push({name,geometry,rows:features.length,crs:'EPSG:4326'});
+  }
+  if(list||choose&&layers.length>1)return {layers};
+  if(layer===undefined&&layers.length>1)throw Error('Choose a KML layer.');
+  const features=byName.get(layer??layers[0].name);
+  if(!features)throw Error('The requested layer is unavailable. Choose a listed layer.');
   return {geojson:JSON.stringify({type:'FeatureCollection',features}),crs:'EPSG:4326'};
 }
 module.exports={kml};

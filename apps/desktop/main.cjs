@@ -554,11 +554,19 @@ ipcMain.on('spatial', (event, epoch, op) => {
   if (op === 'clear_analysis') send({ op, epoch });
 });
 let converted,sampleViews;
-async function openSpatial(file, add = false, source) {
+async function openSpatial(file, add = false, source, layer) {
   if (loading || pendingAnalysis || closing) throw Error('Wait for the active operation.');
   loading = true;
   try {
-    converted = await sql.convert(file);
+    const epoch=latest?.epoch;
+    const result=await sql.convert(file);
+    if(result.layers&&/\.kml$/i.test(file)){
+      const {layers,bytes}=result;
+      loading=false;
+      if(!closing&&epoch===latest?.epoch)panel('connect',{entry:{database:{name:path.basename(file),bytes,add,layer,layers}}});
+      return;
+    }
+    converted=result;
     if (closing) return finishImport();
     openFile(converted.target, undefined, add, converted.fields, source);
   } catch (e) {
@@ -569,7 +577,7 @@ async function openSpatial(file, add = false, source) {
 ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
-  if(!['gpkg','sqlite','gdb.zip'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
+  if(!['gpkg','sqlite','gdb.zip','kml'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
       !(layer===null||typeof layer==='string'))throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
   if(layer===null)return sql.packageFile(bytes,null,kind);
   const add=sourceMode(event);
@@ -780,7 +788,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
 });
 const fileTypes=require('../shared/formats82.cjs');
 const dataExtensions=fileTypes.extensions(true);
-async function importFile(file,add=false,source){
+async function importFile(file,add=false,source,layer){
   if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add,source);
   else if (/\.sqlite$/i.test(file)){
     const epoch=latest?.epoch;
@@ -793,7 +801,7 @@ async function importFile(file,add=false,source){
         panel('connect',{entry:{database:{bytes,name:path.basename(file),add}}});
     }finally{await handle.close()}
   }
-  else if (/\.(gpkg|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source);
+  else if (/\.(gpkg|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source,layer);
   else if(/\.gda$/i.test(file)){
     if(add)throw Error('Open projects separately.');
     if(loading||closing||pendingAnalysis||pendingEdit)throw Error('Wait for the active operation.');
@@ -809,16 +817,17 @@ async function importFile(file,add=false,source){
 ipcMain.on('open-drop', async (event,file,epoch)=>{
   if(!fromSource(event))return;
   const add=sourceMode(event);
+  const layer=fromPanel(event,'connect')?panels.get('connect').args.entry?.layer:undefined;
   const current=()=>!closing&&epoch===latest?.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current()||typeof file!=='string'||!path.isAbsolute(file)||
     !fileTypes.extensions().includes(path.extname(file).slice(1).toLowerCase()))return;
   try{
     if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
     const source=add?null:await localSource(file);
-    if(current())await importFile(file,add,source);
+    if(current())await importFile(file,add,source,layer);
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
-async function fileDialog(action,filter) {
+async function fileDialog(action,filter,layer) {
   const project = { name: 'GeoDa Next project', extensions: ['gda','gdan'] };
   try {
     if (action === 'SAVE') {
@@ -851,7 +860,7 @@ async function fileDialog(action,filter) {
     if(filter==='project'&&!/\.gdan?$/i.test(file))throw Error('Choose a GeoDa project (.gda or .gdan).');
     if(add===true&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
     const source=add?null:await localSource(file);
-    if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source);
+    if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source,layer);
   } catch (error) {
     dialog.showErrorBox('File error', error.message);
   }
@@ -903,7 +912,7 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
     return;
   }
   if(action==='OPEN'&&sourceMode(event)==='overlay'&&!loading)return fileDialog('OVERLAY',fileType);
-  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType);
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,fileType==='kml'&&typeof base==='string'?base:undefined);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });

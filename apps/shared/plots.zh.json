@@ -1,4 +1,7 @@
 {
+  "Open WGS 84 points or polygons. For multiple KML folders, select a layer. External links and lines are unsupported.": "打开 WGS 84 点或面。KML 包含多个文件夹时可选择图层。不支持外部链接和线。",
+  "Choose a KML with at most 512 layers.": "请选择最多含 512 个图层的 KML 文件。",
+  "Choose a KML layer.": "请选择 KML 图层。",
   "Observation keys": "观测标识",
   "Double-click or use the arrows to include at least two numeric variables.": "双击变量或使用箭头，至少加入两个数值变量。",
   "Maximum number of axes": "最多可用轴数",

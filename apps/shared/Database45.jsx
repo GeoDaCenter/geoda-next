@@ -47,7 +47,7 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}){
     try{
       if(layer===null){setLayers([]);setFile(null);choose('');}
       const [{bytes}]=await spatialFiles([source]);
-      const result=await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.sqlite$/i.test(source.name)?'sqlite':'gpkg');
+      const result=layer===null&&database?.layers?database:await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.kml$/i.test(source.name)?'kml':/\.sqlite$/i.test(source.name)?'sqlite':'gpkg');
       if(layer===null){
         const first=initialLayer(result.layers);
         const preferred=database?.layer;
