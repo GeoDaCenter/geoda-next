@@ -233,8 +233,8 @@ export const workspaceTools=[
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
-  tool('calculator','Calculator Special and Univariate. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
-    {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate)),x:string(),a:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
+  tool('calculator','Calculator Special, Univariate and Bivariate. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
+    {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate)),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
   tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period.',
     {epoch,revision:string(24),field:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
   tool('selection_tool','Apply a single Selection Tool edit using the current revision. For new, sub (intersect, or start from all if empty) and append, give field, min and max inclusive. Missing replaces the selection using only field. Neighbors expands one order using optional weights name. Clear and invert take no options. Returns counts and up to 200 selected keys.',
@@ -743,12 +743,18 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_calculator'){
     const {epoch,field,offset=0,limit=100,...options}=args;
     if(field&&(args.offset!=null||args.limit!=null))throw Error('Page only a preview');
-    if(Object.hasOwn(operations.univariate,options.op)){
+    const pair=Object.hasOwn(operations.bivariate,options.op);
+    if(pair){
+      if((options.y==null)===(options.b==null))throw Error('Supply y or b');
+      options.y??=options.b;
+      delete options.b;
+    }
+    if(pair||Object.hasOwn(operations.univariate,options.op)){
       if((options.x==null)===(options.a==null))throw Error('Supply x or a');
       options.x??=options.a;
       delete options.a;
       options.method=options.op;
-      options.op='univariate';
+      options.op=pair?'bivariate':'univariate';
     }
     if(options.op==='normal'){
       options.mean??=0;

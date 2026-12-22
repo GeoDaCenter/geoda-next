@@ -1,4 +1,5 @@
 import React from 'react';
+import {groupOf} from './time20.mjs';
 import {TimeOperands32} from './Table32.jsx';
 import { Lag22, RateWeights22 } from './Lag22.jsx';
 import { rateTools } from './rates19.cjs';
@@ -38,6 +39,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
   function choose(id) {
     if (mode === id) return;
     if(id==='special')return update(specialDefaults);
+    if(id==='bivariate')return update({mode:id,op:'add',x:'',a:'',y:'',b:''});
     if(id==='univariate')return update({mode:id,op:'assign',x:'',a:''});
     const name=stats.project?.activeWeights||'';
     if (id==='lag') {
@@ -71,6 +73,17 @@ export function Calculator17({children,field, fields, settings, update, warning,
       </div>
     );
   }
+  const operator=operations[mode]&&<label className={mode==='special'?'tool-wide':undefined}>{t('Operator')}
+        <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
+          {Object.entries(operations[mode]).map(([name,label])=>
+            <option key={name} value={name}>{t(label)}</option>)}
+        </select>
+      </label>;
+  function describe(key,constant){
+    const group=settings[key+'All']&&groupOf(stats.time??stats.theme?.time,settings[key]);
+    return group?group.name+' ('+t('All Times')+')':settings[key]||constant||'…';
+  }
+  const left=describe('x',a),right=describe('y',b);
   return <>
     <div className="spatial-method" role="group" aria-label={t('Calculator mode')}
       style={{gridTemplateColumns:'repeat(auto-fit, minmax(85px, 1fr))'}}>
@@ -100,14 +113,19 @@ export function Calculator17({children,field, fields, settings, update, warning,
         Events must be nonnegative and the base must be positive.</small>
     </>}
     {operations[mode] && <>
-      <label className={mode==='univariate' ? undefined:'tool-wide'}>{t('Operator')}
-        <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
-          {Object.entries(operations[mode]).map(([name,label])=>
-            <option key={name} value={name}>{t(label)}</option>)}
-        </select>
-      </label>
-      {mode!=='special' && operand('x',mode==='univariate' ? 'Variable / Constant':'Left variable',x,'a',a)}
-      {mode==='bivariate' && operand('y','Right variable',y,'b',b)}
+      {mode==='bivariate'?<>
+        <div className="tool-wide calc-pair">
+          {operand('x','Left variable / constant',x,'a',a)}
+          {operator}
+          {operand('y','Right variable / constant',y,'b',b)}
+        </div>
+        <output id="calc-equation" className="tool-wide">
+          {field||t('Result')} = {left} {({add:'+',subtract:'−',multiply:'×',divide:'/',power:'^'})[op]} {right}
+        </output>
+      </>:<>
+        {operator}
+        {mode==='univariate'&&operand('x','Variable / Constant',x,'a',a)}
+      </>}
       {op==='shuffle' && <>
         <label><input type="checkbox" id="calc-fixed-shuffle" checked={!!settings.fixedShuffle}
           onChange={e=>change({fixedShuffle:e.target.checked,shuffleSeed:settings.shuffleSeed??'123456789'})}/>{t('Use specified seed')}</label>

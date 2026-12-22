@@ -23,9 +23,9 @@ export function Calculation96({profile,active,ready,select}) {
       title={'Select '+number(slots.length)+' records · '+number(selected)+' selected'}
       onClick={()=>select(slots)}
       style={{height:'auto',padding:'5px 8px',fontSize:11,fontVariantNumeric:'tabular-nums',textAlign:'left',
-        borderColor:selected?'#d56724':'#c4d5df',backgroundColor:selected?'#ffeddd':'white',
-        color:selected?'#8f3506':'#163d55',backgroundImage:share&&!selected?
-          'linear-gradient(to right,#d6efea '+share+'%,transparent '+share+'%)':undefined}}>
+        borderColor:selected?'#d56724':'#c4d5df',backgroundColor:selected?'#ffeddd':'transparent',
+        color:selected?'#8f3506':'inherit',backgroundImage:share&&!selected?
+          'linear-gradient(to right,#139b882b '+share+'%,transparent '+share+'%)':undefined}}>
       {text} <b>{selected&&!complete?number(selected)+' / ':''}{number(slots.length)}</b>
     </button>;
   }

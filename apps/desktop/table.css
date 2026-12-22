@@ -307,6 +307,14 @@ nav button { width: 26px; font-size: 16px; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .tool-wide { grid-column: 1 / -1; }
+.calc-pair {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(100px,0.5fr) minmax(0,1fr);
+  align-items:end;
+  gap:10px;
+}
+#calc-equation { text-align:center; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+@container (max-width:620px) { .calc-pair { grid-template-columns:minmax(0,1fr); } }
 .tool-grid label {
   font-size: 11.5px;
   font-weight: 550;

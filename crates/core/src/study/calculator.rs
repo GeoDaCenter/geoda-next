@@ -131,8 +131,40 @@ fn transform(mut v: Vec<f64>, method: Unary, seed: Option<u32>) -> Result<Vec<f6
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Binary {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Power,
+}
+
+impl Binary {
+    fn apply(&self, x: f64, y: f64) -> f64 {
+        if !x.is_finite() || !y.is_finite() {
+            return f64::NAN;
+        }
+        match self {
+            Self::Add => x + y,
+            Self::Subtract => x - y,
+            Self::Multiply => x * y,
+            Self::Divide if y == 0. => f64::NAN,
+            Self::Divide => x / y,
+            Self::Power if (x == 0. && y < 0.) || (x < 0. && y.fract() != 0.) => f64::NAN,
+            Self::Power => libm::pow(x, y),
+        }
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Operation {
+    Bivariate {
+        method: Binary,
+        x: Operand,
+        y: Operand,
+    },
     Univariate {
         method: Unary,
         x: Operand,
@@ -157,8 +189,18 @@ enum Operation {
 pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let op: Operation = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
-    let nullable = matches!(op, Operation::Univariate { .. });
+    let nullable = matches!(
+        op,
+        Operation::Univariate { .. } | Operation::Bivariate { .. }
+    );
     let values: Vec<f64> = match op {
+        Operation::Bivariate { method, x, y } => {
+            let mut values = x.resolve(ds)?;
+            for (v, right) in values.iter_mut().zip(y.resolve(ds)?) {
+                *v = method.apply(*v, right);
+            }
+            values
+        }
         Operation::Univariate { method, x, seed } => transform(x.resolve(ds)?, method, seed)?,
         Operation::Normal {
             seed,

@@ -17,14 +17,15 @@ export function ResultChoice121({columns,value,onChange,undo,restore}){
 }
 
 export function Confirm121({review,confirm,setConfirm,busy}){
+  const t=usePlotText();
   const {changed,cleared,filled,missing,field}=review;
-  return <div role="group" aria-label="Confirm replacement" style={{background:'#fff3e6',color:'#6c411e',
+  return <div role="group" aria-label={t('Confirm replacement')} style={{background:'#fff3e6',color:'#6c411e',
       fontSize:13,lineHeight:1.5,padding:10,borderRadius:7,margin:'6px 0'}}>
     <strong id="calc-review" data-changed={changed} data-cleared={cleared} data-filled={filled}
-      data-missing={missing}>{field} · {changed.toLocaleString('en-US')} changed · {cleared} cleared · {filled} filled · {missing} missing</strong>
-    <div>Applies to all rows, including unselected rows. The source file stays unchanged.
-      Reopen Calculator to undo before another variable edit or project reload.</div>
-    {!!changed&&<label style={{display:'flex',gap:8,alignItems:'center',marginTop:5}}>Type {field} to confirm
+      data-missing={missing}>{field} · {changed.toLocaleString('en-US')} {t('changed')} · {cleared} {t('cleared')} · {filled} {t('filled')} · {missing} {t('missing')}</strong>
+    <div>{t('Applies to all rows, including unselected rows. The source file stays unchanged.')}
+      {t('Reopen Calculator to undo before another variable edit or project reload.')}</div>
+    {!!changed&&<label style={{display:'flex',gap:8,alignItems:'center',marginTop:5}}>{t('Type the field name to confirm')} · {field}
       <input type="text" id="calc-confirm" value={confirm} autoComplete="off" disabled={busy}
         style={{padding:'5px 8px',background:'white',color:'#193751',minWidth:65,width:134,border:'1px solid #c3aa8a',borderRadius:5}}
         onChange={e=>setConfirm(e.target.value)}/>

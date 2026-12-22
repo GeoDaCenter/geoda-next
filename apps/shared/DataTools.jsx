@@ -16,7 +16,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
-import { specialDefaults,specialOptions,unaryOptions,dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
+import { specialDefaults,calculatorOptions,dateFormula, dates, formats, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -89,7 +89,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<Result117 {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
-      {!!existing&&<small className="tool-wide">Replacing {existing} requires a preview and typed confirmation.</small>}
+      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t('requires a preview and typed confirmation.')}</small>}
       </Calculator17>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
@@ -367,13 +367,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const rates=tool==='calculate' && ['rates','lag'].includes(settings.mode);
   if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
     try {
-      if(settings.mode==='univariate'){
-        unaryOptions(settings);
-        calculated=settings.op;
-      }else if(settings.mode==='special'){
-        specialOptions(settings);
-        calculated=settings.op;
-      }else calculated=formula(settings);
+      calculatorOptions(settings);
+      calculated=settings.op;
     }
     catch (e) { warning = e.message; calculated = ''; }
   }
@@ -625,13 +620,12 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       if (tool==='calculate' && allTimes(settings)) {
         // A grouped shuffle uses one permutation across every period.
         const series=settings.mode==='univariate'&&settings.op==='shuffle'
-          ? {...settings,fixedShuffle:true,shuffleSeed:String(unaryOptions(settings,true).seed)}:settings;
+          ? {...settings,fixedShuffle:true,shuffleSeed:String(calculatorOptions(settings,true).seed)}:settings;
         const next=await seriesPreview({
           time:stats.time??stats.theme?.time,settings:series,target:name,count:stats.rows,current,
-          calculate:({rate,field,settings,expression})=>rate
+          calculate:({rate,settings})=>rate
             ? client.rates({epoch,settings})
-            : settings.mode==='univariate'?client.calculator({epoch,options:unaryOptions(settings,true)})
-            : request({op:'calculate',field,expression}),
+            : client.calculator({epoch,options:calculatorOptions(settings,true)}),
         });
         if(current()&&next&&settings.mode==='lag')
           next.lagSteps=seriesPlan(stats.time??stats.theme?.time,settings,name);
@@ -668,8 +662,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           }
         : { field: name, expression: calculated, ...(existing&&{replace:true}) };
       let result;
-      if(tool==='calculate'&&['special','univariate'].includes(settings.mode)){
-        const options=settings.mode==='special'?specialOptions(settings,true):unaryOptions(settings,true);
+      if(tool==='calculate'&&['special','univariate','bivariate'].includes(settings.mode)){
+        const options=calculatorOptions(settings,true);
         const {keys,values}=await client.calculator({epoch,options});
         result={keys,values,sourceKeys:keys,field:name,seed:options.seed};
       }else result = await request({ op: tool, ...params });

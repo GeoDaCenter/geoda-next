@@ -81,6 +81,14 @@ export function unaryOptions({op,x,a,fixedShuffle,shuffleSeed},preview=false){
   return options;
 }
 
+export function calculatorOptions(settings,preview=false){
+  if(settings.mode==='special')return specialOptions(settings,preview);
+  if(settings.mode==='univariate')return unaryOptions(settings,preview);
+  const {op,x,a,y,b}=settings;
+  if(settings.mode!=='bivariate'||!Object.hasOwn(operations.bivariate,op))throw Error('Unknown operation.');
+  return {op:'bivariate',method:op,x:x||number(a),y:y||number(b)};
+}
+
 export function specialOptions({op,a,b,seed,fixed},preview=false) {
   if(op==='enumerate')return {op};
   const options={op,seed:fixed?seed32(seed):preview?crypto.getRandomValues(new Uint32Array(1))[0]:0};
