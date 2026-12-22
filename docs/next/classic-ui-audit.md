@@ -699,6 +699,10 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Next 保留旧 timeScale，支持 timeScaleX/Y 和每轴同步。两轴同步时按可用配对期间取范围，时间播放器保持年份差，换轴交换年份差方向。自动刻度留白仍与旧版略有差异。
 - visit241，中文 Electron 和英文 Chromium 通过。570 行 R² 0.249，截距 22.083，斜率 0.600，标准误及 t 值与旧版显示一致。验证移到 2000 × 2010、独立开关、换轴和 .gda 恢复，MCP 与 WebMCP 共用时间命令。深色点线截图 runs/phase241/lagged.png。
 
+### 跨端打包检查 · 阶段 241b
+
+旧桌面清单遗漏了 Category18、histogramClick、Calculator17 等命令依赖。组装时统一收集共享 .mjs，在包内实际导入两个工具注册表，失败则不能进入签名步骤。Teaching-241 本地构建验证 60 个工作区和 6 个地图工具加载、69 项资源校验和 macOS 深度严格签名通过。此项只检验打包与加载，逐项命令行为见各功能记录。
+
 ## 复核依据
 
 - `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.js` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。

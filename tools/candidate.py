@@ -59,14 +59,22 @@ def assemble(folder):
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
     for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
-                    "apps/shared/Shape17.mjs","apps/shared/geometry18.mjs","apps/shared/statmaps19.mjs","apps/shared/matrix19.mjs","apps/shared/plots32.mjs",
-                    "apps/shared/comparison46.mjs","apps/shared/lisa26.mjs","apps/shared/mapCommands.mjs","apps/shared/workspaceCommands.mjs","apps/shared/weightsCommand.mjs","apps/shared/time20.mjs","apps/shared/palette106.mjs","apps/shared/legend34.mjs",
+                    "apps/shared/*.mjs",
                     "tools/map-mcp.cjs","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, path)
+    # Exercise the packaged command graph before signing. In particular,
+    # the toolbar bundle does not cover the main process's ESM dependencies.
+    subprocess.run(["node", "--input-type=module", "-e", """
+        import {workspaceTools} from './apps/shared/workspaceCommands.mjs';
+        import {mapTools} from './apps/shared/mapCommands.mjs';
+        if (!workspaceTools.some(t => t.name === 'geoda_workspace_state') || !mapTools.length)
+            throw Error('Incomplete MCP tools');
+        console.log('PASS packaged MCP tools', workspaceTools.length, mapTools.length);
+    """], cwd=app, check=True)
     # Only the fixed classroom inventory travels with the app.
     for filename,batch,*_ in json.loads((app/"apps/shared/practice.json").read_bytes()):
         relative=Path("dist/practice")/filename
