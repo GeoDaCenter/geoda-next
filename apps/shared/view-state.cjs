@@ -255,7 +255,7 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 function resultViews(snapshot,view,fields){
   if(view.kind==='clusterMap'){
     const density=densityMaps.includes(view.method);
-    const limit=['skater','redcap','azp','maxp'].includes(view.method)?64:20;
+    const limit=['skater','redcap','azp','maxp','makespatial'].includes(view.method)?64:20;
     const values=fields?.find(f=>f.field===view.field)?.values;
     if(view.method==='match22'){
       const ids=view.matchIds;

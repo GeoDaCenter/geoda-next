@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {usePlotText} from './locale.jsx';
-import {Regions,swatch} from './Advanced.jsx';
+import {Regions} from './Advanced.jsx';
+import {clusterSwatch as swatch} from './clusterViews.cjs';
 
 const mode=e=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 const sum=values=>values.reduce((s,x)=>s+x,0);
@@ -42,7 +43,7 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,pr
       return <div key={i} hidden={preview!==i} data-tree123={t(i?'After':'Before')+' · '+(index+1)} data-counts={counts.join()}
         data-move-map={i} data-ratio={ratio(state)} data-parts={sum(state.components)}>
         <strong>{t('Connected parts')} · {sum(state.components)}　BSS/TSS {ratio(state).toFixed(5)}</strong>
-        <Regions mapStyle={style} {...{data,onSelect,onPreview,onCancel,mode,selected,values}}/>
+        <Regions pointColors={values.map(v=>swatch(v-1))} mapStyle={style} {...{data,onSelect,onPreview,onCancel,mode,selected,values}}/>
       </div>
     })}
     {m.from===m.to&&<p className="note21">{t('Both parts already belong to the same cluster. Labels do not change.')}</p>}

@@ -137,7 +137,7 @@ export function RegionResults({hideMap=false,onSaveError,page,style,output,origi
     <p>{display.metrics.components.every(v=>v===1)?t('All clusters contiguous'):display.metrics.components.filter(v=>v>1).length+' '+t('fragmented clusters')}</p>
     {children}
     <div hidden={hideMap||page==='summary'}><Regions pointColors={display.values.map(v=>swatch(v-1))} mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
-    {!source && <SaveHierarchy {...{data,run,output,onSaveError}} result={{labels:display.values,model:field}}/>}
+    {!source&&(!hideMap||page) && <SaveHierarchy {...{data,run,output,onSaveError}} result={{labels:display.values,model:field}}/>}
     <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
     <RegionTable {...{result:display,selected:active,onSelect}}/></div>
   </>
@@ -167,7 +167,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
   const output=useState(defaultField),[fixed,fix]=useState(true);
   const cols=Object.keys(data.columns);
   const named=kind==='makespatial';
-  const reset=()=>spatialDefaults(data,kind,initial?.method);
+  const reset=()=>({...spatialDefaults(data,kind,initial?.method),...(named&&data.hasWeights?{weights:'active'}:{})});
   const [o,set]=useState(()=>restore?.options??reset());
   const initFields=()=>cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3);
   const [fields,choose]=useState(()=>restore?.fields.length?restore.fields:initFields());
@@ -204,11 +204,12 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
     else if(autoRestore(restore,data))compute();
     else fail(t('Review settings and run again.'));
   },[]);
+  const alreadyConnected=named&&r?.spatial?.before?.metrics.components.every(n=>n===1);
   const original=!!(o.sourceClusters&&r?.spatial?.before);
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,regionalSummary(data.keys,shown));
+    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(named?{alreadyConnected}:{})});
   },[shown,o]);
   const style={shape:o.shape,background:o.background};
   const update=p=>set(prev=>({...prev,...p}));
@@ -284,7 +285,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
               <button type="button" onClick={()=>patch({seed:random()})}>{t('Change Seed')}</button></>}
           </>}
         </>}
-        {kind==='scmeans'&&<button type="button" data-region-publish="" disabled={!r||original||!output[0].trim()}
+        {connected&&<button type="button" data-region-publish="" disabled={!r||original||preview!==2||!output[0].trim()}
           onClick={()=>article.current.querySelector('#hierarchy-save')?.click()}>{t('Save / Show Map')}</button>}
         {connected&&<label>{t('Save Cluster in Field')}<input data-region-output="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>}
         <div className="top21">
@@ -297,11 +298,12 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
       <div className="top21"><strong>{data.name} · {data.keys.length} {t('observations')}</strong>
         <output>{selected.length} {t('selected')}</output><button onClick={onClose}>{t('Close')}</button></div>
       {error&&<p role="alert">{error}</p>}
-      {o.traceRepair&&r?.spatial?.before&&<Repair111 {...{preview,previewStep,style}} result={r} {...{data,...link}} selected={new Set(selected)}/>}
+      {alreadyConnected&&<p role="status" data-already-connected="">{t('All original clusters are connected. No moves are needed.')}</p>}
+      {!alreadyConnected&&o.traceRepair&&r?.spatial?.before&&<Repair111 {...{preview,previewStep,style}} result={r} {...{data,...link}} selected={new Set(selected)}/>}
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
       {r?.axesComparison&&<Features127 fits={r.axesComparison} change={setAxis} {...{axis,data,selected,...link}}/>}
-      {r?<RegionResults hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={kind==='scmeans'?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?<RegionResults hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{t(named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.')}</p>}
     </article>
   </AnalysisFrame>;

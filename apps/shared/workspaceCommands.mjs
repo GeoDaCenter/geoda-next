@@ -241,7 +241,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
-  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral, Hierarchical, DBSCAN, DBSCAN*, HDBSCAN, SC K Means, SCHC, SKATER, REDCAP, AZP or max-p with a label field to open a linked Unique Values map. Match maps also support openMap. They retain all target categories, save original target IDs and leave unmatched rows blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
+  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral, Hierarchical, DBSCAN, DBSCAN*, HDBSCAN, SC K Means, SCHC, SKATER, REDCAP, AZP, max-p or Make Spatial with a label field to open a linked Unique Values map. Match maps also support openMap. They retain all target categories, save original target IDs and leave unmatched rows blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),openMap:bool,coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins.',
     {epoch,id,bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
@@ -1589,7 +1589,7 @@ export async function workspaceCommand(name,args,host){
       throw Error('Unique Values supports up to 64 categories. Save the field without a map.');
     if(args.openMap&&!args.field)throw Error('Choose a cluster label field to open a map');
     if(args.openMap&&!clusterMapKinds.includes(prior.kind))throw Error('This result does not support a unique values cluster map');
-    if(args.openMap&&prior.kind==='scmeans'&&prior.options.sourceClusters)
+    if(args.openMap&&['scmeans','makespatial'].includes(prior.kind)&&prior.options.sourceClusters)
       throw Error('Show the contiguous result before opening its map.');
     const resultView=args.openMap?{kind:'clusterMap',method:prior.kind,field:fields[0].field,
       ...(prior.kind==='match22'?{matchIds:prior.summary.targetIds}:prior.kind==='ward'?{k:prior.options.k}:prior.kind==='dbscan30'?{star:prior.options.method==='star'}:{})}:undefined;
