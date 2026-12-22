@@ -129,7 +129,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       {kind==='mapOutput'?(
         <OutputMap {...props} model={state.output} {...{owner,epoch,mapReady}}/>
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
-        <Pairs23 {...props}/>
+        <Pairs23 {...props} initialFit={state.lisaResult?.fit}/>
       ) : kind==='neighborMatch' ? (
         <Neighbor28 {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult}/>
       ) : lisaKinds.includes(kind) ? (

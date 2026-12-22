@@ -1,5 +1,6 @@
 import React,{useState,useRef} from 'react';
 
+import {usePlotText} from './locale.jsx';
 const labels={
   euclidean:'Euclidean · √Σ(Δz)²',
   cityblock:'Manhattan · Σ|Δz|',
@@ -7,6 +8,7 @@ const labels={
 };
 
 export function DrawOptions80({o,edit,scatter,number,pick,check}){
+  const t=usePlotText();
   const [changing,set]=useState(false),line=useRef(null);
   const legacy=!scatter&&o.sampling==='legacy';
   return <>
@@ -14,22 +16,23 @@ export function DrawOptions80({o,edit,scatter,number,pick,check}){
     {number('size','Sample size',1,scatter?200000:1000000)}
     {check('Use Specified Seed',o.fixed,v=>{set(false);edit({fixed:v})})}
     {o.fixed&&<div className="seed80" ref={line}>
-      {changing?number('seed','Seed',0,4294967295):<span>Seed {o.seed}</span>}
+      {changing?number('seed','Seed',0,4294967295):<span>{t('Seed')} {o.seed}</span>}
       <button type="button" onClick={()=>{
         if(!changing||line.current?.querySelector('[aria-label="Seed"]')?.reportValidity())set(!changing);
-      }}>{changing?'Done':'Change'}</button>
+      }}>{t(changing?'Done':'Change')}</button>
     </div>}
-    <small>{legacy?'Original GeoDa may repeat a pair or draw a site with itself. Its index rule excludes the last record.':
-      'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.'}</small>
+    <small>{t(legacy?'Original GeoDa may repeat a pair or draw a site with itself. Its index rule excludes the last record.':
+      'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.')}</small>
   </>
 }
 export function DrawReport80({r}){
+  const t=usePlotText();
   const {seed,requested,legacy,selfPairs,sampleMaximum}=r.draws;
   const num=n=>n.toLocaleString('en-US');
   return <div className="pair-readout" data-draws80={JSON.stringify({...r.draws,evaluated:r.evaluated})}>
-    <b>{legacy?'Original GeoDa':'Distinct pairs'}</b> · Seed {seed} · {num(requested)} requested · {num(r.evaluated)} drawn
-    {legacy?' · '+num(selfPairs)+' self-pairs':' · '+num(r.total)+' possible'}
-    {sampleMaximum?' · limit based on the sample':''}
+    <b>{t(legacy?'Original GeoDa':'Distinct pairs')}</b> · {t('Seed')} {seed} · {num(requested)} {t('requested')} · {num(r.evaluated)} {t('drawn')}
+    {legacy?' · '+num(selfPairs)+' '+t('self-pairs'):' · '+num(r.total)+' '+t('possible')}
+    {sampleMaximum?' · '+t('limit based on the sample'):''}
   </div>
 }
 export function PairDetails80({r,fields,metric,linked,data}){

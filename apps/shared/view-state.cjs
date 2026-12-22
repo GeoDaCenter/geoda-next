@@ -14,7 +14,8 @@ const {cartOptions}=require('./cartogram.cjs');
 const {coOptions}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
 const {moranKinds,moranOptions}=require('./moranViews.cjs');
-const counts={...Object.fromEntries(moranKinds.map(k=>[k,-1])),...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const {pairKinds,pairOptions}=require('./pairViews.cjs');
+const counts={...Object.fromEntries(pairKinds.map(k=>[k,-1])),...Object.fromEntries(moranKinds.map(k=>[k,-1])),...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -92,7 +93,7 @@ function analysisOptions(kind,fields,o){
 const {indicatorFields,mapIndicator}=require('./indicatorViews.cjs');
 const relatedFields=['initialField','upperField','indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
-  return [...new Set([...v.fields,...(['validity22','match22'].includes(v.kind)?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
+  return [...new Set([...v.fields,...(pairKinds.includes(v.kind)?v.options.coordinates:[]),...(['validity22','match22'].includes(v.kind)?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
   return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
@@ -344,6 +345,7 @@ function viewState(kind,fields,options={},rect){
       !Number.isInteger(intervals)||intervals<0||intervals===1||intervals>30)return null;
     view.options={connectivity,axes,statistics,intervals,barColor};
   }
+  if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
@@ -474,6 +476,7 @@ function editViews(views,edit,project){
   const mapped=f=>f===rename[0]?rename[1]:f;
   return views.map(v=>{
     const options={...v.options};
+    if(pairKinds.includes(v.kind))options.coordinates=options.coordinates.map(mapped);
     if(v.kind==='validity22')options.additional=options.additional.map(v=>mapIndicator(v,mapped));
     if(['validity22','match22'].includes(v.kind))for(const key of ['originIndicator','targetIndicator'])options[key]=mapIndicator(options[key],mapped);
     for(const key of relatedFields)if(options[key])options[key]=mapped(options[key]);

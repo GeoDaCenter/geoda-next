@@ -30,7 +30,7 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
-|21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
+|21|Spatial Correlogram|操作，参数窗口、15 组和 Apply，菜单另核源码|两端 15 组、自相关、过零距离、联动和项目恢复通过|见 21.1，下一项 Distance Scatter Plot|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
@@ -378,6 +378,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 共享 Rust moran23/24 计算，Desktop/Web 窗口增加颜色、状态、取消变量修改、双变量方向和暗色显示。MCP/WebMCP 用 moran、moranBi、moranDiff、moranEB，geoda_moran_results 分页读值、读取单变量解析推断或写回新列。权重空串指一阶 Queen，@rook 指 Rook，也可用已保存名称。
 - visit187 在 Electron/Metal 与 Chromium/Wasm 完成控制、着色、解析推断、LOWESS、999 次置换、DuckDB .gda 保存和四窗口恢复。Oaxaca p_PHA20 为 0.286064，滞后 p_PHA10 为 −0.008251（p=0.363），差分 0.278891，DIS20/PTOT20 EB 0.268021，写回三列 570 行。moran-state187 另测跨组拒绝、范围和编辑时清除过期结果。最后补译画布提示并构建。
 - 差异：没有现成矩阵仍可自动生成 Queen/Rook。旧版无权重初始提示、静态分组的叠加回归呈现、系统剪贴板及附加推断说明翻译待核。
+
+### 21.1　Spatial Correlogram · 阶段 188
+
+- 在旧版 Oaxaca 实开 Correlogram Parameters，核对变量、距离、10 组、Max Distance、All Pairs、Random Sample、种子和 Apply。570 个观测的全配对为 162,165。改 15 组运行并关闭参数框，图保留。右键自动化超时，Change Parameters、Edit LOWESS Parameters、View、Save Results 的菜单结构以 menus.xrc 和 CorrelParamsDlg.cpp 补核。尚未逐项实点旧版菜单和导出 CSV。
+- 对照[教材 §15.3](https://lanselin.github.io/introbook_vol1/spatial-correlogram.html)的频数图、空心点、零线和双图标尺。Rust 提供最近距离最小值和最大距离，大样本标明上界。千格滑块中点估算 17,095 对，估计与实测分列。Next 统计表纵向排布，Help 就地说明。默认不重复抽样，保留旧版有放回选项。
+- 桌面中文深色 Electron/Metal、Web 英文 Chromium/Wasm 实测 ItalyBanks 的 LLP_16、COORD_X/Y，150,000 内 6,579 对，15 组频数和自相关逐项对照，首次过零 52,203.683。右键 View 打开统计，末组 593 对联动 228 条，MCP/WebMCP 的 geoda_pair_rows 末页 8 个键。改 LOWESS 带宽后两端保存重开 .gda 恢复设置和分组。已修复桌面重开时距离范围与拟合并发争用。见 visit188.cjs 和 runs/phase188。
 
 ## 复核依据
 

@@ -323,15 +323,17 @@ impl Search {
         let neighbors = search.scan(slot, n - 1, f64::INFINITY)?;
         Ok((search, neighbors))
     }
-    fn nearest(&self) -> Result<(f64, usize), String> {
+    fn nearest(&self) -> Result<(f64, usize, f64), String> {
+        let mut minimum = f64::INFINITY;
         let mut threshold = 0_f64;
         let mut duplicates = 0;
         for i in 0..self.order.len() {
             let d = self.scan(i, 1, f64::INFINITY)?[0].1;
             threshold = threshold.max(d);
+            minimum = minimum.min(d);
             duplicates += usize::from(d == 0.);
         }
-        Ok((threshold, duplicates))
+        Ok((threshold, duplicates, minimum))
     }
 }
 fn limits(a: &[f64]) -> (f64, f64) {
@@ -342,7 +344,7 @@ fn limits(a: &[f64]) -> (f64, f64) {
 }
 pub fn describe(ds: &Dataset, params: &Value) -> Result<Value, String> {
     let s = Search::new(ds, &parse(params)?)?;
-    let (threshold, duplicates) = s.nearest()?;
+    let (threshold, duplicates, min_distance) = s.nearest()?;
     // A range slider needs an upper bound. Avoid an all-pairs pass for
     // large tables and label the conservative bound explicitly.
     let n = s.order.len();
@@ -364,7 +366,7 @@ pub fn describe(ds: &Dataset, params: &Value) -> Result<Value, String> {
         }))
     };
     Ok(
-        json!({"threshold":threshold,"maxDistance":max_distance,"exact":exact,"duplicates":duplicates,"units":s.units}),
+        json!({"threshold":threshold,"minDistance":min_distance,"maxDistance":max_distance,"exact":exact,"duplicates":duplicates,"units":s.units}),
     )
 }
 
