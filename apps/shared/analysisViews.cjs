@@ -36,7 +36,7 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=name==='transform'?(kind==='mds'||kind==='pca'?one('z','center'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=name==='transform'?(kind==='pca'?one('z','center','raw','mad','adjust','range'):kind==='mds'?one('z','center'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;

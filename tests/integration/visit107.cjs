@@ -32,6 +32,9 @@ async function loading107(step,arg){
     return n;
   };
   if(step==='above'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await wait(()=>all('[data-variable]').length===16,'SDOH');
     await click('.atool form button[type=submit]');
     await click('[data-loadings-panel] summary');

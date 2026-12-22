@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import {autoRestore} from './view-state.cjs';
 import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
 import {clusterSummary} from './clusterViews.cjs';
@@ -443,6 +444,7 @@ export function AnalysisTool(props) {
 function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
+  const t=usePlotText();
   const saved=!rateSetup&&view?.kind===kind&&methods.includes(kind)?view.options:null;
   const restored=saved?splitAnalysis(kind,saved):null;
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
@@ -491,13 +493,14 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
   const initialTheme='geoquantile';
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
+  const example=pca&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
   const init = () => {
+    if(pca)return [];
     if (examples.length) return examples[0].x;
     if (chapter) return banks;
     if (spirals) return ['x','y'];
     if (ceara) return cearaFields;
     if (azExample) return ['ue90'];
-    if (pca && sdohFields.every(c=>columns.includes(c)))return sdohFields;
     if (embedding) {
       if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
     }
@@ -649,7 +652,9 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral?clusterSummary(data.keys,result.values,result.metrics.sizes):
-      {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion}:{})};
+      {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
+        cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
+        loadings:result.pca.loadings,squared:result.pca.squared}:{})};
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
       if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
@@ -691,15 +696,15 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                         <i className="akey" style={{ '--swatch': swatch(i) }} />
                       )}
                     {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
-                    <span title={label}>{result.map?rateLabel(label):label}</span> · {slots.length}
+                    <span title={label}>{result.map?rateLabel(label):t(label)}</span> · {slots.length}
                   </button>
                 ))}
               </div>
             );
   return (
-    <AnalysisFrame heading={title+' · '+data.name}
+    <AnalysisFrame pageLabel={t} heading={title+' · '+data.name}
       actions={<>
-        <label><input type="checkbox" checked={summary} onChange={e=>setSummary(e.target.checked)}/>Display Statistics</label>
+        <label><input type="checkbox" checked={summary} onChange={e=>setSummary(e.target.checked)}/>{t('Display Statistics')}</label>
           {(extra || smooth) && result && (
             <button
               data-export=""
@@ -726,9 +731,12 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
           (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
-          <><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
+          pca?<h2>{t('PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
+          {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
+            {t('Use textbook variables')} ({example.length})
+          </button>}
           {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
           {isRate&&<div className="rate-variables">{fields.map((field,i)=>
             <label key={i}>{i?'Base Variable':'Event Variable'}
@@ -843,7 +851,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                 : undefined
             }
           >
-            <button type="submit" disabled={incomplete}>{busy ? 'Running…' : isRate?'OK':'Run'}</button>
+            <button type="submit" disabled={incomplete}>{t(busy ? 'Running…' : isRate?'OK':'Run')}</button>
             <button
               type="button"
               onClick={() => {
@@ -861,25 +869,26 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
             >
-              Reset
+              {t('Reset')}
             </button>
+            {pca&&<button type="button" data-close="" onClick={onClose}>{t('Close')}</button>}
             {isRate&&!result&&<button type="button" data-close="" onClick={onClose}>Cancel</button>}
           </div>
         </fieldset>
-        <p>{embedding ? 'Select 2–32 complete numeric variables. Save scores to the active table.' : config.note}</p>
+        <p>{embedding ? t('Select 2–32 complete numeric variables. Save scores to the active table.') : config.note}</p>
       </form>
       <article className={zoning?"zone-results":undefined}>
         <div className="astatus" style={result?{display:"none"}:undefined}>
           <strong>
             {data.name} · {data.keys.length.toLocaleString()} rows
           </strong>
-          <span>{active.size} selected</span>
-          {!isRate&&<button data-close="" onClick={onClose}>Close</button>}
+          <span>{active.size} {t('selected')}</span>
+          {!isRate&&!pca&&<button data-close="" onClick={onClose}>Close</button>}
         </div>
         {error && (!isRate||result) && <p role="alert">{error}</p>}
         {!result && !error && (
           <p>
-            {busy
+            {pca?t(busy?'Computing…':'Choose at least two variables, then click Run.'):busy
               ? 'Computing…'
               : 'Choose variables and run the analysis. Select a group or a row to highlight it in all open views.'}
           </p>
@@ -905,7 +914,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                 </div>
               ))}
             </dl>
-            {!zoning && !(isRate&&result.map) && groupButtons}
+            {!zoning && !pca && !(isRate&&result.map) && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
@@ -971,9 +980,10 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
             {result.pca && <>
               <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
+              {groupButtons}
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>
               <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox" data-pca-reverse=""
-                checked={reverse} onChange={e=>setReverse(e.target.checked)}/> Reverse PC{axes[1]+1} sign in plots and maps</label>
+                checked={reverse} onChange={e=>setReverse(e.target.checked)}/>{t('Reverse {pc} sign in plots and maps').replace('{pc}','PC'+(axes[1]+1))}</label>
               {data.keys.length<=5000 && <ContributionPlot {...{fields,data,result,onSelect}} selected={active} index={axes[0]}/>}
 
             </>}

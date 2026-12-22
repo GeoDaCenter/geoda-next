@@ -1,4 +1,5 @@
 // Matrices feed both the PCA report and its downloadable plain-text version.
+export const transformLabels={raw:'Raw',center:'Demean',z:'Standardize (Z)',mad:'Standardize (MAD)',adjust:'Range Adjust',range:'Range Standardize'};
 export const pc=i=>'PC'+(i+1);
 export const number=n=>+n.toPrecision(7);
 export function reportTables(fields,fit){
@@ -14,7 +15,7 @@ export function reportTables(fields,fit){
   ];
 }
 export function reportText(fields,fit,options,tables=reportTables(fields,fit)){
-  return ['PCA · '+fit.solver+' · '+(options.transform==='z'?'Standardize (Z)':'Demean'),
+  return ['PCA · '+fit.solver+' · '+transformLabels[options.transform],
     'GeoDa suggested count: '+fit.recommended,'First count reaching 95%: '+fit.reaches95,
     ...(options.transform==='z'?['Kaiser criterion: '+fit.kaiser]:[]),
     ...tables.flatMap(([label,rows])=>[label,['Variable',...fields.map((_,i)=>pc(i))].join('\t'),
@@ -35,7 +36,7 @@ export function scoreSteps(columns,stats,result,transform,component,index,revers
   const sign=reverse?-1:1;
   const rows=stats.map(({field,mean,sd},i)=>{
     const value=columns[field][index];
-    const input=(value-mean)/(transform==='z'?sd:1);
+    const input=(value-(result.pca.offsets?.[i]??mean))/(result.pca.scales?.[i]??(transform==='z'?sd:1));
     const loading=sign*result.pca.loadings[component][i];
     const r2=result.pca.squared[component][i];
     return {field,value,input,loading,product:input*loading,r2};

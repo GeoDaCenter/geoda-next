@@ -26,7 +26,7 @@ async function controls(kind){
   const row=name=>candidates().find(c=>c.value===name).closest('label');
   check(new Set(candidates().map(c=>c.value)).size===n,'duplicate candidate');
   if(kind==='regression')check(!candidates().some(c=>c.value===document.querySelector('#model-y').value),'dependent variable');
-  if(kind==='colocation')check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
+  if(['colocation','pca'].includes(kind))check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
   else await click(q('[data-clear-variables]'));
   check(!chosen().length&&submit().disabled,'empty selection');
   const cap={pca:32,regression:16,scmeans:30}[kind];
@@ -70,11 +70,13 @@ async function controls(kind){
     await click(reset());
     check(chosen().join()===before.join()&&candidates().length===n,'reset');
     if(kind==='pca'){
+      for(const name of names)await click(row(name));
       await click(submit());
       await wait(()=>document.querySelector('[data-pca-results]')&&!submit().disabled);
-      await click(row(before[0]));
+      await click(row(names[0]));
       check(!document.querySelector('[data-pca-results]'),'stale result');
       await click(reset());
+      for(const name of names)await click(row(name));
       await click(q('.vp-switch button:last-child'));
       await click(submit());
       await wait(()=>document.querySelector('[data-pca-results]')&&!submit().disabled);

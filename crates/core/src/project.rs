@@ -248,7 +248,21 @@ impl Data {
                     return Err("Choose a valid number of principal components.".into());
                 }
                 let fit = crate::lesson_cluster::pca::fit(self.table.dataset(), &x, &options)?;
-                self.table.append_components(components, fit.scores)?;
+                let scores = if let Some(selection) = options.get("componentIndices") {
+                    let indices: Vec<usize> = serde_json::from_value(selection.clone())
+                        .map_err(|_| "Choose one-based principal component numbers.")?;
+                    if indices.len() != components.len() {
+                        return Err("Choose one component for each field.".into());
+                    }
+                    let mut columns: Vec<_> = fit.scores.into_iter().map(Some).collect();
+                    indices.into_iter().map(|i| {
+                        i.checked_sub(1).and_then(|k| columns.get_mut(k)).and_then(Option::take)
+                            .ok_or("Choose distinct valid principal component numbers.")
+                    }).collect::<Result<Vec<_>, _>>()?
+                } else {
+                    fit.scores
+                };
+                self.table.append_components(components, scores)?;
                 self.theme.refresh_fields(self.table.dataset());
                 Ok(())
             }

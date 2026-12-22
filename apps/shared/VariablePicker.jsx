@@ -2,7 +2,9 @@ import React,{useState} from 'react';
 
 // Keep the candidate order stable. The numbers show the order passed to the
 // analysis, including presets and any explicit coefficient reordering.
+import {usePlotText} from "./locale.jsx";
 export function VariablePicker({id,title='Select Variables',columns,fields,onChange,min=1,max=32}){
+  const t=usePlotText();
   const [filter,search]=useState('');
   const [selectedOnly,focus]=useState(false);
   const index=new Map(fields.map((name,i)=>[name,i]));
@@ -17,18 +19,18 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
   return <div id={id} className="variable-picker" role="group" aria-label={title}>
     <style>{styles}</style>
     <div className="vp-heading">
-      <strong>{title}</strong>
+      <strong>{t(title)}</strong>
       <button type="button" data-clear-variables="" disabled={!fields.length}
-        onClick={()=>{search('');change([])}}>Clear</button>
+        onClick={()=>{search('');change([])}}>{t('Clear')}</button>
     </div>
     <div className="vp-box">
-      {columns.length>8&&<input type="search" aria-label="Filter variables" placeholder="Filter variables"
+      {columns.length>8&&<input type="search" aria-label={t('Filter variables')} placeholder={t('Filter variables')}
         value={filter} onChange={e=>search(e.target.value)}
         onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}/>}
       <div className="vp-switch">
-        <button type="button" aria-pressed={!selected} onClick={()=>focus(false)}>All ({columns.length})</button>
+        <button type="button" aria-pressed={!selected} onClick={()=>focus(false)}>{t('All')} ({columns.length})</button>
         <button type="button" aria-pressed={selected} disabled={!fields.length}
-          onClick={()=>{focus(true);search('')}}>Selected ({fields.length})</button>
+          onClick={()=>{focus(true);search('')}}>{t('Selected')} ({fields.length})</button>
       </div>
       <div className="vp-list" key={selected?'chosen':'all'}>
         {visible.map(name=>{
@@ -41,12 +43,12 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
             {chosen&&<b aria-hidden="true">{index.get(name)+1}</b>}
           </label>
         })}
-        {!visible.length&&<div className="vp-empty">{columns.length?'No matching variables':'No eligible variables'}</div>}
+        {!visible.length&&<div className="vp-empty">{t(columns.length?'No matching variables':'No eligible variables')}</div>}
       </div>
     </div>
     <div className="vp-hint" aria-live="polite">
-      {fields.length<min?'Select at least '+min+(min===1?' variable.':' variables.'):
-       full?'Limit reached. Uncheck a variable to add another.':'Click again to deselect.'}
+      {fields.length<min?t('Select at least {min} variables.').replace('{min}',min):
+       t(full?'Limit reached. Uncheck a variable to add another.':'Click again to deselect.')}
     </div>
   </div>;
 }

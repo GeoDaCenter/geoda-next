@@ -31,6 +31,9 @@ async function inspect62(step){
     return {view,terms};
   };
   if(step==='start'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await set('[data-pca-method]','SVD');
     await set('[data-pca-transform]','z');
     await click('.atool form button[type=submit]');

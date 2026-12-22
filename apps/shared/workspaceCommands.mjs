@@ -73,7 +73,7 @@ const plotArgs={
   coOrder:list(0,66,string(17)),coColors:list(0,66,color),
   frame:integer(0,1000),cutoff:{type:'number'},revision:string(24),
   descending:bool,cumulative:bool,loop:bool,speed:integer(1,10),
-  solver:choice('SVD','Eigen'),standardization:choice('z','center'),axes:list(2,2,integer(0,31)),reverse:bool,
+  solver:choice('SVD','Eigen'),standardization:choice('z','center','raw','mad','adjust','range'),axes:list(2,2,integer(0,31)),reverse:bool,
   algorithm:choice('classic','smacof'),dimensions:integer(2,3),power:bool,epsilon:number(0,1e6),localFit:bool,
   initialization:choice('lab','build'),medoidMethod:choice('pam','clara','clarans'),samples:integer(1,50),
   sampling:number(.000001,1000),keepMedoids:bool,fastSwap:choice('on','off'),
@@ -144,6 +144,9 @@ export const workspaceTools=[
     {epoch,kind:choice(...rateKinds),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
+    {epoch,id,indices:list(1,32,integer(1,32)),fields:list(1,32,string(128)),reverse:list(0,32,integer(1,32))},
+    ['epoch','id','indices','fields']),
   tool('rate_save','Use rawField to also save the corresponding raw rate from a smoothed map. Save the rate (field), one-based legend category (categoryField), or both in new columns for a rate map or its independent referenceRate window. Returns a new epoch.',
     {epoch,id,field:string(64),rawField:string(64),categoryField:string(64)},['epoch','id']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
@@ -733,6 +736,24 @@ export async function workspaceCommand(name,args,host){
     await host.select(epoch,{base:args.revision,mode:args.mode,keys});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
+  }
+  if(name==='geoda_pca_save'){
+    if(prior.kind!=='pca'||!prior.ready)throw Error('Choose a fitted PCA');
+    const {indices,reverse=[]}=args,fields=args.fields.map(s=>s.trim());
+    if(indices.length!==fields.length||indices.some(k=>k>prior.fields.length)||new Set(indices).size!==indices.length||
+        reverse.some(k=>!indices.includes(k))||new Set(reverse).size!==reverse.length)
+      throw Error('Choose distinct component numbers and one field name per component');
+    const {columns}=await query({});
+    const used=new Set(columns.map(s=>s.toLowerCase()));
+    for(const field of fields){
+      if(!field||used.has(field.toLowerCase()))throw Error('Choose distinct new field names');
+      used.add(field.toLowerCase());
+    }
+    if(JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('PCA settings changed');
+    const {solver,transform}=prior.options;
+    const next=await host.edit(epoch,{components:fields,x:prior.fields,options:{solver,transform,componentIndices:indices,reverseComponents:reverse}});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return {epoch:next,indices,fields,rows:initial.rows};
   }
   if(name==='geoda_rate_save'){
     if(!prior.ready||(!referenceRows&&!rateKinds.includes(prior.kind)))throw Error('Choose a ready rate map');

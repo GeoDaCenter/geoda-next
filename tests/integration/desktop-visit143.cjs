@@ -27,7 +27,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase167'?require('./visit167.cjs').conditional:
+  const special=stage==='--phase168'?require('./visit168.cjs').pca:
+    stage==='--phase167'?require('./visit167.cjs').conditional:
     stage==='--phase166'?require('./visit166.cjs').pcp:
     stage==='--phase165'?require('./visit165.cjs').cube:
     stage==='--phase164'?require('./visit164.cjs').bubble:
@@ -49,7 +50,7 @@ async function run(){
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({bubble164:'.m20[data-explore=bubble]',cube165:'.m20[data-explore="3d"]',pcp166:'.m20[data-explore=pcp]',conditional167:'.m20[data-explore=conditional]',pca168:'.atool[data-chapter="2.02"]',matrix163:'.mx19',pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }

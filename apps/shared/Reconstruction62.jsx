@@ -23,6 +23,7 @@ const style=`
 .factors62 p{margin:8px 0}
 `;
 const pair=v=>v.map(x=>number(x)).join(', ');
+import {usePlotText} from "./locale.jsx";
 function Example(){
   const id=useId();
   const [mode,pick]=useState(0);
@@ -60,6 +61,7 @@ function Example(){
 }
 
 function Worksheet({data,fields,result,transform,onSelect}){
+  const t=usePlotText();
   const [keep,take]=useState(result.pca.reaches95);
   const [index,pick]=useState(0),[second,compare]=useState(1);
   const [record,seek]=useState('1');
@@ -69,23 +71,24 @@ function Worksheet({data,fields,result,transform,onSelect}){
   const valid=record.trim()!==''&&Number.isInteger(at)&&at>=0&&at<n;
   const view=valid?model.inspect(at,index,second,keep):null;
   const options=fields.map((f,i)=><option key={f} value={i}>{f}</option>);
-  const label=transform==='z'?'Correlation':'Covariance';
+  const label=transform==='z'?'Correlation':transform==='center'&&result.pca.solver==='SVD'?'Covariance':'Scaled cross-product';
+  const divisor=result.pca.divisor??(n-1);
   return <div className="factors62"><style>{style}</style>
-    <details data-example62=""><summary>Textbook example · matrix and eigenvectors</summary><Example/></details>
-    <p>For the fitted data, X is {transform==='z'?'standardized':'centered'}. With {n} records, λ = σ² / {n-1}.
-      Each row below is one component of X = UΣVᵀ and XᵀX / {n-1} = VΛVᵀ.</p>
+    <details data-example62=""><summary>{t('Textbook example · matrix and eigenvectors')}</summary><Example/></details>
+    <p>For the fitted data, X is {transform==='z'?'standardized':'the transformed matrix'}. With {n} records, λ = σ² / {divisor}.
+      Each row below is one component of X = UΣVᵀ and XᵀX / {divisor} = VΛVᵀ.</p>
     <div className="controls62">
-      <label>Variable i <select data-i62="" value={index} onChange={e=>pick(+e.target.value)}>{options}</select></label>
-      <label>Variable j <select data-j62="" value={second} onChange={e=>compare(+e.target.value)}>{options}</select></label>
-      <label>Record <input type="number" min="1" max={n} value={record} data-record62="" onChange={e=>seek(e.target.value)}/></label>
+      <label>{t('Variable i')} <select data-i62="" value={index} onChange={e=>pick(+e.target.value)}>{options}</select></label>
+      <label>{t('Variable j')} <select data-j62="" value={second} onChange={e=>compare(+e.target.value)}>{options}</select></label>
+      <label>{t('Record')} <input type="number" min="1" max={n} value={record} data-record62="" onChange={e=>seek(e.target.value)}/></label>
       <button type="button" data-link62="" disabled={!valid} onClick={()=>onSelect([at],'replace')}>
         {valid?'Select ID '+data.keys[at]:'Select record'}</button>
     </div>
     <div className="controls62">
-      <label>Keep {keep} / {fields.length} <input type="range" min="1" max={fields.length} value={keep}
+      <label>{t('Keep')} {keep} / {fields.length} <input type="range" min="1" max={fields.length} value={keep}
         data-keep62="" onChange={e=>take(+e.target.value)}/></label>
-      <button type="button" data-limit62="" onClick={()=>take(result.pca.reaches95)}>Reach 95%</button>
-      <button type="button" data-all62="" onClick={()=>take(fields.length)}>All components</button>
+      <button type="button" data-limit62="" onClick={()=>take(result.pca.reaches95)}>{t('Reach 95%')}</button>
+      <button type="button" data-all62="" onClick={()=>take(fields.length)}>{t('All components')}</button>
       <span>{number(100*result.pca.cumulative[keep-1])}% of variance</span>
     </div>
     {view?<div data-summary62={JSON.stringify({cov,estimate:view.estimate,input:view.input,spectral:view.spectral,restored:view.restored,share:view.share})}>
@@ -109,9 +112,10 @@ function Worksheet({data,fields,result,transform,onSelect}){
   </div>;
 }
 export function Reconstruction62(props){
+  const t=usePlotText();
   const [opened,show]=useState(false);
   return <details data-decompose62="" onToggle={event=>show(event.currentTarget.open)}>
-    <summary>Reconstruct values from principal components</summary>
+    <summary>{t('Reconstruct values from principal components')}</summary>
     {opened&&<Worksheet key={JSON.stringify([props.fields,props.transform,props.result.pca.solver])} {...props}/>}
   </details>;
 }

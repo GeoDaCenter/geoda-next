@@ -83,6 +83,7 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
 // Settings and the report keep their original parent grid. A fresh result
 // gets the full width, while a failed run leaves its form accessible.
 export function AnalysisFrame({result,busy,error,settingsLabel='Parameters',rows,selected,onSelect,actions,shortcuts,...props}){
+  const t=props.pageLabel??(s=>s);
   const [expanded,setExpanded]=useState(false);
   const [status,showStatus]=useState(true);
   useEffect(()=>{if(result)setExpanded(false)},[result]);
@@ -91,16 +92,16 @@ export function AnalysisFrame({result,busy,error,settingsLabel='Parameters',rows
   return <WindowFrame {...props} active={!!result} locked={busy} count={status?selected.length:null}
     data-folded={result?!editing:undefined}
     shortcuts={<>{shortcuts}<button aria-expanded={editing} data-parameters="" onClick={toggle}>
-      {editing?'Hide '+settingsLabel:settingsLabel+'…'}</button></>}
+      {editing?t('Hide')+' '+t(settingsLabel):t(settingsLabel)+'…'}</button></>}
     actions={<>
-      <button onClick={toggle}>{editing?'Hide '+settingsLabel:'Change '+settingsLabel+'…'}</button>
+      <button onClick={toggle}>{editing?t('Hide')+' '+t(settingsLabel):t('Change')+' '+t(settingsLabel)+'…'}</button>
       {typeof actions==='function'?actions(()=>setExpanded(true)):actions}
       <hr/>
-      <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear Selection</button>
+      <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
       <button onClick={()=>{
         const picked=new Set(selected);
         onSelect(Array.from({length:rows},(_,i)=>i).filter(i=>!picked.has(i)),'replace');
-      }}>Invert Selection</button>
-      <label><input type="checkbox" checked={status} onChange={e=>showStatus(e.target.checked)}/>Show Selection Count</label>
+      }}>{t('Invert Selection')}</button>
+      <label><input type="checkbox" checked={status} onChange={e=>showStatus(e.target.checked)}/>{t('Show Selection Count')}</label>
     </>}/>;
 }

@@ -74,6 +74,9 @@ pub(crate) struct Fit {
     variances: Vec<f64>,
     eigenvalues: Vec<f64>,
     solver: String,
+    offsets: Vec<f64>,
+    scales: Vec<f64>,
+    divisor: f64,
 }
 
 pub(super) fn prepare(
@@ -81,17 +84,44 @@ pub(super) fn prepare(
     x: &[String],
     options: &Value,
 ) -> Result<(Matrix, Vec<f64>), String> {
+    let input = prepare_columns(ds, x, options, false)?;
+    Ok((input.data, input.variances))
+}
+
+struct Input {
+    data: Matrix,
+    variances: Vec<f64>,
+    offsets: Vec<f64>,
+    scales: Vec<f64>,
+    divisor: f64,
+}
+
+fn prepare_columns(
+    ds: &Dataset,
+    x: &[String],
+    options: &Value,
+    for_pca: bool,
+) -> Result<Input, String> {
     let n = ds.keys.len();
     let p = x.len();
     if !(2..=32).contains(&p) || p > n || x.iter().collect::<HashSet<_>>().len() != p {
         return Err("Select 2–32 distinct variables, at most the number of rows.".into());
     }
-    let standard = match options.get("transform") {
-        None => true,
-        Some(v) if v == "z" => true,
-        Some(v) if v == "center" => false,
-        _ => return Err("Choose Standardize (Z) or Demean.".into()),
+    let transform = match options.get("transform") {
+        None => "z",
+        Some(v) => v.as_str().unwrap_or(""),
     };
+    if !matches!(transform, "z" | "center")
+        && !(for_pca && matches!(transform, "raw" | "mad" | "range" | "adjust"))
+    {
+        return Err("Choose a valid data transformation.".into());
+    }
+    // Classic Eigen normalizes X'X by the column RMS before diagonalization.
+    // For Z retain Next's sample scores (same correlation matrix for both solvers).
+    let rms = transform != "z" && for_pca && options["solver"] == "Eigen";
+    let divisor = if rms { n } else { n - 1 } as f64;
+    let mut offsets = Vec::with_capacity(p);
+    let mut scales = Vec::with_capacity(p);
     let names = ds.numeric_names();
     let mut data = vec![];
     let mut variances = vec![];
@@ -102,30 +132,65 @@ pub(super) fn prepare(
         }
         let mut col = super::field(ds, name)?;
         let mean = col[0] + col.iter().map(|v| v - col[0]).sum::<f64>() / n as f64;
-        for v in &mut col {
-            *v -= mean;
-        }
-        let var = dot(&col, &col) / df;
+        let var = col.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / df;
         if !var.is_finite() || var <= 0. {
             return Err(format!("Check variation and range for {name}."));
         }
-        if standard {
-            let sd = var.sqrt();
+        let (offset, mut scale) = match transform {
+            "z" => (mean, var.sqrt()),
+            "raw" => (0., 1.),
+            "mad" => (
+                mean,
+                col.iter().map(|v| (v - mean).abs()).sum::<f64>() / n as f64,
+            ),
+            "adjust" | "range" => {
+                let lo = col.iter().copied().fold(f64::INFINITY, f64::min);
+                let hi = col.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                (if transform == "range" { lo } else { 0. }, hi - lo)
+            }
+            _ => (mean, 1.),
+        };
+        for v in &mut col {
+            *v = (*v - offset) / scale;
+        }
+        if rms {
+            let norm = (dot(&col, &col) / divisor).sqrt();
+            scale *= norm;
             for v in &mut col {
-                *v /= sd;
+                *v /= norm;
             }
         }
-        variances.push(if standard { 1. } else { var });
+        if !scale.is_finite() || scale <= 0. {
+            return Err(format!("Check scale for {name}."));
+        }
+        offsets.push(offset);
+        scales.push(scale);
+        variances.push(if transform == "z" || rms {
+            1.
+        } else {
+            dot(&col, &col) / divisor
+        });
         data.push(col);
     }
-    Ok((data, variances))
+    Ok(Input {
+        data,
+        variances,
+        offsets,
+        scales,
+        divisor,
+    })
 }
 
 pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, String> {
     let n = ds.keys.len();
-    let df = (n - 1) as f64;
     let p = x.len();
-    let (mut data, variances) = prepare(ds, x, options)?;
+    let Input {
+        mut data,
+        variances,
+        offsets,
+        scales,
+        divisor: df,
+    } = prepare_columns(ds, x, options, true)?;
     let eigen = match options.get("solver") {
         None => false,
         Some(v) if v == "SVD" => false,
@@ -170,6 +235,9 @@ pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, St
         scores: vec![],
         loadings: vec![],
         variances,
+        offsets,
+        scales,
+        divisor: df,
         eigenvalues: vec![],
         solver: if eigen { "Eigen".into() } else { "SVD".into() },
     };
@@ -183,10 +251,15 @@ pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, St
     }
     // Saving a mirrored plot is opt-in. Orient scores and loadings together,
     // leaving the covariance, variance explained and squared loadings intact.
-    let reversed = match (options.get("reverseComponent"), options.get("reverseComponents")) {
+    let reversed = match (
+        options.get("reverseComponent"),
+        options.get("reverseComponents"),
+    ) {
         (Some(_), Some(_)) => return Err("Choose one component reversal setting.".into()),
         (Some(choice), None) => std::slice::from_ref(choice),
-        (None, Some(choices)) => choices.as_array().map(Vec::as_slice)
+        (None, Some(choices)) => choices
+            .as_array()
+            .map(Vec::as_slice)
             .filter(|v| !v.is_empty() && v.len() <= x.len())
             .ok_or("Choose a nonempty list of principal components to reverse.")?,
         _ => &[],
@@ -226,7 +299,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             sum
         })
         .collect();
-    let squared: Matrix = f
+    let mut squared: Matrix = f
         .loadings
         .iter()
         .zip(&f.eigenvalues)
@@ -237,6 +310,38 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
                 .collect()
         })
         .collect();
+    // With uncentered inputs, normalized dot products are not Pearson correlations.
+    if matches!(
+        options["transform"].as_str(),
+        Some("raw" | "range" | "adjust")
+    ) {
+        let center = |v: &mut [f64]| {
+            let mean = v.iter().sum::<f64>() / v.len() as f64;
+            v.iter_mut().for_each(|x| *x -= mean);
+        };
+        let scores: Matrix = f
+            .scores
+            .iter()
+            .map(|v| {
+                let mut s = v.clone();
+                center(&mut s);
+                s
+            })
+            .collect();
+        let norms: Vec<_> = scores.iter().map(|s| dot(s, s).sqrt()).collect();
+        for (i, name) in x.iter().enumerate() {
+            let mut col = super::field(ds, name)?;
+            center(&mut col);
+            let length = dot(&col, &col).sqrt();
+            for (k, s) in scores.iter().enumerate() {
+                squared[k][i] = if norms[k] == 0. {
+                    0.
+                } else {
+                    (dot(s, &col) / length / norms[k]).powi(2).min(1.)
+                };
+            }
+        }
+    }
     let coords: Vec<_> = f.scores[0].iter().zip(&f.scores[1]).collect();
     let mut result = super::split_scores(
         json!({"特征值":f.eigenvalues,"第一主成分占比":shares[0]}),
@@ -244,6 +349,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     );
     result["coordinates"] = json!(coords);
     result["pca"] = json!({"eigenvalues":f.eigenvalues,"loadings":f.loadings,"squared":squared,
+       "offsets": f.offsets, "scales": f.scales, "divisor": f.divisor,
        "solver":f.solver, "proportion":shares, "cumulative":cumulative,
        // GeoDa Algorithms/pca.cpp reports the last PC *below* 95%.
        // Also expose the count that reaches 95% so the UI can distinguish them.

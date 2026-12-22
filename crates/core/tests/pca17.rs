@@ -122,3 +122,78 @@ fn reject_bad_inputs() {
         .run(banks().table.dataset(), None)
         .is_err());
 }
+
+#[test]
+fn transformed_input_and_selected_output_columns() {
+    let mut d = banks();
+    for solver in ["SVD", "Eigen"] {
+        for transform in ["raw", "center", "z", "mad", "adjust", "range"] {
+            let mut s = spec(solver);
+            s["options"]["transform"] = json!(transform);
+            let ds = d.table.dataset();
+            let r = Spec::parse(s.clone()).unwrap().run(ds, None).unwrap();
+            let p = &r["pca"];
+            let x = ds.numeric("CAPRAT13");
+            let n = x.len() as f64;
+            let mean = x.iter().sum::<f64>() / n;
+            let min = x.iter().copied().fold(f64::INFINITY, f64::min);
+            let range = x.iter().copied().fold(f64::NEG_INFINITY, f64::max) - min;
+            let (a, b) = match transform {
+                "raw" => (0., 1.),
+                "center" => (mean, 1.),
+                "mad" => (mean, x.iter().map(|v| (v - mean).abs()).sum::<f64>() / n),
+                "range" => (min, range),
+                "adjust" => (0., range),
+                _ => (
+                    mean,
+                    (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.)).sqrt(),
+                ),
+            };
+            let b = if solver == "Eigen" && transform != "z" {
+                (x.iter().map(|v| (v - a).powi(2)).sum::<f64>() / n).sqrt()
+            } else {
+                b
+            };
+            close(&p["offsets"][0], a, 1e-10);
+            close(&p["scales"][0], b, 1e-10);
+            let raw: f64 = (0..10)
+                .map(|k: usize| {
+                    let score = if k < 2 {
+                        &r["coordinates"][0][k]
+                    } else {
+                        &p["remaining"][k - 2][0]
+                    };
+                    score.as_f64().unwrap() * p["loadings"][k][0].as_f64().unwrap()
+                })
+                .sum();
+            assert!((raw * b + a - x[0]).abs() < 1e-8);
+        }
+    }
+    let s = spec("SVD");
+    let r = Spec::parse(s.clone())
+        .unwrap()
+        .run(d.table.dataset(), None)
+        .unwrap();
+    let edit = |indices: Value| {
+        serde_json::from_value::<DataEdit>(json!({
+            "components":["THIRD","SECOND"],"x":s["x"],"options":{"componentIndices":indices}
+        }))
+        .unwrap()
+    };
+    let before = d.save().unwrap();
+    for invalid in [json!([1, 1]), json!([1, 0]), json!([2]), json!([2, 11])] {
+        assert!(d.apply_data(edit(invalid)).is_err());
+        assert_eq!(before, d.save().unwrap());
+    }
+    d.apply_data(edit(json!([3, 2]))).unwrap();
+    close(
+        &r["pca"]["remaining"][0][0],
+        d.table.dataset().numeric("THIRD")[0],
+        1e-10,
+    );
+    close(
+        &r["coordinates"][0][1],
+        d.table.dataset().numeric("SECOND")[0],
+        1e-10,
+    );
+}

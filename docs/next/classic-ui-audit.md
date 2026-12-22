@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|源码，聚类与降维菜单|从菜单选 PCA|层次聚类、DBSCAN 等入口及各自参数待逐项核验|
+|19|Clusters|操作，已逐项抄录旧版菜单，先核 PCA|PCA 两端实测、MCP 与 WebMCP 保存指定成分|下一项 MDS，按第 19 项实测菜单顺序推进|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -246,6 +246,17 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 右键对照了两个方向的分类、线性与 LOWESS、Hinge、Choose Intervals（默认 7）、Selection Shape、Map Color Classification、边界、背景、状态、保存分类和图片。共享 Rust 保留空格，直方图统一切点和频数上限。两端中英文界面及 geoda_view_open/update、geoda_class_select、geoda_view_save_categories 共享分面次序与参数，空格不可点。
 - phase167 的 multivariate20.cjs 比对原生与 Wasm；visit167 在中文 Electron 和英文 Chrome 通过。图 8.15 中列 190、191、189，斜率 0.389、0.341、0.348；图 8.16 六格 109、81、46、145、64、125，选中第二格联动 81。单轴 Region 得到 8 个箱线图，中位数首尾 15.8、35.8。直方图改为 10 组，最高频数 51。条件地图四格 151、136、130、153，PNG、关闭后重开 .gda 和 570 行分类写回通过。
 - 限制为最多 64 格。旧版地图显示位数、剪贴板实际粘贴及全部形状的鼠标操作仍需逐项验证。更新了第 112 阶段的旧断言及菜单路径，未重跑整套旧教材测试。
+
+## 第 19 项　Clusters
+
+旧版实际菜单顺序为 PCA、MDS、t-SNE、K Means、K Medians、K Medoids、Spectral、Hierarchical、DBScan、HDBScan、SC K Means、SCHC、skater、redcap、AZP、max-p、Cluster Match Map、Make Spatial、Validation。每种方法单独记录，不能用一个方法的结果替代整组验证。
+
+### 19.1　PCA
+
+- 对照[第二卷 §2.3 图 2.4–2.6](https://lanselin.github.io/introbook_vol2/principal-components.html)。旧版 Oaxaca 实窗检查了空输入、单变量错误、Shift 选取 ALTID、ppov_10、ppov_20 后 Run、Components、Save、独立编辑 PC1 / PC2 和 Close。SVD + Z 得到 2.03713、0.858591、0.104282，推荐 1 个。右键报告有 Save、编辑及复制命令。
+- Next 初始不选变量，教材样本提供一键选取，支持点击取消、筛选、SVD / Eigen 和 6 种变换。Rust 返回实际平移量、比例和分母供得分与重建工作表使用。保存弹窗支持逐列勾选、改名和反转。工具 geoda_view_open/update 的 standardization 支持 raw、center、z、mad、adjust、range；结果附累计比例、建议数、载荷和相关系数平方。geoda_pca_save 依次写入所选编号。
+- phase168 的 pca17 四项通过，覆盖两种求解器、六种变换、重建、非法编号原子回滚与乱序写入。visit168 通过中文 Electron 和英文 Chrome，ItalyBanks 261 行，第一特征值 2.986745，Kaiser 3，GeoDa 推荐 7，达到 95% 需 8。保存 PC2 后确认无 PC1，首行 0.4333050734。两端工具验证了 MAD + Eigen 写回反向 PC2。
+- 差异保留：最多 32 个完整变量且不得超过观测数。Z 下两种方法都保留样本尺度以便直接对照，旧版 Eigen 额外除以总体均方根。只读报告支持预览、全选、复制和文本下载，不允许剪切、粘贴及改写计算结果。高级工作表仍有英文说明。历史用例改为显式选取教材变量，未全量重跑。
 
 ## 复核依据
 

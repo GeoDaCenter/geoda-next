@@ -24,19 +24,21 @@ export function factors(data,fields,result,transform){
   const stats=summarizeInput(data.columns,fields);
   const n=data.keys.length;
   const {eigenvalues,loadings,remaining}=result.pca;
-  const scale=i=>transform==='z'?stats[i].sd:1;
-  const value=(i,row)=>(data.columns[fields[i]][row]-stats[i].mean)/scale(i);
+  const offset=i=>result.pca.offsets?.[i]??stats[i].mean;
+  const scale=i=>result.pca.scales?.[i]??(transform==='z'?stats[i].sd:1);
+  const divisor=result.pca.divisor??(n-1);
+  const value=(i,row)=>(data.columns[fields[i]][row]-offset(i))/scale(i);
   const score=(k,row)=>k<2?result.coordinates[row][k]:remaining[k-2][row];
   function covariance(i,j){
     let sum=0;
     for(let r=0;r<n;r++)sum+=value(i,r)*value(j,r);
-    return sum/(n-1);
+    return sum/divisor;
   }
   function inspect(row,i,j,keep){
     let spectral=0,estimate=0;
     const terms=loadings.map((v,k)=>{
       const lambda=eigenvalues[k];
-      const sigma=Math.sqrt(Math.max(0,lambda)*(n-1));
+      const sigma=Math.sqrt(Math.max(0,lambda)*divisor);
       const t=score(k,row);
       const u=sigma>0?t/sigma:null;
       const add=t*v[i];
@@ -49,7 +51,7 @@ export function factors(data,fields,result,transform){
     });
     const original=data.columns[fields[i]][row];
     return {terms,spectral,estimate,input:value(i,row),original,
-      restored:estimate*scale(i)+stats[i].mean,share:result.pca.cumulative[keep-1]};
+      restored:estimate*scale(i)+offset(i),share:result.pca.cumulative[keep-1]};
   }
   return {covariance,inspect};
 }

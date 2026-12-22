@@ -31,6 +31,9 @@ async function components32(step,arg){
     await tick();
   }
   if(step==='pca'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await set('[data-pca-method]',arg);
     await click('.atool form button[type=submit]');
     await wait(()=>q('[data-pca-results]')?.innerText.includes(arg),'PCA results');

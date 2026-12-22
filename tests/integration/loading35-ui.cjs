@@ -17,6 +17,9 @@ async function exerciseLoading35(){
     await wait(()=>q(s)?.value===value,s);
   }
   await wait(()=>q('[data-pca-method]'),'settings');
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
   await set('[data-pca-method]','SVD');
   q('.atool form button[type=submit]').click();
   await wait(()=>q('[data-pca-results]'),'results');

@@ -31,6 +31,9 @@ async function compute41(method,vars){
     return;
   }
   if(method==='pca'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await set('[data-pca-method]','SVD');
     await click('.atool form button[type=submit]');
     await set('[data-pca-count]','2');
