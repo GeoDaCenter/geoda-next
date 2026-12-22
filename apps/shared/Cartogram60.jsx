@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.jsx';
 import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
@@ -9,7 +10,7 @@ import {mapLayout} from './geometry18.mjs';
 
 import {MapCategoryDialog} from './Category18.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
-import {styles,cartStyle,automaticCartogram} from './cartogram.cjs';
+import {styles,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
 
 function Variables({fields,integer,initial,apply,cancel}){
   const t=useMapText();
@@ -41,7 +42,6 @@ function Variables({fields,integer,initial,apply,cancel}){
     </div>
   </form>;
 }
-const counts=[100,500,1000,5000,10000,20000];
 const timed=[[5,5000],[30,10000],[60,20000]];
 const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
 
@@ -49,15 +49,16 @@ function estimate(ms){
   return ms<1000?Math.max(1,Math.ceil(ms))+' ms':(ms/1000).toFixed(1)+' s';
 }
 function Improve60({ms,start,disabled}){
+  const t=useMapText();
   return <div className="improve60">
-    <div className="stat-row" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)'}}>{counts.map(n=>
+    <div className="stat-row" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)'}}>{improvements.map(n=>
       <button type="button" key={n} data-extra={n} disabled={disabled} onClick={()=>start(n)}>
         <b>+{n.toLocaleString('en-US')}</b><small>≈ {estimate(n*ms)}</small>
       </button>)}</div>
     <div className="stat-row">{timed.map(([seconds,cap])=>{
       const n=Math.min(cap,Math.max(1,Math.ceil(1000*seconds/ms)));
       return <button key={seconds} type="button" disabled={disabled} data-seconds={seconds}
-        title={'Up to '+cap.toLocaleString('en-US')+' iterations'} onClick={()=>start(cap,seconds)}>
+        title={t('Up to')+' '+cap.toLocaleString('en-US')+' '+t('iterations')} onClick={()=>start(cap,seconds)}>
         <b>{seconds} s</b><small>≈ {n.toLocaleString('en-US')}</small>
       </button>;
     })}</div>
@@ -146,7 +147,10 @@ const css=`
 .stat-view .cart-menu[open],.stat-view .cart-menu form{display:grid;gap:12px}
 .stat-view .cart-menu strong{font-size:15px}
 .stat-view progress{width:100%;accent-color:#027b71}
-.stat-view [data-study-progress]{display:grid;gap:6px}
+.stat-view .cart-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;flex:none}
+.stat-view .cart-actions [data-study-progress]{display:flex;align-items:center;flex:1;gap:6px;font-size:12px;padding:0 6px}
+.stat-view .cart-actions progress{min-width:24px;width:0;flex:1}
+.stat-view .cart-actions [data-study-progress] button{white-space:nowrap}
 .stat-view .cart60-grid{min-width:0;overflow:auto;flex-direction:column}
 .stat-view .cart60-grid .stat-panel{min-height:0}
 .stat-view .cart-tools{display:flex;gap:3px;background:#f7fafc;padding:3px 9px}
@@ -176,7 +180,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   current.current={query,send,rev:state.rev};
   const status=control.current;
   const maxBatch=Math.max(1,Math.min(5000,Math.floor(500000000/(n*n))));
-  const resetCount=Math.min(100,maxBatch);
+  const resetCount=Math.min(defaultIterations,maxBatch);
   const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts.cartIterations));
   const layout=useMemo(()=>data?circleLayout(data):null,[data?.locations]);
   const selected=new Set(state.selectedSlots||[]);
@@ -214,7 +218,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         const elapsed=performance.now()-start;
         if(seconds&&elapsed>=seconds*1000)break;
         const time=seconds?Math.min(120,seconds*1000-elapsed):120;
-        const split=base?Math.max(1,Math.min(Math.ceil(time/average),Math.ceil(amount/2))):resetCount;
+        const split=base||amount>resetCount?Math.max(1,Math.min(Math.ceil(time/average),Math.ceil(amount/2))):resetCount;
         const iterations=Math.min(maxBatch,remaining,split,500);
         const options={...cartStyle(next,profiles),iterations};
         if(result){
@@ -226,7 +230,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         if(serial!==status.serial)return;
         const cost=Math.max(.001,(performance.now()-before)/iterations);
         average=remaining===amount?cost:.7*average+.3*cost;
-        measure(average);setData(result);
+        // Publish this batch before starting the next. The user must be able
+        // to stop at the progress shown even on fast, small layers.
+        if(base)flushSync(()=>{measure(average);setData(result)});
+        else {measure(average);setData(result)}
         remaining-=iterations;
         if(remaining>0)await nextFrame();
       }
@@ -275,7 +282,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       <option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}</optgroup>}</>;
   const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,data?.color.legend.length]);
   const [settings,toggleSettings]=useState(opts?.showSettings??false);
-  const compact=choosing||deferred||(!error&&!settings&&!!data&&busy!=='improve');
+  const compact=choosing||deferred||(!error&&!settings&&!!data);
   const thematic=useMemo(()=>{
     if(!data)return null;
     const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
@@ -306,9 +313,9 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   }
   if(choosing||deferred)return <div className="stat-view" data-compact="true" data-study="cartogram">
     <style>{sharedStyle+css}</style><section className="cart60-grid">
-    {deferred?<div className="map-fields"><h2>Restore Cartogram</h2>
-      <p>{n} circles · {opts.cartIterations.toLocaleString('en-US')} iterations</p>
-      <button onClick={restore}>Recompute</button> <button onClick={onClose}>{t('Cancel')}</button></div>:
+    {deferred?<div className="map-fields"><h2>{t('Restore Cartogram')}</h2>
+      <p>{n} {t('circles')} · {opts.cartIterations.toLocaleString('en-US')} {t('iterations')}</p>
+      <button onClick={restore}>{t('Recompute')}</button> <button onClick={onClose}>{t('Cancel')}</button></div>:
       <Variables fields={meta.fields} integer={meta.integer}
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
@@ -362,7 +369,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
     <style>{sharedStyle+css}</style>
     <section className="cart60-grid">
-      {data&&nav.toolbar}
+      {data&&<div className="cart-actions">{nav.toolbar}
+        {busy==='improve'&&<div data-study-progress="" role="status">
+          <progress value={data.iterations} max={goal} aria-label={t('Improve Cartogram')}/>
+          <span>{data.iterations.toLocaleString()} / {goal.toLocaleString()}</span>
+          <button id="cartogram-stop" onClick={()=>{status.stop=true}}>{t('Stop after current batch')}</button>
+        </div>}
+      </div>}
       {data?<Panel key={key} title={title} values={data.size} {...panel} layout={layout} tools={tools}
         settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
           onClick={()=>toggleSettings(compact)}>{t(compact?'Map settings':'Hide settings')}</button>}/>:
@@ -396,10 +409,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
           <button id="cartogram-save" disabled={!data} onClick={()=>show('save')}>{t('Save Categories')}</button>
         </div>
       </fieldset>
-      {busy==='improve'&&<div data-study-progress="" role="status">
-        <progress value={data.iterations} max={goal}/>
-        <button id="cartogram-stop" onClick={()=>{status.stop=true}}>{t('Stop after current batch')}</button>
-      </div>}
+
       {error&&<p role="alert">{error}</p>}
       <button style={{marginTop:12}} onClick={onClose}>{t('Close')}</button>
     </aside>

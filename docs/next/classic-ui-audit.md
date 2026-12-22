@@ -17,7 +17,7 @@
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
-|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，长时迭代见下文|
+|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变|
@@ -656,6 +656,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 参照[卷一 §5.4 图 5.9–10](https://lanselin.github.io/introbook_vol1/cartogram.html)。旧版 ChicagoCCA 大小 TOT_POP，颜色 2010_POP。工具栏可用的 7 个命令，右键 6 档迭代、3 种选择、轮廓、边界、背景、状态、分类与保存。框选右上角擦过圆边也命中，反选后 72/77。Show Map Boundary 点击无变化，GeoDa.cpp 的 OnShowMapBoundary 只转发至 MapFrame，CartogramNewFrame 继承 TemplateFrame。Next 保留有效的圆轮廓开关。
 - 修正原先仅检查圆心的行为，依 TemplateCanvas::UpdateSelectionCircles 判定矩形角、圆形相交与线段范围。保留分类色，选框透明，单击已选圆撤销。工具和鼠标复用同一屏幕几何，Rust 布局求解不变。geoda_analysis_rows 提供全图 canvasCircle，geoda_cartogram_select 对应 620×500 坐标和选择版本。
 - runs/phase234，中文 Electron/Metal 与英文 Chromium/Wasm 的 visit234 检查六类 0/19/19/20/18/1、七个按钮标题、三种形状在偏离圆心时均选中键 6，再次点击取消、反选 76、还原 1、旧版本拒绝。用右键 Save Selection 实际写入 CART_HIT，逐键核对 77 条。局部几何检查覆盖反向矩形、相切与线段端点。未改变系统剪贴板。
+
+### 8.2　Improve Cartogram 与恢复 · 阶段 235
+
+- [卷一 §5.4 图 5.9](https://lanselin.github.io/introbook_vol1/cartogram.html)。旧版 ChicagoCCA 选中 72 个，右键 Improve Cartogram 追加 20,000 次，圆心变化，保留 72 个选择与六类计数。
+- 修复默认 100 次加 20,000 次超过旧自动恢复上限的问题。六档追加值、默认值与自动恢复上限共用定义，MCP/WebMCP cartIterations 为总数，至多 20,100。保留 1,000 行与 5 亿对次保护。手工超出自动预算的项目重开仍需选择重新计算。进度与停止放在工具行，每批更新进度，避免打开侧栏改变地图宽度。
+- visit235 的中文 Electron/Metal、英文 Chromium/Wasm 均验证六个档位及最大档运行，前后 77 个键、半径、分类不变，圆心改变。保留测试选中的 9 行，重开项目后 20,100 次的 77 个圆心逐个比较最大偏差为 0。再追加并按停止，Desktop 21,600 → 21,600，Web 20,600 → 21,100，最多多跑当前的 500 次。单独核验 77 行允许 20,100，拒绝 20,101 或 184 行自动 20,100。见 runs/phase235。
 
 ## 复核依据
 

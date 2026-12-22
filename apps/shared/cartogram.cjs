@@ -4,8 +4,12 @@ const styles={themeless:'Themeless',box15:'Box Map · 1.5',box30:'Box Map · 3.0
   stddev:'Standard Deviation Map',unique:'Unique Values Map',
   geoquantile:'Quantile Map',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
 
+const defaultIterations=100;
+const improvements=[100,500,1000,5000,10000,20000];
+const automaticLimit=defaultIterations+Math.max(...improvements);
+
 function cartOptions(options){
-  const {status=true,shape='rectangle',style='box15',k=5,cartIterations=100,linkedMap=false,showSettings=false,
+  const {status=true,shape='rectangle',style='box15',k=5,cartIterations=defaultIterations,linkedMap=false,showSettings=false,
     cartOrder=[],cartColors=[],cartCamera=[.5,.5,1]}=options;
   if(typeof status!=='boolean'||!['rectangle','circle','line'].includes(shape)||typeof style!=='string'||(!Object.hasOwn(styles,style)&&!/^custom:.{1,128}$/.test(style))||!Number.isInteger(k)||k<2||k>10||
     !Number.isSafeInteger(cartIterations)||cartIterations<1||cartIterations>4294967295||
@@ -19,7 +23,7 @@ function cartOptions(options){
   return {style,k,shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
 }
 function automaticCartogram(n,iterations){
-  return n>=2&&n<=1000&&iterations<=20000&&iterations*n*n<=500000000;
+  return n>=2&&n<=1000&&iterations<=automaticLimit&&iterations*n*n<=500000000;
 }
 function cartStyle({style,k},profiles=[]){
   if(!style.startsWith('custom:'))return {style,k};
@@ -27,4 +31,4 @@ function cartStyle({style,k},profiles=[]){
   if(!profile)throw Error('Unknown custom classification. Choose a saved scheme or another map type.');
   return {style,k:profile.colors.length,profile};
 }
-module.exports={cartStyle,cartOptions,styles,automaticCartogram};
+module.exports={defaultIterations,improvements,automaticLimit,cartStyle,cartOptions,styles,automaticCartogram};

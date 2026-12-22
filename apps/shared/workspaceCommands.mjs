@@ -18,7 +18,7 @@ import {conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,match
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {circleLayout,cartogramHits} from './statmaps19.mjs';
-import {cartStyle,automaticCartogram} from './cartogram.cjs';
+import {defaultIterations,automaticLimit,cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
 import {sources as byteSources,encodings,reviewText,textEdit} from './recode.cjs';
@@ -98,7 +98,7 @@ const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
   legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
-  cartIterations:integer(1,20000),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
+  cartIterations:integer(1,automaticLimit),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
   excludeCodes:list(0,63,integer(Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER)),
   coOrder:list(0,66,string(17)),coColors:list(0,66,color),
@@ -591,9 +591,9 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       throw Error('Choose a basemap before changing its settings');
   }
   if(kind==='cartogram'){
-    if(!automaticCartogram(rows,o.cartIterations??100))
-      throw Error('Use 2–1000 rows, up to 20000 iterations and at most 500 million pair steps');
-    if(names[0]!==prior?.fields[0]&&patch.cartIterations===undefined)o.cartIterations=100;
+    if(names[0]!==prior?.fields[0]&&patch.cartIterations===undefined)o.cartIterations=defaultIterations;
+    if(!automaticCartogram(rows,o.cartIterations??defaultIterations))
+      throw Error('Use 2–1000 rows, up to '+automaticLimit+' iterations and at most 500 million pair steps');
     if(names[1]!==prior?.fields[1]||patch.style!==undefined||patch.k!==undefined){
       o.cartOrder=patch.cartOrder??[];
       o.cartColors=patch.cartColors??[];
