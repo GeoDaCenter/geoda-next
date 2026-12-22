@@ -33,7 +33,7 @@
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.7，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，下一项 Averages Chart|
-|24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.3，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，远程写库待补，下一项 Regression|
+|24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.4，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
 
 ## 打开项目、连接数据和表格
@@ -1397,6 +1397,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 对照[第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)。在旧版 ChicagoCCA 勾选 2000_pop、2010_pop，两次右箭头建立 pop 组，Save Space-Time Table/Weights 从灰色转为可用。另存窗口的 Database 有类型、主机、端口、实例、用户、密码、表名。Cancel 保留分组。只导出属性表，无须 CRS。
 - Desktop/Web 增加 File / Database，复用原有 PostgreSQL 连接面板和事务建表，STID 为主键。已建立活动权重时可继续保存 GAL。geoda_time_table 的 format=postgis 打开预选窗口，不收凭据、不直接写库。Web 需本地启动器显式开启 --create-tables。补齐导出时数据变化提示的缺失引用。
 - visit372 / verify372 在一次性本地实例逐行读回两端各 1710 行，验证连续编号、选区、时间、三列哑变量、570 个缺测及首行两期值。未分组及带分页的数据库请求均被拒绝。未连接远程服务器，Oracle 和 MySQL 仍未验证。
+
+### 24.4　Averages Chart 的数据库输出 · 阶段 373
+
+- 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)双重差分设置图。旧版 pop 组的 Save Dummy 进入 File / Database。两期不同且勾选 Save Test Results 时运行回归，确认 Yes 同样可选 PostgreSQL。Cancel 返回原图。
+- Desktop/Web 的两种另存均保留预览。geoda_averages_panel 传 format=postgis 可打开对应窗口，results=true 包含拟合与残差。凭据与创建按钮留在本机界面，建表成功后移除凭据，已打开的另存窗口拒绝其他工具请求替换。Web 需本地启动器显式启用建表。
+- visit373、verify373 在临时 PostgreSQL 检查两端各两张新表，每张 1140 行。按 ALTID 1807–2616 对 Oaxaca 分组，独立重算 2000 与 2020 年的四组均值，逐行核验观测键、时期、哑变量、交互项，预测及残差误差小于 1e−9。未在远端或 Oracle、MySQL 上验证。
 
 ## 复核依据
 

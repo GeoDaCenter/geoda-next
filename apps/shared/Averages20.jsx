@@ -64,6 +64,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     JSON.stringify(g.fields.filter(Boolean))===JSON.stringify(view.fields));
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [file,prepare]=useState(null);
+  const saving=useRef(false);
   const [field,variable]=useState(restoreSeries?'time:'+saved.seriesName:view?.fields[0]||data.x||cols[0]);
   const [extra,second]=useState(!restoreSeries&&view?.fields[1]||''), [all,setAll]=useState(saved.meanGroups?.[0]==='all');
   const [first,from]=useState(saved.periods?.[0]??0),[last,to]=useState(saved.periods?.[1]??0);
@@ -86,6 +87,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const selectionKey=JSON.stringify(selected);
   const request=useMemo(()=>({model:'averages',x:names,options:{regression:true,first:a,last:b,groups:[g1,g2],selected:Array.from(selected)}}),[options,selectionKey,revision]);
   const current=result?.request===request;
+  saving.current=current&&file?.request===request;
   const fit=result?.options===options?result.fit:null;
   const initialRange=useMemo(()=>{
     let lo=Infinity,hi=-Infinity;
@@ -162,6 +164,11 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       if(String(revision)!==expected)throw Error('Selection changed');
       const panel=makePanel(results);
       const output={revision,report,reportText:reportText(snapshot(),t)};
+      if(format==='postgis'){
+        if(saving.current||showReport)throw Error('Finish the current dialog before opening another.');
+        prepare({panel,results,request,database:true});
+        return {revision,format,columns:panel.columns,total:panel.n,requiresConfirmation:true};
+      }
       if(showReport)runReport(true);
       if(!format)return {...output,...panel.page(offset,limit)};
       const {extension,bytes}=await panel.encode(format,write,true);
@@ -240,7 +247,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       <button data-confirm-results="" onClick={()=>{ask(false);save(true)}}>{t('Yes')}</button>
       <button data-cancel-results="" onClick={()=>ask(false)}>{t('No')}</button>
     </section>}
-    {file?.request===request&&current&&<Save116 epoch={epoch} revision={revision} write={write} panel={file.panel} results={file.results} close={()=>prepare(null)}/>}
+    {file?.request===request&&current&&<Save116 preset={file.database} epoch={epoch} revision={revision} write={write} panel={file.panel} results={file.results} close={()=>prepare(null)}/>}
     {!confirm&&output&&current&&report&&<section role="dialog" aria-label="Diff-in-Diff regression" className="av-report">
       <header><b>{t(mode)} · OLS</b><button onClick={()=>save(true)}>{t('Save Test Results…')}</button><button onClick={()=>show(false)}>{t('Close Report')}</button></header>
       <p>{labels[a]}{a!==b&&' → '+labels[b]} · {report.n} {t('observations')} · R² {fmt(report.r2,5)} · {t('Adjusted R²')} {fmt(report.adjusted,5)}</p>
