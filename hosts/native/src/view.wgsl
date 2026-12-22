@@ -46,7 +46,7 @@ fn tint(id:u32,selected:bool)->vec3f {
 @fragment fn backdrop(@builtin(position) pos:vec4f)->@location(0) vec4f {
  var c=textureLoad(bg,vec2i(pos.xy),0).rgb;
  let p=pos.xy/v.dpi;
- if(isMap() && v.polygons>0. && v.opacity>0.){
+ if(isMap() && v.polygons>0. && (v.opacity>0. || v.polygons==2.)){
    let pixel=vec2i(pos.xy);
    let id=feature(pixel);
    if(id>0u){
@@ -56,7 +56,8 @@ fn tint(id:u32,selected:bool)->vec3f {
      var color=tint(id-1u,false);
      if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
      let faded=v.hasSelection>0. && !selected && !neighbor;
-     var fill=color;
+     let opacity=select(v.opacity,1.,v.polygons==2.);
+     var fill=select(color,mix(c,color,v.opacity),v.polygons==2.);
      var outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
      if(neighbor){outline=vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb,1.);}
      let adjacent=vec4u(feature(pixel+vec2i(1,0)),feature(pixel+vec2i(0,1)),
@@ -65,7 +66,7 @@ fn tint(id:u32,selected:bool)->vec3f {
        fill=mix(fill,outline.rgb,abs(outline.a));
      }
      // Preserve the complete thematic symbol, including missing data and outlines.
-     c=mix(c,fill,v.opacity*select(1.,.28,faded));
+     c=mix(c,fill,opacity*select(1.,.28,faded));
    }
  }
  if(v.kind==2.){

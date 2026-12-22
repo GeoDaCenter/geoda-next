@@ -64,7 +64,7 @@ export function sceneImage(snapshot,width,height){
     if(!a?.boundary)for(const [slot,rings] of polygons){
       const d=path(rings);
       out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
-        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?alpha(slot):1)+'"/>');
+        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?(project.layers.length>1?(chosen.size&&!chosen.has(slot) ? .28 : 1):alpha(slot)):1)+'"/>');
     }
     if(boundary&&polygons.length){
       // Erode the combined fill once to isolate the outside boundary,

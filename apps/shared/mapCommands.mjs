@@ -52,10 +52,12 @@ export function clampCenter(project,axis,value){
 }
 export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
   const ids=coloredClasses(t);
+  const active=p.layers.find(l=>l.active);
+  const mapOpacity=active?.visible?(p.mapOpacity??active.opacity):0;
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     legend:{...mapStyle(t),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
-    mapOpacity:p.mapOpacity??p.layers.find(l=>l.active)?.opacity,statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
+    mapOpacity,mapSelectable:p.mapSelectable??!!(active?.epsg&&mapOpacity),statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
     associations:(p.associations||[]).map(a=>{
       const i=a.layers.indexOf(p.layers.findIndex(l=>l.active));

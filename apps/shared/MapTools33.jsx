@@ -19,7 +19,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
   const {mapTool='select',camera,coverage,background}=project;
   const spatial=project.layers.some(l=>l.epsg);
   const active=project.layers.find(l=>l.active);
-  const disabled=!active?.epsg||!active.visible||!(project.mapOpacity??active.opacity);
+  const disabled=!(project.mapSelectable??(active?.epsg&&active.visible&&(project.mapOpacity??active.opacity)));
   const [base,setBase]=useState(false);
   const popup=React.useRef();
   const choose=id=>{

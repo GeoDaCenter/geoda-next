@@ -353,7 +353,15 @@ impl Data {
             .expect("active row domain")
     }
     pub fn map_selectable(&self) -> bool {
-        self.map_opacity() > 0. && self.table.dataset().epsg != 0
+        // The current layer owns the selection even when an overlay
+        // supplies the visible geometry (Vol. 1, Fig. 3.23).
+        self.table.dataset().epsg != 0 && (self.map_opacity() > 0. ||
+            self.layers.iter().any(|layer| {
+                layer.visible && layer.data.as_ref().is_some_and(|d| {
+                    d.table.dataset().epsg != 0 &&
+                        (layer.opacity > 0. || d.appearance.as_ref().is_some_and(|s| s.visible))
+                })
+            }))
     }
     pub fn metadata(&self) -> Value {
         let layers: Vec<_> = self
@@ -377,6 +385,9 @@ impl Data {
         info["legendWidth"] = json!(self.legend_width);
         if self.layers.len() > 1 || self.layers[0].view_id != 0 {
             info["viewIds"] = json!(self.layers.iter().map(|l| l.view_id).collect::<Vec<_>>());
+        }
+        if self.layers.len() > 1 {
+            info["mapSelectable"] = json!(self.map_selectable());
         }
         if let Some(style)=self.base_style {
             info["baseMap"]=json!(style);
@@ -905,6 +916,26 @@ mod tests {
         assert_eq!(d.metadata()["layers"][0]["name"], "b");
         d.add(sample("result")).unwrap();
         assert_eq!((d.active(), d.name.as_str()), (3, "result"));
+    }
+
+    #[test]
+    fn overlay_keeps_the_current_map_selectable() {
+        let map = || {
+            let ds = crate::dataset::Dataset::from_geojson(
+                include_bytes!("../../../assets/demo/ChicagoCCA.geojson")
+            ).unwrap();
+            Data::new("ChicagoCCA".into(), ds).unwrap()
+        };
+        let mut d = map();
+        d.add_layer(sample("no geometry"), true).unwrap();
+        d.edit(edit("visible", 1, json!(false))).unwrap();
+        assert!(!d.map_selectable());
+        d.add_layer(map(), true).unwrap();
+        assert_eq!(d.map_opacity(), 0.);
+        assert!(d.map_selectable());
+        assert_eq!(d.metadata()["mapSelectable"], true);
+        d.edit(edit("visible", 1, json!(false))).unwrap();
+        assert!(!d.map_selectable());
     }
 
     #[test]

@@ -959,7 +959,7 @@ ipcMain.on('open-sample', (event, name, epoch) => {
 });
 const studyResults = [];
 ipcMain.on('commit', (event, rev, n) => {
-  if (event.sender !== win.webContents) return;
+  if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
   if (bench || smoke) commits.push([rev, n]);
   if (!smoke) return;
   console.log('React', rev, n);

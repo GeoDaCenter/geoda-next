@@ -309,7 +309,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   const mapDisabled =
     !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
       ? 'No geometry on active layer'
-      : !active.visible || !(project.mapOpacity??active.opacity)
+      : !(project.mapSelectable??(active.visible&&(project.mapOpacity??active.opacity)))
       ? 'Active layer hidden'
       : '';
   const canvas = useRef(),

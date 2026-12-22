@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–9，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–10，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -395,7 +395,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 前项回访。重新读取旧版 Distance Scatter Plot，确认 Random Sample 后样本量可编辑，连续普通点击后仅 ppov_20 为选中状态。Next 按用户要求保留点击增删多选。
 - 旧版 Oaxaca 选 ppov_20 和已有权重，Variable Settings → What windows to open?，默认仅 Cluster Map。增选 Significance Map 和 Moran Scatter Plot，打开 999 次置换的显著性图。实看地图十按钮、Options 的置换、显著性、图、选区、颜色、导出及 Save Results 三个默认勾选字段，Close 未写入原数据。旧版 Options 与右键共用项按资源补核。
-- 对照[第一卷 §16.3 图 16.2–3](https://lanselin.github.io/introbook_vol1/local-moran.html)。Next 单变量分两步，空选禁用，关闭丢弃输出选择。地图和散点图分窗，保存 .gda 重开三窗保留联动。中英文入口及菜单，geoda_lisa_save 按当前显著性写所选新列，自动化允许至 99,999 次置换。子图重新置换、筛选、选择、保存及自定义推断复核见 22.1.1–4。导航和剪贴板见 22.1.5。图层、底图及其余右键项待核。
+- 对照[第一卷 §16.3 图 16.2–3](https://lanselin.github.io/introbook_vol1/local-moran.html)。Next 单变量分两步，空选禁用，关闭丢弃输出选择。地图和散点图分窗，保存 .gda 重开三窗保留联动。中英文入口及菜单，geoda_lisa_save 按当前显著性写所选新列，自动化允许至 99,999 次置换。子图重新置换、筛选、选择、保存及自定义推断复核见 22.1.1–4。导航和剪贴板见 22.1.5。底图、图层和多层交互见 22.1.6–10，其余右键项待核。
 - Electron/Metal 和 Chromium/Wasm，桌面 MCP 和 WebMCP。在 Oaxaca p_PHA10、Queen、123456789、6 段下，999 次分类 [454,40,48,12,16]，显著性 [454,72,35,9]，0.01 留 44 个，LISA_I、LISA_CL、LISA_P 全表写入。99,999 次分类 [453,42,48,12,15]，117 个显著，PNG 1600×900，另选两列写入后以键 20011 读回 1、0.02572。见 visit190、visit191 和 runs/phase190–191。旧章节脚本只调整入口，未全量回放。
 
 ### 22.2　Median / Differential / EB Local Moran · 阶段 192
@@ -969,6 +969,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实机在 ChicagoCCA 添加 Carjackings，附加层右键 Change Point Radius 默认 2，点上箭头为 3，Ok 返回图层列表。关闭社区层再框选，Map Layer Settings 显示 ChicagoCCA 21/77、Carjackings 0/1412。参照[教材图 3.20、3.21 与 3.23](https://lanselin.github.io/introbook_vol1/multilayer.html#map-layer-setting-options)，区分关闭可见性和透明填充。
 - 两端右键打开单独半径输入框，保留样式面板的 Auto 与批量编辑。独立 LISA 结果窗和 PNG 遵守点半径、轮廓、仅外边界和当前层可见性。geoda_map_layer 增加附加层样式与重置，按 layerId 防止误改另一层。地理数据仍由 Rust 统一校验。
 - visit296 中文 Electron / Metal 和英文 Chromium 通过。三层实测 2 → 关闭 → 3，禁用不适合几何类型的样式、过期标识、半径 33 和当前层覆盖。社区填充透明时仍有轮廓，隐藏时框选大范围仍选择当前层 77/77，附加面仅显示外边界，见 runs/phase296/boundary.png。主地图透明图层的交互另核。
+
+### 22.1.10　多层主地图保留当前层的选择目标 · 阶段 297
+
+- 复用上一项旧版 ChicagoCCA 和 Carjackings 的隐藏后选择记录与教材图 3.23。主地图的属性表、框选和空间选择始终指向当前层，即使当前层隐藏且另一地理层可见。两端地图工具按同一 Rust 判定启用，geoda_map_state 返回 mapSelectable。所有层关闭时拒绝操作。
+- 主地图 Metal 和 WebGPU 多层着色器让可见面轮廓与填充透明度分开，Web 缓存键加入附加层样式。修复测试退出时延迟消息可能访问已销毁 Electron 窗口的问题。
+- 新 Rust 单测及两项工具契约测试通过。visit297 在 Electron / Metal 和 Chromium / Wasm 以同一归一化矩形取到 26 个社区，当前层填充为零时全图选中 77，再隐藏时原矩形仍返回相同 26 个键。能放大两倍。再关闭点层，两端均拒绝在空地图上选择，既有选区保留。这里与旧版使用不同框选范围，未做逐像素比对。
 
 ## 复核依据
 

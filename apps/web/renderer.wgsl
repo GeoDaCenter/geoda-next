@@ -37,7 +37,7 @@ fn feature(p: vec2i) -> u32 {
     let pixel = vec2i(p);
     let base = textureLoad(below, min(pixel, vec2i(textureDimensions(below)) - 1), 0).rgb;
     c = base;
-    if (v.polygons > 0. && v.opacity > 0.) {
+    if (v.polygons > 0. && (v.opacity > 0. || v.polygons == 2.)) {
       let id = feature(pixel);
       if (id > 0u) {
         let flag = order[arrayLength(&rows) + id - 1u];
@@ -49,11 +49,14 @@ fn feature(p: vec2i) -> u32 {
         }
         let adjacent = vec4u(feature(pixel + vec2i(1,0)),feature(pixel - vec2i(1,0)),
             feature(pixel + vec2i(0,1)),feature(pixel - vec2i(0,1)));
+        // A multilayer map can have transparent fills with visible outlines.
+        let opacity = select(v.opacity, 1., v.polygons == 2.);
+        if (v.polygons == 2.) { c = mix(base, c, v.opacity); }
         if (select(any(adjacent != vec4u(id)),any(adjacent == vec4u(0u)),ink.a < 0.)) {
           c = mix(c, ink.rgb, abs(ink.a));
         }
         let faded = v.hasSelection > 0. && flag != 1u && !(v.kind == 0. && flag == 2u);
-        c = mix(base, c, v.opacity * select(1., .28, faded));
+        c = mix(base, c, opacity * select(1., .28, faded));
       }
     }
   } else {

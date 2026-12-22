@@ -883,7 +883,14 @@ impl Gpu {
             x.max(u),
             y.max(w),
             (data.table.store.count() > 0) as u8 as f32,
-            (!data.polygons.is_empty()) as u8 as f32,
+            // 2 keeps outlines independent of the active fill in multilayer maps.
+            if data.polygons.is_empty() {
+                0.
+            } else if data.layers.len() > 1 && data.layers[data.active()].visible {
+                2.
+            } else {
+                1.
+            },
             1.,
             if v.kind.is_map() {
                 crate::polygon::active_opacity(data)

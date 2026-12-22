@@ -476,7 +476,7 @@ export async function createRenderer(canvas, onError = console.error) {
       JSON.stringify(scene.project?.baseMap),
       isDark(),scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
-        layer.active ? 'active' : layer.visible ? layer.opacity : 0
+        layer.active ? 'active' : layer.visible ? JSON.stringify([layer.opacity,layer.appearance]) : 'hidden'
       ) ?? []),
     ].join(',');
     if (mapKey === key) return;
@@ -752,7 +752,7 @@ export async function createRenderer(canvas, onError = console.error) {
           window.devicePixelRatio || 1,
           v.kind,
           +selection,
-          +(scene.polygons.length > 0),
+          !scene.polygons.length ? 0 : active?.visible && scene.project.layers.length > 1 ? 2 : 1,
           Math.max(1, ...total),
           isMap(v.kind) ? opacity : 1,
           ...total,
