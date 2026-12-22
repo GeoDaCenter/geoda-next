@@ -40,6 +40,7 @@ async function averages(step){
   await change('Averages variable','p_PHA00');
   await change('Second period column','p_PHA20');
   await wait(()=>data()?.interaction?.n===1140,'time comparison');
+  q('[data-inline-report]').click();
   q('.av-primary').click();
   await wait(()=>q('tr[data-term=INTERACT]'),'report');
   return {coefficients:Array.from(q('.av-report tbody').rows,row=>+row.cells[1].textContent),

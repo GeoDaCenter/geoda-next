@@ -211,6 +211,8 @@ export const workspaceTools=[
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
   tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Provide new column names in fields to write all rows in order (standardized, lag, optional derived field if present). For univariate inference use analytical=true.',
     {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(2,3,string(64)),analytical:bool},['epoch','id']),
+  tool('averages_panel','Read the active Averages Chart regression and a page of the Save Dummy panel, with predictions and residuals if results=true. Use showReport to open its separate report. Supply the selection revision.',
+    {epoch,id,revision:string(24),offset:integer(0,2147483647),limit:integer(1,100),results:bool,showReport:bool},['epoch','id','revision']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. For match22 category 0 means unmatched, targetId is the original label or null. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
@@ -372,7 +374,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }
   const o={...initial(kind,rows),...prior?.options,...patch};
   if(kind==='averages'){
-    if(fields&&!patch.periods)o.periods=[0,0];
+    if(!patch.periods&&(fields||patch.meanGroups))o.periods=[0,o.meanGroups&&o.meanGroups[0]===o.meanGroups[1]&&names.length>1?1:0];
     if(fields&&!patch.seriesName)o.seriesName='';
     if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields)!==JSON.stringify(names))
       throw Error('Use all fields of the named time group in order');
@@ -1124,6 +1126,14 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_cluster_rows'){
     if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');
     return {epoch,id:prior.id,...clusterPage(host.clusterMembers(prior.id),args)};
+  }
+  if(name==='geoda_averages_panel'){
+    if(prior.kind!=='averages'||!prior.ready||String(prior.summary?.revision)!==args.revision||
+       (await query({})).revision!==args.revision)throw Error('Refresh the Averages Chart and selection revision');
+    const panel=await host.lisaMap({...args,map:'averages'});
+    if((await query({})).revision!==args.revision||!windows().some(w=>w.id===args.id&&w.version===prior.version&&w.ready))
+      throw Error('Selection or chart changed while reading the panel');
+    return {epoch,id:prior.id,...panel};
   }
   if(name==='geoda_neighbor_match'){
     if(prior.kind!=='neighborMatch'||!prior.ready)throw Error('Open a Neighbor Match map first');

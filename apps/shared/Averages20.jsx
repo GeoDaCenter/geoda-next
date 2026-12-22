@@ -1,3 +1,6 @@
+import {MapHost} from './MapWindow.jsx';
+import {usePlotText} from './locale.jsx';
+import {registerLisaMap} from './lisa-image.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {export116} from './panel116.mjs';
@@ -14,12 +17,17 @@ function domain(values){
   return [lo<0?lo-.08*(hi-lo):lo,hi>0?hi+.08*(hi-lo):hi];
 }
 
-function Chart({name,periods,labels,first,last,range,digits,all,choose}){
+function Chart({name,periods,labels,first,last,range,digits,all,choose,rows}){
+  const t=usePlotText();
   const [lo,hi]=range,n=periods.length;
   const x=i=>76+(i+.5)*372/n,y=v=>325-295*(v-lo)/(hi-lo);
   const stride=Math.max(1,Math.ceil(n/7));
-  return <svg viewBox="0 0 474 368" aria-label={'Averages for '+name} role="img">
-    {[...new Set([first,last])].map(i=><rect key={i} x={x(i)-Math.min(22,165/n)} y="24" width={Math.min(44,330/n)} height="302" fill="#fff3c9"/>)}
+  return <svg viewBox="0 0 474 368" aria-label={t('Averages for')+' '+name} role="img">
+    {rows.map(([g,i],j)=><g key={j} data-period-marker={i} fill={j?'#9b784c':'#934cca'}>
+      <rect x={x(i)-Math.min(24,160/n)} width={Math.min(48,320/n)} y={327+j*4} height="4" rx="2"/>
+      {periods[i][g].mean!=null&&periods[i][g].mean>=lo&&periods[i][g].mean<=hi&&
+        <circle cx={x(i)} cy={y(periods[i][g].mean)} r="7" opacity=".65"/>}
+    </g>)}
     {Array.from({length:6},(_,j)=>{
       const v=lo+(hi-lo)*j/5;
       return <g key={j}><line x1="76" x2="448" y1={y(v)} y2={y(v)} stroke="#dbe6ed"/>
@@ -35,7 +43,7 @@ function Chart({name,periods,labels,first,last,range,digits,all,choose}){
         const values=periods.map(p=>p[g].mean);
         return <g key={g} stroke={color[g]} strokeWidth="2" fill={color[g]} data-mean={g}>
           {values.map((v,i)=>v!=null&&<g key={i}>
-            {values[i-1]!=null&&<line x1={x(i-1)} y1={y(values[i-1])} x2={x(i)} y2={y(v)}/>}
+            {values[i-1]!=null&&<line strokeDasharray={g==='all'&&!all?'7 5':undefined} x1={x(i-1)} y1={y(values[i-1])} x2={x(i)} y2={y(v)}/>}
             {n===1&&<line x1={x(i)-23} x2={x(i)+23} y1={y(v)} y2={y(v)}/>}
             <circle cx={x(i)} cy={y(v)} r="3.1"/>
           </g>)}
@@ -45,7 +53,10 @@ function Chart({name,periods,labels,first,last,range,digits,all,choose}){
   </svg>;
 }
 
-export function Averages20({data,time,selected,run,onClose,onStatistics,view,record,revision}){
+export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatistics,view,record,revision}){
+  const t=usePlotText();
+  const host=React.useContext(MapHost);
+  const [inline,setInline]=useState(false),[confirm,ask]=useState(false);
   const saved=view?.options??{};
   const restoreSeries=saved.seriesName&&time?.groups.some(g=>g.name===saved.seriesName&&
     JSON.stringify(g.fields)===JSON.stringify(view.fields));
@@ -82,7 +93,7 @@ export function Averages20({data,time,selected,run,onClose,onStatistics,view,rec
   },[data.columns,JSON.stringify(names)]);
   useEffect(()=>{
     let stale=false;
-    show(false);
+    show(false);ask(false);
     prepare(null);
     queue.current=queue.current.then(async()=>{
       if(stale)return;
@@ -96,13 +107,24 @@ export function Averages20({data,time,selected,run,onClose,onStatistics,view,rec
     return ()=>{stale=true;};
   },[request]);
   function reset(value){
-    variable(value);second('');from(0);to(0);define(false);
+    variable(value);second('');from(0);to(all&&value.startsWith('time:')?1:0);define(false);
+  }
+  function grouping(isAll){
+    setAll(isAll);group1('selected');group2('unselected');from(0);
+    to(isAll&&names.length>1?1:0);
+  }
+  function setGroup(i,value){
+    (i?group2:group1)(value);
+    const same=value===(i?left:right);
+    if(names.length>1){
+      if(!same)to(a);
+      else if(a===b)to((a+1)%names.length);
+    }
   }
   function save(withFit){
     try{
       if(!current||!report)return;
-      const panel=export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
-        variable:series?.name||field,report,results:withFit});
+      const panel=makePanel(withFit);
       prepare({panel,results:withFit,request});
     }catch(e){warn(e.message);}
   }
@@ -118,81 +140,108 @@ export function Averages20({data,time,selected,run,onClose,onStatistics,view,rec
   const comparison=fit?.comparison, did=fit?.interaction;
   const report=did||fit?.dummy;
   const mode=did?'Difference-in-Differences':a===b?'Compare Regimes':'Compare Time Periods';
+  const makePanel=results=>export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
+    variable:series?.name||field,report,results});
+  const title=series?series.name+' ('+labels[0]+'–'+labels.at(-1)+')':names.join(' × ');
+  function runReport(automatic=false){
+    if(!current||!report)return;
+    if(host&&(!inline||automatic)){
+      host.publish('averagesReport',{renderer:'averagesReport',title:t('Diff-in-Diff Regression Report'),
+        keys:data.keys,report,mode,dataset:data.name,variable:series?.name||field,periods:[labels[a],labels[b]]},true);
+    }else show(true);
+    if(saveResults&&!automatic)ask(true);
+  }
+  React.useLayoutEffect(()=>{
+    if(!current||!report)return;
+    return registerLisaMap(epoch+'/'+owner,'averages',{read({offset=0,limit=50,results=false,showReport,revision:expected}){
+      if(String(revision)!==expected)throw Error('Selection changed');
+      const panel=makePanel(results).page(offset,limit);
+      if(showReport)runReport(true);
+      return {revision,report,...panel};
+    }});
+  },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b]]);
   const fields=cols.map(c=><option key={c}>{c}</option>);
   const periods=labels.map((l,i)=><option key={i} value={i}>{l}</option>);
-  const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{setup?'Hide Parameters':'Parameters…'}</button>;
+  const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{t(setup?'Hide Parameters':'Parameters…')}</button>;
   return <WindowFrame className="avg20" aria-busy={!current} count={selected.length} onClose={onClose}
-    heading={'Averages Chart · '+names.join(' × ')} shortcuts={parameters}
-    actions={<>{parameters}<button disabled={!current||!report} onClick={()=>{show(true);if(saveResults)save(true)}}>Run Diff-in-Diff Test…</button></>}
+    pageLabel={t} heading={t('Averages Chart')+' · '+title} shortcuts={parameters}
+    actions={<>{parameters}
+      <label><input type="checkbox" data-inline-report="" checked={inline} onChange={e=>{setInline(e.target.checked);show(false)}}/>{t('Inline report')}</label>
+      <button disabled={!current||!report} onClick={()=>runReport()}>{t('Run Diff-in-Diff Test…')}</button></>}
     pages={{'Axis Options':<>
-      <label><input type="checkbox" checked={fixed} onChange={e=>lock(e.target.checked)}/>Fixed scale over time</label>
-      <label><input type="checkbox" checked={custom} onChange={e=>define(e.target.checked)}/>Enable User Defined Value Range of Y-Axis</label>
+      <label><input type="checkbox" checked={fixed} onChange={e=>lock(e.target.checked)}/>{t('Fixed scale over time')}</label>
+      <label><input type="checkbox" checked={custom} onChange={e=>define(e.target.checked)}/>{t('Enable User Defined Value Range of Y-Axis')}</label>
       {custom&&['Min','Max'].map((label,i)=><label key={i}>{label}<input type="number" step="any" value={limits[i]}
         onChange={e=>range(limits.map((x,j)=>i===j?e.target.value:x))}/></label>)}
-      {custom&&!valid&&<span role="alert">Enter a minimum below the maximum.</span>}
-      <label>Set Display Precision of Y-Axis<select value={precision} onChange={e=>digits(+e.target.value)}>
+      {custom&&!valid&&<span role="alert">{t('Enter a minimum below the maximum.')}</span>}
+      <label>{t('Set Display Precision of Y-Axis')}<select value={precision} onChange={e=>digits(+e.target.value)}>
         {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
     </>}}>
     <style>{css}</style>
     {error&&<div role="alert">{error}</div>}
-    <main style={!setup?{gridTemplateColumns:'1fr'}:undefined}>
+    <main inert={confirm} style={!setup?{gridTemplateColumns:'1fr'}:undefined}>
       <aside hidden={!setup}>
-        <label>Variable<select aria-label="Averages variable" value={field} onChange={e=>reset(e.target.value)}>
+        <label>{t('Variable')}<select aria-label="Averages variable" value={field} onChange={e=>reset(e.target.value)}>
           {available.map(g=><option key={g.name} value={'time:'+g.name}>{g.name} ({time.labels[0]}–{time.labels.at(-1)})</option>)}
           {fields}
         </select></label>
-        {!series&&<label>Compare with<select aria-label="Second period column" value={extra}
+        {!series&&<label>{t('Compare with')}<select aria-label="Second period column" value={extra}
           onChange={e=>{second(e.target.value);from(0);to(e.target.value?1:0);}}>
-          <option value="">Single period</option>{fields.filter(c=>c.key!==field)}
+          <option value="">{t('Single period')}</option>{fields.filter(c=>c.key!==field)}
         </select></label>}
-        <label>Groups<select aria-label="Comparison groups" value={all?'all':'compare'} onChange={e=>setAll(e.target.value==='all')}>
-          <option value="compare">Selected vs. Unselected</option><option value="all">All observations</option>
+        <label>{t('Groups')}<select aria-label="Comparison groups" value={all?'all':'compare'} onChange={e=>grouping(e.target.value==='all')}>
+          <option value="compare">{t('Selected vs. Unselected')}</option><option value="all">{t('All observations')}</option>
         </select></label>
-        <h4>Difference-in-Means Test</h4>
-        {rows.map(([g,t],i)=><div key={i} className="av-group">
-          <label>Group {i+1}<select aria-label={'Group '+(i+1)} value={g} disabled={all} onChange={e=>(i?group2:group1)(e.target.value)}>
-            {Object.entries(groups).filter(([key])=>all||key!=='all').map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label>Period {i+1}<select aria-label={'Period '+(i+1)} value={t} disabled={names.length===1}
+        <h4>{t('Difference-in-Means Test')}</h4>
+        {rows.map(([g,period],i)=><div key={i} className="av-group">
+          <label>{t('Group')} {i+1}<select aria-label={'Group '+(i+1)} value={g} disabled={all} onChange={e=>setGroup(i,e.target.value)}>
+            {Object.entries(groups).filter(([key])=>all||key!=='all').map(([key,label])=><option key={key} value={key}>{t(label)}</option>)}</select></label>
+          <label>{t('Period')} {i+1}<select aria-label={'Period '+(i+1)} value={period} disabled={names.length===1}
             onChange={e=>(i?to:from)(+e.target.value)}>{periods}</select></label>
         </div>)}
         <div className="av-group">
-          <button className="av-primary" disabled={!current||!report} onClick={()=>{show(true);if(saveResults)save(true);}}>Run Diff-in-Diff Test</button>
-          <button data-dummy116="" disabled={!current||!report} onClick={()=>save(false)}>Save Dummy</button>
+          <button className="av-primary" disabled={!current||!report} onClick={()=>runReport()}>{t('Run Diff-in-Diff Test')}</button>
+          <button data-dummy116="" disabled={!current||!report} onClick={()=>save(false)}>{t('Save Dummy')}</button>
         </div>
-        <label><input data-save116="" type="checkbox" checked={saveResults} onChange={e=>include(e.target.checked)}/>Save Test Results</label>
-        <table aria-label="Group statistics"><thead><tr><th>Group</th><th>Obs.</th><th>Mean</th><th>S.D.</th></tr></thead>
-          <tbody>{rows.map(([g,t],i)=>{
-            const v=fit?.periods[t][g];
-            return <tr key={i} style={{color:color[g]}}><th>{groups[g]}</th><td>{v?.n??'—'}</td><td>{fmt(v?.mean,precision)}</td><td>{fmt(v?.sd,precision)}</td></tr>;
+        <label><input data-save116="" type="checkbox" checked={saveResults} onChange={e=>include(e.target.checked)}/>{t('Save Test Results')}</label>
+        <table aria-label="Group statistics"><thead><tr><th>{t('Group')}</th><th>{t('Obs.')}</th><th>{t('Mean')}</th><th>{t('S.D.')}</th></tr></thead>
+          <tbody>{rows.map(([g,period],i)=>{
+            const v=fit?.periods[period][g];
+            return <tr key={i} style={{color:color[g]}}><th>{t(groups[g])}{a!==b?' / '+labels[period]:''}</th><td>{v?.n??'—'}</td><td>{fmt(v?.mean,precision)}</td><td>{fmt(v?.sd,precision)}</td></tr>;
           })}</tbody>
         </table>
         {comparison?<section className="av-anova">
-          <b>Do Means Differ? (ANOVA)</b>
+          <b>{t('Do Means Differ? (ANOVA)')}</b>
           <div data-mean-test={comparison.f}>F(1, {comparison.df}) = {fmt(comparison.f)} · p {comparison.p<.0001?'':'= '}{prob(comparison.p)}</div>
-          <span>Mean difference {fmt(comparison.difference)}</span>
-        </section>:<p>{did?'Two groups and two periods. Run the interaction test to compare changes.':
-          selected.length===0&&!all?'Brush the map or a plot to compare selected and unselected records.':'Choose two distinct groups or periods with sufficient variation.'}</p>}
-        {!!fit?.omitted&&<small>{fit.omitted} incomplete records omitted for all periods.</small>}
+          <span>{t('Mean difference')} {fmt(comparison.difference)}</span>
+        </section>:<p>{t(did?'Two groups and two periods. Run the interaction test to compare changes.':
+          selected.length===0&&!all?'Brush the map or a plot to compare selected and unselected records.':'Choose two distinct groups or periods with sufficient variation.')}</p>}
+        {!!fit?.omitted&&<small>{fit.omitted} {t('incomplete records omitted for all periods.')}</small>}
       </aside>
       <section className="av-graph">
         <strong>{series?.name||field}</strong>
-        {fit&&<Chart name={field} periods={fit.periods} labels={labels} first={a} last={b}
-          range={bounds} digits={precision} all={all} choose={i=>{from(i);to(i);}}/>}
-        <div>{Object.entries(groups).map(([g,label])=>(!all||g==='all')&&<span key={g} style={{color:color[g]}}>● {label} </span>)}</div>
-        {custom&&values.some(x=>x!=null&&(x<bounds[0]||x>bounds[1]))&&<p>Some means fall outside the chosen axis range.</p>}
+        {fit&&<Chart name={series?.name||field} periods={fit.periods} labels={labels} first={a} last={b}
+          range={bounds} digits={precision} all={all} rows={rows} choose={i=>{from(i);to(i);}}/>}
+        <div>{Object.entries(groups).map(([g,label])=>(!all||g==='all')&&<span key={g} style={{color:color[g]}}>● {t(label)} </span>)}</div>
+        {custom&&values.some(x=>x!=null&&(x<bounds[0]||x>bounds[1]))&&<p>{t('Some means fall outside the chosen axis range.')}</p>}
       </section>
     </main>
+    {confirm&&current&&<section role="alertdialog" className="av-report av-confirm" aria-label={t('Save Test Results')}>
+      <p>{t('Do you want to save the results of the Diff-in-Diff test?')}</p>
+      <button data-confirm-results="" onClick={()=>{ask(false);save(true)}}>{t('Yes')}</button>
+      <button data-cancel-results="" onClick={()=>ask(false)}>{t('No')}</button>
+    </section>}
     {file?.request===request&&current&&<Save116 panel={file.panel} results={file.results} close={()=>prepare(null)}/>}
-    {output&&current&&report&&<section role="dialog" aria-label="Diff-in-Diff regression" className="av-report">
-      <header><b>{mode} · OLS</b><button onClick={()=>save(true)}>Save Test Results…</button><button onClick={()=>show(false)}>Close Report</button></header>
-      <p>{labels[a]}{a!==b&&' → '+labels[b]} · {report.n} observations · R² {fmt(report.r2,5)} · Adjusted R² {fmt(report.adjusted,5)}</p>
-      <table><thead><tr>{['Variable','Coefficient','Std. error','t statistic','Probability'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+    {!confirm&&output&&current&&report&&<section role="dialog" aria-label="Diff-in-Diff regression" className="av-report">
+      <header><b>{t(mode)} · OLS</b><button onClick={()=>save(true)}>{t('Save Test Results…')}</button><button onClick={()=>show(false)}>{t('Close Report')}</button></header>
+      <p>{labels[a]}{a!==b&&' → '+labels[b]} · {report.n} {t('observations')} · R² {fmt(report.r2,5)} · {t('Adjusted R²')} {fmt(report.adjusted,5)}</p>
+      <table><thead><tr>{['Variable','Coefficient','Std. error','t statistic','Probability'].map(h=><th key={h}>{t(h)}</th>)}</tr></thead>
         <tbody>{report.coefficients.map(c=><tr key={c.term} data-term={c.term}><th>{c.term==='TIME'?'T'+labels[a]+'_'+labels[b]:c.term}</th>
           <td>{fmt(c.estimate,5)}</td><td>{fmt(c.se,5)}</td><td>{fmt(c.t,4)}</td><td>{prob(c.p)}</td></tr>)}</tbody></table>
-      <p>F({report.coefficients.length-1}, {report.df}) = {fmt(report.f,4)} · p {prob(report.p)} · Residual standard error {fmt(report.sigma,4)}</p>
-      <small>{did?'SPACE = selected · TIME = second period · INTERACT = SPACE × TIME.':a===b?
+      <p>F({report.coefficients.length-1}, {report.df}) = {fmt(report.f,4)} · p {prob(report.p)} · {t('Residual standard error')} {fmt(report.sigma,4)}</p>
+      <small>{t(did?'SPACE = selected · TIME = second period · INTERACT = SPACE × TIME.':a===b?
         'SPACE is 1 for selected observations and 0 for unselected observations.':
-        groups[g1]+' observations. TIME is 1 for period 2 and 0 for period 1.'} Conventional OLS standard errors assume independent errors.</small>
+        'TIME is 1 for period 2 and 0 for period 1.')} {t('Conventional OLS standard errors assume independent errors.')}</small>
     </section>}
   </WindowFrame>;
 }
@@ -224,6 +273,9 @@ const css=`
 .avg20 .av-graph>svg{display:block;width:100%;max-height:68vh;color:#1d4161;fill:currentColor;font-size:12px}
 .avg20 .av-anova{line-height:1.8;padding:12px;background:#eef8f7;border-radius:6px}
 .avg20 .av-report{position:absolute;inset:60px 5% auto;background:white;padding:12px 17px 18px;box-shadow:0 8px 42px #1235;border:1px solid #c7d7e1;border-radius:10px;overflow:auto;max-height:calc(100% - 70px)}
+.avg20 .av-confirm{z-index:3;inset:25% 10% auto}
+.avg20 .av-confirm button{min-width:64px;margin-right:10px}
+.avg20 .av-graph svg{color:inherit}
 .avg20 [role=alert]{color:#a02b2b}
 @container (max-width:340px){
   .avg20 .av-group label{display:grid;gap:3px}

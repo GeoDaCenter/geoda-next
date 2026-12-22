@@ -57,5 +57,15 @@ export function export116({data,fields,labels,first,last,selected,group,variable
     parts.push(batch);
     return new Blob(parts,{type:(tsv?'text/tab-separated-values':'text/csv')+';charset=utf-8'});
   }
-  return {columns,preview,n:report.n,file};
+  function page(offset,limit){
+    if(offset>=report.n)throw Error('Choose a row within the panel');
+    const batch=[];
+    for(const row of rows()){
+      if(row[0]<=offset)continue;
+      batch.push(row);
+      if(batch.length===limit)break;
+    }
+    return {columns,offset,total:report.n,rows:batch};
+  }
+  return {columns,preview,n:report.n,file,page};
 }

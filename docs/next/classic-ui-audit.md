@@ -33,7 +33,7 @@
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
-|24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
+|24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
 
 ## 打开项目、连接数据和表格
@@ -456,6 +456,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版对照[第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)三栏和工程截图。临时 XML 项目实显四组 2000、2010、2020。左箭头组中的右移按钮把 ppov_10 加入首期，显示 numeric 1 of 3。检查移动按钮、导入图标、右键 Add Time / Remove Time（未选中禁用），保存时空表进入带 File、Database 和 CRS 的 Save As，取消未写盘。
 - Next 双语编辑器从用户选中的旧 XML 读取单图层的变量和时间定义，展示确认后应用，不读取引用路径。时期行右键或编辑时期按钮可追加、移除。Rust 统一校验，每组每期须有数值字段，全部有效才提交。至少保留两期，删除时期不删列。MCP/WebMCP 新增 geoda_time_period，可增删时期、更新标签和解组。空占位、数据库导出尚不支持，时空表仍用 CSV 与 GAL。
 - visit201，Rust release、Wasm 构建通过。Electron/Metal 中文和 Chromium/Wasm 英文。验证错误字段被拒、四组十二列导入，移除中期再补入，越界、重复标签与缺列均被拒，保留当前年份，重开 .gda 恢复四组和 2010。检查 1,710 行预览的首行，修正暗色白底并断言文字对比度 ≥4.5。见 runs/phase201。
+
+### 24.1　Averages Chart · 阶段 202
+
+- 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)和旧版 Oaxaca 临时工程。静态变量锁定时期，p_PHA 组间比较从 2000 / 2000 开始，All 锁定组别并默认 2000 / 2010。无选区时原版点击提示，Next 提前禁用并显示引导。右键 Axis Options 有跨期固定、自定义范围与精度。原版 Run 打开独立回归报告，勾选保存会再询问。Next 提供独立快照、复制与保存文本，并保留内嵌选项。
+- `visit202.cjs` 在 Electron 中文、Chromium 英文用同一套 MCP / WebMCP 操作，按 ALTID 1807–2616 选 190 行，p_PHA 2000 / 2020。核对 n=1140、R²=0.830374、因变量总体标准差 34.3691、交互项 9.902147、SE 1.78181、t 5.55735、log L −4638.68、AIC 9285.36、Schwarz 9305.51。组的显示顺序互换不改符号，反选 380 行后变成 −9.902147。All 2000 / 2010 R²=0.525070。项目重开恢复分组与时期。
+- 共享 Rust 计算报告指标。`geoda_averages_panel` 校验选区版本，分页返回虚拟变量及可选预测与残差，拒绝过时请求。首批 100 行和第二期首行通过。旧版 Save Dummy 的数据库目标、系统剪贴板读取及从报告按钮实际另存文本尚未验证，Next 面板文件为 CSV/TSV。
 
 ## 复核依据
 

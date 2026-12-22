@@ -155,7 +155,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} {...{state,owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (
-        <Averages20 {...props} />
+        <Averages20 {...props} {...{owner,epoch}} />
       ) : kind==='SCATTER' ? (
         <Scatter19 {...props} epoch={epoch} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (

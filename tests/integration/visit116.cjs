@@ -50,6 +50,7 @@ async function panel116(mode){
   if(mode==='setup'){
     await change('select[aria-label="Averages variable"]','time:p_PHA');
     await wait(()=>stats()?.dummy?.n===570);
+    q('[data-inline-report]').click();
     await click('[data-save116]');
     await click('[data-dummy116]');
     return file('high-altitude',true);
@@ -72,6 +73,7 @@ async function panel116(mode){
   await wait(()=>interaction?stats()?.interaction?.n===1140:stats()?.dummy?.n===(mode==='time'?1140:mode==='control'?760:570));
   const {comparison,dummy,interaction:did}=stats();
   await click('aside .av-primary');
+  await click('[data-confirm-results]');
   await wait(()=>q('[data-panel116][open]')&&q('.av-report'));
   const terms=all('.av-report tbody tr').map(r=>Array.from(r.cells,c=>c.textContent));
   const values=all('table[aria-label="Group statistics"] tbody tr').map(r=>Array.from(r.cells,c=>c.textContent));

@@ -27,6 +27,7 @@ async function groupedAverages(){
   const means=numbers().periods.map(p=>[p.selected,p.unselected].map(g=>+g.mean.toFixed(2)));
   await set('Period 2','2');
   await wait(()=>numbers()?.interaction?.n===1140);
+  q('[data-inline-report]').click();
   q('.av-primary').click();
   await wait(()=>q('[data-term=INTERACT]'));
   return {means,interaction:+q('[data-term=INTERACT] td').textContent,r2:+numbers().interaction.r2.toFixed(6)};

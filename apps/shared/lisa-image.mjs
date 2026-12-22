@@ -162,9 +162,9 @@ export async function readLisaMap(args){
   let {page}=args;
   const panel=panels.get(key(id,map));
   if(!panel)throw Error('Closed or hidden Local Moran map.');
-  if(map==='neighbors'){
+  if(map==='averages'||map==='neighbors'){
     const result=await panel.read(args);
-    if(panels.get(key(id,map))!==panel)throw Error('Neighbor Match changed. Read again.');
+    if(panels.get(key(id,map))!==panel)throw Error('Analysis changed. Read again.');
     return result;
   }
   if(map==='comparison')return readPair(panel,args);
