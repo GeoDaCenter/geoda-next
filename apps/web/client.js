@@ -89,6 +89,13 @@ export async function connect(initialEpoch=0) {
   async function command(message) {
     if (recovering) throw Error('Restoring the workspace.');
     if (message.epoch !== undefined && message.epoch !== String(epoch)) throw Error('StaleEpoch');
+    // A restarted Worker has its own epoch. Translate the window scope with
+    // the enclosing command only after checking the renderer's public epoch.
+    if(message.op==='study' && message.spec?.method==='tsne' && message.spec.job){
+      const {spec}=message, {job}=spec;
+      if(!job.id.startsWith(epoch+'/'))throw Error('Expired t-SNE window');
+      message={...message,spec:{...spec,job:{...job,id:wireEpoch+job.id.slice(String(epoch).length)}}};
+    }
     const result = await channel.command({ ...message, epoch: wireEpoch });
     if (!result) return result;
     if (message.op === 'open') source = message;

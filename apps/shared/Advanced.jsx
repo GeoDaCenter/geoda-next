@@ -294,7 +294,7 @@ export function Playback({ result, children, comparison, index, set, pauseRef, e
           {t(playing ? 'Pause' : 'Play')}
         </button>
         <button type="button" data-stop-replay="" disabled={stop!==null||index===last}
-          onClick={()=>{play(false);freeze(index)}}>{t('Stop')}</button>
+          onClick={()=>{play(false);freeze(index)}}>{t('Stop replay')}</button>
         <button type="button" disabled={index===0} data-previous-frame="" onClick={()=>seek(index-1)}>{t('Previous')}</button>
         <button type="button" disabled={index===limit} data-next-frame="" onClick={()=>seek(index+1)}>{t('Next')}</button>
         <button type="button" data-final-frame="" disabled={!playing && index===last}

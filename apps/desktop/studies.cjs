@@ -133,6 +133,10 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     win.on('closed', () => {
       for(const peer of views.values())if(peer.sourceId===v.id)peer.sourceId=null;
       cancel(v);
+      if(v.tsneJob&&state()?.epoch===v.epoch){
+        requestWorkspace(v.epoch,{op:'study',spec:{model:'cluster_tool',method:'tsne',
+          job:{...v.tsneJob,action:'discard'}}}).catch(()=>{});
+      }
       // A closed study has no renderer to receive a late IPC rejection.
       // Only detach its own requests. Keep table operations and other views.
       for (const [request,job] of pending) {
@@ -280,6 +284,11 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     )
       throw Error('Unavailable study');
     if (v.busy) throw Error('Please wait for the current calculation.');
+    if(spec.job){
+      if(v.kind!=='tsne'||spec.model!=='cluster_tool'||spec.method!=='tsne'||spec.job.id!==epoch+'/'+v.id)
+        throw Error('Expired t-SNE window');
+      v.tsneJob=spec.job;
+    }
     v.busy = true;
     return new Promise((resolve, reject) => {
       const request = ++serial;
@@ -288,6 +297,9 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       else if(spec.model==='time_edit') send({op:'time',epoch,request,edit:spec.edit??null});
       else if(spec.model==='category_edit') send({op:'categories',epoch,request,edit:spec.edit??null});
       else send({ op: 'study', request, epoch, spec });
+    }).then(result=>{
+      if(spec.job&&!result?.iteration)v.tsneJob=null;
+      return result;
     }).finally(() => {
       v.busy = false;
     });

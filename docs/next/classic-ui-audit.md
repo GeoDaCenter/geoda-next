@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA 与 MDS 权重、选点、含邻居保存、图片尺寸已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS 已复核，t-SNE 运行中停止与恢复见 19.3.1|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -270,7 +270,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷二 §4 图 4.2–4.4](https://lanselin.github.io/introbook_vol2/implementation-2.html)。实机 Oaxaca 选择 ALTID、ppov_10、ppov_20，核对六种变换、距离、分类字段和种子对话框。默认困惑度 30、θ 0.5、5000 次、学习率 200、动量 0.5 → 0.8、第 250 次切换。改跑 300 次，最后误差 0.527452、最终代价 0.521722，回到 250 保存 V1tsne / V2tsne，右键核对权重、形状、精度、等比例、原点、统计、颜色及导出。
 - Next 共享设置从空选择开始。保留教材变量按钮。图、行、CSV、权重和 V1/V2 写表跟随当前步骤。回放为稀疏帧，输入指定步可用原种子重新计算并获取该步秩相关。工具用 captureIteration、geoda_analysis_rows、geoda_embedding_save。最终代价与分组保留完整拟合的含义。
 - phase170 实测 Electron/Metal 中文和 Chromium 英文，ItalyBanks 300 次，第 257 次秩相关 −0.1284646441，第 250 次经工具反序写表回读坐标 (0.0009866924, −0.0076586022)，两端一致。Rust exact_playback_step_preserves_the_fit 验证指定帧与截断拟合一致且不改变完整日志及结果。原生、Wasm 构建通过。
-- 差异仍有 Stop 仅暂停已算完的回放，种子可直接编辑，保存沿用当前图窗。未单独验证系统剪贴板及运行时取消。
+- 运行中停止及恢复见阶段 263。种子可直接编辑，保存沿用当前图窗。未单独验证系统剪贴板。
 
 ### 19.4　K Means
 
@@ -818,6 +818,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[卷二 §3.4 联动图](https://lanselin.github.io/introbook_vol2/spatializemds.html)。旧版 ChicagoCCA 实际框选 22 点，Save Selection 勾选 include neighbors，写入临时 NBRS262，提示成功，返回时仍为 #selected=22。SaveSelectionDlg.cpp 的正向循环只取原始选区的一阶出邻居。未把旧版临时字段保存到源文件。
 - 共享保存面板显示活动权重名，默认不勾选。Rust 预览与新建列、更新列共用一次扩展的规则，验证选区版本及活动权重，不修改联动选择。geoda_selection_save 可传 neighborWeights，included 与 selectedCount 分别表示扩展后和原始数量，written 表示赋值范围。省略的组保留原值。
 - visit262 中文 Electron/Metal 和英文 Chromium 通过。Next 使用前 22 个键和 MDS 有向 K4，逐一从 geoda_weights 读出邻居，去重预期 57。界面预览 57，新列和工具改写均核对 77 行，联动仍为原 22 个键，错误权重和旧版本拒绝。原版框选与自动化样本的点集不同，57 为独立核对的 Next 测试值。
+
+### 19.3.1　t-SNE 运行中的 Stop 与提前结束后的恢复 · 阶段 263
+
+- 对照[卷二 §4 图 4.2–4.4](https://lanselin.github.io/introbook_vol2/implementation-2.html)。旧版 ChicagoCCA、困惑度 25，10,000 次自然结束，有 final cost。另设 40,000，运行时 Run、Close、Save 禁用。点 Stop 截在 15,070，滑块上限 15,070，误差日志最后一项 15,050。可重跑或保存，实开 Save Results 确认 V1、V2 并关闭。
+- 共享 Rust 将同一个优化器用于分段和一次性计算。交互式 Run 显示进度、最近误差和最多 5,000 点的预览，Stop 保留最后完成的批次和可写入的坐标，按该步重新计算代价。播放栏另标为 Stop replay。每层最多三个活动计算，初始化和最后诊断仍需等待，批内不强制中断。项目只保留配方和停止步。Worker 重建后将窗口版本与命令一并映射到内部版本。
+- MCP / WebMCP 的 geoda_tsne_control 用窗口 id 查询或停止交互式拟合。工具直接发起的同步拟合用 stopIteration 设上限，captureIteration 不能超过它。仍保留项目自动恢复及工具最多 5,000 次的限制。
+- Rust tsne::tests 9 项全通过，含 CountyPanel、Chicago 参考值、17 步分段与连续计算完全一致、切换动量前第 57 步停止后复算一致。visit263 ItalyBanks 5,000 次，中文桌面按钮停在 75、工具停在 100，英文 Web 分别 50 和 75，随点击时刻而变。双端检查回放范围、越界拒绝、保存弹窗、工具复算代价和坐标、写表回读。Web 另实测 DuckDB .gda 重开恢复同一步坐标。工具注册和参数防护两项通过。
 
 ## 复核依据
 

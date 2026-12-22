@@ -66,6 +66,7 @@ pub struct Layer {
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
     pub weights22: crate::weights22::Manager,
+    pub tsne_jobs: crate::tsne::Jobs,
     pub neighbors: Option<crate::neighbors32::NeighborStyle>,
     pub layers: Vec<Layer>,
     pub appearance: Option<crate::association18::Appearance>,
@@ -132,6 +133,7 @@ impl Data {
         Ok(Self {
             analysis: None,
             weights22: Default::default(),
+            tsne_jobs: Default::default(),
             neighbors: None,
             associations: Vec::new(),
             appearance: None,

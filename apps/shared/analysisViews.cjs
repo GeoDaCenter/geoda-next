@@ -119,8 +119,12 @@ function analysisOptions(kind,fields,options){
       o[key]=options[key];
     }
   }
+  if(kind==='tsne'&&options.stopIteration!==undefined){
+    if(!integer(1,o.iterations)(options.stopIteration))return null;
+    if(options.stopIteration<o.iterations)o.stopIteration=options.stopIteration;
+  }
   if(kind==='tsne'&&options.captureIteration!==undefined){
-    if(!integer(1,o.iterations)(options.captureIteration))return null;
+    if(!integer(1,o.stopIteration??o.iterations)(options.captureIteration))return null;
     o.captureIteration=options.captureIteration;
   }
   return o;
@@ -150,8 +154,8 @@ function analysisSpec({kind,fields:x,options:o}){
   }
   let options=settings;
   if(kind==='tsne'){
-    const {legacyVp,localFit,captureIteration}=settings;
-    options={...params,trace:true,legacyVp,localFit,...(captureIteration?{captureIteration}:{})};
+    const {legacyVp,localFit,captureIteration,stopIteration}=settings;
+    options={...params,trace:true,legacyVp,localFit,...(stopIteration?{stopIteration}:{}),...(captureIteration?{captureIteration}:{})};
   }
   if(kind==='spectral')options={...params,statistics:true,...modeOptions79(settings.modeSolver,params.affinity),
     ...(settings.graphRow?{inspect:settings.graphRow-1}:{})};

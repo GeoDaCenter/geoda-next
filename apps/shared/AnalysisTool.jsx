@@ -31,6 +31,7 @@ import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import {GrowthControls87,Growth87} from './Growth87.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
+import {useSneRun,SneProgress} from './SneProgress.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
 import { EmbeddingWeights } from './Embedding32.jsx';
 import { bank2013 } from './mds36.mjs';
@@ -564,6 +565,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   const [searchSettings,updateSearch]=useState(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(globalThis).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
   const [frameIndex,seekFrame]=useState(null);
   const pauseReplay=React.useRef();
+  const task=useSneRun(run,epoch+'/'+owner);
   const frames=tsne?result?.frames:null;
   const index=frameIndex??(frames?.length??0)-1;
   const frame=frames?.[index];
@@ -597,7 +599,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     if(initialFit)accept(initialFit);
     else {
       wait(true);
-      run(analysisSpec(view)).then(accept,e=>{if(live)fail(e.message)}).finally(()=>{if(live)wait(false)});
+      (tsne?task.fit:run)(analysisSpec(view)).then(accept,e=>{if(live)fail(e.message)}).finally(()=>{if(live)wait(false)});
     }
     return ()=>{live=false};
   },[]);
@@ -643,7 +645,10 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     }
     try {
       if(tsne){
-        if(captureIteration)options.captureIteration=captureIteration;
+        if(captureIteration){
+          options.captureIteration=captureIteration;
+          if(result?.metrics.iterations<options.iterations)options.stopIteration=result.metrics.iterations;
+        }
         else if(!searchSettings.seeded){
           options.seed=randomSeed128();
           setParams(p=>({...p,seed:options.seed}));
@@ -662,7 +667,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
         kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed128(),
           inspectGrowth:!!searchSettings.growth,serialSa:!!searchSettings.serial&&params.search==='sa'}:null;
       if(zoneOptions&&!searchSettings.seeded)setParams(p=>({...p,seed:zoneOptions.seed}));
-      const answer = await run(useSaved ? {
+      const answer = await (tsne?task.fit:run)(useSaved ? {
         model:'weights22',options:{action:'transform',name:weightsName,
           params:{...options,op:kind,x:fields[0],y:fields[1]}}
       } : {
@@ -705,7 +710,8 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     const base=extra?optionsForRun(params):{};
     const values=zoning?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
-      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
+      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration,
+        stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
         modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
@@ -996,10 +1002,14 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             {data.name} · {data.keys.length.toLocaleString()} {t('rows')}
           </strong>
           <span>{active.size} {t('selected')}</span>
-          {!isRate&&!embedding&&<button data-close="" onClick={onClose}>{t('Close')}</button>}
+          {!isRate&&!embedding&&<button data-close="" disabled={tsne&&busy} onClick={onClose}>{t('Close')}</button>}
         </div>
-        {error && (!isRate||result) && <p role="alert">{error}</p>}
-        {!result && !error && (
+        {error && (!isRate||result) && <p role="alert">{tsne?t(error):error}</p>}
+        {tsne&&task.progress&&<SneProgress {...{task,data,fields}} style={plotStyle} selected={active} pointColors={category?.colors}/>}
+        {tsne&&result&&result.metrics.iterations<+params.iterations&&<p role="status" data-sne-stopped={result.metrics.iterations}>
+          {t('Stopped at iteration')} {result.metrics.iterations} / {params.iterations}
+        </p>}
+        {!result && !error && !task.progress && (
           <p>
             {embedding?t(busy?'Computing…':'Choose at least two variables, then click Run.'):busy
               ? t('Computing…')

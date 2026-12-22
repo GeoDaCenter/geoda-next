@@ -247,6 +247,10 @@ impl Workspace {
                     return Ok(json!({"epoch":epoch,"result":result}));
                 }
                 Request::Study { spec } => {
+                    if spec["model"] == "cluster_tool" && spec["method"] == "tsne" && spec.get("job").is_some() {
+                        let result = d.tsne_jobs.command(d.table.dataset(), &epoch, &spec)?;
+                        return Ok(json!({"epoch":epoch,"result":result}));
+                    }
                     return Ok(json!({"epoch":epoch,"result":d.study(spec)?}))
                 }
                 Request::Brush { brush } => d.table.store.brush(brush)?,

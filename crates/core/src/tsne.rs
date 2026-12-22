@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 mod inspect71;
+mod jobs;
+pub use jobs::Jobs;
 mod info90;
 mod kd;
 mod scalar;
@@ -31,6 +33,7 @@ struct Options {
     #[serde(default)]
     trace: bool,
     capture_iteration: Option<usize>,
+    stop_iteration: Option<usize>,
     #[serde(default)]
     local_fit: bool,
     match_test: Option<Value>,
@@ -56,7 +59,9 @@ impl Options {
         {
             return Err("Use 2–100000 iterations, an earlier momentum switch and a positive learning rate at most 100000.".into());
         }
-        if self.capture_iteration.is_some_and(|frame| frame==0 || frame>self.iterations) {
+        let limit = self.stop_iteration.unwrap_or(self.iterations);
+        if limit == 0 || limit > self.iterations
+            || self.capture_iteration.is_some_and(|frame| frame == 0 || frame > limit) {
             return Err("Choose an iteration within the fitted timeline.".into());
         }
         if self.inspect.is_some_and(|slot| slot >= n || n > 1000) {
@@ -406,143 +411,248 @@ impl Cell {
     }
 }
 
-fn optimize(
-    adj: &mut Edges,
-    opt: &Options,
-    trace: &mut Vec<Value>,
-) -> Result<(Vec<Point>, Vec<Value>, f64), String> {
-    let n = adj.len();
-    let mut rng = Random(opt.seed as u64);
-    rng.pivots(n);
-    let log = scalar::Log::new();
-    let mut points: Vec<Point> = (0..n)
-        .map(|_| [rng.normal(&log), rng.normal(&log)])
-        .collect();
-    let mut velocity = vec![[0f64; 2]; n];
-    let mut gain = vec![[1f64; 2]; n];
-    let mut repulsion = vec![[0.; 2]; n];
-    let mut cells = Vec::with_capacity(n * 4);
-    let mut frames = Vec::new();
-    let mut momentum = opt.momentum;
-    for (_, p) in adj.iter_mut().flatten() {
-        *p *= 12.;
+// Both one-shot callers and the interactive hosts advance this same fit.
+// No probabilities, gradients or optimizer state cross the host boundary.
+struct Fit {
+    opt: Options,
+    data: Vec<Vec<f64>>,
+    city: bool,
+    near: Vec<Vec<usize>>,
+    details: Value,
+    adj: Edges,
+    points: Vec<Point>,
+    velocity: Vec<Point>,
+    gain: Vec<Point>,
+    trace: Vec<Value>,
+    frames: Vec<Value>,
+    done: usize,
+    momentum: f64,
+    log: scalar::Log,
+}
+
+impl Fit {
+    fn prepare(ds: &Dataset, x: &[String], options: &Value) -> Result<Self, String> {
+        let opt: Options = serde_json::from_value(options.clone())
+            .map_err(|e| format!("Invalid t-SNE settings: {e}"))?;
+        let n = ds.keys.len();
+        opt.validate(n, x.len())?;
+        let city = match opt.distance.as_deref() {
+            None | Some("euclidean") => false,
+            Some("manhattan") => true,
+            _ => return Err("Choose Euclidean or Manhattan distance".into()),
+        };
+        let data = centered(ds, x, opt.transform.unwrap_or(crate::spectral::Transform::Zscore))?;
+        let (mut adj, near, details) = similarities(
+            &data, opt.perplexity, opt.legacy_vp.then_some(opt.seed), opt.inspect
+        )?;
+        for (_, p) in adj.iter_mut().flatten() {
+            *p *= 12.;
+        }
+        let mut rng = Random(opt.seed as u64);
+        rng.pivots(n);
+        let log = scalar::Log::new();
+        let points = (0..n).map(|_| [rng.normal(&log), rng.normal(&log)]).collect();
+        Ok(Self {
+            momentum: opt.momentum, opt, data, city, near, details, adj, points, log,
+            velocity: vec![[0.; 2]; n], gain: vec![[1.; 2]; n],
+            frames: vec![], trace: vec![], done: 0,
+        })
     }
-    for iter in 0..=opt.iterations {
-        Cell::rebuild(&mut cells, &points, opt.legacy_vp);
-        let mut z = 0.;
-        for (i, p) in points.iter().enumerate() {
-            repulsion[i] = [0.; 2];
-            // GeoDa evaluateError accumulates all leaves into one sum.
-            // During optimization computeGradient first sums each row.
-            let mut sum = if iter == opt.iterations { z } else { 0. };
-            cells[0].repulsion(
-                &cells,
-                *p,
-                opt.theta,
-                true,
-                opt.legacy_vp.then_some(i),
-                &mut repulsion[i],
-                &mut sum,
-                &mut |_, _| {},
-            );
-            z = if iter == opt.iterations { sum } else { z + sum };
-        }
-        if !z.is_finite() || z <= 0. {
-            return Err("Divergent t-SNE. Reduce the learning rate.".into());
-        }
-        // GeoDa's log evaluates the gradient objective before the update.
-        // evaluateError evaluates the final coordinates after that update.
-        let log_step = opt.trace
-            && iter < opt.iterations
-            && ((iter + 1) % 50 == 0 || iter + 1 == opt.iterations);
-        let mut mass = 0.;
-        let mut cost = 0.;
-        for (i, row) in adj.iter().enumerate() {
-            let mut attraction = [0.; 2];
-            for &(j, p) in row {
-                let r = 1. + distance(&points[i], &points[j]);
-                if iter == opt.iterations {
-                    if p > 0. {
-                        let eps = f32::MIN_POSITIVE as f64;
-                        let q = (1. / r) / z;
-                        cost += p * log.eval((p + eps) / (q + eps));
-                    }
-                } else {
-                    if log_step {
-                        let eps = f32::MIN_POSITIVE as f64;
-                        mass += p;
-                        cost += p * log.eval((p + eps) / (1. / r + eps));
-                    }
-                    for l in 0..2 {
-                        attraction[l] += p / r * (points[i][l] - points[j][l]);
+
+    fn advance(&mut self, steps: usize) -> Result<Option<f64>, String> {
+        let Self { opt, points, velocity, gain, adj, frames, trace, done, momentum, log, .. } = self;
+        let n = adj.len();
+        let mut repulsion = vec![[0.; 2]; n];
+        let mut cells = Vec::with_capacity(n * 4);
+        let limit = opt.stop_iteration.unwrap_or(opt.iterations);
+        for iter in *done..=limit {
+            if iter != limit && iter - *done == steps {
+                *done = iter;
+                return Ok(None);
+            }
+            Cell::rebuild(&mut cells, points, opt.legacy_vp);
+            let mut z = 0.;
+            for (i, p) in points.iter().enumerate() {
+                repulsion[i] = [0.; 2];
+                // GeoDa evaluateError accumulates all leaves into one sum.
+                // During optimization computeGradient first sums each row.
+                let mut sum = if iter == limit { z } else { 0. };
+                cells[0].repulsion(
+                    &cells,
+                    *p,
+                    opt.theta,
+                    true,
+                    opt.legacy_vp.then_some(i),
+                    &mut repulsion[i],
+                    &mut sum,
+                    &mut |_, _| {},
+                );
+                z = if iter == limit { sum } else { z + sum };
+            }
+            if !z.is_finite() || z <= 0. {
+                return Err("Divergent t-SNE. Reduce the learning rate.".into());
+            }
+            // GeoDa's log evaluates the gradient objective before the update.
+            // evaluateError evaluates the final coordinates after that update.
+            let log_step = opt.trace
+                && iter < limit
+                && ((iter + 1) % 50 == 0 || iter + 1 == opt.iterations);
+            let mut mass = 0.;
+            let mut cost = 0.;
+            for (i, row) in adj.iter().enumerate() {
+                let mut attraction = [0.; 2];
+                for &(j, p) in row {
+                    let r = 1. + distance(&points[i], &points[j]);
+                    if iter == limit {
+                        if p > 0. {
+                            let eps = f32::MIN_POSITIVE as f64;
+                            let q = (1. / r) / z;
+                            cost += p * log.eval((p + eps) / (q + eps));
+                        }
+                    } else {
+                        if log_step {
+                            let eps = f32::MIN_POSITIVE as f64;
+                            mass += p;
+                            cost += p * log.eval((p + eps) / (1. / r + eps));
+                        }
+                        for l in 0..2 {
+                            attraction[l] += p / r * (points[i][l] - points[j][l]);
+                        }
                     }
                 }
+                if iter == limit {
+                    continue;
+                }
+                for l in 0..2 {
+                    let grad = attraction[l] - repulsion[i][l] / z;
+                    let v = &mut velocity[i][l];
+                    let g = &mut gain[i][l];
+                    let sign = |x: f64| if x == 0. { 0. } else { x.signum() };
+                    *g = if sign(grad) != sign(*v) {
+                        *g + 0.2
+                    } else {
+                        *g * 0.8 + 0.01
+                    };
+                    *v = *momentum * *v - opt.learning_rate * *g * grad;
+                }
             }
-            if iter == opt.iterations {
-                continue;
+            if log_step {
+                cost += mass * log.eval(z);
+                if !cost.is_finite() {
+                    return Err("Non-finite t-SNE iteration error".into());
+                }
+                trace.push(json!({"iteration":iter+1,"error":cost}));
+            }
+            if iter == limit {
+                if !cost.is_finite() {
+                    return Err("t-SNE cost is not finite".into());
+                }
+                *done = limit;
+                return Ok(Some(cost));
             }
             for l in 0..2 {
-                let grad = attraction[l] - repulsion[i][l] / z;
-                let v = &mut velocity[i][l];
-                let g = &mut gain[i][l];
-                let sign = |x: f64| if x == 0. { 0. } else { x.signum() };
-                *g = if sign(grad) != sign(*v) {
-                    *g + 0.2
+                let mut sum = 0.;
+                for (p, v) in points.iter_mut().zip(velocity.iter()) {
+                    p[l] += v[l];
+                    sum += p[l];
+                }
+                for p in points.iter_mut() {
+                    p[l] -= sum / n as f64;
+                }
+            }
+            if iter == opt.switch {
+                for (_, p) in adj.iter_mut().flatten() {
+                    *p /= 12.;
+                }
+                *momentum = opt.final_momentum;
+            }
+            // Limit serialized replay memory, retaining first and last iterations.
+            let intervals = (150_000 / n).clamp(
+                2,
+                if opt.trace {
+                    opt.iterations.div_ceil(50).max(2)
                 } else {
-                    *g * 0.8 + 0.01
-                };
-                *v = momentum * *v - opt.learning_rate * *g * grad;
-            }
-        }
-        if log_step {
-            cost += mass * log.eval(z);
-            if !cost.is_finite() {
-                return Err("Non-finite t-SNE iteration error".into());
-            }
-            trace.push(json!({"iteration":iter+1,"error":cost}));
-        }
-        if iter == opt.iterations {
-            if !cost.is_finite() {
-                return Err("t-SNE cost is not finite".into());
-            }
-            return Ok((points, frames, cost));
-        }
-        for l in 0..2 {
-            let mut sum = 0.;
-            for (p, v) in points.iter_mut().zip(&velocity) {
-                p[l] += v[l];
-                sum += p[l];
-            }
-            for p in &mut points {
-                p[l] -= sum / n as f64;
-            }
-        }
-        if iter == opt.switch {
-            for (_, p) in adj.iter_mut().flatten() {
-                *p /= 12.;
-            }
-            momentum = opt.final_momentum;
-        }
-        // Limit serialized replay memory, retaining first and last iterations.
-        let intervals = (150_000 / n).clamp(
-            2,
-            if opt.trace {
-                opt.iterations.div_ceil(50).max(2)
+                    20
+                },
+            );
+            let stride = if opt.trace {
+                50 * opt.iterations.div_ceil(intervals * 50)
             } else {
-                20
-            },
-        );
-        let stride = if opt.trace {
-            50 * opt.iterations.div_ceil(intervals * 50)
-        } else {
-            opt.iterations.div_ceil(intervals)
-        };
-        if iter == 0 || (iter + 1) % stride == 0 || iter + 1 == opt.iterations
-            || opt.capture_iteration==Some(iter+1) {
-            frames.push(json!({"iteration":iter+1,"points":points}));
+                opt.iterations.div_ceil(intervals)
+            };
+            if iter == 0 || (iter + 1) % stride == 0 || iter + 1 == limit
+                || opt.capture_iteration==Some(iter+1) {
+                frames.push(json!({"iteration":iter+1,"points":points}));
+            }
         }
+        unreachable!()
     }
-    unreachable!()
+
+    fn finish(self, ds: &Dataset, cost: f64) -> Result<Value, String> {
+        let Self { opt, data, city, near, details, adj, points, mut frames, trace, done, .. } = self;
+        let n = points.len();
+        if frames.last().is_none_or(|frame| frame["iteration"] != done) {
+            frames.push(json!({"iteration":done,"points":points}));
+        }
+        // Retain the requested step in addition to the bounded playback samples.
+        // This diagnostic must not affect optimization or change final cost.
+        if let Some(at)=opt.capture_iteration.filter(|&at|at<done) {
+            if let Some(frame)=frames.iter_mut().find(|v|v["iteration"]==at) {
+                let coords:Vec<Point>=serde_json::from_value(frame["points"].clone())
+                    .map_err(|_|"Invalid saved coordinates")?;
+                frame["rank"]=json!(rank_correlation(&data,&coords,city));
+            }
+        }
+        let index = kd::Index::new(&points);
+        let mut hits = 0;
+        for (i, top) in near.iter().enumerate() {
+            hits += index
+                .nearest(i, 5)
+                .iter()
+                .filter(|p| top.contains(&p.0))
+                .count();
+        }
+        let overlap = hits as f64 / (n * (n - 1).min(5)) as f64;
+        let values: Vec<_> = points.iter().map(|p| p[0]).collect();
+        let (a, b): (Vec<_>, Vec<_>) = (0..n).partition(|&i| values[i] >= 0.);
+        let mut metrics = json!({"kl":cost,"iterations":done,"overlap":overlap});
+        if let Some(rank) = rank_correlation(&data, &points, city) {
+            metrics["rank"] = json!(rank);
+        }
+        let mut result = json!({"metrics":metrics,
+            "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
+            "values":values,"points":points,"frames":frames});
+        if opt.legacy_vp {
+            result["selfNeighborSlots"] = json!(adj
+                .iter()
+                .enumerate()
+                .filter_map(|(i, row)| row.iter().any(|(j, _)| *j == i).then_some(i))
+                .collect::<Vec<_>>());
+        }
+        if let Some(slot) = opt.inspect {
+            result["inspection"] = inspect71::frozen(&points, &adj, &opt, slot);
+            result["inspection"]["conditional"] = details;
+        }
+        if opt.trace {
+            result["trace"] = Value::Array(trace);
+        }
+        if opt.local_fit || opt.inspect.is_some() || opt.match_test.is_some() {
+            use crate::lesson_cluster::mds;
+            let input = (0..data[0].len())
+                .map(|d| data.iter().map(|p| p[d]).collect())
+                .collect();
+            let z = (0..2)
+                .map(|d| points.iter().map(|p| p[d]).collect())
+                .collect();
+            if opt.local_fit || opt.inspect.is_some() {
+                result["localFit"] = mds::local_fit(&z, &input)?;
+            }
+            if let Some(test) = opt.match_test {
+                result["intersection"] = mds::overlap(ds, &z, &input, &test)?;
+            }
+        }
+        Ok(result)
+    }
 }
 
 // The distance menu in tSNEDlg affects the original-versus-projected
@@ -596,83 +706,9 @@ pub(crate) fn spearman(before: Vec<f64>, after: Vec<f64>) -> Option<f64> {
 }
 
 pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
-    let opt: Options = serde_json::from_value(options.clone())
-        .map_err(|e| format!("Invalid t-SNE settings: {e}"))?;
-    let n = ds.keys.len();
-    opt.validate(n, x.len())?;
-    let city = match opt.distance.as_deref() {
-        None | Some("euclidean") => false,
-        Some("manhattan") => true,
-        _ => return Err("Choose Euclidean or Manhattan distance".into()),
-    };
-    let data = centered(
-        ds,
-        x,
-        opt.transform.unwrap_or(crate::spectral::Transform::Zscore),
-    )?;
-    let (mut adj, near, details) = similarities(
-        &data, opt.perplexity, opt.legacy_vp.then_some(opt.seed), opt.inspect
-    )?;
-    let mut trace = vec![];
-    let (points, mut frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
-    // Retain the requested step in addition to the bounded playback samples.
-    // This diagnostic must not affect optimization or change final cost.
-    if let Some(at)=opt.capture_iteration.filter(|&at|at<opt.iterations) {
-        if let Some(frame)=frames.iter_mut().find(|v|v["iteration"]==at) {
-            let coords:Vec<Point>=serde_json::from_value(frame["points"].clone())
-                .map_err(|_|"Invalid saved coordinates")?;
-            frame["rank"]=json!(rank_correlation(&data,&coords,city));
-        }
-    }
-    let index = kd::Index::new(&points);
-    let mut hits = 0;
-    for (i, top) in near.iter().enumerate() {
-        hits += index
-            .nearest(i, 5)
-            .iter()
-            .filter(|p| top.contains(&p.0))
-            .count();
-    }
-    let overlap = hits as f64 / (n * (n - 1).min(5)) as f64;
-    let values: Vec<_> = points.iter().map(|p| p[0]).collect();
-    let (a, b): (Vec<_>, Vec<_>) = (0..n).partition(|&i| values[i] >= 0.);
-    let mut metrics = json!({"kl":cost,"iterations":opt.iterations,"overlap":overlap});
-    if let Some(rank) = rank_correlation(&data, &points, city) {
-        metrics["rank"] = json!(rank);
-    }
-    let mut result = json!({"metrics":metrics,
-        "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
-        "values":values,"points":points,"frames":frames});
-    if opt.legacy_vp {
-        result["selfNeighborSlots"] = json!(adj
-            .iter()
-            .enumerate()
-            .filter_map(|(i, row)| row.iter().any(|(j, _)| *j == i).then_some(i))
-            .collect::<Vec<_>>());
-    }
-    if let Some(slot) = opt.inspect {
-        result["inspection"] = inspect71::frozen(&points, &adj, &opt, slot);
-        result["inspection"]["conditional"] = details;
-    }
-    if opt.trace {
-        result["trace"] = Value::Array(trace);
-    }
-    if opt.local_fit || opt.inspect.is_some() || opt.match_test.is_some() {
-        use crate::lesson_cluster::mds;
-        let input = (0..x.len())
-            .map(|d| data.iter().map(|p| p[d]).collect())
-            .collect();
-        let z = (0..2)
-            .map(|d| points.iter().map(|p| p[d]).collect())
-            .collect();
-        if opt.local_fit || opt.inspect.is_some() {
-            result["localFit"] = mds::local_fit(&z, &input)?;
-        }
-        if let Some(test) = opt.match_test {
-            result["intersection"] = mds::overlap(ds, &z, &input, &test)?;
-        }
-    }
-    Ok(result)
+    let mut fit = Fit::prepare(ds, x, options)?;
+    let cost = fit.advance(usize::MAX)?.ok_or("Incomplete t-SNE fit")?;
+    fit.finish(ds, cost)
 }
 #[cfg(test)]
 mod tests {
@@ -708,6 +744,33 @@ mod tests {
             params["captureIteration"]=json!(at);
             assert!(run(&ds,&x,&params).is_err());
         }
+    }
+
+    #[test]
+    fn interactive_fit_matches_one_shot_and_restores_before_switch() {
+        let ds = chicago();
+        let x = vec!["unemprt".into(), "medinc".into()];
+        let mut p = legacy()["cases"][0]["options"].clone();
+        p["iterations"] = json!(137);
+        p["switch"] = json!(80);
+        p["trace"] = json!(true);
+        let full = run(&ds, &x, &p).unwrap();
+        let mut chunks = Fit::prepare(&ds, &x, &p).unwrap();
+        let cost = loop {
+            if let Some(cost) = chunks.advance(17).unwrap() { break cost; }
+        };
+        assert_eq!(full, chunks.finish(&ds, cost).unwrap());
+        let mut early = Fit::prepare(&ds, &x, &p).unwrap();
+        assert_eq!(early.advance(57).unwrap(), None);
+        early.opt.stop_iteration = Some(early.done);
+        let cost = early.advance(1).unwrap().unwrap();
+        let result = early.finish(&ds, cost).unwrap();
+        assert_eq!(result["metrics"]["iterations"], 57);
+        assert_eq!(result["frames"].as_array().unwrap().last().unwrap()["iteration"], 57);
+        p["stopIteration"] = json!(57);
+        assert_eq!(result, run(&ds, &x, &p).unwrap());
+        p["captureIteration"] = json!(58);
+        assert!(run(&ds, &x, &p).is_err());
     }
 
     #[test]
