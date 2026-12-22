@@ -159,7 +159,7 @@ pub enum Initial {
         selected: Option<f64>,
         unselected: Option<f64>,
         #[serde(rename = "neighborWeights")]
-        neighbor_weights: Option<String>,
+        neighbor_weights: Option<crate::weights22::SelectionWeights>,
     },
     Computed {
         keys: Vec<String>,
@@ -208,7 +208,7 @@ pub enum Edit {
         selected: Assignment,
         unselected: Assignment,
         #[serde(rename = "neighborWeights")]
-        neighbor_weights: Option<String>,
+        neighbor_weights: Option<crate::weights22::SelectionWeights>,
     },
     Recode {
         field: String,

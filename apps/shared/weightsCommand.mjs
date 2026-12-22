@@ -1,3 +1,4 @@
+import {selectionEdit} from './SelectionForm.mjs';
 import {matrixOperation} from './matrixOps.mjs';
 import {kernelOptions} from './kernel22.mjs';
 
@@ -30,9 +31,33 @@ export async function weightsRemoval({epoch,name,closeWindows},host){
   return {...plan,removed:true,closed};
 }
 
+export async function connectivityEdit(name,options,query){
+  const field=options.field?.trim();
+  if(!field||new TextEncoder().encode(field).length>128||/[\x00-\x1f\x7f-\x9f]/.test(field))
+    throw Error('Choose a name of 1–128 bytes without control characters.');
+  if(options.source==='selection'){
+    const {revision,selected,unselected,include}=options;
+    const kind=[selected,unselected].some(v=>v!=null&&!Number.isInteger(Number(v)))?'number':'integer';
+    return selectionEdit({field,revision,kind,selected,unselected,neighborWeights:include?{matrix:name}:undefined});
+  }
+  if(options.source!=='counts')throw Error('Choose connectivity or selection.');
+  const {keys,values}=await query({action:'degrees',name});
+  return {action:'add',name:field,position:'first',format:{kind:'integer'},initial:{keys,values}};
+}
+
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
   const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
+  if(action==='saveCounts'){
+    if(!args.field||!name||Object.keys(args).some(k=>!['epoch','name','action','field'].includes(k)))
+      throw Error('Supply a matrix name and a new field name.');
+    const variable=await connectivityEdit(name,{source:'counts',field:args.field},options=>host.query(epoch,{model:'weights22',options}));
+    current();
+    const next=await host.edit(epoch,{variable});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return {epoch:next,field:variable.name,name,written:variable.initial.values.length};
+  }
+  if(args.field!==undefined)throw Error('Use field with saveCounts only.');
   if(action==='dependencies'||action==='remove'){
     if(!name||Object.keys(args).some(k=>!['epoch','name','action','closeWindows'].includes(k))||
        (action==='remove')!==(args.closeWindows!==undefined))throw Error('Review dependencies before removing named weights.');

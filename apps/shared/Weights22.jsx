@@ -5,6 +5,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import {ConnectivityMenu} from './LisaConnectivity.jsx';
 import {connectivityDisplay} from './view-state.cjs';
 import {useDegreeImage} from './DegreeImage.jsx';
+import {ConnectivitySave} from './ConnectivitySave.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
@@ -92,7 +93,7 @@ function IntervalDialog({intervals,entry,apply,close}){
   </dialog>;
 }
 
-export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
   const pinned=savedView?.options?.weightsName;
   const active=pinned||currentWeights;
@@ -125,6 +126,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
   const [background,paint]=useState(settings?.background??'#ffffff');
   const [axes,showAxes]=useState(settings?.axes??true);
   const [barColor,setColor]=useState(settings?.barColor);
+  const [savingField,promptField]=useState(null);
   const [choosing,choose]=useState(false);
   const [intervals,setIntervals]=useState(settings?.intervals??0);
   const [target,context]=useState(null);
@@ -285,7 +287,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
       {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
   </div>;
   return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!image.dialog||choosing||!!warning||!!file||!!removing}
+    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={!pinned&&<>
@@ -296,13 +298,13 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
     actions={<>
       {graph&&<>
         {view==='histogram'&&<button data-intervals="" onClick={()=>choose(true)}>{t('Choose Intervals')}…</button>}
-        <button data-save-connectivity="" onClick={()=>{setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
+        <button data-save-connectivity="" onClick={()=>{if(pinned)return promptField("counts");setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
         <button disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>{t('Select Neighborless Observations')} ({isolates.length})</button>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <hr/>
       </>}
       {degrees&&<label><input type="checkbox" data-degree-status="" checked={status} onChange={e=>showStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
-      <button data-connectivity-selection="" onClick={()=>job(()=>submit({model:'plot_selection'}))}>{t('Save Selection')}…</button>
+      <button data-connectivity-selection="" disabled={!!pinned&&!selected.length} onClick={()=>pinned?promptField('selection'):job(()=>submit({model:'plot_selection'}))}>{t('Save Selection')}…</button>
       {degrees&&image.actions}
       {!pinned&&<><button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>{t('View File…')}</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>{t('Save As…')}</button>
@@ -325,6 +327,8 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{t(error)}</div>}
+    {pinned&&savingField&&<ConnectivitySave selection={savingField==='selection'} name={pinned} selected={selected.length}
+      revision={revision} run={submit} close={()=>promptField(null)}/>}
     {degrees&&image.dialog}
     {choosing&&graph&&<IntervalDialog intervals={intervals} entry={graph.entry} apply={setIntervals} close={()=>choose(false)}/>}
     {removing&&<RemoveWeights plan={removing} cancel={()=>remove('')} confirm={()=>{
@@ -501,8 +505,10 @@ const style=`
 .wm-bin-stats th{text-align:left}.wm-bin-stats td{text-align:right;padding:1px 5px}
 .wm-bin-stats tr:nth-child(odd){background:color-mix(in srgb,currentColor 5%,transparent)}
 .wm-bin-stats>div{text-align:center;margin-top:5px}
-.wm22 dialog:has(#connectivity-intervals) form{display:grid;gap:12px}
-.wm22 dialog:has(#connectivity-intervals),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
+.wm22 dialog[data-connectivity-save] fieldset{display:grid;gap:7px}
+.wm22 dialog[data-connectivity-save] input[type=number]{width:90px;margin-left:auto}
+.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save]) form{display:grid;gap:12px}
+.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save]),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
 .wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}

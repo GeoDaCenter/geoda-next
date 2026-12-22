@@ -988,6 +988,9 @@ const studies = require('./studies.cjs')({
   saveShape(epoch, {name,method,epsg}) {
     return applyEdit(epoch,{name,shape:{kind:'derived',method,epsg}},()=> !closing && latest?.epoch===epoch);
   },
+  saveConnectivity(epoch,variable){
+    return applyEdit(epoch,{variable},()=>!closing&&latest?.epoch===epoch);
+  },
   saveMds(epoch, {keys,fields}, resultView) {
     return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch,resultView);
   },

@@ -15,7 +15,7 @@
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
-|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8|
+|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
@@ -1247,6 +1247,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[卷一图 10.20](https://lanselin.github.io/introbook_vol1/pics/pics10/10_20_connhist_rook.png)。旧版 ChicagoRook343 使用四组，Options 的 Color / Background Color、Show Status Bar、Copy Image To Clipboard、Save Image As。原生尺寸面板为 1200 × 880 像素、300 dpi，确认后选择 BMP、PNG、SVG，取消返回图表。
 - 独立直方图在指针经过或键盘聚焦时报告组号、实际区间、频数、占比、选中数和偏离均值的标准差数。背景和状态栏写入视图，geoda_connectivity 支持 background 和 status。格式与尺寸放在一个对话框，按实际内容等比缩放，统计表每八列分块输出。geoda_plot_image 支持三种格式和物理分辨率。
 - runs/phase347 中文 Electron/Metal、英文 Chromium 通过。第三组 [5.5, 7.75) 的 20 个社区占 26.0%，标准差数 0.580。深色背景下图表、统计表和状态均在窗口内。复制截获与保存 PNG 为 1200 × 917，两端工具读出 1128 × 862 PNG、BMP、SVG，核对 SVG 的 20/20、统计值、背景和 150 dpi。
+
+### 6.9　Save Connectivity to Table / Save Selection · 阶段 348
+
+- 旧版 ChicagoRook343 直方图点选一组后，Save Connectivity to Table 使用独立对话框，默认 NUM_NBRS，OK 或 Close。Save Selection 默认 SELECTED，已选和未选两组都打勾，分别写 1 和 0，include neighbors 默认关闭，Cancel 或 Apply。参照[卷一图 10.22](https://lanselin.github.io/introbook_vol1/pics/pics10/10_22_mapandcontighist.png)的地图联动。
+- 三个独立连接窗口在本窗显示这两个对话框。共享 Rust Matrix::degrees 按原始行顺序提供邻居数，SelectionWeights 区分表格命令的活动矩阵与窗口固定矩阵。保留选区修订检查。geoda_weights 新增 saveCounts，geoda_selection_save 可用 connectivityId 指明窗口，和 neighborWeights 互斥。
+- runs/phase348 原生与 Wasm 构建通过，中文 Electron/Metal 和英文 Chromium 均检查取消重开、写字段、拒绝重名。活动 Queen348，窗口 Rook348，社区 38 的一阶扩展含自身共 7 行，当前选区保持 1 行。逐行核对 77 行的 NUM_NBRS、ROOK_N、SELECTED、MASK348，邻居数之和 358。将 Rook 冒充活动矩阵和同时提供两种来源均被拒绝。
 
 ## 复核依据
 

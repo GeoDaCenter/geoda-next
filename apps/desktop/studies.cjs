@@ -12,7 +12,7 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const classicMaps = require('../shared/classicMaps.cjs');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
+module.exports = function studies({ layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -54,7 +54,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  const {weightsRemoval}=require('../shared/weightsCommand.mjs');
+  const {weightsRemoval,connectivityEdit}=require('../shared/weightsCommand.mjs');
   const matrixHost={
     windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
     close:id=>activeWindow(id).win.close(),
@@ -258,6 +258,10 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return weightsRemoval({...spec,epoch},{...matrixHost,owner:epoch+'/'+v.id}).finally(()=>{v.busy=false});
     }
     if(spec?.model==='weights_edit'&&spec.edit?.action==='remove')throw Error('Review weights removal first.');
+    if(weights&&!v.busy&&spec?.model==='save_connectivity'&&spec.name&&spec.name===v.savedView?.options?.weightsName){
+      return connectivityEdit(spec.name,spec.options,options=>requestWorkspace(epoch,{op:'study',spec:{model:'weights22',options}}))
+        .then(variable=>saveConnectivity(epoch,variable));
+    }
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
     if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti'].includes(v?.kind) && !v.busy &&

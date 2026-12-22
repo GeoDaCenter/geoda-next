@@ -274,8 +274,12 @@ impl Matrix {
         }
         Ok(())
     }
+    /// Counts in dataset row order, including a stored kernel diagonal.
+    pub fn degrees(&self) -> Vec<usize> {
+        self.neighbors.iter().map(Vec::len).collect()
+    }
     pub fn summary(&self) -> Value {
-        let mut counts: Vec<usize> = self.neighbors.iter().map(Vec::len).collect();
+        let mut counts = self.degrees();
         let n = counts.len();
         if n == 0 {
             return Value::Null;
@@ -443,6 +447,15 @@ fn valid_name(name: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// A table command guards against a changed default. A connectivity window
+/// instead follows its own named matrix, even with a different default.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum SelectionWeights {
+    Active(String),
+    Window { matrix: String },
+}
+
 impl Manager {
     // Read seeds only from the original mask so a directed edge adds exactly one hop.
     pub(crate) fn with_neighbors(&self, bits: &[u8], name: Option<&str>) -> Result<Vec<u8>, String> {
@@ -457,10 +470,13 @@ impl Manager {
         }
         Ok(expanded)
     }
-    pub(crate) fn save_mask(&self, bits: &[u8], name: &str) -> Result<Vec<u8>, String> {
-        if self.active.as_deref() != Some(name) {
-            return Err("Active weights changed. Review the selection and retry.".into());
-        }
+    pub(crate) fn save_mask(&self, bits: &[u8], source: &SelectionWeights) -> Result<Vec<u8>, String> {
+        let name = match source {
+            SelectionWeights::Active(name) if self.active.as_ref() != Some(name) => {
+                return Err("Active weights changed. Review the selection and retry.".into());
+            }
+            SelectionWeights::Active(name) | SelectionWeights::Window { matrix: name } => name,
+        };
         self.with_neighbors(bits, Some(name))
     }
     pub fn empty(&self) -> bool {
@@ -621,6 +637,13 @@ impl Manager {
                 return crate::moran24::serial(ds,&w,&options["params"]);
             }
             "distance" => return crate::distance22::describe(ds, &options["params"]),
+            "degrees" => {
+                let values = self.entry(name)?.matrix.degrees();
+                if values.len() != ds.keys.len() {
+                    return Err("Record order changed.".into());
+                }
+                return Ok(json!({"keys": ds.keys, "values": values}));
+            }
             "connectivity" => {
                 let intervals=options["intervals"].as_u64()
                     .filter(|&k| k<=crate::connectivity::MAX_INTERVALS as u64)
@@ -632,7 +655,7 @@ impl Manager {
                     }
                     serde_json::from_value(v.clone()).map_err(|e|e.to_string())?
                 } else {
-                    self.entry(name)?.matrix.neighbors.iter().map(Vec::len).collect()
+                    self.entry(name)?.matrix.degrees()
                 };
                 return Ok(json!(crate::connectivity::histogram(&degrees,intervals)?));
             }
