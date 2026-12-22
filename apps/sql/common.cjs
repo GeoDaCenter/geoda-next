@@ -205,6 +205,11 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
         return readMapInfo(files,preserveCrs);
       if(files.length===1&&/\.kml$/i.test(files[0].name))
         return require('./kml205.cjs').kml(files[0].bytes,{list,layer,choose});
+      if((list||typeof layer==='string')&&files.length===1&&/\.sqlite$/i.test(files[0].name)){
+        const result=await require('./attributes375.cjs').attributes(sqlite,files[0].bytes,list,layer,
+          ()=>importFile('temp_geoda_import',files,'layers'));
+        if(result)return result;
+      }
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);

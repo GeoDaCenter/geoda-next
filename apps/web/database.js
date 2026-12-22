@@ -56,7 +56,7 @@ export async function readTable(file,sheet){
 }
 export async function packageFile(bytes,layer,kind='gpkg'){
   const files=[{name:'database.'+kind,bytes}];
-  let geojson;
+  let geojson,csv,options;
   if(kind==='gdb.zip'){
     require('../shared/gdb209.cjs').validate(bytes);
     const result=await vectorRead({files:[new File([bytes],'input.gdb.zip')],gdb:true,layer,preserveCrs:true});
@@ -64,9 +64,10 @@ export async function packageFile(bytes,layer,kind='gpkg'){
     geojson=result.geojson;
   }else{
     if(layer===null)return readSpatial(start,files,{list:true});
-    ({geojson}=await readSpatial(start,files,{layer,preserveCrs:true}));
+    ({geojson,csv,options}=await readSpatial(start,files,{layer,preserveCrs:true}));
   }
   const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
+  if(csv)return {file:new File([csv],name+'.csv',{type:'text/csv'}),options};
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }
 export async function convertSpatial(file) {

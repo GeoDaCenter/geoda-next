@@ -114,14 +114,14 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   }
   function choose(add,type) {
     adding.current = add;
-    preferred.current=type==='kml'?picker?.layer:undefined;
+    preferred.current=['kml','sqlite'].includes(type)?picker?.layer:undefined;
     input.current.multiple=type!=='project';
     input.current.accept=fileTypes.accept(type).split(',').filter(x=>!add||!/^\.gdan?$/i.test(x)).join(',');
     input.current.click();
   }
   async function pick(files, add, source=add?null:browserSource(files),layer=picker?.layer) {
     if(files.length===1&&/\.sqlite$/i.test(files[0].name)){
-      if(!opening.current)setPicker({database:{file:files[0],add}});
+      if(!opening.current)setPicker({database:{file:files[0],add,layer}});
       return;
     }
     if(files.length===1&&fileTypes.tabular.test(files[0].name)){
@@ -210,7 +210,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         const result=await packageFile(bytes,layer,kind);
         if(layer===null)return result;
         const add=overlay||picker?.database?.add;
-        const version=await load([result],undefined,add,undefined,undefined,[],true);
+        const version=await load([result.file??result],result.options,add,undefined,undefined,[],true);
         if(add==='overlay')setSettingsEpoch(version);
       }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
         onSample={overlay?name=>sample(name).then(files=>load(files,undefined,overlay)).catch(report):openSample} />}

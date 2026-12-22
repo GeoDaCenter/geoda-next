@@ -153,6 +153,7 @@ if (sql) {
     209:['folder209.json'],
     208:['towns208.mif','towns208.mid','areas208.tab','areas208.map','areas208.id','areas208.dat'],
     207:['towns207.sqlite'],
+    375:['Mixed375.sqlite','Records375.sqlite'],
     45:['Chicago45.gpkg'],
   };
   for(const name of projects[book]||[])

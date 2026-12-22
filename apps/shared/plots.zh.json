@@ -1,4 +1,11 @@
 {
+  "Attribute table": "属性表",
+  "No geometry": "无几何",
+  "Choose a feature layer or an attribute table after opening the database.": "打开数据库后，选择空间图层或属性表。",
+  "Open a local layer or table. The original database stays unchanged.": "打开本地图层或属性表。原始数据库保持不变。",
+  "Choose a nonempty table.": "请选择非空数据表。",
+  "Binary fields are unsupported in attribute tables.": "属性表暂不支持二进制字段。",
+  "Choose a database with nonempty tables.": "请选择含非空表的数据库。",
   "Open WGS 84 points or polygons. For multiple KML folders, select a layer. External links and lines are unsupported.": "打开 WGS 84 点或面。KML 包含多个文件夹时可选择图层。不支持外部链接和线。",
   "Choose a KML with at most 512 layers.": "请选择最多含 512 个图层的 KML 文件。",
   "Choose a KML layer.": "请选择 KML 图层。",

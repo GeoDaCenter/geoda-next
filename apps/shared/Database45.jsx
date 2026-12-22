@@ -10,18 +10,18 @@ export function LayerChoice({layers,name,choose,list=false,accept}){
     <select id="database45-layer" value={name} size={list?6:undefined}
       autoFocus={list} onDoubleClick={list?accept:undefined}
       onKeyDown={e=>{if(list&&e.key==='Enter'){e.preventDefault();accept()}}} onChange={e=>choose(e.target.value)}>
-      {layers.map(layer=><option key={layer.name} disabled={!layer.crs} value={layer.name}>
-        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' '+t('rows')+' · ':''}{layer.crs||t('Unknown CRS')}
+      {layers.map(layer=><option key={layer.name} disabled={!layer.crs&&!layer.tableOnly} value={layer.name}>
+        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' '+t('rows')+' · ':''}{layer.tableOnly?t('Attribute table'):layer.crs||t('Unknown CRS')}
       </option>)}
     </select>
     {selected&&<small id="database45-info" data-size={selected.rows} data-crs={selected.crs}>
-      {selected.geometry} · {selected.crs} → WGS 84
+      {selected.tableOnly?t('No geometry'):<>{selected.geometry} · {selected.crs} → WGS 84</>}
     </small>}
   </label>;
 }
 
 export function initialLayer(layers){
-  const entry=layers.find(l=>l.crs);
+  const entry=layers.find(l=>l.crs||l.tableOnly);
   if(!entry)throw Error('No feature tables with a supported EPSG code.');
   return entry.name;
 }
@@ -51,17 +51,17 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}){
       if(layer===null){
         const first=initialLayer(result.layers);
         const preferred=database?.layer;
-        const found=preferred&&result.layers.some(l=>l.name===preferred&&l.crs);
+        const found=preferred&&result.layers.some(l=>l.name===preferred&&(l.crs||l.tableOnly));
         setFile(source);setLayers(result.layers);choose(found?preferred:first);
         if(preferred&&!found)fail(t('The requested layer is unavailable. Choose a listed layer.'));
       }else onClose();
-    }catch(e){fail(e.message||String(e));}
+    }catch(e){fail(t(e.message||String(e)));}
     finally{work(false);}
   }
   return <fieldset disabled={busy} style={{display:'grid',gap:14,padding:20,margin:0,border:0}}>
     {database?<strong>{database.name||database.file.name}</strong>:<>
     <strong>{t('Local spatial database')}</strong>
-    <p style={{margin:0}}>{t('Open a local feature table. The original database stays unchanged.')}</p>
+    <p style={{margin:0}}>{t('Open a local layer or table. The original database stays unchanged.')}</p>
     <div style={{display:'flex',alignItems:'center',gap:10}}>
       <button type="button" onClick={()=>input.current.click()}>{t('Select database…')}</button>
       <span>{file?.name||'GeoPackage / SQLite · 64 MiB'}</span>

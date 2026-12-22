@@ -585,7 +585,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   try{
     converted=await sql.packageFile(bytes,layer,kind);
     if(closing||epoch!==latest?.epoch)return finishImport();
-    openFile(converted.target,undefined,add);
+    openFile(converted.target,converted.options,add);
   }catch(error){
     loading=false;
     finishImport();
@@ -798,7 +798,7 @@ async function importFile(file,add=false,source,layer){
       if(!stat.isFile()||stat.size>64*1024*1024)throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
       const bytes=await handle.readFile();
       if(!closing&&!loading&&epoch===latest?.epoch)
-        panel('connect',{entry:{database:{bytes,name:path.basename(file),add}}});
+        panel('connect',{entry:{database:{bytes,name:path.basename(file),add,layer}}});
     }finally{await handle.close()}
   }
   else if (/\.(gpkg|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source,layer);
@@ -912,7 +912,7 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
     return;
   }
   if(action==='OPEN'&&sourceMode(event)==='overlay'&&!loading)return fileDialog('OVERLAY',fileType);
-  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,fileType==='kml'&&typeof base==='string'?base:undefined);
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,['kml','sqlite'].includes(fileType)&&typeof base==='string'?base:undefined);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });

@@ -111,8 +111,9 @@ module.exports = function database(send, state) {
   async function packageFile(bytes,layer,kind='gpkg') {
     const files=[{name:'database.'+kind,bytes}];
     if(layer===null)return readSpatial(start,files,{list:true});
-    const {geojson}=await readSpatial(start,files,{layer,preserveCrs:true});
+    const {geojson,csv,options}=await readSpatial(start,files,{layer,preserveCrs:true});
     const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
+    if(csv)return {...await stageOpen(name+'.sqlite',csv,'.csv'),options};
     return stageOpen(name+'.'+(kind==='gdb.zip'?'gdb':kind),geojson);
   }
   function tableFile(file,bytes,sheet){

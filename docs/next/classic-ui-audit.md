@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
@@ -493,7 +493,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 对照[卷一文件格式截图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版选择 towns207.sqlite → Layer names，默认 towns，列表含系统表。点 projected、OK 打开单一地图。File → Project Information 有 2 条、3 列、Mercator 米制边界，EPSG 却显示 4326。独立 GDAL 生成文件，SQLite geometry_columns 与 spatial_ref_sys 均确认 projected 是 3857。
 - Next 独立选层窗口只列可识别的空间层。中文 Electron 文件选择与英文 Chromium 拖放分别验证，MCP / WebMCP 用 geoda_connect_source 预选 sqlite，首层 3 条 4326，改选 2 条 3857，保存 .gda 重开后 geoda_table_read 和 geoda_project_info 均保留字符串 001、002 和 EPSG 3857，范围 [-87.69,41.88,-87.65,41.90]，容差 1e-7 度。见 runs/phase207，生成样本用 tests/integration/spatialite207.py。
-- 选层交给 Rust 时保留可识别的原投影，其他投影经 DuckDB 转 WGS 84。原始数据库不写回。未实测其他空间索引、无几何 SQLite 表或多几何字段。
+- 选层交给 Rust 时保留可识别的原投影，其他投影经 DuckDB 转 WGS 84。原始数据库不写回。无几何表见 1.9，其他空间索引和多几何字段未全面验证。
 
 ### 1.5　MapInfo · MIF/MID 和 Native TAB · 阶段 208
 
@@ -1409,6 +1409,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 参考[卷一 §2.2 文件类型截图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。在旧版 File → New → Keyhole Markup Language 中打开测试用 Folders374.kml，Districts 一个面，Schools 三个点。旧版直接打开首层，地图显示一条记录。
 - Next 单层沿用直接打开，多层预选首个有记录的层，并列出可选图层、数量、几何及 CRS。按最近的容器归属处理直接记录、嵌套、同名与空文件夹，不混合不同层的字段。两端的 geoda_connect_source 可预选 layer，文件仍由用户指定。最多 512 层，整份文档仍拒绝外部链接和线。
 - runs/phase374 的 visit374 在中文桌面和英文 Web 核对首层 West 及预选 Schools。第二层保留 A & B、市中心、Lake 与整数 7、8、9。新嵌套和重名测试、原 kml205.test.cjs 均通过。暂未扩展至 KMZ、线和制图样式，未专项验证多层文件作为叠加层。
+
+### 1.9　SQLite 普通表与混合库 · 阶段 375
+
+- 参照[卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File → New → SQLite/SpatiaLite 打开 Mixed375.sqlite，Layer names 的前 3 项是 towns、projected、Annual totals。选最后一个并点 OK，单独出现 Table，3 行 4 列。前导零、第二行空值、末行中文保持。
+- Connect 两端共用只读内存 SQLite 副本，跳过空间元数据、视图、虚表和空表。空间图层仍交给 GDAL，普通表交给现有 Rust 类型化表导入。MCP/WebMCP geoda_connect_source 的 format=sqlite 可用 layer 提示预选，仍由用户选本地文件并确认。二进制字段不支持，沿用 CSV 空串视作缺失值的规则。单库 64 MiB，选中表最多 512 列、800 万单元格，不写回原库。
+- visit375 中文 Electron、英文 Web 均通过。核对混合库三个选项和预选、纯属性库唯一选项、geoda_table_read 逐值比较、保存 .gda 再开，007、008、009、中文、负小数和 null 一致。见 runs/phase375。
 
 ## 复核依据
 
