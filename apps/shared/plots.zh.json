@@ -1,4 +1,12 @@
 {
+  "Run & Show Map": "运行并显示地图",
+  "Map settings": "地图设置",
+  "Hide settings": "隐藏设置",
+  "Color and Palette…": "颜色与调色板…",
+  "Create New Custom…": "新建自定义断点…",
+  "Map settings…": "地图设置…",
+  "Save Categories…": "保存类别…",
+  "Custom Breaks": "自定义断点",
   "Common Coverage Percentage": "共同覆盖率",
   "coordinates": "坐标",
   "Input variables": "输入变量",

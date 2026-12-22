@@ -3,7 +3,7 @@
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
-const {partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {clusterColors,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -253,6 +253,16 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 }
 // Carry only a validated recipe across the indicator edit, never a write instruction.
 function resultViews(snapshot,view,fields){
+  if(view.kind==='clusterMap'){
+    const values=fields?.[0]?.values;
+    if(!partitions.includes(view.method)||fields?.length!==1||!view.field||fields[0].field!==view.field||
+        !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||v<1||v>20))
+      throw Error('Invalid cluster map output');
+    const labels=[...new Set(values)].sort((a,b)=>a-b);
+    const colors=Object.fromEntries(labels.flatMap((v,i)=>clusterColors[v-1]?[[i,clusterColors[v-1]]]:[]));
+    return checkedViews([...snapshot,{kind:'mapView',fields:[view.field],
+      options:{style:'unique',colors,clusterSource:view.method}}]);
+  }
   if(view.kind==='neighborMatch')return checkedViews([...snapshot,view]);
   if(!quantileKinds.includes(view.kind))throw Error('Expected a local result window');
   const [next]=checkedViews([view]);
@@ -480,6 +490,7 @@ function viewState(kind,fields,options={},rect){
     }
   }
   if(kind==='mapView'){
+    if(options.style==='unique'&&partitions.includes(options.clusterSource))view.options.clusterSource=options.clusterSource;
     if(options.style==='themeless')view.options.style=options.style;
     if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
       view.options.k=options.k;

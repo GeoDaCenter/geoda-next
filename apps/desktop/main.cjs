@@ -1335,8 +1335,8 @@ app.whenReady().then(async () => {
           if(!table||table.isDestroyed())throw Error('Open a Calculator, Merge or Join preview first.');
           return require('./renderer-query.cjs')(table,'preview-query',args);
         },
-        async edit(epoch,edit){
-          await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch);
+        async edit(epoch,edit,resultView){
+          await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch,resultView);
           return latest.epoch;
         }
       }

@@ -67,7 +67,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       style.editCo(all,next.colors);
     }else (changeOrder??reorder)(next.order);
   }
-  return <WindowFrame className="stat-panel" heading={title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
+  return <WindowFrame className="stat-panel" heading={tools?.clusterSource&&method==='unique'?[tools.clusterSource==='kmeans'?'KMeans':'KMedians',t('Cluster Map'),'·',title,'·',t('Unique Values')].join(' '):title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
     shortcuts={<>
       {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
@@ -296,6 +296,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
 }
 
 function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outline}){
+  const t=usePlotText();
   const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [sources,choose]=useState(()=>{
@@ -306,6 +307,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const opts=state.savedView?.options;
+  const clusterSource=opts?.clusterSource&&sources[0]===state.savedView.fields[0]?opts.clusterSource:undefined;
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
   const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||match&&sources.length<2));
@@ -360,7 +362,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{legendWidth,legendPosition,legendOrder}:{}),
+      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
@@ -428,22 +430,22 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     requestAnimationFrame(()=>sidebar.current?.querySelector(selector)?.focus());
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
-    onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
-  const tools={busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
-    <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
-    {single&&<details><summary>Change Current Map Type</summary>
-      {types.map(t=>t.children?<details key={t.id}><summary>{t.label}</summary>
-        {t.children.map(({id,label,facet})=><button key={id} data-change={id}
-          onClick={()=>classify(facet.method,facet.k)}>{label}</button>)}</details>:
-        <button key={t.id} onClick={()=>classify(t.facet.method)}>{t.label}</button>)}
-      <details><summary>Custom Breaks</summary>
-        <button onClick={()=>create(true)}>Create New Custom…</button>
+    onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
+  const tools={t,clusterSource,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+    <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
+    {single&&<details><summary>{t('Change Current Map Type')}</summary>
+      {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
+        {type.children.map(({id,label,facet})=><button key={id} data-change={id}
+          onClick={()=>classify(facet.method,facet.k)}>{t(label)}</button>)}</details>:
+        <button key={type.id} onClick={()=>classify(type.facet.method)}>{t(type.label)}</button>)}
+      <details><summary>{t('Custom Breaks')}</summary>
+        <button onClick={()=>create(true)}>{t('Create New Custom…')}</button>
         {profiles?.map(p=><button key={p.title} onClick={()=>classify('custom:'+p.title)}>{p.title}</button>)}
       </details>
-      <button onClick={()=>edit('[aria-label="Map type"]')}>Map settings…</button>
+      <button onClick={()=>edit('[aria-label="Map type"]')}>{t('Map settings…')}</button>
     </details>}
-    {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>Save Categories…</button>}
-    {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>Color and Palette…</button>}
+    {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>{t('Save Categories…')}</button>}
+    {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
     {match&&<>
       <button onClick={()=>edit('#co-scheme')}>Set up Co-locations…</button>
       <button onClick={()=>edit('#colocation-name')}>Save Categories…</button>

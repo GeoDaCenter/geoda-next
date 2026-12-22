@@ -550,7 +550,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           show:(...args)=>automation.current.show(...args),
           close:id=>automation.current.close(id),
           query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
-          edit:(epoch,edit)=>table.apply({epoch,...edit}),
+          edit:(epoch,edit,resultView)=>table.apply({epoch,...edit},resultView),
           selectionFilter:table.selectionFilter,
           async select(epoch,changes){
             const result=await core.command({op:'rows',epoch,...changes});
@@ -1170,6 +1170,8 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
+            if (spec.model==='save_mds'&&spec.resultView?.kind==='clusterMap')
+              return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_regression'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});

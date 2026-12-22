@@ -35,7 +35,13 @@ export function HierarchySettings({options,change,rows}){
   </section>
 }
 
-export function saveMembership(keys,result,field){
+import {partitions} from './clusterViews.cjs';
+export function saveMembership(keys,result,field,show=false){
+  if(show&&partitions.includes(result.model)){
+    const name=field.trim();
+    return {model:'save_mds',keys,fields:[{field:name,values:result.labels}],
+      resultView:{kind:'clusterMap',method:result.model,field:name}};
+  }
   return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
 }
 export function SaveHierarchy({data,result,run,output,onSaved}){
@@ -47,7 +53,7 @@ export function SaveHierarchy({data,result,run,output,onSaved}){
     const article=e.currentTarget.closest('article');
     busy(true);fail('');
     try{
-      await run(saveMembership(data.keys,result,name));
+      await run(saveMembership(data.keys,result,name,!!data.geometry?.length));
       onSaved?.();
       requestAnimationFrame(()=>article.querySelector('#model-chart')?.scrollIntoView({block:'center'}));
 

@@ -15,7 +15,7 @@ import { useBrush, useMapBrush } from './Brush.jsx';
 import { SensitiveCut55 } from './Compare55.jsx';
 import {Dissimilarity103} from './Dissimilarity103.jsx';
 import { TreeSteps33 } from './TreeSteps33.jsx';
-import { Dendrogram, HierarchySettings, SaveHierarchy, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.jsx';
+import { Dendrogram, HierarchySettings, SaveHierarchy, saveMembership, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.jsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 const models = {
@@ -1235,14 +1235,15 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     else if(autoRestore(saved,data))execute(undefined,saved.options.clusterOrder);
     else setError('Review the restored settings and press Run to rebuild the clusters.');
   },[]);
-  useEffect(()=>{
-    if(!latest||reg||!record)return;
-    const {config:c,result:r}=latest;
+  function recordClusters(fit){
+    if(!fit||reg||!record)return;
+    const {config:c,result:r}=fit;
     const settings=c.model==='ward'?{...c.options,k:c.k}:
       {...(c.options??{fast:true}),k:c.k,seed:c.seed,...(r.clusterOrder?{clusterOrder:r.clusterOrder}:{})};
     record(c.x,{...settings,...mapStyle,...(c.model==='ward'?{treeOrientation,hierarchyPage}:{}),resultKind:c.model},
       partitionSummary(data.keys,r));
-  },[latest,mapStyle,treeOrientation,hierarchyPage]);
+  }
+  useEffect(()=>{recordClusters(latest)},[latest,mapStyle,treeOrientation,hierarchyPage]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
     setK(value);
@@ -1323,6 +1324,8 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   async function execute(e,order) {
     e?.preventDefault();
     if(busy||!x.length)return;
+    // Only a deliberate submit can publish. Refits on project restore are read-only.
+    const publish=isPartition&&e?.nativeEvent?.submitter?.id==='model-publish';
     setBusy(true);
     setError('');
     try {
@@ -1331,7 +1334,12 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
       const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed128()%2147480000}:config;
       if(current!==config)setSeed(current.seed);
       const result = orderClusters(await run(current),order);
-      setLatest({ result, config:current });
+      const fit={result,config:current};
+      setLatest(fit);
+      if(publish){
+        recordClusters(fit);
+        await run(saveMembership(data.keys,result,output[0],true));
+      }
       if(reg && record){
         // Preserve graph orientation across hosts, never the fitted parameters.
         if(model==='panel_error_re_legacy' && result.legacy_spectrum){
@@ -1837,6 +1845,9 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
               <button type="submit" id="model-run" disabled={!x.length}>
                 {t(busy ? 'Calculating…' : 'Run')}
               </button>
+              {isPartition&&!!data.geometry?.length&&<button type="submit" id="model-publish" disabled={!x.length||!output[0].trim()}>
+                {t('Run & Show Map')}
+              </button>}
             </div>
           </fieldset>
         </form>

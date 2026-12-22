@@ -260,8 +260,10 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     if (spec?.model==='save_rates' && v && Object.hasOwn(rateTools,v.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_mds' && ['match22','validity22','heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
-        v.epoch===epoch && state()?.epoch===epoch)
-      return saveMds(epoch,spec);
+        v.epoch===epoch && state()?.epoch===epoch){
+      if(spec.resultView&&(spec.resultView.kind!=='clusterMap'||spec.resultView.method!==v.kind))throw Error('Invalid cluster map');
+      return saveMds(epoch,spec,spec.resultView);
+    }
     if (((spec?.model==='save_map_classes' && v?.kind==='mapView') ||
          (spec?.model==='save_colocation' && v?.kind==='colocation') ||
          (spec?.model==='save_cartogram' && v?.kind==='cartogram')) && !v.busy &&
