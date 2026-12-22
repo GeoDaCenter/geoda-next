@@ -534,8 +534,9 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       }
       if(!inferenceAction(action))return false;
       if(action.threshold!==undefined){
-        if(method==='alpha'&&action.threshold===result.inference.alpha)return 'unchanged';
-        return filter(action.threshold);
+        const correction=action.correction??'alpha';
+        if(method===correction&&action.threshold===result.inference.alpha)return 'unchanged';
+        return filter(action.threshold,correction);
       }
       const {permutations,seed:nextSeed=result.seed,ranges:nextRanges=result.ranges}=action;
       if(!await calculate({permutations,seed:nextSeed,ranges:nextRanges}))return false;
@@ -874,7 +875,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}

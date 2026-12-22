@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动见 22.1.1–3，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动见 22.1.1–4，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -395,7 +395,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 前项回访。重新读取旧版 Distance Scatter Plot，确认 Random Sample 后样本量可编辑，连续普通点击后仅 ppov_20 为选中状态。Next 按用户要求保留点击增删多选。
 - 旧版 Oaxaca 选 ppov_20 和已有权重，Variable Settings → What windows to open?，默认仅 Cluster Map。增选 Significance Map 和 Moran Scatter Plot，打开 999 次置换的显著性图。实看地图十按钮、Options 的置换、显著性、图、选区、颜色、导出及 Save Results 三个默认勾选字段，Close 未写入原数据。旧版 Options 与右键共用项按资源补核。
-- 对照[第一卷 §16.3 图 16.2–3](https://lanselin.github.io/introbook_vol1/local-moran.html)。Next 单变量分两步，空选禁用，关闭丢弃输出选择。地图和散点图分窗，保存 .gda 重开三窗保留联动。中英文入口及菜单，geoda_lisa_save 按当前显著性写所选新列，自动化允许至 99,999 次置换。未验证所有右键项，子图完整工具栏、从子图发起重新置换及剪贴板仍待补齐。
+- 对照[第一卷 §16.3 图 16.2–3](https://lanselin.github.io/introbook_vol1/local-moran.html)。Next 单变量分两步，空选禁用，关闭丢弃输出选择。地图和散点图分窗，保存 .gda 重开三窗保留联动。中英文入口及菜单，geoda_lisa_save 按当前显著性写所选新列，自动化允许至 99,999 次置换。子图重新置换、筛选、选择、保存及自定义推断复核见 22.1.1–4。完整地图工具栏、其余右键项及剪贴板待核。
 - Electron/Metal 和 Chromium/Wasm，桌面 MCP 和 WebMCP。在 Oaxaca p_PHA10、Queen、123456789、6 段下，999 次分类 [454,40,48,12,16]，显著性 [454,72,35,9]，0.01 留 44 个，LISA_I、LISA_CL、LISA_P 全表写入。99,999 次分类 [453,42,48,12,15]，117 个显著，PNG 1600×900，另选两列写入后以键 20011 读回 1、0.02572。见 visit190、visit191 和 runs/phase190–191。旧章节脚本只调整入口，未全量回放。
 
 ### 22.2　Median / Differential / EB Local Moran · 阶段 192
@@ -934,6 +934,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 教材第 16 章图 16.2 的 Oaxaca 示例，旧版显著性图右键 Save Results 打开 Save Results: LISA，Lisa Indices、Clusters、Significance 依次默认勾选，字段 LISA_I、LISA_CL、LISA_P，OK 和 Close。
 - 关联图内显示独立保存对话框，复用来源图的字段编辑器、命名和写入校验。仅将勾选与新列名交给来源窗口，来源从已有结果取值。geoda_lisa_save 在 MCP、WebMCP 均可用显著性子图 ID，核对来源窗口和结果版本后写入。
 - visit290 在 Electron / Metal 中文与 Chromium 英文通过。关闭后未写入，重新打开更改名称、排除聚类、拒绝大小写冲突。UI 保存 I290、LISA_P，工具另存 CL290，以键逐行比对 570 行的局部统计量、伪 p 值、类别。截图 runs/phase290/save.png。
+
+### 22.1.4　显著性图的自定义推断 · 阶段 291
+
+- 实看旧版第 16 章图 16.2 示例，显著性图右键 Significance Filter → Custom Inference。Inference Settings (999 perm) 中 Bonferroni bound 与 False Discovery Rate 都显示 8.77193e-05，默认 Input significance 为 0.05，可 OK 或 Close。
+- 两端补齐这三个单选项、校正值、阈值和置换精度提示。继续使用 Rust 的推断结果。MCP / WebMCP 支持以关联图 ID 调用 geoda_view_update，threshold 可配 correction，返回推断方法和实际阈值。即使两个校正方法数值恰好相同，切换后仍会更新窗口元数据。
+- visit291 在 Electron / Metal 中文及 Chromium 英文通过。实际校正阈值均为 0.05/570，999 次置换下没有显著观测，重复设置同方法不刷新，切回 0.01 分类为 526/35/9。见 runs/phase291/inference.png。
 
 ## 复核依据
 

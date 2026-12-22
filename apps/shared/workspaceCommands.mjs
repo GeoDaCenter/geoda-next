@@ -315,7 +315,7 @@ export const workspaceTools=[
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
-  tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold alone or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_select','Brush all significant cores, their non-core neighbors or their union in one operation. Use a live local analysis or its linked significance map and the current workspace revision.',
     {epoch,id,scope:choice('cores','neighbors','both'),revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','scope','revision','mode']),
   tool('lisa_map','Read a visible map from a local analysis window. A ready mapOutput with a matching map also accepts direct row and PNG requests without links or cell filters. A linked significance map also accepts scope while the source is open. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
@@ -709,7 +709,8 @@ export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
     ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
-      cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,permutations:item.output.result.permutations,
+      cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
+      inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
     ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
     fields:item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
@@ -1268,7 +1269,7 @@ export async function workspaceCommand(name,args,host){
   const prior=list.find(v=>v.id===args.id);
   if(name==='geoda_view_update'&&prior?.role==='significance'&&prior.kind==='mapOutput'){
     const {epoch:unused,id,...action}=args;
-    if(!prior.ready||!prior.summary||!inferenceAction(action))throw Error('Choose threshold alone or permutations with optional seed and ranges.');
+    if(!prior.ready||!prior.summary||!inferenceAction(action))throw Error('Choose threshold with optional correction or permutations with optional seed and ranges.');
     const updated=await host.infer(id,prior.version,action);
     current();
     if(!updated)throw Error('Check the source analysis window and try again.');

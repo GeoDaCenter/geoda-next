@@ -31,13 +31,13 @@ export function matchGroups(result,cutoff,view){
     reference:view.cores.filter(i=>!matched.has(i)),omitted:all.filter(i=>view.cluster[i]<0)};
 }
 
-// One slot per source row, including missing values and islands.
-// Applying another filter never changes the permutation experiment.
 // A linked significance map may change inference, never the source variables or weights.
 export function inferenceAction(action){
   if(!action||typeof action!=='object'||Array.isArray(action))return false;
   const keys=Object.keys(action),{threshold,permutations,seed,ranges}=action;
-  if(keys.includes('threshold'))return keys.length===1&&Number.isFinite(threshold)&&threshold>0&&threshold<=1;
+  if(keys.includes('threshold'))return keys.every(k=>k==='threshold'||k==='correction')&&
+    (action.correction===undefined||['alpha','bonferroni','fdr'].includes(action.correction))&&
+    Number.isFinite(threshold)&&threshold>0&&threshold<=1;
   return keys.every(k=>['permutations','seed','ranges'].includes(k))&&
     Number.isInteger(permutations)&&permutations>=9&&permutations<=99999&&
     (seed===undefined||Number.isSafeInteger(seed)&&seed>=0)&&
@@ -47,6 +47,8 @@ export function inferenceAction(action){
 export const levels=[.05,.01,.001,.0001,.00001];
 const greens=['#b9eba3','#7ece84','#42aa61','#168347','#004529','#00321c'];
 const special=[[-1,'Neighborless','#989eac'],[-2,'Undefined','#f5ecd7']];
+// One slot per source row, including missing values and islands.
+// Applying another filter never changes the permutation experiment.
 export function screen(result,cutoff){
   if(!Number.isFinite(cutoff)||cutoff<0||cutoff>1)throw Error('Invalid significance filter.');
   const floor=1/(result.permutations+1);

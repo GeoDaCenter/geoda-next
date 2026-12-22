@@ -1,4 +1,7 @@
 {
+  "Inference Settings": "推断设置",
+  "Input significance": "输入显著性水平",
+  "The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.": "阈值低于可达到的最小伪 p 值。请增加置换次数。",
   "Other (up to 99999)…": "其他（最多 99999 次）…",
   "Check the source analysis window and try again.": "请检查原分析窗口后重试。",
   "Updating linked maps…": "正在更新关联地图…",

@@ -15,6 +15,36 @@ import {MapHost} from './MapWindow.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
+function InferenceSettings({model,apply,close}){
+  const t=usePlotText();
+  const {inference,permutations}=model.result;
+  const [method,choose]=useState(model.correction??'alpha');
+  const [input,change]=useState(String(inference.alpha));
+  const value=method==='alpha'?Number(input):inference.alpha;
+  const submit=e=>{
+    e.preventDefault();
+    if(value>0&&value<=1)apply({threshold:value,correction:method});
+  };
+  return <form className="lisa-popup" role="dialog" aria-label={t('Inference Settings')} data-linked-inference=""
+    style={{position:'absolute',inset:0,height:'fit-content',margin:'auto',width:'min(390px,96%)'}}
+    onSubmit={submit} onContextMenu={e=>e.stopPropagation()}
+    onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape')close()}}>
+    <div className="xp-row"><h3>{t('Inference Settings')} ({permutations} {t('permutations')})</h3></div>
+    {Object.entries({bonferroni:'Bonferroni Bound',fdr:'False Discovery Rate',alpha:'Input significance'}).map(([key,label])=>
+      <div className="xp-row" key={key}>
+        <label style={{flex:1}}><input type="radio" name="correction" checked={key===method} value={key}
+          onChange={()=>choose(key)}/>{t(label)}</label>
+        {key==='alpha'?<input aria-label={t(label)} type="number" min="0" max="1" step="any" required value={input}
+          onFocus={()=>choose('alpha')} onChange={e=>{choose('alpha');change(e.target.value)}} disabled={method!=='alpha'}/>:
+          <output data-bound={key}>{Number(inference[key].toPrecision(6))}</output>}
+      </div>)}
+    <div className="xp-row">
+      <button className="lisa-main" type="submit" disabled={!(value>0&&value<=1)}>{t('OK')}</button>
+      <button type="button" onClick={close}>{t('Close')}</button>
+    </div>
+  </form>;
+}
+
 function SaveLinked({model,host,close}){
   const t=usePlotText();
   const {title,choices,join}=model.saveInfo;
@@ -54,9 +84,11 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
   const [pending,wait]=useState(false);
-  const [saving,showSave]=useState(null);
+  const [dialog,show]=useState(null);
+  const opened=dialog?.model===m?dialog.page:null;
+  const close=()=>show(null);
   const links={onSelect,onPreview,onCancel};
-  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(pending||saving===m,undefined,undefined,t);
+  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(!!opened||pending,undefined,undefined,t);
   const controls=React.useRef(null);
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
@@ -154,7 +186,8 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
       </>:linked&&menu?.page==='filter'?<>
         {back('Significance Filter')}
         {levels.map(threshold=><button key={threshold} data-threshold={threshold} disabled={threshold<m.view.floor}
-          aria-pressed={threshold===m.view.cutoff} onClick={()=>infer({threshold})}>p ≤ {threshold}</button>)}
+          aria-pressed={m.correction==='alpha'&&threshold===m.view.cutoff} onClick={()=>infer({threshold})}>p ≤ {threshold}</button>)}
+        <button data-custom-inference="" onClick={()=>show({page:'inference',model:m})}>{t('Custom Inference…')}</button>
       </>:linked&&menu?.page==='scope'?<>
         {back('Select All…')}
         {Object.entries({cores:'Cores',neighbors:'Neighbors of Cores',both:'Cores and Neighbors'}).map(([scope,label])=>
@@ -164,7 +197,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
-        {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>showSave(m)}>{t('Save Results…')}</button>}
+        {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
         {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
@@ -176,7 +209,9 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         </>}
       </>}
     </LisaMenu>
-    {saving===m&&<SaveLinked model={m} host={host} close={()=>showSave(null)}/>}
+    {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
+    {opened==='inference'&&<InferenceSettings model={m} close={close} apply={action=>{close();infer(action)}}/>}
+    {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
     <div className="lisa-work">
