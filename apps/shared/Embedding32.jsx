@@ -11,9 +11,14 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   const modal=useRef();
   const [k,neighbors]=useState(Math.min(6,keys.length-1));
   const [graph,choose]=useState('band');
-  const [settings,configure]=useState({method:'band'});
-  const [power,setPower]=useState(1);
-  const [inverse,toggle]=useState(false);
+  const [methods,setMethods]=useState(()=>({
+    band:{method:'band'},knn:{method:'knn',k:Math.min(4,keys.length-1)},kernel:kernelOptions(keys.length)
+  }));
+  const [inverseByMethod,saveInverse]=useState({});
+  const settings=methods[graph];
+  const {inverse=false,power=1}=inverseByMethod[graph]??{};
+  const changeInverse=patch=>saveInverse({...inverseByMethod,[graph]:{inverse,power,...patch}});
+  const configure=next=>setMethods({...methods,[graph]:next});
   const [idField,identify]=useState('__geoda_id');
   const [editing,edit]=useState(false);
   const [ties,priority]=useState('first');
@@ -23,9 +28,10 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   const [saved,report]=useState(null);
   const source=iteration==null?'MDS':'t-SNE '+iteration;
   const dims=third?3:2;
-  const distance=graph==='band'||graph==='kernel';
+  const distance=!!settings;
   const kernel=graph==='kernel';
-  const name=custom??source+(distance?kernel?' '+settings.kernel:' band':' K'+k+(graph==='intersection'?' intersection':''));
+  const name=custom??source+(kernel?' '+settings.kernel:graph==='knn'?' K'+settings.k+' distance':graph==='band'?' band':
+    ' K'+k+(graph==='intersection'?' intersection':''));
   const snapshot=React.useMemo(()=>({keys,points:third?points.map((p,i)=>[...p,third[i]]):points}),[keys,points,third]);
   const valid=distance?(settings.method==='band'?(settings.threshold??0)>=0:
     Number.isInteger(settings.k)&&settings.k>=1&&settings.k<keys.length)&&
@@ -36,6 +42,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
     warn('');
     edit(true);
     modal.current.showModal();
+    modal.current.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   }
   React.useImperativeHandle(openWeights,()=>open);
   async function create(){
@@ -51,7 +58,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
         report({name:name.trim(),...entry.summary});
       }else{
         const result=await run({model:'cluster_tool',method:'embedding_weights',x:[],
-          options:{...snapshot,neighbors:Number(k),graph,ties}});
+          options:{...snapshot,neighbors:Number(k),graph:graph==='binary'?'knn':graph,ties}});
         await run({model:'weights_edit',edit:{action:'create',kind:'gal',id:'__geoda_id',
           name:name.trim(),params:{text:result.gal}}});
         report({name:name.trim(),links:result.links,islands:result.islands});
@@ -69,24 +76,38 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
         {t('Weights Manager')} · {saved.name} · {saved.links} {t('links')} · {saved.islands} {t('isolates')}
       </span>}
     </div>
-    <dialog ref={modal} onClose={()=>edit(false)} data-embedding-modal="" aria-label={t('Create Weights')} onCancel={e=>{if(busy)e.preventDefault()}}
+    <dialog ref={modal} onClose={e=>{if(!e.currentTarget.open)edit(false)}} data-embedding-modal="" aria-label={t('Create Weights')} onCancel={e=>{if(busy)e.preventDefault()}}
       style={{border:'1px solid #b8cbd8',borderRadius:10,color:'inherit',width:445,maxWidth:'94%',maxHeight:'90vh',overflow:'auto',boxShadow:'0 10px 35px #112d4840'}}>
       <h2>{t('Create Weights')}</h2>
       <p>{source} · {keys.length} {t('observations')} · {dims} {t('dimensions')}</p>
       <p>{t('Euclidean distance uses the original coordinates before rotation and display scaling.')}</p>
+      <style>{`
+        .atool [data-embedding-modal] fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+        .atool [data-embedding-modal] label{width:100%;max-width:none;min-width:0;margin:0;display:flex;align-items:center;gap:8px;text-align:left}
+        .atool [data-embedding-modal] :is(select,input){margin:0;min-width:0;flex:1}
+        .atool [data-embedding-modal] :is(input[type=radio],input[type=checkbox]){flex:none;width:16px;height:16px;min-height:16px;accent-color:#08776e}
+        .atool [data-embedding-modal] input[type=range]{flex:none;width:100%}
+        .atool [data-embedding-modal] .abar{margin:0;gap:12px}
+        .atool [data-embedding-modal] .abar label{width:auto}
+        .atool [data-embedding-modal] label :is(input,select){max-width:100%}
+        .atool [data-embedding-modal] .abar:last-child{justify-content:flex-end}
+        .atool [data-embedding-modal] .method-row{display:flex;gap:4px;flex-wrap:wrap}
+        .atool [data-embedding-modal] .method-row button{font-size:12px;flex:auto}
+        .atool [data-embedding-modal] button[aria-pressed=true]{background:#d4efeb;color:#115b56;border-color:#329891}
+      `}</style>
       <fieldset disabled={busy}>
-        <label>{t('Distance Weight')}
-          <select data-embedding-graph="" value={graph} onChange={e=>{
-            const next=e.target.value;
-            choose(next);warn('');
-            configure(next==='kernel'?kernelOptions(keys.length):{method:'band'});
-          }}>
-            <option value="band">{t('Distance Band')}</option>
-            <option value="knn">{t('K-Nearest Neighbors')}</option>
-            <option value="kernel">{t('Kernel')}</option>
+        <div className="method-row" role="group" aria-label={t('Distance Weight')}>
+          {Object.entries({band:'Distance Band',knn:'K-Nearest Neighbors',kernel:'Kernel'}).map(([key,label])=>
+            <button type="button" key={key} data-embedding-method={key}
+              aria-pressed={graph===key||key==='knn'&&!distance} onClick={()=>{choose(key);warn('')}}>{t(label)}</button>)}
+        </div>
+        {(graph==='knn'||!distance)&&<label>{t('Weight type')}
+          <select data-embedding-graph="" value={graph} onChange={e=>{choose(e.target.value);warn('')}}>
+            <option value="knn">{t('Distance values')}</option>
+            <option value="binary">{t('Binary KNN')}</option>
             <option value="intersection">{t('Intersection with geographic KNN (arc)')}</option>
           </select>
-        </label>
+        </label>}
         {distance?<><label>{t('Select ID Variable')}
           <select data-embedding-id="" value={idField} onChange={e=>identify(e.target.value)}>
             <option value="__geoda_id">{t('Record key')}</option>
@@ -96,9 +117,9 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
         {editing&&<Distance22 data={{keys}} embedding={snapshot} run={run} params={settings}
           onChange={next=>configure(next.method==='band'?{...next,k:undefined}:{...next,threshold:undefined})}/>}
         {!kernel&&<div className="abar">
-          <label><input type="checkbox" data-embedding-inverse="" checked={inverse} onChange={e=>toggle(e.target.checked)}/>{t('Use inverse distance')}</label>
-          <label>{t('Power')}<input type="number" min="1" max="10" style={{width:64}} value={power} disabled={!inverse}
-            onChange={e=>setPower(+e.target.value)}/></label>
+          <label><input type="checkbox" data-embedding-inverse="" checked={inverse} onChange={e=>changeInverse({inverse:e.target.checked})}/>{t('Use inverse distance')}</label>
+          <label>{t('Power')}<input type="number" min="1" max="10" style={{width:64,flex:'none'}} value={power} disabled={!inverse}
+            onChange={e=>changeInverse({power:+e.target.value})}/></label>
         </div>}</>:<>
         <label>{t('Number of neighbors')}
           <input type="number" data-embedding-k="" value={k} min={1} max={Math.min(32,keys.length-1)}

@@ -28,7 +28,7 @@ async function mdsBand({call,toolbar,menu,drive,capture}){
     await wait(()=>q('[data-embedding-menu]'));
     q('[data-embedding-menu]').click();
     await wait(()=>q('[data-embedding-modal][open] [data-threshold]'));
-    if(q('[data-embedding-graph]').value!=='band'||q('#distance22-source'))throw Error('Distance source');
+    if(!q('[data-embedding-method=band][aria-pressed=true]')||q('#distance22-source'))throw Error('Distance source');
     const threshold=+q('[data-threshold]').dataset.threshold;
     await set('[data-embedding-id]','area_num_1');
     await set('#distance22-threshold','2');

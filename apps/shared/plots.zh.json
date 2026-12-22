@@ -1,4 +1,10 @@
 {
+  "Binary KNN": "二元 K 近邻",
+  "Weight type": "权重类型",
+  "Distance values": "距离值",
+  "KNN": "K 近邻",
+  "Geographic intersection": "地理近邻交集",
+  "Inverse distance": "反距离",
   "Use inverse distance": "使用反距离权重",
   "Embedding units": "嵌入坐标单位",
   "embedding units": "嵌入坐标单位",

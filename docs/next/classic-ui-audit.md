@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|复核 PCA 及 MDS 基于坐标的距离带与核权重|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|复核 PCA、MDS 距离带、KNN 和核权重的旧版矩阵|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -794,6 +794,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoCCA，按[第二卷经典度量缩放](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html)对照 TOT_POP、WHITE、UNEMP 的二维经典 MDS。保存 V1/V2 时都取消勾选后 OK 留在弹窗，勾选并另起名可进入图。右键 Create Weights → id → Distance Weight，默认 Distance band，自动阈值 1.758255。手填 2，反距离幂 1，导出 Classic258distance.gwt。旧版仍出现图层投影警告。Next 直接使用旋转前的欧氏坐标。
 - 界面复用距离阈值、滑块及五种核选项，支持标识字段，按原始记录键校验，保留原有二元 KNN 与交集入口。Rust 使用已有距离树和权重引擎。新增 geoda_embedding_weights 预览/创建及 geoda_weights 检查，最多 5000 行。权重目录仅记录来源、维数与矩阵，不复制坐标。KNN 和 Kernel 选项仍需实窗逐项复核。
 - visit258 中文 Electron/Metal 和英文 Chrome 两端全量读取已创建矩阵，以 area_num_1 对应旧版 id，排序后对每个端点与权重的 9 位有效数字核对旧版 GWT 摘要，3296 条全部一致，自动阈值 1.7582550477。自适应三角核含对角线 462 条，三维旋转后工具创建同带宽矩阵 3206 条。工具定义和原 embedding32 Native/Wasm KNN、交集、帧与错误输入断言通过。
+
+### 19.2.2　MDS 的 KNN 和核权重 · 阶段 259
+
+- 同一 ChicagoCCA MDS 实窗右键 Create Weights → Distance Weight。旧版 KNN 默认 4，反距离幂 1。Kernel 默认 Uniform、单位对角、max KNN 带宽，77 行默认 5 个邻居。切换对角线应用核、Adaptive bandwidth、Epanechnikov。分别导出 Classic259knn.gwt 和 Classic259kernel.kwt。[卷二共同邻居示例](https://lanselin.github.io/introbook_vol2/spatializemds.html)中的 6 个邻居独立用于二元 KNN 与地理交集。
+- Next 按三种方法分组，保持各自的参数。增加普通距离 KNN 及反距离幂，使用已有 Rust 距离搜索，保留二元矩阵入口。geoda_embedding_weights 新增 ties 和 tieSeed。修正 Web 快速重开时前一次关闭事件清除面板的问题。
+- visit259 中文 Electron/Metal 与英文 Chrome 都核对了全部 77 行的端点和数值。KNN 308 条、KWT 462 条，按旧版 9 位有效数字排序核对摘要完全一致，包括核的边界零权重和 0.75 的对角项。检查随机并列种子传递、不相容选项拒绝及双端工具定义，Web 另验证重开。
 
 ## 复核依据
 

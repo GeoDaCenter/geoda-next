@@ -33,11 +33,12 @@ async function embedding32(step){
     q('[data-mds-close]').click();
     await wait(()=>q('[data-scatter]')&&q('[data-match-count="2"]'),'SMACOF local match');
     const matrices=[];
-    for(const [graph,name,links,islands] of [['knn','MDS K6',1566,0],['intersection','MDS K6 intersection',109,173]]){
+    for(const [graph,name,links,islands] of [['binary','MDS K6',1566,0],['intersection','MDS K6 intersection',109,173]]){
       q('[data-scatter]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
       await wait(()=>q('[data-embedding-menu]'),'MDS menu');
       q('[data-embedding-menu]').click();
       await wait(()=>q('[data-embedding-modal]')?.open,'context action');
+      q('[data-embedding-method=knn]').click();
       await select('[data-embedding-graph]',graph);
       if(q('[data-embedding-name]').value!==name)throw Error('Weights name');
       q('[data-embedding-confirm]').click();
