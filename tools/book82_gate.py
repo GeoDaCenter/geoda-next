@@ -46,7 +46,7 @@ def lesson(r):
         if name=='ChicagoCCA':
             numeric.append('districtno')
         check(x['columns']=={k:[f['properties'][k] for f in data] for k in numeric},'numeric values')
-        check(ui['types']==['','shp','json','gpkg','gml','kml','fgb','csv','dbf','workbook','project'] and
+        check(ui['types']==['','shp','json','gpkg','sqlite','gml','kml','fgb','csv','dbf','workbook','project'] and
               ui['opened'] is True,'format filter')
         check(ui['rows']==[[str(f['id'])]+[display(f['properties'][k]) for k in fields] for f in data[:5]],
               'restored table values')

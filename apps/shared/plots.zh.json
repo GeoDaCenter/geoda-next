@@ -1,4 +1,10 @@
 {
+  "Local spatial database": "本地空间数据库",
+  "Layer names": "图层名称",
+  "Please select the layer name to connect": "请选择要连接的图层",
+  "Unknown CRS": "未知坐标系",
+  "Select a GeoPackage or SQLite database up to 64 MiB.": "请选择不超过 64 MiB 的 GeoPackage 或 SQLite 数据库。",
+  "Choose a feature layer after opening the database.": "打开数据库后请选择要素图层。",
   "Read one worksheet from an Excel (.xls, .xlsx) or OpenDocument (.ods) file.": "从 Excel（.xls、.xlsx）或 OpenDocument（.ods）文件读取一张工作表。",
   "Import": "导入",
   "Worksheet": "工作表",

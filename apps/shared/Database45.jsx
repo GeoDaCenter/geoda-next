@@ -2,14 +2,16 @@ import {usePlotText} from './locale.jsx';
 import React,{useRef,useState} from 'react';
 import {spatialFiles} from './DataTools.mjs';
 
-export function LayerChoice({layers,name,choose}){
+export function LayerChoice({layers,name,choose,list=false,accept}){
   const t=usePlotText();
   const selected=layers.find(layer=>layer.name===name);
   return <label style={{display:'grid',gap:7,minWidth:0}}>
-    {t('Feature table')}
-    <select id="database45-layer" value={name} onChange={e=>choose(e.target.value)}>
+    {t(list?'Please select the layer name to connect':'Feature table')}
+    <select id="database45-layer" value={name} size={list?6:undefined}
+      autoFocus={list} onDoubleClick={list?accept:undefined}
+      onKeyDown={e=>{if(list&&e.key==='Enter'){e.preventDefault();accept()}}} onChange={e=>choose(e.target.value)}>
       {layers.map(layer=><option key={layer.name} disabled={!layer.crs} value={layer.name}>
-        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' rows · ':''}{layer.crs||'Unknown CRS'}
+        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' '+t('rows')+' · ':''}{layer.crs||t('Unknown CRS')}
       </option>)}
     </select>
     {selected&&<small id="database45-info" data-size={selected.rows} data-crs={selected.crs}>
@@ -24,26 +26,28 @@ export function initialLayer(layers){
   return entry.name;
 }
 
-export function Database45({onPackage,onClose,dbPreset,onPractice}){
+export function Database45({onPackage,onClose,dbPreset,onPractice,database}){
   const t=usePlotText();
   const input=useRef(null);
   const [file,setFile]=useState(null),[layers,setLayers]=useState([]),[name,choose]=useState('');
   const [busy,work]=useState(false),[error,fail]=useState('');
   React.useEffect(()=>{
-    if(!dbPreset)return;
+    if(!dbPreset&&!database)return;
     let live=true;
     work(true);
-    Promise.resolve().then(()=>onPractice(dbPreset)).then(bytes=>{
-      if(live)return run(new File([bytes],dbPreset),null);
+    Promise.resolve().then(async()=>database
+      ?database.file||new File([database.bytes],database.name)
+      :new File([await onPractice(dbPreset)],dbPreset)).then(source=>{
+      if(live)return run(source,null);
     }).catch(e=>{if(live){fail(e.message);work(false)}});
     return ()=>{live=false};
-  },[dbPreset]);
+  },[dbPreset,database]);
   async function run(source,layer){
     work(true);fail('');
     try{
       if(layer===null){setLayers([]);setFile(null);choose('');}
       const [{bytes}]=await spatialFiles([source]);
-      const result=await onPackage(bytes,layer);
+      const result=await onPackage(bytes,layer,/\.sqlite$/i.test(source.name)?'sqlite':'gpkg');
       if(layer===null){
         const first=initialLayer(result.layers);
         setFile(source);setLayers(result.layers);choose(first);
@@ -52,18 +56,21 @@ export function Database45({onPackage,onClose,dbPreset,onPractice}){
     finally{work(false);}
   }
   return <fieldset disabled={busy} style={{display:'grid',gap:14,padding:20,margin:0,border:0}}>
-    <strong>{t('GeoPackage database')}</strong>
+    {database?<strong>{database.name||database.file.name}</strong>:<>
+    <strong>{t('Local spatial database')}</strong>
     <p style={{margin:0}}>{t('Open a local feature table. The original database stays unchanged.')}</p>
     <div style={{display:'flex',alignItems:'center',gap:10}}>
       <button type="button" onClick={()=>input.current.click()}>{t('Select database…')}</button>
-      <span>{file?.name||'GeoPackage (.gpkg) · up to 64 MiB'}</span>
-      <input hidden type="file" ref={input} id="database45-file" accept=".gpkg" style={{display:'none'}}
+      <span>{file?.name||'GeoPackage / SQLite · 64 MiB'}</span>
+      <input hidden type="file" ref={input} id="database45-file" accept=".gpkg,.sqlite" style={{display:'none'}}
         onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)run(f,null);}}/>
     </div>
-    {file&&<LayerChoice {...{layers,name,choose}}/>}
+    </>}
+    {file&&<LayerChoice {...{layers,name,choose}} list={!!database} accept={()=>run(file,name)}/>}
     {error&&<div role="alert" style={{color:'#96330f'}}>{error}</div>}
     <div style={{textAlign:'right'}}>
-      <button id="connect-open" disabled={!file} onClick={()=>run(file,name)}>{t(busy?'Reading…':'Open')}</button>
+      {database&&<button onClick={onClose}>{t('Cancel')}</button>}{' '}
+      <button id="connect-open" disabled={!file} onClick={()=>run(file,name)}>{t(busy?'Reading…':database?'OK':'Open')}</button>
     </div>
   </fieldset>;
 }

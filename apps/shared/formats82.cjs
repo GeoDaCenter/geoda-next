@@ -4,6 +4,7 @@ const formats=[
   ['shp','ESRI Shapefile',['shp','zip'],['shx','dbf','prj','cpg']],
   ['json','GeoJSON',['geojson','json']],
   ['gpkg','GeoPackage',['gpkg']],
+  ['sqlite','SQLite/SpatiaLite',['sqlite']],
   ['gml','Geography Markup Language',['gml']],
   ['kml','Keyhole Markup Language',['kml']],
   ['fgb','FlatGeobuf',['fgb']],

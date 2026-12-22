@@ -322,7 +322,7 @@ function panel(kind,args={}){
   if(previous&&!['legend','image'].includes(kind)){previous.window.focus();return}
   if(previous)dismissPanel(kind);
   const [title,w,h]={
-    connect:['Connect to Data Source',986,594],
+    connect:args.entry?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
     csv:['Import Table',1000,568],
     basemap:['Basemap Configuration',470,520],
     information:['Project Information',570,570],
@@ -433,17 +433,18 @@ async function openSpatial(file, add = false, source) {
     throw e;
   }
 }
-ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
+ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
-  if(!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
-      !(layer===null||typeof layer==='string'))throw Error('Choose a GeoPackage up to 64 MiB.');
-  if(layer===null)return sql.packageFile(bytes,null);
+  if(!['gpkg','sqlite'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
+      !(layer===null||typeof layer==='string'))throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
+  if(layer===null)return sql.packageFile(bytes,null,kind);
+  const add=!!panels.get('connect')?.args.entry?.database?.add;
   loading=true;
   try{
-    converted=await sql.packageFile(bytes,layer);
+    converted=await sql.packageFile(bytes,layer,kind);
     if(closing||epoch!==latest?.epoch)return finishImport();
-    openFile(converted.target);
+    openFile(converted.target,undefined,add);
   }catch(error){
     loading=false;
     finishImport();
@@ -627,6 +628,17 @@ const fileTypes=require('../shared/formats82.cjs');
 const dataExtensions=fileTypes.extensions(true);
 async function importFile(file,add=false,source){
   if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add,source);
+  else if (/\.sqlite$/i.test(file)){
+    const epoch=latest?.epoch;
+    const handle=await fs.promises.open(file,'r');
+    try{
+      const stat=await handle.stat();
+      if(!stat.isFile()||stat.size>64*1024*1024)throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
+      const bytes=await handle.readFile();
+      if(!closing&&!loading&&epoch===latest?.epoch)
+        panel('connect',{entry:{database:{bytes,name:path.basename(file),add}}});
+    }finally{await handle.close()}
+  }
   else if (/\.(gpkg|fgb|gml|kml|zip)$/i.test(file)) await openSpatial(file,add,source);
   else if(/\.gda$/i.test(file)){
     if(add)throw Error('Open projects separately.');
@@ -672,7 +684,7 @@ async function fileDialog(action,filter) {
       filters: filter==='project'?[project]:[
         ...(chosen?[{name:chosen[1],extensions:chosen[2]}]:[]),
         {
-          name: 'Spatial data, CSV, TSV, DBF, XLSX or ODS' + (add ? '' : ' or project'),
+          name: 'Spatial data, CSV, TSV, DBF, XLS, XLSX or ODS' + (add ? '' : ' or project'),
           extensions: add ? extensions : [...extensions, ...project.extensions],
         },
       ],

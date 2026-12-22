@@ -549,7 +549,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       if (!current()) return;
       if(!layer){
         setDatabase(null);
-        if(files.length===1&&/\.gpkg$/i.test(files[0].name)){
+        if(files.length===1&&/\.(gpkg|sqlite)$/i.test(files[0].name)){
           const {layers}=await request({op:'listLayers',files});
           if(!current())return;
           layer=initialLayer(layers);

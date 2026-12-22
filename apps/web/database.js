@@ -51,10 +51,10 @@ export async function readTable(file,sheet){
   return {sheet:data.sheet,types:data.types,text:data.csv.slice(0,65536),
     file:new File([data.csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'})};
 }
-export async function packageFile(bytes,layer){
-  const files=[{name:'database.gpkg',bytes}];
+export async function packageFile(bytes,layer,kind='gpkg'){
+  const files=[{name:'database.'+kind,bytes}];
   if(layer===null)return readSpatial(start,files,{list:true});
-  const {geojson}=await readSpatial(start,files,{layer});
+  const {geojson}=await readSpatial(start,files,{layer,preserveCrs:true});
   const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }

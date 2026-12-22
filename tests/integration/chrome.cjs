@@ -150,6 +150,7 @@ if (sql) {
     22:['ItalyBanks.gdan','Oaxaca.gdan'],
     32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
+    207:['towns207.sqlite'],
     45:['Chicago45.gpkg'],
   };
   for(const name of projects[book]||[])

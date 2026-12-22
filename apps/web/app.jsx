@@ -110,6 +110,10 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     input.current.click();
   }
   async function pick(files, add, source=add?null:browserSource(files)) {
+    if(files.length===1&&/\.sqlite$/i.test(files[0].name)){
+      if(!opening.current)setPicker({database:{file:files[0],add}});
+      return;
+    }
     if(files.length===1&&fileTypes.tabular.test(files[0].name)){
       if(opening.current)return;
       opening.current=true;
@@ -180,10 +184,10 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       )}
       {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={async(bytes,classic)=>{
         if(!await load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic,[],true))throw Error('Could not open these features.');
-      }} onPackage={async(bytes,layer)=>{
-        const result=await packageFile(bytes,layer);
+      }} onPackage={async(bytes,layer,kind)=>{
+        const result=await packageFile(bytes,layer,kind);
         if(layer===null)return result;
-        await load([result]);
+        await load([result],undefined,!!picker?.database?.add,undefined,undefined,[],true);
       }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={type=>choose(false,type)} onSample={openSample} />}
     </>;
   const fileInput=(

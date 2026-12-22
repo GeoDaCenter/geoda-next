@@ -59,11 +59,11 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
     const count = await query('SELECT count(*) FROM ' + dest);
     return { columns: keys, rows: count.rows[0][0] };
   }
-  async function importFile(name, files, inspect = false, layer) {
+  async function importFile(name, files, inspect = false, layer, preserveCrs=false) {
     if (inspect==='layers' || layer!==undefined) {
-      if(files.length!==1 || !/\.gpkg$/i.test(files[0].name) ||
+      if(files.length!==1 || !/\.(?:gpkg|sqlite)$/i.test(files[0].name) ||
           new TextDecoder().decode(files[0].bytes.subarray(0,16))!=='SQLite format 3\0')
-        throw Error('Select a local GeoPackage database.');
+        throw Error('Select a local SQLite or GeoPackage database.');
     }
     if (name.toLowerCase() === 'geoda') throw Error('The project table is reserved');
     if (!inspect && files.length===1 && /\.(csv|tsv)$/i.test(files[0].name)) {
@@ -88,7 +88,7 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
     for (const { name, bytes } of files) {
       const ext = name.split('.').pop().toLowerCase();
       if (
-        !/^(fgb|gpkg|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
+        !/^(fgb|gpkg|sqlite|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
         seen.has(ext) ||
         name.replace(/\.[^.]+$/, '').toLowerCase() !== stem
       )
@@ -111,14 +111,23 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
     if (main.length !== 1 || (files.length > 1 && !seen.has('shp'))) throw Error('Select one vector file');
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
-      if(inspect==='layers'||layer!==undefined){
+      if(inspect==='layers'||layer!==undefined||seen.has('sqlite')){
         const layers=await featureLayers(query,path);
         if(inspect==='layers')return {layers};
-        const entry=layers.find(item=>item.name===layer);
-        if(!entry)throw Error('Select a feature table from this GeoPackage.');
+        const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);
+        if(!entry)throw Error('Select a feature table from this database.');
         if(!entry.crs)throw Error('Missing or unsupported layer CRS.');
-        const info=await materialize(name,'ST_Read('+path+', layer := '+literal(entry.name)+')',false,entry.crs);
-        return {...info,crs:entry.crs,source:entry.name};
+        // Internal GeoJSON handed to Rust can carry native coordinates.
+        // SQL overlays and general exports still need normalized WGS 84.
+        let nativeCrs;
+        if(preserveCrs&&entry.crs.startsWith('EPSG:')){
+          try{
+            require('../shared/export-crs17.cjs').parseCRS(entry.crs);
+            nativeCrs=entry.crs;
+          }catch{/* PROJ handles other sources in ST_Transform. */}
+        }
+        const info=await materialize(name,'ST_Read('+path+', layer := '+literal(entry.name)+')',false,nativeCrs?undefined:entry.crs);
+        return {...info,crs:entry.crs,nativeCrs,source:entry.name};
       }
       const field = 'layers[1].geometry_fields[1].crs';
       const meta = await query(
@@ -141,13 +150,13 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
     register(name, bytes, append = false) {
       return loadIPC(bytes, (src) => materialize(name, src, true, undefined, append));
     },
-    async readSpatial(files,{list=false,layer,tabular=false,sheet}={}) {
+    async readSpatial(files,{list=false,layer,tabular=false,sheet,preserveCrs=false}={}) {
       if(tabular)return readTable(files,sheet);
       if(!list&&layer===undefined&&files.length===1&&/\.kml$/i.test(files[0].name))
         return require('./kml205.cjs').kml(files[0].bytes);
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
-      const source = await importFile('temp_geoda_import',files,false,layer);
+      const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);
       try {
         const converted = await query(
           'SELECT * EXCLUDE (geometry), ST_AsGeoJSON(ST_Force2D(geometry))::VARCHAR AS ' +
@@ -177,7 +186,8 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
           }
           return {type:'Feature',id,geometry,properties};
         });
-        return { geojson: JSON.stringify({ type: 'FeatureCollection', features }), crs: source.crs };
+        const crs=source.nativeCrs?{type:'name',properties:{name:source.nativeCrs}}:undefined;
+        return { geojson: JSON.stringify({ type: 'FeatureCollection', features, crs }), crs: source.crs };
       } finally {
         await run('DROP TABLE temp_geoda_import');
       }

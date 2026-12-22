@@ -180,7 +180,7 @@ function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,
       apply={style=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
   }
   return <Connect entry={entry} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={name=>api.practice(name,epoch)}
-    onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer)=>api.packageFile(epoch,bytes,layer)}
+    onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
     onClose={close} onFiles={files=>api.drop(files[0],epoch)}
     onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type)}/>;
 }

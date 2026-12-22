@@ -89,12 +89,12 @@ module.exports = function database(send, state) {
     const {geojson} = await readSpatial(start, files);
     return stageOpen(file,geojson);
   }
-  async function packageFile(bytes,layer) {
-    const files=[{name:'database.gpkg',bytes}];
+  async function packageFile(bytes,layer,kind='gpkg') {
+    const files=[{name:'database.'+kind,bytes}];
     if(layer===null)return readSpatial(start,files,{list:true});
-    const {geojson}=await readSpatial(start,files,{layer});
+    const {geojson}=await readSpatial(start,files,{layer,preserveCrs:true});
     const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
-    return stageOpen(name+'.gpkg',geojson);
+    return stageOpen(name+'.'+kind,geojson);
   }
   function tableFile(file,bytes,sheet){
     return readSpatial(start,[{name:path.basename(file),bytes}],{tabular:true,sheet});

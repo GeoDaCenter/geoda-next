@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('geo', {
   },
   recent: (epoch,action,id)=>ipcRenderer.invoke('recent-file',epoch,action,id),
   webFile: (epoch,bytes,classic)=>ipcRenderer.invoke('web53',epoch,bytes,classic),
-  packageFile: (epoch,bytes,layer)=>ipcRenderer.invoke('package45',epoch,bytes,layer),
+  packageFile: (epoch,bytes,layer,kind)=>ipcRenderer.invoke('package45',epoch,bytes,layer,kind),
   practice: (name,epoch) => /\.(?:gpkg|gda)$/.test(name)
     ?ipcRenderer.invoke('practice-database',name,epoch):ipcRenderer.send('open-practice',name,epoch),
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),

@@ -32,7 +32,9 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       }
       const files=datasetFiles(e.dataTransfer.files,Boolean(window.geo?.drop));
       onFiles(files);
-      onClose();
+      // Desktop sends the file before destroying the source renderer. The
+      // browser replaces this dialog with the local layer picker instead.
+      if(window.geo?.drop||!/\.sqlite$/i.test(files[0].name))onClose();
     }catch(problem){setTab('File');warning(problem.message)}
   }
   const ref = useRef();
@@ -98,11 +100,12 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     else onFile(format);
   }
   return <dialog id="connect-source" ref={ref} aria-labelledby="connect-title"
-    onCancel={onClose} onDrop={drop} onDragOver={e=>{e.preventDefault();drag(true);}}
+    data-layer-choice={!!entry?.database} onCancel={onClose} onDrop={entry?.database?e=>e.preventDefault():drop} onDragOver={e=>{e.preventDefault();drag(true);}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
-    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t('Connect to Data Source')}</strong>
+    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(entry?.database?'Layer names':'Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
+    {entry?.database?<Database45 {...{onPackage,onClose}} database={entry.database}/>:<>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
@@ -126,6 +129,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
         {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
       {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
+      {format==='sqlite'&&<p>{t('Choose a feature layer after opening the database.')}</p>}
       {format==='kml'&&<p>{t('Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.')}</p>}
       {format==='workbook'&&<p>{t('Read one worksheet from an Excel (.xls, .xlsx) or OpenDocument (.ods) file.')}</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
@@ -170,6 +174,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       <button onClick={onClose}>{t('Close')}</button>
       {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>{t('Connect…')}</button>}
     </div>}
+    </>}
   </dialog>;
 }
 
@@ -177,6 +182,7 @@ const css = `
 #connect-source{box-sizing:border-box;width:min(1010px,96vw);max-height:calc(100dvh - 22px);overflow:auto;
   margin:auto;padding:0;border:1px solid #c7d5e0;border-radius:12px;box-shadow:0 16px 60px #14294033;
   background:white;color:#193750;font:13px/1.45 system-ui;text-align:left;-webkit-app-region:no-drag}
+#connect-source[data-layer-choice=true]{width:min(465px,96vw)}
 #connect-source::backdrop{background:#132a414a}
 #connect-source strong{display:block;font:650 17px/1.3 system-ui;letter-spacing:-.3px;color:#183b59}
 #connect-source button,#connect-source select,#connect-source input{display:inline-flex;align-items:center;justify-content:center;

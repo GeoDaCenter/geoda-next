@@ -129,7 +129,7 @@ export function toolPreview(result, count) {
   return {...preview,count:result.rows,apply:{name,geojson,linked}};
 }
 
-export const vectorFiles = '.geojson,.json,.gpkg,.fgb,.gml,.shp,.shx,.dbf,.prj,.cpg,.kml';
+export const vectorFiles = '.geojson,.json,.gpkg,.sqlite,.fgb,.gml,.shp,.shx,.dbf,.prj,.cpg,.kml';
 
 export async function spatialFiles(input) {
   if (input.reduce((n, f) => n + f.size, 0) > 64 * 1024 * 1024)
