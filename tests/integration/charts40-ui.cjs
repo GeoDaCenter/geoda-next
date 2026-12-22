@@ -30,7 +30,8 @@ async function configureCharts40(kind,step) {
   const expected=bubble?[...fields,'pepov_20']:fields;
   if(step==='open'){
     await wait(()=>q('[data-variables40][open]'));
-    if(read().join()!==expected.join())throw Error('Initial variables '+read());
+    for(const [i,v] of fields.entries())await set('[data-variable="'+i+'"]',v);
+    if(read().join()!==expected.join())throw Error('Selected variables '+read());
     const labels=controls().map(el=>el.getAttribute('aria-label'));
     await click('[data-variable-sort]');
     if(read().join()!==expected.join())throw Error('Sorting changed variables');
@@ -53,7 +54,10 @@ async function configureCharts40(kind,step) {
     if(stats().fields.join()!==fields.join()||canvas().dataset.renderer!=='webgpu')
       throw Error('Incomplete WebGPU plot '+JSON.stringify(canvas().dataset));
     if(bubble){
+      await click('[data-multi-options]');
+      await click('[data-adjust-bubble]');
       await set('[data-bubble-scale]','0.5');
+      await click('dialog button[type=submit]');
       await wait(()=>stats().scale===.5);
       const buttons=all('[data-multi-class]');
       const legend=buttons[0]?.closest('.m20-legend');

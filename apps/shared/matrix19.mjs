@@ -2,13 +2,13 @@ import {plotNumber} from './plot-number.mjs';
 
 // GeoDa SimpleAxisCanvas adds 10% on both ends and AxisScale rounds
 // outward to a power of ten. Return raw extents for linked point hit tests.
-export function matrixAxis([lo,hi],[mean,sd]=[0,1]){
+export function matrixAxis([lo,hi],[mean,sd]=[0,1],intervals=4){
   const pad=(hi-lo)*.1;
   const unit=10**(Math.floor(Math.log10((hi-lo+2*pad)/sd))-1);
   if(!Number.isFinite(unit)||unit<=0)return {bounds:[lo,hi],ticks:[]};
   const a=Math.floor((lo-pad-mean)/sd/unit),b=Math.ceil((hi+pad-mean)/sd/unit);
-  const step=Math.max(1,Math.floor((b-a)/4));
-  const ticks=Array.from({length:b-a>=step*5?6:5},(_,i)=>[i*step/(b-a),(a+i*step)*unit]);
+  const step=Math.max(1,Math.floor((b-a)/intervals));
+  const ticks=Array.from({length:intervals+(b-a>=step*(intervals+1)?2:1)},(_,i)=>[i*step/(b-a),(a+i*step)*unit]);
   return {bounds:[mean+a*unit*sd,mean+b*unit*sd],ticks};
 }
 

@@ -24,7 +24,7 @@
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
-|15|Bubble Chart|实看，X、Y、大小、颜色|进入气泡图窗口|Next 有四个角色。大小改变后的默认颜色待核|
+|15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
 |16|3D Scatter Plot|实看，X、Y、Z|进入三维散点图窗口|轴顺序、旋转、选择盒待核|
 |17|Parallel Coordinate Plot|实看，Exclude / Include|进入平行坐标图窗口|变量移入、移出和重排待核|
 |18|Conditional Plot|源码，按条件分组展示图表|从菜单选 Box Plot，确认变量设置。另检查 Map 菜单的 Conditional Map|行、列、仅一个条件和空分面待核|
@@ -219,6 +219,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 复核入口为 `tests/integration/visit163.cjs`（Desktop `--phase163`、Chromium `--book163`）和 `tests/integration/matrix19.mjs`。共享 Rust 拟合和 LOWESS 沿用原有实现，点命中与图层绘制共用坐标。
 
 另以 Web `--book110` 指定 8 组，首组刷选 12 条，范围刷选、换轴和标准化后保留相同 206 个键。
+
+## 第 15 项　Bubble Chart
+
+- 对照本机旧版 Explore → Bubble Chart 和[第一册 §8.3 图 8.7–8.10](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)。旧版先改颜色，再选大小，颜色会重新跟随。变量窗、右键 Data、MCP / WebMCP 遵循同一规则，显式指定颜色时以指定值为准。新窗口不再按样例字段名预选。两列表示固定半径。
+- 旧版 Adjust Bubble Size 的 −95 至 +80 映射到 5% 至 180%，Reset 恢复 100%。保留工具接口先前支持的 200% 上限。右键 View、Color 和图例设置精度、科学计数法、底色、轮廓、原点线和标准化。Save Categories 默认勾选 CATEGORIES。图例命令合并在对话框中，未照搬通用菜单里的地图边界项。
+- 本地 runs/phase164，原生 core 与 Wasm 对照通过，570 个气泡半径相对旧版 C++ 最大绝对误差 8.0e−15 以内。大小使用总体标准差，坐标标准化使用完整观测的样本标准差。截图复查后按 ScatterNewPlotView 的五等分修正刻度，bubble-axis.test.mjs 单独核对 X 的 −1 至 64 及 Y 的 −10 至 110。
+- visit164 实测 Electron 中文与 Chromium 英文。标准差六组人数 0、90、225、152、82、21，工具选择最后一组 21 条。检查缩放及重置、图例精度、关闭轮廓和原点线、取消分类写表、PNG（桌面宽 1700）、改大小联动颜色。改固定大小与 Region 八类后保存并重开 DuckDB 项目，两端 geoda_view_save_categories 写回 570 行。工具读写分类限 1000 行，复制图例到系统剪贴板未实测。
 
 ## 复核依据
 

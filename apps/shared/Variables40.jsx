@@ -6,7 +6,7 @@ import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
-  const translate=usePlotText(),t=s=>scatter?translate(s):s;
+  const t=usePlotText();
   const labels=scatter?['Independent Var X','Dependent Var Y']:condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
     ['Independent Var (x-axis)','Dependent Var (y-axis)']:[facet==='map'?'Map Theme':'Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
   const title=scatter?'Scatter Plot Variables':condition?'Conditional '+({map:'Map',box:'Box Plot',scatter:'Scatter Plot',histogram:'Histogram'}[facet]||'Plot')+' Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
@@ -79,7 +79,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
             onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
             onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
             {condition&&i<2&&<option value="">No condition</option>}
-            {bubble&&i===2&&<option value="">Constant</option>}
+            {bubble&&i===2&&<option value="">{t('Constant')}</option>}
             {choices(i).map(([field,text])=><option key={field} value={field}>{text}</option>)}
           </select>
         </label>
@@ -95,7 +95,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
       </div>
       <p>{missing?'Choose at least one conditioning variable.':!n?t('The selected variables have no complete observations.'):
         condition?'Condition by columns, rows or both. Use Unique Values for discrete categories.':bubble?
-        'Size also sets the color. Choose another color variable to show a fourth dimension.':
+        t('Size also sets the color. Choose another color variable to show a fourth dimension.'):
         scatter?t('Choose one variable in each list. Double-click to confirm.'):
         'X and Z are horizontal. Y is vertical. Double-click a variable to confirm.'}</p>
       <footer>

@@ -21,7 +21,7 @@ enum Options {
     },
 }
 
-fn scale(values: &[f64]) -> Option<[f64; 2]> {
+pub(crate) fn scale(values: &[f64]) -> Option<[f64; 2]> {
     let (mut n, mut mean, mut ss) = (0, 0., 0.);
     for &x in values {
         if !x.is_finite() {

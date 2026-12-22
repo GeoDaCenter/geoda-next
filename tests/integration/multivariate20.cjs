@@ -23,7 +23,7 @@ const code=buildSync({stdin:{resolveDir:process.cwd(),contents:
   "const {cubeSelection,cubeBounds}=require('./apps/shared/multiview20.mjs');"+
   "const {describe,pack}=require('./apps/shared/plot-geometry.mjs');"+
   "module.exports={makeScene,hits,cubeBounds,cubeSelection,conditionalPaths,describe,pack};"},
-  bundle:true,write:false,loader:{'.wgsl':'text'},platform:'node',format:'cjs'});
+  bundle:true,write:false,loader:{'.wgsl':'text','.png':'dataurl'},platform:'node',format:'cjs'});
 const ag={};new Function('module','require',code.outputFiles[0].text)(ag,require);
 const {makeScene,hits,cubeBounds,cubeSelection,conditionalPaths,describe,pack}=ag.exports;
 const wasm=fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm');
@@ -80,6 +80,11 @@ for(const [key,spec] of Object.entries(recipe)){
 const columns=Object.fromEntries([...axes,'ppov_20','pss_20','pfood_20','pheal_20','Region','ALTID','pch12'].map(n=>[n,values(n)]));
 const mean=v=>v.reduce((s,n)=>s+n,0)/v.length;
 const avg=mean(columns.pepov_20),sd=Math.sqrt(mean(columns.pepov_20.map(v=>(v-avg)**2)));
+axes.slice(0,2).forEach((name,i)=>{
+  const v=values(name),mean=v.reduce((a,b)=>a+b,0)/v.length;
+  near(native.bubble.scales[i][0],mean);
+  near(native.bubble.scales[i][1],Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/(v.length-1)));
+});
 near(native.bubble.mean,avg);near(native.bubble.sd,sd);
 const original=require('../reference/bubble20-legacy.json');
 assert.equal(original.fixture,createHash('sha256').update(bytes).digest('hex'));
@@ -152,6 +157,9 @@ function draw(key,extra={}){
 }
 for(const key of ['scatter','unique','health','hist','region','cube','pcp'])draw(key);
 const {scene:bubble,buf}=draw('bubble',{opacity:0});
+const z=draw('bubble',{standard:true,outlines:false});
+assert.equal(new Uint32Array(z.buf)[7],2);
+assert.deepEqual(z.scene.points.radius,bubble.points.radius);
 const words=new Uint32Array(buf);
 assert.equal(bubble.points.count,570);
 for(let i=0;i<570;i++){

@@ -346,7 +346,7 @@ export function makeScene(ctx, W, H, opts) {
     caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram});
   }
   if (kind === 'bubble') {
-    ({axes,caption}=bubbleScene({dot,axis,label,valid,ranges,vars,names,W,H,opts}));
+    ({axes,caption}=bubbleScene({dot,ctx,line,label,valid,domain,vars,names,W,H,opts}));
   }
   if (kind === 'SCATTER') {
     // Sample ranges include only complete pairs. The extra margin keeps
@@ -410,7 +410,7 @@ export function makeScene(ctx, W, H, opts) {
     lineAlpha,
     classicBox:kind==='box',
     hollow:kind==='box'||kind==='SCATTER'||kind==='matrix',
-    bubble:kind==='bubble',
+    bubble:kind==='bubble',outlines:opts.outlines,
     opacity:kind==='bubble'?opts.opacity:undefined,
     rows: a.length,
     palette,
@@ -486,7 +486,7 @@ function fallbackLayer(scene, canvas) {
         ctx.lineWidth=1.1;
         ctx.stroke();
       }else ctx.fill();
-      if(scene.bubble){
+      if(scene.bubble&&scene.outlines!==false){
         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.globalAlpha=.90;
         ctx.stroke();ctx.globalAlpha=scene.opacity;
       }

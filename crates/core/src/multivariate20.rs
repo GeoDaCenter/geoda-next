@@ -68,7 +68,13 @@ fn bubble(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> 
             (509. + 300. * ((columns[2][i] - mean) / sd)).max(9.).sqrt()
         });
     }
-    Ok(json!({"color":color,"radii":radii,"mean":mean,"sd":sd,"n":valid.len()}))
+    // Standardized axes use the same complete observations as the plot.
+    // The radius calculation above intentionally uses the population SD.
+    let scales = columns[..2].iter().map(|column| {
+        let values = valid.iter().map(|&i| column[i]).collect::<Vec<_>>();
+        crate::matrix19::scale(&values)
+    }).collect::<Vec<_>>();
+    Ok(json!({"color":color,"radii":radii,"mean":mean,"sd":sd,"n":valid.len(),"scales":scales}))
 }
 
 // §8.5.1. GeoDa uses the same complete observations for every axis.
