@@ -29,7 +29,7 @@
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
-|20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|三图共用标尺，分组值、复制和工具 PNG 双端通过|扩展提示翻译待补，见 20.1–3|
+|20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
@@ -899,6 +899,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [教材卷一的分组框选](https://lanselin.github.io/introbook_vol1/vizmoranscatterplot.html)中左右小图为动态权重分组，另图固定滞后值是普通散点图。旧版 Space → Univariate Moran's I，ChicagoCCA，Classic230symmetric，TOT_POP，View → Regimes Regression。三图同范围 ±3.5，选中 13，全样本 0.374，左 −0.039，右 0.291。复核 LisaScatterPlotView.cpp、ScatterNewPlotView.cpp 与 GenUtils.cpp 共同标尺算法。
 - Next 共享对称轴、三位默认精度、放大的中间图和两侧小图，明确区分固定滞后扩展的斜率。保留组内无邻居提示，不将无法估计的回归标成 0。复制、保存、geoda_plot_image 共用包含标题和分组的 PNG。
 - visit284 Electron/Metal 中文与 Chromium/WebMCP 英文通过。以截图坐标还原时只能明确 12 条，用旧版权重和两侧斜率推断边界第 30 号，固定 13 个键验证，未宣称鼠标像素级一致。3 个孤岛剔除后左 10、中 77、右 64，三斜率和标尺均与旧版一致。拦截复制不改系统剪贴板，尺寸与工具一致，桌面 2182 × 1010。见 runs/phase284/regimes.png。
+
+### 20.4　Moran 初始选区、双语解释与保存图片 · 阶段 285
+
+- 复核 20.3 截图时发现分组提示和比较面板中夹有英文。补齐两端的跨组有向边、孤岛、置换推断、比较列表和辅助标签。扩展说明与教材卷一第 13 章的动态权重解释相对应。
+- 补测先选后开发现 Web 命令状态遗漏 selectedSlots，桌面在首个分析窗订阅前也可能缺失选区。现在预计算附上实际选区，首次渲染只复用与当前选择一致的分组结果。
+- visit285 用 ChicagoCCA 先选 7 个再打开 INCPERCAP，移除 52 条有向边、1 个组内孤岛。99 次置换 p = 0.01，界面与 MCP / WebMCP 一致。Electron 中文保存原生 PNG 宽 2182，Web 英文检查下载 PNG 的左、中、右区域均有彩色像素。截图 runs/phase285/comparison.png。
 
 ## 复核依据
 

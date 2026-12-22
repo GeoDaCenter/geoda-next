@@ -1749,7 +1749,9 @@ export async function workspaceCommand(name,args,host){
     const signature=JSON.stringify([epoch,spec]),cached=prior&&host.lisaRun(prior.id);
     const fit=cached?.signature===signature?cached.result.fit:await host.query(epoch,spec);
     current();
-    lisaRun={signature,result:{fit}};
+    // Native selection indices may only become available after the first
+    // study subscribes. Check the mask again when the renderer mounts.
+    lisaRun={signature,result:{fit:{...fit,selectionMask:spec.options.params.selected.join()}}};
   }
   if(methods.includes(next.kind)){
     const fit=await host.query(epoch,analysisSpec(next));

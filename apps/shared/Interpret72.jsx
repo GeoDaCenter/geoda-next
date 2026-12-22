@@ -1,4 +1,5 @@
 import React from 'react';
+import {usePlotText} from './locale.jsx';
 
 const fmt=x=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
 
@@ -11,6 +12,7 @@ function conclusion({i,p,expected,z,permutations},alpha){
 }
 
 export function Interpret72({result,random,alpha,level,kept,update}){
+  const t=usePlotText();
   const {p,expected,z,permutations,seed}=random;
   const record={field:result.fields[0],weights:result.name||'Queen · first order',n:result.full.n,
     i:result.full.i,p,expected,z,permutations,seed};
@@ -30,48 +32,48 @@ export function Interpret72({result,random,alpha,level,kept,update}){
       .interpret72 td button{min-height:18px;padding:0 5px}
     `}</style>
     <div className="compare72">
-      <label>Significance level
+      <label>{t('Significance level')}
         <select id="mor-level" value={alpha} onChange={e=>level(+e.target.value)}>
           {[.05,.01,.001,.0001,.00001].map(a=><option key={a}>{a}</option>)}
         </select>
       </label>
       <button id="mor-keep" type="button" disabled={previous>=0} onClick={()=>update([...kept,record])}>
-        {previous<0?'Keep for Comparison':'Kept for Comparison'}
+        {t(previous<0?'Keep for Comparison':'Kept for Comparison')}
       </button>
-      {!!kept.length&&<button type="button" onClick={()=>update([])}>Clear comparison</button>}
+      {!!kept.length&&<button type="button" onClick={()=>update([])}>{t('Clear comparison')}</button>}
     </div>
-    <p role="status" data-decision72={decision}><strong>I {record.i>expected?'>':record.i<expected?'<':'='} E[I]</strong> · {message}</p>
+    <p role="status" data-decision72={decision}><strong>I {record.i>expected?'>':record.i<expected?'<':'='} E[I]</strong> · {t(message)}</p>
     {!!kept.length&&<>
       <div style={{overflowX:'auto'}}>
-        <table aria-label="Global Moran comparison">
-          <thead><tr>{['Variable','Weights','n','I','z','Pseudo p','Runs','Seed',''].map(k=><th key={k}>{k}</th>)}</tr></thead>
+        <table aria-label={t('Global Moran comparison')}>
+          <thead><tr>{['Variable','Weights','n','I','z','Pseudo p','Runs','Seed',''].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
           <tbody>{kept.map((item,i)=><tr key={id(item)} data-kept72={i} data-active={previous===i}>
-            <td>{item.field}</td><td>{item.weights}</td><td>{item.n}</td>
+            <td>{item.field}</td><td>{item.weights==='@rook'?t('Rook · first order'):item.weights==='Queen · first order'?t(item.weights):item.weights}</td><td>{item.n}</td>
             <td>{fmt(item.i)}</td><td>{fmt(item.z)}</td><td>{fmt(item.p)}</td>
             <td>{item.permutations}</td><td>{item.seed}</td>
-            <td><button type="button" aria-label={'Forget '+item.field+' '+item.weights} onClick={()=>update(kept.filter(v=>v!==item))}>×</button></td>
+            <td><button type="button" aria-label={t('Forget')+' '+item.field+' '+item.weights} onClick={()=>update(kept.filter(v=>v!==item))}>×</button></td>
           </tr>)}</tbody>
         </table>
       </div>
-      <p>Compare I directly only for the same weights and observations. Across weights, compare the permutation z-scores.
-        These global results do not locate clusters or establish a cause.</p>
+      <p>{t('Compare I directly only for the same weights and observations. Across weights, compare the permutation z-scores. These global results do not locate clusters or establish a cause.')}</p>
     </>}
   </section>;
 }
 
 export function Boundary72({boundary,dynamic,onSelect,mode}){
+  const t=usePlotText();
   const {links,endpoints,isolated}=boundary;
   const cut=links[0]+links[1];
   return <div className="xp-row" data-cross72={cut} style={{background:'#f3f8fb',fontSize:12}}>
-    <span>{dynamic?'Removed':'Retained'} {cut} directed links across the selection.</span>
-    <span>{dynamic?'Each lag uses neighbors in the same group.':'Slopes use the original lags, including neighbors across the boundary.'}</span>
+    <span>{t(dynamic?'Removed {n} directed links across the selection.':'Retained {n} directed links across the selection.').replace('{n}',cut)}</span>
+    <span>{t(dynamic?'Each lag uses neighbors in the same group.':'Slopes use the original lags, including neighbors across the boundary.')}</span>
     {['Selected','Unselected'].map((label,j)=>
       <button type="button" data-boundary72={j} key={label} disabled={!endpoints[j].length}
-        title={'Select '+label.toLowerCase()+' observations with neighbors in the other group'}
+        title={t(j?'Select unselected observations with neighbors in the other group':'Select selected observations with neighbors in the other group')}
         onClick={e=>onSelect(endpoints[j],mode(e))}>
-        {label} edge · {endpoints[j].length}
+        {t(j?'Unselected edge':'Selected edge')} · {endpoints[j].length}
       </button>)}
     {dynamic&&isolated.some(side=>side.length>0)&&
-      <button type="button" onClick={e=>onSelect(isolated.flat(),mode(e))}>No within-group neighbors · {isolated.flat().length}</button>}
+      <button type="button" onClick={e=>onSelect(isolated.flat(),mode(e))}>{t('No within-group neighbors')} · {isolated.flat().length}</button>}
   </div>
 }

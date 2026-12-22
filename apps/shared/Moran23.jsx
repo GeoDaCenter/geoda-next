@@ -116,11 +116,11 @@ function Reference({observed,random}){
       <b data-moran-p={random.p}>{t('Pseudo p-value')} = {random.p.toFixed(Math.max(3,Math.ceil(Math.log10(random.permutations+1))))}</b>
       <span>{random.permutations} {t('permutations')} · {t('Seed')} {random.seed}</span>
     </div>
-    <svg viewBox="0 0 624 150" aria-label="Permutation reference distribution" role="img">
+    <svg viewBox="0 0 624 150" aria-label={t('Permutation reference distribution')} role="img">
       {counts.map((v,i)=>{
         const height=112*v/top;
         return <rect x={12+i*step} y={124-height} width={Math.max(1,step-.55)} height={height}
-          key={i} fill={i===mark?'#00856c':'#385f8c'}><title>{v} permutations</title></rect>;
+          key={i} fill={i===mark?'#00856c':'#385f8c'}><title>{v} {t('permutations')}</title></rect>;
       })}
       <path d={'M'+(12+step*(mark+.5))+' 6v118'} stroke="#00856c" strokeWidth={3}/>
       <path d="M12 124H612" stroke="#60798e"/>
@@ -129,7 +129,7 @@ function Reference({observed,random}){
       <text x={312} y={143} textAnchor="middle">{t('Moran’s I · observed in green')}</text>
     </svg>
     <div className="mor-summary">{Object.entries({'I':observed,'E[I]':random.expected,Mean:random.mean,'Std. dev.':random.sd,z:random.z}).map(([k,v])=>
-      <span key={k}>{k} <b>{format(v)}</b></span>)}</div>
+      <span key={k}>{t(k)} <b>{format(v)}</b></span>)}</div>
   </>;
 }
 
@@ -264,7 +264,7 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
     const job=queue.current.then(async()=>{
       if(stale)return;
       const restore=first.current;
-      const next=restore&&initialFit?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,weights:name}},ids,restore));
+      const next=restore&&initialFit?.selectionMask===mask?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,weights:name}},ids,restore));
       if(restore&&!stale){first.current=false;setRandom(next.random??null);}
       if(stale)return;
       accept(old=>({...next,key,mask,dynamic,full:old?.key===key?old.full:next.full}));
@@ -384,7 +384,7 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
       'Save & Export':<>
           <button disabled={!selected.length} onClick={()=>action('selection')}>{t('Save Selection')}</button>
           <button data-copy-moran="" onClick={()=>action('copy')}>{t('Copy Image to Clipboard')}</button>
-          <button onClick={()=>action('export')}>{t('Save Image As')}…</button>
+          <button data-save-moran="" onClick={()=>action('export')}>{t('Save Image As')}…</button>
       </>
     }}
     onKeyDown={e=>{
@@ -409,7 +409,7 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
       <button className="mor-primary" id="moran23-run" disabled={!ready} onClick={go}>{t('OK')}</button>
       <button id="moran23-cancel" onClick={cancel}>{t('Cancel')}</button>
     </fieldset>
-    {error&&!popup&&<div role="alert">{error}</div>}
+    {error&&!popup&&<div role="alert">{t(error)}</div>}
     {result?<>
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
@@ -465,7 +465,7 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
               {[99,199,499,999].map(n=><option key={n}>{n}</option>)}<option value="other">{t('Other…')}</option>
             </select>
           </label>
-          {permutations==='other'&&<input aria-label="Other permutations" value={custom} min={9} max={99999} type="number" onChange={e=>setCustom(e.target.value)}/>}
+          {permutations==='other'&&<input aria-label={t('Other permutations')} value={custom} min={9} max={99999} type="number" onChange={e=>setCustom(e.target.value)}/>}
           <label><input type="checkbox" checked={fixedSeed} onChange={e=>fix(e.target.checked)}/>{t('Use Specified Seed')}</label>
           <label>{t('Seed')}<input type="number" min={0} id="mor-seed" disabled={!fixedSeed} value={seed} onChange={e=>inputSeed(e.target.value)}/></label>
           <button id="moran23-permute" className="mor-primary" disabled={busy} onClick={simulate}>{t(busy?'Running…':'Run')}</button>

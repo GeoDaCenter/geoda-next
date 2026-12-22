@@ -544,7 +544,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           lisaRun:id=>automation.current.lisaRun(id),
           state(){
             const {scene,epoch}=latest.current;
-            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
+            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,selectedSlots:latest.current.selected};
           },
           windows:()=>automation.current?.windows()||[],
           show:(...args)=>automation.current.show(...args),
