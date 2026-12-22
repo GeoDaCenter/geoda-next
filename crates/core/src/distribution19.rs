@@ -36,9 +36,69 @@ pub(crate) fn intervals(min: f64, max: f64, n: usize, bins: usize) -> Result<Vec
     Ok((1..k).map(|i| min + width * i as f64).collect())
 }
 
+// HistogramView::InitIntervals compares strings by sign, length and then
+// spelling (reversed for negatives). Keep original slots for linked brushing.
+fn text_bins(ds: &Dataset, field: &str) -> Result<Value, String> {
+    use std::cmp::Ordering;
+    use std::collections::HashMap;
+    let index = ds
+        .columns
+        .iter()
+        .position(|f| f == field)
+        .ok_or("Unknown field")?;
+    if ds.variable_info()[index]["format"]["kind"] != "text" {
+        return Err("Choose a numeric or text field.".into());
+    }
+    let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut missing = 0;
+    for row in 0..ds.keys.len() {
+        let cell = ds.cell(row, index);
+        if let Some(label) = cell.as_str() {
+            groups.entry(label.to_owned()).or_default().push(row);
+            if groups.len() > MAX_INTERVALS {
+                return Err("Choose a field with at most 200 distinct text values.".into());
+            }
+        } else {
+            missing += 1;
+        }
+    }
+    if groups.is_empty() {
+        return Err("No non-missing observations for this variable.".into());
+    }
+    let mut groups = groups.into_iter().collect::<Vec<_>>();
+    groups.sort_unstable_by(|(a, _), (b, _)| {
+        let order = || {
+            a.chars()
+                .count()
+                .cmp(&b.chars().count())
+                .then_with(|| a.cmp(b))
+        };
+        match (a.starts_with('-'), b.starts_with('-')) {
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            (true, true) => order().reverse(),
+            _ => order(),
+        }
+    });
+    let bins: Vec<_> = groups
+        .into_iter()
+        .map(|(label, slots)| {
+            let count = slots.len();
+            json!({"label":label,"count":count,"slots":slots,
+            "percent":100.*count as f64/ds.keys.len() as f64})
+        })
+        .collect();
+    Ok(
+        json!({"field":field,"summary":{"text":true,"n":ds.keys.len()-missing,"missing":missing},"bins":bins}),
+    )
+}
+
 pub fn run(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let Request { field, method } =
         serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    if matches!(method, Method::Unique {}) && ds.numeric_buffer(&field).is_none() {
+        return text_bins(ds, &field);
+    }
     let values = ds
         .numeric_buffer(&field)
         .ok_or("Select a numeric variable")?;

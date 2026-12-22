@@ -78,7 +78,9 @@ export function makeScene(ctx, W, H, opts) {
   const t=opts.t??(s=>s);
   const tickText=x=>opts.axisDigits==null?fmt(x):plotNumber(x,opts.axisDigits,opts.axisFixed);
   const { kind, columns, names, hinge, angles, facet, standard, curve, delta } = opts;
-  const vars = names.map((k) => columns[k]);
+  const textHistogram=kind==='HISTOGRAM'&&opts.distribution.summary.text;
+  // Text bins already carry their original slots. No fabricated numeric column.
+  const vars = textHistogram?[[]]:names.map((k) => columns[k]);
   const [a, b, c, d] = vars;
   const ranges = vars.map(domain);
   // A four-variable matrix draws twelve point marks per row. Keep dense
@@ -204,11 +206,11 @@ export function makeScene(ctx, W, H, opts) {
   if (kind === 'HISTOGRAM') {
     const { bins, summary } = opts.distribution;
     const x = opts.axes ? 63 : 12, y = 23;
-    const w = W - x - 24, h = H - y - (opts.axes ? 49 : 13);
+    const w = W - x - 24, h = H - y - (opts.axes ? textHistogram?72:49 : 13);
     const peak = Math.max(1, ...bins.map(b => b.count));
     const step = w / bins.length;
     const axisText = v => opts.unique && Number.isInteger(v) ? String(v) : tickText(v);
-    const tickWidth = opts.unique ? Math.max(20,...bins.map(b=>axisText(b.lo).length*7+7)) : 57;
+    const tickWidth = textHistogram?42:opts.unique ? Math.max(20,...bins.map(b=>axisText(b.lo).length*7+7)) : 57;
     const stride = Math.max(1, Math.ceil(tickWidth / step));
     if (opts.axes) {
       label(t('Frequency'), 5, 10, 'left', ink, 11, true);
@@ -223,16 +225,22 @@ export function makeScene(ctx, W, H, opts) {
     bins.forEach(({ slots, count, lo, hi, label: name, color }, index) => {
       const left = x + index * step, mid = left + step / 2, height = h * count / peak;
       if (opts.axes && !(index % stride)) {
-        const centered = opts.unique || name;
-        const text = name || axisText(lo);
-        label(text, centered ? mid : left, y + h + 14, 'center', muted, 11, false, stride * step - 2);
+        if(textHistogram){
+          const words=(name||t('(empty)')).split(/\s+/);
+          const rows=words.length>3?[words.slice(0,2).join(' '),words.slice(2).join(' ')]:words;
+          rows.forEach((word,j)=>label(word,mid,y+h+13+12*j,'center',muted,11,false,step*stride-3));
+        }else{
+          const centered = opts.unique || name;
+          const text = name || axisText(lo);
+          label(text, centered ? mid : left, y + h + 14, 'center', muted, 11, false, stride * step - 2);
+        }
       }
       if (opts.axes && !name && !opts.unique && index === bins.length - 1 && !(bins.length % stride))
         label(axisText(hi), x + w, y + h + 14, 'center', muted, 11, false, 46);
       if (step >= 31) label(count, mid, y + h - height - 9, 'center', ink, 11, true, step - 2);
       if (!count) return;
       bars.push({ index, slots, x: left, y: y + h - height, w: step - Math.min(1, step / 4), h: height,
-        preserveColor:opts.multicolor, color: color || opts.markColor, name: name || (opts.unique ? String(lo) :
+        preserveColor:opts.multicolor, color: color || opts.markColor, name: textHistogram?(name||t('(empty)')):name || (opts.unique ? String(lo) :
           '[' + plotNumber(lo,opts.digits,opts.displayFixed) + ', ' + plotNumber(hi,opts.digits,opts.displayFixed) + (index === bins.length - 1 ? ']' : ')')) });
       for (const i of slots) visible.add(i);
     });
@@ -736,8 +744,8 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       const t=options.t??(s=>s),marked=new Set(selected);
       const linked=bin.slots.reduce((sum,slot)=>sum+Number(marked.has(slot)),0);
       status=t('Bin')+' '+(hover.index+1)+' · '+(options.unique?t('Value')+' ':'')+hover.name+' · '+
-        bin.count+' '+t('observations')+' · '+bin.percent.toFixed(1)+'% · '+linked+' '+t('selected')+' · '+
-        plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' '+t('SD from mean');
+        bin.count+' '+t('observations')+' · '+bin.percent.toFixed(1)+'% · '+linked+' '+t('selected');
+      if(Number.isFinite(bin.sdDistance))status+=' · '+plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' '+t('SD from mean');
     }
   }
   const latest = useRef();

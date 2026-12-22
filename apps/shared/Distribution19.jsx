@@ -183,7 +183,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const t=usePlotText();
   const dark=useDark();
   const histogram = kind === 'HISTOGRAM';
-  const columns = Object.keys(data.columns);
+  const textFields=histogram?data.textConditions??{}:{};
+  const columns = [...Object.keys(data.columns),...Object.keys(textFields)];
   const restored=view && columns.includes(view.fields[0]);
   const [source, choose] = useState(() => restored?view.fields[0]:columns.includes(data.x) ? data.x : columns[0]);
   const [sync,follow] = useState(view?.options.sync??true), [manual,seek] = useState(view?.options.manual??0);
@@ -193,13 +194,15 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const field = group ? group.fields[index] : source;
   const dynamic = !histogram && Boolean(group);
   const [hinge, changeHinge] = useState(view?.options.hinge??1.5);
+  const text=Object.hasOwn(textFields,field);
   const [method, classify] = useState(view?.options.method??'histogram');
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
   const [panel, show] = useState(restored?'':'initial');
   const picking=panel==='initial'||panel==='variable';
   const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
-  const [showStats, stats] = useState(saved.showStats??!histogram);
+  const [statistics, stats] = useState(saved.showStats??!histogram);
+  const showStats=!text&&statistics;
   const [status, showStatus] = useState(saved.status??true), [axes, showAxes] = useState(saved.showAxes??true);
   const [digits, precision] = useState(saved.displayDigits??(histogram?3:4)), [axisDigits, axisPrecision] = useState(saved.axisDigits??(histogram?1:2));
   const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??true);
@@ -216,8 +219,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   submit.current = run;
   // Electron sends a new theme object on every selection. Only changing
   // the actual profile should invalidate the histogram or a retained brush.
-  const profile = JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
-  const active = method.startsWith('custom:') && !profile ? 'histogram' : method;
+  const profile = !text&&JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
+  const active = text?'unique':method.startsWith('custom:') && !profile ? 'histogram' : method;
   const [mapStats,showMap]=useState(false);
   const [operation,brush]=useState('replace');
   const apply=(slots,mode='replace',point=false)=>{
@@ -293,7 +296,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       // Use the exact Rust membership, including custom boundaries and gaps.
       const categories=Array(data.keys.length).fill(null);
       result.bins.forEach((b,i)=>b.slots.forEach(j=>{categories[j]=i+1;}));
-      summary.outputs={keys:data.keys,values:data.columns[field],categories,categoryCount:bins.length};
+      const values=text?categories.map(n=>n===null?null:bins[n-1].label):data.columns[field];
+      summary.outputs={keys:data.keys,values,categories,categoryCount:bins.length};
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
@@ -361,7 +365,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const canSeed=histogram&&current&&!unique&&result?.bins.length>=2&&result.bins.length<=10&&
     result.bins.every((bin,i,list)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
   const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
-  const intervalsAction=histogram&&(<button data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
+  const intervalsAction=histogram&&(<button disabled={text} data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
   return <WindowFrame heading={caption+' · '+field} pageLabel={t}
     count={selected.length} onClose={onClose} locked={!!panel} optionProps={{'data-distribution-options':''}}
     shortcuts={<>
@@ -383,7 +387,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         </label>
         {timeOptions}
       </>,
-      'Histogram Classification':histogram&&<>
+      'Histogram Classification':histogram&&!text&&<>
         {classification}
         <button disabled={!current||!result} data-hist-custom="" onClick={()=>show('categories')}>{t('Create New Custom')}…</button>
         {current&&!profile&&!canSeed&&<small>{t('Without 2–10 distinct intervals the editor starts with quantiles.')}</small>}
@@ -399,9 +403,9 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
           </select>
       </>,
       View:<>
-      {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />{t('Set as Unique Value')}</label>}
-      <label><input type="checkbox" data-show-stats="" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />{t('Display Statistics')}</label>
-      {histogram&&<label><input type="checkbox" checked={binColumns} onChange={()=>{
+      {histogram && <label><input type="checkbox" disabled={text} checked={unique} onChange={toggle} />{t('Set as Unique Value')}</label>}
+      <label><input type="checkbox" disabled={text} data-show-stats="" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />{t('Display Statistics')}</label>
+      {histogram&&<label><input type="checkbox" disabled={text} checked={binColumns} onChange={()=>{
         arrange(!binColumns);stats(true);compareMap(false);showMap(false);
       }}/>{t('Statistics below bars')}</label>}
       <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{t(histogram?'Show Axes':'Show Vertical Axis')}</label>
@@ -427,11 +431,11 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     data-distribution={result && current ? result.field : ''} data-classification={active}
     >
     <style>{style+distributionStyle}</style>
-    {!field?<div className="xp-empty">Choose a layer with a numeric variable.</div>:<>
+    {!field?<div className="xp-empty">{t(histogram?'Choose a numeric or text field.':'Choose a layer with a numeric variable.')}</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
       {panel==='initial'?null:dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
         settings={{background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
-        !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || t('Calculating…')}</div> : <>
+        !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
         {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
@@ -486,7 +490,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       }}>
         {picking ? <>
           <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
-          <select autoFocus name="setting" aria-label="Numeric variable" size={Math.min(9,Math.max(3,columns.length))}
+          <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
             defaultValue={group?.name||field} onDoubleClick={e=>changeField(e.currentTarget.value)} required>{choices}</select>
         </> : <>
           <strong>{t('Choose Intervals')}</strong>

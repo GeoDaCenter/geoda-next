@@ -19,6 +19,21 @@ fn synthetic(values: Value) -> Dataset {
 }
 
 #[test]
+fn text_histogram_preserves_missing_slots_and_signed_label_order() {
+    let ds = synthetic(json!(["12", "中", "-2", "2", "12", null, "-11", "No data", "AA", "-5"]));
+    let request = json!({"method":"unique","field":"val"});
+    let v = run(&ds, &request).unwrap();
+    let bins = v["bins"].as_array().unwrap();
+    let labels: Vec<_> = bins.iter().map(|b| b["label"].as_str().unwrap()).collect();
+    assert_eq!(labels, ["-11", "-5", "-2", "2", "中", "12", "AA", "No data"]);
+    assert_eq!(v["summary"], json!({"n":9, "missing":1, "text":true}));
+    assert_eq!(bins[5]["slots"], json!([0, 4]));
+    assert_eq!(bins[5]["percent"], 20.);
+    assert_eq!(bins[7]["slots"], json!([7]));
+    assert!(run(&ds, &json!({"method":"histogram","field":"val","bins":7})).is_err());
+}
+
+#[test]
 fn histogram_includes_right_endpoint_and_keeps_sparse_slot_identity() {
     let ds = synthetic(json!([4., null, 1., 0., 2., 2., 3., null]));
     let v = run(&ds, &json!({"method":"histogram","field":"val","bins":4})).unwrap();

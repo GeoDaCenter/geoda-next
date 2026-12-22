@@ -20,7 +20,7 @@
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
-|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1|
+|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
@@ -680,6 +680,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [第一卷 §7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html)，旧版 Oaxaca ppov_20 右键 View → Display Statistics，点击第六根柱子选 144，再点清零。Choose Intervals 改为 12 后频数 5/10/12/12/23/28/33/53/70/88/110/126。对照 HistogramView::UpdateSelection 和 GdaConst::qualitative_colors。
 - 图与统计表遵循相同点选规则。点部分已选的组会补齐，点整组已选则取消，Shift 保留其他组。拖框、显式加减、逐行切换保持各自语义。geoda_class_select 新增单组 click/shiftClick，按当前 revision 分页获取完整选择。悬停状态随联动更新，默认十色循环，保留单色和自定义分类。
 - visit238 / runs/phase238，中文桌面及英文 Web 核对 12 组频数、距均值的标准差数、状态栏及最后四色。两端画布与 MCP/WebMCP 选中数依次 126、236、110、0，覆盖跨 200 行选择截断、部分选择、拒绝多组 click。另检查桌面右键保存 PNG。
+
+### 11.2　Histogram 文本分类 · 阶段 239
+
+- [第一卷 §7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html) 中 CATMAX20 展示唯一值柱形图。另在旧版 ChicagoCCA 实测 district 文本。Choose Intervals、Display Statistics 禁用，无 Histogram Classification 子菜单。按 HistogramView::InitIntervals 的符号、长度、字典序排序，负号组反向。West Side 在第 3 组，点选 9 行。
+- 共享 Rust 对文本分组、保留源行索引和空值掩码。沿用当前单变量图最多 200 个不同值的限制。Next 锁定 Unique Values，长名称分行，悬停显示原文、频数和比例，不显示数值统计。geoda_view_open/update 使用真实文本字段，geoda_analysis_rows 返回原文与一基组号，geoda_class_select 与图联动。
+- visit239 / runs/phase239 桌面中文与 Web 英文，MCP/WebMCP 逐一核对 77 行原文、九组 3/12/9/5/12/12/6/12/6、加选 Central 后 12 行，.gda 恢复，另开 community 得 77 组，非法参数被拒绝。Rust 独立验证负数文本、汉字、空值与字面值 No data 的区别。
 
 ## 复核依据
 

@@ -190,7 +190,7 @@ impl Spec {
                     Vec::new()
                 };
                 let mut data = json!({"keys":ds.keys,"columns":columns,"geometry":geometry,"epsg":ds.epsg,"fields":ds.columns});
-                if self.method.as_deref() == Some("conditional") {
+                if matches!(self.method.as_deref(), Some("conditional" | "HISTOGRAM")) {
                     data["textConditions"] = ds.text_conditions();
                 }
                 Ok(data)

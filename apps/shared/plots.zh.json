@@ -1,4 +1,10 @@
 {
+  "(empty)": "（空字符串）",
+  "Choose a numeric or text field.": "请选择数值或文本字段。",
+  "Choose a field with at most 200 distinct text values.": "请选择不同文本值不超过 200 个的字段。",
+  "No non-missing observations for this variable.": "该变量没有非缺失观测。",
+  "Choose a layer with a numeric variable.": "请选择含有数值变量的图层。",
+  "Numeric variable": "数值变量",
   "Select bin": "选择组",
   "Observation": "观测",
   "Cutoff": "阈值",

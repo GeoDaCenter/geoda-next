@@ -101,6 +101,8 @@ function conditionalAxes({hm,vm}){
 }
 function canRestoreFields(view,data){
   const axes=view.kind==='conditional'?conditionalAxes(view.options):[];
+  if(view.kind==='HISTOGRAM'&&view.options.method==='unique')return view.fields.every(f=>
+    Object.hasOwn(data.columns,f)||Object.hasOwn(data.textConditions??{},f));
   return view.fields.every((f,i)=>Object.hasOwn(data.columns,f)||
     i<axes.length&&view.options[axes[i]]==='unique'&&Object.hasOwn(data.textConditions??{},f));
 }
