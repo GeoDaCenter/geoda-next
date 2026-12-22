@@ -92,9 +92,9 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     const animation=kind==='movie'&&savedView?.fields.length!==2;
     const player = kind === 'timePlayer' || kind === 'preferences';
     const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
-    const minHeight=Math.min(area.height,animation?335:player?350:420);
-    const width = Math.min(area.width, animation?546:player ? 500 : 1090),
-      height = Math.min(area.height - 210, animation?396:kind==='preferences'?510:player?400:716);
+    const minHeight=Math.min(area.height,animation?335:kind==='timePlayer'?210:player?350:420);
+    const width = Math.min(area.width, animation?546:kind==='timePlayer'?540:player ? 500 : 1090),
+      height = Math.min(area.height - 210, animation?396:kind==='preferences'?510:player?235:716);
     const win = new BrowserWindow({
       title: (animation?'Animation':labels[kind]) + ' · ' + state().name,
       width,

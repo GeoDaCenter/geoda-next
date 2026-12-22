@@ -29,6 +29,18 @@ export function groupGrid(columns,time,order){
   return {order:[...new Set(order.map(resolve))],names,resolve};
 }
 
+// TimeChooserDlg uses an integer, quadratic 0–100 slider.
+export function periodDelay(speed){
+  return 200+28*Math.floor((100-speed)**2/100);
+}
+// Play and both single-step buttons wrap immediately. Only later timer
+// ticks honor Loop, stopping on the last frame in the chosen direction.
+export function playbackStep(index,length,reverse,loop,first){
+  const target=nextPeriod(index,length,reverse,first||loop);
+  const last=reverse?0:length-1;
+  return {target,stop:target==null||(!first&&!loop&&target===last)};
+}
+
 export function nextPeriod(index,length,reverse,loop){
   if(length<2)return null;
   const next=index+(reverse?-1:1);

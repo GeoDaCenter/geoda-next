@@ -16,7 +16,7 @@ import {calculatorSpec,rateLegend,saveRates} from './rates19.cjs';
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
-import {groupOf} from './time20.mjs';
+import {groupOf,periodDelay,playbackStep} from './time20.mjs';
 
 const bool={type:'boolean'};
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
@@ -232,6 +232,8 @@ export const workspaceTools=[
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
     {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
+  tool('time_step','Step through the Time Player. The first step always wraps. Supply frames for bounded playback (1–20, up to 8 seconds of delay), reverse, loop and speed 0–100. Returns the visited period indices.',
+    {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
@@ -816,6 +818,27 @@ export async function workspaceCommand(name,args,host){
     const next=await host.edit(epoch,edit);
     if(!next||next===epoch)throw Error('No table change confirmed');
     return cell?query({fields:[field],key},next):{epoch:next,action};
+  }
+  if(name==='geoda_time_step'){
+    const {frames=1,reverse=false,loop=true,speed=33}=args;
+    const delay=periodDelay(speed),visited=[];
+    if((frames-1)*delay>8000)throw Error('Use fewer frames or increase the playback speed');
+    let time=theme.time,actual;
+    if(!time)throw Error('Create a time group before playback');
+    for(let i=0;i<frames;i++){
+      if(i)await new Promise(resolve=>setTimeout(resolve,delay));
+      if(JSON.stringify(current().theme.time)!==JSON.stringify(time))throw Error('Time changed during playback');
+      const {target,stop}=playbackStep(time.index,time.labels.length,reverse,loop,i===0);
+      if(target==null)break;
+      time=(await host.time(epoch,{action:'seek',index:target})).time;
+      visited.push(time.index);
+      actual=await waitFor(()=>{
+        const list=windows();
+        return list.every(v=>synced(v,time))&&list;
+      });
+      if(stop)break;
+    }
+    return {epoch,time,visited,delay,windows:actual??windows()};
   }
   if(name==='geoda_time_group'||name==='geoda_time_seek'){
     const t=theme.time;

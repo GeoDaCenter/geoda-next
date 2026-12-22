@@ -17,9 +17,9 @@ async function timeline43(){
   input('Loop').click();
   input('Reverse').click();
   const speed=q('label input[type=range]');
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(speed,'2');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(speed,'67');
   speed.dispatchEvent(new Event('input',{bubbles:true}));
-  await wait(()=>q('output').innerText==='2×');
+  await wait(()=>q('.t20-playback').dataset.delay==='480');
   const reverse=[2];
   q('[aria-label="Play"]').click();
   await wait(()=>q('[aria-label="Pause"]'));

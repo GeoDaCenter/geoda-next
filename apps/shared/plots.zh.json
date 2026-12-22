@@ -1,4 +1,13 @@
 {
+  "Current time": "当前时间",
+  "Time period": "时期",
+  "Previous period": "上一期",
+  "Next period": "下一期",
+  "Loop": "循环",
+  "Speed": "速度",
+  "Time Player": "时间播放器",
+  "Time Editor": "时间编辑器",
+  "Create a grouped variable in Time → Time Editor to start playback.": "请先在时间菜单的时间编辑器中创建变量组。",
   "Local Neighbor Match Test Settings": "局部邻居匹配检验设置",
   "Local Neighbor Match Test Map": "局部邻居匹配检验图",
   "Local Neighbor Match Test": "局部邻居匹配检验",

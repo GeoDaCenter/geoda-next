@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
-|23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
+|23|Time|旧版打开 Oaxaca 四组工程，实跑 Time Player 和 Time Editor|双端验证正反向、跨期、暂停、循环和滞后轴联动|见 23.1，下一项 Time Editor|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
 
@@ -444,6 +444,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoSDOH 样本副本，Shift 连选 ChldPvt14、EP_CROWD、EP_UNINSUR。默认 6 邻居、两种欧氏距离、Standardize (Z)。Run 弹出 Cardinality/card 与 Probability/cpval，均已勾选。Close 回设置且保留选择，再次 Run → OK 出图。核对十个地图按钮，右键有 Save Local Match Weights、Connectivity、中心点、Thiessen、最小生成树、热图、选择形状、颜色、状态和保存/复制。对照[第一卷邻居匹配](https://lanselin.github.io/introbook_vol1/localneighbormatch.html)的左图例和红边。
 - Next 展开变量列表和双语参数，默认不预选，增加保存确认、单列勾选、仅看地图。左侧图例、匹配线、邻居着色、隐藏地图、边线颜色和粗细、选中轮廓、选择形状、状态开关随项目恢复。比较对象默认无，可选选区、表格字段或单独的 Geary 地图。MCP/WebMCP 可指定样式和坐标，用 geoda_neighbor_match 读取、geoda_lisa_save 显式保存。旧版通用地图十按钮与几何衍生命令尚未全部接入本窗口，距离详情还有英文。
 - visit199，Electron/Metal 中文和 Chromium/Wasm 英文。从菜单运行、取消再确认、右键改线宽、按匹配数选十行、保存重开。791 行逐项比对匹配数、概率及共同邻居数。EPSG 3435 计数 680/101/10 与教材相同，同一数据改成 EPSG 4326 得到 684/99/8，与旧版直接打开 GeoJSON 相同。见 runs/phase199。
+
+### 23.1　Time Player · 阶段 200
+
+- 对照[第一卷 §9.3 播放器和跨期图](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html)。旧版打开临时 Oaxaca XML，四组十二个字段，2000 年起，Loop 开、Reverse 关、速度 33。实测上一期到 2020，取消循环后下一期仍到 2000，反向播放立即从 2020 开始，停于 2000；反向状态下手动下一期到 2010。滑块右键无专用菜单。对照 TimeChooserDlg.cpp 的播放暂停、速度和边界。
+- 双语紧凑窗口。与旧版相同，手动跨期和首次播放可回绕，随后才应用循环，手动操作暂停。速度 0–100 对应二次曲线 3000–200 ms。MCP/WebMCP 的 geoda_time_step 共用推进逻辑，单次 1–20 帧，等待上限八秒，返回实际时期，外部改期即中止。
+- visit200，Electron/Metal 中文与 Chromium/Wasm 英文，四组按教材创建，验证按钮、播放/暂停、滑块和速度。API 反向 [2,1,0]、循环 [1,2,0,1,2]，锁定 Y = p_PJOB10 和统一尺度，X 到 p_PJOB20，保留两个选中市镇。见 runs/phase200。
 
 ## 复核依据
 

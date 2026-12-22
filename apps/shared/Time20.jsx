@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {nextPeriod,spaceTimeFiles,suggestedGroup} from './time20.mjs';
+import {usePlotText} from './locale.jsx';
+import {periodDelay,playbackStep,spaceTimeFiles,suggestedGroup} from './time20.mjs';
 import {SpaceTime32} from './WeightsFile32.jsx';
 
 const style=`
@@ -34,10 +35,14 @@ const style=`
 .time20 tr[aria-selected=true] td,.time20 tr[aria-selected=true] button{background:#d4efec;color:#035e5e}
 .time20 [role=alert]{color:#9c310a;background:#fff1e7;padding:8px 12px;border-radius:7px}
 .time20 output{color:#05675f;font-size:13px}
-.time20 .t20-playback{margin:auto;width:min(100%,490px);gap:18px;padding:20px;box-shadow:0 8px 32px #29547414}
-.time20 .t20-playback select{font-size:24px;font-weight:600;flex:1;color:#04756e}
-.time20 .t20-playback input[type=range]{flex:1}
-.time20 .t20-playback button{min-width:50px;font-size:14px}
+.time20 .t20-playback{margin:auto;width:min(100%,536px);gap:14px;padding:12px}
+.time20 .t20-playback select{font-size:16px;font-weight:600;border:0;background:transparent;color:inherit}
+.time20 .t20-playback .t20-current,.time20 .t20-playback .t20-row{justify-content:center}
+.time20 .t20-playback input[type=range]{padding:0;accent-color:#06847d}
+.time20 .t20-playback .t20-track{width:56%;margin:auto}
+.time20 .t20-playback label{gap:3px}
+.time20 .t20-playback .t20-speed{width:84px}
+.time20 .t20-playback button{min-width:35px;font-size:13px;padding:4px}
 .time20 .t20-end{margin-left:auto}
 `;
 
@@ -186,58 +191,68 @@ function Editor({state,query,onSelect}){
 }
 
 function Player({state,query}){
+  const t=usePlotText();
   const time=state.theme.time;
   const [playing,play]=useState(false),[reverse,invert]=useState(false),[loop,repeat]=useState(true);
-  const [speed,pace]=useState(1),[error,warn]=useState(''),[busy,wait]=useState(false);
+  const [speed,pace]=useState(33),[error,warn]=useState(''),[busy,wait]=useState(false);
+  const length=time?.labels.length||0;
   const next=useRef();
   async function seek(index){
-    if(index==null){play(false);return;}
+    if(index==null){play(false);return}
     if(busy||index===time.index)return;
     wait(true);warn('');
-    try{await query({model:'time_edit',edit:{action:'seek',index}});}
-    catch(e){play(false);warn(e.message);}
-    finally{wait(false);}
+    try{await query({model:'time_edit',edit:{action:'seek',index}})}
+    catch(e){play(false);warn(e.message)}
+    finally{wait(false)}
   }
-  const length=time?.labels.length||0;
-  next.current=()=>seek(nextPeriod(time.index,length,reverse,loop));
+  function manual(i){play(false);seek(i)}
+  function step(backwards,start=false){
+    const {target}=playbackStep(time.index,length,backwards,loop,true);
+    play(start);seek(target);
+  }
+  next.current=()=>{
+    const {target,stop}=playbackStep(time.index,length,reverse,loop,false);
+    if(stop)play(false);
+    seek(target);
+  };
   useEffect(()=>{
-    if(!time){play(false);return;}
+    if(!time){play(false);return}
     if(!playing||busy)return;
-    const timer=setTimeout(()=>next.current(),1000/speed);
+    const timer=setTimeout(()=>next.current(),periodDelay(speed));
     return ()=>clearTimeout(timer);
   },[playing,busy,time?.index,length,reverse,loop,speed]);
-  if(!time)return <section className="t20-playback">Create a grouped variable in Time → Time Editor to start playback.</section>;
-  return <section className="t20-playback">
-    <label>Current time
-      <select aria-label="Current time" disabled={busy} value={time.index} onChange={e=>seek(+e.target.value)}>
+  if(!time)return <section className="t20-playback">{t('Create a grouped variable in Time → Time Editor to start playback.')}</section>;
+  return <section className="t20-playback" data-playing={playing} data-delay={periodDelay(speed)}>
+    <label className="t20-current">{t('Current time')}
+      <select id="time-current" aria-label={t('Current time')} disabled={busy} value={time.index} onChange={e=>manual(+e.target.value)}>
         {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
       </select>
     </label>
-    <input type="range" aria-label="Time period" min="0" max={length-1} value={time.index}
-      onChange={e=>seek(+e.target.value)}/>
+    <input id="time-track" className="t20-track" type="range" aria-label={t('Time period')} aria-valuetext={time.labels[time.index]}
+      min="0" max={length-1} value={time.index} disabled={busy} onChange={e=>manual(+e.target.value)}/>
     <div className="t20-row">
-      <button aria-label="Previous period" disabled={busy} onClick={()=>{play(false);seek(nextPeriod(time.index,length,true,loop));}}>◀◀</button>
-      <button className="primary" aria-label={playing?'Pause':'Play'} onClick={()=>play(!playing)}>{playing?'❚❚':'▶'}</button>
-      <button aria-label="Next period" disabled={busy} onClick={()=>{play(false);seek(nextPeriod(time.index,length,false,loop));}}>▶▶</button>
-      <label><input type="checkbox" checked={loop} onChange={()=>repeat(!loop)}/> Loop</label>
-      <label><input type="checkbox" checked={reverse} onChange={()=>invert(!reverse)}/> Reverse</label>
+      <label><input id="time-loop" type="checkbox" checked={loop} onChange={()=>repeat(!loop)}/> {t('Loop')}</label>
+      <label><input id="time-reverse" type="checkbox" checked={reverse} onChange={()=>invert(!reverse)}/> {t('Reverse')}</label>
+      <button id="time-prev" aria-label={t('Previous period')} disabled={busy} onClick={()=>step(true)}>&lt;&lt;</button>
+      <button id="time-play" className="primary" aria-label={t(playing?'Pause':'Play')} disabled={busy&&!playing}
+        onClick={()=>playing?play(false):step(reverse,true)}>{playing?'||':'>'}</button>
+      <button id="time-next" aria-label={t('Next period')} disabled={busy} onClick={()=>step(false)}>&gt;&gt;</button>
+      <label>{t('Speed')}<input className="t20-speed" type="range" min="0" max="100" value={speed}
+        aria-valuetext={periodDelay(speed)+' ms'} title={periodDelay(speed)+' ms'} onChange={e=>pace(+e.target.value)}/></label>
     </div>
-    <label>Speed<input type="range" min=".5" max="6" step=".5" value={speed} onChange={e=>pace(+e.target.value)}/>
-      <output>{speed}×</output>
-    </label>
-    <small>{time.groups.map(g=>g.name).join(' · ')}</small>
     {error&&<div role="alert">{error}</div>}
   </section>;
 }
 
 export function Time20({kind,state,query,onClose,owner,send}){
+  const t=usePlotText();
   const editing=kind==='timeEditor';
   return <div className="time20" data-study={kind} data-count={state.selectedSlots?.length||0} data-time-index={state.theme.time?.index}>
     <style>{style}</style>
     <div className="t20-row">
-      <strong>{editing?'Time Editor':'Time Player'}</strong>
+      <strong>{t(editing?'Time Editor':'Time Player')}</strong>
       <small>{state.name}</small>
-      <button className="t20-end" onClick={onClose}>Close</button>
+      <button className="t20-end" onClick={onClose}>{t('Close')}</button>
     </div>
     {editing?<Editor key={state.epoch} {...{state,query}}
       onSelect={slots=>send({owner,phase:'select',mode:'replace',slots,base:state.rev})}/>:<Player key={state.epoch} {...{state,query}}/>}
