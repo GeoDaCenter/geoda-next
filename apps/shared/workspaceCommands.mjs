@@ -247,7 +247,7 @@ export const workspaceTools=[
     {epoch,id,field:string(64),openMap:bool,coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins. For CSV without a bin use format classicCsv (Save Results) or rowsCsv (full precision). Correlogram returns the entire report. For scatter concatenate pages in order, with a header only at offset 0.',
     {epoch,id,format:choice('classicCsv','rowsCsv'),bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
-  tool('lisa_save','Save selected outputs from a fitted local spatial analysis. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
+  tool('lisa_save','Save selected outputs from a fitted local spatial analysis or its live significance map. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
   tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true.',
     {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(1,3,string(64)),outputs:list(1,3,choice(...moranOutputs)),analytical:bool},['epoch','id']),
@@ -1310,7 +1310,7 @@ export async function workspaceCommand(name,args,host){
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,id:prior.id,scope:args.scope,matched:keys.length,revision,selectedCount,selectedKeys};
   }
-  if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
+  if(!referenceRows&&!(name==='geoda_lisa_save'&&linkedLisa&&prior.ready&&lisaSource?.ready)&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
@@ -1551,21 +1551,22 @@ export async function workspaceCommand(name,args,host){
     return {epoch,id:prior.id,offset,total:slots.length,keys:slots.slice(offset,offset+limit).map(i=>data.keys[i])};
   }
   if(name==='geoda_lisa_save'){
-    const match=prior.kind==='neighborMatch';
-    if(!prior.ready||(!match&&!localMaps.includes(prior.kind)))throw Error('Choose a fitted local analysis');
+    const source=lisaSource;
+    const match=source.kind==='neighborMatch';
+    if(!source.ready||(!match&&!localMaps.includes(source.kind)))throw Error('Choose a fitted local analysis');
     if(match?Object.keys(args).some(k=>!['id','epoch','cardinalityField','probabilityField'].includes(k)):args.cardinalityField||args.probabilityField)
       throw Error('Use cardinalityField and probabilityField only for Neighbor Match');
-    const fit=host.clusterMembers(prior.id);
+    const fit=host.clusterMembers(source.id);
     if(!fit||fit.keys.length!==initial.rows||!fit.columns)throw Error('Refresh this analysis before saving results');
     const used=new Set((await query({})).columns.map(v=>v.toLowerCase()));
     const fields=[];
-    if(args.derivedField!==undefined&&!['diffLocal','ebLocal'].includes(prior.kind))throw Error('Choose a differential or EB analysis');
-    const join=joinKinds.includes(prior.kind);
+    if(args.derivedField!==undefined&&!['diffLocal','ebLocal'].includes(source.kind))throw Error('Choose a differential or EB analysis');
+    const join=joinKinds.includes(source.kind);
     if(join?args.clusterField!==undefined:args.neighborField!==undefined||args.focalOnly!==undefined)
       throw Error('Use neighborField and focalOnly only with Join Count, clusterField only with cluster statistics');
     if(args.focalOnly&&fit.focal?.length!==fit.keys.length)throw Error('Refresh the focal group before saving');
     const names=match?['cardinalityField','probabilityField']:join?['indexField','neighborField','significanceField']:['indexField','clusterField','significanceField','derivedField'];
-    if(args.indicatorFields&&(!quantileKinds.includes(prior.kind)||args.indicatorFields.length!==prior.fields.length))
+    if(args.indicatorFields&&(!quantileKinds.includes(source.kind)||args.indicatorFields.length!==source.fields.length))
       throw Error('Choose one indicator name per selected quantile');
     const outputNames=[...names.map(key=>args[key]),...(args.indicatorFields||[])];
     for(const [i,name] of outputNames.entries()){
@@ -1576,7 +1577,8 @@ export async function workspaceCommand(name,args,host){
       fields.push({field,values:args.focalOnly&&i<3?values.map((v,j)=>fit.focal[j]===1?v:null):values});
     }
     if(!fields.length)throw Error('Choose at least one output column');
-    if(JSON.stringify(windows().find(v=>v.id===prior.id))!==JSON.stringify(prior))throw Error('Local analysis changed');
+    if(JSON.stringify(windows().find(v=>v.id===source.id))!==JSON.stringify(source)||
+       linkedLisa&&!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Local analysis changed');
     const next=await host.edit(epoch,{keys:fit.keys,fields});
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,fields:fields.map(x=>x.field),rows:fit.keys.length};

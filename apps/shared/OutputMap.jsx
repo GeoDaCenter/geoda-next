@@ -9,19 +9,54 @@ import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {usePlotText} from './locale.jsx';
-import {Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
+
+function SaveLinked({model,host,close}){
+  const t=usePlotText();
+  const {title,choices,join}=model.saveInfo;
+  const [save,rename]=useState(choices);
+  const [focalOnly,limit]=useState(false);
+  const [busy,wait]=useState(false),[error,warn]=useState('');
+  const names=save.filter(v=>v.enabled).map(v=>v.field.trim().toLowerCase());
+  const invalid=!names.length||names.includes('')||names.length!==new Set(names).size;
+  async function submit(e){
+    e.preventDefault();
+    if(invalid||busy)return;
+    wait(true);
+    try{
+      if(await host.infer({save:save.map(({field,enabled})=>({field,enabled})),focalOnly}))close();
+      else warn(t('Check the source analysis window and try again.'));
+    }catch(e){warn(e.message)}
+    finally{wait(false)}
+  }
+  return <form className="lisa-popup lisa-save" role="dialog" aria-label={t(title)} data-linked-save=""
+    style={{position:'absolute',inset:0,height:'fit-content',margin:'auto',width:'min(392px,96%)'}}
+    onSubmit={submit} onContextMenu={e=>e.stopPropagation()}
+    onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&!busy)close()}}>
+    <div className="xp-row"><h3>{t(title)}</h3></div>
+    <LisaSaveFields {...{save,rename}} rows={model.keys.length}/>
+    {join&&<div className="xp-row"><label><input type="checkbox" checked={focalOnly}
+      onChange={e=>limit(e.target.checked)}/>{t('Focal locations only')}</label></div>}
+    {(error||invalid)&&<small role="alert">{invalid?t('Choose distinct new field names.'):error}</small>}
+    <div className="xp-row">
+      <button className="lisa-main" disabled={invalid||busy} type="submit">{t('OK')}</button>
+      <button type="button" disabled={busy} onClick={close}>{t('Close')}</button>
+    </div>
+  </form>;
+}
 
 export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
   const [pending,wait]=useState(false);
+  const [saving,showSave]=useState(null);
   const links={onSelect,onPreview,onCancel};
-  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(pending,undefined,undefined,t);
+  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(pending||saving===m,undefined,undefined,t);
   const controls=React.useRef(null);
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
@@ -129,6 +164,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
+        {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>showSave(m)}>{t('Save Results…')}</button>}
         {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
         {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
@@ -140,6 +176,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         </>}
       </>}
     </LisaMenu>
+    {saving===m&&<SaveLinked model={m} host={host} close={()=>showSave(null)}/>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
     <div className="lisa-work">

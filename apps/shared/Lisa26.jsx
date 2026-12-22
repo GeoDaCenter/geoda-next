@@ -336,6 +336,21 @@ function Axis({axis,value,update,columns}){
   </div>;
 }
 
+export function LisaSaveFields({save,rename,rows}){
+  const t=useLisaText();
+  return <>
+        {save.map(({label,caption},i)=>{
+          const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
+          return <div key={i} className="xp-row">
+            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(caption)}</label>
+            <input type="text" aria-label={label+' field'} value={save[i].field}
+              disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
+          </div>;
+        })}
+        <small>{save.filter(v=>v.enabled).length} / {save.length} {t('fields')} · {rows} {t('rows')} · {t('Existing fields are preserved.')}</small>
+  </>;
+}
+
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
@@ -511,6 +526,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       if(editing||popup||busy||running.current)return false;
       if(['cores','neighbors','both'].includes(action?.scope)&&Object.keys(action).length===1)
         return expand(action.scope);
+      if(Array.isArray(action?.save)&&Object.keys(action).every(key=>['save','focalOnly'].includes(key))){
+        const prepared=saveColumns();
+        if(action.save.length!==prepared.length||action.save.some(v=>typeof v?.field!=='string'||typeof v.enabled!=='boolean')||
+           typeof action.focalOnly!=='boolean'||(!join&&action.focalOnly))return false;
+        return saveResults(prepared,action.save,join&&action.focalOnly);
+      }
       if(!inferenceAction(action))return false;
       if(action.threshold!==undefined){
         if(method==='alpha'&&action.threshold===result.inference.alpha)return 'unchanged';
@@ -624,23 +645,28 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     return quantile?all.filter(({field,values},i)=>i<3||!data.columns[field]||
       !values.every((v,j)=>v===data.columns[field][j])):all;
   }
-  function savePopup(extra){
-    const data=Array.isArray(extra)?extra:null;
-    prepareRanks(data);
+  function saveChoices(items){
     const taken=new Set(columns.map(f=>f.toLowerCase()));
-    rename((data||saveColumns()).map(({field})=>{
+    return (items||saveColumns()).map(({field,label},i)=>{
       let name=field;
       for(let n=2;taken.has(name.toLowerCase());n++)name=field+'_'+n;
       taken.add(name.toLowerCase());
-      return {field:name,enabled:true};
-    }));
+      return {field:name,enabled:true,label,caption:classic&&!items&&i<3?saveNames[i]:label};
+    });
+  }
+  function savePopup(extra){
+    const items=Array.isArray(extra)?extra:null;
+    prepareRanks(items);
+    rename(saveChoices(items));
     show('Save Results');
   }
   function commit(){
-    execute(async()=>{
-      const prepared=rankFields||saveColumns();
-      const valuesToSave=join&&focalOnly&&!rankFields?focalFields88(prepared,result,data.columns):prepared;
-      const fields=valuesToSave.flatMap(({values},i)=>save[i].enabled?[{field:save[i].field.trim(),values}]:[]);
+    return saveResults(rankFields||saveColumns(),save,join&&focalOnly&&!rankFields);
+  }
+  function saveResults(prepared,choices,limit){
+    return execute(async()=>{
+      const valuesToSave=limit?focalFields88(prepared,result,data.columns):prepared;
+      const fields=valuesToSave.flatMap(({values},i)=>choices[i].enabled?[{field:choices[i].field.trim(),values}]:[]);
       const names=fields.map(f=>f.field.toLowerCase());
       if(!names.length||names.includes('')||new Set(names).size!==names.length||columns.some(s=>names.includes(s.toLowerCase())))
         throw Error('Choose distinct new field names.');
@@ -671,6 +697,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const saveTitle=geary?'Save Results: LocalGeary':'Save Results: LISA';
   const saveNames=getis?[kind==='getis'?'G':'G*','cluster category','pseudo p-value']:
     [geary?'LocalGeary Indices':'Lisa Indices','Clusters','Significance'];
+  const saveInfo=useMemo(()=>portable&&result&&visible.significance?{
+    title:join?'Save Results: Local Join Count':getis?'Save Results':saveTitle,
+    choices:saveChoices(null),join
+  }:null,[result,columns,visible.significance]);
   const page=menu?.page;
   function submenu(id,label,key){
     return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{t(label)}</button>;
@@ -844,7 +874,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
@@ -911,15 +941,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           <button key={key} id={'lisa26-'+key} onClick={()=>expand(key)}>{t(label)}</button>)}
       </div>}
       {popup==='Save Results'&&<div className="lisa-save">
-        {(rankFields||saveColumns()).map(({label},i)=>{
-          const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
-          return <div key={i} className="xp-row">
-            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?saveNames[i]:label)}</label>
-            <input type="text" aria-label={label+' field'} value={save[i].field}
-              disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
-          </div>;
-        })}
-        <small>{save.filter(v=>v.enabled).length} / {save.length} {t('fields')} · {data.keys.length} {t('rows')} · {t('Existing fields are preserved.')}</small>
+        <LisaSaveFields {...{save,rename}} rows={data.keys.length}/>
         {join&&!rankFields&&<div className="xp-row">
           <label><input type="checkbox" id="focal88" checked={focalOnly} onChange={e=>limitRows(e.target.checked)}/>
             {t('Focal locations only')} · {result.sites} {t('rows')}</label>

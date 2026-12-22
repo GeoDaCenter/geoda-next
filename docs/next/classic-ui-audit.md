@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动见 22.1.1–2，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动见 22.1.1–3，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -928,6 +928,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照教材第 16 章图 16.2 和旧版 Oaxaca / p_PHA 2010 / Queen，999 次置换。逐项操作显著性图右键 Select All，旧版状态栏 Cores 116、Neighbors of Cores 252、Cores and Neighbors 368。邻居排除所有核心，选中要素保留分类填色，轮廓随分类色加深。
 - Desktop、Web 显著性图补齐三项操作，采用来源分析已有的 Rust lisaSelect。同步屏幕和 PNG 的选中轮廓。新增 geoda_lisa_select，可传来源 ID 或显著性窗口 ID 及 revision、mode、scope。geoda_lisa_map 支持从显著性子图按 scope 分页。中英文复用原选择词条。
 - visit289 在 Electron / Metal 与 Chromium 通过，核对三个集合、互斥与并集、跨窗口增减及切换、过期 revision 拒绝、子图读取非核心邻居的类别。runs/phase289/neighbors.png。MCP、WebMCP 共享 schema 与写入约束两项通过（71 个工作区工具，10 个地图工具）。
+
+### 22.1.3　显著性窗口的 Save Results · 阶段 290
+
+- 教材第 16 章图 16.2 的 Oaxaca 示例，旧版显著性图右键 Save Results 打开 Save Results: LISA，Lisa Indices、Clusters、Significance 依次默认勾选，字段 LISA_I、LISA_CL、LISA_P，OK 和 Close。
+- 关联图内显示独立保存对话框，复用来源图的字段编辑器、命名和写入校验。仅将勾选与新列名交给来源窗口，来源从已有结果取值。geoda_lisa_save 在 MCP、WebMCP 均可用显著性子图 ID，核对来源窗口和结果版本后写入。
+- visit290 在 Electron / Metal 中文与 Chromium 英文通过。关闭后未写入，重新打开更改名称、排除聚类、拒绝大小写冲突。UI 保存 I290、LISA_P，工具另存 CL290，以键逐行比对 570 行的局部统计量、伪 p 值、类别。截图 runs/phase290/save.png。
 
 ## 复核依据
 
