@@ -137,6 +137,14 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel,shape:display.shape});
   const active=new Set(selected);
   const neighbors=new Set(display.neighbors?Array.from(selected).flatMap(i=>result[network]?.[i]||[]):[]);
+  function fill(i){
+    if(display.hideMap)return 'transparent';
+    if(!active.has(i)&&neighbors.has(i))return display.neighborColor;
+    const color=view?legend.get(view.cluster[i]).color:swatch(result.card[i]);
+    if(!active.has(i)||!display.selectedOpacity)return color;
+    if(display.selectedOpacity===100)return display.selectedFill;
+    return `color-mix(in srgb, ${display.selectedFill} ${display.selectedOpacity}%, ${color})`;
+  }
   const lines=useMemo(()=>{
     if(view||overlay)return '';
     const strokes=[];
@@ -153,11 +161,11 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
       {base.layer}
       {stack.below.map(v=>v.artwork)}
       {stack.visible!==false&&geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
-        fillRule="evenodd" fill={display.hideMap?'transparent':neighbors.has(i)&&!active.has(i)?display.neighborColor:view?legend.get(view.cluster[i]).color:swatch(result.card[i])}
+        fillRule="evenodd" fill={fill(i)}
         stroke={active.has(i)?display.highlight:display.hideMap?'none':'#809aa6'} strokeWidth={active.has(i)?1.6:.25}
         vectorEffect="non-scaling-stroke" fillOpacity={stack.opacity}
         opacity={(active.size&&!active.has(i)&&!neighbors.has(i) ? .32 : 1)*(base.opacity??1)}>
-        <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'}{(!view||geary)&&' · Probability '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
+        <title>{data.keys[i]} · {view?t(legend.get(view.cluster[i]).label):result.card[i]+' '+t('shared')}{(!view||geary)&&' · '+t('Probability')+' '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
       {stack.above.map(v=>v.artwork)}
       {display.connections&&<path data-match-edges="" vectorEffect="non-scaling-stroke" pointerEvents="none" d={lines}
@@ -170,9 +178,9 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
     {view&&<div className="xp-row">{view.legends.cluster.map(item=>
       <button key={item.i} onClick={e=>onSelect(view.cluster.flatMap((v,i)=>v===item.i?[i]:[]),
         e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace')}>
-        <i className="nm-key" style={{background:item.color}}/>{item.label} ({item.n})
+        <i className="nm-key" style={{background:item.color}}/>{t(item.label)} ({item.n})
       </button>)}</div>}
-    {overlay&&<small>Red · both　Blue · geographic　Purple · attribute</small>}
+    {overlay&&<small>{t('Red · both　Blue · geographic　Purple · attribute')}</small>}
   </div>;
 }
 
@@ -183,7 +191,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [fields,choose]=useState(()=>initial?.fields??[]);
   const [display,setDisplay]=useState(()=>Object.fromEntries(Object.entries(matchDisplay).map(([k,v])=>[k,saved?.[k]??v])));
   const styleOption=(key,label,color=false)=><label>
-    <input data-match-style={key} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
+    <input data-match-style={key} disabled={key==='neighborColor'&&!display.neighbors} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
       onChange={e=>setDisplay({...display,[key]:color?e.target.value:e.target.checked})}/>{t(label)}</label>;
   const [draft,stage]=useState(null),[saveCard,toggleCard]=useState(true),[saveP,toggleP]=useState(true);
   const [config,configure]=useState(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
@@ -274,7 +282,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   },[owner,epoch,sites,selected,ready,mode]);
   useEffect(()=>{
     if(!initial||initialResult)return;
-    if(!autoRestore(initial,data)||config.k>=data.keys.length){warn('Review the variables and neighbor count before running.');return}
+    if(!autoRestore(initial,data)||config.k>=data.keys.length){warn(t('Review the variables and neighbor count before running.'));return}
     submit('restore');
   },[]);
   function acceptGeary(value){defer(0);setGeary(value)}
@@ -296,7 +304,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         await run({model:'save_lisa',keys:data.keys,fields:outputs,resultView});
       }else if(action==='weights'){
         await run({model:'weights_edit',edit:{action:'create',id:'__geoda_id',kind:'gal',name:name.trim(),params:{text:result.gal}}});
-        message('Saved intersection in Weights Manager · '+name.trim());
+        message(t('Saved intersection in Weights Manager')+' · '+name.trim());
       }else{
         const plan=action==='restore'?matchPlan(fields,saved):null;
         const params=plan?.match??{fields,geographic:config,distance,transform};
@@ -320,7 +328,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
           <option value="cardinality">{t('None')}</option>
           <option value="selection">{t('Current selection')}</option>
           <option value="field">{t('Table variable')}</option>
-          <option value="gearyMulti">Multivariate Local Geary</option>
+          <option value="gearyMulti">{t('Multivariate Local Geary')}</option>
         </select></label>}
     </>}
     actions={<>
@@ -345,6 +353,13 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {styleOption('lineColor','Change Edge Color',true)}
         {styleOption('hideMap','Hide Map')}
         {styleOption('highlight','Change Outline Color of Selected',true)}
+        {styleOption('selectedFill','Change Fill Color of Selected',true)}
+        <label>{t('Selected fill opacity')}
+          <input data-match-style="selectedOpacity" type="range" min="0" max="100" value={display.selectedOpacity}
+            onChange={e=>setDisplay({...display,selectedOpacity:+e.target.value})}/>
+          <output>{display.selectedOpacity}%</output>
+        </label>
+        <button disabled={!display.selectedOpacity} onClick={()=>setDisplay({...display,selectedOpacity:0})}>{t('Use category colors')}</button>
       </>,
       'Selection Shape':result&&['Rectangle','Circle','Line'].map(s=><button key={s} aria-pressed={display.shape===s.toLowerCase()}
         onClick={()=>setDisplay({...display,shape:s.toLowerCase()})}>{t(s)}</button>),
@@ -369,7 +384,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       <button id="neighbor28-run" className="nm-primary" disabled={!fields.length||config.k<1||config.k>=data.keys.length} onClick={()=>submit(result?'refresh':'run')}>{t('Run')}</button>
       {!result&&onClose&&<button onClick={onClose}>{t('Close')}</button>}
     </fieldset>
-    {pending>0&&result&&isGeary&&<div className="xp-row" role="status">Review the saved permutation count, then click Multivariate Local Geary.</div>}
+    {pending>0&&result&&isGeary&&<div className="xp-row" role="status">{t('Review the saved permutation count, then click Multivariate Local Geary.')}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
     {panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>
       {panel!=='weights'?<>
@@ -397,20 +412,20 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       <div className="nm-info">
       {mode==='selection'&&<div className="xp-row">
         <button id="pin84" disabled={busy||!selected.length||selected.length>1000} onClick={snapshot}>{t('Use current selection')} ({selected.length})</button>
-        {reference.length&&!view?<span role="alert">Reference rows unavailable. Choose a new selection.</span>:
-          <small>{selected.length>1000?'Choose up to 1,000 rows.':reference.length?
-            reference.length+' reference rows · Brushing changes the selection and keeps this reference fixed.':
-            'Select rows in any linked view, then use that selection here.'}</small>}
+        {reference.length&&!view?<span role="alert">{t('Reference rows unavailable. Choose a new selection.')}</span>:
+          <small>{selected.length>1000?t('Choose up to 1,000 rows.'):reference.length?
+            reference.length+' '+t('reference rows')+' · '+t('Brushing changes the selection and keeps this reference fixed.'):
+            t('Select rows in any linked view, then use that selection here.')}</small>}
       </div>}
       {mode==='field'&&<fieldset className="xp-row" disabled={busy}>
         <label>{t('Variable')}<select id="match-field" value={field} onChange={e=>selectField(e.target.value)}>
           {Object.keys(data.columns).map(f=><option key={f}>{f}</option>)}
         </select></label>
-        <select aria-label="Comparison operator" value={operator} onChange={e=>setOperator(e.target.value)}>
+        <select aria-label={t('Comparison operator')} value={operator} onChange={e=>setOperator(e.target.value)}>
           {Object.entries(matchOperators).map(([op,symbol])=><option value={op} key={op}>{symbol}</option>)}
         </select>
-        <input aria-label="Comparison value" type="number" step="any" value={limit} onChange={e=>setLimit(e.target.value)}/>
-        {!view&&<span role="alert">Choose a numeric field and value.</span>}
+        <input aria-label={t('Comparison value')} type="number" step="any" value={limit} onChange={e=>setLimit(e.target.value)}/>
+        {!view&&<span role="alert">{t('Choose a numeric field and value.')}</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
         <MatchMap viewport={viewport} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>

@@ -304,7 +304,7 @@ function lisaStyle(kind){
   return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
 }
 const matchDisplay={connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
-  highlight:'#162f45',neighborColor:'#ffc363',shape:'rectangle',status:true};
+  highlight:'#162f45',selectedFill:'#ffc363',selectedOpacity:0,neighborColor:'#ffc363',shape:'rectangle',status:true};
 const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 const matchPanels=['cardinality','graphs','selection','field','gearyMulti'];
@@ -313,7 +313,8 @@ function matchOptions(fields,input){
   const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   // The first preview only had a Geary comparison.
   if(!['connections','neighbors','hideMap','status'].every(k=>typeof o[k]==='boolean')||
-     !['lineColor','highlight','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
+     !Number.isInteger(o.selectedOpacity)||o.selectedOpacity<0||o.selectedOpacity>100||
+     !['lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
      !['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
   if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
   if(o.matchPanel==='selection'){

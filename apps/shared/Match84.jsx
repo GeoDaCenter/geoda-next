@@ -28,10 +28,10 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
   const [sort,orderBy]=useState(null);
   const rows=sort===null?detail.rows:detail.rows.slice().sort((a,b)=>a.overallRanks[sort]-b.overallRanks[sort]);
   return <div className="nm-details84" onPointerLeave={()=>hover(null)}>
-    <header><label>{t('Site')} <select aria-label="Inspect site" disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
+    <header><label>{t('Site')} <select aria-label={t('Inspect site')} disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
       {batch.map(i=><option key={i} value={i}>{keys[i]}</option>)}
     </select></label>
-      {score!=null&&<span data-geary84={score}>Local Geary <b>{format(score)}</b></span>}
+      {score!=null&&<span data-geary84={score}>{t('Local Geary')} <b>{format(score)}</b></span>}
       <button onClick={back} disabled={busy}>{t('Back to maps')}</button></header>
     <p>{t('Mean squared attribute distance')}</p>
     <div className="nm-values84">
@@ -40,9 +40,9 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
     </div>
     <table>
       <thead><tr><th>ID</th>{['Geographic','Attribute'].map((label,i)=>
-        <th key={i} aria-sort={sort===i?'ascending':'none'}><button title={'Sort by '+label.toLowerCase()+' rank'}
-          onClick={()=>orderBy(sort===i?null:i)}>{i?'Attr.':'Geo'} {sort===i?'↑':'↕'}</button></th>)}
-        <th title="Geographic distance">{detail.units}</th><th title={score==null?'Attribute distance':'Squared standardized attribute distance'}>{score==null?'Distance':'Σ(Δz)²'}</th></tr></thead>
+        <th key={i} aria-sort={sort===i?'ascending':'none'}><button title={t('Sort by '+label.toLowerCase()+' rank')}
+          onClick={()=>orderBy(sort===i?null:i)}>{t(i?'Attr.':'Geo')} {sort===i?'↑':'↕'}</button></th>)}
+        <th title={t('Geographic distance')}>{detail.units}</th><th title={t(score==null?'Attribute distance':'Squared standardized attribute distance')}>{score==null?t('Distance'):'Σ(Δz)²'}</th></tr></thead>
       <tbody>{rows.map(({slot,ranks,overallRanks,geographic,squared,attributeDistance})=>
         <tr key={slot} data-slot84={slot} data-dist84={geographic} data-squared84={squared} onPointerEnter={()=>hover(slot)}>
           <td><button style={{color:colors[linkType(ranks)]}} onFocus={()=>hover(slot)} onBlur={()=>hover(null)}
@@ -50,8 +50,10 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}){
           {overallRanks.map((rank,i)=><td key={i} data-member={!!ranks[i]} style={{fontWeight:ranks[i]?700:400,color:ranks[i]?'#134669':'#687684'}}>{rank}</td>)}<td>{format(geographic)}</td><td>{format(score==null?attributeDistance:squared)}</td>
         </tr>)}</tbody>
     </table>
-    <small>Ranks among {detail.candidates} other sites. Bold marks the first {detail.k}. Click an ID to select the pair.{score!=null&&' Local Geary divides the geographic group’s mean by the number of variables.'}</small>
-    {detail.boundaryTies.some(Boolean)&&<p>Equal distances across rank {detail.k} in {['geography','attributes'].filter((_,i)=>detail.boundaryTies[i]).join(' and ')}. Source order breaks ties.</p>}
+    <small>{t('Ranks among {n} other sites. Bold marks the first {k}. Click an ID to select the pair.').replace('{n}',detail.candidates).replace('{k}',detail.k)}
+      {score!=null&&' '+t('Local Geary divides the geographic group’s mean by the number of variables.')}</small>
+    {detail.boundaryTies.some(Boolean)&&<p>{t('Equal distances across rank {k} in {metrics}. Source order breaks ties.')
+      .replace('{k}',detail.k).replace('{metrics}',['geography','attributes'].filter((_,i)=>detail.boundaryTies[i]).map(t).join(t(' and ')))}</p>}
   </div>
 }
 
@@ -78,7 +80,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
       }else{
         const params={fields,distance,transform,geographic:config,inspect:slot};
         const row=await run({model:'weights22',options:{action:'neighborMatch',params}});
-        if(geary&&Math.abs(geary.local[slot]-row.geary)>1e-8*Math.max(1,row.geary))throw Error('Check the variable and weight settings.');
+        if(geary&&Math.abs(geary.local[slot]-row.geary)>1e-8*Math.max(1,row.geary))throw Error(t('Check the variable and weight settings.'));
         if(!detail)remember(active);
         inspect(row);focus(null);onSelect([slot],'replace');
       }
@@ -98,22 +100,22 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
       <button id="geary84" className="nm-primary" disabled={!eligible||!seed||+seed<0||!Number.isSafeInteger(+seed)} onClick={()=>query(null)}>
         {t(busy?'Computing…':'Multivariate Local Geary')}
       </button>
-      {!eligible&&<span>Use Euclidean, Standardize (Z) and at least two fields.</span>}
+      {!eligible&&<span>{t('Use Euclidean, Standardize (Z) and at least two fields.')}</span>}
     </fieldset>}
     {view&&<>
       <div className="xp-row">
         {Object.entries(groups).map(([key,title])=><button key={key} data-group84={key==='reference'&&isGeary?'geary':key} data-size={sites[key].length}
           disabled={!validCut||!sites[key].length||busy} onClick={()=>{inspect(null);focus(null);onSelect(sites[key],'replace')}}>
           {t(key==='reference'&&isGeary?'Geary only':title)} · {sites[key].length}</button>)}
-        {!validCut&&<span role="alert">Choose a match probability from 0 to 1.</span>}
-        {isGeary?<small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} cores · Seed {geary.seed} · {geary.ranges} CPU ranges</small>:
-          <small>{view.cores.length} reference rows{view.omitted?' · '+view.omitted+' missing values excluded':''}</small>}
-        {view.floor>view.cutoff&&<span role="status">Increase permutations to resolve this threshold.</span>}
+        {!validCut&&<span role="alert">{t('Choose a match probability from 0 to 1.')}</span>}
+        {isGeary?<small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} {t('cores')} · {t('Seed')} {geary.seed} · {geary.ranges} {t('CPU ranges')}</small>:
+          <small>{view.cores.length} {t('reference rows')}{view.omitted?' · '+view.omitted+' '+t('missing values excluded'):''}</small>}
+        {view.floor>view.cutoff&&<span role="status">{t('Increase permutations to resolve this threshold.')}</span>}
       </div>
     </>}
     <div className="nm-work">
-      {view&&<MapWindow role="reference" track={[geo,result,view,geary]} model={{renderer:'neighbor',
-        network:isGeary?'geary':'reference',title:view.title,keys:data.keys,geo,result,view,geary}}/>}
+      {view&&<MapWindow role="reference" track={[geo,result,view,geary,t]} model={{renderer:'neighbor',
+        network:isGeary?'geary':'reference',title:view.title==='Reference selection'?t(view.title):view.title,keys:data.keys,geo,result,view,geary}}/>}
       {detail?<>
         <MapPanel {...props} network="matches" overlay={<Links {...{geo,detail,hover}}/>}/>
         <Distances batch={batch} jump={query} busy={busy} detail={detail} keys={data.keys} score={geary?.local[detail.slot]} onSelect={onSelect} hover={focus}
