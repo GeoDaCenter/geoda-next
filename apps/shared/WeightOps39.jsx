@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useState} from 'react';
 
 const names={intersection:'Intersection',union:'Union',inclusive:'Make Symmetric',mutual:'Make Symmetric'};
@@ -57,16 +58,17 @@ export function WeightOperations({entry,entries,busy,create}){
 }
 
 export function TieSettings({params,edit}){
+  const t=usePlotText();
   return <>
-    <label>Ties at k<select id="ties39" value={params.ties||'source'} onChange={e=>edit({ties:e.target.value})}>
-      <option value="random">Random · fixed seed</option>
-      <option value="source">Source order</option>
-      <option value="all">Include all ties</option>
+    <label>{t('Ties at k')}<select id="ties39" value={params.ties||'source'} onChange={e=>edit({ties:e.target.value})}>
+      <option value="random">{t('Random · fixed seed')}</option>
+      <option value="source">{t('Source order')}</option>
+      <option value="all">{t('Include all ties')}</option>
     </select></label>
-    {params.ties==='random'&&<label>Seed
+    {params.ties==='random'&&<label>{t('Seed')}
       <input id="ties39-seed" type="number" min="0" step="1" max="4294967295"
         value={params.tieSeed??123456789} onChange={e=>edit({tieSeed:+e.target.value})}/>
     </label>}
-    {params.ties==='all'&&<small>Exactly tied neighbors at the cutoff may increase the number of links beyond k.</small>}
+    {params.ties==='all'&&<small>{t('Exactly tied neighbors at the cutoff may increase the number of links beyond k.')}</small>}
   </>;
 }

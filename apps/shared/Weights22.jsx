@@ -1,4 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {usePlotText} from './locale.jsx';
+import {kernelNames,bandwidthNames} from './kernel22.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
@@ -15,23 +17,28 @@ const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const display=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=key=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg}){
+  const t=usePlotText();
   const {id,kind,summary:s,params:p}=entry;
+  const kernel=p.family==='kernel';
   const method=p.method||(kind==='distance'?'band':'');
   const threshold=useMemo(()=>p.threshold??(kind==='distance'&&method==='band'?automatic120(matrix.values):null),
     [matrix,kind,method,p.threshold]);
   const fields={
-    Type:[kind,p.family,method].filter(Boolean).join(' · '),
-    'ID variable':keyName(id),
+    Type:kernel?t('Kernel'):[kind,p.family,method].filter(Boolean).join(' · '),
+    ...(kernel?{'Kernel function':t(kernelNames[p.kernel??'epanechnikov']),
+      Bandwidth:t(bandwidthNames[p.bandwidth??'manual']),
+      Diagonal:t(p.diagonal?'Apply kernel to diagonal weights':'Diagonal weights = 1')}:{}),
+    'ID variable':id==='__geoda_id'?t('Record key'):id,
     ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
-    ...(p.k?{'Neighbors (k)':p.k}:{}),
-    ...(p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
+    ...(p.k&&method==='knn'?{'Neighbors (k)':p.k}:{}),
+    ...(!kernel&&p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
     ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
     ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].join(' · ')}:{}),
     ...(method==='knn'||method==='band'?{'Distance units':units120(p,epsg),'Distance source':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
         p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'})[p.metric]||'Euclidean'}:{}),
-    ...(threshold!=null?{Threshold:threshold}:{}),
+    ...(threshold!=null&&method==='band'?{Threshold:threshold}:{}),
     Observations:s.n,Links:s.links,
-    Symmetric:s.symmetric?'Yes':'No',
+    Symmetric:t(s.symmetric?'Yes':'No'),
     'Min / Max':s.min+' / '+s.max,
     'Mean neighbors':display(s.mean),
     Median:display(s.median),
@@ -40,7 +47,7 @@ function Properties({entry,matrix,epsg}){
   };
   return <dl className="wm-summary">
     {Object.entries(fields).map(([k,v])=><React.Fragment key={k}>
-      <dt>{k}</dt><dd data-property={k}>{v}</dd>
+      <dt>{t(k)}</dt><dd data-property={k}>{['Metric','Distance units'].includes(k)?t(v):v}</dd>
     </React.Fragment>)}
   </dl>;
 }
@@ -55,6 +62,7 @@ function RemoveWeights({name,cancel,confirm}){
 }
 
 export function Weights22({view:savedView,record,data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+  const t=usePlotText();
   const thematic=initialFacet==='connectivity';
   const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
   const [id,setId]=useState('');
@@ -121,7 +129,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   }
   function handle(action,other){
     job(async ticket=>{
-      const edit=other||{action:'create',id,name:name.trim(),kind,params};
+      const edit=other||{action:'create',id,name:name.trim(),kind:kind==='distance'&&params.family==='kernel'?'advanced':kind,params};
       if(action==='preview'){
         const next=await query({...edit,action:'preview'});
         accept(next,ticket,true);
@@ -203,27 +211,27 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
   const connectivity=<>
     {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
-      onClick={()=>setView(v)}>Connectivity {label}</button>)}
+      onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
   </>;
   return <WindowFrame className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={'Weights Manager · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file||!!removing}
+    heading={t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={<>
-      <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy||creating}>Create…</button>
-      <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>Load…</button>
-      <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>remove(active)}>Remove</button>
+      <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy||creating}>{t('Create…')}</button>
+      <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>{t('Load…')}</button>
+      <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>remove(active)}>{t('Remove')}</button>
     </>}
     actions={<>
       {graph&&<>
-        <button data-save-connectivity="" onClick={()=>{setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>Save Connectivity to Table…</button>
+        <button data-save-connectivity="" onClick={()=>{setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
         <button disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>Select Neighborless Observations ({isolates.length})</button>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear Selection</button>
         <hr/>
       </>}
       <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>View File…</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>Save As…</button>
-      <button disabled={!active||busy||creating} onClick={()=>remove(active)}>Remove</button>
+      <button disabled={!active||busy||creating} onClick={()=>remove(active)}>{t('Remove')}</button>
     </>}
     pages={{
       'Choose Intervals':result&&view==='histogram'&&<>
@@ -253,23 +261,23 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     {file&&result&&text===active&&<WeightsFile32 {...{file,result,onSelect,download,busy}} onClose={()=>setFile(null)}/>}
     <div className="wm-body">
       <section className="wm-options">
-        <label className="wm-pick">Weights Name
+        <label className="wm-pick">{t('Weights Name')}
           <select id="weights22-active" disabled={!active||busy} value={active||''}
             onChange={e=>{handle('activate',{action:'activate',name:e.target.value})}}>
-            {!active&&<option value="">No weights yet</option>}
+            {!active&&<option value="">{t('No weights yet')}</option>}
             {names.map(n=><option key={n}>{n}</option>)}
           </select>
         </label>
         {creating?<fieldset disabled={busy}>
-          <legend>Weights File Creation</legend>
-          <label className="wm-pick">Select ID Variable
+          <legend>{t('Weights File Creation')}</legend>
+          <label className="wm-pick">{t('Select ID Variable')}
             <select id="weights22-id" value={id} onChange={e=>setId(e.target.value)}>
-              <option value="" disabled>Choose an ID…</option>
-              <option value="__geoda_id">Record key</option>
+              <option value="" disabled>{t('Choose an ID…')}</option>
+              <option value="__geoda_id">{t('Record key')}</option>
               {data.fields.map(f=><option key={f}>{f}</option>)}
             </select>
           </label>
-          <button onClick={()=>setAddId(!addId)}>Add ID Variable…</button>
+          <button onClick={()=>setAddId(!addId)}>{t('Add ID Variable…')}</button>
           {addId&&<div className="wm-row">
             <input type="text" aria-label="New ID variable" value={newId} onChange={e=>setNewId(e.target.value)}/>
             <button onClick={()=>saveField(newId,data.keys.map((_,i)=>i+1))}>Save 1–{data.keys.length}</button>
@@ -277,7 +285,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
           <fieldset disabled={!id} style={{border:0,padding:0,margin:0,minWidth:0}}>
           <div className="wm-tabs">
             {Object.entries(tabs).map(([key,label])=><button key={key} id={'weights22-'+(key==='queen'?'contiguity':key)}
-              aria-pressed={key==='queen'?contig:kind===key} onClick={()=>change(key)}>{label}</button>)}
+              aria-pressed={key==='queen'?contig:kind===key} onClick={()=>change(key)}>{t(label)}</button>)}
           </div>
           {contig?<>
             <div className="wm-row">
@@ -286,76 +294,76 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
                 {v==='queen'?'Queen':'Rook'} contiguity
               </label>)}
             </div>
-            {point?<small>Uses Thiessen polygons for point contiguity.</small>:<>
-            <label className="wm-pick">Precision threshold
+            {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
+            <label className="wm-pick">{t('Precision threshold')}
               <input type="number" id="weights22-precision" min={0} step="any" value={params.precision??0}
                 onChange={e=>setParams({...params,precision:+e.target.value})}/>
             </label>
             <div className="wm-row">
-              <button type="button" id="precision108-suggest" onClick={()=>precision(true)}>Suggest and Preview</button>
-              <button type="button" id="precision108-exact" onClick={()=>precision(false)}>Exact Match</button>
+              <button type="button" id="precision108-suggest" onClick={()=>precision(true)}>{t('Suggest and Preview')}</button>
+              <button type="button" id="precision108-exact" onClick={()=>precision(false)}>{t('Exact Match')}</button>
             </div>
-            <small>Use 0 for exact boundaries. A small tolerance in layer units can bridge digitizing gaps. Check the map before creating weights.</small>
+            <small>{t('Use 0 for exact boundaries. A small tolerance in layer units can bridge digitizing gaps. Check the map before creating weights.')}</small>
             </>}
-            <label className="wm-pick">Order of contiguity
+            <label className="wm-pick">{t('Order of contiguity')}
               <input type="number" id="weights22-order" min="1" max="100" value={params.order??1}
                 onChange={e=>setParams({...params,order:+e.target.value,includeLower:+e.target.value>1&&Boolean(params.includeLower)})}/>
             </label>
             <label><input type="checkbox" id="weights22-lower" disabled={!(params.order>1)}
               checked={!!params.includeLower} onChange={e=>setParams({...params,includeLower:e.target.checked})}/>
-              Include lower orders</label>
+              {t('Include lower orders')}</label>
           </>:kind==='distance'?<Distance22 {...child}/>:<Advanced22 {...child}/>}
-          <label className="wm-pick">Save as<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
+          <label className="wm-pick">{t('Save as')}<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
           <div className="wm-row">
-            <button id="weights22-preview" onClick={()=>handle('preview')}>Preview</button>
-            <button id="weights22-create" onClick={()=>handle('create')} className="wm-primary">Create</button>
+            <button id="weights22-preview" onClick={()=>handle('preview')}>{t('Preview')}</button>
+            <button id="weights22-create" onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
           </div>
           </fieldset>
           <button id="weights22-cancel" onClick={()=>{
             create(false);setError('');
             if(active)job(async ticket=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}),ticket));
             else accept(null,current.current);
-          }}>Close</button>
+          }}>{t('Close')}</button>
         </fieldset>:!result?<fieldset disabled>
-          <legend>Connectivity</legend>
-          <div className="wm-row"><button>Histogram</button><button>Connectivity Map</button><button>Connectivity Graph</button></div>
-          <div className="wm-row"><button>Intersection</button><button>Union</button></div>
-          <div className="wm-row"><button>Make Symmetric</button><label><input type="checkbox"/>mutual</label></div>
+          <legend>{t('Connectivity')}</legend>
+          <div className="wm-row"><button>Histogram</button><button>{t('Connectivity Map')}</button><button>{t('Connectivity Graph')}</button></div>
+          <div className="wm-row"><button>{t('Intersection')}</button><button>{t('Union')}</button></div>
+          <div className="wm-row"><button>{t('Make Symmetric')}</button><label><input type="checkbox"/>{t('mutual')}</label></div>
         </fieldset>:<>
-          <strong>Properties</strong>
+          <strong>{t('Properties')}</strong>
           <Properties entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <WeightOperations key={text} entry={result.entry} entries={entries}
             busy={busy} create={edit=>handle('create',edit)}/>
-          <small>Save the project to retain the method and all weights on this layer.</small>
+          <small>{t('Save the project to retain the method and all weights on this layer.')}</small>
         </>}
       </section>
       <main>
-        {!result?<div className="wm-empty"><strong>{busy?'Reading weights…':'Choose a spatial relationship'}</strong>
-          <p>Use a unique ID for each observation. Preview the distribution of neighbors or load a GAL, GWT or KWT file.</p>
-          <small>Queen neighbors share a corner or an edge. Rook neighbors share an edge.</small>
+        {!result?<div className="wm-empty"><strong>{t(busy?'Reading weights…':'Choose a spatial relationship')}</strong>
+          <p>{t('Use a unique ID for each observation. Preview the distribution of neighbors or load a GAL, GWT or KWT file.')}</p>
+          <small>{t('Queen neighbors share a corner or an edge. Rook neighbors share an edge.')}</small>
         </div>:<>
           <div className="wm-row">
-            <b>{preview?'Preview · ':''}{text}</b>
-            <small>{display(result.entry.summary.mean)} mean neighbors · {result.entry.summary.islands} isolates</small>
+            <b>{preview?t('Preview')+' · ':''}{text}</b>
+            <small>{display(result.entry.summary.mean)} {t('mean neighbors')} · {result.entry.summary.islands} {t('isolates')}</small>
             {['rook','queen'].includes(result.entry.kind)&&!point&&<small data-precision108={result.entry.params.precision}>
               {result.entry.params.precision?'Tolerance '+result.entry.params.precision:'Exact boundaries'}
             </small>}
           </div>
           <div className="wm-tabs">
             {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
-              onClick={()=>setView(v)}>Connectivity {label}</button>)}
+              onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
           </div>
           <Isolates {...{result,onSelect}}/>
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
             query={!point?query:null} save={graph=>setSave(graph||true)}/>
           <div className="wm-row">
-            <button id="weights22-save" onClick={()=>setSave(!save)}>Save Connectivity to Table…</button>
+            <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} selected</small>
             <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
           </div>
           {save&&<div className="wm-row">
-            {save.entry&&<small>Number of neighbors · {save.entry.kind}</small>}
+            {save.entry&&<small>{t('Number of neighbors')} · {save.entry.kind}</small>}
             <input id="weights22-count-field" value={field} onChange={e=>setField(e.target.value)} aria-label="Number of neighbors variable"/>
             <button id="weights22-save-count" disabled={busy} onClick={()=>saveField(field,count)}>Save</button>
           </div>}
@@ -386,6 +394,9 @@ const style=`
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
+.wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}
+.wm22 .distance22 details summary{cursor:pointer}
+.wm22 .distance22 details select{width:100%;margin-top:4px}
 .wm22 .wm-pick{display:grid;grid-template-columns:auto 1fr;gap:10px}.wm22 .wm-pick>*{min-width:40px;width:100%}
 .wm22 fieldset{margin:0;min-width:0;padding:9px 0 0;border:none;border-top:1px solid #dde6ef;display:flex;flex-direction:column;gap:10px}
 .wm22 legend{font-weight:650}.wm22 .wm-tabs{gap:4px;font-size:12px}

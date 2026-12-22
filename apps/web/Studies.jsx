@@ -339,7 +339,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>
                 </>}
                 {title==='Tools' && <>
-                  <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>
+                  <button data-command="weights22" onClick={()=>open('weights22')}>{t('Weights Manager')}</button>
                   <details><summary data-command="shape">{t('Shape')}</summary>
                     <button data-command="table-points" onClick={()=>open('table-points')}>{t('Points from Table')}</button>
                     <button data-command="table-grid" onClick={()=>open('table-grid')}>{t('Create Grid')}</button>
