@@ -42,6 +42,7 @@ async function shape17(kind) {
   const points=kind==='points';
   if(!points){
     if(q('#shape-source').value!=='manual'||q('#shape-rows').value!=='2'||q('#shape-columns').value!=='2')throw Error('New grid defaults');
+    q('[name=shape-source][value=layer]').click();await new Promise(requestAnimationFrame);
     for(const [name,value] of [['source','0'],['rows','10'],['columns','5']]){
       const el=q('#shape-'+name);
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,value);

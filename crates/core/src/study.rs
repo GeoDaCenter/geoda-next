@@ -407,11 +407,27 @@ impl Data {
 
     pub fn study(&self, spec: Value) -> Result<Value, String> {
         let ds=self.table.dataset();
+        if spec["model"] == "shape_output" {
+            let shape: crate::dataset::shape17::Shape = serde_json::from_value(spec["shape"].clone())
+                .map_err(|e| e.to_string())?;
+            let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
+            return shape.output(self, epsg);
+        }
         if spec["model"] == "export_project" {
             let name = spec["name"].as_str().ok_or("Missing layer name")?;
             let subset = spec["selectedOnly"].as_bool().ok_or("Specify the export scope")?;
             let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
-            let bytes = self.export_project(name.into(), subset, epsg)?;
+            let bytes = if let Some(plan) = spec.get("shape") {
+                let shape: crate::dataset::shape17::Shape = serde_json::from_value(plan.clone())
+                    .map_err(|e| e.to_string())?;
+                if subset || !crate::projection::supported(epsg) ||
+                    !matches!(plan["kind"].as_str(), Some("points" | "grid")) {
+                    return Err("Expected a complete point or grid layer".into());
+                }
+                shape.build(self, name.into())?.export_project(name.into(), false, epsg)?
+            } else {
+                self.export_project(name.into(), subset, epsg)?
+            };
             return String::from_utf8(bytes).map(Value::String).map_err(|e| e.to_string());
         }
         if spec["model"]=="project_info" {return Ok(self.project_information())}

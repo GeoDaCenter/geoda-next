@@ -211,6 +211,10 @@ ipcMain.handle('table-calculator',(event,{epoch,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'calculator',options});
 });
+ipcMain.handle('table-shape-output',(event,{epoch,shape,epsg})=>{
+  if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
+  return studies.automation.query(epoch,{model:'shape_output',shape,epsg});
+});
 ipcMain.handle('table-text-column',(event,{epoch,field})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'text_column',x:[field]});

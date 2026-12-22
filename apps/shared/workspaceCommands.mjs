@@ -172,10 +172,10 @@ export const workspaceTools=[
     {source:choice('file','database','geojson','wfs'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
-  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns.',
-    {epoch,name:string(128),rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
-  tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326.',
-    {epoch,name:string(128),x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
+  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Set saveAs to open a detached export instead, without adding a layer.',
+    {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
+  tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
+    {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
   tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records.',
     {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice('geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb'),epsg:integer(1,99999)},['epoch']),
@@ -886,7 +886,7 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_create_grid'||name==='geoda_points_from_table'){
     const {name:layer,x,y,skipMissing=false,rows=2,columns=2,bounds,epsg}=args;
     const layers=current().project.layers;
-    if(!layer.trim()||layers.some(l=>l.name.toLowerCase()===layer.trim().toLowerCase()))throw Error('Choose a new layer name');
+    if(!layer.trim()||!args.saveAs&&layers.some(l=>l.name.toLowerCase()===layer.trim().toLowerCase()))throw Error('Choose a new layer name');
     let shape;
     if(name==='geoda_create_grid'){
       const index=layers.findIndex(l=>l.active);
@@ -899,6 +899,17 @@ export async function workspaceCommand(name,args,host){
       if(x===y)throw Error('Choose distinct X and Y fields');
       shape={kind:'points',x,y,epsg:epsg??4326,skip_missing:skipMissing};
     }
+    if(args.saveAs){
+      if(layer.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(layer))throw Error('Choose a file name without a path.');
+      parseExportCRS(String(shape.epsg));
+      if(shape.kind==='points'){
+        const {numeric}=await query({});
+        if(![x,y].every(f=>numeric.includes(f)))throw Error('Choose numeric coordinates.');
+      }
+      await host.tableTool({type:'save-as',epoch,filename:layer.trim(),shape,format:args.saveAs,createProject:args.createProject});
+      return {epoch,format:args.saveAs,awaitingInput:true};
+    }
+    if(args.createProject)throw Error('Use saveAs to create a project file.');
     const next=await host.edit(epoch,{name:layer.trim(),shape});
     if(!next||next===epoch)throw Error('No layer change confirmed');
     const s=host.state();

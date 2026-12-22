@@ -1,3 +1,4 @@
+import {shapeOutput} from './shape-output.mjs';
 import {usePlotText} from './locale.jsx';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {parseCRS,wkt,proj4} from './export-crs17.cjs';
@@ -48,7 +49,8 @@ export function Export17({initial,stats,client,close}) {
   const preset=typeof initial==='object'?initial:{};
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
-  const source=layers.find(l=>l.active)?.epsg;
+  const shape=preset.shape;
+  const source=shape?.epsg??layers.find(l=>l.active)?.epsg;
   const spatial=!!source;
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
   const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
@@ -74,7 +76,7 @@ export function Export17({initial,stats,client,close}) {
   const file=useRef();
   const latest=useRef();
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
-  const count=selectedOnly?selected:rows;
+  const count=shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
   const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
   const projected=spatial && (['gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
@@ -119,19 +121,20 @@ export function Export17({initial,stats,client,close}) {
       if(/[\x00-\x1f\x7f/\\:]/.test(base) || base.startsWith('.') || new TextEncoder().encode(base).length>200)
         throw Error('Choose a file name without a path, up to 200 bytes.');
       const epsg=projected?parseCRS(code||definition):4326;
-      const result=await request({
+      const result=shape?await shapeOutput(client,epoch,shape,format,epsg):await request({
         op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       });
       const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
-        spec:{model:'export_project',name:base,selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
+        spec:{model:'export_project',name:base,...(shape&&{shape}),selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
       if (!latest.current || latest.current.epoch!==epoch ||
-          (selectedOnly && latest.current.rev!==rev) || result.rows!==count)
+          (selectedOnly && latest.current.rev!==rev) || (shape?.skip_missing?!(result.rows>0&&result.rows<=count):result.rows!==count))
         throw Error('Selection or dataset changed. Try again.');
       const message=await writeFile(result,base,epoch,selectedOnly?rev:null);
-      setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m)));
+      setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m))+
+        (shape?' · '+result.rows+' '+t('rows'):''));
       if(copy&&message!=='Canceled'){
         if(window.geoTable?.saveExport){
           const saved=await writeFile({bytes:copy,extension:'gda'},base,epoch,selectedOnly?rev:null);
@@ -148,9 +151,9 @@ export function Export17({initial,stats,client,close}) {
   return <form id="export-dialog" className="sql-workspace tool-workspace" onSubmit={submit}
       onKeyDown={e=>{if(e.key==='Escape' && !busy) close();}}>
     <header>
-      <button id="export-close" type="button" disabled={busy} onClick={close}>‹ {t('Table')}</button>
+      <button id="export-close" type="button" disabled={busy} onClick={close}>‹ {t(shape?'Shape':'Table')}</button>
       <h1>{t(selectedOnly?'Save Selected As':'Save As')}</h1>
-      <span>{count.toLocaleString('en-US')} / {rows.toLocaleString('en-US')}</span>
+      <span>{shape?(shape.skip_missing?t('Complete pairs only'):t('Output rows')+' · '+count.toLocaleString()):count.toLocaleString('en-US')+' / '+rows.toLocaleString('en-US')}</span>
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
@@ -159,7 +162,7 @@ export function Export17({initial,stats,client,close}) {
         </label>
         <label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
-            {Object.entries(types).filter(([k])=>spatial || ['csv','dbf','ods'].includes(k))
+            {Object.entries(types).filter(([k])=>shape?['geojson','shp'].includes(k):spatial || ['csv','dbf','ods'].includes(k))
               .map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
           </select>
         </label>
@@ -172,7 +175,7 @@ export function Export17({initial,stats,client,close}) {
         {format==='sqlite'&&<small className="tool-wide">{t('Creates an OGR SQLite database with WKB geometry.')}</small>}
         {format==='kml'&&<small className="tool-wide">{t('KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.')}</small>}
         {format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
-        {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
+        {format==='geojson' && <small className="tool-wide">{t(shape?'GeoJSON uses WGS 84. Choose Shapefile to change the CRS.':"GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
           <label>{t("GML version")}
             <select id="export-gml" value={version} onChange={e=>setVersion(e.target.value)}>
@@ -213,11 +216,11 @@ export function Export17({initial,stats,client,close}) {
           </div>
           <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>
         </>}
-        <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
-          <input id="export-project" type="checkbox" style={{width:15,height:15}} checked={companion}
+        <label className="tool-wide export-companion">
+          <input id="export-project" type="checkbox" checked={companion}
             onChange={e=>toggle(e.target.checked)}/>{t('Create a project file?')}
         </label>
-        {companion&&<small className="tool-wide">{t('The separate .gda contains these rows of the active layer, with original field names and geometry.')}</small>}
+        {companion&&<small className="tool-wide">{t(shape?'The separate .gda contains only the generated layer.':'The separate .gda contains these rows of the active layer, with original field names and geometry.')}</small>}
         {ready&&<button id="export-download-project" type="button"
           onClick={()=>writeFile({bytes:ready.copy,extension:'gda'},ready.base).then(()=>offer(null)).catch(e=>setError(e.message))}>
           {t('Download project')} · {ready.base}.gda</button>}

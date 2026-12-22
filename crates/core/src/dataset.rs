@@ -482,6 +482,16 @@ impl Dataset {
         self.append_fields(None, fields)
     }
 
+    /// Preserve logical dates, clocks and display precision when exporting a
+    /// standalone copy. Physical Arrow types alone cannot distinguish these.
+    pub(crate) fn copy_formats(&mut self, source: &Dataset) -> Result<(), String> {
+        if self.columns != source.columns {
+            return Err("Field order changed in project copy".into());
+        }
+        self.formats = source.formats.clone();
+        self.validate_formats()
+    }
+
     pub fn snapshot(&self) -> Value {
         let mut value = serde_json::json!({
             "epsg":self.epsg, "keys":self.keys, "columns":self.columns,

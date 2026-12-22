@@ -632,6 +632,7 @@ impl Data {
         // Core geometry is already WGS84. Only the source CRS metadata changes.
         let mut layer = Dataset::from_rows(epsg, ds.columns.clone(), records)?;
         layer.source_order = ds.source_order;
+        layer.copy_formats(ds)?;
         let bytes = Self::new(name, layer)?.save()?;
         if bytes.len() > 96 * 1024 * 1024 {
             return Err("Export a smaller project or select fewer features".into());

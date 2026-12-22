@@ -33,6 +33,44 @@ pub enum Shape {
 }
 
 impl Shape {
+    /// Generate a detached file without activating or adding a project layer.
+    /// Output coordinates are explicitly projected, unlike the WGS84 geometry
+    /// used by a project snapshot.
+    pub(crate) fn output(self, source: &Data, epsg: u32) -> Result<serde_json::Value, String> {
+        if !matches!(self, Self::Points { .. } | Self::Grid { .. })
+            || !crate::projection::supported(epsg)
+        {
+            return Err("Choose points or a grid and a supported output CRS".into());
+        }
+        let data = self.build(source, "Output".into())?;
+        let ds = data.table.dataset();
+        let mut geometry = Vec::with_capacity(ds.keys.len());
+        for item in &ds.geometries {
+            let coordinates = match item {
+                Geometry::Point(xy) => serde_json::json!(working_xy(epsg, *xy, true)?),
+                Geometry::Polygons(parts) if parts.len() == 1 && parts[0].len() == 1 => {
+                    let mut ring = parts[0][0].iter()
+                        .map(|xy| working_xy(epsg, *xy, true))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    // GeoJSON exterior rings are counterclockwise. The Shapefile
+                    // writer applies the ESRI winding rule when encoding a ZIP.
+                    ring.reverse();
+                    serde_json::json!([ring])
+                }
+                _ => return Err("Expected a point or grid cell".into()),
+            };
+            geometry.push(coordinates);
+        }
+        let mut output = serde_json::json!({
+            "columns": ds.columns, "keys": ds.keys, "types": ds.types(), "epsg": epsg
+        });
+        output["coordinates"] = serde_json::Value::Array(geometry);
+        output["rows"] = serde_json::Value::Array((0..ds.keys.len())
+            .map(|i| serde_json::Value::Array((0..ds.columns.len()).map(|j| ds.cell(i, j)).collect()))
+            .collect());
+        Ok(output)
+    }
+
     pub(crate) fn build(self, source: &Data, name: String) -> Result<Data, String> {
         match self {
             Self::Derived { method, epsg } => {

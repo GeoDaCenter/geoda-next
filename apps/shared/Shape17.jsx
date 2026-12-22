@@ -2,11 +2,15 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { coordinateNames, coordinateError, gridProblem, parseGrid } from './Shape17.mjs';
 import { CrsOptions } from './Csv.jsx';
 import { PointPreview } from './PointPreview.jsx';
+import {usePlotText} from './locale.jsx';
+import {Export17} from './Export17.jsx';
 import { readExtent } from './Bounds77.mjs';
 
 // Common Tools > Shape dialog. The active table stays mounted while the
 // independent layer is prepared and Rust validates the full dataset.
 export function ShapeDialog({kind,stats,page,client,close}) {
+  const t=usePlotText();
+  const [output,setOutput]=useState(null);
   const dialog=useRef(null);
   const points=kind==='points';
   const title=points?'New Map Coordinates':'Creating Grid';
@@ -59,10 +63,10 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     for (const [id,a,b] of sample) {
       if (a==null || b==null) {
         if (skip) continue;
-        return 'Missing coordinate at '+id+'.';
+        return t('Missing coordinate at')+' '+id+'.';
       }
       const message=coordinateError(a,b,epsg);
-      if(message) return id+' · '+message;
+      if(message) return id+' · '+t(message);
     }
     return '';
   }
@@ -81,15 +85,17 @@ export function ShapeDialog({kind,stats,page,client,close}) {
       if(previewed.current)Promise.resolve(client.sql({epoch:stats.epoch,op:'close'})).catch(()=>{});
     };
   },[]);
+  function plan(){
+    return points?{kind,x,y,epsg,skip_missing:skip}:
+      {kind,rows:Number(rows),columns:Number(columns),epsg,...(box?{bounds:box}:{layer:Number(source)})};
+  }
   async function submit(e) {
     e.preventDefault();
     if (busy || problem) return;
     setBusy(true);
     setError('');
     try {
-      const shape=points?{kind,x,y,epsg,skip_missing:skip}:
-        {kind,rows:Number(rows),columns:Number(columns),epsg,...(box?{bounds:box}:{layer:Number(source)})};
-      await client.apply({epoch:stats.epoch,name:name.trim(),shape});
+      await client.apply({epoch:stats.epoch,name:name.trim(),shape:plan()});
       close();
     } catch (e) {
       setError(e.message || String(e));
@@ -110,103 +116,123 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     finally {setBusy(false);}
   }
   const variable=(id,label,value,change)=>(
-    <label>{label}
-      <select size={8} style={{height:'auto'}} id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
-        <option value="">Choose variable…</option>
+    <label>{t(label)}
+      <select size={8} id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
+        <option value="">{t('Choose variable…')}</option>
         {fields.map(field=><option key={field}>{field}</option>)}
       </select>
     </label>
   );
   return (
-    <dialog id="shape-dialog" className="grid-columns" aria-labelledby="shape-title" ref={dialog}
-      onCancel={e=>{e.preventDefault();if(!busy) close();}}>
+    <dialog id={output?'shape-export':'shape-dialog'} className="grid-columns" aria-label={t(output?'Save As':title)} ref={dialog}
+      onCancel={e=>{
+        e.preventDefault();
+        if(output){if(!dialog.current.querySelector('#export-cancel:disabled'))setOutput(null)}
+        else if(!busy)close();
+      }}>
+      {output?<Export17 initial={output} {...{stats,client}} close={()=>setOutput(null)}/>:<>
       <div className="grid-column-title">
-        <h1 id="shape-title">{title}</h1><span>Tools / Shape</span>
+        <h1 id="shape-title">{t(title)}</h1><span>{t('Tools / Shape')}</span>
       </div>
       <form onSubmit={submit} onChange={()=>setError('')}>
         <fieldset disabled={busy}>
           {points ? <>
-            <p>{stats.name} · {stats.rows.toLocaleString('en-US')} records</p>
+            <p>{stats.name} · {stats.rows.toLocaleString('en-US')} {t('records')}</p>
             {variable('x','First Variable (X/Longitude)',x,setX)}
             {variable('y','Second Variable (Y/Latitude)',y,setY)}
-            <label className="full">Source CRS
+            <label className="full">{t('Source CRS')}
               <select id="shape-epsg" value={epsg} onChange={e=>setEpsg(Number(e.target.value))}>
                 <CrsOptions/>
               </select>
             </label>
             {x && y && !problem && client.sql &&
               <PointPreview key={JSON.stringify([stats.epoch,x,y])} {...{x,y,epsg,skip}} request={preview}/>}
-            {x && y && <table className="full" aria-label="Coordinate preview">
-              <thead><tr><th>Key</th><th>X</th><th>Y</th></tr></thead>
+            {x && y && <table className="full" aria-label={t('Coordinate preview')}>
+              <thead><tr><th>{t('Key')}</th><th>X</th><th>Y</th></tr></thead>
               <tbody>{sample.map(row=><tr key={row[0]}>{row.map((v,i)=><td key={i}>{v??'—'}</td>)}</tr>)}</tbody>
             </table>}
             <label className="full check"><input id="shape-skip" type="checkbox" checked={skip}
-              onChange={e=>setSkip(e.target.checked)}/>Skip missing coordinate pairs</label>
-            <p>Longitude is X, latitude is Y. The new layer keeps source keys and copies the current selection.</p>
+              onChange={e=>setSkip(e.target.checked)}/>{t('Skip missing coordinate pairs')}</label>
+            <p>{t('Longitude is X, latitude is Y. The new layer keeps source keys and copies the current selection.')}</p>
           </> : <>
-            <label>Number of Rows<input id="shape-rows" disabled={ascii} type="number" min="1" max="250000"
-              value={rows} onChange={e=>setRows(e.target.value)}/></label>
-            <label>Number of Columns<input id="shape-columns" disabled={ascii} type="number" min="1" max="250000"
-              value={columns} onChange={e=>setColumns(e.target.value)}/></label>
-            <label className="full">Grid Bounding Box
-              <select id="shape-source" value={source} onChange={e=>chooseSource(e.target.value)}>
-                <option value="manual">Specify manually</option>
-                <option value="ascii">Read from an ASCII file</option>
-                <option value="file">Use the bounding box of a shape datasource</option>
-                <optgroup label="Use the bounding box of existing layers">
-                  {layers.map((layer,i)=>layer.epsg?<option key={i} value={i}>{layer.name}</option>:null)}
-                </optgroup>
-              </select>
-            </label>
+            <div className="full shape-sources" role="group" aria-label={t('Grid Bounding Box')}>
+              <strong>{t('Grid Bounding Box')}</strong>
+              <label className="check"><input type="radio" name="shape-source" value="manual" checked={manual}
+                onChange={()=>chooseSource('manual')}/>{t('Specify manually')}</label>
+              <div className="shape-corners">
+                {['Lower-left X','Lower-left Y','Upper-right X','Upper-right Y'].map((label,i)=>(
+                  <label key={i}>{t(label)}
+                    <input id={'shape-bound-'+i} type="number" step="any" disabled={!manual} readOnly={!manual}
+                      value={external&&reference?reference.bounds[i]:bounds[i]}
+                      onChange={e=>setBounds(bounds.map((v,j)=>i===j?e.target.value:v))}/>
+                  </label>
+                ))}
+              </div>
+              <label className="check"><input type="radio" name="shape-source" value="ascii" checked={ascii}
+                onChange={()=>chooseSource('ascii')}/>{t('Read from an ASCII file')}</label>
+              {ascii&&<label>{t('ASCII file · rows columns minX minY maxX maxY')}
+                <input type="file" id="shape-ascii" onChange={readFile}/>
+                {asciiName&&<small>{asciiName}</small>}
+              </label>}
+              <label className="check"><input type="radio" name="shape-source" value="file" checked={external}
+                onChange={()=>chooseSource('file')}/>{t('Use the bounding box of a shape datasource')}</label>
             {external&&<>
-              <label className="full">Reference file · Shapefile or GeoJSON
+              <label className="full">{t('Reference file · Shapefile or GeoJSON')}
                 <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json" onChange={referenceFile}/>
               </label>
-              <p>Choose the .shp with its .prj, a ZIP, or specify the CRS below. Only the extent is used.</p>
+              <p>{t('Choose the .shp with its .prj, a ZIP, or specify the CRS below. Only the extent is used.')}</p>
               {reference&&<p id="shape-ref-info" data-features={reference.features} data-vertices={reference.points}
                 style={{background:'#eff6f6',borderRadius:5,padding:7}}>
-                <strong>{reference.name}</strong> · {reference.features.toLocaleString()} features
-                {reference.recomputed?' · Stale file bounds recalculated':''}
+                <strong>{reference.name}</strong> · {reference.features.toLocaleString()} {t('features')}
+                {reference.recomputed?' · '+t('Stale file bounds recalculated'):''}
               </p>}
             </>}
-            <label className="full">Grid CRS
+              <label className="check"><input type="radio" name="shape-source" value="layer"
+                checked={!manual&&!ascii&&!external} disabled={!sourceLayer}
+                onChange={()=>chooseSource(String(layers.indexOf(sourceLayer)))}/>{t('Use the bounding box of existing layers')}</label>
+              <select id="shape-source" aria-label={t('Choose a layer')} value={source} disabled={manual||ascii||external}
+                onChange={e=>chooseSource(e.target.value)}>
+                {(manual||ascii||external)&&<option value={source}>{sourceLayer?.name||'—'}</option>}
+                {layers.map((layer,i)=>layer.epsg?<option key={i} value={i}>{layer.name}</option>:null)}
+              </select>
+            </div>
+            <strong className="full">{t('Grid Size')}</strong>
+            <label>{t('Number of Rows')}<input id="shape-rows" disabled={ascii} type="number" min="1" max="250000"
+              value={rows} onChange={e=>setRows(e.target.value)}/></label>
+            <label>{t('Number of Columns')}<input id="shape-columns" disabled={ascii} type="number" min="1" max="250000"
+              value={columns} onChange={e=>setColumns(e.target.value)}/></label>
+            <label className="full">{t('Grid CRS')}
               <select id="grid-epsg" value={epsg} disabled={!!reference?.epsg} onChange={e=>{
                 setEpsg(Number(e.target.value));
                 if(ascii){setAsciiName('');setBounds(['','','','']);}
               }}>
-                {external&&!reference?.epsg&&<option value="0">Select coordinate system…</option>}
+                {external&&!reference?.epsg&&<option value="0">{t('Select coordinate system…')}</option>}
                 <CrsOptions/>
               </select>
             </label>
             {(manual||ascii||reference)&&<>
-              {['Lower-left X','Lower-left Y','Upper-right X','Upper-right Y'].map((label,i)=>(
-                <label key={i}>{label}
-                  <input id={'shape-bound-'+i} type="number" step="any" readOnly={!manual} value={external?reference.bounds[i]:bounds[i]}
-                    onChange={e=>setBounds(bounds.map((v,j)=>i===j?e.target.value:v))}/>
-                </label>
-              ))}
-              {(manual||ascii)&&<label className="full">ASCII file · rows columns minX minY maxX maxY
-                <input type="file" id="shape-ascii" onChange={readFile}/>
-                {asciiName&&<small>{asciiName}</small>}
-              </label>}
               {!problem&&<p id="grid77-size" data-dx={(box[2]-box[0])/Number(columns)} data-dy={(box[3]-box[1])/Number(rows)}>
-                Cell size · {Number(((box[2]-box[0])/Number(columns)).toPrecision(7))} × {Number(((box[3]-box[1])/Number(rows)).toPrecision(7))}
-                {epsg===4326?' degrees':epsg===3435?' US survey feet':' meters'}
+                {t('Cell size')} · {Number(((box[2]-box[0])/Number(columns)).toPrecision(7))} × {Number(((box[3]-box[1])/Number(rows)).toPrecision(7))}
+                {' '+t(epsg===4326?'degrees':epsg===3435?'US survey feet':'meters')}
               </p>}
             </>}
-            <p>{!problem && <strong id="shape-count">{count.toLocaleString('en-US')} cells · </strong>}
-              Cells are numbered from the top left, row by row. Use File → Save As… to export this layer.</p>
+            <p>{!problem && <strong id="shape-count">{count.toLocaleString('en-US')} {t('cells')} · </strong>}
+              {t('Cells are numbered from the top left, row by row.')}</p>
           </>}
-          <label className="full">New layer name<input id="shape-name" value={name} onChange={e=>setName(e.target.value)}/></label>
-          {(error||problem) && <p role={!error&&manual&&!points&&bounds.every(v=>v==='0.0')?'status':'alert'}>{error||problem}</p>}
+          <label className="full">{t('New layer name')}<input id="shape-name" value={name} onChange={e=>setName(e.target.value)}/></label>
+          {(error||problem) && <p role={!error&&manual&&!points&&bounds.every(v=>v==='0.0')?'status':'alert'}>{t(error||problem)}</p>}
         </fieldset>
         <div className="grid-column-actions">
-          <button type="button" id="shape-cancel" disabled={busy} onClick={close}>{points?'Cancel':'Close'}</button>
+          <button type="button" id="shape-cancel" disabled={busy} onClick={close}>{t(points?'Cancel':'Close')}</button>
+          <button type="button" id="shape-save" disabled={busy||!!problem} onClick={()=>{
+            setOutput({shape:plan(),filename:name.trim(),format:'shp'});
+          }}>{t('Save As…')}</button>
           <button type="submit" id="shape-create" disabled={busy || !!problem}>
-            {busy?'Creating…':points?'OK':'Create'}
+            {t(busy?'Creating…':'Add Layer')}
           </button>
         </div>
       </form>
+      </>}
     </dialog>
   );
 }

@@ -1,3 +1,4 @@
+import {usePlotText} from '../shared/locale.jsx';
 import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
@@ -125,6 +126,7 @@ const tableTools = {
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
 export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, saving, onEncode, onCloseProject, demo }) {
+  const t=usePlotText();
   const [info,information]=useState(false);
   const serial = useRef(restored.length),
     bar = useRef();
@@ -338,12 +340,12 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                 </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>
-                  <details><summary data-command="shape">Shape</summary>
-                    <button data-command="table-points" onClick={()=>open('table-points')}>Points from Table</button>
-                    <button data-command="table-grid" onClick={()=>open('table-grid')}>Create Grid</button>
+                  <details><summary data-command="shape">{t('Shape')}</summary>
+                    <button data-command="table-points" onClick={()=>open('table-points')}>{t('Points from Table')}</button>
+                    <button data-command="table-grid" onClick={()=>open('table-grid')}>{t('Create Grid')}</button>
                   </details>
-                  <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
-                  <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
+                  <button data-command="tools-join" onClick={()=>open('table-join')}>{t('Spatial Join')}</button>
+                  <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>{t('Dissolve')}</button>
                 </>}
                 {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>Show Map</button>}
                 {title==='Map' && classicMaps.menuFor(state.theme?.profiles).map(item=>mapItem(open,item))}

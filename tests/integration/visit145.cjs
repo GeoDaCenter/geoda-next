@@ -87,6 +87,7 @@ async function exercise(step){
     await wait(()=>q('#shape-dialog[open]'));
     if(q('#shape-source').value!=='manual'||q('#shape-rows').value!=='2'||q('#shape-columns').value!=='2'||!q('#shape-create').disabled)
       throw Error('Grid defaults');
+    await click('[name=shape-source][value=layer]');
     await change('#shape-source','0');
     await wait(()=>q('#shape-count')?.innerText.includes('4 cells'));
     await click('#shape-cancel');

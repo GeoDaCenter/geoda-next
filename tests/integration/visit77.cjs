@@ -45,11 +45,11 @@ async function drive77(step,payload){
     await set('#shape-rows','10');await set('#shape-columns','5');
     for(const [i,n] of [-87.9,41.6,-87.5,42].entries())await set('#shape-bound-'+i,String(n));
     const manual=settings();
-    await set('#shape-source','ascii');await set('#grid-epsg','32616');
+    await click('[name=shape-source][value=ascii]');await set('#grid-epsg','32616');
     await replace('#shape-ascii',[new File(['4 2 430000 4610000 450000 4650000'],'bounds.txt')]);
     const ascii=settings();
     check(q('#shape-rows').disabled&&q('#shape-bound-0').readOnly,'ASCII is read only');
-    await set('#shape-source','file');
+    await click('[name=shape-source][value=file]');
     const bad=new File(['unexpected'],'bad.shp');
     await replace('#shape-ref',[bad]);
     check(q('#shape-create').disabled&&q('[role=alert]').textContent.includes('Shapefile'),'bad SHP');

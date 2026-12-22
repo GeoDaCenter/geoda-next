@@ -596,6 +596,20 @@ main:has(> .selection-dialog) { position: relative; }
   color: #203e5c; font: 13px system-ui; border: 1px solid #b1c5d7; border-radius: 5px;
   min-width: 0; height: 33px; padding: 4px 7px; background: white;
 }
+#shape-dialog {width:min(594px,96%);max-height:min(760px,95vh)}
+#shape-dialog select[size]{height:146px;padding:2px}
+#shape-dialog select[size] option{padding:2px 5px}
+#shape-dialog .shape-sources {display:grid;gap:8px;min-width:0;border-radius:6px;padding:10px;background:color-mix(in srgb,currentColor 5%,transparent)}
+#shape-dialog .shape-corners {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+#shape-dialog :is(input,select):disabled{opacity:.65}
+#shape-dialog #point-pattern {display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px}
+#point-pattern>div {flex:1}
+#point-pattern svg {background:white;border-radius:5px}
+#shape-dialog #point-preview {border:0;padding:6px 10px;border-radius:6px}
+#shape-export {width:min(620px,96%);height:min(600px,95vh);max-height:95vh}
+#shape-export #export-dialog {flex:1}
+#export-dialog .export-companion{display:flex;align-items:center;gap:6px}
+#export-dialog #export-project{height:15px;width:15px}
 #shape-dialog table { table-layout: fixed; border: 1px solid #e1e7ee; font-size: 12px; }
 #shape-dialog th, #shape-dialog td { padding: 3px 6px; overflow: hidden; }
 :is(#shape-dialog, #variable-dialog) .grid-column-actions { position: sticky; bottom: 0; z-index: 4; }
