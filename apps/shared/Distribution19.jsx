@@ -8,8 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20,useBoxSeries} from './TimeBox20.jsx';
 import {boxPeriods,groupOf,groupedFields} from './time20.mjs';
 import {histogramClick} from './histogramClick.mjs';
-// GdaConst::qualitative_colors cycles after ten bins, including both purples.
-const histogramColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a'];
+import {histogramColors} from './histogramColors.mjs';
 import { Plot, style } from './Explore.jsx';
 
 const distributionStyle = `

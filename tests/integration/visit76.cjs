@@ -86,7 +86,7 @@ async function demo76(step){
     await set('.lisa-actions [aria-label=Precision]',5);
     await set('.lisa-actions div:not([hidden]) > label:last-of-type select',2);
     const read=()=>({range:+q('[data-range]').dataset.range,curve:JSON.parse(q('[data-lowess76]').dataset.lowess76),
-      line:q('[data-lowess76]').points.numberOfItems,links:+q('[data-bin="0"]').dataset.linked});
+      line:JSON.parse(q('[data-lowess76]').dataset.lowess76).filter(Number.isFinite).length,links:+q('[data-bin="0"]').dataset.linked});
     await click('tbody tr:first-child button');
     await wait(()=>read().links===102);
     const baseline=read();

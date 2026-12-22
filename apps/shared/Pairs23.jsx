@@ -1,8 +1,11 @@
-import {useDark} from './Appearance.jsx';
+import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
 import {pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
-import {clusterColors} from './ClusterPages.jsx';
+import {histogramColors} from './histogramColors.mjs';
+import {embeddingPng,useEmbeddingPng} from './EmbeddingPlot.jsx';
+import {ImageDimensions} from './ImageDimensions.jsx';
+import {plotImage} from './PlotSettings.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {read128,observe128,randomSeed128} from './preferences128.mjs';
@@ -85,9 +88,19 @@ function LowessEditor({current,apply,close,busy}){
     </fieldset>
   </form>
 }
-function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
+// Like wxDC::DrawSpline, round the polyline through successive midpoints.
+// The control points remain the actual Rust LOWESS/LOESS estimates.
+function spline(points){
+  if(points.length<2)return '';
+  const at=i=>xy(...points[i]);
+  const middle=i=>xy((points[i][0]+points[i+1][0])/2,(points[i][1]+points[i+1][1])/2);
+  let d='M'+at(0)+'L'+middle(0);
+  for(let i=1;i<points.length-1;i++)d+='Q'+at(i)+' '+middle(i);
+  return d+'L'+at(points.length-1);
+}
+function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}){
   const t=usePlotText();
-  const curveColor=useDark()?'#dc96f0':'#853694';
+  const dark=useDark(),curveColor=dark?'#dc96f0':'#64006e';
   const {bins,bound,units}=r;
   const [hover,set]=useState(null);
   const chosen=new Set(linked.selected);
@@ -96,6 +109,7 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
   const y=v=>35+175*(hi-v)/(hi-lo);
   const freq=Math.max(...bins.map(b=>b.count));
   const w=(right-left)/bins.length;
+  const spacing=Math.max(1,Math.ceil((format(bound,axis).length*6.5+8)/w));
   const bars=bins.map((b,i)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
     h:97*b.count/freq,linked:b.slots.filter(s=>chosen.has(s)).length,i}));
   const brush=useBrush(bins,([l,t,h,b])=>unique(bars.flatMap(p=>
@@ -105,7 +119,9 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
   const status=bars[hover]??bars.findLast(b=>b.linked===b.slots.length&&b.linked)??bars[0];
   return <>
     <svg {...brush.bind}
-      viewBox="0 0 720 390" className="pair-chart" aria-label="Spatial Correlogram">
+      ref={svg} viewBox="0 0 720 390" className="pair-chart" aria-label={t('Spatial Correlogram')}
+      color={dark?'#dae4f2':'#183045'} fontFamily="system-ui,sans-serif" fontSize={13}>
+      <path d="M0 0H720V390H0Z" fill={paper(dark)}/>
       <text x={left} y={19} fill={ink}>{t('Autocorrelation')}</text>
       <Axis {...{lo,hi,bound,units,precision:axis}} top={35} bottom={210} horizontal={false}/>
       <text x={right} textAnchor="end" y={19} fill={curveColor} fontSize={12}>
@@ -116,21 +132,26 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
         <text x={left-9} y={247} textAnchor="end">{format(freq)}</text>
         <text x={left-9} y={344} textAnchor="end">0</text>
         <line x1={left} y1={340} x2={right} y2={340} stroke="#8aa0b1"/>
-        {Array.from({length:6},(_,i)=><text key={i} x={sx(i,5)} y={359} textAnchor="middle">{format(bound*i/5,axis)}</text>)}
+        {[1,2].map(i=><text key={i} x={left-9} y={344-97*i/3} textAnchor="end">{format(Math.round(freq*i/3))}</text>)}
+        {Array.from({length:bins.length+1},(_,i)=><g key={i}>
+          <line x1={left+i*w} x2={left+i*w} y1={340} y2={345} stroke={ink}/>
+          {(i===bins.length||i%spacing===0&&i<=bins.length-spacing)&&
+            <text data-distance-tick={i} x={left+i*w} y={359} textAnchor="middle">{format(bound*i/bins.length,axis)}</text>}
+        </g>)}
         <text x={371} y={381} textAnchor="middle" fontSize={13}>{t('Geographic distance')} ({t(units)})</text>
       </g>
       <line x1={left} x2={right} y1={y(0)} y2={y(0)} strokeDasharray="6 3" stroke="#5b6474"/>
       {r.range&&<line x1={sx(r.range.estimate,bound)} x2={sx(r.range.estimate,bound)}
         y1={29} y2={210} stroke="#9a6571" strokeDasharray="3 3"/>}
-      <polyline data-lowess76={JSON.stringify(r.lowess)}
-        points={r.lowess.flatMap((v,i)=>v==null?[]:[xy(bars[i].x,y(v))]).join(' ')}
+      <path data-lowess76={JSON.stringify(r.lowess)}
+        d={spline(r.lowess.flatMap((v,i)=>v==null?[]:[[bars[i].x,y(v)]]))}
         stroke={curveColor} strokeWidth="2.25" fill="none" pointerEvents="none"/>
       {bars.map((b,i)=>{
         const key='bin-'+i;
         return <g key={key} data-bin={i} data-count={b.count} data-linked={b.linked} data-value={b.avg}
           onPointerEnter={()=>set(i)}>
-          {b.y!=null&&<circle data-slot={i} cx={b.x} cy={b.y} r={i===hover?5:3.5} fill="white" stroke="#2063ae" strokeWidth="1.6"/>}
-          <rect data-slot={i} x={b.x-w/2} y={340-b.h} height={b.h} width={w} fill={clusterColors[i%clusterColors.length]} stroke={i===hover?ink:"none"}/>
+          {b.y!=null&&<circle data-slot={i} cx={b.x} cy={b.y} r={i===hover?5:3.5} fill={paper(dark)} stroke={dark?'#84caff':'#004ff1'} strokeWidth="1.6"/>}
+          <rect data-slot={i} x={b.x-w/2} y={340-b.h} height={b.h} width={w} fill={histogramColors[i%histogramColors.length]} stroke={i===hover?ink:"none"}/>
           {b.linked>0&&<rect pointerEvents="none" x={b.x-w/2}
             y={340-b.h*b.linked/b.slots.length} height={b.h*b.linked/b.slots.length} width={w} fill={orange} fillOpacity=".35" stroke={orange} strokeWidth="1.3"/>}
         </g>
@@ -138,7 +159,7 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
       {brush.overlay}
     </svg>
     {showStatus&&<div className="pair-readout" role="status">
-      {format(status.lower,precision)} – {format(status.upper,precision)} {units} · {format(status.count)} {t('pairs')}
+      {format(status.lower,precision)} – {format(status.upper,precision)} {t(units)} · {format(status.count)} {t('pairs')}
       {' · '}I = {format(status.avg,precision)} · LOWESS = {format(r.lowess[status.i],precision)} · {status.linked} / {status.slots.length} {t('endpoints selected')}
     </div>}
     {statistics&&<table><thead><tr>{['Bin','Lower','Upper','Pairs','Correlation','Selected IDs'].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
@@ -150,8 +171,9 @@ function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
   </>
 }
 
-function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
+function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}){
   const t=usePlotText();
+  const dark=useDark();
   const [info,show]=useState('');
   const {pairs,curve,units,bound:max}=r;
   const domain=useMemo(()=>{
@@ -191,7 +213,9 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
   }
   return <>
     <svg {...brush.bind} viewBox="0 0 720 393" className="pair-chart" data-x-bound={max} data-highlighted={highlighted}
-      onPointerMove={hover} aria-label="Distance Scatter Plot">
+      ref={svg} onPointerMove={hover} aria-label={t('Distance Scatter Plot')}
+      color={dark?'#dae4f2':'#183045'} fontFamily="system-ui,sans-serif" fontSize={13}>
+      <path d="M0 0H720V393H0Z" fill={paper(dark)}/>
       <text x={left} y={20} fill={ink}>{t('Variable distance')} · {t('standardized values')}</text>
       <rect x={left} y={37} width={right-left} height={305} fill={palette.background}/>
       <Axis {...{lo,hi,units,precision:axis}} top={37} bottom={342} bound={max}/>
@@ -200,7 +224,7 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
           <path strokeOpacity=".3" strokeWidth="2" stroke={palette.points} d={base}/>
           <path strokeOpacity=".82" strokeWidth="2.5" stroke={orange} d={active}/>
         </g>}
-        <polyline data-fit={JSON.stringify(curve)} points={curve.map(([d,v])=>xy(sx(d,max),y(v))).join(' ')}
+        <path data-fit={JSON.stringify(curve)} d={spline(curve.map(([d,v])=>[sx(d,max),y(v)]))}
            fill="none" stroke={palette.line} strokeWidth={2.5}/>
       </svg>
       {brush.overlay}
@@ -210,7 +234,7 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
   </>
 }
 
-export function Pairs23({data,kind,epoch,onClose,run,view,record,initialFit,...linked}){
+export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFit,...linked}){
   const t=usePlotText();
   const saved=view?.kind===kind?view:null,v=saved?.options;
   const names=Object.keys(data.columns);
@@ -230,6 +254,13 @@ export function Pairs23({data,kind,epoch,onClose,run,view,record,initialFit,...l
   function samplingSeed({fixed,seed}){return {fixed,seed}}
   useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState(null),[busy,setBusy]=useState(false),[error,note]=useState('');
+  const svg=useRef(null);
+  const [imageSize,resize]=useState(null);
+  useEmbeddingPng(epoch,owner,r&&!busy,svg);
+  async function image(copy,size){
+    try{await plotImage(copy,embeddingPng(svg,size),epoch,title)}
+    catch(err){note(err.message)}
+  }
   const [stats,statistics]=useState(v?.statistics??false),[points,display]=useState(v?.points??false);
   const [precision,precisionTo]=useState(v?.digits??3),[range,adjust]=useState(v?.valueRange?.length?v.valueRange:null);
   const [smooth,setSmooth]=useState(v?{bandwidth:v.bandwidth,iterations:v.iterations,delta:v.delta}:defaults76),[editor,setEditor]=useState(false);
@@ -367,7 +398,11 @@ export function Pairs23({data,kind,epoch,onClose,run,view,record,initialFit,...l
         {t(scatter?'LOESS Setup…':'Edit LOWESS Parameters')}</button>
       <button type="button" data-pair-save="classicCsv" onClick={()=>exportResults('classicCsv')}>{t('Save Results…')}</button>
       <button type="button" data-pair-save="rowsCsv" onClick={()=>exportResults('rowsCsv')}>{t('Save Rows (full precision)…')}</button>
-    </>} pages={{View:pairView,Color:colors,'Axis Option':axisPage}}>
+    </>} pages={{View:pairView,Color:colors,'Axis Option':axisPage,'Save & Export':<>
+      <button data-copy-plot="" onClick={()=>image(true)}>{t('Copy Image To Clipboard')}</button>
+      <button data-save-plot="" onClick={()=>resize(svg.current.viewBox.baseVal)}>{t('Save Image As')}…</button>
+    </>}}>
+    {imageSize&&r&&<ImageDimensions box={imageSize} save={size=>image(false,size)} close={()=>resize(null)}/>}
     <style>{style}</style>
     <form onSubmit={submit} className="pair-params">
       <h3>{t(scatter?'Distance Plot Parameters':'Correlogram Parameters')}</h3>
@@ -434,8 +469,8 @@ export function Pairs23({data,kind,epoch,onClose,run,view,record,initialFit,...l
         {r.draws&&<DrawReport80 r={r}/>}
         {editor&&scatter&&<LoessSetup o={o} apply={updateLoess} busy={busy} close={()=>{setEditor(false);note('')}}/>}
         {editor&&!scatter&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
-        {scatter?<Scatter {...{r,precision,axis,showStatus,palette:colorsShown,linked,range,points}}/>:
-          <Corr {...{r,precision,axis,showStatus,smooth,linked,statistics:stats}}/>}
+        {scatter?<Scatter {...{svg,r,precision,axis,showStatus,palette:colorsShown,linked,range,points}}/>:
+          <Corr {...{svg,r,precision,axis,showStatus,smooth,linked,statistics:stats}}/>}
         {scatter&&<PairDetails80 {...{r,fields,linked,data}} metric={o.variableDistance}/>}
         <small>{format(r.n)} {t('observations')} · {format(r.omitted)} {t('omitted')} · {format(linked.selected.length)} {t('selected')}
           {' · '}{t('observed distances')} {format(r.min,precision)} – {format(r.max,precision)}

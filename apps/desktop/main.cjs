@@ -127,7 +127,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
   if(png.readUInt32BE(16)>3072||png.readUInt32BE(20)>3072)return;
   send({op:'mapframe',epoch,source,camera,bounds,png:png.toString('hex')});
 });
-const pngPlots=new Set(['HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
+const pngPlots=new Set([...require('../shared/pairViews.cjs').pairKinds,'HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
   const active=(pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
