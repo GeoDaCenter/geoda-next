@@ -10,7 +10,7 @@ type Correction = keyof typeof methods;
 export type InferenceChange = {threshold: number; correction: Correction};
 type InferenceResult = {
   permutations: number;
-  inference: Record<Correction, number> & {tested: number};
+  inference: Record<Correction, number> & {tested: number; joinPopulation?: number};
 };
 
 type Props = {
@@ -70,6 +70,11 @@ export function InferenceSettings(props: Props) {
           )}
         </div>
       ))}
+      {inference.joinPopulation !== undefined && (
+        <small data-join-population={inference.joinPopulation}>
+          {t('Correction population')} {inference.joinPopulation} · {t('Zero joins count toward the correction, but are never significant.')}
+        </small>
+      )}
       <small>{inference.tested} {t('valid local tests')} · {t('Minimum possible pseudo p-value')} {Number((1 / (permutations + 1)).toPrecision(6))}</small>
       <div className="xp-row">
         {!linked && <button type="button" id="lisa46-ranked" disabled={busy}

@@ -109,6 +109,7 @@ pub fn run(
     let mut extra = Vec::new();
     let mut breaks = Vec::new();
     let mut valid = vec![true; n];
+    let mut join_population = 0;
     let mut core = vec![true; n];
     let mut target = vec![true; n];
     for (a, field) in fields.iter().enumerate() {
@@ -149,6 +150,11 @@ pub fn run(
             extra.push(json!({"field":name,"label":format!("{} · quantile {}/{}",field,bins[a].at,bins[a].k),"values":x}));
         } else if x.iter().any(|&v| v.is_finite() && v != 0. && v != 1.) {
             return Err(format!("{field} must contain binary 0/1 values. Use Quantile LISA for continuous measures."));
+        }
+        if a == 0 {
+            // MLJCMapFrame::OnSigFilterSetup uses the first binary column,
+            // including locations with no joins, even for co-location maps.
+            join_population = x.iter().filter(|&&v| v == 1.).count();
         }
         for (i, &v) in x.iter().enumerate() {
             valid[i] &= v.is_finite();
@@ -256,7 +262,7 @@ pub fn run(
     Ok(json!({
         "local":local,"p":p,"quadrant":cluster,"labels":["Not Significant","Significant"],
         "colors":["#dedede","#25804a"],"save":["JC",null,"PP_VAL"],"extra":extra,
-        "ranges":ranges,"sites":sites,"breaks":breaks,"noColocation":separate,
+        "ranges":ranges,"sites":sites,"joinPopulation":join_population,"breaks":breaks,"noColocation":separate,
         "upperTail":upper_tail,"targetCount":positives,"population":population
     }))
 }

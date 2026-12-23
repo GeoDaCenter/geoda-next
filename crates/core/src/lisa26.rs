@@ -15,7 +15,12 @@ struct Config {
     alpha: Option<f64>,
 }
 
-fn inference(n: usize, values: &Value, alpha: f64) -> Result<Value, String> {
+fn inference(
+    n: usize,
+    values: &Value,
+    alpha: f64,
+    join_population: Option<&Value>,
+) -> Result<Value, String> {
     if !(alpha > 0. && alpha <= 1.) {
         return Err("Enter a significance level in (0,1].".into());
     }
@@ -34,9 +39,23 @@ fn inference(n: usize, values: &Value, alpha: f64) -> Result<Value, String> {
     if p.is_empty() {
         return Err("None of the local statistics has a valid p-value.".into());
     }
+    let tested = p.len();
+    if let Some(value) = join_population {
+        let count = value
+            .as_u64()
+            .filter(|count| (tested as u64..=n as u64).contains(count))
+            .ok_or("Invalid join count correction population.")?;
+        // Classic MLJC uses zero for no joins when ranking for FDR only.
+        // Keep the original p vector nullable for classification and export.
+        p.resize(count as usize, 0.);
+    }
     let bonferroni = alpha / p.len() as f64;
     let fdr = geoda_fdr(&p, alpha);
-    Ok(json!({"alpha":alpha,"tested":p.len(),"bonferroni":bonferroni,"fdr":fdr}))
+    let mut result = json!({"alpha":alpha,"tested":tested,"bonferroni":bonferroni,"fdr":fdr});
+    if join_population.is_some() {
+        result["joinPopulation"] = json!(p.len());
+    }
+    Ok(result)
 }
 
 pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, String> {
@@ -48,6 +67,7 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
             n,
             &params["p"],
             params["alpha"].as_f64().ok_or("Set a target alpha.")?,
+            params.get("joinPopulation"),
         );
     }
     let w = analysis_weights(ds, manager, name, params.get("knn"))?;
@@ -120,7 +140,7 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
         alpha,
         params,
     )?;
-    result["inference"] = inference(n, &result["p"], alpha)?;
+    result["inference"] = inference(n, &result["p"], alpha, result.get("joinPopulation"))?;
     result["name"] = json!(name);
     result["kind"] = json!(o.kind);
     result["fields"] = json!(o.fields);
@@ -145,12 +165,25 @@ mod tests {
         }
     }
     #[test]
+    fn join_adjustments_include_zero_joins_without_marking_them_tested() {
+        let p = json!([0.018, null, 0.4, null, null]);
+        let adjusted = inference(5, &p, 0.05, Some(&json!(4))).unwrap();
+        assert_eq!(adjusted["tested"], 2);
+        assert_eq!(adjusted["joinPopulation"], 4);
+        assert_eq!(adjusted["bonferroni"], 0.0125);
+        assert_eq!(adjusted["fdr"], 3. * 0.05 / 4.);
+        for invalid in [1, 6] {
+            assert!(inference(5, &p, 0.05, Some(&json!(invalid))).is_err());
+        }
+    }
+
+    #[test]
     fn adjusted_cutoffs_count_only_valid_tests() {
-        let x = inference(5, &json!([0.001, 0.018, null, 0.45, 0.048]), 0.05).unwrap();
+        let x = inference(5, &json!([0.001, 0.018, null, 0.45, 0.048]), 0.05, None).unwrap();
         assert_eq!(x["tested"], 4);
         assert_eq!(x["bonferroni"], 0.0125);
         assert_eq!(x["fdr"], 0.025);
-        assert!(inference(1, &json!([1.2]), 0.05).is_err());
-        assert!(inference(1, &json!([null]), 0.05).is_err());
+        assert!(inference(1, &json!([1.2]), 0.05, None).is_err());
+        assert!(inference(1, &json!([null]), 0.05, None).is_err());
     }
 }

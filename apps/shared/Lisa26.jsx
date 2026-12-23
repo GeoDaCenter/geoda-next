@@ -23,7 +23,7 @@ import {ClassicIcon} from './ClassicIcon.jsx';
 import {joinWarning,initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
-import {inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
+import {filterParams,inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
 import commands from './commands.json';
 
 const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
@@ -579,7 +579,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const rawView=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
   const joinSetup=join&&!quantile&&!result;
   const warning=useMemo(()=>joinWarning(kind,fields,data.columns),[kind,fields,data.columns]);
-  const ready=!warning&&(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
+  const conflict=quantile&&!result&&writeIndicators&&options.quantiles.find(q=>
+    variables.columns.some(f=>f.toLowerCase()===q.field?.trim().toLowerCase()));
+  const ready=!warning&&!conflict&&(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
   const [shape,setShape]=useState(saved?.shape??'rectangle');
   const [status,setStatus]=useState(saved?.status??true);
@@ -663,7 +665,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{...periodIssue,members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
-        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,permutationFloor:view.floor,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,joinPopulation:result.joinPopulation,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,permutationFloor:view.floor,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time]);
   useEffect(()=>{
@@ -793,7 +795,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       const useRows=getis&&popup==='What windows to open?'?draftStandard:standard;
       const bins=quantile?options.quantiles.map(q=>({...q,field:q.field.trim()})):[];
       const write=quantile&&!config&&!result&&writeIndicators;
-      if(write&&bins.some(q=>columns.some(f=>f.toLowerCase()===q.field.toLowerCase())))throw Error(t('Choose distinct new field names.'));
+      if(write&&conflict)throw Error(t('Choose distinct new field names.'));
       const next=await request('lisa',{...(join?options:{}),...(quantile?{quantiles:bins}:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:recipe?.threshold??result?.inference.alpha??.05,
         standard:useRows,medianAxes:separate?'separate':'legacy'});
       if(quantile)next.quantiles=bins;
@@ -843,9 +845,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     return execute(async()=>{
       const alpha=Number(value);
       if(alpha!==result.inference.alpha){
-        const inference=await request('lisaFilter',{p:result.p,alpha});
+        const inference=await request('lisaFilter',filterParams(result,alpha));
         if(other){
-          const next=await request('lisaFilter',{p:other.p,alpha});
+          const next=await request('lisaFilter',filterParams(other,alpha));
           compare({...other,inference:next});
         }
         accept({...result,inference});
@@ -1019,6 +1021,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         onChange={e=>{reset();axes(e.target.checked)}}/>{t('Separate median for spatial lag')}</label>}
       {quantile&&!result&&<label><input id="lisa29-write" type="checkbox" checked={writeIndicators}
         onChange={e=>setWriteIndicators(e.target.checked)}/>{t('Save indicators on Run')}</label>}
+      {conflict&&<small role="alert" data-quantile-conflict="">{conflict.field} · {t('Field already exists.')}</small>}
       {join&&!result&&popup!=='Randomization'&&<details><summary>{t('Randomization')}</summary>{counts}</details>}
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}

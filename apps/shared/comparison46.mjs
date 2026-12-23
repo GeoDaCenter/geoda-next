@@ -1,7 +1,9 @@
 // Display the applied cutoff returned by Rust. GeoDa stops at the first
 // failed rank, which can differ from a BH step-up procedure.
 export function rankTests({p,inference}){
-  const {tested,alpha,fdr,bonferroni}=inference;
+  const {tested,joinPopulation=tested,alpha,fdr,bonferroni}=inference;
+  // Only actual tests are selectable. Classic FDR ranks the zero joins first.
+  const offset=joinPopulation-tested;
   const rows=[];
   p.forEach((v,i)=>{if(Number.isFinite(v))rows.push({slot:i,p:v})});
   if(rows.length!==tested||!tested)throw Error('Inconsistent local test count.');
@@ -9,9 +11,9 @@ export function rankTests({p,inference}){
   const keep={alpha:[],bonferroni:[],fdr:[]},bounds={alpha,bonferroni,fdr};
   const ranks=p.map(()=>null),limits=p.map(()=>null);
   for(const [index,row] of rows.entries()){
-    const rank=index+1;
+    const rank=offset+index+1;
     row.rank=ranks[row.slot]=rank;
-    row.limit=limits[row.slot]=rank*alpha/tested;
+    row.limit=limits[row.slot]=rank*alpha/joinPopulation;
     for(const [key,bound] of Object.entries(bounds))if(row.p<=bound)keep[key].push(row.slot);
   }
   return {rows,keep,ranks,limits};

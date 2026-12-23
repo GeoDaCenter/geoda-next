@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useMemo,useState} from 'react';
 import {rankTests,classTable,comparisonValues} from './comparison46.mjs';
 const fmt=x=>String(+x.toPrecision(7));
@@ -33,6 +34,7 @@ const css=`
 .lisa46 .cross46 span{font-size:11px;color:#9a4309}
 `;
 export function Ranking46({result,keys,selected,onSelect,save}){
+  const t=usePlotText();
   const {p,inference}=result;
   const {rows,keep,ranks,limits}=useMemo(()=>rankTests(result),[p,inference]);
   const marked=new Set(selected);
@@ -48,29 +50,30 @@ export function Ranking46({result,keys,selected,onSelect,save}){
     <div className="numbers46">
       {Object.entries(colors).map(([key,label])=><button key={key} data-select-rank={key}
         onClick={e=>onSelect(keep[key],mode(e))}>
-        {label}<strong>{keep[key].length}</strong>p ≤ {fmt(inference[key])}
+        {t(label)}<strong>{keep[key].length}</strong>p ≤ {fmt(inference[key])}
       </button>)}
     </div>
-    <p>Click a count to select locations. GeoDa stops at the first rank where p ≥ rank × α / n. The fallback cutoff is α / n.</p>
-    <div className="ranks46" id="ranks46"><table aria-label="Ranked pseudo p-values">
-      <thead><tr><th>Rank</th><th>Record</th><th>ID</th><th>Pseudo p</th><th>Rank × α / n</th><th>FDR</th></tr></thead>
+    {inference.joinPopulation!=null&&<small>{t('Correction population')} {inference.joinPopulation} · {t('Zero joins count toward the correction, but are never significant.')}</small>}
+    <p>{t('Click a count to select locations. GeoDa stops at the first rank where p ≥ rank × α / n. The fallback cutoff is α / n.')}</p>
+    <div className="ranks46" id="ranks46"><table aria-label={t('Ranked pseudo p-values')}>
+      <thead><tr><th>{t('Rank')}</th><th>{t('Record')}</th><th>ID</th><th>{t('Pseudo p')}</th><th>{t('Rank × α / n')}</th><th>FDR</th></tr></thead>
       <tbody>{rows.slice(size*page,size*(page+1)).map(({rank,slot,p,limit})=>
-        <tr key={slot} data-rank={rank} data-hit={marked.has(slot)} className={rank===keep.fdr.length?'step46':undefined}>
+        <tr key={slot} data-rank={rank} data-hit={marked.has(slot)} className={rank===rows[keep.fdr.length-1]?.rank?'step46':undefined}>
           <td>{rank}</td><td>{slot+1}</td>
           <td><button onClick={e=>onSelect([slot],mode(e))}>{keys[slot]}</button></td>
           <td data-p={p}>{fmt(p)}</td><td data-limit={limit}>{fmt(limit)}</td>
-          <td data-included={p<=inference.fdr}>{p<=inference.fdr?'Yes':'No'}</td>
+          <td data-included={p<=inference.fdr}>{t(p<=inference.fdr?'Yes':'No')}</td>
         </tr>)}</tbody>
     </table></div>
     <div className="actions46">
-      <button disabled={!page} onClick={()=>resetPage(page-1)}>Previous</button>
+      <button disabled={!page} onClick={()=>resetPage(page-1)}>{t('Previous')}</button>
       {page+1} / {pages}
-      <button disabled={page+1===pages} onClick={()=>resetPage(page+1)}>Next</button>
-      <button onClick={()=>resetPage(Math.floor(Math.max(0,keep.fdr.length-1)/size))}>FDR cutoff</button>
+      <button disabled={page+1===pages} onClick={()=>resetPage(page+1)}>{t('Next')}</button>
+      <button onClick={()=>resetPage(Math.floor(Math.max(0,keep.fdr.length-1)/size))}>{t('FDR cutoff')}</button>
       <button id="ranks-save" onClick={()=>save([{field:'pOrder',label:'Rank',values:ranks},
-        {field:'pLimit',label:'Rank × α / n',values:limits},{field:'LISA_P',label:'Pseudo p-value',values:p}])}>Save to Table…</button>
+        {field:'pLimit',label:'Rank × α / n',values:limits},{field:'LISA_P',label:'Pseudo p-value',values:p}])}>{t('Save to Table…')}</button>
     </div>
-    <small>Record numbers follow source order. Ties are ordered by record. Untested locations have no rank.</small>
+    <small>{t('Record numbers follow source order. Ties are ordered by record. Untested locations have no rank.')}</small>
   </div>;
 }
 

@@ -46,6 +46,12 @@ export function inferenceAction(action){
     (ranges===undefined||Number.isInteger(ranges)&&ranges>=1&&ranges<=256);
 }
 
+// Preserve the MLJC correction population when changing alpha without resampling.
+export function filterParams(result,alpha){
+  const {p,joinPopulation}=result;
+  return joinPopulation==null?{p,alpha}:{p,alpha,joinPopulation};
+}
+
 export const levels=[.05,.01,.001,.0001,.00001];
 const greens=['#b9eba3','#7ece84','#42aa61','#168347','#004529','#00321c'];
 const special=[[-1,'Neighborless','#989eac'],[-2,'Undefined','#f5ecd7']];
@@ -80,7 +86,8 @@ export function screen(result,cutoff){
     return values;
   }
   const labels=['Not Significant',...thresholds.map(t=>'p ≤ '+(preset?t:t>=1e-6?t.toFixed(6):Number(t.toPrecision(6))))];
-  const offset=preset?levels.indexOf(cutoff):0;
+  // MLJCMapCanvas uses its dark green (p = 0.001) for a custom band.
+  const offset=preset?levels.indexOf(cutoff):result.save?.[0]==='JC'?2:0;
   const colors=[result.colors[0],...thresholds.map((_,i)=>greens[offset+i])];
   const bands=legend(significance,labels,colors,cuts).map(row=>row.i>0?
     {...row,paletteIndex:row.i+offset,threshold:thresholds[row.i-1]}:row);

@@ -19,7 +19,7 @@ import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
 import {prepareTime,outputTypes,fileContent} from './time-export.mjs';
 import {lisaPeriods,moranPeriods} from './time20.mjs';
-import {inferenceAction,lisaPartition} from './lisa26.mjs';
+import {filterParams,inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
@@ -2520,7 +2520,7 @@ export async function workspaceCommand(name,args,host){
       let result=previous?.signature===signature?previous.result:await run('lisa',{...args,alpha:threshold});
       current();
       if(result.inference.alpha!==threshold){
-        const inference=await run('lisaFilter',{p:result.p,alpha:threshold});
+        const inference=await run('lisaFilter',filterParams(result,threshold));
         current();
         result={...result,inference};
       }
