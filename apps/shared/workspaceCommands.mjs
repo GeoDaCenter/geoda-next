@@ -89,7 +89,7 @@ const perKind={...pairArgs,
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['mapGraph','naturalBreaks','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
-  cartogram:['naturalBreaks','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
+  cartogram:['syncFields','naturalBreaks','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['movieAction','frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
@@ -167,7 +167,7 @@ const plotArgs={
   boundPercent:{...number(0,100),description:'AZP and max-p. Percent of the raw nonnegative boundField total, above 0 and at most 100. Omit bound and minRegionSize.'},
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for rate maps (event, base), PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for cartograms (size, color), rate maps (event, base), PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -969,7 +969,8 @@ function synced(window,time){
       JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[])&&
       JSON.stringify(next.conflicts??[])===JSON.stringify(window.summary?.conflicts??[]);
   }
-  if(kind==='bubble'||kind==='3d'||kind==='conditional'){
+  if(kind==='bubble'||kind==='3d'||kind==='conditional'||kind==='cartogram'){
+    if(window.summary?.failedPeriod!==undefined)return window.summary.failedPeriod===time.index;
     const slots=kind!=='bubble'?fields:[fields[0],fields[1],fields[2]??'',options.colorField];
     const next=plotPeriods(time,slots,options.syncFields);
     return next.fields.every((f,i)=>f===slots[i])&&JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[]);

@@ -20,9 +20,11 @@ function cartOptions(options){
     !cartOrder.every(i=>Number.isInteger(i)&&i>=0&&i<cartOrder.length)||
     !Array.isArray(cartColors)||cartColors.length>66||
     !cartColors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))return null;
-  const {naturalBreaks}=options;
+  const {naturalBreaks,syncFields}=options;
+  if(syncFields!==undefined&&(!Array.isArray(syncFields)||syncFields.length!==2||
+    !syncFields.every(flag=>typeof flag==='boolean')))return null;
   if(naturalBreaks!=null&&(style!=='geojenks'||!['classic','exact'].includes(naturalBreaks)))return null;
-  return {style,k,...(naturalBreaks?{naturalBreaks}:{}),shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
+  return {style,k,...(syncFields?{syncFields:syncFields.slice()}:{}),...(naturalBreaks?{naturalBreaks}:{}),shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
 }
 function automaticCartogram(n,iterations){
   return n>=2&&n<=1000&&iterations<=automaticLimit&&iterations*n*n<=500000000;

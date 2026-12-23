@@ -1,3 +1,5 @@
+import {groupOf,periodLabel,plotPeriods} from './time20.mjs';
+import {VariableColumn} from './VariableColumn.jsx';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {palette} from './palette106.mjs';
 import {flushSync} from 'react-dom';
@@ -14,12 +16,15 @@ import {MapCategoryDialog} from './Category18.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
 import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
 
-function Variables({fields,integer,initial,apply,cancel}){
+function Variables({time,fields,integer,initial,apply,cancel}){
   const t=useMapText();
   const [size,setSize]=useState(initial.size),[color,setColor]=useState(initial.color);
   const [follow,setFollow]=useState(initial.size===initial.color);
   const eligible=initial.style==='unique'?integer:fields;
   const matched=eligible.includes(size);
+  const colorTime=initial.style!=='unique'||!time?time:{...time,groups:time.groups.map(g=>({
+    ...g,fields:g.fields.map(f=>eligible.includes(f)?f:'')
+  }))};
   return <form className="map-fields cart-fields" aria-label="Cartogram Variables"
     onSubmit={e=>{e.preventDefault();apply({size,color,style:initial.style});}}
     onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();cancel();}}}>
@@ -27,6 +32,9 @@ function Variables({fields,integer,initial,apply,cancel}){
     <div className="cart-columns">
       {[['Circle Size',size,f=>{setSize(f);if(follow&&eligible.includes(f))setColor(f);else setFollow(false)}],
         ['Circle Color',color,f=>{setFollow(false);setColor(f)}]].map(([label,value,change],i)=>
+        time?.groups.length?<VariableColumn key={label} index={i} label={label} fields={[size,color]}
+          columns={(i?eligible:fields).filter(f=>!groupOf(time,f))} time={i?colorTime:time}
+          variableId={'cart-field-'+i} periodId={'cart-time-'+i} onChange={next=>change(next[i])}/>:
         <label key={label}>{t(label)}
           <select aria-label={t(label)} size={Math.min(12,Math.max(4,fields.length))} autoFocus={!i}
             value={value} onChange={e=>change(e.target.value)}>
@@ -139,6 +147,8 @@ const css=`
 .stat-view .cart-fields h2{font-size:16px;margin:0 0 14px}
 .stat-view .cart-fields .cart-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .stat-view .cart-fields .cart-columns label{display:grid;min-width:0;font-weight:600}
+.stat-view .cart-fields .rate-choice label+label{display:flex;align-items:center;gap:6px;margin-top:6px}
+.stat-view .cart-fields .rate-choice label+label select{flex:1;min-width:0}
 .stat-view .cart-fields .cart-columns select{width:100%;font-weight:400;max-height:36vh}
 .stat-view .cart-fields .stat-row{margin-top:12px;justify-content:flex-end}
 .stat-view .cart-fields button{min-width:76px}
@@ -214,6 +224,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [spec,setSpec]=useState({size:saved?.fields[0]??initial,color:saved?.fields[1]??initial,
     style:opts?.style??'box15',k:opts?.k??5,
     naturalBreaks:opts?.naturalBreaks??(opts?.style==='geojenks'?'exact':'classic')});
+  const time=state.theme?.time;
+  const [syncFields,setSyncFields]=useState(opts?.syncFields??[true,true]);
+  const [failedPeriod,setFailedPeriod]=useState();
+  const lastPeriod=useRef(time?.index);
+  const fields=[spec.size,spec.color];
+  const periods=fields.some(f=>groupOf(time,f))?plotPeriods(time,fields,syncFields):null;
+  const [sizeLabel,colorLabel]=periods?.axisLabels??fields;
   const naturalBreaks=spec.style==='geojenks'?spec.naturalBreaks:undefined;
   const [order,reorder]=useState(opts?.cartOrder??[]);
   const [data,setData]=useState(null),[outline,setOutline]=useState(null),[compare,pair]=useState(false);
@@ -300,7 +317,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       return;
     }
     if(!next.color)return;
-    setSpec(next);fail('');
+    setFailedPeriod(undefined);setSpec(next);fail('');
     const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k||next.naturalBreaks!==spec.naturalBreaks;
     if(reclassify){tint({});reorder([]);changeAppearance(prev=>({...prev,categoryOutlines:undefined}));}
     if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
@@ -311,6 +328,35 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     }catch(e){fail(e.message);setSpec(spec);tint(colors);reorder(order);changeAppearance(appearance);}
     finally{setBusy('');}
   }
+  // Serialize against Improve and the variable dialog. A color-only step
+  // must preserve the exact circle layout, including improved iterations.
+  useLayoutEffect(()=>{
+    const index=time?.index;
+    if(lastPeriod.current===index||busy||choosing||deferred)return;
+    lastPeriod.current=index;
+    setFailedPeriod(undefined);
+    if(!periods||!data||periods.fields.every((f,i)=>f===fields[i]))return;
+    const [size,color]=periods.fields;
+    const next={...spec,size,color};
+    const serial=++status.serial;
+    setBusy('initial');
+    async function refresh(){
+      try{
+        if(next.style==='unique'&&!meta.integer.includes(color))throw Error('Integer color required');
+        const style=cartStyle(next,profiles);
+        const result=size===spec.size
+          ?{...data,color:await ask('cart_color',[color],style)}
+          :await ask('cartogram',[size,color],{...style,iterations:resetCount});
+        if(serial!==status.serial)return;
+        setSpec(next);setData(result);fail('');
+      }catch{
+        if(serial===status.serial)setFailedPeriod(index);
+      }finally{
+        if(serial===status.serial)setBusy('');
+      }
+    }
+    refresh();
+  },[time?.index,busy,choosing,deferred]);
   async function toggle(){
     if(outline)return pair(!compare);
     setBusy('map');fail('');
@@ -345,12 +391,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       if(busy&&busy!=='initial')record?.(null,null);
       return;
     }
-    record?.([spec.size,spec.color],{shape,status:showStatus,style:spec.style,k:spec.k,naturalBreaks,cartIterations:data.iterations,
+    record?.(fields,{...(periods?{syncFields}:{}),shape,status:showStatus,style:spec.style,k:spec.k,naturalBreaks,cartIterations:data.iterations,
       legendWidth,legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
-      {iterations:data.iterations,breaks:data.color.breaks,naturalBreaks,
+      {...(periods?{inputLabels:periods.axisLabels,missingPeriods:periods.missingPeriods,failedPeriod}:{}),
+        iterations:data.iterations,breaks:data.color.breaks,naturalBreaks,
         naturalSeed:naturalBreaks&&cartStyle(spec).naturalSeed,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,...cartClasses(thematic),circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
-  },[spec,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
+  },[spec,time,syncFields,failedPeriod,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
   function variables(next){
     choose(false);
     if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
@@ -361,7 +408,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     {deferred?<div className="map-fields"><h2>{t('Restore Cartogram')}</h2>
       <p>{n} {t('circles')} · {opts.cartIterations.toLocaleString('en-US')} {t('iterations')}</p>
       <button onClick={restore}>{t('Recompute')}</button> <button onClick={onClose}>{t('Cancel')}</button></div>:
-      <Variables fields={meta.fields} integer={meta.integer}
+      <Variables time={time} fields={meta.fields} integer={meta.integer}
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
   const solver=naturalBreaks&&<label>{t('Natural breaks algorithm')}
@@ -370,7 +417,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       <option value="exact">{t('Exact Jenks')}</option>
     </select></label>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
-  const title=t('Size')+': '+spec.size+' · '+(spec.style.startsWith('custom:')?hinge:t(hinge))+': '+spec.color;
+  const title=t('Size')+': '+sizeLabel+' · '+(spec.style.startsWith('custom:')?hinge:t(hinge))+': '+colorLabel;
   const visual={outlines:true,outline:'#657e8a',...appearance};
   async function image(copy){
     try{
@@ -392,7 +439,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const tools={busy,t,epoch:state.epoch,owner,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
     appearance:visual,status:showStatus,
     actions:<>
-    <button onClick={()=>choose(true)}>{t('Cartogram Variables…')}</button>
+    <button data-cart-variables="" onClick={()=>choose(true)}>{t('Cartogram Variables…')}</button>
     <button data-save-cart="" onClick={()=>show('save')}>{t('Save Categories…')}</button>
     <button data-cart-status="" aria-pressed={showStatus} onClick={()=>setShowStatus(!showStatus)}>{t('Show Status Bar')}</button>
     <button data-cart-selection="" onClick={()=>show('selection')}>{t('Save Selection')}</button>
@@ -409,6 +456,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       </select></label>}
       {solver}
       <button data-create-custom="" onClick={()=>show('categories')}>{t('Create New Custom…')}</button></>,
+    ...(periods?{'Time Variable Options':<div>
+      {fields.map((field,i)=>groupOf(time,field)&&<label key={i} style={{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',alignItems:'center',gap:6,padding:6}}>
+        <input type="checkbox" data-cart-follow={i} checked={syncFields[i]} style={{width:'auto'}}
+          onChange={e=>{const enabled=e.target.checked;setSyncFields(flags=>flags.map((flag,j)=>i===j?enabled:flag))}}/>
+        <span>{t(i?'Circle Color':'Circle Size')} · {periods.axisLabels[i]}<br/>{t('Synchronize with Time Player')}</span>
+      </label>)}
+    </div>}:{}),
     'Improve Cartogram':<Improve60 {...controls}/>,
     'Selection Shape':<ShapeOptions {...{shape,setShape}}/>,
     'Color':<>
@@ -421,6 +475,9 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <style>{sharedStyle+css}</style>
     <section className="cart60-grid">
       {data&&<div className="cart-actions">{nav.toolbar}
+        {periods&&failedPeriod!==undefined&&<span role="status">{t('Could not calculate this period. Keeping the previous cartogram.')} · {time.labels[failedPeriod]}</span>}
+        {!!periods?.missingPeriods.length&&<span role="status">{t('No variable for this period')} · {periods.missingPeriods.map(
+          ({slot,period})=>t(slot?'Circle Color':'Circle Size')+' ('+time.labels[period]+')').join(', ')}</span>}
         {busy==='improve'&&<div data-study-progress="" role="status">
           <progress value={data.iterations} max={goal} aria-label={t('Improve Cartogram')}/>
           <span>{data.iterations.toLocaleString()} / {goal.toLocaleString()}</span>
@@ -431,7 +488,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
           onClick={()=>toggleSettings(compact)}>{t(compact?'Map settings':'Hide settings')}</button>}/>:
         <span role="status">{error?'Check map options.':t('Preparing cartogram…')}</span>}
-      {compare&&outline&&data&&<LinkedStat role="outline" title={spec.color} keys={meta.keys}
+      {compare&&outline&&data&&<LinkedStat role="outline" title={colorLabel} keys={meta.keys}
         style={thematic} layout={outline} colors={colors}/>}
     </section>
     <aside hidden={compact}>
@@ -439,7 +496,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       <fieldset disabled={!!busy}>
         {['size','color'].map((k,i)=><label key={k}>{t(i?'Circle Color':'Circle Size')}
           <select data-stat-field={i} value={spec[k]} onChange={e=>change({[k]:e.target.value})}>
-            {(i&&spec.style==='unique'?meta.integer:meta.fields).map(c=><option key={c}>{c}</option>)}
+            {(i&&spec.style==='unique'?meta.integer:meta.fields).map(c=><option key={c} value={c}>{periodLabel(time,c)}</option>)}
           </select>
         </label>)}
         <label>{t('Map type')}<select id="cartogram-style" value={spec.style}
