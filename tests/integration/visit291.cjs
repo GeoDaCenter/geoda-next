@@ -23,7 +23,7 @@ async function lisaAdjust({call,toolbar,menu,drive,capture}){
     await wait(()=>q('[data-submenu=filter]'));
     q('[data-submenu=filter]').click();
     await wait(()=>q('[data-custom-inference]'));
-    if(!q('[data-threshold="0.0001"]').disabled||q('[data-threshold="0.001"]').disabled)throw Error('permutation floor');
+    if(q('[data-threshold="0.0001"]').disabled||!q('[data-threshold="0.0001"]').title||q('[data-threshold="0.001"]').title)throw Error('permutation floor');
     q('[data-custom-inference]').click();
     await wait(()=>q('[data-linked-inference]'));
     for(const k of ['bonferroni','fdr'])if(Number(q('[data-bound='+k+']').textContent)!==8.77193e-5)throw Error('bound '+k);

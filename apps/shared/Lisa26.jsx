@@ -318,9 +318,9 @@ function MoranPanel({type,display,...props}){
     <div ref={tools}>
         {draft&&<div className="lm-menu lm-colors" role="dialog" aria-label={titles[type]+' colors'}>
           <b>{title} · {t('Color')}</b>
-          {legend.filter(row=>row.i>=0).map(({i,label})=>
-            <label key={i}><input aria-label={label} type="color" value={draft[i]}
-              onChange={e=>edit(draft.map((c,j)=>j===i?e.target.value:c))}/>{t(label)}</label>)}
+          {legend.filter(row=>row.i>=0).map(({i,label,paletteIndex=i})=>
+            <label key={i}><input aria-label={label} type="color" value={draft[paletteIndex]}
+              onChange={e=>edit(draft.map((c,j)=>j===paletteIndex?e.target.value:c))}/>{t(label)}</label>)}
           <div><button onClick={()=>edit(lisaStyle(result.kind)[type+'Colors'].slice())}>{t('Reset')}</button>
             <button onClick={()=>edit(null)}>{t('Cancel')}</button>
             <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>{t('OK')}</button></div>
@@ -584,7 +584,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     const v=screen(other,other.inference[method]);
     const palette=lisaStyle(other.kind);
     for(const t of ['cluster','significance'])for(const row of v.legends[t]){
-      if(row.i>=0)row.color=palette[t+'Colors'][row.i];
+      if(row.i>=0)row.color=palette[t+'Colors'][row.paletteIndex??row.i];
     }
     return v;
   },[other,method]);
@@ -656,7 +656,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     if(!rawView||!portable)return rawView;
     const legends={};
     for(const type of ['cluster','significance']){
-      legends[type]=rawView.legends[type].map(row=>row.i<0?row:{...row,color:colors[type][row.i]});
+      legends[type]=rawView.legends[type].map(row=>row.i<0?row:{...row,color:colors[type][row.paletteIndex??row.i]});
     }
     return {...rawView,legends};
   },[rawView,colors,portable]);
@@ -675,7 +675,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{...periodIssue,members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
-        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,permutationFloor:view.floor,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time]);
   useEffect(()=>{
@@ -960,7 +960,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const filterSelect=result&&<select id="lisa26-filter" aria-label="Significance Filter" title="Significance Filter"
     disabled={busy||!!popup} value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
     onChange={e=>e.target.value==='custom'?customInference():filter(e.target.value)}>
-    {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
+    {levels.map(v=><option key={v} value={v} title={v<view.floor?t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.'):undefined}>p ≤ {v}</option>)}
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
   const sourceGroup=timed&&result&&!other&&groupOf(time,result.fields[0]);
@@ -1077,7 +1077,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       <div hidden={page!=='color'}><MapColors appearance={appearance} edit={()=>controls.current?.colors()}/></div>
       <div hidden={page!=='connectivity'}><ConnectivityMenu state={connectivity}/></div>
       <div hidden={page!=='filter'}>
-        {levels.map(v=><button key={v} disabled={v<view.floor} aria-pressed={method==='alpha'&&v===cutoff}
+        {levels.map(v=><button key={v} title={v<view.floor?t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.'):undefined} aria-pressed={method==='alpha'&&v===cutoff}
           onClick={()=>filter(v)}>p ≤ {v}</button>)}
         <hr/>
         <button id="lisa26-inference" onClick={customInference}>{t('Custom Inference…')}</button>

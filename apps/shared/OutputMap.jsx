@@ -184,7 +184,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   </WindowFrame>;
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
-    [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
+    [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.paletteIndex??row.i]})}};
   const title=m.split||m.syncFields||['diffLocal','ebLocal','localBi'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action){
     dismiss();wait(true);warn('');
@@ -258,7 +258,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
         </form>
       </>:linked&&menu?.page==='filter'?<>
         {back('Significance Filter')}
-        {levels.map(threshold=><button key={threshold} data-threshold={threshold} disabled={threshold<m.view.floor}
+        {levels.map(threshold=><button key={threshold} data-threshold={threshold} title={threshold<m.view.floor?t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.'):undefined}
           aria-pressed={m.correction==='alpha'&&threshold===m.view.cutoff} onClick={()=>infer({threshold})}>p ≤ {threshold}</button>)}
         <button data-custom-inference="" onClick={()=>show({page:'inference',model:m})}>{t('Custom Inference…')}</button>
       </>:linked&&menu?.page==='scope'?<>

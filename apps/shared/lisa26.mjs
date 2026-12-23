@@ -54,7 +54,10 @@ const special=[[-1,'Neighborless','#989eac'],[-2,'Undefined','#f5ecd7']];
 export function screen(result,cutoff){
   if(!Number.isFinite(cutoff)||cutoff<0||cutoff>1)throw Error('Invalid significance filter.');
   const floor=1/(result.permutations+1);
-  const thresholds=[cutoff,...levels.filter(p=>p<cutoff&&p>=floor)];
+  // AbstractClusterMap displays one band for a custom cutoff. Presets
+  // retain their original palette slots and omit unreachable levels.
+  const preset=levels.includes(cutoff);
+  const thresholds=preset?levels.filter(p=>p<=cutoff&&p>=floor):[cutoff];
   const cuts=Array(thresholds.length+1).fill(0);
   const counts=Array(result.labels.length).fill(0),cores=[];
   const significance=[],cluster=[];
@@ -76,11 +79,13 @@ export function screen(result,cutoff){
     }
     return values;
   }
-  const labels=['Not Significant',...thresholds.map(t=>'p ≤ '+Number(t.toPrecision(6)))];
-  const offset=levels.filter(x=>x>cutoff).length;
+  const labels=['Not Significant',...thresholds.map(t=>'p ≤ '+(preset?t:t>=1e-6?t.toFixed(6):Number(t.toPrecision(6))))];
+  const offset=preset?levels.indexOf(cutoff):0;
   const colors=[result.colors[0],...thresholds.map((_,i)=>greens[offset+i])];
+  const bands=legend(significance,labels,colors,cuts).map(row=>row.i>0?
+    {...row,paletteIndex:row.i+offset,threshold:thresholds[row.i-1]}:row);
   return {cluster,significance,counts,cuts,cores,cutoff,floor,
-    legends:{cluster:legend(cluster,['getis','getisStar'].includes(result.kind)?['Not Significant','High','Low']:result.labels,result.colors,counts),significance:legend(significance,labels,colors,cuts)}};
+    legends:{cluster:legend(cluster,['getis','getisStar'].includes(result.kind)?['Not Significant','High','Low']:result.labels,result.colors,counts),significance:bands}};
 }
 
 export function outputs(result,view){
