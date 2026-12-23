@@ -4,6 +4,8 @@ import { CrsOptions } from './Csv.jsx';
 import { PointPreview } from './PointPreview.jsx';
 import {usePlotText} from './locale.jsx';
 import {Export17} from './Export17.jsx';
+import {spatialFiles} from './DataTools.mjs';
+import {initialLayer} from './Database45.jsx';
 import { readExtent } from './Bounds77.mjs';
 
 // Common Tools > Shape dialog. The active table stays mounted while the
@@ -16,7 +18,7 @@ export function StandaloneGrid({epoch='empty',preset,client,close}){
 export function ShapeDialog({kind,stats,page,client,close,preset}) {
   const t=usePlotText();
   const [output,setOutput]=useState(preset?.shape?preset:null);
-  const initial=preset?.shape;
+  const initial=preset?.shape??preset?.reference;
   const dialog=useRef(null);
   const points=kind==='points';
   const title=points?'New Map Coordinates':'Creating Grid';
@@ -35,9 +37,10 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
   }
   const [skip,setSkip]=useState(false);
   const [rows,setRows]=useState(String(initial?.rows??2)),[columns,setColumns]=useState(String(initial?.columns??2));
-  const [bounds,setBounds]=useState(()=>initial?.bounds.map(String)??['0.0','0.0','0.0','0.0']);
+  const [bounds,setBounds]=useState(()=>initial?.bounds?.map(String)??['0.0','0.0','0.0','0.0']);
   const draft=useRef(null);
-  const [source,setSource]=useState('manual');
+  const [source,setSource]=useState(preset?.reference?'file':'manual');
+  const [database,setDatabase]=useState(null);
   const [name,setName]=useState(()=>{
     if(preset?.filename)return preset.filename;
     const root=points?'Points':'Grid';
@@ -53,18 +56,38 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
   function chooseSource(value){
     if(manual)draft.current={bounds,rows,columns,epsg};
     const saved=draft.current;
-    setSource(value);setReference(null);setAsciiName('');setError('');
+    setSource(value);setReference(null);setDatabase(null);setAsciiName('');setError('');
     if(saved){
       setBounds(saved.bounds);
       if(ascii||value==='manual'){setRows(saved.rows);setColumns(saved.columns)}
     }
     setEpsg(layers[value]?.epsg||saved?.epsg||sourceLayer?.epsg||4326);
   }
+  async function chooseExtent(file,layers,layer){
+    setDatabase({file,layers,layer});
+    setReference(null);
+    setBusy(true);
+    try{
+      const extent=await preview({op:'gridExtent',layer,files:await spatialFiles([file])});
+      setReference(extent);setEpsg(extent.epsg);setError('');
+    }catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
   async function referenceFile(e){
     const files=Array.from(e.target.files);e.target.value='';
     if(!files.length)return;
-    setBusy(true);setReference(null);
+    setBusy(true);setReference(null);setDatabase(null);
     try{
+      if(files.length===1&&/\.(gpkg|sqlite)$/i.test(files[0].name)){
+        const {layers}=await preview({op:'listLayers',files:await spatialFiles(files)});
+        const layer=preset?.reference?.layer??initialLayer(layers);
+        if(!layers.some(l=>l.name===layer&&l.crs)){
+          setDatabase({file:files[0],layers,layer:''});
+          throw Error('The requested layer is unavailable. Choose a listed layer.');
+        }
+        await chooseExtent(files[0],layers,layer);
+        return;
+      }
       const file=await readExtent(files);
       setReference(file);setEpsg(file.epsg||0);setError('');
     }catch(e){setError(e.message);}
@@ -97,17 +120,20 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
     el.showModal();
     return ()=>{
       el.close();
-      if(previewed.current)Promise.resolve(client.sql({epoch:stats.epoch,op:'close'})).catch(()=>{});
+      if(previewed.current&&!stats.empty)Promise.resolve(client.sql({epoch:stats.epoch,op:'close'})).catch(()=>{});
     };
   },[]);
   function plan(){
     return points?{kind,x,y,epsg,skip_missing:skip}:
       {kind,rows:Number(rows),columns:Number(columns),epsg,...(box?{bounds:box}:{layer:Number(source)})};
   }
+  function saveGrid(){
+    setOutput({shape:plan(),filename:name.trim(),format:preset?.format??'shp',createProject:preset?.createProject});
+  }
   async function submit(e) {
     e.preventDefault();
     if (busy || problem) return;
-    if(stats.empty)return setOutput({shape:plan(),filename:name.trim(),format:'shp'});
+    if(stats.empty)return saveGrid();
     setBusy(true);
     setError('');
     try {
@@ -193,10 +219,17 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
               <label className="check"><input type="radio" name="shape-source" value="file" checked={external}
                 onChange={()=>chooseSource('file')}/>{t('Use the bounding box of a shape datasource')}</label>
             {external&&<>
-              <label className="full">{t('Reference file · Shapefile or GeoJSON')}
-                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json" onChange={referenceFile}/>
+              <label className="full">{t('Reference file · Shapefile, GeoJSON, GeoPackage or SQLite')}
+                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json,.gpkg,.sqlite" onChange={referenceFile}/>
               </label>
               <p>{t('Choose the .shp with its .prj, a ZIP, or specify the CRS below. Only the extent is used.')}</p>
+              {database&&<label className="full">{t('Feature table')}
+                <select id="grid-reference-layer" value={database.layer}
+                  onChange={e=>chooseExtent(database.file,database.layers,e.target.value)}>
+                  {!database.layer&&<option disabled value="">{t('Choose a layer')}</option>}
+                  {database.layers.map(l=><option key={l.name} value={l.name} disabled={!l.crs}>{l.name} · {l.crs||t('Unknown CRS')}</option>)}
+                </select>
+              </label>}
               {reference&&<p id="shape-ref-info" data-features={reference.features} data-vertices={reference.points}
                 style={{background:'#eff6f6',borderRadius:5,padding:7}}>
                 <strong>{reference.name}</strong> · {reference.features.toLocaleString()} {t('features')}
@@ -242,7 +275,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
           <button type="button" id="shape-cancel" disabled={busy} onClick={close}>{t(points?'Cancel':'Close')}</button>
           {stats.empty?<button type="submit" id="shape-save" disabled={busy||!!problem}>{t('Create')}</button>:<>
           <button type="button" id="shape-save" disabled={busy||!!problem} onClick={()=>{
-            setOutput({shape:plan(),filename:name.trim(),format:'shp'});
+            saveGrid();
           }}>{t('Save As…')}</button>
           <button type="submit" id="shape-create" disabled={busy || !!problem}>
             {t(busy?'Creating…':'Add Layer')}

@@ -1,4 +1,8 @@
 {
+  "Reference file · Shapefile, GeoJSON, GeoPackage or SQLite": "参考文件 · Shapefile、GeoJSON、GeoPackage 或 SQLite",
+  "No geometry in this data source.": "此数据源没有几何。",
+  "The source must span both X and Y.": "参考范围在 X 和 Y 两个方向都必须有跨度。",
+  "No spatial feature tables in this database.": "此数据库中没有空间图层。",
   "Open SQLite…": "打开 SQLite…",
   "Choose a SQLite database.": "请选择一个 SQLite 数据库。",
   "Set Number Separators in Table": "设置表格数字分隔符",

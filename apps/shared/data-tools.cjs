@@ -347,6 +347,7 @@ function createTools(engine, stage) {
       case 'timeFile': return require('./time-file.cjs').timeFile(request,engine);
       case 'stackExport': return stackExport(request);
       case 'aggregateExport': return aggregateExport(request);
+      case 'gridExtent':
       case 'listLayers':
       case 'inspectCRS': {
         const {files}=request;
@@ -354,6 +355,10 @@ function createTools(engine, stage) {
            files.some(f=>!(f.bytes instanceof Uint8Array) || typeof f.name!=='string') ||
            files.reduce((n,f)=>n+f.bytes.length,0)>64*1024*1024)
           throw Error('Choose a spatial layer up to 64 MiB.');
+        if(request.op==='gridExtent'){
+          if(typeof request.layer!=='string'||!request.layer)throw Error('Choose a layer');
+          return engine.importFile('crs',files,'extent',request.layer);
+        }
         if(request.op==='listLayers'&&request.attributes===true&&files.length===1&&/\.sqlite$/i.test(files[0].name))
           return engine.readSpatial(files,{list:true});
         return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);

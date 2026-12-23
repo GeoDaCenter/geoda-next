@@ -173,7 +173,7 @@ async function readSpatial(start, files, options) {
 }
 // The empty workspace has no layer snapshots and no SQL console.
 async function gridFile(start,{op,request}){
-  if(op!=='tools'||!['inspectCRS','generatedExport'].includes(request?.op))
+  if(op!=='tools'||!['inspectCRS','generatedExport','listLayers','gridExtent'].includes(request?.op))
     throw Error('Choose a grid output format.');
   const worker=start();
   try{

@@ -69,7 +69,7 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
   async function importFile(name, files, inspect = false, layer, preserveCrs=false) {
     const gdb=files.length===1&&files[0].name==='database.gdb.zip';
     if(gdb)require('../shared/gdb209.cjs').validate(files[0].bytes);
-    else if (inspect==='layers' || layer!==undefined) {
+    else if (inspect==='layers' || inspect==='extent' || layer!==undefined) {
       if(files.length!==1 || !/\.(?:gpkg|sqlite)$/i.test(files[0].name) ||
           new TextDecoder().decode(files[0].bytes.subarray(0,16))!=='SQLite format 3\0')
         throw Error('Select a local SQLite or GeoPackage database.');
@@ -146,6 +146,21 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
         const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);
         if(!entry)throw Error('Select a feature table from this database.');
         if(!entry.crs)throw Error('Missing or unsupported layer CRS.');
+        if(inspect==='extent'){
+          // Scan the selected feature stream in source units, without
+          // importing attributes or trusting cached file bounds.
+          const src='ST_Read('+path+', layer := '+literal(entry.name)+')';
+          const fields=(await query('DESCRIBE SELECT * FROM '+src)).rows.filter(([,t])=>t.startsWith('GEOMETRY'));
+          if(fields.length!==1)throw Error('Select only one geometry column.');
+          const geom=ident(fields[0][0]);
+          const [features,points,...bounds]=(await query(
+            'SELECT count(*),sum(ST_NPoints(g))::BIGINT,min(ST_XMin(g)),min(ST_YMin(g)),max(ST_XMax(g)),max(ST_YMax(g)) '+
+            'FROM (SELECT '+geom+' AS g FROM '+src+') WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)'
+          )).rows[0];
+          if(!features||!points||!bounds.every(Number.isFinite))throw Error('No geometry in this data source.');
+          if(!(bounds[0]<bounds[2]&&bounds[1]<bounds[3]))throw Error('The source must span both X and Y.');
+          return {name:entry.name,features,points,bounds,epsg:entry.crs==='OGC:CRS84'?4326:require('../shared/export-crs17.cjs').parseCRS(entry.crs)};
+        }
         // Internal GeoJSON handed to Rust can carry native coordinates.
         // SQL overlays and general exports still need normalized WGS 84.
         const nativeCrs=preserveCrs?nativeProjection(entry.crs):undefined;

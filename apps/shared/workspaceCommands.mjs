@@ -192,8 +192,8 @@ export const workspaceTools=[
     {source:choice('file','database','geojson','wfs'),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
-  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. In an empty workspace supply epoch "empty", bounds, epsg and saveAs to prepare a file. Set saveAs to open a detached export instead, without adding a layer.',
-    {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
+  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Alternatively pass referenceLayer for a grid dialog using a named layer in a user-chosen SQLite or GeoPackage, without bounds or epsg. In an empty workspace supply epoch "empty", bounds, epsg and saveAs to prepare a file. Set saveAs to open a detached export instead, without adding a layer.',
+    {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),referenceLayer:string(255),epsg:integer(1,999999)},['epoch','name']),
   tool('geometry','Compute mean centers, centroids, point Thiessen cells or a minimum spanning tree in EPSG 4326. For tree read keyed edges (degrees) with optional idField from identifiers for GWT text. Concatenate the pages in order. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
     {epoch,method:choice('mean','centroid','thiessen','tree'),idField:string(128),offset:integer(0,49999),limit:integer(1,100),
       xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice(...outputFormats),createProject:bool},['epoch','method']),
@@ -892,6 +892,17 @@ function synced(window,time){
   });
 }
 
+async function gridReference(args,host,empty){
+  const {epoch,name,referenceLayer:layer,rows=2,columns=2,saveAs:format,createProject}=args;
+  if(args.bounds||args.epsg||!name.trim()||name.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(name+layer))
+    throw Error('Choose a reference layer and a grid name without paths or explicit bounds.');
+  const problem=gridProblem(rows,columns,null);
+  if(problem)throw Error(problem);
+  const preset={reference:{layer,rows,columns},filename:name.trim(),format,createProject};
+  if(empty)await host.emptyGrid(preset);
+  else await host.tableTool({type:'grid-reference',...preset});
+  return {epoch,referenceLayer:layer,rows:rows*columns,awaitingInput:true};
+}
 export async function workspaceCommand(name,args,host){
   checkInput(workspaceTools,name,args);
   const initial=host.state();
@@ -899,6 +910,7 @@ export async function workspaceCommand(name,args,host){
     if(name==='geoda_workspace_state')return {empty:true,epoch:'empty',windows:[],layers:[],samples:Object.keys(samples)};
     if(name==='geoda_create_grid'){
       const {epoch,bounds,epsg,rows=2,columns=2,name:filename,saveAs:format,createProject}=args;
+      if(epoch==='empty'&&args.referenceLayer)return gridReference(args,host,true);
       if(epoch!=='empty'||!bounds||!epsg||!format)throw Error('Provide bounds, EPSG and saveAs in the empty workspace.');
       if(!filename.trim()||filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename))throw Error('Choose a file name without a path.');
       parseExportCRS(String(epsg));
@@ -1249,6 +1261,7 @@ export async function workspaceCommand(name,args,host){
     if(!layer.trim()||!args.saveAs&&layers.some(l=>l.name.toLowerCase()===layer.trim().toLowerCase()))throw Error('Choose a new layer name');
     let shape;
     if(name==='geoda_create_grid'){
+      if(args.referenceLayer)return gridReference(args,host,false);
       const index=layers.findIndex(l=>l.active);
       if(bounds?epsg==null:epsg!=null||!layers[index]?.epsg)throw Error('Specify both bounds and EPSG or use a spatial layer');
       const crs=epsg??layers[index].epsg;

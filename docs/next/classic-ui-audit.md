@@ -14,7 +14,7 @@
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.3。变量属性见 4.12–4.12.2|
-|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
+|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.3。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4|
@@ -606,7 +606,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 5.1　Tools / Shape / Points from Table 与 5.2　Create Grid · 阶段 226
 
 - 先实操旧版，在 projected 用两个数字列表选坐标，OK 打开带投影和项目选项的 Save As。Creating Grid 默认四个 0.0 和 2×2，切换已有图层会禁用手填，Create 打开保存页，取消返回原网格参数。教材见[指定点坐标](https://lanselin.github.io/introbook_vol1/pics/pics02/02_10_newmap_coords.png)、[创建网格](https://lanselin.github.io/introbook_vol1/pics/pics02/02_14_creategriddialog.png)及[50 格叠加](https://lanselin.github.io/introbook_vol1/pics/pics02/02_15_gridlayer.png)。
-- Next 在原对话框分开提供 Save As 和 Add Layer。保存直接调用原 Rust Shape 构造，项目图层和选区不变。独立输出支持 GeoJSON、Shapefile ZIP、可选单层 DuckDB .gda。其他格式仍需添加图层再另存。geoda_create_grid 和 geoda_points_from_table 可用 saveAs 预填，文件写入仍由用户操作。网格范围改成四个互斥选项，新增显式网格大小分区。小窗口需滚动，底部操作固定。
+- Next 在原对话框分开提供 Save As 和 Add Layer。保存直接调用原 Rust Shape 构造，项目图层和选区不变。独立输出支持 GeoJSON、Shapefile ZIP、可选单层 DuckDB .gda。其他格式见 5.2.1。geoda_create_grid 和 geoda_points_from_table 可用 saveAs 预填，文件写入仍由用户操作。网格范围改成四个互斥选项，新增显式网格大小分区。小窗口需滚动，底部操作固定。
 - 226 Chromium 英文通过。桌面初测未识别 shape_output，补原生调度后 Electron/Metal 中文通过。逐点检查 Carjackings 的 1,412 个键与经纬度，ASCII 4×2 与现有层 10×5，核对 50 个闭合单元的左上角、行列、编号，取消保留参数，源版本和层数不变。两端独立项目重开各 50 行，另以 ogrinfo 检查 Desktop ZIP 有 50 个面，POLY_ID、ROW、COL 均为整数。本轮未重测外部边界文件和全部投影。
 
 ### 5.3　Tools / Spatial Join · 阶段 227
@@ -1495,6 +1495,11 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 对照卷一图 2.22–23。经典版 Oaxaca 实开同一图层，Stack 默认切换为记录顺序且勾选复用同名字段，选 ID 点 > 和 Merge 直接到 Save As。查看格式和投影，取消后回到地图。Next 预览后可另存或添加图层，手动另存取消后保留预览，不自动改写当前项目。沿用 14 种文件格式与 PostGIS 目标。空间 Stack 仍要求两个同类几何图层。
 - geoda_table_merge 可用 stackName、saveAs 和可选 epsg，拒绝同时 apply。两端首次工具另存时 SQL 编辑器被重建导致临时源表释放，改为保留本次会话。runs/phase389 中文桌面和英文 Web 实际读取两份 GeoJSON。ChicagoCCA 77 条加 2 条，按序得 79 条，按键匹配 1 条后得 78 条。逐行核对同键更新后几何不变、新面坐标、唯一编号和原人口保持不变。其他格式共用已有写出器，本轮未逐格式验证 Stack。
+
+### 5.2.3　Create Grid 的数据库参考范围 · 阶段 390
+
+- 对照第一卷图 2.14。旧版 Oaxaca 选择 shape datasource，再用连接页从 Mixed375.sqlite 选 projected，手填范围禁用，Create 打开米制 Mercator 的 Save As，取消后保留图层。Next 的参考文件增加 SQLite / SpatiaLite 和 GeoPackage，下拉只列空间图层，在隔离的 DuckDB 中对选定几何扫描原坐标范围，不载入项目。底层建格和投影仍由 Rust 执行。
+- geoda_create_grid 传 referenceLayer 可预填图层名、行列数和另存格式，需用户选择本地文件，不接受路径或手填范围混用。runs/phase390 中文 Electron、英文 Chromium 均核对空项目 projected 的 3857 范围（与独立 Mercator 公式差 < 0.00001 米），实际导出 10×5 个 GeoJSON 单元，反投影边界差 < 1e-7 度。返回后切到 towns 为 4326。已开 ChicagoCCA 时另选 GeoPackage 的 cities，三个点范围正确，原项目版本不变。
 
 ## 复核依据
 

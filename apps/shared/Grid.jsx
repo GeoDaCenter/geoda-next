@@ -125,6 +125,11 @@ function Workspace({ stats, client }) {
         setSignal({id:'separators',preset:id.preset});
         return;
       }
+      if(id?.type==='grid-reference'){
+        setOpen(null);
+        setSignal({id:'grid',reference:id});
+        return;
+      }
       if(id?.type==='map-rank'){
         setSignal(null);
         finishLocate(id);
@@ -316,7 +321,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     if (key==='recode') setVariable({action:key,index:index??activeCell.current});
     if (key==='separators') configure({initial:signal?.preset??separators});
     if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current,context:index!=null});
-    if (key === 'grid' || key === 'points') setShape(key);
+    if (key === 'grid' || key === 'points') setShape({kind:key,preset:signal?.reference});
     if (key === 'top' && selected) setQuery(gridTop(rev));
     if (key === 'columns') setColumnDialog(index ?? -1);
   }
@@ -474,7 +479,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
       {variable && page?.variables && (variable.action==='recode'
         ? <EncodeDialog index={variable.index} {...{stats,page,client}} close={()=>setVariable(null)}/>
         : <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)}/>)}
-      {shape && page && <ShapeDialog key={shape} kind={shape} {...{stats,page,client}} close={()=>setShape(null)} />}
+      {shape && page && <ShapeDialog key={JSON.stringify(shape)} {...shape} {...{stats,page,client}} close={()=>setShape(null)} />}
       {columnDialog !== null && page && (
         <ColumnDialog properties={index=>{
             setColumnDialog(null);
