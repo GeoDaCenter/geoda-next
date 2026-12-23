@@ -1,3 +1,4 @@
+import {MoranIsolates} from './MoranIsolates.tsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {randomSeed128} from './preferences128.mjs';
@@ -66,7 +67,7 @@ function moranPng(root,plots,bg){
 }
 
 const unbrushed=[];
-function Panel({panel,fit,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}){
+function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}){
   const {fixed,axisDigits,origin,shape,linear,digits}=settings;
   const t=usePlotText(),dark=useDark(),bg=settings.background??paper(dark),night=darkPaper(bg);
   const colors=night?{full:'#dca1ed',selected:'#ff8a8a',other:'#82bfff'}:palette;
@@ -84,7 +85,9 @@ function Panel({panel,fit,axis,sharedScale,settings,data,probe,exportPlot,select
   }
   return <div className="mor-panel" data-moran-panel={panel} data-moran-bound={sharedScale?.limits[1]} style={{'--moran-paper':bg}}>
     <header style={{color:dark?'#d9e4ff':palette[panel]}}>
-      <span>{t(description[panel])} {fit&&'· '+fit.n}</span>
+      <span>{t(description[panel])} {fit&&'· '+fit.n}
+        {panel==='full'&&isolates>0&&<span data-moran-excluded={isolates}> · {isolates} {t('isolates excluded')}</span>}
+      </span>
       <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?t('Slope'):t('Moran’s I')} = {format(fit?.i,digits)}</strong>
     </header>
     {fit?<Plot data={{keys:data.keys,columns:options.columns}} {...{options,probe,exportPlot,onSelect,onPreview,onCancel,selected}} overlay={line}/>:
@@ -193,6 +196,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const [busy,wait]=useState(false);
   const [result,accept]=useState(null);
   const [revision,submit]=useState(saved?1:0);
+  const [review,ask]=useState(null);
   const [analysis,analyze]=useState(null);
   const [random,setRandom]=useState(null);
   const [alpha,level]=useState(.05),[kept,keep]=useState([]);
@@ -228,11 +232,12 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     choose(next);accept(null);open('');setRandom(null);analyze(null);warn('');
   }
   useEffect(()=>{
-    if(previousPeriod.current===time?.index||busy||editing)return;
+    if(previousPeriod.current===time?.index||busy||editing||review)return;
     previousPeriod.current=time?.index;
     if(periods&&revision)follow(periods.fields);
-  },[time?.index,busy,editing]);
-  const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
+  },[time?.index,busy,editing,review]);
+  const fitKey=version=>JSON.stringify([kind,fields,name,lowess,span,iterations,delta,version]);
+  const key=fitKey(revision);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
   usePlotPng(epoch,owner,result&&result.key===key&&result.mask===mask&&result.dynamic===dynamic&&!editing,renderPng);
@@ -252,10 +257,19 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     }
     warn('');open(view===popup?'':view);
   }
+  function finish(fit){
+    first.current=false;draft.current=null;edit(false);ask(null);
+    warn('');accept(fit);setRandom(null);analyze(null);open('');submit(revision+1);
+  }
   function go(){
-    if(result)record?.(null,null);
-    first.current=false;draft.current=null;edit(false);
-    warn('');accept(null);setRandom(null);analyze(null);open('');submit(revision+1);
+    // Hold the requested fit outside the published state until confirmed.
+    // Reusing it also keeps a single calculation per click.
+    task(async()=>{
+      const next=await schedule(moranSpec({kind,fields,options:{...settings,weights:name}},ids));
+      const fit={...next,key:fitKey(revision+1),mask,dynamic};
+      if(next.isolateSlots?.length)ask(fit);
+      else finish(fit);
+    });
   }
   useEffect(()=>{
     if(!revision||!ready)return;
@@ -286,10 +300,10 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     const {seed:unusedSeed,permutations:unusedCount,...display}=settings;
     const options={...display,weights:name,...(initial?.seed!=null?{seed:initial.seed}:{}),...(random?{seed:random.seed,permutations:random.permutations}:{})};
     const {values,...inference}=random||{};
-    record?.(fields,options,{...(periods?{missingPeriods:periods.missingPeriods,conflicts:periods.conflicts??[],axisLabels:periods.axisLabels}:{}),i:full.i,n:full.n,intercept:full.intercept,axes:axis,
+    record?.(fields,options,{...(periods?{missingPeriods:periods.missingPeriods,conflicts:periods.conflicts??[],axisLabels:periods.axisLabels}:{}),i:full.i,n:full.n,isolates:result.isolateSlots?.length??0,intercept:full.intercept,axes:axis,
       quadrants:quad.slice(1).map((_,i)=>full.slots.filter(j=>full.quadrant[j]===i+1).length),
       selected:result.selected?.i??null,other:result.other?.i??null,random:random?inference:null,
-      derived:save?.[0]??null,...(data.keys.length<=5000?{members:{keys:data.keys,z:full.z,lag:full.lag,quadrant:full.quadrant,derived:save?.[1]}}:{})});
+      derived:save?.[0]??null,...(data.keys.length<=5000?{members:{keys:data.keys,isolateSlots:result.isolateSlots,z:full.z,lag:full.lag,quadrant:full.quadrant,derived:save?.[1]}}:{})});
   },[result,random,settings,time]);
   async function task(fn){
     warn('');wait(true);
@@ -407,6 +421,8 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     if(e.key==='Escape'&&popup){e.stopPropagation();open('');}
     }}>
     <style>{style+css}</style>
+    {review&&<MoranIsolates t={t} count={review.isolateSlots.length} total={data.keys.length}
+      cancel={()=>{ask(null);cancel()}} accept={()=>finish(review)}/>}
     {!linkedTitle&&<fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
       <legend>{t(kind==='moranDiff'?'Differential Moran Variable Settings':kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
       {!weightNames.length&&!activeWeights&&<div role="status" data-moran-no-weights="" style={{flexBasis:'100%'}}>
@@ -439,7 +455,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       </div>}
       <div className="mor-panels" ref={panels} onPointerDown={()=>open('')}>
         {(regimes?['selected','full','other']:['full']).map(panel=>
-          <Panel key={panel} fit={panel==='other'&&!ids.length||panel==='selected'&&ids.length===data.keys.length?result.full:result[panel]}
+          <Panel key={panel} isolates={result.isolateSlots?.length??0} fit={panel==='other'&&!ids.length||panel==='selected'&&ids.length===data.keys.length?result.full:result[panel]}
             {...{panel,axis,sharedScale,settings,data,onSelect,onPreview,onCancel}} selected={panel==='full'?selected:unbrushed}
             probe={!!onStatistics} exportPlot={plots[panel]}/>)}
       </div>

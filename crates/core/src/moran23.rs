@@ -368,6 +368,10 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
     if let Some(moments) = rate_moments {
         result["rateMoments"] = moments;
     }
+    // Isolates in the weight topology are distinct from observations
+    // excluded by missing variables or an unavailable lag.
+    result["isolateSlots"] = json!(w.neighbors.iter().enumerate()
+        .filter_map(|(i, row)| row.is_empty().then_some(i)).collect::<Vec<_>>());
     result["full"] = full.data;
     result["random"] = random;
     Ok(result)

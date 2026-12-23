@@ -118,6 +118,7 @@ const connectionStyle={type:'object',properties:{showGraph:bool,showNeighbors:bo
 export const selectionAlphaSchema={...list(2,2,integer(0,255)),
   description:'Selected and unselected opacity, 0 transparent to 255 opaque. Active during selection only. Maps default to [255,80], cartograms to [255,50].'};
 const plotArgs={
+  isolatePolicy:{...choice('exclude','reject'),description:'Global Moran only. Exclude isolates (default), or reject before changing a window if any are present.'},
   selectionAlpha:selectionAlphaSchema,
   useProfileAlpha:{...bool,description:'Set true to clear a map, cartogram or SCATTER selection opacity override and follow local preferences.'},
   unselectedAlpha:{...integer(0,255),description:'SCATTER opacity for unselected points during brushing. 0 transparent, 255 opaque.'},
@@ -293,7 +294,7 @@ export const workspaceTools=[
     {epoch,id,format:choice('classicCsv','rowsCsv'),bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
   tool('lisa_save','Save selected outputs from a fitted local spatial analysis or its live significance map. Provide at least one new column name. For neighborMatch use cardinalityField and probabilityField for card and cpval. Supply indicatorFields in quantile order to save all binary columns of Quantile LISA. For Join Count use indexField for JC, neighborField for NN and significanceField for PP_VAL. focalOnly leaves non-focal rows missing. derivedField saves the difference or EB rate for diffLocal or ebLocal. Cluster codes use the active significance filter. Use the source id for linked windows.',
     {epoch,id,indexField:string(64),clusterField:string(64),significanceField:string(64),derivedField:string(64),neighborField:string(64),cardinalityField:string(64),probabilityField:string(64),focalOnly:bool,indicatorFields:list(1,32,string(64))},['epoch','id']),
-  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Accepts a global Moran window or a ready localScatter child with plotKind. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true on either the standalone or linked Moran scatter plot.',
+  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Isolates have isolate=true and null standardized values and lags. Accepts a global Moran window or a ready localScatter child with plotKind. Write all rows with fields [standardized, lag, optional derived] or supply outputs and one new field per output in that order. Derived is available for differences and EB rates. For univariate inference use analytical=true on either the standalone or linked Moran scatter plot.',
     {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(1,3,string(64)),outputs:list(1,3,choice(...moranOutputs)),analytical:bool},['epoch','id']),
   tool('regression_rows','Read fitted values, residuals and spatial prediction errors in source row order. Coefficients and diagnostics are in the regression window summary. Set report=true for localized reportText (last 10 runs, newest first) or run=1..10 for a single report. Rows always describe the current fit.',
     {epoch,id,report:bool,run:integer(1,10),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','id']),
@@ -2347,6 +2348,7 @@ export async function workspaceCommand(name,args,host){
     const fit=host.clusterMembers(prior.id);
     if(!fit||fit.keys.length!==initial.rows)throw Error('Use a fitted window with up to 5000 rows');
     const {keys,z,lag,quadrant,derived}=fit;
+    const isolates=new Set(fit.isolateSlots);
     if(args.fields){
       const fields=moranColumns(fit,args.fields,args.outputs,(await query({})).columns);
       const names=fields.map(f=>f.field);
@@ -2358,7 +2360,7 @@ export async function workspaceCommand(name,args,host){
     const {offset=0,limit=100}=args;
     return {epoch,id:prior.id,offset,total:keys.length,rows:keys.slice(offset,offset+limit).map((key,j)=>{
       const i=j+offset;
-      return {key,z:z[i],lag:lag[i],quadrant:quadrant[i],...(derived?{derived:derived[i]}:{})};
+      return {key,z:z[i],lag:lag[i],quadrant:quadrant[i],isolate:isolates.has(i),...(derived?{derived:derived[i]}:{})};
     })};
   }
   if(name==='geoda_cluster_save'){
@@ -2503,6 +2505,11 @@ export async function workspaceCommand(name,args,host){
     if(!slider||slider.cutoff<=0)throw Error('Choose a larger distance position.');
     recipe={...rest,half:false,cutoff:slider.cutoff};
   }
+  if(args.isolatePolicy!==undefined){
+    if(!moranKinds.includes(recipe.kind??prior?.kind))throw Error('Use isolatePolicy with a global Moran plot.');
+    const {isolatePolicy,...rest}=recipe;
+    recipe=rest;
+  }
   const requested=buildView(recipe,prior,initial);
   const standalone=scatterOnly(requested);
   const next=standalone?viewState(standalone.kind,standalone.fields,standalone.options):requested;
@@ -2600,6 +2607,8 @@ export async function workspaceCommand(name,args,host){
     const signature=JSON.stringify([epoch,spec]),cached=prior&&host.lisaRun(prior.id);
     const fit=cached?.signature===signature?cached.result.fit:await host.query(epoch,spec);
     current();
+    if(args.isolatePolicy==='reject'&&fit.isolateSlots?.length)
+      throw Error('Moran scatter plot excludes '+fit.isolateSlots.length+' isolates. Use isolatePolicy exclude to continue.');
     // Native selection indices may only become available after the first
     // study subscribes. Check the mask again when the renderer mounts.
     lisaRun={signature,result:{fit:{...fit,selectionMask:spec.options.params.selected.join()}}};

@@ -1,4 +1,8 @@
 {
+  "Continue without these observations?": "要排除这些观测后继续吗？",
+  "The table and weights will stay unchanged.": "原表和权重矩阵保持不变。",
+  "isolates excluded": "个孤立点已排除",
+  "Exclude isolates": "排除孤立点",
   "Distance threshold warning": "距离阈值警告",
   "No neighbors found": "没有找到邻居",
   "Some observations have no neighbors": "有观测没有邻居",
