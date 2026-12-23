@@ -78,7 +78,7 @@ module.exports = function database(send, state) {
     },
     subscribe: enabled => send({op:'sqlsubscribe', enabled}),
   });
-  async function convert(file) {
+  async function convert(file,layer) {
     if(/\.(mif|mid|tab)$/i.test(file)){
       const parts=await require('./recent101.cjs').companions(file);
       const files=[];
@@ -101,12 +101,12 @@ module.exports = function database(send, state) {
       const {shp,dbf,prj,cpg,fields}=await readSpatial(start,files,{shapeZip:true});
       return {...await stageOpen(file,shp,'.shp',{dbf,prj,cpg}),fields};
     }
-    const kml=/\.kml$/i.test(file);
+    const choose=/\.(kml|gpkg)$/i.test(file);
     // Keep the original bytes for the picker. The worker transfers its input.
-    const bytes=kml?Uint8Array.from(files[0].bytes):null;
-    const {geojson,layers,csv,options}=await readSpatial(start,files,{choose:kml});
+    const bytes=choose?Uint8Array.from(files[0].bytes):null;
+    const {geojson,layers,csv,options}=await readSpatial(start,files,{choose,layer:/\.gpkg$/i.test(file)?layer:undefined});
     if(csv)return {...await stageOpen(file,csv,'.csv'),options};
-    if(kml&&layers)return {layers,bytes};
+    if(choose&&layers)return {layers,bytes};
     return stageOpen(file,geojson);
   }
   async function packageFile(bytes,layer,kind='gpkg') {

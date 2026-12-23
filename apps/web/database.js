@@ -71,14 +71,15 @@ export async function packageFile(bytes,layer,kind='gpkg'){
   if(csv)return {file:new File([csv],name+'.csv',{type:'text/csv'}),options};
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }
-export async function convertSpatial(file) {
+export async function convertSpatial(file,layer) {
   if(Array.isArray(file)){
     const {geojson}=await readSpatial(start,await spatialFiles(file),{preserveCrs:true});
     return new File([geojson],file[0].name.replace(/\.[^.]+$/,'.geojson'),{type:'application/geo+json'});
   }
   if (file.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const {geojson,layers,csv,options}=await readSpatial(start,[{name:file.name,bytes}],{choose:/\.kml$/i.test(file.name)});
+  const {geojson,layers,csv,options}=await readSpatial(start,[{name:file.name,bytes}],{choose:/\.(kml|gpkg)$/i.test(file.name),
+    layer:/\.gpkg$/i.test(file.name)?layer:undefined});
   if(csv)return {file:new File([csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'}),options};
   if(layers)return {layers};
   return new File([geojson], file.name.replace(/\.[^.]+$/,'.geojson'), {type:'application/geo+json'});

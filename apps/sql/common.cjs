@@ -66,10 +66,10 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     const count = await query('SELECT count(*) FROM ' + dest);
     return { columns: keys, rows: count.rows[0][0] };
   }
-  async function importFile(name, files, inspect = false, layer, preserveCrs=false) {
+  async function importFile(name, files, inspect = false, layer, preserveCrs=false,choose=false) {
     const gdb=files.length===1&&files[0].name==='database.gdb.zip';
     if(gdb)require('../shared/gdb209.cjs').validate(files[0].bytes);
-    else if (inspect==='layers' || inspect==='extent' || layer!==undefined) {
+    else if (inspect==='layers' || inspect==='extent' || layer!==undefined || choose) {
       if(files.length!==1 || !/\.(?:gpkg|sqlite)$/i.test(files[0].name) ||
           new TextDecoder().decode(files[0].bytes.subarray(0,16))!=='SQLite format 3\0')
         throw Error('Select a local SQLite or GeoPackage database.');
@@ -140,9 +140,10 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     if (main.length !== 1 || (files.length > 1 && !map && !seen.has('shp'))) throw Error('Select one vector file');
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
-      if(inspect==='layers'||layer!==undefined||seen.has('sqlite')||gdb){
-        const layers=await featureLayers(query,path,gdb);
-        if(inspect==='layers')return {layers};
+      if(inspect==='layers'||layer!==undefined||seen.has('sqlite')||gdb||choose){
+        const tables=gdb||seen.has('gpkg')&&name==='temp_geoda_import';
+        const layers=await featureLayers(query,path,tables);
+        if(inspect==='layers'||choose&&(layers.length>1||layer!==undefined))return {layers};
         const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);
         if(!entry)throw Error('Select a feature table from this database.');
         if(entry.tableOnly&&name==='temp_geoda_import'&&!inspect){
@@ -253,8 +254,9 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
           require('./columnar376.cjs').parquet(literal(dir+'input.parquet'),query));
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
-      const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);
-      if(source.csv)return source;
+      const packageChoice=choose&&files.length===1&&/\.gpkg$/i.test(files[0].name);
+      const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs,packageChoice);
+      if(source.csv||source.layers)return source;
       try {
         const converted = await query(
           'SELECT * EXCLUDE (geometry), ST_AsGeoJSON(ST_Force2D(geometry))::VARCHAR AS ' +

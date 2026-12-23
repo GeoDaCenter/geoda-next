@@ -1,6 +1,6 @@
 // Read metadata through the same sandboxed DuckDB/GDAL session as ST_Read.
-// Only a layer explicitly listed in this file can be opened. FileGDB
-// exposes ordinary tables in addition to projected feature classes.
+// Only a layer explicitly listed in this file can be opened. FileGDB and
+// GeoPackage expose ordinary tables in addition to projected feature classes.
 async function featureLayers(query,path,includeTables=false) {
   const {rows,truncated}=await query(`SELECT l.name,l.feature_count,l.geometry_fields[1].type,
     l.geometry_fields[1].crs.auth_name,l.geometry_fields[1].crs.auth_code,len(l.geometry_fields)

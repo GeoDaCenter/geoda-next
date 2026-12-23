@@ -162,7 +162,7 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
       {format==='mapinfo'&&<p>{t(window.geo?.drop?'Choose the .tab or .mif file. Keep its companion files in the same folder.':'Select .mif and .mid together, or .tab with its .dat, .map and .id files.')}</p>}
       {format==='parquet'&&<p>{t('Open WKB points or polygons with CRS metadata, or a table of scalar values.')}</p>}
       {format==='arrow'&&<p>{t('Open an Arrow IPC file with 2D points, polygons or a table. LZ4 and uncompressed files are supported.')}</p>}
-      {format==='sqlite'&&<p>{t('Choose a feature layer or an attribute table after opening the database.')}</p>}
+      {['sqlite','gpkg'].includes(format)&&<p>{t('Choose a feature layer or an attribute table after opening the database.')}</p>}
       {format==='kml'&&<p>{t('Open WGS 84 points or polygons. For multiple KML folders, select a layer. External links and lines are unsupported.')}</p>}
       {format==='workbook'&&<p>{t('Read one worksheet from an Excel (.xls, .xlsx) or OpenDocument (.ods) file.')}</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}

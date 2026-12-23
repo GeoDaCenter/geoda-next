@@ -116,7 +116,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   }
   function choose(add,type) {
     adding.current = add;
-    preferred.current=['kml','sqlite'].includes(type)?picker?.layer:undefined;
+    preferred.current=['kml','sqlite','gpkg'].includes(type)?picker?.layer:undefined;
     input.current.multiple=type!=='project';
     input.current.accept=fileTypes.accept(type).split(',').filter(x=>!add||!/^\.gdan?$/i.test(x)).join(',');
     input.current.click();
@@ -160,7 +160,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       if(files.some(f=>mapInfo.match(f.name)))files=[await convertSpatial(mapInfo.group(files))];
       else if (files.length === 1 && /\.(gpkg|parquet|fgb|gml|kml)$/i.test(files[0].name))
       {
-        const result=await convertSpatial(files[0]);
+        const result=await convertSpatial(files[0],layer);
         if(result.layers){
           setPicker({database:{file:files[0],add,layer,layers:result.layers}});
           return;

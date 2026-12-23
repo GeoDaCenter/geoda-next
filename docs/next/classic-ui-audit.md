@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.3。变量属性见 4.12–4.12.2|
@@ -1771,6 +1771,14 @@ Next 的候选、移除再添加、因变量框、协变量框、独立报告及
 Desktop DuckDB ST_Read_Meta 和 Web GDAL Worker 都保留零几何列的表。两端复用 Parquet 的类型化表格转换与 Rust 表格导入，普通表无 CRS。MCP / WebMCP 的 geoda_connect_source 预选 gdb 和 layer，仍由用户指定目录。只读，标量，至多 512 列、100,000 行、八百万个单元格，64 MiB 输入与表格转换上限。
 
 visit432.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 FileList。Electron 中文、Chromium 英文各自通过。空间层可选，属性表显示无几何。核对 008 / 009、中文、负小数、空值和 geoda_id 列，保存 .gda 后重开键值保持。
+
+### 1.14　GeoPackage 空间层和普通表 · 阶段 433
+
+参照[卷一文件选择器](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)，旧版从 File → New 选 Mixed433.gpkg，默认 towns，双击 Annual 打开 Table。Project Information 显示 GPKG、Annual、2 行 5 列，不把内部 fid 当成属性。
+
+Desktop 与 Web 在各自的 DuckDB Spatial 中用 ST_Read_Meta 列出要素层和普通表，只有一个图层且没有预选名时直接读取。geoda_connect_source 支持 format=gpkg 和可选 layer，用户确认文件与图层。GeoPackage 格式保持原样，两端读取无需新 SQLite 会话。
+
+visit433.cjs 双端通过。用 GDAL 建库，经文件选择器验证默认空间层 Point / EPSG:4326，再由 MCP / WebMCP 预选 Annual，双击确认，核对数据源文件名、列数、无边界、前导零、空值、中文与项目重开。
 
 ## 复核依据
 

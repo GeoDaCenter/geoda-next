@@ -562,8 +562,8 @@ async function openSpatial(file, add = false, source, layer) {
   loading = true;
   try {
     const epoch=latest?.epoch;
-    const result=await sql.convert(file);
-    if(result.layers&&/\.kml$/i.test(file)){
+    const result=await sql.convert(file,layer);
+    if(result.layers&&/\.(kml|gpkg)$/i.test(file)){
       const {layers,bytes}=result;
       loading=false;
       if(!closing&&epoch===latest?.epoch)panel('connect',{entry:{database:{name:path.basename(file),bytes,add,layer,layers}}});
@@ -936,7 +936,7 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
     return;
   }
   if(action==='OPEN'&&sourceMode(event)==='overlay'&&!loading)return fileDialog('OVERLAY',fileType);
-  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,['kml','sqlite'].includes(fileType)&&typeof base==='string'?base:undefined);
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,['kml','sqlite','gpkg'].includes(fileType)&&typeof base==='string'?base:undefined);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });
