@@ -846,8 +846,8 @@ export function describeWindow(item,epoch){
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
     ...(item.role==='localScatter'&&item.output.moran?{plotKind:item.output.moran.kind,
       ...(item.ready?{options:item.plotOptions,summary:item.summary}:{})}:{}),
-    ...(item.role==='conditionalLisa'?{summary:{recipe:item.output.split.recipe,axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
-    ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
+    ...(item.role==='conditionalLisa'?{summary:{...item.output.periodIssue,recipe:item.output.split.recipe,axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
+    ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{...item.output.periodIssue,
       ...(typeof item.output.sync==='boolean'?{sync:item.output.sync}:{}),
       ...(typeof item.output.syncSecond==='boolean'?{syncSecond:item.output.syncSecond}:{}),
       ...(item.output.syncFields?{syncFields:item.output.syncFields}:{}),
@@ -943,7 +943,9 @@ function synced(window,time){
   if(!fields||!options)return true;
   if(localMaps.includes(kind)){
     const next=lisaPeriods(time,kind,fields,options);
-    return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
+    return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField&&
+      JSON.stringify(next.missingPeriods)===JSON.stringify((window.summary?.missingPeriods??[]).map(({field,name,...gap})=>gap))&&
+      JSON.stringify(next.conflicts)===JSON.stringify(window.summary?.conflicts??[]);
   }
   if(kind==='pcp'||moranKinds.includes(kind)){
     const next=kind==='pcp'?parallelPeriods(time,fields,options.syncFields):moranPeriods(time,kind,fields,options);

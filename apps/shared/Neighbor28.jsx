@@ -5,7 +5,7 @@ import {VariableLists,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {Match84} from './Match84.jsx';
-import {periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
 import {MapViewport as MatchViewport} from './MapViewport.jsx';
@@ -48,7 +48,7 @@ export function Variables28({data,time,kind,fields,onChange,expanded=false}){
     <VariableLists bivariate {...{data,time,fields,onChange}}/>
     <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>
   </>;
-  const picker=<VariablePicker id="lisa28-fields" labelFor={name=>periodLabel(time,name)} columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;
+  const picker=<VariablePicker id="lisa28-fields" labelFor={name=>periodLabel(time,name)} columns={expandedColumns(Object.keys(data.columns),time)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>;
   if(expanded)return picker;
   return <details className="vars28" onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}
     onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>

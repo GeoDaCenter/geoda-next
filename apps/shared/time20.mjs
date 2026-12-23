@@ -9,27 +9,24 @@ export function groupOf(time,field){
 // Local Moran and its conditioning axes follow the player independently.
 // Keep physical field names in projects, calculations and tool results.
 export function lisaPeriods(time,kind,fields,options){
-  const follow=(name,sync)=>sync!==false&&groupOf(time,name)?.fields[time.index]||name;
-  let next=fields;
-  if(fields&&!options.compareKind&&(timedLisaKinds.includes(kind)||kind==='gearyMulti')){
-    const flags=kind==='gearyMulti'?options.syncFields:[options.sync,options.syncSecond];
-    const groups=fields.map((name,i)=>flags?.[i]!==false&&groupOf(time,name));
-    const positions=groups.map((g,i)=>g?g.fields.indexOf(fields[i]):null);
-    const active=positions.filter(p=>p!==null);
-    if(active.length){
-      // VarTools uses the first following field as reference. Shift the
-      // entire group within the available years, keeping all offsets.
-      const delta=Math.max(-Math.min(...active),Math.min(time.index-active[0],
-        time.labels.length-1-Math.max(...active)));
-      const moved=fields.map((f,i)=>groups[i]?groups[i].fields[positions[i]+delta]:f);
-      // A moving field must not collide with a pinned column.
-      if(new Set(moved).size===fields.length)next=moved;
-    }
+  const moving=fields&&!options.compareKind&&(timedLisaKinds.includes(kind)||kind==='gearyMulti');
+  const flags=kind==='gearyMulti'?options.syncFields:[options.sync,options.syncSecond];
+  const next=moving?parallelPeriods(time,fields,flags):null;
+  const missingPeriods=next?.missingPeriods.slice()??[];
+  // Conditioning axes have separate clocks. A gap on one must not
+  // substitute a placeholder or stop the other axis from advancing.
+  function follow(axis,name,sync){
+    const group=sync!==false&&groupOf(time,name);
+    if(!group)return name;
+    const value=group.fields[time.index];
+    if(!value)missingPeriods.push({axis,period:time.index});
+    return value||name;
   }
   return {
-    fields:next,
-    horizontalField:follow(options.horizontalField,options.syncX),
-    verticalField:follow(options.verticalField,options.syncY)
+    fields:next?.fields??fields,
+    horizontalField:follow('X',options.horizontalField,options.syncX),
+    verticalField:follow('Y',options.verticalField,options.syncY),
+    missingPeriods,conflicts:next?.conflicts??[]
   };
 }
 

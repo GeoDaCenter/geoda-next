@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {groupOf,groupedFields,lisaPeriods,periodLabel} from './time20.mjs';
+import {groupOf,periodColumns,lisaPeriods,periodLabel} from './time20.mjs';
 import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
 import {timedLisaKinds,quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
@@ -451,7 +451,7 @@ export function ConditionalVariables({variables:{columns,text,time},field,recipe
 
 function Axis({axis,value,update,columns,text,time}){
   const group=groupOf(time,value.field);
-  const list=groupedFields(columns,time);
+  const list=periodColumns(columns,time,time?.index);
   const t=usePlotText();
   const set=v=>update({...value,...v});
   return <div style={{display:'grid',gap:6,alignContent:'start'}}>
@@ -463,7 +463,9 @@ function Axis({axis,value,update,columns,text,time}){
       })}
     </select></label>
     {group&&<label>{t('Time')} <select data-axis-time={axis} value={value.field} onChange={e=>set({field:e.target.value})}>
-      {group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>)}
+      {group.fields.map((f,i)=><option key={i} value={f} disabled={!f}>
+        {f?time.labels[i]:time.labels[i]+' · '+t('<placeholder>')}
+      </option>)}
     </select></label>}
     {value.field&&<>
       {lisaBinsByMethod(value.method)&&<label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
@@ -497,6 +499,17 @@ export function Lisa26(props){
   if(plot)return <Moran23 {...props} view={plot} kind={plot.kind}
     record={(fields,options,summary)=>props.record?.(fields,options&&{...options,resultKind:plot.kind},summary)}/>;
   return <LisaStudy {...props} openPlot={openPlot}/>;
+}
+
+export function LisaPeriodNotice({issue,time}){
+  const t=usePlotText();
+  if(!issue||!time)return null;
+  const {missingPeriods,conflicts}=issue;
+  return <div className="lisa-warn" data-lisa-period-notice="" role="status">
+    {missingPeriods.length>0&&<span>{t('No variable for this period')} · {missingPeriods.map(g=>
+      (g.axis??g.name)+' ('+time.labels[g.period]+') → '+periodLabel(time,g.field)).join(', ')}</span>}
+    {conflicts.length>0&&<span>{t('A fixed axis already shows this period')} · {conflicts.map(f=>periodLabel(time,f)).join(', ')}</span>}
+  </div>;
 }
 
 export function FieldTimeOptions({time,fields,flags,update}){
@@ -599,6 +612,13 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     pendingTime.current=flags.some((v,i)=>v&&!syncFields[i]);
     setSyncFields(flags);
   }
+  const timeTarget=result&&!other&&time?lisaPeriods(time,kind,result.fields,{sync,syncSecond,syncFields,...split?.recipe}):null;
+  const periodIssue=timeTarget&&(timeTarget.missingPeriods.length||timeTarget.conflicts.length)?{
+    missingPeriods:timeTarget.missingPeriods.map(g=>{
+      const field=g.axis?split.recipe[g.axis==='X'?'horizontalField':'verticalField']:result.fields[g.slot];
+      return {...g,field,name:groupOf(time,field)?.name};
+    }),conflicts:timeTarget.conflicts
+  }:null;
   const period=React.useRef(time?.index);
   const pendingTime=React.useRef(false);
   useEffect(()=>{
@@ -608,17 +628,16 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     }
     if(!pendingTime.current||!time||busy||editing||popup||running.current)return;
     pendingTime.current=false;
-    if(!result||other)return;
+    if(!timeTarget)return;
     const recipe=split?.recipe;
-    const target=lisaPeriods(time,kind,result.fields,{sync,syncSecond,syncFields,...recipe});
-    const move=target.fields.some((f,i)=>f!==result.fields[i]);
-    const regroup=target.horizontalField!==recipe?.horizontalField||target.verticalField!==recipe?.verticalField;
+    const move=timeTarget.fields.some((f,i)=>f!==result.fields[i]);
+    const regroup=timeTarget.horizontalField!==recipe?.horizontalField||timeTarget.verticalField!==recipe?.verticalField;
     if(!move&&!regroup)return;
     const index=time.index;
     execute(async()=>{
-      const nextSplit=regroup?await lisaPartition({...recipe,horizontalField:target.horizontalField,
-        verticalField:target.verticalField},run,profiles,columns):split;
-      const next=move?await request('lisa',{kind,fields:target.fields,seed:result.seed,ranges:result.ranges,
+      const nextSplit=regroup?await lisaPartition({...recipe,horizontalField:timeTarget.horizontalField,
+        verticalField:timeTarget.verticalField},run,profiles,columns):split;
+      const next=move?await request('lisa',{kind,fields:timeTarget.fields,seed:result.seed,ranges:result.ranges,
         ...(getis?{standard}:{}),
         permutations:result.permutations,alpha:result.inference.alpha}):result;
       if(index!==period.current)return;
@@ -630,7 +649,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     });
   },[time?.index,sync,syncSecond,syncFields,busy,editing,popup,result,split]);
   const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
-  const display={time,controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+  const display={time,periodIssue,controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+t(knn.metric==='euclidean'?'Euclidean':knn.metric==='km'?'Arc Distance (km)':'Arc Distance (mi)'):undefined};
   const view=useMemo(()=>{
@@ -655,7 +674,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
-    },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
+    },{...periodIssue,members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
         ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time?.index]);
@@ -1110,7 +1129,8 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         <hr/><button onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
       </div>}
     </LisaMenu>
-    {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
+    <LisaPeriodNotice issue={periodIssue} time={time}/>
+    {cutoff<view.floor&&<span className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</span>}
     {box?<Box86 {...mapProps} {...{Panel,box,request,execute}} raw={data.columns[result.fields[0]]}
       busy={busy||!!popup} change={classifyBox} close={()=>inspectBox(null)}/>:
     cross&&kind.startsWith('quantile')?<Cross92

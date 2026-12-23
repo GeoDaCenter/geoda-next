@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3，分期指标见 19.17.2–19.19.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–5，含分期、缺期及固定纵轴|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–5，含分期选择与 148,104 对实测|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，缺期和冲突见 22.5.3 / 22.6.2|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.7，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，下一项 Averages Chart|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.4，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
@@ -1719,6 +1719,14 @@ visit424 中文 Electron / Metal 和英文 Chromium / Wasm 均通过，Oaxaca 57
 Next 相关图按组选择并禁止空期，散点和坐标列按期展开。MCP / WebMCP 摘要提供 inputLabels、coordinateLabels，字段名保持物理列。新开窗口默认欧氏距离，地理坐标单位提示为度，可切换弧距。已保存的项目沿用其原距离单位。
 
 visit425 中文 Electron / Metal 与英文 Chromium / Wasm 通过。Oaxaca 570 个质心，2010 相关图 10 组、162,165 对。跨期散点图切换全局时间保持两期，Rust 截断值 2.22994916865386，最后一对距离 2.22989754001977，实际 148,104 对。另用 Shapely 独立计算全部质心的两两欧氏距离，中点 2.22994916865382，同计数。见 runs/phase425。
+
+### 22.5.3 / 22.6.2　局部分析联动缺期、固定列重合与条件轴 · 阶段 426
+
+旧版 Oaxaca 双变量局部 Moran 选 p_PHA 2010 与 p_PJOB 2020，可选显著性、聚类、散点；多变量 Geary 用 Shift+↓ 选 p_PHA 2020 与 p_CAR 2000，可选显著性、聚类。两图标题均保留两期，Options 下分别有两条时间同步。对照卷一 [双变量局部 Moran](https://lanselin.github.io/introbook_vol1/pics/pics17/17_05_bilocalmoran.png) 和 [多变量 Geary](https://lanselin.github.io/introbook_vol1/pics/pics17/17_09_MultiLG_01.png)。
+
+Next 使用共享的相对期差规则。时间轴缺期或移动列与固定列重合时整组保留，不将空列提交给 Rust。条件轴独立跟随。主图、显著性及条件图提供双语提示和 MCP / WebMCP 摘要 missingPeriods、conflicts。旧版实测使用完整时间组，空期提示为 Next 扩展。
+
+visit426 中英文 Electron / Metal 及 Chromium / Wasm 通过。Oaxaca 570 行，99 次置换。Housing 在 B 缺期，双变量保持 A/B，随后恢复 C/D。多变量 Geary 固定 p_PHA20，验证移动至重复字段以及 Jobs 在 A 缺期。局部 Moran 条件图同时报告分析列和 X 缺期，D 两轴恢复。见 runs/phase426。
 
 ## 复核依据
 

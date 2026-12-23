@@ -13,7 +13,7 @@ import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from '
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
-import {FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {groupOf,lisaPeriods} from './time20.mjs';
@@ -289,6 +289,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
       close={close} apply={conditional=>{close();infer({conditional})}}/>}
     {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings model={m} close={close} apply={action=>{close();infer(action)}}/>}
+    <LisaPeriodNotice issue={m.periodIssue} time={time}/>
     {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
