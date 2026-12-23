@@ -1,5 +1,19 @@
 // Helpers for the editor draft. Only the Rust engine assigns classes.
 import {palette as ramp} from './palette106.mjs';
+import {histogramAxes} from './plot-number.mjs';
+
+// The No data legend class has no numeric interval. Keep its count in the
+// legend without letting it change the frequency scale or the bar widths.
+export function categoryHistogram(legend,range,cuts){
+  const numeric=Array.isArray(cuts);
+  const bars=numeric?legend.slice(0,cuts.length+1):legend;
+  const {maximum,ticks}=histogramAxes(bars,3,false,true);
+  const edges=numeric&&cuts.length?[Math.min(range[0],cuts[0]),...cuts,Math.max(range[1],cuts.at(-1))]:[...range];
+  const span=edges.at(-1)-edges[0];
+  const widths=numeric&&span>0?edges.slice(1).map((v,i)=>(v-edges[i])/span):bars.map(()=>1/bars.length);
+  return {edges,widths,counts:bars.map(b=>b.count),maximum,ticks};
+}
+
 // One user-defined class has no cutoffs. Standard map ramps still need 2+.
 export function palette(scheme,k){
   return k===1?[ramp(scheme,2)[1]]:ramp(scheme,k);

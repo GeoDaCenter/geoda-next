@@ -47,10 +47,19 @@ export function CategoryStyle(){
     .category-editor .cat-row input[type=color]{padding:2px}
     .category-editor input[type=range]{padding:0;margin:0;accent-color:#116d80}
     .category-editor .cat-chart{overflow:auto}
-    .category-editor .cat-bars{display:flex;gap:2px;margin:14px 0 4px;height:188px;
+    .category-editor .cat-histogram{display:grid;grid-template-columns:58px minmax(0,1fr);margin:26px 9px 4px 0;row-gap:5px}
+    .category-editor .cat-frequency{position:relative;font-size:11px}
+    .category-editor .cat-frequency strong{position:absolute;top:50%;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg)}
+    .category-editor .cat-frequency span{position:absolute;right:0;transform:translateY(50%);font-variant-numeric:tabular-nums}
+    .category-editor .cat-frequency span:after{content:'';display:inline-block;width:4px;border-top:1px solid;vertical-align:middle;margin-left:3px}
+    .category-editor :is(.cat-axis,.cat-range){grid-column:2}
+    .category-editor .cat-bars{display:flex;gap:2px;height:clamp(185px,34vh,380px);
       border-bottom:1px solid #688295;border-left:1px solid #d6e2ec;overflow:auto}
     .category-editor .cat-bars button{height:100%;padding:0;border:0;display:flex;flex-direction:column;
       align-items:center;justify-content:end;gap:3px;min-width:20px;background:none;font:11px system-ui}
+    .category-editor .cat-bars button{position:relative;border-radius:0}
+    .category-editor .cat-bars button b{position:absolute;line-height:16px;max-width:100%;overflow:hidden}
+    .category-editor .cat-bars button:focus-visible{outline-offset:-2px}
     @container (width < 25px){.category-editor .cat-bars button b{display:none}}
     .floating .study-body>.category-editor>header{display:none}
     .floating .study-body>.category-editor{padding:6px 12px}

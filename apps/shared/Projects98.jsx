@@ -53,8 +53,8 @@ export function Projects98({state,draft,ready,preview,edit}){
       info(await saveClassic(layer,xml,state.epoch));
     });
   }
-  return <details data-classic="" style={{marginTop:12,background:'#f1f7fb',borderRadius:6,padding:'9px 11px'}}>
-    <summary style={{cursor:'pointer',color:'#175b7a',fontWeight:600}}>{t('GeoDa project · import or export breaks (.gda)')}</summary>
+  return <details data-classic="" style={{marginTop:12,background:'color-mix(in srgb, currentColor 6%, transparent)',borderRadius:6,padding:'9px 11px'}}>
+    <summary style={{cursor:'pointer',color:'inherit',fontWeight:600}}>{t('GeoDa project · import or export breaks (.gda)')}</summary>
     <p>{t('Import user-defined breaks only. The data source in the file is never opened.')}</p>
     <div className="cat-actions">
       <input ref={input} type="file" hidden id="category-xml" accept=".gda" onChange={e=>{open(e.target.files[0]);e.target.value=''}}/>

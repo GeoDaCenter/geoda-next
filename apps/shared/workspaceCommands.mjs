@@ -24,7 +24,7 @@ import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
-import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
+import {categoryHistogram,request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {containsCenter,bounds as orderedBounds} from './rectangle.mjs';
@@ -259,7 +259,7 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. histogram returns numeric edges, fractional widths, counts, frequency ticks and maximum without the missing-value class. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
     {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
       naturalBreaks:choice('classic','exact'),source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(0,9,{type:'number'}),
       colors:list(1,10,color),labels:list(1,10,string(128)),boundary:choice('mixed','lower','upper')},
@@ -1096,7 +1096,8 @@ export async function workspaceCommand(name,args,host){
       await host.categories(epoch,{action:'store',definition});
       current();
     }
-    return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
+    const histogram=categoryHistogram(preview.theme.legend,preview.range,definition.breaks);
+    return {epoch,field,style,definition,histogram,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
       availablePeriods:availablePeriods(group)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);

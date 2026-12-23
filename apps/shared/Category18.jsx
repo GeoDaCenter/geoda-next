@@ -1,6 +1,6 @@
 import {useMapText,usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
-import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './Category18.mjs';
+import {categoryHistogram,fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './Category18.mjs';
 import {periodColumns,groupOf} from './time20.mjs';
 import {Project118} from './Project118.jsx';
 import {Projects98} from './Projects98.jsx';
@@ -40,13 +40,6 @@ function SaveCategories({state,query,onClose}){
   </div>;
 }
 
-// Class widths follow the numeric domain. Keep zero-width classes in the legend.
-function intervalWidths(breaks,[min,max]){
-  const edges=[Math.min(min,breaks[0]),...breaks,Math.max(max,breaks.at(-1))];
-  const span=edges.at(-1)-edges[0];
-  return span>0?edges.slice(1).map((hi,i)=>100*(hi-edges[i])/span):[];
-}
-
 // Format only the visible text. Never round the values used for classification,
 // and don't let distinct cutoffs collapse into the same label.
 function cutFormat(breaks){
@@ -64,41 +57,46 @@ function automaticLabel(preview,label){
 }
 
 function Distribution({preview,selected,choose,enabled}){
-  const t=useMapText();
+  const t=usePlotText();
   if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
   const {theme:{legend,field},range,classes}=preview;
   const cuts=preview.options.definition?.breaks;
-  const widths=cuts?.length?intervalWidths(cuts,range):[];
-  const edges=widths.length?[Math.min(range[0],cuts[0]),...cuts,Math.max(range[1],cuts.at(-1))]:[];
+  const {edges,widths,maximum,ticks:frequency}=categoryHistogram(legend,range,cuts);
+  const labelFor=cutFormat([...new Set(edges)]);
   const counts=legend.map(()=>0);
   for(const slot of selected||[])counts[classes[slot]]++;
-  const bars=widths.length?legend.slice(0,widths.length):legend;
-  const max=Math.max(1,...bars.map(l=>l.count));
+  const bars=legend.slice(0,widths.length);
   // Suppress crowded ticks, retaining both ends. The legend keeps every cut.
   const ticks=[];
   let at=0;
   edges.forEach((value,i)=>{
     if(i===0||i===edges.length-1||(at-ticks.at(-1).at>=8&&at<=92))ticks.push({value,at});
-    at+=widths[i]??0;
+    at+=cuts?100*(widths[i]??0):100;
   });
   return <div className="cat-chart">
     <h3>{field}</h3>
     <small>{t('Click a bar to select its observations.')}</small>
-    <div className="cat-bars" style={widths.length?{gap:0}:undefined} data-counts={JSON.stringify(legend.map(c=>c.count))}>
+    <div className="cat-histogram">
+    <div className="cat-frequency" data-maximum={maximum}>
+      <strong>{t('Frequency')}</strong>
+      {frequency.map(n=><span key={n} style={{bottom:100*n/maximum+'%'}}>{n}</span>)}
+    </div>
+    <div className="cat-bars" style={cuts?{gap:0}:undefined} data-counts={JSON.stringify(legend.map(c=>c.count))}>
       {bars.map(({color,label,count},i)=>(
-        <button key={i} style={widths[i]!=null?{flex:widths[i]+' 1 0px',minWidth:count?2:0,overflow:'hidden',containerType:'inline-size'}:undefined} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
+        <button key={i} style={{flex:widths[i]+' 1 0px',minWidth:cuts?(count?2:0):20,overflow:'hidden',containerType:'inline-size'}} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
           aria-label={label+', '+count+' '+t('observations')} disabled={!count||!enabled}
           onClick={e=>choose(e,classes,i)}>
-          <b>{count}</b>
-          <span style={{height:count/max*85+'%',background:color}}>
+          {count/maximum<=.9&&<b style={{bottom:100*count/maximum+'%'}}>{count}</b>}
+          <span style={{height:count/maximum*100+'%',background:color}}>
             {!!counts[i]&&<i style={{height:counts[i]/count*100+'%'}}/>}
           </span>
         </button>
       ))}
     </div>
-    {widths.length?<div className="cat-axis" aria-label={t('Breaks')}>
-      {ticks.map(({value,at})=><span key={at} style={{left:at+'%'}}>{compact(value)}</span>)}
+    {cuts?.length?<div className="cat-axis" aria-label={t('Breaks')}>
+      {ticks.map(({value,at})=><span key={at} style={{left:at+'%'}} title={String(value)}>{Number.isInteger(value)?value:labelFor(value)}</span>)}
     </div>:<div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>}
+    </div>
     <div className="cat-legend">
       {legend.map(({color,label,count},i)=><div key={i} title={label}>
         <i style={{background:color}}/><span>{label==='No data'?t(label):automaticLabel(preview,label)}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
