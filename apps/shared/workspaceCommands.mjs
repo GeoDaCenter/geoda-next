@@ -323,10 +323,10 @@ export const workspaceTools=[
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100),saveAs:choice(...tableFormats),filename:string(200)},['epoch','aggregate']),
   tool('dissolve','Union active polygons by an optional group, or all together. Count without fields or summarize distinct numeric fields. Returns up to ten groups with member keys. Set apply=true to add the linked output layer or saveAs to review a separate file or PostGIS export. Optional epsg for projected formats.',
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch','aggregate']),
-  tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
-    {epoch,table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch','table']),
-  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs, sqlite or gpkg) to open Merge. For sqlite or gpkg optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to stack two attribute tables or two spatial layers, overwrite=true to reuse matching fields there. Preview by default. Use saveAs to review a separate file. Only spatial Stack accepts apply=true or epsg.',
-    {epoch,source:choice('postgis','geojson','wfs','sqlite','gpkg'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
+  tool('spatial_join','Supply only epoch, source and optional layer to choose a local spatial layer in the dialog. Otherwise supply table from geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
+    {epoch,source:choice('sqlite','gpkg','kml'),layer:string(255),table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch']),
+  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs, sqlite, gpkg or kml) to open Merge. For sqlite, gpkg or kml optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to stack two attribute tables or two spatial layers, overwrite=true to reuse matching fields there. Preview by default. Use saveAs to review a separate file. Only spatial Stack accepts apply=true or epsg.',
+    {epoch,source:choice('postgis','geojson','wfs','sqlite','gpkg','kml'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. GBK, Big5, Shift JIS, EUC-JP and EUC-KR sources require uniquely reversible bytes. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_properties','Read a field type, missing count, time group, display settings and DBF capacity (dbfRange as exact decimal strings when available). Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
@@ -1451,11 +1451,18 @@ export async function workspaceCommand(name,args,host){
     if(apply&&(!next||next===epoch))throw Error('No layer confirmed.');
     return {epoch:next,applied:apply,output:result.name,total:result.rows,fields,sample};
   }
+  if((name==='geoda_spatial_join'||name==='geoda_table_merge')&&(args.source||args.layer)){
+    if(args.layer&&!['sqlite','gpkg','kml'].includes(args.source))throw Error('Choose a local data source for a layer name.');
+    if(Object.keys(args).some(k=>!['epoch','source','layer'].includes(k)))throw Error('Connect a data source before choosing fields.');
+    const source={source:args.source,...(args.layer?{layer:args.layer}:{})};
+    await host.tableTool({type:name==='geoda_spatial_join'?'join-source':'merge-source',...source});
+    return {epoch,...source,awaitingInput:true};
+  }
   if(name==='geoda_spatial_join'){
     const {table,mode='count',fields,operations,targets,idField,apply=false}=args;
     const mixed=mode==='mixed',assign=mode==='assign';
     const predicate=args.predicate??(assign?'within':'contains');
-    if(table==='geoda'||(mixed?(!fields||fields.length!==operations?.length):fields||operations)||
+    if(!table||table==='geoda'||(mixed?(!fields||fields.length!==operations?.length):fields||operations)||
       (!assign&&idField)||(targets&&targets.length!==(fields?.length??1)))
       throw Error('Check join layer, variables, operations and target fields.');
     const result=await host.join(epoch,{table,predicate,aggregate:mode,review:true,
@@ -1473,13 +1480,6 @@ export async function workspaceCommand(name,args,host){
     return {epoch:next,applied:apply,total:keys.length,fields:outputs.map(f=>f.field),...coverage,unmatched,sample};
   }
   if(name==='geoda_table_merge'){
-    if(args.layer&&!['sqlite','gpkg'].includes(args.source))throw Error('Choose a SQLite or GeoPackage source for a table name.');
-    if(args.source){
-      if(Object.keys(args).length!==(args.layer?3:2))throw Error('Connect a data source before choosing fields.');
-      const source={source:args.source,...(args.layer?{layer:args.layer}:{})};
-      await host.tableTool({type:'merge-source',...source});
-      return {epoch,...source,awaitingInput:true};
-    }
     const {table,mode,currentKey,importKey,fields,targets,stackName,overwrite=false,apply=false}=args;
     if(!table){
       if(Object.keys(args).some(k=>k!=='epoch'))throw Error('Choose an import table.');

@@ -136,7 +136,7 @@ function Workspace({ stats, client }) {
         setOpen(null);
         return;
       }
-      if(id?.type==='save-as'||id?.type==='merge-source'){setSignal(null);setOpen(id);return}
+      if(id?.type==='save-as'||id?.type==='merge-source'||id?.type==='join-source'){setSignal(null);setOpen(id);return}
       if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);

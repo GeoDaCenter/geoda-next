@@ -1,4 +1,7 @@
 {
+  "Open KML…": "打开 KML…",
+  "Choose a KML file.": "请选择 KML 文件。",
+  "Choose a local data source for a layer name.": "指定图层名称时请选择本地数据源。",
   "Reference file · Shapefile, GeoJSON, KML, GeoPackage or SQLite": "参考文件 · Shapefile、GeoJSON、KML、GeoPackage 或 SQLite",
   "KML layer": "KML 图层",
   "Open GeoPackage…": "打开 GeoPackage…",

@@ -342,7 +342,9 @@ function Preview({ stats, client, result, busy, fail }) {
 
 export function DataTools(props) {
   if (props.initial?.type==='save-as'||['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
-  if(props.initial?.type==='merge-source')return <ToolPanel {...props} initial="merge" remote={props.initial.source} presetLayer={props.initial.layer}/>;
+  if(['merge-source','join-source'].includes(props.initial?.type))
+    return <ToolPanel {...props} initial={props.initial.type==='merge-source'?'merge':'join'}
+      remote={props.initial.source} presetLayer={props.initial.layer}/>;
   return <ToolPanel {...props}/>;
 }
 
@@ -414,7 +416,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const file = useRef(null);
   const data = tool === 'data';
   const merging = tool === 'merge';
-  const localDatabase=remote==='sqlite'||remote==='gpkg';
+  const localDatabase=['sqlite','gpkg','kml'].includes(remote);
   const [connection,setConnection]=useState(localDatabase?null:remote);
   const [importLabel,setImportLabel]=useState('');
   const [mergePlan,setMergePlan] = useState(null);
@@ -591,11 +593,11 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
       if (!current()) return;
       if(!layer){
         setDatabase(null);
-        if(files.length===1&&/\.(gpkg|sqlite)$/i.test(files[0].name)){
+        if(files.length===1&&/\.(gpkg|sqlite|kml)$/i.test(files[0].name)){
           const {layers}=await request({op:'listLayers',files,attributes:merging||data});
           if(!current())return;
           layer=initialLayer(layers);
-          const list=merging;
+          const list=merging||join&&(localDatabase||layers.length>1);
           if(list||layers.length>1){
             if(list&&presetLayer){
               if(!layers.some(l=>l.name===presetLayer&&(l.crs||l.tableOnly)))throw Error('The requested layer is unavailable. Choose a listed layer.');
@@ -882,7 +884,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   onClick={() => file.current.click()}
                   title={merging?t('Choose a CSV, TSV, database table or spatial dataset'):t('Load a spatial dataset as overlay')}
                 >
-                  {t(remote==='sqlite'?'Open SQLite…':remote==='gpkg'?'Open GeoPackage…':'Open file…')}
+                  {t(remote==='sqlite'?'Open SQLite…':remote==='gpkg'?'Open GeoPackage…':remote==='kml'?'Open KML…':'Open file…')}
                 </button>
                 <button id="data-source" onClick={()=>setConnection('postgis')}>{t('Connect to Data Source')}…</button>
                 <input
@@ -897,7 +899,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                     e.target.value = '';
                     if (input.length){
                       if(localDatabase&&(input.length!==1||!input[0].name.toLowerCase().endsWith('.'+remote)))
-                        setError(t(remote==='sqlite'?'Choose a SQLite database.':'Choose a GeoPackage database.'));
+                        setError(t(remote==='sqlite'?'Choose a SQLite database.':remote==='kml'?'Choose a KML file.':'Choose a GeoPackage database.'));
                       else upload(input);
                     }
                   }}

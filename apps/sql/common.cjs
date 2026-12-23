@@ -69,6 +69,10 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
   async function importFile(name, files, inspect = false, layer, preserveCrs=false,choose=false) {
     const gdb=files.length===1&&files[0].name==='database.gdb.zip';
     if(gdb)require('../shared/gdb209.cjs').validate(files[0].bytes);
+    else if(name==='overlay'&&!inspect&&files.length===1&&/\.kml$/i.test(files[0].name)){
+      const {geojson}=require('./kml205.cjs').kml(files[0].bytes,{layer});
+      return importFile(name,[{name:'input.geojson',bytes:new TextEncoder().encode(geojson)}]);
+    }
     else if (inspect==='layers' || inspect==='extent' || layer!==undefined || choose) {
       if(files.length!==1 || !/\.(?:gpkg|sqlite)$/i.test(files[0].name) ||
           new TextDecoder().decode(files[0].bytes.subarray(0,16))!=='SQLite format 3\0')
