@@ -1,4 +1,7 @@
 {
+  "Save Results: Co-locations": "保存共址结果",
+  "Coloc Indices": "共址编码",
+  "Categories start at 1. Missing values stay empty.": "类别从 1 开始编号。缺失值保留为空。",
   "Raw Rate Map": "原始率地图",
   "Raw rate": "原始率",
   "Mapped": "制图值",

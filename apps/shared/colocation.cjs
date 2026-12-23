@@ -57,4 +57,6 @@ function coLegend(data,options={},strict=false){
   });
   return {legend,order};
 }
-module.exports={schemes,coOptions,coLegend};
+// Match statmaps19::run on the native and Wasm hosts.
+const coLimit=50000,coField='CO_I';
+module.exports={schemes,coOptions,coLegend,coLimit,coField};

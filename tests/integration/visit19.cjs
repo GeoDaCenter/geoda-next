@@ -28,7 +28,14 @@ async function maps19(step){
     }
     throw Error(step+' '+test+' '+document.body.innerText.slice(-220));
   }
-  if(step==='save'){q('#colocation-save').click();return;}
+  if(step==='save'){
+    q('.map-settings').click();
+    await wait(()=>q('#colocation-save')?.offsetHeight);
+    q('#colocation-save').click();
+    await wait(()=>q('[data-save-codes][open]'));
+    q('[data-save-codes] [type=submit]').click();
+    return;
+  }
   if(step==='colocation'){
     for(const name of ['zika_d','mic_d']){
       const input=()=>q('[data-candidate][value="'+name+'"]');
@@ -36,6 +43,8 @@ async function maps19(step){
       input().click();
       await wait(()=>input().checked);
     }
+    await wait(()=>q('[data-co-ok]:enabled'));
+    q('[data-co-ok]').click();
   }
   if(step==='movie'){
     await wait(()=>q('[data-stat-field]'));
@@ -122,7 +131,7 @@ async function visit19(h){
     await h.capture(kind);
     if(kind==='colocation'){
       await h.study(maps19,'save');
-      report.codes=await h.table(table19,'COLOC');
+      report.codes=await h.table(table19,'CO_I');
     }else await h.close();
   }
   return report;

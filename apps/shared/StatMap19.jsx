@@ -5,7 +5,7 @@ import {usePlotPng} from './PlotSettings.jsx';
 import {LegendOptions,legendLabel,ink,legendPng} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
 import {WindowFrame} from './WindowFrame.jsx';
-import {CoFields} from './CoFields.jsx';
+import {CoFields,CoDialog} from './CoFields.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
@@ -16,7 +16,7 @@ import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
 import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
-import {coLegend} from './colocation.cjs';
+import {coLegend,coLimit,coField} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -330,7 +330,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const star=clusterSource==='dbscan30'&&opts?.star===true;
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
-  const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||match&&sources.length<2));
+  const [setup,setupCo]=useState(match&&!state.savedView);
+  const [showSettings,toggleSettings]=useState(opts?.showSettings??movie);
   const [co,configureCo]=useState(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
@@ -405,12 +406,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     const {order,legend}=coloc;
     record?.(x,{...co,showSettings},{legend:order.map(i=>legend[i]),othersCode:data.mismatch,
       matches:data.matches.map((count,i)=>({code:Number(data.labels[i]),count})),
-      outputs:meta.keys.length<=1000?{keys:meta.keys,values:data.codes}:undefined});
+      outputs:meta.keys.length<=coLimit?{keys:meta.keys,values:data.codes}:undefined});
   },[coloc,settings,showSettings,error]);
   function editCo(order,colors){
     configureCo({...co,coOrder:order.map(i=>coloc.legend[i].key),coColors:order.map(i=>colors[i])});
   }
-  const [output,rename]=useState('COLOC');
   const active=useRef(false);
   function emit(phase,slots=[],mode='replace'){
     live.current.send({owner,phase,slots,mode,base:live.current.rev});
@@ -444,12 +444,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const {layout}=backdrop;
   const selected=new Set(state.selectedSlots||[]);
   const fields=['Variable','Compare with'];
-  async function save(){
-    if(!data||busy||x.length<2)return;
-    wait(true);fail('');
-    try{await query({model:'save_colocation',keys:meta.keys,fields:[{field:output.trim(),values:data.codes}]});}
-    catch(e){fail(e.message);}
-    finally{wait(false);}
+  async function saveMatch(field){
+    if(!coloc||busy)throw Error('Check map options.');
+    wait(true);
+    try{await query({model:'save_colocation',keys:meta.keys,fields:[{field,values:data.codes}]})}
+    finally{wait(false)}
   }
   const ramp=single&&data&&data.breaks.length<10?data.legend.slice(0,data.breaks.length+1).map((l,i)=>colors[i]||l.color):[];
   const panels=match?(coloc?[{...data,legend:coloc.legend,coOrder:coloc.order,editCo}]:[]):
@@ -481,7 +480,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
     {match&&<>
       <button onClick={()=>edit('#co-scheme')}>{t('Set up Co-locations…')}</button>
-      <button onClick={()=>edit('#colocation-name')}>{t('Save Results…')}</button>
+      <button data-co-results="" disabled={!coloc} onClick={()=>saveCodes(true)}>{t('Save Results…')}</button>
       {openSource&&<details>
         <summary>{t('Open Unique Values Map')}</summary>
         {x.map(f=><button key={f} data-co-source={f} onClick={()=>openSource(f)}>{f}</button>)}
@@ -489,12 +488,18 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     </>}
     <hr/>
   </>};
+  if(setup)return <div className="stat-view" data-study="colocation" data-compact="true">
+    <style>{css}</style>
+    <CoDialog run={query} integer={columns} close={applied=>applied?setupCo(false):onClose()}
+      open={(fields,options)=>{configureCo(options);choose(fields)}}/>
+  </div>;
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
     {creating&&data&&<MapCategoryDialog {...{state,query,owner,send,data}} field={x[0]} method={style} target="Map"
       close={()=>create(false)} onStore={(definition,field)=>{
         create(false);select(0,field);classify('custom:'+definition.title);
       }}/>}
+    {savingCodes&&coloc&&<SaveCodes match close={()=>saveCodes(false)} save={saveMatch}/>}
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
@@ -541,8 +546,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
           <CoFields {...{columns,x,co,configureCo,data,coloc,editCo}} choose={next=>{display(null);choose(next)}}/>
-          <label>{t('Result variable')}<input id="colocation-name" value={output} onChange={e=>rename(e.target.value)}/></label>
-          <button className="primary" disabled={!coloc||!output.trim()} id="colocation-save" onClick={save}>{t('Save Categories')}</button>
+          <button className="primary" disabled={!coloc} id="colocation-save" onClick={()=>saveCodes(true)}>{t('Save Results…')}</button>
         </>}
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
           <option value="asc">Ascending</option><option value="desc">Descending</option>
@@ -556,21 +560,31 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   </div>;
 }
 
-function SaveCodes({save,close}){
+function SaveCodes({save,close,match=false}){
+  const t=usePlotText(),[include,check]=useState(true);
+  const title=t(match?'Save Results: Co-locations':'Save Categories');
   const ref=useRef(null);
-  const [field,setField]=useState('CATEGORIES'),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [field,setField]=useState(match?coField:'CATEGORIES'),[error,fail]=useState(''),[busy,wait]=useState(false);
   useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
-  return <dialog ref={ref} aria-label="Save Categories" onCancel={e=>busy?e.preventDefault():close()}>
+  return <dialog ref={ref} aria-label={title} data-save-codes="" onCancel={e=>busy?e.preventDefault():close()}>
     <form onSubmit={async e=>{
-      e.preventDefault();wait(true);
-      try{await save(field.trim());close()}catch(err){fail(err.message);wait(false)}
+      e.preventDefault();
+      if(busy||!include||!field.trim())return;
+      wait(true);
+      try{await save(field.trim());close()}catch(err){fail(t(err.message));wait(false)}
     }}>
-      <h3>Save Categories</h3>
-      <label>New variable name <input autoFocus value={field} onChange={e=>setField(e.target.value)}/></label>
-      <p>Categories start at 1. Missing values stay empty.</p>
+      <h3>{title}</h3>
+      {match&&<label><input type="checkbox" checked={include} disabled={busy}
+        onChange={e=>check(e.target.checked)}/> {t('Coloc Indices')}</label>}
+      <label>{t(match?'Variable Name':'New variable name')}
+        <input autoFocus disabled={busy||!include} value={field} onChange={e=>{setField(e.target.value);fail('')}}/>
+      </label>
+      {!match&&<p>{t('Categories start at 1. Missing values stay empty.')}</p>}
       {error&&<p role="alert">{error}</p>}
-      <button type="button" disabled={busy} onClick={close}>Cancel</button>
-      <button disabled={busy||!field.trim()}>OK</button>
+      <footer>
+        <button type="button" disabled={busy} onClick={close}>{t(match?'Close':'Cancel')}</button>
+        <button className="primary" type="submit" disabled={busy||!include||!field.trim()}>{t('OK')}</button>
+      </footer>
     </form>
   </dialog>;
 }
@@ -599,6 +613,11 @@ export function StatMap(props){
 
 export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
+.stat-view [data-save-codes]{padding:18px;border:1px solid #b8cad8;border-radius:10px;width:min(330px,78vw);color:inherit}
+.stat-view [data-save-codes]::backdrop{background:#142f4938}
+.stat-view [data-save-codes] form{display:grid;gap:14px}
+.stat-view [data-save-codes] h3{margin:0}
+.stat-view [data-save-codes] footer{display:flex;justify-content:flex-end;gap:8px}
 .stat-view .map-period{margin-top:-4px;display:grid;gap:8px;padding:10px;background:#e7f0f5;border-radius:6px}
 .stat-view .map-period label{min-width:0;overflow-wrap:anywhere}
 .stat-view .map-fields{margin:auto;background:white;border-radius:10px;padding:18px;width:min(340px,90%)}

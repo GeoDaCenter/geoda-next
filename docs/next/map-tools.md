@@ -102,8 +102,8 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 - 选择 2 至 16 个不同的整数变量。比较前核对各列代码含义。用 `geoda_view_update` 传入 `excludeCodes:[0]`，让共同为 0 的位置与不匹配的位置一起归入 Others。空数组恢复全部类别。
 - `summary.matches` 给出筛选前的共同编码和计数。`summary.legend` 按显示顺序返回色块、标签、可见性和计数。改变顺序时，`coOrder` 应包含所有 `key`，包括隐藏项、Others 和存在时的 No data。可用 `coColors` 依次传入十六进制颜色。LISA 等预设仅为已有的编码提供标签和颜色。
-- `geoda_analysis_rows` 按源记录键分页返回分类代码。`geoda_colocation_save` 接受 `epoch`、`id`、新列名 `field`，返回新版本、列名、记录数和 Others 的编码。缺失值为 null。写入后重新读取窗口列表。
-- 用 `kind:"mapView"`、`style:"unique"` 和一个数值字段打开独立地图，每列支持至多 64 个非缺失值类别。自动创建共址地图、读取和保存其结果支持至多 1000 行。
+- `geoda_analysis_rows` 按源记录键分页返回分类代码。`geoda_colocation_save` 接受 `epoch`、`id`、可选的新列名 `field`（默认为 `CO_I`，重名时拒绝写入），返回新版本、列名、记录数和 Others 的编码。缺失值为 null。写入后重新读取窗口列表。
+- 用 `kind:"mapView"`、`style:"unique"` 和一个数值字段打开独立地图，每列支持至多 64 个非缺失值类别。自动创建共址地图、分页读取和保存其结果支持至多 50,000 行。每页最多读取 100 行。
 
 ### 第六章率地图和第七章直方图
 

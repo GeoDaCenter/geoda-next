@@ -12,7 +12,7 @@ async function controls(kind){
   }
   const candidates=()=>all('[data-candidate]');
   const chosen=()=>candidates().filter(c=>c.checked).sort((a,b)=>a.dataset.variable-b.dataset.variable).map(c=>c.value);
-  const submit=()=>document.querySelector('.atool [type=submit],.region21 [type=submit],#model-run,#colocation-save');
+  const submit=()=>document.querySelector('.atool [type=submit],.region21 [type=submit],#model-run,[data-co-ok]');
   const check=(ok,step)=>{if(!ok)throw Error(kind+' '+step)};
   const click=async el=>{check(el&&!el.disabled,'missing or disabled control');el.click();await tick()};
   if(kind==='regression'){

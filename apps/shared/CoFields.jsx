@@ -55,17 +55,17 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}){
 
 // One draft per dialog. A changed field set invalidates the previous preview
 // immediately, even while the host is answering a previous request.
-export function CoDialog({run,close,open}){
+export function CoDialog({run,close,open,integer}){
   const t=usePlotText(),ref=useRef(null),query=useRef(run),queue=useRef(Promise.resolve());
   query.current=run;
-  const [columns,setColumns]=useState([]),[x,choose]=useState([]);
+  const [columns,setColumns]=useState(integer??[]),[x,choose]=useState([]);
   const [co,configureCo]=useState({coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]});
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,lock]=useState(false);
   useEffect(()=>{
     let live=true;
     const el=ref.current;
     el.showModal();
-    queue.current=query.current({model:'statmap',method:'metadata'}).then(meta=>{
+    if(!integer)queue.current=query.current({model:'statmap',method:'metadata'}).then(meta=>{
       if(live)setColumns(meta.integer);
     }).catch(e=>{if(live)fail(e.message)});
     return ()=>{live=false;el.close()};
@@ -91,11 +91,11 @@ export function CoDialog({run,close,open}){
   async function submit(){
     if(!coloc||busy)return;
     lock(true);
-    try{await open(x,co);close()}
+    try{await open(x,co);close(true)}
     catch(e){fail(e.message);lock(false)}
   }
   return <dialog ref={ref} data-co-dialog="" aria-labelledby="co-title"
-    onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+    onCancel={e=>{e.preventDefault();if(!busy)close(false)}}>
     <style>{`
       [data-co-dialog]{width:min(410px,88vw);max-height:88vh;overflow:hidden;box-sizing:border-box;border:1px solid #b5cbd9;border-radius:10px;padding:16px;color:inherit;background:white}
       [data-co-dialog]::backdrop{background:#142f4938}
@@ -116,7 +116,7 @@ export function CoDialog({run,close,open}){
       </div>
       {error&&<small role="alert">{t(error)}</small>}
       <footer>
-        <button type="button" data-co-close="" onClick={close}>{t('Close')}</button>
+        <button type="button" data-co-close="" onClick={()=>close(false)}>{t('Close')}</button>
         <button type="button" data-co-ok="" className="primary" disabled={!coloc} onClick={submit}>{t('OK')}</button>
       </footer>
     </fieldset>

@@ -13,7 +13,7 @@ const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,get
 const localMaps=Object.keys(localFields);
 const timedLisaKinds=['localBi','lisa26','gearyLocal','getis','getisStar'];
 const {cartOptions}=require('./cartogram.cjs');
-const {coOptions,schemes}=require('./colocation.cjs');
+const {coOptions,schemes,coLimit}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
 const {moranKinds,moranOptions,validGeography}=require('./moranViews.cjs');
 const {pairKinds,pairOptions}=require('./pairViews.cjs');
@@ -112,7 +112,7 @@ function matchBudget(o,n){
   return n<=4096&&o.neighborCount<n&&n*o.neighborCount<=1000000&&(n<=1000||!o.matchPermutations);
 }
 function autoRestore(view,data){
-  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=1000)&&view.fields.length<=(view.kind==='pcp'?pcpLimit:32)&&
+  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=(view.kind==='colocation'?coLimit:1000))&&view.fields.length<=(view.kind==='pcp'?pcpLimit:32)&&
     canRestoreFields(view,data)&&viewFields(view).every(f=>view.fields.includes(f)||Object.hasOwn(data.columns,f)||
       localMaps.includes(view.kind)&&Object.hasOwn(data.textConditions??{},f)&&
         (view.options.horizontalField===f&&view.options.hm==='unique'||view.options.verticalField===f&&view.options.vm==='unique')||
