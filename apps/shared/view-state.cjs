@@ -376,6 +376,13 @@ const matchDisplay={background:'#ffffff',outlines:true,heatMap:false,heatAuto:tr
   meanCenters:false,centroids:false,spanningTree:false,thiessen:false,treeWidth:'normal',treeColor:'#276f98',
   connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
   highlight:'#162f45',selectedFill:'#ffc363',selectedOpacity:0,neighborColor:'#ffc363',shape:'rectangle',status:true};
+function mapShapeStyle(o={}){
+  const keys=['meanCenters','centroids','spanningTree','thiessen'];
+  const settings=Object.fromEntries([...keys,'treeWidth','treeColor'].map(k=>[k,o[k]??matchDisplay[k]]));
+  if(keys.some(k=>typeof settings[k]!=='boolean')||!['light','normal','strong'].includes(settings.treeWidth)||
+    typeof settings.treeColor!=='string'||!/^#[0-9a-f]{6}$/i.test(settings.treeColor))return null;
+  return settings;
+}
 const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 const matchPanels=['cardinality','graphs','selection','field','gearyMulti'];
@@ -633,6 +640,9 @@ function viewState(kind,fields,options={},rect){
     }
   }
   if(kind==='mapView'){
+    const shapes=mapShapeStyle(options);
+    if(!shapes)return null;
+    Object.assign(view.options,shapes);
     if(options.shape!=null&&!['rectangle','circle','line'].includes(options.shape))return null;
     view.options.shape=options.shape??'rectangle';
     if(options.status!=null&&typeof options.status!=='boolean')return null;
@@ -839,4 +849,4 @@ function plotDraft(kind,views){
     if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
   }
 }
-module.exports={cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={mapShapeStyle,cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

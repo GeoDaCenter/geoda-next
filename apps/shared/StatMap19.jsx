@@ -19,6 +19,8 @@ import {pointPicker} from './pointPicker.ts';
 import {registerLisaMap} from './lisa-image.mjs';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
+import {mapShapeStyle} from './view-state.cjs';
+import {useShapeLayers} from './ShapeLayers.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
 import {useWindowBase} from './WindowBase.jsx';
 import {useSvgNavigation} from './CartogramNavigation.jsx';
@@ -123,7 +125,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   },[navigation?.ref,tools?.resizeMap]);
   const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
-    if(backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
+    if(tools.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
     const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
     const rows=order.map(i=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
@@ -206,7 +208,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
-      {network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
+      {tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
@@ -499,6 +501,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const [shape,setShape]=useState(opts?.shape??'rectangle');
+  const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(opts));
   const [status,showStatus]=useState(opts?.status??true);
   const [saveSelection,promptSelection]=useState(false);
   const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
@@ -507,6 +510,9 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const backdrop=useWindowBase({single,outline,opts,state,queue,live,refresh,
     camera:single?camera:null,ratio,overlays:single&&state.mapLayers?.length>1});
   const stack=useLisaLayers({geo:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
+  const shapes=useShapeLayers({epoch:state.epoch,geo:backdrop.layout,enabled:single,zoom:camera[2],
+    data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find(l=>l.active)?.name??'Map'},
+    run:query,display:shapeStyle,setDisplay:setShapeStyle});
   const network=useMapGraph({saved:opts?.mapGraph,run:query,epoch:state.epoch,activeWeights:state.activeWeights,
     weightNames:state.weightNames,centers:backdrop.layout.locations,selected:state.selectedSlots||[]});
   const graphKey=JSON.stringify(network.summary);
@@ -514,12 +520,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{...shapeStyle,camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+      {...(single?{shapesReady:shapes.ready,shapeError:shapes.error}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,shapeStyle,shapes.ready]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -593,8 +599,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
-    ...(single?{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,single,...(single?{stack,shapes,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+    ...(single?{...shapes.pages,'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
@@ -637,6 +643,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {savingCodes&&coloc&&<SaveCodes match close={()=>saveCodes(false)} save={saveMatch}/>}
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
+    {single&&shapes.dialog}
+    {single&&shapes.error&&<div className="map-shape-error" role="alert">{shapes.error}</div>}
     {saveSelection&&<StudySelection state={state} run={query} close={()=>promptSelection(false)}/>}
     {single&&backdrop.prompt}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
@@ -836,6 +844,11 @@ export const css=`
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
 .stat-view:is([data-study=mapView],[data-study=colocation],[data-study=cartogram]){container:singlemap / inline-size;position:relative}
 .stat-view[data-compact=true]{grid-template-columns:minmax(0,1fr)}
+.stat-view[data-study=mapView] .nm-save{margin:0;display:grid;gap:12px}
+.stat-view[data-study=mapView] .nm-save label{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.stat-view[data-study=mapView] .nm-save input[type=text]{min-width:0;width:130px}
+.stat-view[data-study=mapView] .xp-row{display:flex;gap:8px;justify-content:end}
+.stat-view[data-study=mapView] .map-shape-error{position:absolute;z-index:4;bottom:25px;left:10px;padding:6px;background:Canvas;color:CanvasText}
 .stat-view[data-study=mapView]>section{flex-direction:column;min-width:0}
 .stat-view[data-study=mapView] .stat-panel{min-height:0}
 .stat-view[data-study=mapView] .cart-tools{display:flex;gap:3px;padding:3px 7px;background:#f7fafc;flex:none;overflow-x:auto}

@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {gwt} from './geometry18.mjs';
+import {gwt,layoutPoint} from './geometry18.mjs';
 import {shapeFields} from './geometry-outputs.cjs';
 import menu from './geometry18.json';
 import {usePlotText} from './locale.jsx';
@@ -9,15 +9,15 @@ const widths={light:.5,normal:1,strong:2};
 
 // Output from the Rust geometry model is in degrees. Use the exact Mercator
 // transform of the owning map. Refitting an overlay would shift its features.
-function artwork(result,extent){
-  const [left,top,w,h]=extent,rad=Math.PI/180;
-  const project=([x,y])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
+function artwork(result,{projection,extent},zoom){
+  const [left,top,w,h]=extent??[],rad=Math.PI/180;
+  const project=projection?point=>layoutPoint(projection,point):([x,y])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
   const points=result.points.map(project);
   if(result.method==='tree')return <path data-tree-edges={result.edges.length} vectorEffect="non-scaling-stroke"
     d={result.edges.map(([a,b])=>'M'+points[a]+'L'+points[b]).join('')}/>;
   if(result.method==='thiessen')return <path data-cells={result.rings.length} vectorEffect="non-scaling-stroke"
     d={result.rings.map(r=>r.length?'M'+r.map(project).join('L')+'Z':'').join('')}/>;
-  return points.map(([cx,cy],i)=><circle key={i} {...{cx,cy}} r="2.1" vectorEffect="non-scaling-stroke"/>);
+  return points.map(([cx,cy],i)=><circle key={i} {...{cx,cy}} r={2.1/zoom} vectorEffect="non-scaling-stroke"/>);
 }
 
 function TreeFile({request,run,close,layer}){
@@ -116,14 +116,14 @@ function ShapeFields({method,request,close,run}){
   </dialog>;
 }
 
-export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult}){
+export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}){
   const t=usePlotText();
-  const points=useMemo(()=>data.geometry.every(g=>g?.type==='Point'),[data.geometry]);
+  const points=useMemo(()=>data.pointsOnly??data.geometry.every(g=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
   const [ready,setReady]=useState({});
   const [error,report]=useState('');
   const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);
   query.current=run;
-  const supported=!!geo.extent&&data.keys.length<=50000;
+  const supported=!!(geo.extent||geo.projection)&&data.keys.length<=50000;
   function request(method){
     if(method==='tree'&&treeResult)return Promise.resolve(treeResult);
     const key=epoch+'/'+method;
@@ -152,8 +152,8 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
     }
     return ()=>{stale=true};
   },[active,epoch,supported,points]);
-  const shapes=useMemo(()=>geo.extent?Object.fromEntries(Object.entries(ready).map(([method,result])=>
-    [method,artwork(result,geo.extent)])):{},[ready,geo]);
+  const shapes=useMemo(()=>geo.extent||geo.projection?Object.fromEntries(Object.entries(ready).map(([method,result])=>
+    [method,artwork(result,geo,zoom)])):{},[ready,geo,zoom]);
   const update=patch=>setDisplay(prev=>({...prev,...patch}));
   function toggle(method,label){
     const key=layers[method];

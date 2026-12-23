@@ -326,7 +326,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
     if (category && !v.busy && spec?.model==='save_category_preview') return saveMds(epoch,spec);
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
-    if (v?.kind==='neighborMatch'&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch){
+    if (['neighborMatch','mapView'].includes(v?.kind)&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch){
       if(spec?.model==='shape_dialog')return tableTool(require('../shared/geometry-outputs.cjs').shapePreset(epoch,spec));
       if(spec?.model==='shape_fields')return saveMds(epoch,spec);
     }
@@ -376,7 +376,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
     // acknowledgement or a time change without altering the analysis.
     const task=spec.model==='statmap'&&spec.method==='basemap'?'backgroundBusy':
       spec.model==='weights22'&&spec.options?.action==='lisaGraph'?'graphBusy':
-      spec.model==='geometry'&&v.kind==='neighborMatch'?'overlayBusy':'busy';
+      spec.model==='geometry'&&['neighborMatch','mapView'].includes(v.kind)?'overlayBusy':'busy';
     if (v[task]) throw Error('Please wait for the current calculation.');
     if(spec.job){
       if(v.kind!=='tsne'||spec.model!=='cluster_tool'||spec.method!=='tsne'||spec.job.id!==epoch+'/'+v.id)

@@ -15,11 +15,18 @@ export function gwt(result, layer, field) {
   return rows.join('\n')+'\n';
 }
 
+const rad=Math.PI/180;
+const mercatorPoint=([x,y])=>[x*rad,Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))];
+
+// Keep projection coefficients serializable for linked windows.
+export function layoutPoint({mercator,middleX,middleY,z},point){
+  const [x,y]=mercator?mercatorPoint(point):point;
+  return [310+(x-middleX)*z,250+(middleY-y)*z];
+}
+
 export function mapLayout({points,outlines,rings},mercator=false){
   if(mercator){
-    // One affine transform covers the tile bounds, foreground paths and brush.
-    const rad=Math.PI/180;
-    const project=([x,y])=>[x*rad,Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))];
+    const project=mercatorPoint;
     points=points.map(project);
     outlines=outlines?.map(part=>part.map(r=>r.map(project)));
     rings=rings?.map(r=>r.map(project));
@@ -32,8 +39,9 @@ export function mapLayout({points,outlines,rings},mercator=false){
   for(const ring of rings||[]) ring.forEach(include);
   for(const part of outlines||[]) for(const ring of part) ring.forEach(include);
   const z=Math.min(588/(right-left||1e-8),468/(top-bottom||1e-8));
-  const project=([x,y])=>[310+(x-(left+right)/2)*z,250+((top+bottom)/2-y)*z];
+  const plane={mercator:false,middleX:(left+right)/2,middleY:(top+bottom)/2,z};
+  const project=point=>layoutPoint(plane,point);
   const path=ring=>'M'+ring.map(p=>project(p).map(x=>+x.toFixed(3)).join(',')).join('L')+'Z';
   const extent=mercator?[(left+right)/2-310/z,-(top+bottom)/2-250/z,620/z,500/z]:undefined;
-  return {...(extent?{extent}:{}),locations:points.map(project),areas:outlines?.map(o=>o.map(path).join('')),cells:rings?.map(path)};
+  return {projection:{...plane,mercator},...(extent?{extent}:{}),locations:points.map(project),areas:outlines?.map(o=>o.map(path).join('')),cells:rings?.map(path)};
 }
