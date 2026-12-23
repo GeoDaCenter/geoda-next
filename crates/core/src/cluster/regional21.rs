@@ -409,6 +409,14 @@ pub(crate) fn run(
         return Err("Reduce the number of links for tree clustering.".into());
     }
     let rows = transform(ds, x, &o.transform)?;
+    let raw = transform(ds, x, &Transform::Raw)?;
+    // Recutting SCHC reuses snapshots. Include untransformed means for
+    // each cut so the report cannot retain centers from the initial fit.
+    let summarize = |labels: &[usize], k| -> Result<Value, String> {
+        let mut result = report(&rows, x, labels, k, &adj)?;
+        result["statistics"]["rawCenters"] = json!(super::means(&raw, labels, k).0);
+        Ok(result)
+    };
     if o.explain && n > 32 {
         return Err("Step-by-step matrices support up to 32 observations.".into());
     }
@@ -419,7 +427,7 @@ pub(crate) fn run(
         // GeoDa's SCHC slider uses merge rank, not the dissimilarity.
         for k in 2..=n.min(20) {
             let (groups, count) = labels(&forest(n, &edges[..n - k], &vec![true; n - k]));
-            let mut snap = report(&rows, x, &groups, count, &adj)?;
+            let mut snap = summarize(&groups, count)?;
             snap["k"] = json!(k);
             cuts.push(snap);
         }
@@ -428,7 +436,7 @@ pub(crate) fn run(
         prune(&rows, &edges, &controls, &o)
     };
     let (ids, count) = labels(&forest(n, &edges, &keep));
-    let mut result = report(&rows, x, &ids, count, &adj)?;
+    let mut result = summarize(&ids, count)?;
     result["n"] = json!(n);
     result["k"] = json!(count);
     result["requested"] = json!(o.k);

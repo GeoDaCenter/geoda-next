@@ -202,6 +202,19 @@ function centerReport(lines,r,labelFor,t,subtitle,o){
   return lines.join('\n')+'\n';
 }
 
+export function regionalText(data,o,method,linkage,weights,r,labelFor,t){
+  const {field,num}=reportCells(t),m=r.metrics,s=r.statistics;
+  const lines=[field('Method',method),field('Data set',data.name),field('Observations',data.keys.length),
+    field('Weights',t(weights)),field('Requested regions',r.requested),field('Actual regions',r.k)];
+  if(linkage)lines.push(field('Linkage',t(linkage)));
+  if(o.bound>0)lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+num(o.bound)));
+  else if(o.method!=='schc')lines.push(field('Min Region Size',o.minSize??1));
+  lines.push(field('Distance Function',t(distances[o.distance])),field('Transformation',t(transforms[o.transform])));
+  return centerReport(lines,{x:s.fields,centers:s.rawCenters,sizes:m.sizes,groups:s.within,
+    total:m.totalSS,within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio,
+    boundSums:r.boundSums},labelFor,t,'',o);
+}
+
 export function repairText(data,o,method,weights,fit,source,labelFor,t){
   const {field,num,row}=reportCells(t);
   const r=source?fit.spatial.before:fit;

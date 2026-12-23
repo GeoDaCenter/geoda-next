@@ -8,7 +8,9 @@ import {edgeId123} from './cuts123.mjs';
 import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
-import {RegionWeights,RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields} from './Spatial21.jsx';
+import {ReportTextArea} from './TextReport.jsx';
+import {regionalText} from './Partition18.jsx';
+import {weightsChoices,RegionWeights,RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
 import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {buildGeometry} from './Models.jsx';
@@ -146,15 +148,18 @@ export function Regional21({kind,time,data,run,onClose,selected,record,view,init
     else if(autoRestore(restore,data))compute();
     else fail(t('Review settings and run again.'));
   },[]);
+  const text=useMemo(()=>connected&&r?.statistics?.rawCenters?
+    regionalText(data,o,titles[kind],kind==='schc'?links[o.linkage]:kind==='redcap'?fullOrder[o.linkage]:null,
+      weightsChoices(data)[o.weights]??o.weights,r,labelFor,t):null,[connected,r,o,kind,data,time,t]);
   useEffect(()=>{
     if(!connected||!r)return;
     const summary=regionalSummary(data.keys,r);
     if(summary.members)summary.members.tree=treePayload(data,r);
-    record?.(fields,o,{...summary,...(time?{inputLabels:fields.map(labelFor),
+    record?.(fields,o,{...summary,...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:fields.map(labelFor),
       ...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),k:r.k,requested:r.requested,boundSums:r.boundSums,
       cuts:r.cuts?.map(row=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
       merges:r.merges,trace:r.trace.map(({edge,reduction})=>({edge:r.edges[edge].slice(0,2).map(i=>data.keys[i]),reduction}))});
-  },[o,r,time]);
+  },[o,r,time,text]);
   const page=regionPage=>{update({regionPage});article.current.scrollTop=0;};
   const tabs={...(kind==='schc'?{tree:'Dendrogram'}:{}),summary:'Summary',map:'Cluster Map',...(r?.steps?{steps:'Step by step'}:{})};
   const pages=regionalPages({r:connected&&o.regionPage==='map'&&r,article,style:{shape:o.shape,background:o.background},update,
@@ -206,6 +211,10 @@ export function Regional21({kind,time,data,run,onClose,selected,record,view,init
       <div className="top21"><strong>{data.name} · {data.keys.length} {t('observations')}</strong>
         <output>{selected.length} {t('selected')}</output><button onClick={onClose}>{t('Close')}</button></div>
       {error&&<p role="alert">{error}</p>}
+      {text&&o.regionPage==='summary'&&<details data-region-text="">
+        <summary>{t('Cluster summary')}</summary>
+        <ReportTextArea title={t('Cluster summary')} name={kind+'-report'} text={text} epoch={epoch} height={310}/>
+      </details>}
       {r?<TreeResult labelFor={labelFor} result={r} options={o} update={connected?update:undefined} output={connected?output:undefined} {...{data,kind,selected,run,...link}} onCut={k=>patch({k})}/>:
         <p>{t(kind==='schc'?'Only adjacent clusters can merge. Run to explore alternative cuts in the dendrogram.':
         'Build a spanning tree and split it into contiguous regions. Use a minimum bound to restrict eligible cuts.')}</p>}
