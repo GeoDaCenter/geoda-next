@@ -228,8 +228,8 @@ export const workspaceTools=[
     {epoch,id,part:choice('plot','legend'),layout:{type:'object',properties:legendPlacement,required:[],additionalProperties:false},format:choice('png','svg','bmp'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read fitted scatter matrix pages with physical fields and period axisLabels. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('tsne_control','Read progress or request Stop for an interactive t-SNE fit in an open window. Stop keeps the latest completed step. Read the workspace again for the ready result. For tool-initiated fits set stopIteration on view_open or view_update.',
-    {epoch,id,action:choice('status','stop')},['epoch','id','action']),
+  tool('tsne_control','Read progress or request Stop for an interactive t-SNE fit in an open window. Stop keeps the latest completed step. Read the workspace again for the ready result. For tool-initiated fits set stopIteration on view_open or view_update. Use report for a completed fit to read the localized iteration log, sampled errors before updates and final cost, independent of replay.',
+    {epoch,id,action:choice('status','stop','report')},['epoch','id','action']),
   tool('embedding_weights','Preview or create named weights from all unrotated MDS axes or the displayed t-SNE frame (up to 5000 rows). For band, omit threshold for max–min. For band or knn, set power for inverse distance. KNN defaults to four neighbors and source order. Use tieSeed with random ties. Use manual, maximum or adaptive bandwidth for kernel. Inspect saved links with geoda_weights.',
     {epoch,id,action:choice('preview','create'),name:string(128),idField:string(),kind:choice('band','knn','kernel'),
       threshold:number(0,1e15),k:integer(1,4999),power:integer(1,10),ties:choice('source','random','all'),tieSeed:integer(0,4294967295),kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),
@@ -1770,6 +1770,12 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_tsne_control'){
     if(prior?.kind!=='tsne')throw Error('Choose an open t-SNE window.');
+    if(args.action==='report'){
+      const out=prior.ready&&host.analysisRows(prior.id);
+      if(!out?.iterationLog)throw Error('Wait for the t-SNE calculation to finish.');
+      const {iterations,kl}=prior.summary;
+      return {epoch,id:prior.id,iterations,kl,trace:out.trace,text:out.iterationLog};
+    }
     const progress=await host.query(epoch,{model:'cluster_tool',method:'tsne',job:{id:prior.id,action:args.action}});
     current();
     return {epoch,id:prior.id,...progress};

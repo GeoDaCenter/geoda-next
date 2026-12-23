@@ -21,6 +21,35 @@ export async function saveReport(text,epoch,name,t){
   return t(window.study?'Saved':'Download requested for')+' '+name+'.txt';
 }
 
+export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs}){
+  const t=usePlotText(),area=React.useRef(null);
+  const [menu,show]=useState(false),[busy,wait]=useState(false),[notice,message]=useState('');
+  const select=()=>{area.current.focus();area.current.select();show(false)};
+  async function copy(){
+    const {selectionStart:a,selectionEnd:b}=area.current;
+    try{await navigator.clipboard.writeText(text.slice(a,b)||text);show(false);message(t('Copied'))}
+    catch{select()}
+  }
+  async function save(){
+    show(false);wait(true);message('');
+    try{message(await saveReport(text,epoch,name,t))}
+    catch(e){message(t(e.message))}
+    finally{wait(false)}
+  }
+  return <div data-text-log="" onKeyDown={e=>{if(e.key==='Escape'&&menu){e.stopPropagation();show(false)}}}>
+    <div className="abar" role="group" aria-label={t('Report')}>
+      <button type="button" data-save-report="" disabled={busy} onClick={save}>{t('Save Results as Text')}</button>
+      <button type="button" onClick={copy}>{t('Copy')}</button>
+      {menu&&<><button type="button" data-select-report="" {...selectAttrs} onClick={select}>{t('Select All')}</button>
+        <button type="button" onClick={()=>show(false)}>{t('Cancel')}</button></>}
+      <span role="status">{notice}</span>
+    </div>
+    <textarea ref={area} aria-label={title} readOnly value={text}
+      onContextMenu={e=>{e.preventDefault();e.stopPropagation();show(true)}}
+      style={{width:'100%',height,whiteSpace:'pre',fontFamily:'ui-monospace,monospace',tabSize:14}}/>
+  </div>;
+}
+
 export function TextReport({text,epoch,name,saveAttrs,...attrs}){
   const t=usePlotText();
   const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState(null);

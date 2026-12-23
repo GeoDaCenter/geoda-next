@@ -1,3 +1,4 @@
+import {ReportTextArea} from './TextReport.jsx';
 import {ClassicIcon} from './ClassicIcon.jsx';
 import {SeedControl} from './SeedControl.jsx';
 import {clusterSwatch} from './clusterViews.cjs';
@@ -266,7 +267,7 @@ export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect,
   );
 }
 
-export function Playback({ result, children, comparison, index, set, pauseRef, exact }) {
+export function Playback({ epoch, iterationLog, result, children, comparison, index, set, pauseRef, exact }) {
   const t=usePlotText();
   const [step,setStep]=useState('');
   const frames = result.frames;
@@ -358,6 +359,10 @@ export function Playback({ result, children, comparison, index, set, pauseRef, e
       {result.trace?.length>0&&<ErrorTrace52 trace={result.trace} frames={frames}
         index={index} limit={limit} seek={seek} final={result.metrics.kl}/>}
       <small>{frames.length} {t('sampled frames. Drag to pause and select.')}</small>
+      {iterationLog&&<details className="region-audit" data-iteration-log="">
+        <summary>{t('Iteration log')}</summary>
+        <ReportTextArea title={t('Iteration log')} name="t-SNE" text={iterationLog} epoch={epoch}/>
+      </details>}
       {result.trace && <details className="region-audit" data-trace="">
         <summary>{t('Iteration errors')} · {t('Final cost')} {result.metrics.kl.toFixed(6)}</summary>
         <p>{t('Only entries with saved coordinates can be opened.')}</p>

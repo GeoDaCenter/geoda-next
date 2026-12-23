@@ -793,6 +793,11 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
     [result, kind, fields, data, axes, angles, frame]
   );
+  // Iteration errors precede the update. The final KL is evaluated separately.
+  const iterationLog=useMemo(()=>tsne&&result?.trace?[
+    t('Final cost')+': '+result.metrics.kl.toFixed(6),
+    ...result.trace.slice().reverse().map(({iteration,error})=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
+  ].join('\n'):null,[tsne,result,t]);
   const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
   const displayCoords=useMemo(()=>(mds||tsne)&&plotStyle.standard&&coords?.length<=5000?
@@ -876,13 +881,14 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
         result.coordinates.map((p,i)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
     }
+    if(iterationLog)summary.outputs={...summary.outputs,iterationLog,trace:result.trace};
     if((multiple||isRate)&&time)summary.inputLabels=inputLabels;
     if(reports){
       summary.reportCount=reports.length;
       summary.outputs={...summary.outputs,reports};
     }
     record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
-  },[result,time,rateSync,failedPeriod,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
+  },[result,time,rateSync,failedPeriod,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,iterationLog,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -1211,7 +1217,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>{t('Select affected records')}</button>}
             </p>}
             {tsne && !mapped && (
-              <Playback result={result} index={index} set={seekFrame} pauseRef={pauseReplay}
+              <Playback epoch={epoch} iterationLog={iterationLog} result={result} index={index} set={seekFrame} pauseRef={pauseReplay}
                 exact={step=>compute(null,[],step)} comparison={data.geometry&&data.keys.length<=5000?points=>(
                 <section data-replay-locations="" style={{minWidth:0}}>
                   <Regions {...{data,onSelect,onPreview,onCancel,mode}} selected={active}
