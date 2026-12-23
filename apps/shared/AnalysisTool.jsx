@@ -1,3 +1,4 @@
+import {expandedColumns,periodLabel} from './time20.mjs';
 import {useDark,paper} from './Appearance.jsx';
 import {useMapGraph,graphMark} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
@@ -462,7 +463,7 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
   const t=usePlotText(),night=useDark();
@@ -551,6 +552,8 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
     );
   const [fields, setFields] = useState(()=>saved&&view.fields.length?view.fields:rateSetup?.fields??init()),
     [params, setParams] = useState(()=>restored&&Object.keys(restored.params).length?restored.params:rateSetup?.params??defaults());
+  const labelFor=f=>periodLabel(time,f);
+  const inputLabels=fields.map(labelFor);
   // Rates is a change of method within the current map. Keep the event,
   // base and classification, even while displaying the fixed SMR bands.
   const [revising,revise]=useState(false),[rateVersion,renew]=useState(0);
@@ -620,7 +623,7 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
     let live=true;
     function accept(fit){
       if(!live)return;
-      if(pca)rememberPca(pcaLog,fields,pcaOptions,fit.pca);
+      if(pca)rememberPca(pcaLog,inputLabels,pcaOptions,fit.pca);
       if(tsne)openFrame(fit,saved.captureIteration);
       if(zoning)fit={...fit,searchOptions:analysisSpec(view).options};
       show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
@@ -712,7 +715,7 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
-      if(pca)rememberPca(pcaLog,fields,pcaOptions,answer.pca);
+      if(pca)rememberPca(pcaLog,inputLabels,pcaOptions,answer.pca);
       if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
       const displayed=useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer;
@@ -801,12 +804,13 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
       summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
         result.coordinates.map((p,i)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
     }
+    if(multiple&&time)summary.inputLabels=inputLabels;
     if(reports){
       summary.reportCount=reports.length;
       summary.outputs={...summary.outputs,reports};
     }
     record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
-  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
+  },[result,time,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -900,7 +904,7 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
             {t('Use textbook variables')} ({example.length})
           </button>}
-          {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
+          {multiple && <VariablePicker key={pickerKey} columns={expandedColumns(columns,time)} {...{fields,labelFor}} min={minimum} onChange={selectFields}/>}
           {isRate&&<RateFields {...{columns,fields}} choose={selectFields}/>}
           {!isRate && !multiple && !centroids && fields.map((field, i) => (
             <label key={i}>
@@ -1156,13 +1160,13 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {result.pca && <>
-              <PcaResults reports={reports} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
+              <PcaResults reports={reports} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               {groupButtons}
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>
               <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox" data-pca-reverse=""
                 checked={reverse} onChange={e=>setReverse(e.target.checked)}/>{t('Reverse {pc} sign in plots and maps').replace('{pc}','PC'+(axes[1]+1))}</label>
-              {data.keys.length<=5000 && <ContributionPlot {...{fields,data,result,onSelect}} selected={active} index={axes[0]}/>}
+              {data.keys.length<=5000 && <ContributionPlot {...{fields,data,result,onSelect,labelFor}} selected={active} index={axes[0]}/>}
 
             </>}
             {spatialScores && (

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1627,6 +1627,13 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版逐一实开 Conditional Scatter Plot、Map、Histogram、Box Plot。参考[卷一条件散点图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_21_condscat1.png)。变量框与 Time Variable Options 顺序为横向分组、纵向分组、X 和 Y，后三种只有一个分析变量。箱线图实开 Save Selection，默认 SELECTED、1、0，未含邻居。
 - 两端支持逐项选期、同步和窗口内保存选择，条件地图标题、图例、导出、条件图坐标与菜单标年。MCP/WebMCP geoda_view_open / update 按 fields 同序传 syncFields，仅列出有效分组。切图种、移除或恢复分组，按用途保留开关。
 - visit411 中文 Electron 和英文 Chromium 通过。Oaxaca 四组联动中固定 p_CAR，9 格共 570 行，转单条件箱线图、9 组直方图，再转双条件地图，验证分面计数、年份、三个时间开关、取消保存选择、项目恢复和重新联动。桌面测试使用原生菜单，浏览器走工具栏。见 runs/phase411/map.png。
+
+### 19.1.3　PCA 同组跨期连选、报告与重建 · 阶段 412
+
+- 实开旧版 Oaxaca PCA Settings，点选 p_PJOB (2000) 后两次 Shift + ↓，三期一起运行。SVD、Standardize (Z)、Components = 2，Save 勾选 PC1 和 PC2。对照[卷二 PCA 结果图](https://lanselin.github.io/introbook_vol2/pics/pics20/20_03_pca_results.png)核对载荷与相关系数平方中的年份。
+- 共享候选列表在保留点击切换的同时支持 Shift 单击和 Shift + ↑/↓ 追加可见区间，超上限整段拒绝。分析列表按时间组展开，可按原始列或组名和年份搜索。PCA 报告、得分、载荷、重建工作表及贡献图显示年标，实际计算与写表用原始字段。MCP/WebMCP 的 summary.inputLabels 和 geoda_pca_report 可读当次显示名。重建说明和载荷按钮补中英文，修正深色表头、得分条背景。
+- visit412 在 macOS Electron 中文和 Chromium 英文均通过。570 行，特征值 1.768132、0.730595、0.501272，Kaiser 1、旧版建议 2、首次累计达到 95% 为 3。核对第一成分三个相关系数平方、得分逐项求和、报告、保存默认勾选与表头对比度至少 4.5。截图 runs/phase412/components.png。
+- 本地候选 dist/GeoDa-Next-Teaching-412，深度签名校验、打包 MCP 76+10、69 份样本和 75 个 Web 文件校验通过。按工作区现有构建打包，未安装，未对并行修改中的回归代码作验收。
 
 ## 复核依据
 

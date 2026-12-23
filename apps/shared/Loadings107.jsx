@@ -22,19 +22,19 @@ export function Loadings107({result:r,fields,count,setCount,signs,setSigns,locke
   return <section data-loading-grid={count} data-variance={fit.cumulative[count-1]}>
     <div className="abar">
       {standard&&fit.kaiser>0&&<button data-use-kaiser="" type="button" disabled={locked}
-        onClick={()=>setCount(fit.kaiser)}>Use Kaiser count · {fit.kaiser}</button>}
+        onClick={()=>setCount(fit.kaiser)}>{t('Use Kaiser count')} · {fit.kaiser}</button>}
       <label>{t('Highlight')} |{t('Loading')}| &gt; <input type="number" min="0" max="1" step="0.01" data-loading-limit=""
         style={{width:80}} value={threshold} onChange={e=>edit(e.target.value)}/></label>
       {!valid&&<span role="alert">{t('Enter a cutoff from 0 to 1.')}</span>}
     </div>
     <p>{count} {t('components explain')} {(100*fit.cumulative[count-1]).toFixed(1)}% {t('of the variance. Select a column to inspect it. Reverse a column to change the direction of its scores and loadings.')}</p>
     <div style={{maxHeight:380,overflow:'auto'}}>
-      <table aria-label="Compare signed PCA loadings"><thead style={{position:'sticky',top:0,background:'#f3f8fa'}}>
+      <table aria-label={t('Compare signed PCA loadings')}><thead style={{position:'sticky',top:0,background:'light-dark(#f3f8fa,#202f40)',color:'light-dark(#173f5a,#e2edf8)'}}>
         <tr><th>{t('Variable')}</th>{ids.map(k=><th key={k}>
           <button type="button" data-loading-pc={k} aria-pressed={k===j} style={{borderBottom:k===j?'3px solid #137878':''}}
             onClick={()=>focus(k)}>{pc(k)}</button></th>)}</tr>
         <tr><th>{t('Reverse')}</th>{ids.map(k=><th key={k}><input type="checkbox" data-loading-flip={k}
-          aria-label={'Reverse '+pc(k)} checked={sign(k)<0} disabled={locked} style={{width:16,minHeight:16}}
+          aria-label={t('Reverse')+' '+pc(k)} checked={sign(k)<0} disabled={locked} style={{width:16,minHeight:16}}
           onChange={()=>{flip(k);focus(k)}}/></th>)}</tr>
       </thead><tbody>{fields.map((name,i)=><tr key={name}><th>{name}</th>{ids.map(k=>{
         const v=sign(k)*fit.loadings[k][i];

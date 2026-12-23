@@ -25,6 +25,7 @@ const style=`
 const pair=v=>v.map(x=>number(x)).join(', ');
 import {usePlotText} from "./locale.jsx";
 function Example(){
+  const t=usePlotText();
   const id=useId();
   const [mode,pick]=useState(0);
   const fit=symmetric2(1,3,2);
@@ -41,26 +42,26 @@ function Example(){
     </g>;
   }
   return <div className="example62" data-matrix62={JSON.stringify({v,product,spectral,values:fit.lambda})}>
-    <svg role="img" aria-label={'Input '+pair(v)+' and product '+pair(product)} viewBox="0 0 204 204">
+    <svg role="img" aria-label={t('Input {v} and product {product}').replace('{v}',pair(v)).replace('{product}',pair(product))} viewBox="0 0 204 204">
       <path d="M12 102H192 M102 12V192" stroke="#9fb6c6"/>
       {arrow(product,'p','#cb580a')}{arrow(v,'v','#006f72')}
       <text x="184" y="116" fontSize="11">x</text><text x="88" y="17" fontSize="11">y</text>
       <circle cx="102" cy="102" r="2.5" fill="#173f5a"/>
     </svg>
     <article>
-      <strong>Symmetric matrix A = [[1, 3], [3, 2]]</strong>
+      <strong>{t('Symmetric matrix')} A = [[1, 3], [3, 2]]</strong>
       {['Vector (1, 2)','Eigenvector 1','Eigenvector 2'].map((title,i)=>
-        <button type="button" key={title} data-vector62={i} aria-pressed={mode===i} onClick={()=>pick(i)}>{title}</button>)}
-      <p style={{color:'#006f72'}}>v = ({pair(v)})</p>
-      <p style={{color:'#ad4902'}}>Av = ({pair(product)})</p>
+        <button type="button" key={title} data-vector62={i} aria-pressed={mode===i} onClick={()=>pick(i)}>{t(title)}</button>)}
+      <p style={{color:'light-dark(#006f72,#74d9ce)'}}>v = ({pair(v)})</p>
+      <p style={{color:'light-dark(#ad4902,#ffb580)'}}>Av = ({pair(product)})</p>
       <p>VΛVᵀv = ({pair(spectral)})</p>
-      {mode>0?<p>Av = λv · λ = {number(fit.lambda[mode-1])}. {mode===2?'A negative eigenvalue reverses the direction.':'The transformed vector keeps its direction.'}</p>:
-        <p>Switch to either eigenvector and compare its direction before and after multiplication.</p>}
+      {mode>0?<p>Av = λv · λ = {number(fit.lambda[mode-1])}. {t(mode===2?'A negative eigenvalue reverses the direction.':'The transformed vector keeps its direction.')}</p>:
+        <p>{t('Switch to either eigenvector and compare its direction before and after multiplication.')}</p>}
     </article>
   </div>;
 }
 
-function Worksheet({data,fields,result,transform,onSelect}){
+function Worksheet({data,fields,labelFor=f=>f,result,transform,onSelect}){
   const t=usePlotText();
   const [keep,take]=useState(result.pca.reaches95);
   const [index,pick]=useState(0),[second,compare]=useState(1);
@@ -70,44 +71,44 @@ function Worksheet({data,fields,result,transform,onSelect}){
   const at=Number(record)-1,n=data.keys.length;
   const valid=record.trim()!==''&&Number.isInteger(at)&&at>=0&&at<n;
   const view=valid?model.inspect(at,index,second,keep):null;
-  const options=fields.map((f,i)=><option key={f} value={i}>{f}</option>);
+  const options=fields.map((f,i)=><option key={f} value={i}>{labelFor(f)}</option>);
   const label=transform==='z'?'Correlation':transform==='center'&&result.pca.solver==='SVD'?'Covariance':'Scaled cross-product';
   const divisor=result.pca.divisor??(n-1);
   return <div className="factors62"><style>{style}</style>
     <details data-example62=""><summary>{t('Textbook example · matrix and eigenvectors')}</summary><Example/></details>
-    <p>For the fitted data, X is {transform==='z'?'standardized':'the transformed matrix'}. With {n} records, λ = σ² / {divisor}.
-      Each row below is one component of X = UΣVᵀ and XᵀX / {divisor} = VΛVᵀ.</p>
+    <p>{t(transform==='z'?'Standardized matrix':'Transformed matrix')} X · n = {n} · λ = σ² / {divisor}.
+      {' '}{t('Each row represents one component.')} X = UΣVᵀ · XᵀX / {divisor} = VΛVᵀ.</p>
     <div className="controls62">
       <label>{t('Variable i')} <select data-i62="" value={index} onChange={e=>pick(+e.target.value)}>{options}</select></label>
       <label>{t('Variable j')} <select data-j62="" value={second} onChange={e=>compare(+e.target.value)}>{options}</select></label>
       <label>{t('Record')} <input type="number" min="1" max={n} value={record} data-record62="" onChange={e=>seek(e.target.value)}/></label>
       <button type="button" data-link62="" disabled={!valid} onClick={()=>onSelect([at],'replace')}>
-        {valid?'Select ID '+data.keys[at]:'Select record'}</button>
+        {valid?t('Select ID')+' '+data.keys[at]:t('Select record')}</button>
     </div>
     <div className="controls62">
       <label>{t('Keep')} {keep} / {fields.length} <input type="range" min="1" max={fields.length} value={keep}
         data-keep62="" onChange={e=>take(+e.target.value)}/></label>
       <button type="button" data-limit62="" onClick={()=>take(result.pca.reaches95)}>{t('Reach 95%')}</button>
       <button type="button" data-all62="" onClick={()=>take(fields.length)}>{t('All components')}</button>
-      <span>{number(100*result.pca.cumulative[keep-1])}% of variance</span>
+      <span>{number(100*result.pca.cumulative[keep-1])}{t('% of variance')}</span>
     </div>
     {view?<div data-summary62={JSON.stringify({cov,estimate:view.estimate,input:view.input,spectral:view.spectral,restored:view.restored,share:view.share})}>
       <div className="summary62">
-        <div>Input X · {fields[index]}<strong>{number(view.input)} → {number(view.estimate)}</strong>
-          Residual {number(view.input-view.estimate)}</div>
-        <div>Original units<strong>{number(view.original)} → {number(view.restored)}</strong>
-          Residual {number(view.original-view.restored)}</div>
-        <div>{label} · i, j<strong>{number(cov)} → {number(view.spectral)}</strong>
-          Residual {number(cov-view.spectral)}</div>
+        <div>{t('Input X')} · {labelFor(fields[index])}<strong>{number(view.input)} → {number(view.estimate)}</strong>
+          {t('Residual')} {number(view.input-view.estimate)}</div>
+        <div>{t('Original units')}<strong>{number(view.original)} → {number(view.restored)}</strong>
+          {t('Residual')} {number(view.original-view.restored)}</div>
+        <div>{t(label)} · i, j<strong>{number(cov)} → {number(view.spectral)}</strong>
+          {t('Residual')} {number(cov-view.spectral)}</div>
       </div>
-      <div className="scroll62"><table aria-label="Contributions to reconstruction">
+      <div className="scroll62"><table aria-label={t('Contributions to reconstruction')}>
         <thead><tr>{['PC','λ','σ','U','Vᵢ','Vⱼ','UσVᵢ','VᵢλVⱼ'].map(k=><th key={k}>{k}</th>)}</tr></thead>
         <tbody>{view.terms.map((term,k)=><tr key={k} data-kept={k<keep}>
           <th>{k+1}</th>{Object.entries(term).map(([key,value])=>
-            <td key={key} title={value==null?'Zero singular value':String(value)}>{value==null?'—':number(value)}</td>)}
+            <td key={key} title={value==null?t('Zero singular value'):String(value)}>{value==null?'—':number(value)}</td>)}
         </tr>)}</tbody>
       </table></div>
-      <small>Values on the right use only the retained components. A zero singular value contributes zero.</small>
+      <small>{t('Values on the right use only the retained components. A zero singular value contributes zero.')}</small>
     </div>:<p role="alert">Choose a record from 1 to {n}.</p>}
   </div>;
 }

@@ -34,7 +34,7 @@ export function PcaAxes({axes,setAxes,fields}) {
   </div>
 }
 
-function ScoreWorksheet({data,fields,result,transform,onSelect}){
+function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}){
   const t=usePlotText();
   const [component,pick]=useState(0);
   const [row,show]=useState(0);
@@ -64,9 +64,9 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
         <th>{t('Loading')}</th><th>{t('Product')}</th><th>r²</th></tr></thead>
       <tbody>{rows.map(({field,value,input,loading,product,r2})=>
         <tr key={field} data-score-name={field} data-score-r2={r2} data-score-product={product}>
-          <th scope="row">{field}</th>
+          <th scope="row">{labelFor(field)}</th>
           {[value,input,loading,product].map((v,i)=><td key={i} title={String(v)}>{number(v)}</td>)}
-          <td title={String(r2)} style={{background:'linear-gradient(to right,#bfe6df '+pct(r2)+',transparent 0)'}}>{(100*r2).toFixed(1)}%</td>
+          <td title={String(r2)} style={{background:'linear-gradient(to right,light-dark(#bfe6df,#205653) '+pct(r2)+',transparent 0)'}}>{(100*r2).toFixed(1)}%</td>
         </tr>)}</tbody>
     </table></div>
     <p>{t('Sum of products')} <b data-score-sum={sum}>{number(sum)}</b> · {pc(component)} {t('Score')} <b data-score-value={score}>{number(score)}</b></p>
@@ -75,7 +75,7 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
 
 import {ScoreDialog} from './ScoreDialog.jsx';
 
-export function PcaResults({reports,fields,options,run,fit,reversed,data,result,onSelect}){
+export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reversed,data,result,onSelect}){
   const t=usePlotText();
   const report=React.useRef(null);
   const [omit,setOmit]=useState([]);
@@ -91,7 +91,8 @@ export function PcaResults({reports,fields,options,run,fit,reversed,data,result,
   const [menu,showMenu]=useState(false);
   const [preview,showText]=useState(false);
   const [worksheet,showSheet]=useState(false);
-  const matrices=reportTables(fields,fit);
+  const labels=fields.map(labelFor);
+  const matrices=reportTables(labels,fit);
   const text=reports.join('\n\n---\n\n');
   const indices=(names??[]).map((_,i)=>i+1).filter(k=>!omit.includes(k));
   const chosen=indices.map(k=>names[k-1].trim());
@@ -167,13 +168,13 @@ export function PcaResults({reports,fields,options,run,fit,reversed,data,result,
     </ScoreDialog>}
     {data&&<details data-loadings-panel="" onToggle={e=>expand(e.currentTarget.open)}>
       <summary>{t('Compare signed loadings and select high or low scores')}</summary>
-      {grid&&<Loadings107 {...{result,fields,count,setCount,signs,setSigns,onSelect}} locked={!!names} standard={options.transform==='z'}/>}
+      {grid&&<Loadings107 fields={labels} {...{result,count,setCount,signs,setSigns,onSelect}} locked={!!names} standard={options.transform==='z'}/>}
     </details>}
     {data&&<details data-score-panel="" onToggle={e=>showSheet(e.currentTarget.open)}>
       <summary>{t('Calculate a component score')}</summary>
-      {worksheet&&<ScoreWorksheet key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
+      {worksheet&&<ScoreWorksheet labelFor={labelFor} key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
     </details>}
-    {data&&<Reconstruction62 {...{data,fields,result,onSelect}} transform={options.transform}/>}
+    {data&&<Reconstruction62 labelFor={labelFor} {...{data,fields,result,onSelect}} transform={options.transform}/>}
     <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();e.stopPropagation();showMenu(true)}}>
       {menu && <div className="abar" role="group" aria-label={t('Report')}>
         <button onClick={download}>{t('Save Results as Text')}</button>
@@ -220,7 +221,7 @@ export function contributors(data,fields,result,index=0) {
   return {top,bottom,columns,extent};
 }
 
-export function ContributionPlot({fields,data,result,selected,index,onSelect}) {
+export function ContributionPlot({fields,data,labelFor=f=>f,result,selected,index,onSelect}) {
   const t=usePlotText();
   const {top,bottom,columns,extent}=React.useMemo(()=>contributors(data,fields,result,index),[data,fields,result,index]);
   const x=i=>68+364*i/(columns.length-1);
@@ -230,11 +231,11 @@ export function ContributionPlot({fields,data,result,selected,index,onSelect}) {
     <summary>{pc(index)} · {t('Parallel Coordinate Plot')}</summary>
     <p>{t('Top contributors by squared correlation. Values are shown in sample standard deviations.')}</p>
     <button data-bottom-decile="" onClick={()=>onSelect(bottom,'replace')}>{t('Select bottom 10%')} ({bottom.length})</button>
-    <svg viewBox="0 0 500 220" aria-label="Standardized contributors">
+    <svg viewBox="0 0 500 220" aria-label={t('Standardized contributors')}>
       <path d="M68 112H432" stroke="#99afbd" strokeDasharray="3 4"/>
       {top.map(({name,squared},i)=><g key={name}>
         <line x1={x(i)} x2={x(i)} y1={30} y2={194} stroke="#7394a6"/>
-        <text x={x(i)} y={18} fontSize={11} textAnchor="middle" fill="currentColor">{name}</text>
+        <text x={x(i)} y={18} fontSize={11} textAnchor="middle" fill="currentColor">{labelFor(name)}</text>
         <text x={x(i)} y={211} fontSize={11} textAnchor="middle" fill="currentColor">{pct(squared)}</text>
       </g>)}
       {order.map(i=><path key={i} data-contributor-slot={i}
