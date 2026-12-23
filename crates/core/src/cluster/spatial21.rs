@@ -578,7 +578,14 @@ pub(crate) fn run(
     let mut moves = vec![];
     let mut before = Value::Null;
     let mut labels;
-    let mut saved = None;
+    // Evaluate fit in transformed space, but show cluster means in source
+    // units on both sides of a connectivity repair.
+    let raw = if o.mode == "repair" {
+        Some(transform(ds, x, &Transform::Raw)?)
+    } else {
+        None
+    };
+    let mut source_ids = None;
     if !o.indicator.is_empty() {
         let values = ds.numeric(&o.indicator);
         if values.len() != n
@@ -599,9 +606,7 @@ pub(crate) fn run(
             .iter()
             .map(|v| ids.binary_search(&(*v as i64)).unwrap())
             .collect();
-        // Classic Make Spatial reports means in the original units even
-        // when the within/between sums of squares use standardized columns.
-        saved = Some((ids, transform(ds, x, &Transform::Raw)?));
+        source_ids = Some(ids);
     } else {
         if !(2..=n.min(20)).contains(&o.k) {
             return Err("Choose 2–20 clusters.".into());
@@ -789,8 +794,10 @@ pub(crate) fn run(
     }
     if o.mode == "repair" {
         before = report(&rows, &names, &labels, o.k, &adj)?;
-        if let Some((ids, raw)) = &saved {
+        if let Some(ids) = &source_ids {
             before["statistics"]["sourceIds"] = json!(ids);
+        }
+        if let Some(raw) = &raw {
             before["statistics"]["rawCenters"] = json!(means(raw, &labels, o.k).0);
         }
         if counts(&adj, &vec![0; n], 1)[0] > 1 {
@@ -819,8 +826,10 @@ pub(crate) fn run(
         }
     }
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
-    if let Some((ids, raw)) = &saved {
+    if let Some(ids) = &source_ids {
         result["statistics"]["sourceIds"] = json!(ids);
+    }
+    if let Some(raw) = &raw {
         result["statistics"]["rawCenters"] = json!(means(raw, &labels, o.k).0);
     }
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,

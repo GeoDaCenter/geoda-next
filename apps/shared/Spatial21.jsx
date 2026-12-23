@@ -6,7 +6,8 @@ import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useRef} from 'react';
 import {usePlotText} from './locale.jsx';
 import {randomSeed128} from './preferences128.mjs';
-import {populationFloor} from './Partition18.jsx';
+import {ReportTextArea} from './TextReport.jsx';
+import {populationFloor,repairText} from './Partition18.jsx';
 import {clusterSummary} from './clusterViews.cjs';
 import {clusterPages} from './ClusterPages.jsx';
 import {autoRestore} from './view-state.cjs';
@@ -147,7 +148,7 @@ export function RegionResults({labelFor=f=>f,hideMap=false,onSaveError,page,styl
       </details>}
     </>}
     {s?.before && <div className="top21">
-      <button onClick={()=>choose(!source)}>{t(source?'Show contiguous result':'Show original clusters')}</button>
+      <button data-toggle-source="" onClick={()=>choose(!source)}>{t(source?'Show contiguous result':'Show original clusters')}</button>
       <button disabled={!changed.length} onClick={()=>onSelect(changed,'replace')}>{t('Select changed')} · {changed.length}</button>
       {!!s.moves.length&&<span>{s.moves.length} {t('component moves')}</span>}
     </div>}
@@ -234,10 +235,13 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const alreadyConnected=named&&r?.spatial?.before?.metrics.components.every(n=>n===1);
   const original=!!(o.sourceClusters&&r?.spatial?.before);
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
+  const text=React.useMemo(()=>connected&&r?.spatial?.before&&shown?.statistics?.rawCenters?
+    repairText(data,o,o.indicator?'Make Spatial':o.method==='kmeans'?'SC K Means':methods[o.method],
+      weightsChoices(data)[o.weights]??o.weights,r,original,labelFor,t):null,[connected,r,shown,data,o,time,t,original]);
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
-  },[shown,o,time]);
+    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
+  },[shown,o,time,text]);
   const style={shape:o.shape,background:o.background};
   const update=p=>set(prev=>({...prev,...p}));
   const modesXY=['auto','manual','include','only'];
@@ -338,6 +342,10 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
       {r?.axesComparison&&<Features127 fits={r.axesComparison} change={setAxis} {...{axis,data,selected,...link}}/>}
+      {text&&<details data-repair-text="">
+        <summary>{t('Cluster summary')} · {t(original?'Before repair':'After repair')}</summary>
+        <ReportTextArea key={String(original)} title={t('Cluster summary')} name={kind+(original?'-before':'-after')} text={text} epoch={epoch} height={310}/>
+      </details>}
       {r?<RegionResults labelFor={labelFor} hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{t(named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.')}</p>}
     </article>

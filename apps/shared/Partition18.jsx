@@ -202,6 +202,37 @@ function centerReport(lines,r,labelFor,t,subtitle,o){
   return lines.join('\n')+'\n';
 }
 
+export function repairText(data,o,method,weights,fit,source,labelFor,t){
+  const {field,num,row}=reportCells(t);
+  const r=source?fit.spatial.before:fit;
+  const m=r.metrics,s=r.statistics;
+  const lines=[t(source?'Before repair':'After repair'),field('Method',t(method)),
+    field('Data set',data.name),field('Observations',data.keys.length),field('Number of Clusters',m.sizes.length),
+    field('Weights',t(weights)),field('Transformation',t(transforms[o.transform]))];
+  if(o.indicator)lines.push(field('Select Cluster Indicator',labelFor(o.indicator)));
+  else{
+    const city=['kmedians','pam'].includes(o.method);
+    lines.push(field('Distance Function',t(distances[o.distance??(city?'manhattan':'euclidean')])));
+    if(o.method==='ward')lines.push(field('Linkage',t(describe(o)[0])));
+    else{
+      lines.push(field('Seed',o.seed));
+      if(o.method==='pam')lines.push(field('Initialization Method','LAB'));
+      else{
+        if(o.method==='spectral')lines.push(field('Neighbors',o.neighbors));
+        lines.push(field('Initialization Method',o.method==='kmedians'||o.init==='random'?t('Random'):'KMeans++'),
+          field('Initialization Re-runs',o.starts),field('Maximum Iterations',o.iterations));
+      }
+    }
+  }
+  const bound=fit.spatial.bound;
+  if(bound)lines.push(field('Minimum Bound',labelFor(bound.field)+' ≥ '+num(bound.minimum)));
+  lines.push('',row([t('Cluster'),t('Connected parts'),...(s.sourceIds?[t('Original')]:[])]),
+    ...m.components.map((v,i)=>row(['C'+(i+1),v,...(s.sourceIds?[s.sourceIds[i]]:[])])));
+  return centerReport(lines,{x:s.fields,centers:s.rawCenters,sizes:m.sizes,groups:s.within,
+    total:m.totalSS,within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio,
+    boundSums:bound?.[source?'initial':'final']},labelFor,t,'',o);
+}
+
 export function densityText(name,method,o,labels,r,t){
   const {field,num}=reportCells(t);
   const lines=[field('Method',method),field('Data set',name),field('Observations',r.values.length),
