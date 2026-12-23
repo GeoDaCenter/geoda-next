@@ -80,6 +80,11 @@ for(const key of ['tsls_spreg_1_True','tsls_spreg_0_False','gm_lag_spreg_0_None'
   'jac_exponential_10_2_0','jac_power_4_1_1','vector_eps']){
   specs['optimization_'+key]=optimization[key].spec;
 }
+const contracts=require('../reference/spreg-contracts.json').cases;
+for(const key of ['labels_0','labels_1','public_masked','public_one','public_case','public_relative',
+  'public_all','ogmm_tsls_True_0','cuts_cityblock_4','jac_power_8_2_0']){
+  specs['contracts_'+key]=contracts[key].spec;
+}
 specs.standaloneLM=require('../reference/spreg-extended.json').cases['grid/olshac'].spec;
 const keys=Object.keys(specs);
 const views=[];
@@ -155,6 +160,7 @@ const timer=setInterval(()=>{
     const effects=[...document.querySelectorAll('[data-probit-table]')].map(t=>
       t.closest('#model-output').querySelector('[data-marginal-effects]').rows.length).sort();
     if(effects.join(',')!=='3,4')throw Error('Missing lagged marginal effects');
+    if(document.querySelectorAll('#model-tex').length!==2)throw Error('Missing Probit LaTeX export');
     if(!document.body.textContent.includes('spreg OGMM'))throw Error('Missing OGMM covariance note');
     const tools=document.querySelector('#model-tools');
     tools.open=true;

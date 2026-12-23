@@ -29,7 +29,7 @@ LIMITED = {
     'hard_bound':'model dependent stability checks',
     'dissimilarity':'weighted built-in distances and distance matrices',
     'islands':'components subject to quorum, singleton for attribute scoring only',
-    'options':'NSLX BFGS scalar/vector eps, gtol, norm, maxiter, xrtol, c1, c2, hess_inv0, return_all, disp',
+    'options':'NSLX BFGS scalar/vector eps, finite_diff_rel_step (validated only), gtol, norm, maxiter, xrtol, c1, c2, hess_inv0, return_all, disp',
     'affinity':'precomputed matrix', 'center':'mean, median and midrange for attribute scoring',
     'reduction':'sum, mean, median and max for attribute scoring',
 }
@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -80,6 +80,10 @@ def recipes():
 def classify(name, p, group, cases):
     if group=='utility':
         return 'utility', 'outside standalone estimator API', None
+    if name=='Probit' and p in ('name_x','name_y','vm','latex','bstart','maxiter'):
+        return 'exercised','Probit fit and report options','contracts/labels_1'
+    if name=='NSLX' and p=='verbose':
+        return 'exercised','structured optimizer trace','contracts/public_verbose'
     if name=='Probit' and p=='predflag':
         return 'exercised','confusion matrix and classification rates','optimization/bfgs_1_1_1'
     if name=='NSLX' and p=='conv_flag':

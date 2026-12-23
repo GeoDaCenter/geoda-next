@@ -95,7 +95,7 @@ def skater_cases(sp, x):
                 'regionalization/cuts/0/score': fit._trace[-1][1].score}
 
 
-def nslx_cases(sp, d, x):
+def nslx_cases(sp, d, x, stable=False):
     from spreg.nslx import nlmod, nslxobj
     from spreg.utils import make_wnslx
     coords = np.column_stack([d['east'], d['north']])
@@ -122,13 +122,17 @@ def nslx_cases(sp, d, x):
                     # reporting derivative in spreg. Compute it independently.
                     wy = nlmod(v[3:], xw, [w], [kind])
                     u = y.ravel() - design @ v[:3] - wy.sum(axis=1)
+                    steps = (v + np.sqrt(np.finfo(float).eps)) - v
                     deriv = []
                     for j, a in enumerate(v[3:]):
                         z = w.copy()
                         log = -w.data if kind == 'exponential' else np.log(w.data)
-                        z.data = np.exp(a * log) * log
+                        slope = np.expm1(steps[j+3]*log) / steps[j+3] if stable else log
+                        z.data = np.exp(a * log) * slope
                         deriv.append(z @ xw[:, j])
-                    return -2 * np.column_stack([design, *deriv]).T @ u
+                    slopes = np.column_stack([design, *deriv])
+                    score = -2 * slopes.T @ u
+                    return score + steps * (slopes**2).sum(axis=0) if stable else score
 
                 settings = dict(return_all=True)
                 if width == 1:
@@ -149,9 +153,16 @@ def nslx_cases(sp, d, x):
                     ref = dict(beta=fit.x, vm=vm, se=np.sqrt(np.diag(vm)), sigma2=sigma, sse=fit.fun)
                     ref.update({'solver/status':fit.status, 'solver/message':fit.message,
                                 'solver/iterations':fit.nit, 'solver/allvecs':fit.allvecs,
-                                'solver/gradient':'analytic'})
+                                'solver/gradient':'stable_forward' if stable else 'analytic'})
+                    controls = dict(verbose=True) if stable else dict(gradient='analytic')
+                    if stable:
+                        ref['solver/sse_path'] = [objective(v) for v in fit.allvecs]
+                        if not flag:
+                            ref['solver/inverse_hessian'] = fit.hess_inv
                     yield f'jac_{kind}_{k}_{width}_{flag}', model(
-                        'nslx', 'none', dep, **opts, var_flag=flag, conv_flag=1, options=options), ref
+                        'nslx', 'none', dep, **opts, var_flag=flag, conv_flag=1, **controls, options=options), ref
+    if stable:
+        return
     # Direct public constructor with forward differences and vector steps.
     eps = [1e-7] * 4
     f = sp.NSLX(d['ne'][:, None], x, coords, params=[(5,np.inf,'exponential')],

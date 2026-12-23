@@ -138,7 +138,9 @@ pub(super) fn run(
             // The public non-regime spreg constructors route "ogmm" through
             // robust_vm with no kernel. Existing projects request the separate
             // two-step estimator, also used by the regime implementations.
-            let mode = obj.remove("ogmm_mode");
+            let mode = obj
+                .remove("ogmm_mode")
+                .or_else(|| (obj.get("robust") == Some(&json!("ogmm"))).then(|| json!("spreg")));
             let public = match mode.as_ref().and_then(Value::as_str) {
                 None if mode.is_none() => false,
                 Some(v @ ("spreg" | "optimal")) if obj.get("robust") == Some(&json!("ogmm")) => {

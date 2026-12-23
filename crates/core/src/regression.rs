@@ -879,6 +879,41 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
+    // Public constructors accept explicit defaults. Normalize once before
+    // selecting an estimator, including when called through a diagnostic.
+    let defaults = matches!(
+        model,
+        "ols" | "lag" | "error" | "gm_lag" | "tsls" | "probit" | "gmm_error"
+    ) || gmm::supports(model)
+        || model.starts_with("panel_");
+    let all = (defaults || matches!(model, "slx" | "sdm" | "sdem" | "gm_sdm" | "gns" | "nslx"))
+        && options["slx_vars"]
+            .as_str()
+            .is_some_and(|v| v.eq_ignore_ascii_case("all"));
+    let zero = defaults && options["slx_lags"] == 0;
+    let auto = model == "probit" && options["bstart"] == false;
+    let mut normalized;
+    let options = if all || zero || auto {
+        normalized = options.clone();
+        let o = normalized
+            .as_object_mut()
+            .ok_or("Expected regression options")?;
+        if all {
+            o.remove("slx_vars");
+        }
+        if zero {
+            if o.contains_key("slx_vars") {
+                return Err("A spatial lag mask needs positive slx_lags".into());
+            }
+            o.remove("slx_lags");
+        }
+        if auto {
+            o.remove("bstart");
+        }
+        &normalized
+    } else {
+        options
+    };
     if options.get("classic_report").is_some() {
         return tests_api::classic_report(ds, weights, model, y, x, options);
     }

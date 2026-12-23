@@ -132,13 +132,20 @@ pub(super) fn estimate(
     };
     #[cfg(not(target_os = "macos"))]
     let native: Option<Spectrum> = None;
-    let canonical = portable.then(|| canonical_spectrum(&a)).transpose()?;
+    let canonical = (portable && supplied.is_none())
+        .then(|| canonical_spectrum(&a))
+        .transpose()?;
+    let portable_basis = if portable {
+        supplied.or(canonical.as_ref())
+    } else {
+        None
+    };
     let spectral = if profile || portable {
         None
     } else {
         supplied.or(native.as_ref())
     };
-    let (eig, basis) = if let Some(spec) = spectral.or(canonical.as_ref()) {
+    let (eig, basis) = if let Some(spec) = spectral.or(portable_basis) {
         let check = LegacyState {
             lambda: 0.,
             phi: 0.,
@@ -303,15 +310,18 @@ pub(super) fn estimate(
         "Replayed archived optimizer and spectral basis. Refit without legacy_state after changing the data."
     }else if spectral.is_some(){
         "Legacy bounded optimizer. A singular trial can stop the search before the likelihood maximum. Use ML_ErrorRE for new studies."
+    }else if portable && supplied.is_some(){
+        "Refit the portable profile likelihood with the saved graph basis."
     }else if portable{
         "Canonical eigenspaces and profiled likelihood. Historical signed bases can yield different estimates."
     }else{
         "Portable profile fit. Historical SciPy stopping points and eigenvector orientations can differ."
     }]});
     if portable {
-        extra["solver"]["canonical_basis"] = json!(true);
+        extra["solver"]["canonical_basis"] = json!(canonical.is_some());
+        extra["solver"]["reused_basis"] = json!(supplied.is_some());
     }
-    if let Some(spec) = spectral {
+    if let Some(spec) = spectral.or(portable_basis) {
         extra["legacy_spectrum"] = json!({"eigenvalues":spec.eigenvalues,"eigenvectors":basis});
     }
     Ok(Estimate {

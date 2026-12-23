@@ -17,6 +17,8 @@ struct Options {
     distances: Option<Matrix>,
     center: Option<String>,
     reduction: Option<String>,
+    #[serde(default)]
+    legacy_scoring: bool,
     criterion: Option<String>,
     model_family: Option<String>,
     scorer: Option<String>,
@@ -445,6 +447,9 @@ pub(super) fn run(
         let residuals = minus(&response, 1., &linear(&z, &beta));
         Ok(dot(&residuals, &residuals))
     };
+    if o.legacy_scoring && !attributes_only {
+        return Err("Legacy reduction requires attribute scoring".into());
+    }
     let mut cuts = vec![];
     let mut scores = vec![];
     let mut removed = vec![];
@@ -458,7 +463,28 @@ pub(super) fn run(
                 .map(|r| score(r))
                 .collect::<Result<Vec<_>, _>>()
             {
-                let v = reduce(parts);
+                // Skater_reg reduces the two children, adding back the
+                // unchanged tree scores. A global mean/median/max differs
+                // as soon as the forest contains more than two trees.
+                let v = if attributes_only
+                    && !o.legacy_scoring
+                    && reduction != "sum"
+                    && parts.len() > 2
+                {
+                    let (u, v) = tree[j];
+                    let mut children = Vec::with_capacity(2);
+                    let mut unchanged = 0.;
+                    for (rows, part) in groups.iter().zip(parts) {
+                        if rows.contains(&u) || rows.contains(&v) {
+                            children.push(part);
+                        } else if !scores.is_empty() {
+                            unchanged += part;
+                        }
+                    }
+                    unchanged + reduce(children)
+                } else {
+                    reduce(parts)
+                };
                 if v < best {
                     best = v;
                     index = Some(j);
@@ -466,8 +492,15 @@ pub(super) fn run(
             }
         }
         let edge = tree.remove(index.ok_or("No full-rank cut meets the regional quorum")?);
-        if !raw && scores.last().is_some_and(|&prev| best > prev) {
-            return Err("Residual sum of squares increased with the number of regions".into());
+        if (!raw || (attributes_only && !o.legacy_scoring))
+            && scores.last().is_some_and(|&prev| best > prev)
+        {
+            return Err(if attributes_only {
+                "Attribute score increased with the number of regions"
+            } else {
+                "Residual sum of squares increased with the number of regions"
+            }
+            .into());
         }
         removed.push(edge);
         scores.push(best);

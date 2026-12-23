@@ -13,16 +13,73 @@ struct Probit {
     bstart: Option<Vec<f64>>,
     return_last: bool,
     predflag: bool,
+    vm: Option<bool>,
+    latex: Option<bool>,
+    name_y: Option<String>,
+    name_x: Option<Vec<String>>,
     legacy_optimizer: bool,
     optim: Option<String>,
     spat_diag: bool,
     scalem: Option<String>,
 }
+fn probit_tex(y: &str, labels: &[String], beta: &[f64], vm: &Matrix, show_vm: bool) -> String {
+    use std::fmt::Write;
+    let escape = |s: &str| {
+        let mut out = String::new();
+        for c in s.chars() {
+            match c {
+                '\\' => out.push_str(r"\textbackslash{}"),
+                '~' => out.push_str(r"\textasciitilde{}"),
+                '^' => out.push_str(r"\textasciicircum{}"),
+                '&' | '%' | '$' | '#' | '_' | '{' | '}' => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                _ => out.push(c),
+            }
+        }
+        out
+    };
+    let mut text = format!("Probit ({})\n", escape(y));
+    text.push_str(
+        r"\begin{tabular}{lrr}
+Variable & Coefficient & Std. Error \\
+",
+    );
+    for (i, name) in labels.iter().enumerate() {
+        writeln!(
+            text,
+            r"{} & {:.7} & {:.7} \\",
+            escape(name),
+            beta[i],
+            vm[i][i].sqrt()
+        )
+        .unwrap();
+    }
+    text.push_str(r"\end{tabular}");
+    if show_vm {
+        writeln!(
+            text,
+            "\nVariance-covariance matrix\n\\begin{{tabular}}{{l{}}}",
+            "r".repeat(labels.len())
+        )
+        .unwrap();
+        for (name, row) in labels.iter().zip(vm) {
+            text.push_str(&escape(name));
+            for v in row {
+                write!(text, " & {v:.7}").unwrap();
+            }
+            text.push_str("\\\\\n");
+        }
+        text.push_str(r"\end{tabular}");
+    }
+    text
+}
 pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, String> {
     let opts: Probit = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let limit = opts.maxiter.unwrap_or(100);
-    if !(1..=200).contains(&limit) {
-        return Err("Choose 1–200 Newton iterations".into());
+    if !(1..=10000).contains(&limit) {
+        return Err("Choose 1–10000 Newton iterations".into());
     }
     let (x, y, n, k) = (&data.design, &data.outcome, data.n, data.k);
     let share = y.iter().sum::<f64>() / n as f64;
@@ -182,7 +239,7 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
             let mut result = inference_result(&beta, &vm, None)?;
             let more = json!({"n":n,"df":n-k,"fitted":fitted,"residuals":u,"pred_error":u,
                 "classification":classes,"generalized":score,"xb":xb,"loglik":ll,
-                "mcfadden":1.-ll/l0,"accuracy":accuracy,"slopes":slopes,
+                "loglik_null":l0,"mcfadden":1.-ll/l0,"accuracy":accuracy,"slopes":slopes,
                 "diagnostics":[test("lr","Likelihood ratio",k,2.*(ll-l0))],
                 "solver":{"method":"Probit Newton","iterations":iteration}});
             result
@@ -197,7 +254,42 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 result["warnings"]=json!(["Probit stopped at the iteration limit without convergence. The last iterate is provisional. Do not interpret inference."]);
             }
             result["marginal"] = inference_result(&slopes, &sv, None)?;
+            result["marginal"]["scale_factor"] = json!(scale);
             result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
+            if opts.vm.is_some()
+                || opts.latex.is_some()
+                || opts.name_y.is_some()
+                || opts.name_x.is_some()
+            {
+                let mut labels = vec!["CONSTANT".to_string()];
+                let defaults: Vec<_> = (1..k).map(|i| format!("var_{i}")).collect();
+                let xs = opts.name_x.as_ref().unwrap_or(&defaults);
+                let response = opts.name_y.as_deref().unwrap_or("dep_var");
+                if xs.len() != k - 1
+                    || xs
+                        .iter()
+                        .map(String::as_str)
+                        .chain([response])
+                        .any(|s| s.trim().is_empty() || s.chars().any(char::is_control))
+                {
+                    return Err("Probit needs one nonempty label per predictor and response".into());
+                }
+                labels.extend_from_slice(xs);
+                let mut report = json!({"name_y":response,"name_x":labels});
+                if opts.vm == Some(true) {
+                    report["vm"] = json!(vm);
+                }
+                if opts.latex == Some(true) {
+                    report["latex"] = json!(probit_tex(
+                        response,
+                        &labels,
+                        &beta,
+                        &vm,
+                        opts.vm == Some(true)
+                    ));
+                }
+                result["report"] = report;
+            }
             if opts.predflag {
                 let mut table = [[0usize; 2]; 2];
                 for (&obs, &pred) in y.iter().zip(&classes) {
@@ -246,6 +338,9 @@ mod wolfe;
 struct Nslx {
     var_flag: Option<u8>,
     conv_flag: Option<Value>,
+    gradient: Option<String>,
+    #[serde(default)]
+    verbose: bool,
     #[serde(default)]
     legacy_optimizer: bool,
     options: Option<bfgs::Settings>,
@@ -294,19 +389,27 @@ pub(super) fn nslx(
     if opts.params.is_some() && (opts.neighbors.is_some() || opts.transform.is_some()) {
         return Err("Use params or a single neighbor and decay setting".into());
     }
-    let params = opts.params.unwrap_or_else(|| {
+    let mut params = opts.params.unwrap_or_else(|| {
         vec![(
             k,
             None,
             opts.transform.unwrap_or_else(|| "exponential".into()),
         )]
     });
+    // A full list follows the original design. A compact list follows the mask.
+    if params.len() > 1 && params.len() == mask.len() {
+        params = vars.iter().map(|&i| params[i].clone()).collect();
+    }
+    for (_, _, kind) in &mut params {
+        kind.make_ascii_lowercase();
+    }
     if params.len() != 1 && params.len() != h {
         return Err("Use one parameter tuple or one per selected variable".into());
     }
     let mut terms = 0usize;
     for (k, band, kind) in &params {
-        if !(2..n).contains(k)
+        if !(1..n).contains(k)
+            || (*k == 1 && kind == "power")
             || band.is_some_and(|d| !d.is_finite() || d <= 0.)
             || !matches!(kind.as_str(), "power" | "exponential")
         {
@@ -338,10 +441,29 @@ pub(super) fn nslx(
         .options
         .as_ref()
         .is_some_and(|s| s.disp.unwrap_or(false));
-    let forward = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
+    let supplied_eps = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
+    let gradient = opts.gradient.as_deref().unwrap_or(if supplied_eps {
+        "forward"
+    } else if opts.legacy_optimizer {
+        "analytic"
+    } else {
+        "stable_forward"
+    });
+    if !matches!(gradient, "analytic" | "forward" | "stable_forward")
+        || (supplied_eps && gradient == "analytic")
+    {
+        return Err("Choose an NSLX gradient compatible with eps".into());
+    }
+    let forward = gradient != "analytic";
     let legacy = opts.legacy_optimizer;
-    let portable =
-        forward || (!legacy && (h > 1 || opts.var_flag == Some(0) || opts.options.is_some()));
+    let joint = (!legacy && h > 1)
+        || opts.var_flag == Some(0)
+        || opts.options.is_some()
+        || opts.gradient.is_some();
+    let portable = joint && (forward || !legacy);
+    let settings = opts.options.unwrap_or_default();
+    let steps = settings.steps(p + h, forward)?;
+
     let mut graphs = vec![Vec::with_capacity(n); params.len()];
     for i in 0..n {
         // Scan blocks in source order. Keep the extra candidate needed to detect a tie.
@@ -414,6 +536,11 @@ pub(super) fn nslx(
         for (m, &j) in vars.iter().enumerate() {
             let idx = m % params.len();
             let power = params[idx].2 == "power";
+            let interval = if beta.is_some() && gradient == "stable_forward" {
+                Some(bfgs::interval(alpha[m], steps[p + m])?)
+            } else {
+                None
+            };
             for (i, row) in graphs[idx].iter().enumerate() {
                 let mut wx = if legacy { lag[i] } else { 0. };
                 for &(d, index) in row {
@@ -432,7 +559,11 @@ pub(super) fn nslx(
                     let term = if portable { libm::exp(arg) } else { arg.exp() }
                         * data.design[j + 1][index];
                     wx += term;
-                    derivative[m][i] += term * log_weight;
+                    derivative[m][i] += term
+                        * match interval {
+                            Some(dx) => libm::expm1(dx * log_weight) / dx,
+                            None => log_weight,
+                        };
                     covariance_design[m][i] += term
                         * if power {
                             log_weight
@@ -487,7 +618,7 @@ pub(super) fn nslx(
     if flag > 1 {
         return Err("NSLX var_flag must be 0 or 1".into());
     }
-    let joint = (!legacy && h > 1) || flag == 0 || opts.options.is_some();
+
     let finish = |mut fit: Profile,
                   alpha: &[f64],
                   iteration: usize,
@@ -553,10 +684,14 @@ pub(super) fn nslx(
     if joint {
         let mut start = qr(&data.design, &data.outcome, Details::FitOnly)?.beta;
         start.extend(&alpha);
-        let (mut fit, hess, it, path) = bfgs::solve(
+        let trace = bfgs::Trace::new(settings.return_all.unwrap_or(false), opts.verbose);
+        let (mut fit, hess, it, trace) = bfgs::solve(
             start,
-            opts.options.unwrap_or_default(),
+            settings,
+            &steps,
+            gradient,
             legacy,
+            trace,
             |v| {
                 let mut f = profile(&v[p..], Some(&v[..p]))?;
                 f.beta.extend_from_slice(&v[p..]);
@@ -565,18 +700,26 @@ pub(super) fn nslx(
             &data.design,
         )?;
         let alpha = fit.beta.split_off(p);
+        let inverse = ((trace.points.is_some() || opts.verbose) && flag == 0).then(|| json!(hess));
         let mut out = finish(fit, &alpha, it, (flag == 0).then_some(hess))?;
+        if let Some(m) = inverse {
+            out["solver"]["inverse_hessian"] = m;
+        }
         out["solver"]["converged"] = json!(true);
-        out["solver"]["gradient"] = json!(if forward { "forward" } else { "analytic" });
+        out["solver"]["gradient"] = json!(gradient);
+        if let Some(values) = trace.objectives {
+            out["solver"]["sse_path"] = json!(values);
+        }
         if flag == 0 {
             out["warnings"]=json!(["The BFGS inverse Hessian depends on the gradient and accepted steps. Standard errors can differ from finite-difference fits."]);
         }
-        if let Some(path) = path {
+        if let Some(path) = trace.points {
             out["solver"]["allvecs"] = json!(path);
         }
         return Ok(out);
     }
     let mut fit = profile(&alpha, None)?;
+    let mut history = opts.verbose.then(|| vec![fit.sse]);
     for iteration in 1..=100 {
         let jacobian = fit
             .derivative
@@ -585,7 +728,11 @@ pub(super) fn nslx(
             .collect::<Result<Matrix, _>>()?;
         let step = least_squares(&jacobian, &fit.u)?.beta;
         if norm(&step) <= 1e-8 * (1. + norm(&alpha)) {
-            return finish(fit, &alpha, iteration, None);
+            let mut out = finish(fit, &alpha, iteration, None)?;
+            if let Some(path) = history {
+                out["solver"]["sse_path"] = json!(path);
+            }
+            return Ok(out);
         }
         let mut rate = 1.;
         loop {
@@ -593,6 +740,9 @@ pub(super) fn nslx(
             if candidate.iter().all(|a| *a > 0. && a.is_finite()) {
                 let next = profile(&candidate, None)?;
                 if next.sse < fit.sse {
+                    if let Some(path) = &mut history {
+                        path.push(next.sse);
+                    }
                     alpha = candidate;
                     fit = next;
                     break;

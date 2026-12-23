@@ -7,7 +7,8 @@ use super::*;
 pub(super) struct Settings {
     pub(super) eps: Option<Step>,
     hess_inv0: Option<Matrix>,
-    return_all: Option<bool>,
+    pub(super) return_all: Option<bool>,
+    finite_diff_rel_step: Option<Step>,
     pub(super) disp: Option<bool>,
     maxiter: Option<usize>,
     gtol: Option<f64>,
@@ -48,13 +49,74 @@ fn initial(k: usize, matrix: Option<Matrix>) -> Result<Matrix, String> {
     }
     Ok(h)
 }
+impl Settings {
+    pub(super) fn steps(&self, k: usize, forward: bool) -> Result<Vec<f64>, String> {
+        let expand = |value: &Step| -> Result<Vec<f64>, String> {
+            let v = match value {
+                Step::Scalar(x) => vec![*x; k],
+                Step::Vector(xs) => xs.clone(),
+            };
+            if v.len() != k || v.iter().any(|e| !e.is_finite() || *e <= 0.) {
+                return Err("Invalid difference step".into());
+            }
+            Ok(v)
+        };
+        // SciPy only uses relative steps for a named difference Jacobian.
+        // NSLX calls minimize with jac=None and absolute eps.
+        if let Some(rel) = &self.finite_diff_rel_step {
+            expand(rel)?;
+        }
+        if let Some(v) = &self.eps {
+            return expand(v);
+        }
+        Ok(if forward {
+            vec![f64::EPSILON.sqrt(); k]
+        } else {
+            vec![]
+        })
+    }
+}
+pub(super) fn interval(x: f64, eps: f64) -> Result<f64, String> {
+    let dx = (x + eps) - x;
+    if !dx.is_finite() || dx <= 0. {
+        Err("NSLX difference step too small or nonfinite".into())
+    } else {
+        Ok(dx)
+    }
+}
+#[derive(Default)]
+pub(super) struct Trace {
+    pub(super) points: Option<Matrix>,
+    pub(super) objectives: Option<Vec<f64>>,
+}
+
+impl Trace {
+    pub(super) fn new(points: bool, objectives: bool) -> Self {
+        Self {
+            points: points.then(Vec::new),
+            objectives: objectives.then(Vec::new),
+        }
+    }
+    fn record(&mut self, x: &[f64], sse: f64) {
+        if let Some(path) = &mut self.points {
+            path.push(x.to_vec());
+        }
+        if let Some(values) = &mut self.objectives {
+            values.push(sse);
+        }
+    }
+}
+
 pub(super) fn solve(
     mut x: Vec<f64>,
     settings: Settings,
+    eps: &[f64],
+    mode: &str,
     legacy: bool,
+    mut trace: Trace,
     evaluate: impl Fn(&[f64]) -> Result<Profile, String>,
     design: &Matrix,
-) -> Result<(Profile, Matrix, usize, Option<Matrix>), String> {
+) -> Result<(Profile, Matrix, usize, Trace), String> {
     let k = x.len();
     let max = settings.maxiter.unwrap_or(200 * k);
     let tol = settings.gtol.unwrap_or(1e-5);
@@ -87,26 +149,13 @@ pub(super) fn solve(
     {
         return Err("Invalid NSLX BFGS options".into());
     }
-    let eps = settings.eps.map(|e| match e {
-        Step::Scalar(v) => vec![v; k],
-        Step::Vector(v) => v,
-    });
-    if eps
-        .as_ref()
-        .is_some_and(|v| v.len() != k || v.iter().any(|e| !e.is_finite() || *e <= 0.))
-    {
-        return Err("Invalid difference step".into());
-    }
     let gradient = |f: &Profile, at: &[f64]| -> Result<Vec<f64>, String> {
-        if let Some(eps) = &eps {
+        if mode == "forward" {
             return (0..at.len())
                 .map(|i| {
                     let mut trial = at.to_vec();
+                    let dx = interval(at[i], eps[i])?;
                     trial[i] += eps[i];
-                    let dx = trial[i] - at[i];
-                    if dx == 0. {
-                        return Err("NSLX difference step too small".into());
-                    }
                     Ok((evaluate(&trial)?.sse - f.sse) / dx)
                 })
                 .collect();
@@ -114,20 +163,28 @@ pub(super) fn solve(
         Ok(design
             .iter()
             .chain(&f.derivative)
-            .map(|v| -2. * dot(&f.u, v))
-            .collect::<Vec<_>>())
+            .enumerate()
+            .map(|(i, v)| {
+                // D = (prediction(x+dx)-prediction(x))/dx. Expand the
+                // difference of squared residuals before summing it, so
+                // subtraction of almost equal SSE values cannot erase it.
+                let g = -2. * dot(&f.u, v);
+                if mode == "stable_forward" {
+                    Ok(g + interval(at[i], eps[i])? * dot(v, v))
+                } else {
+                    Ok(g)
+                }
+            })
+            .collect::<Result<Vec<_>, String>>()?)
     };
     let mut f = evaluate(&x)?;
     let mut g = gradient(&f, &x)?;
     let mut h = initial(k, settings.hess_inv0)?;
-    let mut path = settings
-        .return_all
-        .unwrap_or(false)
-        .then(|| vec![x.clone()]);
+    trace.record(&x, f.sse);
     let mut decrease = norm(&g) / 2.;
     for iter in 0..=max {
         if converged(&g) {
-            return Ok((f, h, iter, path));
+            return Ok((f, h, iter, trace));
         }
         if iter == max {
             break;
@@ -148,9 +205,7 @@ pub(super) fn solve(
         } else {
             wolfe::search(f.sse, slope, decrease, c1, c2, evaluate_step)?
         };
-        if let Some(history) = &mut path {
-            history.push(trial.clone());
-        }
+        trace.record(&trial, next.sse);
         let dx: Vec<_> = if legacy {
             minus(&trial, 1., &x)
         } else {
@@ -158,7 +213,7 @@ pub(super) fn solve(
         };
         // SciPy exits before the rank-two update on the terminal step.
         if (!legacy && converged(&grad)) || norm(&dx) <= xt * (xt + norm(&trial)) {
-            return Ok((next, h, iter + 1, path));
+            return Ok((next, h, iter + 1, trace));
         }
         let dg = minus(&grad, 1., &g);
         let denom = dot(&dx, &dg);

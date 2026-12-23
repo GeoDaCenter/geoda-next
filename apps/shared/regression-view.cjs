@@ -12,7 +12,7 @@ const choices = {
   scalem:['phimean','xmean'], transform:['power','exponential'],
   spat_impacts:['none','full','power','simple','all'], estimator:['het','hom','kp98']
 };
-const intervals = {var_flag:[0,1],slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[2,4999],
+const intervals = {var_flag:[0,1],slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[1,4999],
   quorum:[1,2000000],n_clusters:[2,32]};
 function check(ok) {
   if (!ok) throw new Error('Invalid regression settings in project');
@@ -74,6 +74,17 @@ function normalize(spec,field) {
     else if(k==='legacy_optimizer')check(['probit','nslx'].includes(spec.model)&&typeof v==='boolean');
     else if(k==='ogmm_mode')check(['tsls','gm_lag','gm_sdm'].includes(spec.model)&&spec.options.regimes==null&&
       spec.options.robust==='ogmm'&&['spreg','optimal'].includes(v));
+    else if(k==='name_y'||k==='name_x'){
+      const label=s=>typeof s==='string'&&s.trim().length>0&&!/[\x00-\x1f\x7f-\x9f]/.test(s);
+      check(spec.model==='probit'&&(k==='name_y'?label(v):Array.isArray(v)&&v.length===x.length&&v.every(label)));
+    }
+    else if(k==='latex')check(spec.model==='probit'&&typeof v==='boolean');
+    else if(k==='verbose')check(spec.model==='nslx'&&typeof v==='boolean');
+    else if(k==='gradient')check(spec.model==='nslx'&&['analytic','forward','stable_forward'].includes(v)&&!(v==='analytic'&&spec.options.options?.eps!=null));
+    else if(k==='legacy_scoring')check(spec.model==='skater_reg'&&spec.options.criterion==='attributes'&&typeof v==='boolean');
+    else if(k==='slx_vars'&&typeof v==='string'&&v.toLowerCase()==='all')check(['ols','lag','error','slx','sdm','sdem','tsls','gm_lag','gm_sdm','gns','probit','nslx','gmm_error'].includes(spec.model)||modelsGmm.has(spec.model)||spec.model.startsWith('panel_'));
+    else if(k==='slx_lags'&&v===0)check(!Array.isArray(spec.options.slx_vars)&&(['ols','lag','error','tsls','gm_lag','probit','gmm_error'].includes(spec.model)||modelsGmm.has(spec.model)||spec.model.startsWith('panel_')));
+    else if(k==='neighbors'&&v===1)check(spec.model==='nslx'&&spec.options.transform!=='power');
     else if(k==='predflag')check(spec.model==='probit'&&typeof v==='boolean');
     else if(k==='conv_flag')check(spec.model==='nslx'&&[true,false,0,1].includes(v));
     else if(k==='criterion')check(spec.model==='skater_reg'&&['attributes','regression'].includes(v)&&
@@ -91,7 +102,7 @@ function normalize(spec,field) {
     }
     else if(k==='leafsize')check(spec.model==='nslx'&&Number.isSafeInteger(v)&&v>0);
     else if(k==='scorer')check(spec.model==='skater_reg'&&['ols','tsls','gm_lag'].includes(v)&&spec.options.criterion!=='attributes'&&spec.options.model_family!=='statsmodels');
-    else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=200);
+    else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=10000);
     else if(k==='affinity'||k==='distances'){
       check(spec.model==='skater_reg'&&!(Object.hasOwn(spec.options,'affinity')&&Object.hasOwn(spec.options,'distances')));
       check(Array.isArray(v)&&v.length>0&&v.length<=5000&&v.every(row=>Array.isArray(row)&&row.length===v.length));
@@ -104,7 +115,9 @@ function normalize(spec,field) {
       if(Array.isArray(v))check(v.length>0&&v.length<=2000000&&v.every(n=>Number.isFinite(n)&&n>=0));
       else {o[k]=field(v);continue;}
     }else if(k==='legacy_profile'||k==='legacy_portable'){
-      check(spec.model==='panel_error_re_legacy'&&typeof v==='boolean'&&(!v||(!spec.options.legacy_spectrum&&!spec.options.legacy_state&&!(spec.options.legacy_portable&&spec.options.legacy_profile))));
+      const {legacy_spectrum,legacy_profile,legacy_portable,legacy_state}=spec.options;
+      check(spec.model==='panel_error_re_legacy'&&typeof v==='boolean');
+      if(v)check(!legacy_state&&!(legacy_profile&&(legacy_spectrum||legacy_portable)));
     }else if(k==='legacy_spectrum'){
       check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===2&&!spec.options.legacy_state);
       list(v.eigenvalues,2,128,n=>check(Number.isFinite(n)&&Math.abs(n)<=1+1e-12));
@@ -119,11 +132,11 @@ function normalize(spec,field) {
       const width=x.length+1+(Array.isArray(spec.options.slx_vars)?spec.options.slx_vars.filter(Boolean).length:x.length);
       for(const [key,n] of Object.entries(v)){
         if(key==='return_all'||key==='disp') check(typeof n==='boolean');
-        else if(key==='eps'&&Array.isArray(n)) check(n.length===width&&n.every(a=>Number.isFinite(a)&&a>0));
+        else if(['eps','finite_diff_rel_step'].includes(key)&&Array.isArray(n)) check(n.length===width&&n.every(a=>Number.isFinite(a)&&a>0));
         else if(key==='hess_inv0'){
           check(Array.isArray(n)&&n.length===width&&n.every(row=>Array.isArray(row)&&row.length===width&&row.every(Number.isFinite)));
           check(n.every((row,i)=>row[i]>0&&row.every((z,j)=>z===n[j][i])));
-        }else check(['eps','gtol','maxiter','c1','c2','xrtol','norm'].includes(key)&&Number.isFinite(n)&&(key==='xrtol'?n>=0:n>0));
+        }else check(['eps','finite_diff_rel_step','gtol','maxiter','c1','c2','xrtol','norm'].includes(key)&&Number.isFinite(n)&&(key==='xrtol'?n>=0:n>0));
       }
       check(v.norm==null||v.norm>=1);
       check(v.maxiter==null||(Number.isInteger(v.maxiter)&&v.maxiter<=10000));
@@ -162,11 +175,12 @@ function normalize(spec,field) {
         o[k]={...v,x:field(v.x),y:field(v.y)};
       }
       continue;
+    } else if(k==='bstart'&&v===false){check(spec.model==='probit');
     } else if(k==='bstart'){
       check(Array.isArray(v)&&v.length>0&&v.length<=64&&v.every(Number.isFinite));
     } else if(k==='params'){
-      list(v,1,16,t=>check(Array.isArray(t)&&t.length===3&&Number.isInteger(t[0])&&t[0]>=2&&t[0]<=4999&&
-        (t[1]===null||(Number.isFinite(t[1])&&t[1]>0))&&['exponential','power'].includes(t[2])));
+      list(v,1,16,t=>check(Array.isArray(t)&&t.length===3&&Number.isInteger(t[0])&&t[0]>=1&&t[0]<=4999&&
+        (t[1]===null||(Number.isFinite(t[1])&&t[1]>0))&&typeof t[2]==='string'&&['exponential','power'].includes(t[2].toLowerCase())&&(t[0]>1||t[2].toLowerCase()!=='power')));
     } else if(k==='wald'){
       check(object(v)&&Object.keys(v).length===2&&Array.isArray(v.q)&&v.q.every(Number.isFinite));
       list(v.r,1,256,row=>check(Array.isArray(row)&&row.length>0&&row.length<=256&&row.length===v.r[0].length&&row.every(Number.isFinite)));
@@ -195,10 +209,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:8,spec}};
+  return {fields,options:{version:9,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2,3,4,5,6,7,8].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3,4,5,6,7,8,9].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -221,6 +235,12 @@ function restoreRegression({fields,options}) {
     const wx=Array.isArray(o.slx_vars)?o.slx_vars.filter(Boolean).length:config.x.length;
     if((config.model==='probit'&&['ncg','bfgs'].includes(o.optim))||
        (config.model==='nslx'&&(wx>1||o.var_flag===0||o.options)))o.legacy_optimizer=true;
+  }
+  if(options.version<9 && o){
+    const wx=Array.isArray(o.slx_vars)?o.slx_vars.filter(Boolean).length:config.x.length;
+    if(!o.regimes && ['tsls','gm_lag','gm_sdm'].includes(config.model)&&o.robust==='ogmm')o.ogmm_mode??='optimal';
+    if(config.model==='nslx'&&!o.legacy_optimizer&&!o.options?.eps&&(wx>1||o.var_flag===0||o.options))o.gradient??='analytic';
+    if(config.model==='skater_reg'&&o.criterion==='attributes')o.legacy_scoring=true;
   }
   if(options.version<7 && o && !o.regimes){
     // Older checkboxes used spat_diag for the extra WX scores and

@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 1,168 cases and 424,059 numerical comparisons. This includes 69 joint GMM
+requires 1,241 cases and 432,768 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 991 recipes. See [extensions](regression-extended.md) for
+fields from 1,064 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 971 self-contained recipes. The standard host run adds nine generated
+for 1,044 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -227,6 +227,61 @@ the mappings in the acceptance script.
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
 
+## Phases 118–127
+
+The [option and output suite](../../tests/reference/regression_contracts.py)
+adds 73 cases and 8,709 numerical comparisons. It includes seven public
+NSLX calls, ten explicit WX defaults, twelve public OGMM fits, five
+Probit fits and diagnostic calls, six SKATER traces, one portable panel
+refit and 32 SciPy optimizer comparisons. The [frozen cases](../../tests/reference/spreg-contracts.json)
+run in Rust and WebAssembly without Python. The separate public NSLX
+sweep below still has discrepancies.
+
+- **118–119**. Joint NSLX uses `gradient: "stable_forward"` by default.
+  For the realized parameter step h, residual u and prediction slope D
+  over that step, the SSE difference quotient is −2 uᵀD + h DᵀD.
+  The kernel uses expm1 to evaluate D. Explicit `options.eps` selects
+  direct SSE differencing (`"forward"`) unless stable differencing is
+  requested. The analytic Jacobian remains available as `"analytic"`.
+  With `var_flag: 0`, requesting the trace also returns the unscaled
+  `solver.inverse_hessian`. These checks use SciPy with an independently
+  supplied difference quotient and the spreg objective.
+- **120**. NSLX accepts one exponential neighbor and case-insensitive
+  transformation names. A full list of parameter triples follows X
+  before masking. A compact list follows the selected variables.
+  The power boundary still needs at least two neighbors. As in SciPy
+  with jac=None, `finite_diff_rel_step` has no effect on absolute steps.
+  `verbose` records the initial and accepted SSE values without changing
+  the solver. Use `options.return_all` to record coefficient vectors.
+- **121–122**. Base models accept explicit zero WX order and the string
+  `"All"` for the full variable mask. Explicit Durbin and SLX models
+  require positive order. Probit accepts `bstart: false` and a Newton
+  iteration limit from 1 to 10,000. `name_x` labels the original predictors
+  and `name_y` labels the response. The output expands WX labels without
+  changing field references. `vm` includes covariance in the report and
+  `latex` enables an escaped LaTeX table export.
+- **123**. For new non-regime TSLS and GM Lag requests, `robust: "ogmm"`
+  follows public spreg 6bcc75a. Request `ogmm_mode: "optimal"` for the
+  two-step estimator. Regime estimation retains its own weighting rules.
+- **124**. SKATER attribute scoring reduces the two children of the
+  candidate cut and carries the scores of unchanged trees forward.
+  It rejects an increase in the reported score. Tests also exercise
+  18 rejected cuts across three metrics, three reductions and two region
+  counts. These errors do not count as numeric matches.
+- **125**. With `model: "diagnostics"` and `estimator: "probit"`, the
+  tests list can select `pred_table`, `probit_fit`, `probit_lrtest`,
+  `probit_ape`, `mcfad_rho`, `sp_tests` and `moran_KP`. The last two
+  need weights. Named helper rows return their results under `values`.
+- **126**. Portable Panel_RE_Error exports a reusable graph spectrum.
+  Keeping `legacy_portable: true` with `legacy_spectrum` validates the
+  saved eigenpairs and reoptimizes the likelihood on the current data.
+  `legacy_state` remains a distinct replay of a historical fitted state.
+  The portable reference uses a canonical basis and a precise SciPy
+  search. A historical signed basis can yield different results.
+- **127**. Version 9 restores older project defaults for optimal OGMM,
+  NSLX gradients and legacy attribute scoring. Keep these options for
+  reproduction or reset the model to use current defaults.
+
 ## Phases 108–117
 
 The [optimization suite](../../tests/reference/regression_optimization.py) adds
@@ -254,8 +309,9 @@ uses unmodified spreg with its default gradient. See the limitations below.
   request structured convergence details. Failed fits return errors.
 - **112–113**. For non-regime TSLS and GM Lag with `robust: "ogmm"`,
   `ogmm_mode: "spreg"` matches the public constructors at 6bcc75a.
-  They use two-stage coefficients and White covariance. Omitting the mode
-  or choosing `"optimal"` selects two-step instrument weighting. The
+  They use two-stage coefficients and White covariance. Version 8
+  used two-step instrument weighting when the mode was omitted.
+  See phase 123 for the current default. The
   comparison uses `_optimal_weight` for that branch and recomputes reduced
   predictions with `sp_att`. Outside the spatial stability interval,
   structural predictions remain available and both reduced vectors are zero.
@@ -293,7 +349,7 @@ covariates and both covariance methods. At spreg 6bcc75a on macOS ARM64,
 eight power fits returned nonfinite covariance entries. The two-variable
 power fit with eight neighbors also exceeded the coefficient tolerance for
 both covariance methods. The default sweep is recorded in `nslx-defaults.json`
-and checked separately from the 1,168 cases. The passing combinations are
+and checked separately from the 1,241 cases. The passing combinations are
 guarded individually. The following command requires all 32 to pass and
 currently exits unsuccessfully after writing the differences.
 
@@ -554,7 +610,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 947 settings through JSON and 106 in Chrome. See the commands above.
+  also check 1,018 settings through JSON and 116 in Chrome. See the commands above.
 
 ## Phases 37–47
 

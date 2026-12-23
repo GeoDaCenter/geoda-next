@@ -93,7 +93,7 @@ def cases(sp):
             # _optimal_weight updates beta and u, leaving the pre-GMM reduced form cached.
             ref['fitted']=np.linalg.solve(np.eye(w.n)-fit.betas[-1,0]*w.full()[0],
                                           fit.z[:,:-1]@fit.betas[:-1]).ravel()
-        yield model+'_optimal',spec(model,**fields),ref
+        yield model+'_optimal',spec(model,ogmm_mode='optimal',**fields),ref
         options = dict(spat_impacts=None) if model=='gm_lag' else {}
         fit = regime(y,x,**iv,regimes=d['g'].tolist(),regime_err_sep=False,
                      robust='ogmm',w=w,spat_diag=False,**options)

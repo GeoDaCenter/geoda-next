@@ -116,7 +116,7 @@ def options(sp):
             residuals=f.u.ravel(), fitted=f.predy_e.ravel(), pred_error=f.e_pred.ravel())
 
 
-def portable(sp):
+def portable(sp, archive=False):
     # The new portable mode targets a canonical basis and the likelihood
     # optimum. Use NumPy to build the basis independently and request a
     # precise gradient from SciPy on spreg's own likelihood. The historical
@@ -130,6 +130,8 @@ def portable(sp):
         fit = minimize(*args, **kw, jac='3-point', options=dict(gtol=1e-9, ftol=1e-14))
         assert fit.success and np.max(np.abs(fit.jac)) < 1e-5
         return fit
+
+    basis = {}
 
     def canonical(w):
         eig, vec = eigh(w)
@@ -150,6 +152,7 @@ def portable(sp):
         eig[np.abs(np.abs(eig)-1)<=1e-12] = np.nextafter(np.sign(eig[np.abs(np.abs(eig)-1)<=1e-12]),0.)
         np.testing.assert_allclose(q.T@q, np.eye(len(eig)), atol=1e-10)
         np.testing.assert_allclose(w@q, q*eig, atol=1e-10)
+        basis.update(eigenvalues=eig.tolist(), eigenvectors=q.T.tolist())
         return eig, q
 
     d = columns(HERE/'phase5-panel.geojson')
@@ -158,7 +161,10 @@ def portable(sp):
     with patch.object(panel_re.la,'eigh',side_effect=canonical) as decomposition, patch.object(panel_re,'minimize',precise):
         f = sp.Panel_RE_Error(d['y'][order,None],x,graph(6))
         assert decomposition.call_count==1
-    yield 'panel_canonical', model('panel_error_re_legacy',time='year',unit='unit',legacy_portable=True), stats(f)
+    opts = dict(time='year', unit='unit', legacy_portable=True)
+    if archive:
+        opts.update(legacy_spectrum=basis)
+    yield 'panel_canonical', model('panel_error_re_legacy', **opts), stats(f)
 
 
 def cases(sp):

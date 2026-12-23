@@ -1158,6 +1158,7 @@ pub fn completion() {
         (fixture!("spreg-inference.json"), 98, 32192),
         (fixture!("spreg-reporting.json"), 168, 10600),
         (fixture!("spreg-optimization.json"), 90, 17023),
+        (fixture!("spreg-contracts.json"), 73, 8709),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1800,7 +1801,7 @@ fn optimization_options_and_report_boundaries() {
             assert_eq!(dwh, flag != "False");
         }
         for cmd in ["tsls", "gm_lag"] {
-            let mut recipe = spec(&format!("{cmd}_optimal_{lag}_None"));
+            let mut recipe = spec(&format!("{cmd}_spreg_{lag}_None"));
             let explicit = run(recipe.clone()).unwrap();
             recipe["options"]
                 .as_object_mut()
@@ -1859,4 +1860,88 @@ fn version_seven_optimizer_replay() {
             .unwrap();
         assert!((last - stat).abs() < 1e-9, "{key} {last}");
     }
+}
+
+#[test]
+fn public_option_guards_and_replay() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-contracts.json")).unwrap();
+    let recipe = |key: &str| suite["cases"][key]["spec"].clone();
+    let fit = |spec| Spec::parse(spec)?.run(&grid, None);
+    for (key, k, val) in [
+        ("public_one", "params", json!([[1, null, "power"]])),
+        (
+            "public_relative",
+            "options",
+            json!({"finite_diff_rel_step":[1.,1.]}),
+        ),
+        ("public_one", "gradient", json!("other")),
+        ("labels_0", "name_x", json!(["wrong"])),
+        ("labels_0", "maxiter", json!(10001)),
+        ("labels_0", "bstart", json!(true)),
+        ("labels_0", "slx_vars", json!([true, false])),
+        (
+            "prediction_tests",
+            "tests",
+            json!(["pred_table", "pred_table"]),
+        ),
+        ("spatial_tests", "spat_diag", json!(false)),
+    ] {
+        let mut s = recipe(key);
+        s["options"][k] = val;
+        assert!(fit(s).is_err(), "{key}/{k}");
+    }
+    for key in ["public_verbose", "public_mixed"] {
+        let mut s = recipe(key);
+        s["options"]["verbose"] = json!(false);
+        let quiet = fit(s.clone()).unwrap();
+        s["options"]["verbose"] = json!(true);
+        let trace = fit(s).unwrap();
+        assert_eq!(trace["beta"], quiet["beta"]);
+        assert_eq!(trace["vm"], quiet["vm"]);
+        assert_eq!(
+            trace["solver"]["sse_path"].as_array().unwrap().last(),
+            Some(&trace["sse"])
+        );
+    }
+    let mut spec = recipe("labels_1");
+    spec["options"]["name_x"] = json!(["a&b", "x%"]);
+    let output = fit(spec).unwrap();
+    assert_eq!(output["x"], json!(["a", "b"]));
+    let tex = output["report"]["latex"].as_str().unwrap();
+    for label in [
+        r"case\_1",
+        r"W\_a\&b",
+        r"W\_x\%",
+        "Variance-covariance matrix",
+    ] {
+        assert!(tex.contains(label), "{tex}");
+    }
+    for metric in ["euclidean", "sqeuclidean", "cityblock"] {
+        for n in [3, 4] {
+            for reduce in ["mean", "median", "max"] {
+                let mut s = recipe(&format!("cuts_{metric}_{n}"));
+                s["options"]["reduction"] = json!(reduce);
+                assert!(fit(s.clone()).unwrap_err().contains("score increased"));
+                s["options"]["legacy_scoring"] = json!(true);
+                assert_eq!(fit(s).unwrap()["regionalization"]["selected"], n);
+            }
+        }
+    }
+    let refit = |spec| Spec::parse(spec)?.run(&panel, None);
+    let mut s = recipe("panel_canonical");
+    s["options"]
+        .as_object_mut()
+        .unwrap()
+        .remove("legacy_spectrum");
+    let fresh = refit(s.clone()).unwrap();
+    s["options"]["legacy_spectrum"] = fresh["legacy_spectrum"].clone();
+    let again = refit(s.clone()).unwrap();
+    assert_eq!(again["solver"]["reused_basis"], true);
+    for field in ["beta", "vm", "loglik", "e_filtered"] {
+        assert_eq!(fresh[field], again[field], "{field}");
+    }
+    s["options"]["legacy_spectrum"]["eigenvalues"][0] = json!(0.4);
+    assert!(refit(s).is_err());
 }

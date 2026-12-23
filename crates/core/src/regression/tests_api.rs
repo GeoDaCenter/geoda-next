@@ -484,6 +484,32 @@ pub fn post_estimation(
                 .unwrap_or(json!("ols"));
             let method = method.as_str().ok_or("Invalid diagnostic estimator")?;
             let y = y.ok_or("Choose Y")?;
+            let requested = |id: &str| {
+                ids.as_ref()
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| a.iter().any(|v| v == id))
+            };
+            if method == "probit" {
+                if [
+                    "Pinkse_error",
+                    "KP_error",
+                    "PS_error",
+                    "moran_KP",
+                    "sp_tests",
+                ]
+                .iter()
+                .any(|s| requested(s))
+                {
+                    options
+                        .as_object_mut()
+                        .unwrap()
+                        .entry("spat_diag")
+                        .or_insert(json!(true));
+                }
+                if requested("pred_table") || requested("probit_fit") {
+                    options["predflag"] = json!(true);
+                }
+            }
             let mut fit = if method == "ols" && options.get("regimes").is_none() {
                 advanced::diagnostics::linear_fit(ds, w, "ols", y, x, &options)?
             } else {
@@ -492,6 +518,44 @@ pub fn post_estimation(
             let mut output = fit["diagnostics"].take();
             if !output.is_array() {
                 return Err("No diagnostics for this estimator".into());
+            }
+            if method == "probit" {
+                // Reuse the fitted model's scores and covariance. Selecting
+                // a named helper must not re-fit or change the sample.
+                let rows = output.as_array_mut().unwrap();
+                if requested("probit_lrtest") {
+                    let lr = rows
+                        .iter()
+                        .find(|v| v["id"] == "lr")
+                        .ok_or("Missing likelihood ratio")?;
+                    rows.push(json!({"id":"probit_lrtest","values":{"L0":fit["loglik_null"],"likr":lr["stat"],"df":lr["df"],"p-value":lr["p"]}}));
+                }
+                if requested("sp_tests") || requested("moran_KP") {
+                    let mut scores = vec![];
+                    for id in ["Pinkse_error", "KP_error", "PS_error"] {
+                        let row = rows
+                            .iter()
+                            .find(|v| v["id"] == id)
+                            .ok_or("Spatial Probit tests require spat_diag")?;
+                        scores.push(json!([row["stat"], row["p"]]));
+                    }
+                    if requested("sp_tests") {
+                        rows.push(json!({"id":"sp_tests","values":scores}));
+                    }
+                    if requested("moran_KP") {
+                        rows.push(json!({"id":"moran_KP","values":scores[1]}));
+                    }
+                }
+                for (id, key) in [
+                    ("pred_table", "predtable"),
+                    ("probit_fit", "fit"),
+                    ("probit_ape", "marginal"),
+                    ("mcfad_rho", "mcfadden"),
+                ] {
+                    if requested(id) {
+                        rows.push(json!({"id":id,"values":fit[key]}));
+                    }
+                }
             }
             if let Some(list) = ids {
                 let names: Vec<String> = serde_json::from_value(list).map_err(|e| e.to_string())?;

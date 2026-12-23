@@ -95,7 +95,7 @@ function download(name, body) {
 }
 
 const advancedKeys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter',
-  'return_last','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
+  'return_last','gradient','verbose','name_y','name_x','latex','bstart','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
 const cutsOnly = r => !!r.regionalization && !r.beta;
 function tableData(keys, r) {
   if(cutsOnly(r))return {headings:['Key','Regression region'],row:i=>[keys[i],r.regionalization.labels[i]]};
@@ -267,6 +267,8 @@ function report(name, config, r, textOnly=false) {
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     r.diagnostics.forEach((d) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
+  if(r.report)lines.push('Response  '+r.report.name_y,'Coefficient labels  '+r.report.name_x.join(', '));
+  if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map(row=>row.join('\t')));
   if(textOnly)return lines.join('\n')+'\n';
   download(model + '-report.txt', lines.join('\n') + '\n');
 }
@@ -890,6 +892,7 @@ function Output({ tree,mapStyle,output, data, reportData, onRefit, selected, onS
           <button type="button" id="model-export" onClick={() => report(data.name, config, r)}>
             {t('Save to File')}
           </button>{' '}
+          {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download('probit.tex',r.report.latex+'\n')}>LaTeX</button>}
           <button type="button" id="model-csv" onClick={() => exportCSV(data.keys, r)}>
             {t('Results CSV')}
           </button>
@@ -1006,8 +1009,9 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [y, setY] = useState(restored?.y??startY);
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
+  const extraKeys=model==='probit'?[...advancedKeys,'vm']:advancedKeys;
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
-    advancedKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
+    extraKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
   const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
@@ -1017,7 +1021,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
   const spatialDefault=(m,o)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
-  const [robust, setRobust] = useState(opts.ogmm_mode==='spreg'?'spreg_ogmm':opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
+  const [robust, setRobust] = useState(opts.robust==='ogmm'&&!opts.regimes&&opts.ogmm_mode!=='optimal'?'spreg_ogmm':opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
   const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
   const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
   const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
@@ -1137,7 +1141,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     ...((requiredIV || spatialIV) && {yend, q}),
     ...(offerDwh && (dwh || model==='tsls') && {dwh}),
     ...(iv && spatialIV && strictRho && {hard_bound:true}),
-    ...(iv && {sig2n_k: adjustVariance, ...(robust==='spreg_ogmm'?{robust:'ogmm',ogmm_mode:'spreg'}:robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...((ak || spatialIV) && {spat_diag:ak})}),
+    ...(iv && {sig2n_k: adjustVariance, ...(robust==='spreg_ogmm'?{robust:'ogmm',ogmm_mode:'spreg'}:robust==='ogmm'&&!regimes?{robust,ogmm_mode:'optimal'}:robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...((ak || spatialIV) && {spat_diag:ak})}),
     ...(iv && robust === 'hac' && {kernel:{...kernel, bandwidth:Number(kernel.bandwidth)}}),
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
@@ -1219,7 +1223,10 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
       if(!sameRecipe(initialOptions.current[key],options[key])){
         if(['optim','var_flag','slx_vars','transform','neighbors'].includes(key))delete activeOptions.legacy_optimizer;
         if(key==='robust')delete activeOptions.ogmm_mode;
-        if(model==='skater_reg' && key==='criterion')delete activeOptions.model_family;
+        if(model==='skater_reg' && key==='criterion'){
+          delete activeOptions.model_family;
+          delete activeOptions.legacy_scoring;
+        }
         if(model==='tsls' && key==='dwh')delete activeOptions.nonspat_diag;
         if(['ols','slx'].includes(model) && key==='spat_diag')delete activeOptions.lm_tests;
         if(Object.hasOwn(options,key))activeOptions[key]=options[key];
@@ -1240,7 +1247,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   if(reg){
     try{
       const extra=JSON.parse(advancedText);
-      const keys=advancedKeys;
+      const keys=extraKeys;
       if(!extra||Array.isArray(extra)||typeof extra!=='object'||Object.keys(extra).some(k=>!keys.includes(k)))throw Error();
       for(const k of keys)delete activeOptions[k];
       Object.assign(activeOptions,extra);
@@ -1570,7 +1577,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       {fieldSelect('coord-' + i, label, coords[i], value => setCoords(coords.map((v,j) => i === j ? value : v)), names)}
                     </label>)}
                     <label>Neighbors
-                      <input id="model-neighbors" type="number" min="2" max={data.keys.length-1} required value={neighbors} onChange={e => setNeighbors(e.target.value)}/>
+                      <input id="model-neighbors" type="number" min={transform==="power"?2:1} max={data.keys.length-1} required value={neighbors} onChange={e => setNeighbors(e.target.value)}/>
                     </label>
                     <label>Distance decay
                       <select id="model-decay" value={transform} onChange={e => setTransform(e.target.value)}>
@@ -1813,7 +1820,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       <option value="binary">Binary</option>
                     </select></label>}
                   <details><summary>Advanced settings</summary>
-                    <label>JSON options including {advancedKeys.join(', ')}
+                    <label>JSON options including {extraKeys.join(', ')}
                       <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
                   </details>

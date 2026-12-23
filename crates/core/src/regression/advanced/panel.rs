@@ -271,7 +271,9 @@ pub(super) fn run(
     }
     if [
         opts.legacy_state.is_some(),
-        opts.legacy_spectrum.is_some(),
+        // A portable refit may reuse its graph basis while optimizing
+        // lambda and phi again. Never combine a saved fit with a basis.
+        opts.legacy_spectrum.is_some() && !opts.legacy_portable,
         opts.legacy_profile,
         opts.legacy_portable,
     ]
