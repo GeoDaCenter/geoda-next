@@ -94,6 +94,8 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ### 共址地图与原变量地图
 
+在独立单变量地图和共址图中，右键选择 Connectivity。使用 `geoda_view_open` 或 `geoda_view_update` 设置 `"mapGraph":{"matrix":"CearaQueen","showGraph":true,"showNeighbors":true}`。矩阵必须已存在。每个窗口独立保存图层设置，`summary.mapGraph` 返回可见边数和邻居数。传入 `"mapGraph":{}` 清除叠加和矩阵依赖。
+
 在 Ceará 上读取 `geoda_workspace_state`。用当前的 `epoch` 替换示例值，通过 `geoda_view_open` 打开图 5.7 的共址地图。
 
 ```json

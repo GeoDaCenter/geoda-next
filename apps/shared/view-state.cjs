@@ -511,6 +511,13 @@ function viewState(kind,fields,options={},rect){
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
+  if(options.mapGraph!==undefined){
+    const g=options.mapGraph;
+    if(!['mapView','colocation'].includes(kind)||!g||typeof g.matrix!=='string'||!g.matrix||g.matrix.length>1024)return null;
+    const {matrix,...display}=g;
+    if(!connectivityDisplay('graph',display)||display.hideMap&&!display.showGraph)return null;
+    view.options.mapGraph={matrix,...display};
+  }
   const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
     kind==='conditional'?['regression','status','legendFixed','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','timeScaleX','timeScaleY','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes']:[];

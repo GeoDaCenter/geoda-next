@@ -61,12 +61,12 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
     live.current.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors})=>{
       if(current)receive({key,neighbors});
     }).catch(e=>{
-      if(current){live.current.warn(e.message);receive({key,error:e.message})}
+      if(current){live.current.warn?.(e.message);receive({key,error:e.message})}
     });
     return ()=>{current=false};
   },[key,enabled]);
   const graph=enabled&&loaded?.key===key?loaded:null;
-  const focus=o.showNeighbors?(hover!=null?[hover]:selected):[];
+  const focus=o.showNeighbors?(hover!=null?[hover]:selected):display.selectionFocus&&o.showGraph?selected:[];
   const slots=focus.join();
   const model=useMemo(()=>{
     const neighbors=new Set(),marked=new Set(focus);
@@ -129,4 +129,49 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
   }
   const summary={...o,ready,edges,neighbors:neighbors.size,error:graph?.error};
   return {summary,configure,artwork,draw,symbol,hidden};
+}
+// Map overlays pin a named matrix when the user enables them. The label in
+// the picker may follow the active matrix until then. A reset releases it.
+export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],centers,selected}){
+  const t=usePlotText();
+  const [settings,set]=useState(saved);
+  const [hover,inspect]=useState(null);
+  const name=settings?.matrix||activeWeights||weightNames[0]||'';
+  const available=weightNames.includes(name);
+  const options={...initial,...settings};
+  function configure(patch){
+    if(patch===initial){set(undefined);inspect(null);return}
+    set(previous=>{
+      const next={matrix:name,...previous,...patch};
+      if(patch.showGraph===false)next.hideMap=false;
+      return next;
+    });
+  }
+  const enabled=!!(options.showGraph||options.showNeighbors);
+  const geo=useMemo(()=>({centers}),[centers]);
+  const graph=useLisaGraph({epoch,run,graphSpec:{name,params:{}},selectionFocus:true,
+    connectivity:{options,configure}},geo,selected,hover,!available||!centers,1);
+  const {ready,edges,neighbors,error}=graph.summary;
+  const problem=!available&&settings?'Choose an available weights matrix.':error;
+  const page=<div className="map-connectivity" data-map-connectivity="">
+    <style>{'.map-connectivity label{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 4px}.map-connectivity input,.map-connectivity select{margin:0;min-height:0;flex-shrink:0}.map-connectivity select{max-width:125px}.map-connectivity input[type=color]{width:32px;padding:1px}.map-connectivity input[type=checkbox]{width:auto}'}</style>
+    {weightNames.length>0?<label>{t('Weights')}
+      <select data-graph-matrix="" value={name} onChange={e=>configure({matrix:e.target.value})}>
+        {!available&&<option disabled value={name}>{name}</option>}
+        {weightNames.map(n=><option key={n}>{n}</option>)}
+      </select>
+    </label>:<small>{t('Create or load weights in Tools → Weights Manager.')}</small>}
+    {available?<ConnectivityMenu state={{options,configure}}/>:
+      settings&&<button data-connect="reset" onClick={()=>configure(initial)}>{t('Reset')}</button>}
+    {problem&&<small role="alert">{t(problem)}</small>}
+  </div>;
+  return {settings,page,inspect:options.showNeighbors?inspect:undefined,
+    summary:settings?{ready:ready&&!problem,edges,neighbors,error:problem}:undefined,
+    graph:enabled&&available&&ready?graph:null};
+}
+
+export function graphMark(graph,i,selected,props){
+  if(!graph)return props;
+  const {fill,stroke,width,opacity,linked}=graph.symbol(i,selected,props.fill,props.stroke,props.strokeWidth);
+  return {...props,fill,stroke,strokeWidth:width,opacity:graph.hidden?0:opacity,'data-neighbor':linked};
 }

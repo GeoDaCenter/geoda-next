@@ -4,6 +4,7 @@ import {LegendDock,useLegendClick} from './LegendDock.jsx';
 import {usePlotPng} from './PlotSettings.jsx';
 import {LegendOptions,legendLabel,ink,legendPng} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
+import {useMapGraph,graphMark} from './LisaConnectivity.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {CoFields,CoDialog} from './CoFields.jsx';
 import {LinkedStat} from './MapWindow.jsx';
@@ -29,7 +30,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
 export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation,navigationOverlay}){
-  const t=tools?.t??(name=>name);
+  const t=tools?.t??(name=>name),network=tools?.network;
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -83,6 +84,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     t(types73[method].split(' · ')[0])+' · '+(style.breaks.length+1):types73[method]?t(types73[method]):method.slice(7)):'')}
     shortcuts={<>
       {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
+      {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {backdrop?.controls}{settingsButton}
     </>}
     pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
@@ -99,13 +101,13 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props={'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
-          fill:fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
-          stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
+        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
+          fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
+          stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95});
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
-      {overlay}{navigationOverlay}
+      {network?.graph?.artwork}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
@@ -386,16 +388,19 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const backdrop=useWindowBase({single,outline,opts,state,queue,live});
+  const network=useMapGraph({saved:opts?.mapGraph,run:query,epoch:state.epoch,activeWeights:state.activeWeights,
+    weightNames:state.weightNames,centers:backdrop.layout.locations,selected:state.selectedSlots||[]});
+  const graphKey=JSON.stringify(network.summary);
   const codes=useMemo(()=>single&&!(matchIds&&style==='unique')&&style!=='themeless'&&data?.settings===settings?
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+      {mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -404,10 +409,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       return;
     }
     const {order,legend}=coloc;
-    record?.(x,{...co,showSettings},{legend:order.map(i=>legend[i]),othersCode:data.mismatch,
+    record?.(x,{...co,showSettings,mapGraph:network.settings},{mapGraph:network.summary,legend:order.map(i=>legend[i]),othersCode:data.mismatch,
       matches:data.matches.map((count,i)=>({code:Number(data.labels[i]),count})),
       outputs:meta.keys.length<=coLimit?{keys:meta.keys,values:data.codes}:undefined});
-  },[coloc,settings,showSettings,error]);
+  },[coloc,settings,showSettings,error,network.settings,graphKey]);
   function editCo(order,colors){
     configureCo({...co,coOrder:order.map(i=>coloc.legend[i].key),coColors:order.map(i=>colors[i])});
   }
@@ -461,7 +466,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
