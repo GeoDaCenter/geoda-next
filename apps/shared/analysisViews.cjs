@@ -127,7 +127,7 @@ function analysisOptions(kind,fields,options){
   if(['mds','tsne','pam','spectral'].includes(kind)){
     const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
     const checks={...(['mds','tsne'].includes(kind)?{
-      status:v=>typeof v==='boolean',axisFixed:v=>typeof v==='boolean',displayFixed:v=>typeof v==='boolean'}:{}),
+      standard:v=>typeof v==='boolean',status:v=>typeof v==='boolean',axisFixed:v=>typeof v==='boolean',displayFixed:v=>typeof v==='boolean'}:{}),
       shape:one('rectangle','circle','line'),background:hex,point:hex,
       colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
       origin:v=>typeof v==='boolean',fixed:v=>typeof v==='boolean',showStats:v=>typeof v==='boolean'};

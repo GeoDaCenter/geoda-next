@@ -4,6 +4,7 @@ import {paper,useDark,darkPaper} from './Appearance.jsx';
 import {plotDimensions} from './ImageDimensions.jsx';
 import {encodeImage} from './image33.mjs';
 import {plotImage,usePlotPng} from './PlotSettings.jsx';
+import {standardAxes} from './plots32.mjs';
 import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {useBrush} from './Brush.jsx';
 import {containsCenter} from './rectangle.mjs';
@@ -36,6 +37,9 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
   return {
     actions:<button data-embedding-menu="" disabled={!enabled} onClick={()=>openWeights.current?.()}>{t('Create Weights')}…</button>,
     pages:{
+      Data:<>{[false,true].map(flag=><button type="button" key={String(flag)} data-standardize={flag}
+        aria-pressed={!!style.standard===flag} disabled={!enabled} onClick={()=>update({standard:flag})}>
+        {t(flag?'View Standardized Data':'View Original Data')}</button>)}</>,
       'Selection Shape':<>{['rectangle','circle','line'].map(s=><label key={s}>
         <input type="radio" checked={(style.shape??'rectangle')===s} value={s} data-embedding-shape={s}
           onChange={()=>update({shape:s})}/>{t(s.charAt(0).toUpperCase()+s.slice(1))}</label>)}</>,
@@ -53,6 +57,12 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
         <button disabled={!enabled} data-save-plot="" onClick={()=>resize({box:svg.current.viewBox.baseVal,save:size=>exportImage(false,size)})}>{t('Save Image As')}…</button></>
     }
   };
+}
+
+// A display transform only. Keep raw fitted axes for weights, maps and table writes.
+export function embeddingDisplay(coords){
+  const [x,y]=standardAxes([coords.map(p=>p[0]),coords.map(p=>p[1])],coords.map((_,i)=>i));
+  return coords.map(([a,b])=>[x(a),y(b)]);
 }
 
 export function embeddingAxes(coords,{axisDigits=2,axisFixed=false}){
@@ -85,6 +95,24 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
       positions.forEach(([a,b],i)=>{const r=(a-x)**2+(b-y)**2;if(r<d){best=i;d=r}});
       return best==null?[]:[best];
     });
+  const status=React.useRef(null);
+  function hover(event){
+    if(!status.current)return;
+    const matches=[];
+    if(!event.buttons&&event.type==='pointermove'){
+      const matrix=event.currentTarget.getScreenCTM();
+      if(!matrix)return;
+      const {x,y}=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+      for(let i=0;i<positions.length&&matches.length<4;i++){
+        const [a,b]=positions[i];
+        if((x-a)**2+(y-b)**2<=25)matches.push(t('Observation')+' '+(i+1)+' = ('+
+          coords[i].map(v=>Number(v.toPrecision(6))).join(', ')+')');
+      }
+    }
+    const next=matches.join(', ');
+    if(status.current.textContent!==next)status.current.textContent=next;
+  }
+  React.useLayoutEffect(()=>{if(status.current)status.current.textContent=''},[positions]);
   const show=style.showStats!==false;
   const lines=[];
   if(show){
@@ -97,8 +125,9 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
   }
   const w=right+30,h=show?508+lines.length*14:486,mid=(right+60)/2;
   const metric=v=>classicNumber(v,style.displayDigits??3,style.displayFixed);
-  return <><svg ref={svg} data-scatter="" data-embedding-plot="" data-point={point} data-background={bg}
-    viewBox={'0 0 '+w+' '+h} {...brush.bind} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}
+  return <><svg ref={svg} data-scatter="" data-embedding-plot="" data-standard={!!style.standard} data-point={point} data-background={bg}
+    viewBox={'0 0 '+w+' '+h} {...brush.bind}
+    onPointerMove={e=>{brush.bind.onPointerMove(e);hover(e)}} onPointerLeave={hover} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}
     fontFamily="system-ui, sans-serif" textAnchor="middle" aria-label={labels.join(' × ')}>
     <rect width={w} height={h} fill={bg}/>
     <path d={'M60 18V438H'+right} stroke={ink} fill="none"/>
@@ -123,6 +152,7 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
   </svg>
   {style.status!==false&&<div data-embedding-status={selected.size} role="status"
     style={{borderTop:'1px solid #829bad66',minHeight:23,padding:'4px 7px',fontSize:12}}>
-    {selected.size>0&&<>{t('Selected')} = {selected.size}</>}
+    {selected.size>0&&<>{t('Selected')} = {selected.size}　</>}
+    <span data-embedding-hover="" ref={status}/>
   </div>}</>;
 }

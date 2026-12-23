@@ -7,7 +7,7 @@ import {clusterSwatch as clusterColor} from './clusterViews.cjs';
 import {read128,randomSeed128} from './preferences128.mjs';
 import {ImageDimensions} from './ImageDimensions.jsx';
 import {PrecisionDialog} from './PlotSettings.jsx';
-import {EmbeddingPlot,embeddingAxes,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
+import {EmbeddingPlot,embeddingAxes,embeddingDisplay,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
 import {snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
 import {saveMembership} from './Hierarchy18.jsx';
@@ -608,7 +608,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const svg=React.useRef(),openWeights=React.useRef();
   const [prompt,setPrompt]=useState(false);
   const [precision,setPrecision]=useState('');
-  const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','status']
+  const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','standard','status']
     .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved[k]])));
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
@@ -742,6 +742,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   );
   const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
+  const displayCoords=useMemo(()=>(mds||tsne)&&plotStyle.standard&&coords?.length<=5000?
+    embeddingDisplay(coords):coords,[mds,tsne,coords,plotStyle.standard]);
   useEffect(()=>{
     if(!result||!record||!methods.includes(kind))return;
     // Never restore a different recipe for a manually edited or diagnostic fit.
@@ -782,7 +784,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(medoid)Object.assign(summary,{cost:result.metrics.cost,distances:result.distances,
       medoids:result.medoids.map((slot,i)=>({row:slot+1,key:data.keys[slot],cluster:i+1,
         coordinates:result.coordinatesOfMedoids?.[i]??fields.map(f=>data.columns[f][slot])}))});
-    if((mds||tsne)&&coords?.length<=5000)summary.plotAxes=embeddingAxes(coords,plotStyle);
+    if((mds||tsne)&&coords?.length<=5000)summary.plotAxes=embeddingAxes(displayCoords,plotStyle);
     if(tsne)Object.assign(summary,{kl:result.metrics.kl,iterations:result.metrics.iterations,
       captureIteration:frame.iteration,rank:rank??null,frames:frames.map(f=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
@@ -799,6 +801,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
     }else if(!summary.members&&data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
+      if(displayCoords!==coords)summary.outputs.displayCoordinates=displayCoords;
       if(tsne)summary.outputs.axes=[0,1].map(k=>coords.map(p=>p[k]));
       if(mds)summary.outputs.axes=Array.from({length:result.mds.dimensions},(_,k)=>
         k===2?result.mds.third:result.coordinates.map(p=>p[k]));
@@ -1143,7 +1146,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               ):null}>
                 {(points,iteration,pause) => points.length<=5000?
                   <EmbeddingWeights {...{run,points,iteration,pause,openWeights,data}} keys={data.keys}>
-                    <EmbeddingPlot fields={inputLabels} {...{svg,coords,axes,onSelect,onPreview,onCancel}} style={plotStyle}
+                    <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                       metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
                       pointColors={category?.colors} selected={active}/>
                   </EmbeddingWeights>:(
@@ -1194,7 +1197,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 <PairedMap enabled={embedding&&data.geometry?.some(Boolean)}
                   {...{data,run,weightNames,activeWeights,onSelect,onPreview,onCancel}} selected={active}>
                 {mds?<EmbeddingWeights {...{openWeights,run,data}} keys={data.keys} points={result.coordinates} third={result.mds.third}>
-                  <EmbeddingPlot fields={inputLabels} {...{svg,coords,axes,onSelect,onPreview,onCancel}} style={plotStyle}
+                  <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                     metrics={result.metrics} keys={data.keys} pointColors={category?.colors} selected={active}/>
                 </EmbeddingWeights>:<Scatter
                   coords={coords}

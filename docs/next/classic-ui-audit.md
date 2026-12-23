@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期和精度见 19.2.6|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度与显示单位见 19.2.6–7|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1640,6 +1640,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 运行旧版，参照[卷二图 3.3](https://lanselin.github.io/introbook_vol2/pics/pics21/21_02_mds_plot.png)。Oaxaca 选 p_PJOB 三期，经典度量、幂迭代、Z、二维，保存 AX413 和 AY413。View → Set Display Precision 默认 3、固定小数关闭，改 5 并勾选后 0.185、0.925 显示为 0.18487、0.92513，轴标签不变。
 - MDS 和 t-SNE 共用经典刻度、命中坐标和独立精度对话框。图下注明年期，分组和比较列仍用原字段计算。中英拟合诊断支持从工具打开。MCP 与 WebMCP 的 geoda_view_open / update 支持 axisFixed、displayFixed 和 MDS inspectFit，summary.plotAxes 返回刻度和标签。
 - visit413 中文 Electron/Metal 与英文 Chromium/Wasm 通过。570 行三期，取消轴精度、统计值改 5 位、保持 3 条选择、工具修改轴为 3 位并检查前三行坐标未变，保存重开 .gda 后还原。两端压力值 0.18486990847、秩相关 0.92513599944，和旧版五位显示的差均小于 0.00001。X 轴同为 −5.60 至 3.90，Y 轴镜像（旧 −4.10 至 2.90，新 −2.90 至 4.10）。保留 Rust 求解方向，秩相关末位差异待核。
+
+### 19.2.7　MDS 显示单位和悬停读数 · 阶段 414
+
+- [卷二 MDS 与 PCA 窗口](https://lanselin.github.io/introbook_vol2/pics/pics21/21_03_mdspcascat.png)。在上一项旧版结果上实测 Options → Data → View Standardized Data / View Original Data，坐标轴范围改变，压力、秩相关与保存的列名保持不变。画布右键仅有 Create Weights、Selection Shape、View、Color 和保存项，顶部多出 Data、Smoother 等。旧版状态栏列出鼠标附近的行号和坐标。
+- 两端共用窗口菜单 Data 和已有 standardAxes 样本标准差显示变换。MCP 与 WebMCP 设置 standard，geoda_analysis_rows 另给 displayCoordinates，原始坐标、空间权重与写表仍使用 Rust 结果。悬停最多列出四个附近点。此处沿用 Next 的共用菜单，Data 也可从右键访问。
+- visit414 中文 Electron/Metal 与英文 Chromium/Wasm 通过。逐点独立校验 570 行的两个标准分数，切回原单位验证指标和悬停清除，切回标准化显示后写表核对前五行。X 刻度 −4.2 至 2.8，Y 还原旧版方向后 −4.8 至 3.2。首次检查误将末刻度作为域端点，依据旧 GenUtils::AxisScale 修正测试后通过。
 
 ## 复核依据
 

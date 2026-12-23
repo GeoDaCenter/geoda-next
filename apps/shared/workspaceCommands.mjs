@@ -67,14 +67,14 @@ const perKind={...pairArgs,
   validity22:['originIndicator','targetIndicator','additional','inspectConnectivity','mapIndex','epsg','k','numberOfRegions','weights','shape','background'],
   match22:['originIndicator','targetIndicator','originIds','k','numberOfRegions','weights','shape','background'],
   pca:['solver','standardization','axes','reverse'],
-  mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','inspectFit','axes','angles','showStats','shape','point','background','origin','status','fixed','displayDigits','axisDigits','displayFixed','axisFixed','colorField'],
+  mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','inspectFit','axes','angles','showStats','shape','point','background','origin','status','fixed','displayDigits','axisDigits','displayFixed','axisFixed','standard','colorField'],
   pam:['centroid','shape','background','k','seed','transform','distance','initialization','maxIterations','fastSwap','medoidMethod','samples','sampling','keepMedoids'],
   maxp:['shape','background','weights','transform','zoningSearch','constructionAttempts','seed','tabu','cooling',
     'maxIterations','inspectGrowth','serialSa','minRegionSize','maxRegionSize','bound','boundField','upperBound','upperField'],
   azp:['shape','background','weights','transform','k','numberOfRegions','zoningSearch','starts','seed','tabu','cooling',
     'maxIterations','initialField','initialSchc','searchTrace','serialSa','minRegionSize','maxRegionSize','bound','boundField','upperBound','upperField'],
   spectral:['shape','background','graphRow','modeSolver','k','seed','transform','distance','affinity','neighborCount','sigma','init','starts','maxIterations'],
-  tsne:['perplexity','randomizeSeed','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp','captureIteration','stopIteration','showStats','shape','point','background','origin','status','fixed','displayDigits','axisDigits','displayFixed','axisFixed','colorField'],
+  tsne:['perplexity','randomizeSeed','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp','captureIteration','stopIteration','showStats','shape','point','background','origin','status','fixed','displayDigits','axisDigits','displayFixed','axisFixed','standard','colorField'],
   neighborMatch:[...Object.keys(matchDefaults),'matchKeys','compareField','matchOperator','matchValue'],
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   ...Object.fromEntries(joinKinds.map(k=>[k,[...localArgs.filter(a=>!['cluster','scatter','clusterColors','medianAxes'].includes(a)&&!a.startsWith('compare')),'upperTail',...(quantileKinds.includes(k)?['quantiles',...(k==='quantileMulti'?['noColocation']:[])]:[])]])),
@@ -266,7 +266,7 @@ export const workspaceTools=[
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field (default '+coField+'). Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id']),
-  tool('analysis_rows','Read conditional map canvasCenter [x,y], one-based cell and color class (null for no color), bubble canvasCircle {x,y,radius} or null, bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Co-location windows support up to '+coLimit+' rows, other fitted windows up to 1000.',
+  tool('analysis_rows','Read conditional map canvasCenter [x,y], one-based cell and color class (null for no color), bubble canvasCircle {x,y,radius} or null, bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes (MDS/t-SNE standard adds displayCoordinates without changing fitted scores), co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Co-location windows support up to '+coLimit+' rows, other fitted windows up to 1000.',
     {epoch,id,offset:integer(0,coLimit),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
@@ -1989,7 +1989,7 @@ export async function workspaceCommand(name,args,host){
     }
     const layout=out.circles&&cartLayout(out.circles);
     const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
-      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i],
+      {coordinates:out.coordinates[offset+i],...(out.displayCoordinates?{displayCoordinates:out.displayCoordinates[offset+i]}:{})}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i],
         canvasCircle:{x:layout.locations[offset+i][0],y:layout.locations[offset+i][1],radius:layout.radius[offset+i]}}:{})})}));
     return {epoch,id:prior.id,total:out.keys.length,offset,rows};
   }
