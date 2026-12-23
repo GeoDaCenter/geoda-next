@@ -1085,33 +1085,17 @@ ipcMain.on('open-sample', (event, name, epoch) => {
   openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'),undefined,sourceMode(event));
 });
 const studyResults = [];
+const smokeStep = smoke && require('./smoke-steps.cjs')();
 ipcMain.on('commit', (event, rev, n) => {
   if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
   if (bench || smoke) commits.push([rev, n]);
   if (!smoke) return;
-  console.log('React', rev, n);
-  if (rev === 1) setTimeout(() => child.stdin.write('TEST_BIN\n'), 1000);
-  if (rev === 2) {
-    assert(n > 0 && n < 100000);
-    click('INVERT');
-  }
-  if (rev === 3) {
-    assert.equal(n, 100000 - states[1].selected);
-    click('CLEAR');
-  }
-  if (rev === 4) {
-    assert.equal(n, 0);
-    child.stdin.write('TEST_MAP\n');
-  }
-  if (rev === 5) {
-    assert(n > 0 && n < 100000 && states.at(-1).calls > 0);
-    child.stdin.write('TEST_SCATTER\n');
-  }
-  if (rev === 6) {
-    assert(n > 0 && n < 100000 && states.at(-1).calls > states[4].calls);
-    assert.notEqual(n, states[4].selected);
-    click('SCATTER');
-  }
+  const state = states.find(s => s.rev === rev);
+  const command = smokeStep(state, n);
+  console.log('React', rev, state.selectionRev, n, state.calls, command || 'no selection change');
+  if (!command) return;
+  if (command.startsWith('TEST_')) child.stdin.write(command+'\n');
+  else click(command);
 });
 ipcMain.once('ready', (event) => {
   assert(event.sender === win.webContents);
