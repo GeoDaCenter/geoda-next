@@ -1,7 +1,7 @@
 import {groupOf,periodLabel,plotPeriods} from './time20.mjs';
 import {VariableColumn} from './VariableColumn.jsx';
 import {StudySelection} from './ConnectivitySave.jsx';
-import {palette} from './palette106.mjs';
+import {palette,selectionAlpha} from './palette106.mjs';
 import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.jsx';
 import {copyPng,legendImage} from './Map33.jsx';
@@ -126,8 +126,9 @@ function cartPng({layout,thematic,ids,fill,selected,camera,title,visual}){
   ctx.scale(2*z,2*z);
   ctx.translate(-620*x,-500*y);
   ctx.lineWidth=.55;
+  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,true);
   layout.locations.forEach(([cx,cy],i)=>{
-    ctx.globalAlpha=selected.size&&!selected.has(i)?.28:1;
+    ctx.globalAlpha=selected.size?(selected.has(i)?chosenAlpha:otherAlpha)/255:1;
     ctx.fillStyle=fill[thematic.classes[i]];
     ctx.beginPath();
     ctx.arc(cx,cy,layout.radius[i],0,2*Math.PI);

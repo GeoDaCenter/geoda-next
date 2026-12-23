@@ -25,7 +25,7 @@ async function cartPair({call,toolbar,drive,menu,capture}){
     await wait(()=>q('path[data-selected=true]'));
     const hit=q('path[data-selected=true]'),svg=q('svg[data-panel]');
     if(!q('.legend-dock .legend-resize')||hit.getAttribute('fill')!=='#a63603'||hit.getAttribute('opacity')!=='1'||
-      root.querySelectorAll('path[data-selected=false][opacity="0.28"]').length!==183)throw Error('Linked paint');
+      root.querySelectorAll('path[data-selected=false][opacity="'+(80/255)+'"]').length!==183)throw Error('Linked paint');
     const button=name=>q('[data-cart-tool='+name+']');
     const label=button('zoomIn').title;
     button('zoomIn').click();

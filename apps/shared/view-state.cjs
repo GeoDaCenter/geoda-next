@@ -615,6 +615,11 @@ function viewState(kind,fields,options={},rect){
     const a=options.appearance;
     if(a){
       const style={};
+      if(a.selectionAlpha!=null){
+        const pair=a.selectionAlpha;
+        if(!Array.isArray(pair)||pair.length!==2||!Array.from(pair).every(v=>Number.isInteger(v)&&v>=0&&v<=255))return null;
+        style.selectionAlpha=pair.slice();
+      }
       if(a.categoryOutlines!=null){
         const list=a.categoryOutlines;
         if(!Array.isArray(list)||list.length>66||!list.every(v=>typeof v==='string'&&(!v||/^#[0-9a-f]{6}$/i.test(v))))return null;

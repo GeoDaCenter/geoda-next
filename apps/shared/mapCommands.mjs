@@ -1,4 +1,4 @@
-import {checkInput,workspaceTools} from './workspaceCommands.mjs';
+import {checkInput,workspaceTools,selectionAlphaSchema} from './workspaceCommands.mjs';
 import {selectionAlpha,coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
 
 import {onlineThemes,baseSources as sources} from './view-state.cjs';
@@ -13,8 +13,7 @@ const point={type:'array',items:{type:'number'},minItems:2,maxItems:2};
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
   tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
-    selectionAlpha:{type:'array',minItems:2,maxItems:2,items:{type:'integer',minimum:0,maximum:255},
-      description:'Selected and unselected map opacity in that order, 0 transparent to 255 opaque. Default [255,80]. Only active during selection.'},
+    selectionAlpha:selectionAlphaSchema,
     categoryOutlines:{type:'array',minItems:0,items:{type:'string',pattern:'^(?:#[0-9a-fA-F]{6})?$'},maxItems:66,
       description:'Class outlines in original category order. Empty entries inherit outline. [] clears all overrides.'},
     position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},

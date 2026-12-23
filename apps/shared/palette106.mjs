@@ -59,7 +59,8 @@ export function palette(scheme,k) {
 }
 
 // Classic selected and unselected opacity, in bytes (Theme::selection_alpha).
-export const selectionAlpha=style=>style?.selectionAlpha??[255,80];
+// Cartogram uses the plot default (TemplateCanvas), its geographic companion the map default.
+export const selectionAlpha=(style,cartogram=false)=>style?.selectionAlpha??[255,cartogram?50:80];
 
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,

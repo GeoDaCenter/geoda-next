@@ -91,7 +91,7 @@ function Palettes106({theme,colors,change}){
   </div>;
 }
 
-export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false}){
+export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,cartogram=false}){
   const t=usePlotText();
   const [style,set]=useState(()=>mapStyle(theme));
   const ownStroke=style.categoryOutlines?.[index];
@@ -183,8 +183,8 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
         {!independent&&<label>{t('Show Status Bar')}<input id="map-show-status" type="checkbox" checked={!style.hide_status}
           onChange={e=>change({hide_status:!e.target.checked})}/></label>}
       </div>
-      {!independent&&<SelectionTransparency t={t} value={selectionAlpha(style)}
-        change={selectionAlpha=>change({selectionAlpha})}/>}
+      <SelectionTransparency t={t} value={selectionAlpha(style,cartogram)}
+        change={selectionAlpha=>change({selectionAlpha})}/>
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>{t('Copy Legend to Clipboard')}</button>
         {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>{t('Save Image As…')}</button>

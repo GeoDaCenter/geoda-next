@@ -23,7 +23,7 @@ import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
 import {ClassBars} from './ClassBars73.jsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.jsx';
-import {palette} from './palette106.mjs';
+import {palette,selectionAlpha} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
 import {Choices,Compare34,types73} from './Compare34.jsx';
 
@@ -54,6 +54,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [editing,setEditing]=useState(null);
   const night=useDark();
   const visual=tools?.appearance&&displayMap(tools.appearance,night);
+  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram);
   const click=useLegendClick(visual&&title);
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
@@ -92,7 +93,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>{t('Clear Selection')}</button>
       <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>{t('Invert Selection')}</button>
     </>}>
-    {editing!=null&&legendTheme&&<LegendOptions independent index={editing} theme={legendTheme} compact={compact}
+    {editing!=null&&legendTheme&&<LegendOptions independent cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
       apply={next=>{
         const {colors,order,...appearance}=next??{};
         paint(colors?{...colors}:{});
@@ -101,7 +102,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
+        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
           stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95});
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
