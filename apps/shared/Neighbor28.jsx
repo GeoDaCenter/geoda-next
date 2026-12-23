@@ -1,3 +1,4 @@
+import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {usePlotText} from './locale.jsx';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -85,7 +86,8 @@ export const css=`
 .nm-root .nm-form .vp-box input[type=search]{width:100%}
 .nm-root .nm-save{padding:16px;display:grid;gap:12px;margin:auto}
 .nm-root .nm-save label{display:flex;gap:8px;align-items:center}
-.nm-root .nm-save label input[type=text]{margin-left:auto}
+.nm-root .nm-save .xp-row{border:0;padding:0}
+.nm-root .nm-save [aria-invalid=true]{border-color:#cc583c}
 .nm-root .cart-tools{display:flex;gap:3px;padding:3px 7px;border-bottom:1px solid #ccd9e2;flex:none;overflow-x:auto}
 .nm-root .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
 .nm-root .cart-tools img{width:22px;height:22px}
@@ -214,7 +216,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   const styleOption=(key,label,color=false)=><label>
     <input data-match-style={key} disabled={key==='neighborColor'&&!display.neighbors} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
       onChange={e=>setDisplay({...display,[key]:color?e.target.value:e.target.checked})}/>{t(label)}</label>;
-  const [draft,stage]=useState(null),[saveCard,toggleCard]=useState(true),[saveP,toggleP]=useState(true);
+  const [draft,stage]=useState(null);
   const [config,configure]=useState(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [transform,scale]=useState(saved?.matchTransform??'standardize'),[distance,metric]=useState(saved?.distance??'euclidean');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(initialResult?.match??null);
@@ -235,7 +237,13 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   const [geary,setGeary]=useState(initialResult?.geary??null),[adjust,correct]=useState(saved?.bonferroni??false);
   const [panel,open]=useState(''),[cutoff,filter]=useState(String(saved?.threshold??.001));
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
-  const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
+  const [save,renameFields]=useState([
+    {field:'card',caption:'Cardinality',inputId:'neighbor28-card',enabled:true,maxLength:64},
+    {field:'cpval',caption:'Probability',inputId:'neighbor28-prob',enabled:true,maxLength:64}
+  ]);
+  const validation=useMemo(()=>validateLisaFields(save,data.fields??[
+    ...Object.keys(data.columns),...Object.keys(data.textConditions??{})
+  ]),[save,data.fields,data.columns,data.textConditions]);
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
   const shapes=useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled:!!result,treeResult:initialResult?.tree});
   const images=useMatchImages(epoch,warn);
@@ -317,12 +325,9 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
     try{
       if(action==='fields'||action==='confirm'){
         const source=draft||result;
-        const outputs=[saveCard&&{field:card.trim(),values:source.card},saveP&&{field:p.trim(),values:source.p}].filter(Boolean);
-        const used=new Set((data.fields??Object.keys(data.columns)).map(k=>k.toLowerCase()));
-        for(const {field} of outputs){
-          if(!field||used.has(field.toLowerCase()))throw Error(t('Choose distinct new field names.'));
-          used.add(field.toLowerCase());
-        }
+        if(!validation.valid)throw Error(t('Choose distinct new field names.'));
+        const outputs=save.flatMap(({field,enabled},i)=>enabled?
+          [{field:field.trim(),values:i===0?source.card:source.p}]:[]);
         const resultView=draft?{kind,fields,options:{...display,neighborCount:config.k,metric:config.metric,
           epsg:config.epsg,distance,matchTransform:transform,threshold:+cutoff}}:undefined;
         await run({model:'save_lisa',keys:data.keys,fields:outputs,resultView});
@@ -424,16 +429,14 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
     {shapes.dialog}
     {shapes.error&&<div role="alert">{shapes.error}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
-    {panel==='selection'?<StudySelection {...{state,run}} close={()=>open('')}/>:panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>
+    {panel==='selection'?<StudySelection {...{state,run}} close={()=>open('')}/>:panel&&<fieldset className="nm-save" role="dialog" disabled={busy}
+      aria-label={t(panel==='weights'?'Save Local Match Weights…':'Save Results: Local Neighbor Match Test')}>
       {panel!=='weights'?<>
         <strong>{t('Save Results: Local Neighbor Match Test')}</strong>
-        <label><input type="checkbox" checked={saveCard} onChange={e=>toggleCard(e.target.checked)}/>{t('Cardinality')}
-          <input id="neighbor28-card" type="text" disabled={!saveCard} maxLength={64} value={card} onChange={e=>cardName(e.target.value)}/></label>
-        <label><input type="checkbox" checked={saveP} onChange={e=>toggleP(e.target.checked)}/>{t('Probability')}
-          <input id="neighbor28-prob" type="text" disabled={!saveP} maxLength={64} value={p} onChange={e=>pName(e.target.value)}/></label>
+        <LisaSaveFields {...{save,t,validation}} rename={renameFields} rows={data.keys.length}/>
       </>:<label>{t('Intersection name')}<input value={name} onChange={e=>rename(e.target.value)}/></label>}
       <div className="xp-row">
-        <button id="neighbor28-commit" className="nm-primary" disabled={panel!=='weights'&&!saveCard&&!saveP}
+        <button id="neighbor28-commit" className="nm-primary" disabled={panel==='weights'?!name.trim():!validation.valid}
           onClick={()=>submit(panel)}>{t(panel==='weights'?'Add to Weights Manager':'OK')}</button>
         {draft&&<button id="neighbor28-preview" onClick={()=>{set(draft);stage(null);open('');warn('')}}>{t('Map without saving')}</button>}
         <button id="neighbor28-close" onClick={()=>{stage(null);open('');warn('')}}>{t('Close')}</button>

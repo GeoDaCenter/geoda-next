@@ -1,6 +1,6 @@
 import React, {useId} from 'react';
 
-type Choice = {field: string; enabled: boolean; caption: string};
+type Choice = {field: string; enabled: boolean; caption: string; inputId?: string; maxLength?: number};
 type Problem = 'Enter a field name.' | 'Field already exists.' | 'Duplicate field name.';
 type Validation = {
   problems: Map<number, Problem>;
@@ -41,7 +41,7 @@ export function LisaSaveFields({save, rename, rows, t, validation}: Props) {
   const prefix = useId();
   return <>
     <div className="xp-row" style={{justifyContent:'flex-end'}}>{t('Variable Name')}</div>
-    {save.map(({caption, enabled, field}, i) => {
+    {save.map(({caption, enabled, field, inputId, maxLength}, i) => {
       const edit = (patch: Partial<Choice>) =>
         rename(save.map((value, j) => i === j ? {...value, ...patch} : value));
       const problem = validation.problems.get(i);
@@ -52,7 +52,7 @@ export function LisaSaveFields({save, rename, rows, t, validation}: Props) {
             <input type="checkbox" checked={enabled} onChange={e => edit({enabled:e.target.checked})} />
             {t(caption)}
           </label>
-          <input type="text" aria-label={t(caption) + ' · ' + t('Variable Name')}
+          <input type="text" id={inputId} maxLength={maxLength} aria-label={t(caption) + ' · ' + t('Variable Name')}
             aria-invalid={!!problem} aria-describedby={problem ? hint : undefined}
             value={field} disabled={!enabled} onChange={e => edit({field:e.target.value})} />
         </div>
