@@ -1,5 +1,6 @@
 import React from 'react';
 import {MapWindow} from './MapWindow.jsx';
+import {usePlotText} from './locale.jsx';
 import methods from './category18.json';
 
 export const pairStyle64=`
@@ -36,12 +37,13 @@ export const pairStyle64=`
 .atool .match64 small{font-weight:500;letter-spacing:0;margin-right:auto}
 `;
 export function Band64({result,selected,onSelect,mode,label}){
+  const t=usePlotText();
   return <div className="bands64">
     {result.groups.map(({slots,label:text},i)=>{
       const count=slots.reduce((n,j)=>n+Number(selected.has(j)),0);
       return <button type="button" data-band64={i} key={i} disabled={!slots.length}
         data-count={slots.length} data-n={count} aria-pressed={count>0&&count===slots.length}
-        title={text+' · '+count+' selected'} onClick={e=>onSelect(slots,mode(e))}>
+        title={text+' · '+count+' '+t('selected')} onClick={e=>onSelect(slots,mode(e))}>
         <i style={{background:result.map.legend[i].color}}/>
         <span>{label(text)}</span>
         <span>{count>0&&<em>{count} / </em>}{slots.length}</span>
@@ -57,24 +59,28 @@ export function ReferenceRate({title,raw,children,spatial=false}){
   return <MapWindow role="referenceRate" track={[title,raw,data.geometry]}
     model={{renderer:'rate',keys:data.keys,geometry:data.geometry,fields,title,result:raw,spatial}}/>;
 }
+export function rateHeading64(classification,t){
+  return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification]||'Quantile (legacy)');
+}
 export function RatePair64({raw,kind,classification,result,selected,onSelect,mode,children,label}){
   const risk=kind==='risk';
   const ordered=React.useMemo(()=>risk?[]:result.values.slice().sort((a,b)=>a-b),[result,risk]);
   const cut=risk?1:ordered[Math.floor((ordered.length-1)/2)]/2+ordered[Math.floor(ordered.length/2)]/2;
   const slots=result.values.flatMap((v,i)=>v>cut&&(risk||raw.values[i]===0)?[i]:[]);
-  const heading=methods[classification]||'Quantile (legacy)';
+  const t=usePlotText(),heading=rateHeading64(classification,t);
+  const comparison=classification?.startsWith('custom:')?'Shared breaks · EB median':'Independent breaks · EB median';
   return <div data-pair64="">
     <div className="match64">
-      <small>{risk?'SMR / LQ = observed / expected':'Independent breaks · EB median '+Number(cut.toPrecision(6))}</small>
+      <small>{risk?t('SMR / LQ = observed / expected'):t(comparison)+' '+Number(cut.toPrecision(6))}</small>
       <button type="button" data-match64="" disabled={!slots.length} data-count={slots.length} data-cut={cut}
         onClick={e=>onSelect(slots,mode(e))}>
-        {risk?'Above reference':'Zero events above EB median'} · {slots.length}
+        {t(risk?'Above reference':'Zero events above EB median')} · {slots.length}
       </button>
     </div>
     <div className="pair64">
-      <ReferenceRate title={'Raw Rate · '+heading} raw={raw}>{children}</ReferenceRate>
+      <ReferenceRate title={t('Raw Rate')+' · '+heading} raw={raw}>{children}</ReferenceRate>
       <section data-side64="1">
-        <h3>{risk?'Excess Risk':'Empirical Bayes'} <small>· {risk?'Relative risk':heading}</small></h3>
+        <h3>{t(risk?'Excess Risk':'Empirical Bayes')} <small>· {risk?t('Relative risk'):heading}</small></h3>
         <div className="rate-pane">
           <Band64 {...{result,selected,onSelect,mode,label}}/>
           {children}

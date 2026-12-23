@@ -1,7 +1,10 @@
 import React from 'react';
 
+import {usePlotText} from './locale.jsx';
+
 // The posterior uses the rate parameterization of Gamma(α, β).
 export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}){
+  const t=usePlotText();
   if(!['rate','risk','eb'].includes(kind))return null;
   const {reference:mu,variance,dispersion,correction,weights,scale}=result.rate;
   const [x,y]=fields.map(f=>data.columns[f]);
@@ -40,28 +43,28 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}){
     return at;
   }
   return <details data-rate32="" style={{marginBlock:8}}>
-    <summary style={{cursor:'pointer'}}>{eb?'How smoothing changes a rate':risk?'Observed and expected events':'From totals to rates'}</summary>
+    <summary style={{cursor:'pointer'}}>{t(eb?'How smoothing changes a rate':risk?'Observed and expected events':'From totals to rates')}</summary>
     <div className="abar">
       {[[-1,'Smallest base'],[1,'Largest base'],[0,'Highest rate']].map(([order,title])=>
         <button type="button" data-rate32-pick={order} key={order} onClick={e=>{
           const slot=order===0?result.values.reduce((a,v,j)=>v>result.values[a]?j:a,0):extreme(order);
           onSelect([slot],mode(e));
-        }}>{title}</button>)}
+        }}>{t(title)}</button>)}
     </div>
-    <p>{selected.size?'Selected':'First record'} · {data.keys[i]}{selected.size>1?' (first of '+selected.size+')':''}
-      {eb&&' · rates per 100,000, variances in squared units'}</p>
+    <p>{t(selected.size?'Selected':'First record')} · {data.keys[i]}{selected.size>1?' ('+t('first of {n}').replace('{n}',selected.size)+')':''}
+      {eb&&' · '+t('rates per 100,000, variances in squared units')}</p>
     {eb&&variance>0&&<p data-bayes64="">
-      <strong>Bayes’ rule</strong> · Posterior ∝ likelihood × prior<br/>
-      O given π ∼ Poisson(Pπ) · π ∼ Gamma(α, β) → π given O ∼ Gamma(α + O, β + P).
-      {' '}Here β is the rate parameter. Shape and rate use the original counts.
+      <strong>{t('Bayes’ rule')}</strong> · {t('Posterior ∝ likelihood × prior')}<br/>
+      O | π ∼ Poisson(Pπ) · π ∼ Gamma(α, β) → π | O ∼ Gamma(α + O, β + P).
+      {' '}{t('Here β is the rate parameter. Shape and rate use the original counts.')}
     </p>}
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}
       data-rate32-slot={i} data-rate32-values={JSON.stringify({events,base,raw,expected,mu,variance,weight,estimate,posterior,...(eb?{dispersion,correction,alpha,beta}:{})})}>
       <tbody>{details.map(([label,value])=><tr key={label}>
-        <td style={{textAlign:'left',padding:'4px 6px'}}>{label}</td><td>{fmt(value)}</td>
+        <td style={{textAlign:'left',padding:'4px 6px'}}>{t(label)}</td><td>{fmt(value)}</td>
       </tr>)}</tbody>
     </table>
-    {eb&&<small>{variance>0?'Smaller bases have higher sampling variance, so the pooled rate receives more weight.':
-      'The estimated between-area variance is zero. Every area receives the pooled rate.'}</small>}
+    {eb&&<small>{t(variance>0?'Smaller bases have higher sampling variance, so the pooled rate receives more weight.':
+      'The estimated between-area variance is zero. Every area receives the pooled rate.')}</small>}
   </details>;
 }

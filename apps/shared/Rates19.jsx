@@ -125,6 +125,7 @@ const fmt=v=>Number.isFinite(v)?String(+v.toPrecision(6)):'—';
 export const rateLabel=label=>label.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,x=>fmt(Number(x)));
 
 function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
+  const t=usePlotText();
   const [sort,setSort]=useState(kind==='risk'?'high':'small');
   const [only,filter]=useState(false);
   const [page,seek]=useState(0);
@@ -140,30 +141,30 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
   const start=Math.min(page,Math.max(0,Math.floor((sorted.length-1)/10)))*10;
   const shown=sorted.slice(start,start+10);
   return <details data-rate-comparison="" style={{margin:'8px 0'}}>
-    <summary style={{cursor:'pointer'}}>Compare {risk?'raw rates and excess risk':'raw and mapped rates'}</summary>
+    <summary style={{cursor:'pointer'}}>{t(risk?'Compare raw rates and excess risk':'Compare raw and mapped rates')}</summary>
     <div className="abar">
-      <select style={{width:'auto'}} value={sort} data-rate-sort="" aria-label="Order rates" onChange={e=>{setSort(e.target.value);seek(0)}}>
-        <option value="small">Base ↑</option>
-        <option value="large">Base ↓</option>
-        <option value="high">Mapped ↓</option>
+      <select style={{width:'auto'}} value={sort} data-rate-sort="" aria-label={t('Order rates')} onChange={e=>{setSort(e.target.value);seek(0)}}>
+        <option value="small">{t('Base ↑')}</option>
+        <option value="large">{t('Base ↓')}</option>
+        <option value="high">{t('Mapped ↓')}</option>
       </select>
-      <select style={{width:'auto'}} value={per} data-rate-per="" aria-label="Display rates per" onChange={e=>setPer(+e.target.value)}>
-        {[1,1000,100000].map(n=><option key={n} value={n}>Raw {risk?'':'and mapped '}per {n.toLocaleString('en-US')}</option>)}
+      <select style={{width:'auto'}} value={per} data-rate-per="" aria-label={t('Display rates per')} onChange={e=>setPer(+e.target.value)}>
+        {[1,1000,100000].map(n=><option key={n} value={n}>{t(risk?'Raw per {n}':'Raw and mapped per {n}').replace('{n}',n.toLocaleString('en-US'))}</option>)}
       </select>
     </div>
     <div className="abar">
       <label style={{margin:0}}><input style={{width:'auto',minHeight:0}} type="checkbox" checked={only}
-        onChange={e=>{filter(e.target.checked);seek(0)}}/> Selected only</label>
-      <button type="button" disabled={!start} onClick={()=>seek(start/10-1)}>Previous</button>
-      <span>{sorted.length?start+1:0}–{start+shown.length} of {sorted.length}</span>
-      <button type="button" disabled={start+10>=sorted.length} onClick={()=>seek(start/10+1)}>Next</button>
-      <button type="button" disabled={!shown.length} onClick={e=>onSelect(shown.map(r=>r.i).sort((a,b)=>a-b),mode(e))}>Select page</button>
+        onChange={e=>{filter(e.target.checked);seek(0)}}/> {t('Selected only')}</label>
+      <button type="button" disabled={!start} onClick={()=>seek(start/10-1)}>{t('Previous')}</button>
+      <span>{sorted.length?start+1:0}–{start+shown.length} / {sorted.length}</span>
+      <button type="button" disabled={start+10>=sorted.length} onClick={()=>seek(start/10+1)}>{t('Next')}</button>
+      <button type="button" disabled={!shown.length} onClick={e=>onSelect(shown.map(r=>r.i).sort((a,b)=>a-b),mode(e))}>{t('Select page')}</button>
     </div>
     <RateExtrema comparison={result.rate.comparison} {...{rows,onSelect,mode,risk}}/>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
-      <thead><tr><th>Key</th><th>{fields[1]}</th><th>Raw</th>
-        {weights.length>0 && <th title="Weight on the raw rate">Weight</th>}
-        <th>{risk?'Ratio':'Mapped'}</th></tr></thead>
+      <thead><tr><th>{t('Key')}</th><th>{fields[1]}</th><th>{t('Raw')}</th>
+        {weights.length>0 && <th title={t('Weight on the raw rate')}>{t('Weight')}</th>}
+        <th>{t(risk?'Ratio':'Mapped')}</th></tr></thead>
       <tbody>{shown.map(({i,key,base,raw,value})=><tr key={key} data-rate-slot={i}
         style={{background:selected.has(i)?'#ffe3cf':'transparent'}}>
         <td><button type="button" onClick={e=>onSelect([i],mode(e))}>{key}</button></td>
@@ -239,7 +240,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
       const answer=await run(comparisonSpec124(source,kind,fields,rawOptions));
       if(answer.values.length!==data.keys.length)throw Error('Row count changed');
       setRaw(rateAppearance(answer,rawOptions.naturalBreaks));setReferenceRate(source);
-    }catch(e){setReferenceRate('');setMessage(e.message)}
+    }catch(e){setReferenceRate('');setMessage(t(e.message))}
     finally{setBusy(false)}
   }
   const [message,setMessage]=useState('');
@@ -283,7 +284,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
         throw Error('A field with this name already exists. Choose a new field name.');
       await run(spec);
       dialog.current?.close();
-    }catch(e){ setMessage(e.message); }
+    }catch(e){ setMessage(t(e.message)); }
     finally{ setBusy(false); }
   }
   function saveMode(enabled){
@@ -325,16 +326,16 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
         <strong id="rate-dialog-title">{t(categories?'Save Categories':'Save Rates')} · {fields[0]} {t('over')} {fields[1]}</strong>
         <label>{t('Variable Name')}</label>
         <div className="abar">
-      <select style={{width:'auto',margin:0}} aria-label="Save map values" disabled={busy} value={categories?'classes':'rates'}
+      <select style={{width:'auto',margin:0}} aria-label={t('Save map values')} disabled={busy} value={categories?'classes':'rates'}
         onChange={e=>saveMode(e.target.value==='classes')}>
         <option value="rates">{t('Rate')}</option><option value="classes">{t('Category')} (1–{result.groups.length})</option>
       </select>
-      <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label={categories?'New category field':'New rate field'}
+      <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label={t(categories?'New category field':'New rate field')}
         value={categories?className:name} onChange={e=>{(categories?setClassName:setName)(e.target.value);setMessage('')}} disabled={busy}/>
       {raw&&<label style={{margin:0}}><input type="checkbox" data-both64="" disabled={busy}
         style={{minHeight:0,width:'auto',verticalAlign:'middle',margin:0}} checked={saveBoth}
-        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {categories?'Also save comparison categories':local?'Also save comparison':'Also save raw rate'}</label>}
-      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={categories?'New comparison category field':local?'New comparison field':'New raw rate field'}
+        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {t(categories?'Also save comparison categories':local?'Also save comparison':'Also save raw rate')}</label>}
+      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={t(categories?'New comparison category field':local?'New comparison field':'New raw rate field')}
         value={categories?otherClass:rawName} disabled={busy} onChange={e=>{(categories?setOtherClass:setRawName)(e.target.value);setMessage('')}}/>}
         </div>
         {message && <small role="alert">{message}</small>}
@@ -355,7 +356,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
       </div>
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
           boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,
-          maxHeight:'min(90vh,440px)',overflowY:'auto'}} role="menu" aria-label="Rate map options"
+          maxHeight:'min(90vh,440px)',overflowY:'auto'}} role="menu" aria-label={t('Rate map options')}
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAt(null)}}
         onKeyDown={e=>{if(e.key==='Escape')setAt(null)}}>
         <details data-rate-types="">

@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {rowWeights,secondOrder,longLinks} from './weightlab35.mjs';
 
 const fmt=v=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
@@ -75,19 +76,20 @@ export function LinkRange({result,minimum,setMinimum,onSelect}){
 }
 
 export function RateExtrema({comparison,rows,onSelect,mode,risk}){
+  const t=usePlotText();
   if(!comparison)return null;
   const {raw,mapped,correlation}=comparison;
   function endpoints(label,slots,key){
-    return <tr><th scope="row">{label}</th>
+    return <tr><th scope="row">{t(label)}</th>
       {slots.map((i,j)=><td key={j}><button type="button" data-extreme35={key+'-'+j}
-        title={'Select '+rows[i].key} onClick={e=>onSelect([i],mode(e))}>
+        title={t('Select')+' '+rows[i].key} onClick={e=>onSelect([i],mode(e))}>
         {fmt(rows[i][key])}</button></td>)}</tr>;
   }
   return <div data-compare35={JSON.stringify(comparison)} style={{paddingBlock:6}}>
     <table style={{width:'100%',textAlign:'right'}}>
-      <thead><tr><th>All observations</th><th>Minimum</th><th>Maximum</th></tr></thead>
+      <thead><tr><th>{t('All observations')}</th><th>{t('Minimum')}</th><th>{t('Maximum')}</th></tr></thead>
       <tbody>{endpoints('Raw rate',raw,'raw')}{endpoints(risk?'Excess risk':'Mapped',mapped,'value')}</tbody>
     </table>
-    <small>Correlation · {fmt(correlation)}　Select a value to locate its observation.</small>
+    <small>{t('Correlation')} · {fmt(correlation)}　{t('Select a value to locate its observation.')}</small>
   </div>;
 }
