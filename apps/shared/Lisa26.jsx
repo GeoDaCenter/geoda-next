@@ -675,9 +675,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{...periodIssue,members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
-        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
-  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time?.index]);
+  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time]);
   useEffect(()=>{
     if(!saved)return;
     fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
@@ -965,7 +965,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   </select>;
   const sourceGroup=timed&&result&&!other&&groupOf(time,result.fields[0]);
   const secondGroup=kind==='localBi'&&result&&!other&&groupOf(time,result.fields[1]);
-  const titled=sourceGroup||multiTime||['diffLocal','ebLocal','localBi'].includes(kind)&&result?
+  const titled=result&&(join||sourceGroup||multiTime||['diffLocal','ebLocal','localBi'].includes(kind))?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
   const plotWeights={weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})};
@@ -1146,7 +1146,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         </fieldset>}
       </>:<>
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
-        Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
+        Panel={Panel} time={time} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
       {visible.scatter&&multi&&(mapType?<MapWindow role="localParallel"
         model={{renderer:'localParallel',title:t('Parallel Coordinate Plot')+' · '+titled.fields.join(', '),labels:titled.fields,
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}

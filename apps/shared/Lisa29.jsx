@@ -2,7 +2,7 @@ import React,{useMemo,useState} from 'react';
 import {VariablePicker} from './VariablePicker.jsx';
 import {usePlotText} from './locale.jsx';
 import {quantileOptions} from './view-state.cjs';
-import {periodLabel} from './time20.mjs';
+import {expandedColumns,groupOf,periodLabel} from './time20.mjs';
 
 export function joinWarning(kind,fields,columns){
   if(kind!=='joinBi'||fields.length!==2)return null;
@@ -29,13 +29,52 @@ export function ready29(kind,fields,options){
   if(kind==='joinCo')return fields.length>=2;
   return fields.length===1;
 }
+// A time group can contain a mix of binary, continuous and absent fields.
+// Select only a physical column that passed the same binary filter as the list.
+function BinaryColumn({names,field,time,index,onChange}){
+  const t=usePlotText(),group=groupOf(time,field);
+  const [clock,seek]=useState(time?.index??0);
+  const at=group?group.fields.indexOf(field):time?.labels[clock]!=null?clock:0;
+  const allowed=new Set(names),seen=new Set();
+  const options=names.flatMap(name=>{
+    const g=groupOf(time,name);
+    if(!g)return [name];
+    if(seen.has(g))return [];
+    seen.add(g);
+    return [allowed.has(g.fields[at])?g.fields[at]:name];
+  });
+  return <div className="binary-period">
+    <label>{t(index?'Second Variable (Y)':'First Variable (X)')}
+      <select size={12} value={field} id={'lisa29-variable-'+index} onChange={e=>{seek(at);onChange(e.target.value)}}>
+        {options.map(f=><option key={f} value={f}>{periodLabel(time,f)}</option>)}
+      </select>
+    </label>
+    {!!time?.groups.some(g=>g.fields.some(f=>allowed.has(f)))&&<label>{t('Time')}
+      <select data-join-period={index} value={at} onChange={e=>{
+        const period=+e.target.value;
+        if(group&&!allowed.has(group.fields[period]))return;
+        seek(period);
+        if(group)onChange(group.fields[period]);
+      }}>
+        {time.labels.map((label,i)=>{
+          const value=group?.fields[i],disabled=!!group&&!allowed.has(value);
+          return <option key={i} value={i} disabled={disabled}>
+            {disabled?label+' · '+t(value?'Not binary':'<placeholder>'):label}
+          </option>;
+        })}
+      </select>
+    </label>}
+  </div>;
+}
 const css=`
 .lisa29{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .lisa29[data-binary]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:9px}
-.lisa29[data-binary]>:not(label){grid-column:1/-1}
-.lisa29[data-binary]>label{min-width:0;text-align:center}
-.lisa-root[data-choosing] .lisa29[data-binary]>label>select{height:auto;width:100%;max-width:none;padding:4px}
-.lisa29[data-binary]>label option{padding:2px 7px}
+.lisa29[data-binary]>:not(.binary-period){grid-column:1/-1}
+.lisa29 .binary-period{min-width:0;display:grid;align-content:start;gap:6px}
+.lisa-root .lisa29 .binary-period label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;text-align:center}
+.lisa-root .lisa29 .binary-period label+label{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.lisa-root[data-choosing] .lisa29 .binary-period select{height:auto;width:100%;max-width:none;padding:4px}
+.lisa29 .binary-period option{padding:2px 7px}
 .lisa29[data-binary] #swap88{justify-self:center;max-width:none}
 .lisa29[data-binary] [role=status]{color:inherit;font-size:12px}
 .lisa29 b{color:#203e58;font-size:13px}
@@ -71,7 +110,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
   const t=usePlotText();
   const quantile=kind.startsWith('quantile');
   const multi=kind==='quantileMulti'||kind==='joinCo';
-  const names=useMemo(()=>choices(data,quantile),[data.columns,quantile]);
+  const names=useMemo(()=>expandedColumns(choices(data,quantile),time),[data.columns,quantile,time]);
   const [source,pick]=useState(names[0]||'');
   const [index,cursor]=useState(0);
   const [draft,edit]=useState({k:5,at:1,field:'QT1'});
@@ -133,9 +172,10 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}){
           onChange(fields.slice().reverse());cursor(1-index);
         }}>{t('Swap X and Y')}</button>}
       </div>
-    </>:fields.map((field,i)=><label key={i}>{t(quantile?'Select a Variable':i?'Second Variable (Y)':'First Variable (X)')}
-      <select size={quantile?13:12} value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
-    </label>)}
+    </>:quantile?<label>{t('Select a Variable')}
+      <select size={13} value={fields[0]} id="lisa29-variable-0" onChange={e=>onChange([e.target.value])}>{variables}</select>
+    </label>:fields.map((field,i)=><BinaryColumn key={i} {...{field,names,time}} index={i}
+      onChange={name=>onChange(fields.map((v,j)=>i===j?name:v))}/> )}
     {kind==='joinBi'&&<button id="swap88" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>}
     {warning&&<div role="status" data-join-warning="">{t(warning.message).replace('{n}',warning.n)}</div>}
     {quantile&&<div className="lisa29-quantiles">

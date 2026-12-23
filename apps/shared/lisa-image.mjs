@@ -125,8 +125,8 @@ function draw(panel,type){
   ctx.scale(2,2);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,['diffLocal','ebLocal','gearyLocal','lisa26','getis','getisStar','localBi','gearyMulti'].includes(result.kind)?
-    {...result,fields:result.fields.map(f=>periodLabel(panel.time,f))}:result,panel.weightsLabel)),16,26,width-32);
+  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,
+    {...result,fields:result.fields.map(f=>periodLabel(panel.time,f))},panel.weightsLabel)),16,26,width-32);
   ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';
   legend.forEach(({color,label,n},i)=>{

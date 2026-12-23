@@ -1,6 +1,9 @@
 import React,{useMemo,useState} from 'react';
 
-export function groups(result,columns){
+import {periodLabel} from './time20.mjs';
+import {usePlotText} from './locale.jsx';
+
+export function groups(result,columns,time,t=s=>s){
   const quantiles=result.kind.startsWith('quantile');
   const fields=quantiles?result.extra.slice(1).map(x=>x.field):result.fields;
   const indicators=quantiles?result.extra.slice(1).map(x=>x.values):fields.map(f=>columns[f]);
@@ -12,15 +15,16 @@ export function groups(result,columns){
     if(indicators.every(v=>v[i]===1))return 1;
     return indicators.some(v=>v[i]===1)?2:0;
   });
+  const names=quantiles?fields:fields.map(f=>periodLabel(time,f));
   const labels=fields.length===1?['0','1']:result.noColocation?
-    ['Neither',fields[0]+' · Focal',fields[1]+' · Neighbor']:
-    ['All zero','All one','Mismatch'];
+    [t('Neither'),names[0]+' · '+t('Focal'),names[1]+' · '+t('Neighbor')]:
+    ['All zero','All one','Mismatch'].map(s=>t(s));
   const legend=labels.map((label,i)=>({label,i,color:['#d9e3eb','#3968a8','#cb8733'][i],n:0}));
   const missing={label:'Undefined',i:-2,color:'#efe7d0',n:0};
   for(const id of binary)(legend[id]||missing).n++;
   if(missing.n)legend.push(missing);
-  const title=fields.length===1?'Unique Values · '+fields[0]:
-    fields.join(result.noColocation?' → ':' ∩ ');
+  const title=fields.length===1?t('Unique Values')+' · '+names[0]:
+    names.join(result.noColocation?' → ':' ∩ ');
   return {title,binary,legends:{binary:legend}};
 }
 
@@ -31,9 +35,10 @@ export function focalFields88(outputs,result,columns){
   return outputs.map((o,i)=>i>2?o:{...o,values:o.values.map((v,j)=>binary[j]===1?v:null)});
 }
 
-export function Indicator88({Panel,columns,request,execute,disabled,...props}){
+export function Indicator88({Panel,time,columns,request,execute,disabled,...props}){
   const {selected,result,keys,geo,onSelect}=props;
-  const map=useMemo(()=>groups(result,columns),[result.local,columns]);
+  const t=usePlotText();
+  const map=useMemo(()=>groups(result,columns,time,t),[result,columns,time,t]);
   const [profile,focus]=useState(null);
   const i=selected.length===1?selected[0]:null;
   const enabled=i!=null&&map.binary[i]===1;
@@ -44,7 +49,7 @@ export function Indicator88({Panel,columns,request,execute,disabled,...props}){
       const valid=neighbors.filter(j=>map.binary[j]!==-2);
       const hits=valid.filter(j=>map.binary[j]===target);
       if(hits.length!==result.local[i]||valid.length!==result.extra[0].values[i])
-        throw Error('The neighbor structure changed. Rerun the local join count.');
+        throw Error(t('The neighbor structure changed. Rerun the local join count.'));
       focus({slot:i,valid,hits});
     });
   }
@@ -58,14 +63,14 @@ export function Indicator88({Panel,columns,request,execute,disabled,...props}){
     <style>{css}</style>
     <Panel {...props} type="binary" view={map} caption={map.title} overlay={overlay}/>
     <fieldset className="xp-row" disabled={disabled}>
-      <button id="inspect88" disabled={!enabled} onClick={inspect}>Show Neighbors</button>
+      <button id="inspect88" disabled={!enabled} onClick={inspect}>{t('Show Neighbors')}</button>
       {profile?<>
         <span data-id88={keys[profile.slot]}>{keys[profile.slot]} · JC {profile.hits.length} / NN {profile.valid.length}
           {' · '}p = {result.p[profile.slot]??'—'}</span>
-        <button id="neighbors88" disabled={!profile.valid.length} onClick={()=>onSelect(profile.valid,'replace')}>Neighbors</button>
-        <button id="joins88" disabled={!profile.hits.length} onClick={()=>onSelect([profile.slot,...profile.hits],'replace')}>Core + joins</button>
-        <button onClick={()=>focus(null)}>Clear links</button>
-      </>:<small>{enabled?'Inspect this location’s joins.':'Select a single focal location to see its neighbors.'}</small>}
+        <button id="neighbors88" disabled={!profile.valid.length} onClick={()=>onSelect(profile.valid,'replace')}>{t('Select neighbors')}</button>
+        <button id="joins88" disabled={!profile.hits.length} onClick={()=>onSelect([profile.slot,...profile.hits],'replace')}>{t('Core + joins')}</button>
+        <button onClick={()=>focus(null)}>{t('Clear links')}</button>
+      </>:<small>{t(enabled?'Inspect this location’s joins.':'Select a single focal location to see its neighbors.')}</small>}
     </fieldset>
   </section>
 }
