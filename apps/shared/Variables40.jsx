@@ -58,7 +58,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
     const next=values.slice();
     next[i]=value;
     const group=groupOf(time,value);
-    if(group)setYears(old=>old.map((year,j)=>i===j?group.fields.indexOf(value):year));
+    if(group)setYears(old=>old.map((year,j)=>i===j||bubble&&i===2&&j===3?group.fields.indexOf(value):year));
     if(bubble&&i===2&&value)next[3]=value;
     set(next);
   };
@@ -100,11 +100,16 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
           </select>
         </label>
         {time&&<label style={{display:'flex',alignItems:'center',marginTop:7}}>{t('Time')}
-          <select style={{height:31}} aria-label={label+' time'} data-picker-period={i}
+          <select style={{height:31}} aria-label={t(label)+' · '+t('Time')} data-picker-period={i}
             value={years[i]} onChange={e=>{
               const year=Number(e.target.value);
               const group=groupOf(time,values[i]);
-              if(!group)setYears(old=>old.map((y,j)=>j===i?year:y));
+              if(!group){
+                const paired=bubble&&i===2;
+                setYears(old=>old.map((y,j)=>j===i||paired&&j===3?year:y));
+                const color=paired&&groupOf(time,values[3]);
+                if(color)choose(3,color.fields[year]||color.fields.find(Boolean));
+              }
               else if(group.fields[year])choose(i,group.fields[year]);
             }}>{time.labels.map((label,j)=>{
               const group=groupOf(time,values[i]),gap=group&&!group.fields[j];

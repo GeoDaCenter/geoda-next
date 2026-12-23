@@ -1,3 +1,5 @@
+import {groupOf,periodLabel,plotPeriods,periodLimits} from './time20.mjs';
+import {StudySelection} from './ConnectivitySave.jsx';
 import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.jsx';
 import {usePlotText} from './locale.jsx';
 import {BubbleSettings,categoryCodes,legendSpec,formattedLabel,legendPng} from './BubbleSettings.jsx';
@@ -210,7 +212,7 @@ function Panels({result,onSelect}){
   </div>;
 }
 
-export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
@@ -265,6 +267,36 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const canConfigure=pc?cols.length>=min:ready;
   const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&canConfigure&&!autoRestore(stored,data)?'start':null);
   const opening=variables==='start';
+  const timed=bubble&&time;
+  const [syncFields,sync]=useState(()=>opts?.syncFields??[true,true,true,true]);
+  const [timeScaleX,scaleX]=useState(opts?.timeScaleX??true),[timeScaleY,scaleY]=useState(opts?.timeScaleY??true);
+  const slots=useMemo(()=>[names[0],names[1],names[2]??'',colorField],[names,colorField]);
+  const roles=['X','Y','Bubble Size','Bubble Color'];
+  const hasPeriods=timed&&slots.some(f=>groupOf(time,f));
+  const periods=useMemo(()=>hasPeriods?plotPeriods(time,slots,syncFields):null,[hasPeriods,time,slots,syncFields]);
+  const axisLabels=periods?.axisLabels;
+  const timeLimits=useMemo(()=>periods&&!standard?
+    periodLimits(periods.ranges.slice(0,2),data.columns,[timeScaleX,timeScaleY]):null,
+    [periods,data.columns,timeScaleX,timeScaleY,standard]);
+  function follow(next){
+    if(next.some((f,i)=>i<3&&f!==slots[i]))setNames(next.slice(0,constant?2:3));
+    if(next[3]!==colorField)setColorField(next[3]);
+  }
+  const previousPeriod=useRef(time?.index);
+  useEffect(()=>{
+    if(previousPeriod.current===time?.index)return;
+    previousPeriod.current=time?.index;
+    if(periods&&!opening)follow(periods.fields);
+  },[time?.index,periods,opening]);
+  const timeOptions=hasPeriods&&<div data-time-options="">
+    {slots.map((field,i)=>groupOf(time,field)&&<label key={i}>
+      <input type="checkbox" data-follow={i} checked={syncFields[i]} onChange={e=>{
+        const flags=syncFields.map((flag,j)=>i===j?e.target.checked:flag);
+        sync(flags);
+        if(flags[i])follow(plotPeriods(time,slots,flags).fields);
+      }}/>{t(roles[i])} · {groupOf(time,field).name} · {t('Synchronize with Time Player')}
+    </label>)}
+  </div>;
   const applyFields=values=>{
     if(cube3)cube.clear();
     if(pc)setPage(1);
@@ -306,8 +338,8 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const current=answer?.request===request;
   const result=answer?.result;
   const bubbleScale=useMemo(()=>bubble&&result?bubbleAxes(answer.request.x.slice(0,2).map(name=>data.columns[name]),
-    result,standard,display.axisDigits,display.axisFixed):undefined,
-    [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed]);
+    result,standard,display.axisDigits,display.axisFixed,timeLimits):undefined,
+    [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed,timeLimits]);
   // Record the exact CSS-pixel geometry used for hit testing. Ignore
   // reports from a previous variable set, standardization or size.
   const [layout,setLayout]=useState(null);
@@ -331,7 +363,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
         neighborCount:links.adjacent.size,connectionCount:links.lines.length});
     }else{
       const {displayFixed,legendBackground,background,scientific,displayDigits}=display;
-      const style=bubble?{scale,opacity,standard,...display}:
+      const style=bubble?{scale,opacity,standard,...display,...(timed?{syncFields,timeScaleX,timeScaleY}:{})}:
         {standard,showStats,showAxes,digits,displayFixed,legendBackground,background,scientific,displayDigits,
           ...(range.total>1?{axisPage:page}:{})};
       const values=result.color&&categoryCodes(result.color);
@@ -339,11 +371,11 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       const rows=reportBubbles?{keys:data.keys,...outputs,bubbles:layout.circles}:outputs;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs:rows,canvas:reportBubbles?layout.canvas:undefined,
+        {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs:rows,canvas:reportBubbles?layout.canvas:undefined,
           legend:result.color?.theme.legend.map(({count,label,color},i)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
-    page,bubble,bubbleScale,layout,reportBubbles,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
+    page,bubble,timed,periods,syncFields,timeScaleX,timeScaleY,timeLimits,bubbleScale,layout,reportBubbles,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
     if(conditional){
@@ -360,10 +392,10 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
     onStatistics(stats);
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
-    kind,t,axisRange:pc?axisRange(answer.request.x.length,page):null,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    kind,t,axisLabels,axisRange:pc?axisRange(answer.request.x.length,page):null,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,pan:cube.pan,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,page,t,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.pan,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,page,t,axisLabels,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.pan,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
@@ -383,6 +415,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   async function act(action){
     warn('');
     try{
+      if(action==='selection'&&bubble)return open('selection');
       if(action==='selection')return await run({model:'plot_selection'});
       if(action==='categories'){
         if(!field.trim())throw Error('Enter a new field name.');
@@ -401,7 +434,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const spec=(pc||bubble||micromap)&&result?legendSpec(classes??{theme:{field:micromap?names[0]:t('Themeless'),method:'none',
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   if((pc||micromap&&!display.legendFixed)&&spec)spec.style.trimZeros=true;
-  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'})[theme])||methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
+  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'})[theme])||methods[theme]||theme.replace(/^custom:/,'')),periodLabel(timed||undefined,classes.theme.field)].join(' · '):classes?.theme.field;
   function renderPng(part){
     if(part==='legend'){
       if(!spec)throw Error('This plot has no legend.');
@@ -422,13 +455,20 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   </label>;
   const editVariables=ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>{t('Variables…')}</button>;
   return <WindowFrame pageLabel={t} heading={t(conditional?'Conditional '+facets[facet]:titles[kind])+
-      (ready?' · '+(pc&&names.length>4?names[0]+' … '+names.at(-1):(conditional?conditionalFields(names,settings):names).filter(Boolean).join(' × ')):'')}
+      (ready?' · '+(pc&&names.length>4?names[0]+' … '+names.at(-1):(conditional?conditionalFields(names,settings):axisLabels?.slice(0,names.length)??names).filter(Boolean).join(' × ')):'')}
     count={selected.length} onClose={onClose} locked={!!variables||!!panel} optionProps={{'data-multi-options':''}}
     shortcuts={<>{pages}{editVariables}</>} actions={<>{editVariables}
       {conditional&&facet==='histogram'&&<button data-choose-intervals="" onClick={()=>open('intervals')}>{t('Choose Intervals')}…</button>}
       {bubble&&<button data-adjust-bubble="" onClick={()=>open('size')}>{t('Adjust Bubble Size')}…</button>}
     </>}
     pages={{
+      'Time Variable Options':timeOptions,
+      'Scale Options':hasPeriods&&periods.ranges.slice(0,2).some(Boolean)&&<>
+        {[timeScaleX,timeScaleY].map((fixed,i)=>periods.ranges[i]&&<label key={i}>
+          <input type="checkbox" data-scale-axis={i?'y':'x'} disabled={standard} checked={!standard&&fixed}
+            onChange={e=>(i?scaleY:scaleX)(e.target.checked)}/>
+          {t(i?'Fixed y-axis scale over time':'Fixed x-axis scale over time')}</label>)}
+      </>,
       Data:<>
         {(bubble?names.slice(0,2):visible).map((n,index)=>{
           const j=pc?range.start+index:index;
@@ -506,7 +546,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       </>,
       'Save & Export':<>
       {classes&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
-      <button disabled={!selected.length} onClick={()=>act('selection')}>{t('Save Selection')}</button>
+      <button data-plot-selection="" disabled={!bubble&&!selected.length} onClick={()=>act('selection')}>{t('Save Selection')}</button>
       <button data-copy-plot="" disabled={!current||!result} onClick={()=>act('copy')}>{t('Copy Image to Clipboard')}</button>
         <button data-save-plot="" disabled={!current||!result} onClick={()=>act('image')}>{t('Save Image As…')}</button>
       </>
@@ -516,11 +556,14 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
     aria-busy={!!request&&!current}
     {...(cube3?cube.bind:{})}>
     <style>{style+styles}</style>
-    {conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
+    {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
+      {t('No variable for this period')} · {periods.missingPeriods.map(g=>t(roles[g.slot])+' '+time.labels[g.period]).join(', ')} → {axisLabels.filter(Boolean).join(' × ')}
+    </div>}
+    {panel==='selection'?<StudySelection state={state} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
       n={data.keys.length} style={display} set={update} close={()=>open('')}/>:panel==='pcp'?<PrecisionDialog digits={digits} max={6} fixed={display.displayFixed}
       apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
       resize={setScale} field={field} rename={name} save={()=>act('categories')} copy={()=>act('legend')} background={background}/>}
-    {variables&&<Selector {...{kind,data,facet}} columns={cols}
+    {variables&&<Selector time={timed||undefined} {...{kind,data,facet}} columns={cols}
       initial={micromap&&opening?['','',cols[0]]:conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
       cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
     {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>

@@ -187,7 +187,11 @@ const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
 function multiOptions(kind,fields,o){
   const settings={};
-  const flags=kind==='bubble'?['axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats','displayFixed','scientific']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
+  if(kind==='bubble'&&'syncFields' in o){
+    if(!Array.isArray(o.syncFields)||o.syncFields.length!==4||o.syncFields.some(v=>typeof v!=='boolean'))return null;
+    settings.syncFields=o.syncFields.slice();
+  }
+  const flags=kind==='bubble'?['timeScaleX','timeScaleY','axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats','displayFixed','scientific']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
   for(const key of [...flags,'status']){
     if(key in o){
       if(typeof o[key]!=='boolean')return null;

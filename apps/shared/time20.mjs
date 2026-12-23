@@ -144,6 +144,40 @@ export function scatterPeriods(time,names,{syncX,syncY}){
   });
 }
 
+// One slot per visual role, even if size and color use the same field.
+// Clamp the shared shift before looking up columns. A placeholder freezes
+// all following roles together, so the next step preserves the same lags.
+export function plotPeriods(time,fields,syncFields){
+  const groups=fields.map(f=>groupOf(time,f));
+  const positions=groups.map((g,i)=>g&&syncFields?.[i]!==false?g.fields.indexOf(fields[i]):null);
+  const active=positions.filter(p=>p!==null);
+  const start=active.length?-Math.min(...active):0;
+  const end=active.length?time.labels.length-1-Math.max(...active):0;
+  const delta=active.length?Math.max(start,Math.min(end,time.index-active[0])):0;
+  const valid=[];
+  for(let j=start;j<=end;j++){
+    if(positions.every((p,i)=>p===null||groups[i].fields[p+j]))valid.push(j);
+  }
+  const missingPeriods=positions.flatMap((p,i)=>p!==null&&!groups[i].fields[p+delta]?[{slot:i,period:p+delta}]:[]);
+  return {
+    fields:positions.map((p,i)=>p===null||missingPeriods.length?fields[i]:groups[i].fields[p+delta]),
+    ranges:groups.map((g,i)=>!g?null:positions[i]===null?g.fields.filter(Boolean):valid.map(j=>g.fields[positions[i]+j])),
+    axisLabels:fields.map(f=>periodLabel(time,f)),
+    missingPeriods
+  };
+}
+
+export function periodLimits(ranges,columns,scale){
+  return ranges.map((fields,i)=>{
+    if(!scale[i]||!fields)return null;
+    let lo=Infinity,hi=-Infinity;
+    for(const field of fields)for(const v of columns[field]??[]){
+      if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+    }
+    return Number.isFinite(lo)?[lo,hi]:null;
+  });
+}
+
 export function missingAxes(axes){
   return axes.flatMap((a,i)=>a.missing==null?[]:[{axis:i?'Y':'X',period:a.missing}]);
 }

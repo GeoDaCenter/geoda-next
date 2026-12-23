@@ -8,8 +8,9 @@ const finite=Number.isFinite;
 const unit=(x,[a,b])=>(x-a)/(b-a);
 export const shortLabel=s=>s.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,n=>String(+Number(n).toPrecision(4)));
 export const swatch=(color,i,fallback)=>color?.theme.legend[color.classes[i]]?.color || fallback;
-export function bubbleAxes(columns,result,standard,digits=2,fixed=false){
+export function bubbleAxes(columns,result,standard,digits=2,fixed=false,timeLimits){
   const [x,y]=columns.map((values,i)=>{
+    if(!standard&&timeLimits?.[i])return scatterAxis(null,timeLimits[i],digits,fixed);
     const [mean,sd]=standard&&result.scales?.[i]||[0,1];
     let lo=Infinity,hi=-Infinity;
     for(let j=0;j<values.length;j++)if(finite(result.radii[j])){
@@ -56,15 +57,15 @@ export function bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts}){
     line(x-5,py(v),x,py(v),ink);
     label(Y.labels[i],x-9,py(v),'right',ink,11,false,47);
   });
-  label(names[0],x+w/2,y+h+36,'center',ink,12,true,w);
+  label(opts.axisLabels?.[0]??names[0],x+w/2,y+h+36,'center',ink,12,true,w);
   if(ctx.rotate){
     ctx.save();ctx.translate(x-64,y+h/2);ctx.rotate(-Math.PI/2);
-    label(names[1],0,0,'center',ink,12,true,h);ctx.restore();
+    label(opts.axisLabels?.[1]??names[1],0,0,'center',ink,12,true,h);ctx.restore();
   }
   const slots=valid.slice().sort((i,j)=>result.radii[j]-result.radii[i]);
   for(const i of slots) if(finite(result.radii[i]))
     dot(px((a[i]-mx)/sx),py((b[i]-my)/sy),i,result.radii[i]*scale,swatch(result.color,i,point));
-  return {caption:t('Bubble Size')+' · '+(names[2]||t('Constant'))+'　'+t('Bubble Color')+' · '+(result.color?.theme.field||t('Themeless')),
+  return {caption:t('Bubble Size')+' · '+(opts.axisLabels?.[2]||names[2]||t('Constant'))+'　'+t('Bubble Color')+' · '+(result.color?opts.axisLabels?.[3]??result.color.theme.field:t('Themeless')),
     axes:{x,y,w,h,dx,dy,night}};
 }
 

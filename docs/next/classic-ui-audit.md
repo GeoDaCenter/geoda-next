@@ -24,7 +24,7 @@
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1，刻度见 12.2，GPU 几何见 12.3，时间缺口见 12.4|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1，自动刻度见 13.2，双轴缺测联动见 13.3|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退，分期与保存选择见 14.2|
-|15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3|
+|15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3|
@@ -1603,6 +1603,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Oaxaca → Explore → Scatter Plot Matrix，按 > 加入 p_PJOB (2000)、(2020)，横纵轴分别标年。对照[教材图 7.16](https://lanselin.github.io/introbook_vol1/pics/pics07/07_16_scatplotmatrix.png)。重新聚焦矩阵后 Options 有轴精度、两项颜色、保存图片，没有时间联动。矩阵内保存选择是 Next 的便利扩展。
 - 两端选择器按组列出所有有效期，已选列表、绘图区、估计表及悬停显示组名和年份。底层仍按原字段取数，MCP/WebMCP 的 geoda_matrix_cells 同时返回 fields 和 axisLabels。右键 Save Selection 复用 SELECTED 对话框和 geoda_selection_save 对应的表编辑。
 - visit407 通过 macOS Electron 中文深色和 Chromium 英文。570 行的两个方向斜率分别为 0.299026 和 0.357425，均 p < 0.01。切至 2010 和重开 .gda 后结果不变。选择一个键后，分页逐行验证 1 个 1 和 569 个 0。截图在 runs/phase407。
+
+### 15.4　气泡图四个时间选择与跨期刻度 · 阶段 408
+
+- 对照[卷一图 8.7](https://lanselin.github.io/introbook_vol1/pics/pics08/08_07_bubbledefault.png)。在旧版 Oaxaca 将 X 设为 p_PJOB (2020)，Y 为 p_PHA (2010)，大小选 p_CAR (2010) 后颜色也变为该变量和年份。Options → Time Variable Options 有四项同步开关，名字相同时也分开，Scale Options 有两轴固定刻度。
+- Next 为每个角色标注用途，按首个联动变量平移，遇空期整组保留并标注。原始单位可独立固定两轴，标准化时使用当期刻度。图例、轴、图下注释显示各自的年份。Save Selection 直接打开赋值对话框。MCP/WebMCP geoda_view_open / update 使用 syncFields（X、Y、大小、颜色四个布尔值，常量大小也占一位）、timeScaleX/Y，summary 返回 axisLabels、timeLimits 和 missingPeriods。
+- visit408 桌面中文和 Web 英文均通过。固定颜色为 2010、解除 Y 固定刻度、移动至 2010/2000/2000，570 行分组计数和 X 刻度不变。重开 .gda 验证四路标签与开关，打开并取消保存选择，经工具恢复联动和固定刻度。见 runs/phase408/lag.png。
 
 ## 复核依据
 
