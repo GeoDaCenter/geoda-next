@@ -18,12 +18,14 @@ function validGeography({neighborCount,metric,epsg}){
 }
 const moranDefaults={linear:true,lowess:false,span:.2,iterations:5,delta:.02,origin:true,fixed:true,
   regimes:false,dynamic:true,shape:'rectangle',digits:3,axisDigits:1,status:true,weights:''};
-const moranArgs=[...Object.keys(moranDefaults),'point','line','background','permutations','seed','neighborCount','metric','epsg'];
+const moranArgs=[...Object.keys(moranDefaults),'sync','syncSecond','point','line','background','permutations','seed','neighborCount','metric','epsg'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 function moranOptions(kind,fields,options){
   if(fields.length!==(kind==='moran'?1:2)||new Set(fields).size!==fields.length)return null;
   const o={...moranDefaults};
   for(const key of moranArgs)if(options[key]!==undefined)o[key]=options[key];
+  if('sync' in o&&(kind==='moranDiff'||typeof o.sync!=='boolean')||
+     'syncSecond' in o&&(!['moranBi','moranEB'].includes(kind)||typeof o.syncSecond!=='boolean'))return null;
   if(o.weights==='@knn'){
     if(!validGeography(o))return null;
   }else{

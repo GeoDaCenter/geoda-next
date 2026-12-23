@@ -7,8 +7,8 @@ import {Periods76} from './Periods76.jsx';
 import {Boundary72,Interpret72} from './Interpret72.jsx';
 import {Inference34} from './Inference34.jsx';
 import {Plot,style} from './Explore.jsx';
-import {Moran24,initial24,Serial24} from './Moran24.jsx';
-import {groupOf,periodLabel} from './time20.mjs';
+import {Moran24,initial24,Serial24,VariableLists} from './Moran24.jsx';
+import {groupOf,periodLabel,moranPeriods} from './time20.mjs';
 import commands from './commands.json';
 
 import {usePlotText} from './locale.jsx';
@@ -134,24 +134,7 @@ function Reference({observed,random}){
 }
 
 export function Variable({data,time,field,onChange,id='moran23-variable'}){
-  const t=usePlotText(),group=groupOf(time,field);
-  const choices=Object.keys(data.columns).filter(c=>!groupOf(time,c));
-  return <>
-    <label>{t('First Variable (X)')}
-      <select id={id} value={group?.fields[0]||field} onChange={e=>{
-        const next=groupOf(time,e.target.value);
-        onChange([next?next.fields[time.index]:e.target.value]);
-      }}>
-        {time?.groups.map(g=><option key={g.name} value={g.fields[0]}>{g.name}</option>)}
-        {choices.map(c=><option key={c}>{c}</option>)}
-      </select>
-    </label>
-    {group&&<label>{t('Time')}
-      <select value={field} onChange={e=>onChange([e.target.value])}>
-        {group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>)}
-      </select>
-    </label>}
-  </>;
+  return <VariableLists single variableId={id} periodId={id+'-period'} fields={[field]} {...{data,time,onChange}}/>;
 }
 
 const css=`
@@ -229,7 +212,20 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     return job;
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
-  const axis=useMemo(()=>mainLabels(kind,['moranDiff','moranEB','moranBi'].includes(kind)?fields.map(f=>periodLabel(time,f)):fields,t),[kind,fields,t,time]);
+  const axis=useMemo(()=>mainLabels(kind,fields.map(f=>periodLabel(time,f)),t),[kind,fields,t,time]);
+  const periods=!linkedTitle&&moranPeriods(time,kind,fields,settings);
+  const previousPeriod=useRef(time?.index);
+  const replay=useRef(null);
+  function follow(next){
+    if(!next.some((f,i)=>f!==fields[i]))return;
+    replay.current=random?{seed:random.seed,permutations:random.permutations}:null;
+    choose(next);accept(null);open('');setRandom(null);analyze(null);warn('');
+  }
+  useEffect(()=>{
+    if(previousPeriod.current===time?.index||busy||editing)return;
+    previousPeriod.current=time?.index;
+    if(periods&&revision)follow(periods.fields);
+  },[time?.index,busy,editing]);
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
@@ -237,7 +233,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every(field=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
     (name===''||name==='@rook'||name==='@knn'&&validGeography(settings)||weightNames.includes(name));
   const spec=params=>moranRequest({...settings,weights:name},{kind,fields,...params});
-  function reset(){first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
+  function reset(){replay.current=null;first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
   function update(patch){set(old=>({...old,...patch}));}
   function show(view){
@@ -264,8 +260,9 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     const job=queue.current.then(async()=>{
       if(stale)return;
       const restore=first.current;
-      const next=restore&&initialFit?.selectionMask===mask?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,weights:name}},ids,restore));
-      if(restore&&!stale){first.current=false;setRandom(next.random??null);}
+      const repeat=replay.current;
+      const next=restore&&initialFit?.selectionMask===mask?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,...repeat,weights:name}},ids,restore||!!repeat));
+      if((restore||repeat)&&!stale){replay.current=null;first.current=false;setRandom(next.random??null);}
       if(stale)return;
       accept(old=>({...next,key,mask,dynamic,full:old?.key===key?old.full:next.full}));
     });
@@ -283,11 +280,11 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     const {seed:unusedSeed,permutations:unusedCount,...display}=settings;
     const options={...display,weights:name,...(initial?.seed!=null?{seed:initial.seed}:{}),...(random?{seed:random.seed,permutations:random.permutations}:{})};
     const {values,...inference}=random||{};
-    record?.(fields,options,{i:full.i,n:full.n,intercept:full.intercept,axes:axis,
+    record?.(fields,options,{...(periods?{missingPeriods:periods.missingPeriods,conflicts:periods.conflicts??[],axisLabels:periods.axisLabels}:{}),i:full.i,n:full.n,intercept:full.intercept,axes:axis,
       quadrants:quad.slice(1).map((_,i)=>full.slots.filter(j=>full.quadrant[j]===i+1).length),
       selected:result.selected?.i??null,other:result.other?.i??null,random:random?inference:null,
       derived:save?.[0]??null,...(data.keys.length<=5000?{members:{keys:data.keys,z:full.z,lag:full.lag,quadrant:full.quadrant,derived:save?.[1]}}:{})});
-  },[result,random,settings]);
+  },[result,random,settings,time]);
   async function task(fn){
     warn('');wait(true);
     try{await fn();}catch(e){warn(e.message);}finally{wait(false);}
@@ -356,6 +353,17 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
         {!linkedTitle&&name!=='@knn'&&kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
     </>}
     pages={{
+      'Time Variable Options':periods&&<div data-time-options="">
+        {fields.map((f,i)=>{
+          if(!groupOf(time,f))return null;
+          const key=i?'syncSecond':'sync';
+          return <label key={key}><input data-follow={i} type="checkbox" checked={settings[key]!==false} onChange={e=>{
+            const enabled=e.target.checked;
+            update({[key]:enabled});
+            if(enabled&&!editing)follow(moranPeriods(time,kind,fields,{...settings,[key]:true}).fields);
+          }}/>{periods.axisLabels[i]} · {t('Synchronize with Time Player')}</label>;
+        })}
+      </div>,
       'Selection Shape':<>
           {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
             onClick={()=>update({shape})}>{t(shape[0].toUpperCase()+shape.slice(1))}</button>)}
@@ -413,6 +421,12 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     </fieldset>}
     {error&&!popup&&<div role="alert">{t(error)}</div>}
     {result?<>
+      {!!periods?.conflicts?.length&&<div data-axis-conflict="" role="status">
+        {t('A fixed axis already shows this period')} · {periods.conflicts.map(f=>periodLabel(time,f)).join(', ')}
+      </div>}
+      {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
+        {t('No variable for this period')} · {periods.missingPeriods.map(g=>time.labels[g.period]).join(', ')} → {periods.axisLabels.join(' × ')}
+      </div>}
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
           <div className="xp-row">{t('Brush to compare selected and unselected observations.')}</div>}
@@ -430,7 +444,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
             {t(label)} · {slots.length}
           </button>;
         })}
-        {!linkedTitle&&name!=='@knn'&&kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
+        {!linkedTitle&&name!=='@knn'&&kind==='moranBi'&&<Serial24 {...{time,data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
       {settings.status&&<footer className="mor-status" data-moran-status="">
         <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name==='@knn'?neighbors:name}</span>

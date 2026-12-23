@@ -179,6 +179,13 @@ export function parallelPeriods(time,fields,flags){
   return result;
 }
 
+// The lag between the two clocks is part of the Moran analysis. A
+// differential plot always compares its explicitly selected periods.
+export function moranPeriods(time,kind,fields,options){
+  if(kind==='moranDiff'||!fields.some(f=>groupOf(time,f)))return null;
+  return parallelPeriods(time,fields,[options.sync,options.syncSecond]);
+}
+
 export function periodLimits(ranges,columns,scale){
   return ranges.map((fields,i)=>{
     if(!scale[i]||!fields)return null;
