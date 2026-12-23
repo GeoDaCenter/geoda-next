@@ -339,8 +339,8 @@ export const workspaceTools=[
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_properties','Read a field type, missing count, time group, display settings and DBF capacity (dbfRange as exact decimal strings when available). Optionally set numeric display style and real decimal places, or automatic=true to follow the local table setting. For real columns effectiveDigits includes that fallback (null for full precision). Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
     {epoch,field:string(),digits:integer(0,15),automatic:bool,dbfWidth:integer(1,254),dbfDecimals:integer(0,15),resetDbf:bool,style:choice('plain','comma','dot')},['epoch','field']),
-  tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
-    {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
+  tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates accept a single pattern or ordered patterns (1–32 strptime formats, first valid match per row). Omit both for the storage format. Use the same formats for preview and apply. Preview returns valid, missing and invalid counts and up to five failing keys.',
+    {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),patterns:list(1,32,string(128)),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
   tool('time_table','Use format postgis alone to open the Time Editor database dialog. Credentials and table creation stay in the dialog. Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
@@ -1619,9 +1619,9 @@ export async function workspaceCommand(name,args,host){
     return describe(next,update);
   }
   if(name==='geoda_table_type'){
-    const {field,target,pattern,action}=args;
-    if(pattern&&!['date','time','datetime'].includes(target))throw Error('Invalid pattern for '+target);
-    const options={field,format:{kind:target},...(pattern?{pattern}:{})};
+    const {field,target,pattern,patterns,action}=args;
+    if((pattern||patterns)&&!['date','time','datetime'].includes(target))throw Error('Invalid pattern for '+target);
+    const options={field,format:{kind:target},...(pattern&&{pattern}),...(patterns&&{patterns})};
     const preview=await host.query(epoch,{model:'conversion_preview',options});
     current();
     const convertible=['number','integer'].includes(target);

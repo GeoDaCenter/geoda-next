@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import {usePlotText} from './locale.jsx';
 import {useTableDigits} from './DataPreferences.tsx';
 import { dbfRange, displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
-import { formats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
+import { formats, readDateFormats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
 import { InsertPosition } from './Result117.jsx';
 import { insertPosition } from './result117.mjs';
 
@@ -59,7 +59,10 @@ export function VariableDialog({request,page,stats,client,close}) {
   const affectedAxes=targets.filter(f=>f===stats.x||f===stats.y);
   const [input,setInput]=useState(add?'0':String(request.value??''));
   const [missing,setMissing]=useState(request.value==null);
-  const [pattern,setPattern]=useState(Object.keys(formats)[0]);
+  // Keep the same format order from preview through Apply, even if another
+  // window changes Preferences while this dialog is open.
+  const [patterns]=useState(readDateFormats);
+  const [pattern,setPattern]=useState('');
   const [remember,setRemember]=useState(false);
   const [saved,setSaved]=useState(readPatterns);
   const [persistence]=useState(()=>{ try { return !!localStorage; } catch { return false; } });
@@ -68,8 +71,9 @@ export function VariableDialog({request,page,stats,client,close}) {
   const converting=!add && format.kind!==current.kind;
   const dateInput=converting && !!storagePatterns[format.kind];
   const [previewReply,report]=useState(null);
-  const options=React.useMemo(()=>converting?{field,format,...(dateInput?{pattern}:{})}:null,
-    [converting,field,format,dateInput,pattern,stats.epoch]);
+  const inputs=React.useMemo(()=>!dateInput?{}:pattern?{pattern}:{patterns},[dateInput,pattern,patterns]);
+  const options=React.useMemo(()=>converting?{field,format,...inputs}:null,
+    [converting,field,format,inputs,stats.epoch]);
   React.useEffect(()=>{
     if(!options)return;
     let active=true;
@@ -121,7 +125,7 @@ export function VariableDialog({request,page,stats,client,close}) {
     if(properties)dialog.current.querySelector('.variable-current')?.scrollIntoView({block:'nearest'});
   },[index,properties]);
   function choose(i) {
-    setPattern(Object.keys(formats)[0]);setRemember(false);
+    setPattern('');setRemember(false);
     setIndex(i);setName(fields[i]);setFormat(entries[i].format);setConfirm('');setError('');
   }
   function type(kind) {
@@ -137,7 +141,7 @@ export function VariableDialog({request,page,stats,client,close}) {
       cell?{action:'cell',key:request.key,field,input:missing?null:input}:
       add?{action:'add',name,format,initial:input,position:insertPosition(position)}:
       drop?{action:'drop',field,confirm}:
-      {action:'set',field,name,format,...(dateInput?{pattern}:{})};
+      {action:'set',field,name,format,...inputs};
     setBusy(true);
     try {
       await client.apply({epoch:stats.epoch,variable});
@@ -281,11 +285,13 @@ export function VariableDialog({request,page,stats,client,close}) {
             </select>
           </label>}
           {dateInput && <label className="full">{t('Input format')}
-            <input id="variable-pattern" list="variable-patterns" value={pattern} onChange={e=>setPattern(e.target.value)}/>
-            <datalist id="variable-patterns">{Object.entries(formats).map(([id,label])=>
-              <option value={id} key={id}>{label}</option>)}</datalist>
+            <input id="variable-pattern" list="variable-patterns" value={pattern} maxLength={128}
+              placeholder={t('Automatic · Preferences')} title={pattern||patterns.join(', ')}
+              onChange={e=>setPattern(e.target.value)}/>
+            <datalist id="variable-patterns">{[...new Set([...patterns,...Object.keys(formats)])].map(id=>
+              <option value={id} key={id}>{formats[id]||id}</option>)}</datalist>
           </label>}
-          {dateInput && persistence && (saved.includes(pattern)?
+          {dateInput && !!pattern && persistence && (saved.includes(pattern)?
             <button type="button" id="variable-forget" onClick={()=>{
               const next=readPatterns().filter(f=>f!==pattern);
               if(writePatterns(next)){setSaved(next);setRemember(false);}

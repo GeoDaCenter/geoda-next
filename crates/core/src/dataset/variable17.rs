@@ -207,6 +207,7 @@ pub enum Edit {
         name: String,
         format: Format,
         pattern: Option<String>,
+        patterns: Option<Vec<String>>,
     },
     Assign {
         field: String,
@@ -329,7 +330,53 @@ fn civil_date_and_clock_conversions() {
     assert!(temporal_value("12:00+02:00", Kind::Time, "%H:%M%z").is_err());
 }
 
+fn conversion_patterns<'a>(
+    kind: Kind,
+    pattern: Option<&'a str>,
+    patterns: Option<&'a [String]>,
+) -> Result<Vec<&'a str>, &'static str> {
+    if kind == Kind::Unknown || (!kind.temporal() && (pattern.is_some() || patterns.is_some())) {
+        return Err("Choose a valid target type and date format");
+    }
+    match (pattern, patterns) {
+        (None, None) => Ok(vec![kind.pattern()]),
+        (Some(single), None) => Ok(vec![single]),
+        (Some(_), Some(_)) => Err("Choose either pattern or patterns."),
+        (None, Some(list)) => {
+            if !(1..=32).contains(&list.len()) {
+                return Err("Choose 1–32 calendar or clock formats.");
+            }
+            for item in list {
+                validate_calendar_pattern(item)?;
+                if !["%Y", "%y", "%H", "%I"].iter().any(|token| item.contains(token)) {
+                    return Err("Choose a calendar or clock format.");
+                }
+            }
+            Ok(list.iter().map(String::as_str).collect())
+        }
+    }
+}
+
+#[test]
+fn mixed_temporal_conversion() {
+    let formats = ["%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S", "%H:%M"];
+    let date = |s: &str| convert_formats(json!(s), Kind::Date, &formats);
+    assert_eq!(date("04/03/2024").unwrap(), "2024-03-04");
+    assert_eq!(date("02/29/2024").unwrap(), "2024-02-29");
+    assert!(date("02/29/2023").is_err());
+    assert!(date("23:45").is_err());
+    let time = |s: &str| convert_formats(json!(s), Kind::Time, &formats);
+    assert_eq!(time("23:45").unwrap(), "23:45:00");
+    assert_eq!(time("2024-02-29 07:12:45").unwrap(), "07:12:45");
+    assert!(time("04/03/2024").is_err());
+    assert_eq!(convert_formats(Value::Null, Kind::Date, &formats).unwrap(), Value::Null);
+}
+
 fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static str> {
+    convert_formats(value, kind, &[pattern])
+}
+
+fn convert_formats(value: Value, kind: Kind, patterns: &[&str]) -> Result<Value, &'static str> {
     if value.is_null() {
         return Ok(Value::Null);
     }
@@ -371,7 +418,16 @@ fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static st
             .ok_or("expected an exact integer in the safe range")?
             .into(),
         Kind::Text => raw.into(),
-        Kind::Date | Kind::Time | Kind::Datetime => temporal_value(s, kind, pattern)?.into(),
+        Kind::Date | Kind::Time | Kind::Datetime => {
+            let mut reason = "date/time does not match the input format";
+            for pattern in patterns {
+                match temporal_value(s, kind, pattern) {
+                    Ok(text) => return Ok(text.into()),
+                    Err(error) => reason = error,
+                }
+            }
+            return Err(reason);
+        }
         Kind::Bool => s
             .parse::<bool>()
             .map_err(|_| "expected true or false")?
@@ -571,7 +627,7 @@ impl Dataset {
         &'a self,
         index: usize,
         kind: Kind,
-        pattern: &'a str,
+        patterns: &'a [&'a str],
     ) -> impl FnMut(usize, Value) -> Result<Value, &'static str> + 'a {
         let text: Vec<_> = self
             .batch
@@ -583,7 +639,7 @@ impl Dataset {
             .collect();
         let mut bytes = 0;
         move |row, input| {
-            let value = convert(input, kind, pattern)?;
+            let value = convert_formats(input, kind, patterns)?;
             if let Some(s) = value.as_str() {
                 if s.len() + text.iter().map(|a| a.value(row).len()).sum::<usize>() > 4096 {
                     return Err("combined text exceeds 4096 bytes");
@@ -604,17 +660,16 @@ impl Dataset {
             field: String,
             format: Format,
             pattern: Option<String>,
+            patterns: Option<Vec<String>>,
         }
-        let Request { field, format, pattern } =
+        let Request { field, format, pattern, patterns } =
             serde_json::from_value(options).map_err(|e| e.to_string())?;
         format.check()?;
-        if format.kind == Kind::Unknown || (pattern.is_some() && !format.kind.temporal()) {
-            return Err("Choose a valid target type and date format".into());
-        }
+        let inputs = conversion_patterns(format.kind, pattern.as_deref(), patterns.as_deref())?;
         let i = self.columns.iter().position(|name| name == &field)
             .ok_or("Unknown table field")?;
         let current = self.format_at(i, self.types()[i]);
-        let mut convert = self.converter(i, format.kind, pattern.as_deref().unwrap_or(format.kind.pattern()));
+        let mut convert = self.converter(i, format.kind, &inputs);
         let (mut missing, mut invalid) = (0, 0);
         let mut examples = Vec::new();
         let mut problems = Vec::new();
@@ -651,13 +706,13 @@ impl Dataset {
         &self,
         index: usize,
         kind: Kind,
-        pattern: &str,
+        patterns: &[&str],
         mut input: F,
     ) -> Result<ArrayRef, String>
     where
         F: FnMut(usize) -> Value,
     {
-        let mut convert = self.converter(index, kind, pattern);
+        let mut convert = self.converter(index, kind, patterns);
         let mut column = Column::default();
         for i in 0..self.keys.len() {
             let value = convert(i, input(i))
@@ -776,7 +831,7 @@ impl Dataset {
                     "Replace numeric fields with numbers or missing values only.".into(),
                 );
             }
-            let array = self.replacement(i, format.kind, format.kind.pattern(), |slot| values[slot].take())?;
+            let array = self.replacement(i, format.kind, &[format.kind.pattern()], |slot| values[slot].take())?;
             Ok(array)
         };
         let mut assigned = None;
@@ -810,7 +865,7 @@ impl Dataset {
                 // in per-record size checks, even for a first-column insert.
                 let array = match initial {
                     Initial::Constant(value) => {
-                        self.replacement(names.len(), format.kind, format.kind.pattern(), |_| {
+                        self.replacement(names.len(), format.kind, &[format.kind.pattern()], |_| {
                             Value::String(value.clone())
                         })?
                     }
@@ -825,7 +880,7 @@ impl Dataset {
                         let no = json!(unselected);
                         convert(yes.clone(), format.kind, format.kind.pattern())?;
                         convert(no.clone(), format.kind, format.kind.pattern())?;
-                        self.replacement(names.len(), format.kind, format.kind.pattern(), |row| {
+                        self.replacement(names.len(), format.kind, &[format.kind.pattern()], |row| {
                             if bits[row] != 0 { yes.clone() } else { no.clone() }
                         })?
                     }
@@ -834,14 +889,14 @@ impl Dataset {
                             return Err("Record IDs require an integer field.".into());
                         }
                         // Source order is independent of sorting and brushing.
-                        self.replacement(names.len(), format.kind, format.kind.pattern(), |slot| {
+                        self.replacement(names.len(), format.kind, &[format.kind.pattern()], |slot| {
                             json!(slot + 1)
                         })?
                     }
                     Initial::Computed { keys, values } => {
                         let order = self.result_order(&keys)?;
                         let mut values = self.keyed_values(Some(&order), values)?;
-                        self.replacement(names.len(), format.kind, format.kind.pattern(), |slot| values[slot].take())?
+                        self.replacement(names.len(), format.kind, &[format.kind.pattern()], |slot| values[slot].take())?
                     }
                 };
                 fields.insert(i + 1, field_info(&name, &array));
@@ -919,8 +974,10 @@ impl Dataset {
                 name,
                 format,
                 pattern,
+                patterns,
             } => {
                 format.check()?;
+                let inputs = conversion_patterns(format.kind, pattern.as_deref(), patterns.as_deref())?;
                 let i = lookup(&field)?;
                 let prior = self.format_at(i, types[i]);
                 let old_name = fields[i + 1].name().clone();
@@ -935,7 +992,7 @@ impl Dataset {
                     arrays[i + 1] = self.replacement(
                         i,
                         format.kind,
-                        pattern.as_deref().unwrap_or(format.kind.pattern()),
+                        &inputs,
                         |row| self.cell(row, i),
                     )?;
                 }
@@ -973,7 +1030,7 @@ impl Dataset {
                 if bits.len() != self.keys.len() || !(0..bits.len()).any(|row| choice(row).write) {
                     return Err("Choose a group with at least one record to update.".into());
                 }
-                let array = self.replacement(i, format.kind, format.kind.pattern(), |row| {
+                let array = self.replacement(i, format.kind, &[format.kind.pattern()], |row| {
                     let side = choice(row);
                     if side.write {
                         side.value.clone()
@@ -1000,7 +1057,7 @@ impl Dataset {
                         return Err("Text values changed or invalid. Preview again.".into());
                     }
                 }
-                let array = self.replacement(i, Kind::Text, ISO, |row| {
+                let array = self.replacement(i, Kind::Text, &[ISO], |row| {
                     patches.remove(&row).map(Value::String).unwrap_or_else(|| self.cell(row, i))
                 })?;
                 assigned = Some((field, i, self.format_at(i, types[i]), array));
@@ -1067,7 +1124,7 @@ impl Dataset {
                 let i = lookup(&field)?;
                 let slot = self.index(&key).ok_or("Unknown source row")?;
                 let format = self.format_at(i, types[i]);
-                arrays[i + 1] = self.replacement(i, format.kind, format.kind.pattern(), |row| {
+                arrays[i + 1] = self.replacement(i, format.kind, &[format.kind.pattern()], |row| {
                     if row == slot {
                         input.clone().map_or(Value::Null, Value::String)
                     } else {

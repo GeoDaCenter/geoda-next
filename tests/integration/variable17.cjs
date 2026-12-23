@@ -43,7 +43,7 @@ async function exerciseVariables17() {
     throw Error('Expected unmodified Chicago Carjackings');
   await menu('properties','Date');
   change('type','datetime');
-  await wait(()=>q('#variable-pattern')?.value==='%m/%d/%Y %I:%M:%S %p','12-hour date pattern');
+  await wait(()=>q('#variable-pattern')?.value===''&&q('.variable-preview[data-invalid="0"]'),'automatic date recognition');
   await commit('date conversion');
   const date=cell('Date').textContent;
   if(date!=='2020-12-11 23:45:00') throw Error('Date conversion '+date);
