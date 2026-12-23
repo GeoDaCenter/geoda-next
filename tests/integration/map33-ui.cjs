@@ -27,15 +27,19 @@ async function driveMap33(step,arg){
   };
   if(step==='legend'){
     await wait(()=>q('#layer-active')?.title.includes('184 observations'));
-    for(const [id,field] of [['x','housing'],['y','sanitation'],['field','housing']]){
-      if(q('#theme-'+id).value!==field)await set('#theme-'+id,field);
-      await wait(()=>q('#theme-'+id).value===field);
+    if(!window.geo){
+      await press('#layer-settings');
+      await press('#layer-styles');
+      await wait(()=>q('#map-panel:popover-open'));
     }
+    if(q('#theme-field').value!=='housing')await set('#theme-field','housing');
+    await wait(()=>q('#theme-field').value==='housing');
     await wait(()=>legend());
     await set('#theme-method','geojenks');
     await wait(()=>legend()?.dataset.method==='geojenks');
     if(legend().dataset.k!=='5')await set('#theme-k','5');
     await wait(()=>items().length===5);
+    if(!window.geo)await press('.map-head button');
     const counts=items().map(el=>+el.dataset.count);
     if(counts.join()!=='9,36,66,67,6')throw Error('Figure 4.7 counts '+counts);
     items()[4].click();

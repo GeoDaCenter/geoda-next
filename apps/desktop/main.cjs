@@ -1355,6 +1355,7 @@ function startNative(empty){
         studyResults,
         getTable: () => table,
         getToolbar: () => win,
+        mapPanel,
         getState: () => latest,
         click,
         send,

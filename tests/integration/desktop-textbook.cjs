@@ -2,11 +2,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {Menu}=require('electron');
 const {sourceReady}=require('./source-window.cjs');
-module.exports=(number,visit)=>async function({getState,getTable,getToolbar,studies,until,evidence,errors,openFile}){
+module.exports=(number,visit)=>async function({getState,getTable,getToolbar,studies,until,evidence,errors,openFile,mapPanel}){
   const menu=Menu.getApplicationMenu();
   const out=process.env.GEODA_RESULTS;
   const js=(win,fn,...args)=>win.webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
-  let study;
+  let study,styles;
+  const find=kind=>require('electron').BrowserWindow.getAllWindows().find(w=>
+    w.webContents.getURL().endsWith('?dialog='+kind)&&w.isVisible()&&!w.webContents.isLoading());
   async function attached(kind){
       study=(await until(()=>[...studies.views.values()].find(v=>v.kind===kind),'study '+kind)).win;
       await until(()=>study.isVisible()&&!study.webContents.isLoading()&&
@@ -14,6 +16,26 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   }
   const result=await visit({
     attached,
+    async overview(fn){
+      mapPanel('overviewVariables');
+      const win=await until(()=>find('overview'),'Overview variables');
+      await js(win,fn);
+      await until(()=>getState().theme.x==='housing'&&getState().theme.y==='sanitation','Overview fields');
+    },
+    async openStyles(){
+      if(await js(getToolbar(),()=>!!document.querySelector('.map-tools')?.getClientRects().length))
+        throw Error('Map controls leaked into main toolbar');
+      mapPanel('layerSettings');
+      const settings=await until(()=>find('layerSettings'),'Map Layer Settings');
+      await until(()=>js(settings,()=>!!document.querySelector('#layer-styles:enabled')),'Layers & style button');
+      await js(settings,()=>{document.querySelector('#layer-styles').click();return true});
+      styles=await until(()=>find('layers'),'Layers & style window');
+      const width=await until(()=>js(styles,()=>document.querySelector(
+        '#map-panel[data-standalone=true] #theme-field')?.getBoundingClientRect().width),'Map variable');
+      console.log('Map field width',width);
+      if(width<25)throw Error('Map field is clipped');
+    },
+    styles:(...args)=>js(styles,...args),
     ...(number===76?{pairFile:require('./pair-export.cjs')}:{}),
     ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
     async load(name,n,format){
@@ -111,7 +133,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     toolbar:(...args)=>js(getToolbar(),...args),
     source:async(...args)=>js(await sourceReady(until),...args),
     async capture(name,source){
-      const frame=source==='connect'?await sourceReady(until):source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
+      const frame=source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
       await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());

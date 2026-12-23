@@ -44,6 +44,7 @@ module.exports = async ({
   studyResults,
   getTable,
   getToolbar,
+  mapPanel,
   getState,
   click,
   send,
@@ -177,7 +178,7 @@ module.exports = async ({
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
   if(book) {
     const driver=require('../tests/integration/desktop-visit'+book+'.cjs');
-    return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,
+    return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,mapPanel,
       ...([33,43,68,72].includes(book)?{brush,brushReports}:{})});
   }
   if (process.env.GEODA_SELECTION16==='1')

@@ -15,35 +15,31 @@ async function control(step,online){
   };
   const options=detail=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail}));
   const colors=()=>Array.from(document.querySelectorAll('.gda-legend [data-legend-item]'),el=>el.dataset.color);
-  if(step==='fallback'){
-    const orig=Object.getOwnPropertyDescriptor(navigator,'onLine');
+  if(step==='offline'){
+    if(Object.hasOwn(navigator,'onLine'))throw Error('Unexpected network override');
     Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
-    try{
-      options('baseOptions');
-      await wait(()=>q('#base36[open]'));
-      q('[data-tile-style="liberty"]').click();
-      await delay(60);
-      q('#base36-apply').click();
-      await wait(()=>q('[data-online-map="fallback"]'));
-      if(!q('[data-online-map]').textContent.includes('Natural Earth'))throw Error('Missing offline fallback');
-      return true;
-    }finally{
-      if(orig)Object.defineProperty(navigator,'onLine',orig);
-      else delete navigator.onLine;
-    }
+    return true;
+  }
+  if(step==='restore')return delete navigator.onLine;
+  if(step==='fallback'){
+    await wait(()=>q('[data-online-map="fallback"]'));
+    if(!q('[data-online-map]').textContent.includes('Natural Earth'))throw Error('Missing offline fallback');
+    return true;
   }
   if(step==='picker'){
     await wait(()=>q('#layer-settings')&&colors().length>1);
     if(q('#layer-palette,.map-open'))throw Error('Duplicate map controls');
     if(!window.geo&&!q('.panel .map-tools'))throw Error('Missing map toolbar');
-    if(window.geo&&q('.map-tools').getClientRects().length)throw Error('Main toolbar leak');
-    if(window.geo)options('layers');else {q('#layer-settings').click();await wait(()=>q('#layer-styles'));q('#layer-styles').click()}
-    await wait(()=>q('#map-panel:popover-open'));
-    await delay(200);
-    if(q('#theme-field').getBoundingClientRect().width<25)throw Error('Map field is clipped');
-    q('.map-head button').click();
-    await delay(250);
-    if(window.geo)options('legendOptions');else q('.legend-grip [title="Legend Options"]').click();
+    if(!window.geo){
+      q('#layer-settings').click();
+      await wait(()=>q('#layer-styles'));
+      q('#layer-styles').click();
+      await wait(()=>q('#map-panel:popover-open'));
+      if(q('#theme-field').getBoundingClientRect().width<25)throw Error('Map field is clipped');
+      q('.map-head button').click();
+      await delay(250);
+    }
+    q('.gda-legend [data-legend-item]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
     await wait(()=>q('#legend-options[open]'));
     q('#legend-palette').click();
     await wait(()=>q('#palette-menu:popover-open')&&q('#palette-filter')===document.activeElement);
@@ -81,15 +77,20 @@ async function control(step,online){
     await wait(()=>colors()[1]==='#327aa2');
     return colors();
   }
-  if(window.geo)options('baseOptions');else {q('#layer-base-options').click();q('#base-config').click()}
-  await wait(()=>q('#base36[open]'));
-  if(online){
-    q('[data-tile-style="'+step+'"]').click();
-    await delay(60);
-  }else await set(q('#base36-source'),step);
-  if(q('#base36-source').value!==step)throw Error('No '+step);
-  if(!online)return Array.from(document.querySelectorAll('#base36-source optgroup:first-of-type option'),el=>el.value);
-  q('#base36-apply').click();
+  if(online!=='result'){
+    q('#layer-base-options').click();
+    q('#base-config').click();
+    await wait(()=>q('#base36[open]'));
+    if(online){
+      q('[data-tile-style="'+step+'"]').click();
+      await delay(60);
+    }else await set(q('#base36-source'),step);
+    if(q('#base36-source').value!==step)throw Error('No '+step);
+    if(!online)return Array.from(document.querySelectorAll('#base36-source optgroup:first-of-type option'),el=>el.value);
+    q('#base36-apply').click();
+    await wait(()=>!q('#base36[open]'));
+    return true;
+  }
   await wait(()=>q('[data-online-map]')?.dataset.source===step);
   await delay(350);
   await wait(()=>q('[data-online-map="ready"]')||q('[data-online-map="fallback"]'));
@@ -108,17 +109,28 @@ async function control(step,online){
 }
 async function visit141(h,themes=[]){
   await h.load('Ceara',184);
-  await h.toolbar(control,'picker');
-  await h.capture('picker','toolbar');
-  const expected=await h.toolbar(control,'palette');
-  await h.capture('palette','toolbar');
-  const colors=await h.toolbar(control,'save');
+  await h.openStyles?.();
+  const style=h.styles||h.toolbar,frame=h.styles?'styles':'toolbar';
+  await style(control,'picker');
+  await h.capture('picker',frame);
+  const expected=await style(control,'palette');
+  await h.capture('palette',frame);
+  const colors=await style(control,'save');
   if(expected.some((c,i)=>colors[i]!==c))throw Error('Palette not applied');
   const tiles={};
-  for(const theme of themes)tiles[theme]=await h.toolbar(control,theme,true);
-  const fallback=await h.toolbar(control,'fallback');
-  const sources=await h.toolbar(control,'atlas');
-  await h.capture('basemap','toolbar');
+  for(const theme of themes){
+    await style(control,theme,true);
+    tiles[theme]=await h.toolbar(control,theme,'result');
+  }
+  // Desktop renders tiles in the toolbar process, separate from the visible dialog.
+  let fallback;
+  await h.toolbar(control,'offline');
+  try{
+    await style(control,'liberty',true);
+    fallback=await h.toolbar(control,'fallback');
+  }finally{await h.toolbar(control,'restore')}
+  const sources=await style(control,'atlas');
+  await h.capture('basemap',frame);
   return {passed:true,colors,sources,tiles,fallback};
 }
 module.exports={visit141};

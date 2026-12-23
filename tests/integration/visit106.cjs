@@ -40,12 +40,35 @@ async function schemes106(action){
 }
 async function visit106(h){
   await h.load('Ceara',184);
-  const report={passed:true,initial:await h.toolbar(driveMap33,'legend')};
+  await (h.overview||h.toolbar)(async()=>{
+    if(!window.geo)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'overviewVariables'}));
+    const wait=async f=>{
+      for(let i=0;i<240;i++){
+        if(f())return;
+        await new Promise(r=>setTimeout(r,25));
+      }
+      throw Error('Overview variables '+f);
+    };
+    const dialog=()=>document.querySelector('dialog[aria-label="Overview variables"][open]');
+    await wait(dialog);
+    for(const [id,field] of [['x','housing'],['y','sanitation']]){
+      const el=dialog().querySelector('#theme-'+id);
+      if(el.value===field)continue;
+      el.value=field;
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      await wait(()=>el.value===field);
+    }
+    dialog().querySelector('p button').click();
+    return true;
+  });
+  await h.openStyles?.();
+  const style=h.styles||h.toolbar;
+  const report={passed:true,initial:await style(driveMap33,'legend')};
   report.high=await h.selected(6);
   for(const action of ['sequential','diverging','cancel','thematic']){
-    const view=report[action]=await h.toolbar(schemes106,action);
+    const view=report[action]=await style(schemes106,action);
     view.keys=await h.selected(action==='thematic'?9:6);
-    if(action==='sequential'||action==='thematic')await h.capture(action,'toolbar');
+    if(action==='sequential'||action==='thematic')await h.capture(action,h.styles?'styles':'toolbar');
   }
   return report;
 }

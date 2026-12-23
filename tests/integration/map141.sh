@@ -26,7 +26,16 @@ node -e '
 const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
-assert.deepEqual(native,require(dir+"/web-visit141.json"));
+const web=require(dir+"/web-visit141.json");
+// Each host fits the bubble plot to its own window. Compare every data field.
+for(const result of [native,web]){
+  if(!result.workspace)continue;
+  const {canvas,...data}=result.workspace.bubble;
+  for(const dimension of [canvas.width,canvas.height])
+    assert(Number.isSafeInteger(dimension)&&dimension>0,"Invalid bubble canvas");
+  result.workspace.bubble=data;
+}
+assert.deepEqual(native,web);
 if(["menus","moreMenus","flow","analyses","ratesNew","classicEdges","movieSeek","coLegend","coSources","coSetup","cartogram","cartRestore","cartUnique","ratesBins","histogramBins","chapters67","binHover","chapterMeans","chapterRates","chapterProjects"].includes(process.env.GEODA_LISA_MAP)){
   console.log("Shared result menus",Object.keys(native));
   process.exit(0);
