@@ -1,5 +1,6 @@
 // Vol I §4.5.5. SVG remains vector all the way to disk. Raster output
 // renders that same document at the requested pixel size and physical DPI.
+import {selectionAlpha} from './palette106.mjs';
 const n=v=>+v.toFixed(3);
 const rgb=c=>'rgb('+c.join(',')+')';
 const esc=text=>String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')
@@ -60,6 +61,7 @@ export function sceneImage(snapshot,width,height){
   const path=rings=>rings.map(ring=>'M'+ring.map(([a,b])=>x(a)+','+y(b)).join('L')+'Z').join('');
   const chosen=new Set(selected);
   const style=theme.mapStyle;
+  const [selectedAlpha,otherAlpha]=selectionAlpha(style);
   const color=(key,fallback)=>tiles?.palette?rgb(tiles.palette[key]):fallback;
   const unit=Math.min(width,height)/600;
   const out=['<title>'+esc(snapshot.name+' · '+theme.field)+'</title>',
@@ -94,13 +96,14 @@ export function sceneImage(snapshot,width,height){
     const category=j=>l.active&&show&&style?.categoryOutlines?.[layers[i].edgeClasses?.[j]];
     const stroke=edge||'#f7faff';
     const opacity=l.active?project.mapOpacity??l.opacity:l.opacity;
-    const alpha=j=>n(opacity*(l.active&&chosen.size&&!chosen.has(j)?.28:1));
+    const selection=j=>l.active&&chosen.size?(chosen.has(j)?selectedAlpha:otherAlpha)/255:1;
+    const alpha=j=>n(opacity*selection(j));
     const fill=j=>rgb(a?.fill||colors[j]);
     out.push('<g fill-rule="evenodd" stroke-width="'+unit+'" stroke-linejoin="round">');
     if(!a?.boundary)for(const [slot,rings] of polygons){
       const d=path(rings);
       out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
-        '" stroke="'+(show?category(slot)||stroke:'none')+'" stroke-opacity="'+(l.active?(project.layers.length>1?(chosen.size&&!chosen.has(slot) ? .28 : 1):alpha(slot)):1)+'"/>');
+        '" stroke="'+(show?category(slot)||stroke:'none')+'" stroke-opacity="'+(l.active?(project.layers.length>1?n(selection(slot)):alpha(slot)):1)+'"/>');
     }
     if(boundary&&polygons.length){
       // Erode the combined fill once to isolate the outside boundary,
@@ -116,7 +119,7 @@ export function sceneImage(snapshot,width,height){
     const radius=unit*(a?.radius??(points.length<1000?3.8:1.6));
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
-      const symbol='<circle'+attrs+' stroke="'+(category(slot)||(a?.visible?stroke:'none'))+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
+      const symbol='<circle'+attrs+' stroke="'+(category(slot)||(a?.visible?stroke:'none'))+'" fill="'+fill(slot)+'" stroke-opacity="'+(l.active?alpha(slot):1)+'" fill-opacity="'+alpha(slot)+'"/>';
       if(l.active&&opacity&&chosen.has(slot))selectedShapes.push(symbol);
       else out.push(symbol);
     }

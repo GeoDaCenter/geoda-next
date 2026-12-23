@@ -16,6 +16,11 @@ struct View {
 
 const orange = vec3f(255., 99., 19.) / 255.;
 fn is_map() -> bool {return v.kind == 0. || v.kind == 4. || v.kind == 5.;}
+fn selection_alpha(chosen:bool, neighbor:bool) -> f32 {
+  if (v.hasSelection == 0. || neighbor) { return 1.; }
+  if (v.kind != 0.) { return select(.28, 1., chosen); }
+  return select(v.counts[0].y, v.counts[0].x, chosen);
+}
 fn class_edge(slot:u32)->vec4f {
   let n=arrayLength(&rows);
   if(v.kind==0. && arrayLength(&colors)>n){return unpack4x8unorm(colors[n+slot]);}
@@ -62,8 +67,7 @@ fn feature(p: vec2i) -> u32 {
         if (select(any(adjacent != vec4u(id)),any(adjacent == vec4u(0u)),ink.a < 0.)) {
           c = mix(c, ink.rgb, abs(ink.a));
         }
-        let faded = v.hasSelection > 0. && flag != 1u && !(v.kind == 0. && flag == 2u);
-        c = mix(base, c, opacity * select(1., .28, faded));
+        c = mix(base, c, opacity * selection_alpha(flag == 1u, v.kind == 0. && flag == 2u));
       }
     }
   } else {
@@ -130,8 +134,8 @@ override pointLayer: u32 = 0u;
     color=unpack4x8unorm(u32(v.counts[2].x)).rgb;
   }
   let neighbor=v.kind == 0. && (instance & 0x40000000u) != 0u;
-  let fade=is_map() && v.hasSelection>0. && !chosen && !neighbor;
-  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, select(1., .28, fade)),select(class_edge(slot),vec4f(0.),neighbor));
+  let alpha=select(1.,selection_alpha(chosen,neighbor),is_map());
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, alpha),select(class_edge(slot),vec4f(0.),neighbor));
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);

@@ -926,6 +926,7 @@ impl Gpu {
             params[16] = u8::from(data.theme.has_class_edges()) as f32;
             params[19] = crate::map_bar::status_height(v.kind,data);
             params[20..24].copy_from_slice(&v.legend.rect);
+            params[26..28].copy_from_slice(&data.theme.selection_alpha());
             params[28..32].copy_from_slice(&data.theme.outline_uniform());
             if let Some(style)=data.neighbor_style(){
                 params[24..26].copy_from_slice(&style.uniform());

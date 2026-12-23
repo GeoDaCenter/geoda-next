@@ -1,7 +1,8 @@
 import {usePlotText} from './locale.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import {coloredClasses,recolor,mapStyle} from './palette106.mjs';
+import {SelectionTransparency} from './SelectionTransparency.tsx';
+import {coloredClasses,recolor,mapStyle,selectionAlpha} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
 import {legendOrder} from './legend34.mjs';
 
@@ -135,6 +136,10 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       #legend-options input[type=color]{width:34px;height:26px;border-radius:4px;background:white;border:1px solid #b5c7d9}
       #legend-options input[type=checkbox]{width:16px;height:16px;accent-color:#00746f}
       #legend-options .lg-grid select{width:auto;max-width:60%;margin:0;padding:3px;border:1px solid #b5c7d9;border-radius:5px}
+      #legend-options .selection-transparency summary{cursor:pointer;font-weight:600}
+      #legend-options .selection-transparency label{margin-top:6px}
+      #legend-options .selection-transparency input{margin-left:auto;width:40%;min-width:60px;accent-color:#00746f}
+      #legend-options .selection-transparency output{font-variant-numeric:tabular-nums}
       #legend-options .lg-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:10px}
       #legend-options button{font:inherit;display:block;height:auto;width:auto;color:#205776;background:#f1f7fa;
         border:1px solid #c0d4e1;padding:6px 10px;border-radius:6px;cursor:pointer}
@@ -178,6 +183,8 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
         {!independent&&<label>{t('Show Status Bar')}<input id="map-show-status" type="checkbox" checked={!style.hide_status}
           onChange={e=>change({hide_status:!e.target.checked})}/></label>}
       </div>
+      {!independent&&<SelectionTransparency t={t} value={selectionAlpha(style)}
+        change={selectionAlpha=>change({selectionAlpha})}/>}
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>{t('Copy Legend to Clipboard')}</button>
         {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>{t('Save Image As…')}</button>

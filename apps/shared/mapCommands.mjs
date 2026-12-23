@@ -1,5 +1,5 @@
 import {checkInput,workspaceTools} from './workspaceCommands.mjs';
-import {coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
+import {selectionAlpha,coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
 
 import {onlineThemes,baseSources as sources} from './view-state.cjs';
 export {onlineThemes};
@@ -13,6 +13,8 @@ const point={type:'array',items:{type:'number'},minItems:2,maxItems:2};
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
   tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
+    selectionAlpha:{type:'array',minItems:2,maxItems:2,items:{type:'integer',minimum:0,maximum:255},
+      description:'Selected and unselected map opacity in that order, 0 transparent to 255 opaque. Default [255,80]. Only active during selection.'},
     categoryOutlines:{type:'array',minItems:0,items:{type:'string',pattern:'^(?:#[0-9a-fA-F]{6})?$'},maxItems:66,
       description:'Class outlines in original category order. Empty entries inherit outline. [] clears all overrides.'},
     position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},
@@ -57,7 +59,7 @@ export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
   const active=p.layers.find(l=>l.active);
   const mapOpacity=active?.visible?(p.mapOpacity??active.opacity):0;
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
-    legend:{...mapStyle(t),position:p.legendPosition??null,width:p.legendWidth??0},
+    legend:{...mapStyle(t),selectionAlpha:selectionAlpha(t.mapStyle),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
     mapOpacity,mapSelectable:p.mapSelectable??!!(active?.epsg&&mapOpacity),statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},

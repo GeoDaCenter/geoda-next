@@ -58,6 +58,9 @@ export function palette(scheme,k) {
   return colors.slice();
 }
 
+// Classic selected and unselected opacity, in bytes (Theme::selection_alpha).
+export const selectionAlpha=style=>style?.selectionAlpha??[255,80];
+
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
   precision:null,scientific:false,boundary:false,hide_status:false,

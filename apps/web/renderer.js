@@ -1,3 +1,4 @@
+import {selectionAlpha} from '../shared/palette106.mjs';
 import {isDark} from '../shared/appearance.mjs';
 import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
 import {currentFrame} from '../shared/onlineMap.jsx';
@@ -575,7 +576,7 @@ export async function createRenderer(canvas, onError = console.error) {
   function layered(target, texture, encoder, begin, binding, i, rect, n, count, dirty) {
     const [x, y, w, h] = rect;
     const { width, height } = texture;
-    const key = [width, height, x, y, w, h, devicePixelRatio].join(',');
+    const key = [width, height, x, y, w, h, devicePixelRatio, params[(i*stride)/4+13]].join(',');
     let base = target.base;
     if (base?.binding !== binding || base.key !== key) {
       base?.texture.destroy();
@@ -680,7 +681,9 @@ export async function createRenderer(canvas, onError = console.error) {
       associationBuffer.destroy();
       associationBuffer=null;
     }
-    const layeredPoints = windows && !scene.project?.neighbors && !fullRedraw && !association?.length && selection && devicePixelRatio >= 2 &&
+    // A translucent selected glyph cannot cover its dim copy in the retained layer.
+    const [selectedAlpha,otherAlpha]=selectionAlpha(scene.theme?.mapStyle);
+    const layeredPoints = selectedAlpha===255 && windows && !scene.project?.neighbors && !fullRedraw && !association?.length && selection && devicePixelRatio >= 2 &&
       scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length;
     const onlyHighlights = layeredPoints && !hasAbove && opacity === 1 &&
       views.every(({kind}) => kind === 0 || kind === 1 || kind === 2);
@@ -775,6 +778,7 @@ export async function createRenderer(canvas, onError = console.error) {
           const packed=([r,g,b])=>r|(g<<8)|(b<<16);
           params.set([packed(neighbors.fill),packed(neighbors.outline)],(i*stride)/4+20);
         }
+        params.set([selectedAlpha/255,otherAlpha/255],(i*stride)/4+12);
         const style=scene.theme?.mapStyle;
         const color=parseInt(style?.outline?.slice(1)||'f7faff',16);
         params.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255,

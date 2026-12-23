@@ -25,6 +25,9 @@ pub struct MapStyle {
     map_background: Option<String>,
     #[serde(default)]
     hide_status: bool,
+    // In classic GeoDa these are the two 8-bit map selection sliders.
+    #[serde(default, rename = "selectionAlpha", skip_serializing_if = "Option::is_none")]
+    selection_alpha: Option<[u8; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     background: Option<String>,
     precision: Option<u8>,
@@ -32,6 +35,14 @@ pub struct MapStyle {
 }
 
 impl Theme {
+    pub fn selection_alpha(&self) -> [f32; 2] {
+        self.style
+            .as_ref()
+            .and_then(|s| s.selection_alpha)
+            .unwrap_or([255, 80])
+            .map(|v| f32::from(v) / 255.)
+    }
+
     pub fn show_status(&self) -> bool {
         !self.style.as_ref().is_some_and(|s| s.hide_status)
     }
@@ -212,6 +223,27 @@ impl crate::model::Data {
 mod tests {
     use crate::{dataset::Dataset, model::Data, project::Edit};
     use serde_json::json;
+
+    #[test]
+    fn map_selection_alpha_roundtrip_and_invalid_edits() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap();
+        let mut d = Data::new("Ceara".into(), ds).unwrap();
+        d.set_theme("housing", "sanitation", "zika_d", "unique", 5)
+            .unwrap();
+        assert_eq!(d.theme.selection_alpha(), [1., 80. / 255.]);
+        let mut edit = json!({"field":"zika_d","method":"unique","k":5,"style":{
+            "colors":["#227733","#990077"],"outline":"#abc123","outlines":true,
+            "selectionAlpha":[128,0],"scientific":false}});
+        d.theme.change_style(edit.clone()).unwrap();
+        let copy = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!(copy.theme.selection_alpha(), [128. / 255., 0.]);
+        for invalid in [json!([0]), json!([256, 1]), json!([1, -1]), json!([2, 1.5])] {
+            edit["style"]["selectionAlpha"] = invalid;
+            assert!(d.theme.change_style(edit.clone()).is_err());
+            assert_eq!(d.theme.metadata(), copy.theme.metadata());
+        }
+    }
 
     #[test]
     fn zika_legend_swap_keeps_integer_keys_and_counts() {

@@ -85,6 +85,7 @@ const bundle = esbuild.buildSync({
     GEODA_DATA14: JSON.stringify(data14),
     GEODA_SQL13: JSON.stringify(sql),
     GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
+    GEODA_MAP_PIXELS: JSON.stringify(process.argv.includes('--map-pixels')),
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),

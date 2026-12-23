@@ -11,6 +11,11 @@ struct View {
 @group(0) @binding(5) var upper:texture_2d<f32>;
 @group(0) @binding(6) var<storage,read> palette:array<vec2u>;
 fn isMap()->bool { return v.kind==0. || v.kind>=4.; }
+fn selection_alpha(selected:bool,neighbor:bool)->f32 {
+ if(v.hasSelection==0. || neighbor){return 1.;}
+ if(v.kind!=0.){return select(.28,1.,selected);}
+ return select(v.counts[2].w,v.counts[2].z,selected);
+}
 fn in_map_controls(pos:vec2f)->bool {
  let p=pos/v.dpi-v.counts[1].xy;
  let footer=pos.y/v.dpi >= v.size.y-v.counts[0].w;
@@ -61,7 +66,6 @@ fn tint(id:u32,selected:bool)->vec3f {
      let neighbor=v.kind==0. && flag==2u;
      var color=tint(id-1u,false);
      if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
-     let faded=v.hasSelection>0. && !selected && !neighbor;
      let opacity=select(v.opacity,1.,v.polygons==2.);
      var fill=select(color,mix(c,color,v.opacity),v.polygons==2.);
      var outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
@@ -74,7 +78,7 @@ fn tint(id:u32,selected:bool)->vec3f {
        fill=mix(fill,outline.rgb,abs(outline.a));
      }
      // Preserve the complete thematic symbol, including missing data and outlines.
-     c=mix(c,fill,opacity*select(1.,.28,faded));
+     c=mix(c,fill,opacity*selection_alpha(selected,neighbor));
    }
  }
  if(v.kind==2.){
@@ -163,8 +167,9 @@ fn vertex(k:u32,j:u32)->Dot{
  let show=all(xy>=vec2f(0.));
  var color=tint(id,selected);
  if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
- let fade=select(.18,.94*.28,isMap());
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,fade,v.hasSelection>0.&&!selected&&!neighbor)),select(class_edge(id),vec4f(0.),neighbor));
+ var alpha=select(.94,.18,v.hasSelection>0. && !selected);
+ if(isMap()){alpha=.94*selection_alpha(selected,neighbor);}
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*alpha),select(class_edge(id),vec4f(0.),neighbor));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
 fn shade(input:Dot)->vec4f{

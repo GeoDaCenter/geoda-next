@@ -9,7 +9,7 @@ const check = (ok, label) => {
   if (!ok) throw Error(label);
 };
 
-async function pixels() {
+export async function pixels() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const renderer = await createRenderer(canvas, (e) => send({ error: e.message }));
@@ -60,9 +60,21 @@ async function pixels() {
   const zoom = { camera: [0.25, 0.25, 2] };
   try {
     await test('active', [255, 0, 0], [red]);
-    await test('brush', [255, 99, 19], [red], {}, {}, [0]);
+    await test('brush', [255, 0, 0], [red], {}, {}, [0]);
+    const theme={mapStyle:{selectionAlpha:[153,51]}};
+    await test('selectedPolygon', [230,88,95], [red], {}, {theme}, [0]);
+    await test('selectedPoint', [230,88,95], [red], {}, {
+      theme,rows:new Float32Array([.5,.5,0,0]),hasMapPoints:true,polygons:[],
+    }, [0]);
+    const pair={
+      rowCount:2, rows:new Float32Array([.5,.5,0,0,.25,.25,0,0]),
+      colors:new Uint32Array([255,255]),hasMapPoints:true,polygons:[],
+    };
+    await test('unselectedPoint', [205,177,190], [red], {}, {...pair,theme}, [1]);
+    await test('unselectedPolygon', [212,152,163], [red], {}, {...pair,hasMapPoints:false,polygons}, [1]);
     await test('sea', [193, 221, 237], [hidden]);
-    await test('white', [255, 255, 255], [hidden], { background: false });
+    const dark=document.documentElement.dataset.appearance==='dark';
+    await test('paper', dark?[20,29,39]:[255,255,255], [hidden], { background: false });
     await test('above', [0, 0, 255], [red, layer]);
     await test('aboveAlpha', [128, 0, 128], [red, { ...layer, opacity: 0.5 }]);
     await test('activeAlpha', [128, 0, 128], [layer, { ...red, opacity: 0.5 }]);
@@ -221,4 +233,4 @@ async function run() {
   const rgb = await pixels();
   await send({ pixels: rgb, controls: await controls() });
 }
-run().catch((e) => send({ error: String(e.stack || e) }));
+if(!GEODA_MAP_PIXELS)run().catch((e) => send({ error: String(e.stack || e) }));

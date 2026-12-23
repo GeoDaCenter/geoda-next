@@ -47,7 +47,9 @@ async function run(ctx) {
       b = [view === 2 ? 0.34 : 0.59, 0.66];
     if (view === 0) {
       const [x, y, w, h] = state().scene.extent;
-      a = b = [((2.35 * Math.PI) / 180 - x) / w, (-Math.asinh(Math.tan((48.855 * Math.PI) / 180)) - y) / h];
+      const paris = [((2.35 * Math.PI) / 180 - x) / w, (-Math.asinh(Math.tan((48.855 * Math.PI) / 180)) - y) / h];
+      const [fw,fh]=el.fit;
+      a=b=[.5+(paris[0]-.5)*fw/r.width,.5+(paris[1]-.5)*fh/r.height];
     }
     const pointer = (type, at) =>
       el.dispatchEvent(
@@ -105,19 +107,24 @@ async function run(ctx) {
         Math.round(r.height * dpi),
       ];
     });
+    // The basemap spans the viewport. Guerry keeps its projected aspect ratio.
+    const [fw,fh]=boxes[0].fit.map(x=>x*dpi);
+    const [mx,my,mw,mh]=panels[0];
+    panels[0]=[mx+Math.round((mw-fw)/2),my+Math.round((mh-fh)/2),Math.round(fw),Math.round(fh)];
     function rgb(i, u, v) {
       const [x, y, w, h] = panels[i];
       const clamp = (t, n) => Math.min(n - 1, Math.max(0, Math.floor(t * n)));
       const off = 4 * ((y + clamp(v, h)) * img.width + x + clamp(u, w));
       return img.pixels.subarray(off, off + 3);
     }
+    const paper=document.documentElement.dataset.appearance==='dark'?[20,29,39]:[255,255,255];
     const orange = ([r, g, b]) => r > 220 && g < 140 && b < 70;
     for (let i = 0; i < 85; i++) {
       const hit = selected.includes(i),
         key = scene.keys[i];
       const p = rgb(0, ...places[i]);
-      const alpha = selected.length && !hit ? 0.28 : 1;
-      check(p.every((v,j)=>Math.abs(v-(colors[i][j]*alpha+255*(1-alpha)))<=1.5),
+      const alpha = selected.length && !hit ? 80 / 255 : 1;
+      check(p.every((v,j)=>Math.abs(v-(colors[i][j]*alpha+paper[j]*(1-alpha)))<=1.5),
         'wrong map class or selection fade '+key+' '+p+' '+colors[i]);
       const x = scene.rows[i * 4 + 2],
         y = scene.rows[i * 4 + 3];
@@ -140,6 +147,11 @@ async function run(ctx) {
     records[label] = { keys, statistics, total, bins, colors, theme, legend, rev };
   }
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
+  // Isolate thematic pixels on plain paper. layers.js checks real compositing.
+  if(state().scene.project?.background){
+    await ctx.editLayer({action:'background',value:false});
+    await settled();
+  }
   await test('initial');
   if (GEODA_SELECTION16) {
     const links={};
@@ -304,6 +316,11 @@ async function run(ctx) {
     return report({...result, map, records, worker:workerInfo()});
   }
   await test('map Paris', () => brush(0));
+  if(GEODA_MAP_PIXELS){
+    check(records['map Paris'].keys.length===1,'Expected Paris');
+    const {pixels}=await import('./layers.js');
+    return report({records,pixels:await pixels()});
+  }
   await test('scatter', () => brush(1));
   await test('histogram', () => brush(2));
   q('[data-column=Litercy]').click();
