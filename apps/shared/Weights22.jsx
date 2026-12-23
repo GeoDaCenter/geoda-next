@@ -7,7 +7,8 @@ import {connectivityDisplay} from './view-state.cjs';
 import {useDegreeImage} from './DegreeImage.jsx';
 import {ConnectivitySave} from './ConnectivitySave.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
-import {BlockFields,Distance22} from './Distance22.jsx';
+import {periodLabel} from './time20.mjs';
+import {BlockFields,Distance22,distanceProblem} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
 import {Isolates} from './Neighbors32.jsx';
 import {WeightOperations} from './WeightOps39.jsx';
@@ -21,7 +22,7 @@ const tabs={queen:'Contiguity Weight',distance:'Distance Weight',advanced:'Advan
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const formatCount=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=key=>key==='__geoda_id'?'Record key':key;
-function Properties({entry,matrix,epsg}){
+function Properties({entry,matrix,epsg,time}){
   const t=usePlotText();
   const {id,kind,summary:s,params:p}=entry;
   const kernel=p.family==='kernel';
@@ -40,9 +41,9 @@ function Properties({entry,matrix,epsg}){
     ...(p.k&&method==='knn'?{'Neighbors (k)':p.k}:{}),
     ...(!kernel&&p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
     ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
-    ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].join(' · ')}:{}),
+    ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].map(f=>periodLabel(time,f)).join(' · ')}:{}),
     ...(method==='knn'||method==='band'?{'Distance units':p.source==='embedding'?t('embedding units'):units120(p,epsg),
-        'Distance source':p.source==='embedding'?p.embeddingLabel+' · '+p.dimensions+'D':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
+        'Distance source':p.source==='embedding'?p.embeddingLabel+' · '+p.dimensions+'D':Array.isArray(p.fields)&&p.fields.length?p.fields.map(f=>periodLabel(time,f)).join(' · '):
         p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'})[p.metric]||'Euclidean'}:{}),
     ...(threshold!=null&&method==='band'?{Threshold:threshold}:{}),
     Observations:s.n,Links:s.links,
@@ -104,7 +105,7 @@ function IntervalDialog({intervals,entry,apply,close}){
   </dialog>;
 }
 
-export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
   const pinned=savedView?.options?.weightsName;
   const active=pinned||currentWeights;
@@ -285,10 +286,11 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
   function saveField(name,values){
     job(async ()=>{await submit({model:'weights_field',keys:data.keys,fields:[{field:name.trim(),values}]})});
   }
-  const child={data,id,entries,params,onChange:setParams,run:submit};
+  const child={data,time,id,entries,params,onChange:setParams,run:submit};
   const text=result?.entry?.name;
   const point=data.geometry.some(g=>g?.type==='Point');
   const contig=kind==='queen'||kind==='rook'||kind==='block';
+  const invalidDistance=['distance','advanced'].includes(kind)&&!!distanceProblem(params);
   const missingBlock=params.method==='block'&&!params.block;
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
@@ -404,7 +406,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
                 {t(v==='block'?'Block weights':v==='queen'?'Queen contiguity':'Rook contiguity')}
               </label>)}
             </div>
-            {kind==='block'?<BlockFields columns={data.fields} params={params} onChange={setParams}/>:<>
+            {kind==='block'?<BlockFields time={time} columns={data.fields} params={params} onChange={setParams}/>:<>
             {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
             <div className="wm-pick">
               <label><input type="checkbox" id="weights22-use-precision" checked={precisionOn}
@@ -431,8 +433,8 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
           </>:kind==='distance'?<Distance22 {...child}/>:<Advanced22 {...child}/>}
           <label className="wm-pick">{t('Save as')}<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
           <div className="wm-row">
-            <button id="weights22-preview" disabled={missingBlock||invalidPrecision} onClick={()=>handle('preview')}>{t('Preview')}</button>
-            <button id="weights22-create" disabled={missingBlock||invalidPrecision} onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
+            <button id="weights22-preview" disabled={missingBlock||invalidPrecision||invalidDistance} onClick={()=>handle('preview')}>{t('Preview')}</button>
+            <button id="weights22-create" disabled={missingBlock||invalidPrecision||invalidDistance} onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
           </div>
           </fieldset>
           <button id="weights22-cancel" onClick={()=>{
@@ -450,7 +452,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
           <WeightOperations key={text} entry={result.entry} entries={entries} selected={selectedNames}
             busy={busy||text!==active} create={edit=>handle('create',edit)}/>
           <strong>{t('Properties')}</strong>
-          <Properties entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
+          <Properties time={time} entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <small>{t('Save the project to retain the method and all weights on this layer.')}</small>
         </>}
       </section>}

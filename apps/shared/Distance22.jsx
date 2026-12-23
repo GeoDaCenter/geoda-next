@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.jsx';
 import {kernelOptions,kernelNames,bandwidthNames} from './kernel22.mjs';
+import {expandedColumns,groupOf,periodColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {blockParams} from './weightsCommand.mjs';
 import {TieSettings} from './WeightOps39.jsx';
@@ -13,16 +14,24 @@ const operations={
 const transformations={raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',mad:'Standardize (MAD)',range:'Range adjust',rangesd:'Range standardize'};
 const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'};
 const round=x=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximumSignificantDigits:9});
-export function BlockFields({columns,params,onChange}){
+export function BlockFields({columns,params,onChange,time}){
   const t=usePlotText();
   const fields=params.block?[params.block,...(params.blockFields||[])]:[];
   return <>
-    <VariablePicker id="weights22-block-fields" title="Block variables" columns={columns} fields={fields}
+    <VariablePicker id="weights22-block-fields" title="Block variables" columns={expandedColumns(columns,time)} labelFor={f=>periodLabel(time,f)} fields={fields}
       onChange={next=>onChange(next.length?blockParams(next):{method:'block'})}/>
     <small>{t('Members must match on every selected field. A one-member block is an isolate.')}</small>
   </>;
 }
-export function Distance22({data,entries=[],params={},onChange,run,advanced=false,embedding}){
+// An empty picker must not fall back to centroid weights.
+export function distanceProblem({source,fields=[]}){
+  if(source==='variables'&&!fields.length)return 'Select a distance variable.';
+  if(source==='xy'&&fields.length!==2)return 'Select another numeric coordinate.';
+  if(new Set(fields).size!==fields.length)return 'Select distinct distance variables';
+  return '';
+}
+
+export function Distance22({data,time,entries=[],params={},onChange,run,advanced=false,embedding}){
   const t=usePlotText();
   const options=map=>Object.entries(map).map(([key,label])=><option key={key} value={key}>{t(label)}</option>);
   const kernel=params.family==='kernel';
@@ -30,14 +39,15 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
   const method=params.method||'band', fields=params.fields||[];
   const transform=params.transform||'raw',metric=params.metric||'euclidean';
   const distance=['band','knn'].includes(method);
-  const geo=fields.length===0;
+  const geo=!['variables','xy'].includes(params.source)&&fields.length===0;
+  const problem=distanceProblem(params);
   const planar=['euclidean','manhattan'].includes(metric);
   const [stat,update]=useState(null),[message,note]=useState('');
   const queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
   const sample=JSON.stringify({metric,fields,transform,epsg:params.epsg,center:params.center,embedding});
   useEffect(()=>{
-    if(!distance)return;
+    if(!distance||problem)return;
     let stale=false;
     note('');
     const t=setTimeout(()=>{
@@ -48,11 +58,28 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
       }).catch(e=>{if(!stale)note(e.message);});
     },150);
     return ()=>{stale=true;clearTimeout(t);};
-  },[sample,distance]);
+  },[sample,distance,problem]);
   const info=stat?.sample===sample?stat:null;
   const edit=patch=>onChange({...params,...patch});
   const variables=patch=>edit({threshold:undefined,xyUnits:undefined,...patch});
-  const names=cols.map(s=><option key={s}>{s}</option>);
+  function coordinate(axis,i){
+    const field=fields[i],group=groupOf(time,field);
+    const period=group?group.fields.indexOf(field):time?.index??0;
+    const choose=value=>{
+      const next=[...fields];next[i]=value;variables({fields:next});
+    };
+    return <label key={axis}>{axis}
+      <select aria-label={'Distance '+axis} value={field||''} onChange={e=>choose(e.target.value)}>
+        <option disabled value="">{t('Choose…')}</option>
+        {periodColumns(cols,time,period).map(([name])=>
+          <option key={name} value={name}>{groupOf(time,name)?.name??name}</option>)}
+      </select>
+      {!!time?.groups.length&&<select data-coordinate-period={axis} aria-label={t('Distance '+axis+' period')}
+        disabled={!group} value={period} onChange={e=>choose(group.fields[+e.target.value])}>
+        {time.labels.map((label,j)=><option key={j} value={j} disabled={!group?.fields[j]}>{label}</option>)}
+      </select>}
+    </label>;
+  }
   const matrixNames=entries.map(e=><option key={e.name}>{e.name}</option>);
   const pick=(k,label,list,value)=><label>{label}
     <select aria-label={label} value={value||''} onChange={e=>edit({[k]:e.target.value})}>
@@ -86,6 +113,8 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
       .distance22{display:flex;flex-direction:column;gap:8px;color:#214460;font-size:12px;min-width:0}
       .distance22 label{display:flex;align-items:center;gap:7px;min-width:0}
       .distance22 select,.distance22 input[type=number]{flex:1;min-width:48px;max-width:100%}
+      .distance22 [data-coordinate-period]{flex:0 1 105px}
+      .distance22 .vp-list{max-height:135px}
       .distance22 .d22-line{display:flex;gap:8px}.distance22 .d22-line label{flex:1}
       .distance22 .d22-info{border-radius:6px;background:#edf7f6;padding:8px;line-height:1.5;color:#245757}
       .distance22 .d22-notice{color:#8b4313}.distance22 input[type=range]{width:100%;accent-color:#00766e}
@@ -99,7 +128,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
         {options(advanced?{band:operations.band,knn:operations.knn}:operations)}
       </select>
     </details>}
-    {method==='block'?<BlockFields columns={data.fields||cols} {...{params,onChange}}/>:['intersection','union','inclusive','mutual','average'].includes(method)?<>
+    {method==='block'?<BlockFields columns={data.fields||cols} {...{params,onChange,time}}/>:['intersection','union','inclusive','mutual','average'].includes(method)?<>
       {pair('left','First weights')}
       {['intersection','union'].includes(method)&&pair('right','Second weights')}
       <small>{method==='average'?'(W + Wᵀ) / 2 · A reciprocal link receives 1 and a one-way link receives ½ in each direction.':
@@ -117,16 +146,12 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
             value={params.epsg??''} onChange={e=>variables({epsg:e.target.value?+e.target.value:undefined})}/></label>}
           {planar&&distance&&(params.epsg||data.epsg)===4326&&<small className="d22-notice">{t('Unprojected coordinates use degrees. Choose Arc Distance for km or miles.')}</small>}
         </>:variablesMode?<>
-          <select multiple aria-label="Attribute variables" value={fields} onChange={e=>{
-            const names=Array.from(e.target.selectedOptions,o=>o.value);
-            if(names.length)variables({fields:names});
-          }}>{names}</select>
+          <VariablePicker id="distance22-variables" title="Attribute variables"
+            columns={expandedColumns(cols,time)} fields={fields} labelFor={f=>periodLabel(time,f)}
+            onChange={next=>variables({fields:next})}/>
           <label>{t('Transformation')}<select aria-label="Distance transformation" value={transform}
             onChange={e=>variables({transform:e.target.value})}>{options(transformations)}</select></label>
-        </>:<div className="d22-line">{['X','Y'].map((s,i)=><label key={s}>{s}
-          <select aria-label={'Distance '+s} value={fields[i]||''} onChange={e=>{
-            const next=[...fields];next[i]=e.target.value;variables({fields:next});
-          }}><option disabled value="">{t('Choose…')}</option>{names}</select></label>)}</div>}
+        </>:<div className={time?.groups.length?'d22-coordinates':'d22-line'}>{['X','Y'].map(coordinate)}</div>}
         {!advanced&&distance&&planar&&!geo&&!variablesMode&&<label>{t('Coordinate units')}
           <select aria-label="Coordinate units" value={params.xyUnits||''}
             title="Label only. Use the units of the selected coordinates."
@@ -176,7 +201,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
         </>:<label>{t('Neighbors')}<input type="number" min={1} max={data.keys.length-1} step={1} aria-label="Number of neighbors"
           value={params.k??4} onChange={e=>edit({k:e.target.value===''?0:+e.target.value})}/></label>}
         {method==='knn'&&!kernel&&<TieSettings {...{params,edit}}/>}
-        {message?<small className="d22-notice">{message}</small>:info?<div className="d22-info" data-threshold={info.threshold}>
+        {problem?<small className="d22-notice">{t(problem)}</small>:message?<small className="d22-notice">{message}</small>:info?<div className="d22-info" data-threshold={info.threshold}>
           {t('Max–min distance')} <b>{round(info.threshold)}</b> {params.xyUnits||t(info.units)}
           <br/>{t(info.exact?'Maximum':'Upper bound')} {round(info.maxDistance)}
           {info.duplicates>0&&<div>{info.duplicates} {t('rows have coincident positions.')}</div>}

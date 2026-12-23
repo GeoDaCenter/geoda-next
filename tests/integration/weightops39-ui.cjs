@@ -72,9 +72,8 @@ async function operations39(step){
     for(const method of ['random','all']){
       await start('knn');
       await set('#distance22-source','variables');
-      const el=q('[aria-label="Attribute variables"]');
-      for(const item of el.options)item.selected=['TE_OUT_11','TE_OUT_17'].includes(item.value);
-      el.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+      await click('#distance22-variables [data-clear-variables]');
+      for(const value of ['TE_OUT_11','TE_OUT_17'])await click('#distance22-variables [value="'+value+'"]');
       await set('[aria-label="Distance transformation"]','raw');
       await set('[aria-label="Number of neighbors"]','3');
       await set('#ties39',method);

@@ -1,4 +1,10 @@
 {
+  "Attribute variables": "属性变量",
+  "Distance X period": "X 坐标时期",
+  "Distance Y period": "Y 坐标时期",
+  "Select distinct distance variables": "请选择不同的距离变量",
+  "Select a distance variable.": "请选择距离变量。",
+  "Select another numeric coordinate.": "请选择另一个数值坐标。",
   "Open KML…": "打开 KML…",
   "Choose a KML file.": "请选择 KML 文件。",
   "Choose a local data source for a layer name.": "指定图层名称时请选择本地数据源。",

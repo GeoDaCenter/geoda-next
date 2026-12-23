@@ -1,3 +1,4 @@
+import {periodLabel} from './time20.mjs';
 import {validateVariable} from './Variable17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {matrixOperation} from './matrixOps.mjs';
@@ -144,7 +145,13 @@ export async function weightsCommand(args,host,current){
     current();
     return {epoch,active:request.name};
   }
-  const {entry,matrix,ids}=await query(request);
+  const {entry:stored,matrix,ids}=await query(request);
+  const entry={...stored},p=entry.params;
+  const inputs=p?.block?[p.block,...(p.blockFields??[])]:p?.fields;
+  if(Array.isArray(inputs)&&inputs.length){
+    const time=current().theme?.time;
+    entry.inputLabels=inputs.map(field=>periodLabel(time,field));
+  }
   if(key!=null){
     const i=ids.indexOf(key);
     if(i<0)throw Error('Unknown weights ID');
