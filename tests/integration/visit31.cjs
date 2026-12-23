@@ -54,8 +54,19 @@ async function activeStudy(kind){
       return kind;
     }
     if(frame?.dataset.count==='1'&&frame.innerText.trim().length>4) {
-      if(kind==='conditional'&&frame.querySelector('[data-variables40]')){
-        frame.querySelector('[data-variable-ok]').click();
+      const variables=frame.querySelector('[data-variables40="conditional"][open]');
+      if(kind==='conditional'&&variables){
+        if(variables.querySelector('select[aria-label="Map Theme"]')){
+          for(const [i,value] of ['2000_POP','2010_POP','TOT_POP'].entries()){
+            const el=variables.querySelector('[data-variable="'+i+'"]');
+            el.value=value;
+            if(el.value!==value)throw Error('Missing Chicago field '+value);
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+          }
+        }
+        const ok=variables.querySelector('[data-variable-ok]');
+        if(ok.disabled)throw Error('Missing conditioning variable');
+        ok.click();
         await new Promise(resolve=>setTimeout(resolve,20));
         continue;
       }
@@ -91,8 +102,14 @@ async function checkMenus(h){
   ]){
     await h.menuItem(section,id,label,kind);
     await h.study(activeStudy,kind);
-    if(kind==='conditional'&&await h.study(()=>document.querySelector('select[aria-label=Plot]')?.value)!=='map')
-      throw Error('Expected Conditional Map');
+    if(kind==='conditional')await h.study(async()=>{
+      for(let i=0;i<250;i++){
+        const slots=document.querySelectorAll('[data-study=conditional] [data-micromap] [data-slot]');
+        if(slots.length===77&&new Set(Array.from(slots,el=>el.dataset.slot)).size===77)return;
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      throw Error('Expected Conditional Map of 77 Chicago areas');
+    });
     await h.close();
   }
 }
