@@ -57,6 +57,16 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
         if w.neighbors.iter().map(Vec::len).sum::<usize>() > 1_000_000 {
             return Err("Too many links to display. Choose sparser weights.".into());
         }
+        if params["centroids"] == true {
+            // Rate maps have the original rings, but no projected centers.
+            // Preserve all slots, even when a row has no usable geometry.
+            let centers: Vec<_> = ds
+                .geometries
+                .iter()
+                .map(|g| crate::dataset::geometry18::center(g, false).ok())
+                .collect();
+            return Ok(json!({"neighbors":w.neighbors,"centers":centers}));
+        }
         return Ok(json!({"neighbors":w.neighbors}));
     }
     if options["action"] == "lisaBox" {

@@ -160,7 +160,7 @@ function analysisSpec({kind,fields:x,options:o}){
   if(kind==='azp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,
     initialSchc:o.initialSchc,serialSa:o.serialSa,searchTrace:o.searchTrace}};
   if(rateKinds.includes(kind)){
-    const {weightsName,referenceRate,...options}=o;
+    const {weightsName,referenceRate,mapGraph,...options}=o;
     if(weightsName)return {model:'weights22',options:{action:'transform',name:weightsName,params:{...options,op:kind,x:x[0],y:x[1]}}};
     return {model:'spatial_tool',method:kind,x,options};
   }

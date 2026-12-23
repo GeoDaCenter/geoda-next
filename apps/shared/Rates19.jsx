@@ -166,7 +166,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
         {weights.length>0 && <th title={t('Weight on the raw rate')}>{t('Weight')}</th>}
         <th>{t(risk?'Ratio':'Mapped')}</th></tr></thead>
       <tbody>{shown.map(({i,key,base,raw,value})=><tr key={key} data-rate-slot={i}
-        style={{background:selected.has(i)?'#ffe3cf':'transparent'}}>
+        className={selected.has(i)?'rate-selected-row':undefined}>
         <td><button type="button" onClick={e=>onSelect([i],mode(e))}>{key}</button></td>
         <td>{base}</td><td>{fmt(raw)}</td>{weights.length>0 && <td>{fmt(weights[i])}</td>}<td>{fmt(value)}</td>
       </tr>)}</tbody>
@@ -211,7 +211,7 @@ function SingleVariableMap({initial,columns,source,run,cancel}){
   </dialog>;
 }
 
-export function RateResult({legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
   const [categories,setCategories]=useState(false);
@@ -298,6 +298,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
   }
   return <>
     <style>{pairStyle64}
+      {'.atool .rate-selected-row{background:#ffe3cf}.atool [data-rate-popup]{background:white}.atool [data-rate-network] input[type=checkbox]{width:auto;min-height:0}.atool [data-rate-network] input[type=color]{width:30px;min-height:22px}.atool [data-rate-network] select{width:auto;min-height:24px}'}
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
     {coDialog&&<CoDialog run={run} close={()=>setCoDialog(false)}
@@ -345,6 +346,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
           <button type="button" disabled={busy} onClick={()=>dialog.current.close()}>{t('Close')}</button>
         </div>
       </dialog>
+      {network.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {message&&!dialog.current?.open&&<small role="alert">{message}</small>}
     </div>
     <div onContextMenu={context}>
@@ -354,8 +356,8 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
         label={rateLabel}>{children}</RatePair64>:
         <div className="rate-pane">{legend}{children}</div>}
       </div>
-      {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
-          boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,
+      {at && <div data-rate-popup="" style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
+          boxShadow:'0 4px 15px #13283844',display:'grid',gap:4,width:220,
           maxHeight:'min(90vh,440px)',overflowY:'auto'}} role="menu" aria-label={t('Rate map options')}
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAt(null)}}
         onKeyDown={e=>{if(e.key==='Escape')setAt(null)}}>
@@ -378,6 +380,10 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
         <button role="menuitem" type="button" autoFocus data-rate-context=""
           onClick={()=>saveMode(false)}>{t('Save Rates…')}</button>
         <button role="menuitem" type="button" onClick={()=>saveMode(true)}>{t('Save Categories…')}</button>
+        <details data-rate-network="">
+          <summary style={{cursor:'pointer',padding:6}}>{t('Connectivity')}</summary>
+          {network.page}
+        </details>
         <strong style={{padding:'4px 6px'}}>{t('Rates')}</strong>
         {Object.entries(rateTools).map(([id,label])=><button key={id} role="menuitemradio"
           type="button" data-rate-method={id} aria-checked={kind===id}

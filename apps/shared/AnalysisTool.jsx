@@ -1,4 +1,5 @@
 import {useDark,paper} from './Appearance.jsx';
+import {useMapGraph,graphMark} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
 import {clusterPages} from './ClusterPages.jsx';
 import {clusterSwatch as clusterColor} from './clusterViews.cjs';
@@ -298,7 +299,41 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
-export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel }) {
+function rateShapes(geometry){
+  const rings = geometry.map((g) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
+  const points = rings.flat(2).concat(geometry.filter(g=>g?.type==='Point').map(g=>g.coordinates));
+  const [w, e] = range(points.map((p) => p[0])),
+    [s, n] = range(points.map((p) => p[1]));
+  const ratio = Math.cos(((n + s) * Math.PI) / 360);
+  const width = e-w || n-s || 1;
+  const height = n-s || width;
+  const h = Math.max(1, (480 * height) / (width * ratio));
+  const project=([x,y])=>[e===w?240:(x-w)/width*480,s===n?h/2:(n-y)/height*h];
+  return {
+    h,project,
+    paths: rings.map((parts,i) => {
+      const g=geometry[i];
+      if (g?.type==='Point') {
+        const [x,y]=project(g.coordinates);
+        return 'M'+x+','+(y-4)+'L'+(x+4)+','+y+'L'+x+','+(y+4)+'L'+(x-4)+','+y+'Z';
+      }
+      return (
+      parts
+        .map(
+          (r) =>
+            'M' +
+            r
+              .map(p=>project(p).map(v=>v.toFixed(2)).join(','))
+              .join('L') +
+            'Z'
+        )
+        .join('')
+      );
+    }),
+  };
+}
+
+export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel, network, viewport }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
   const pair = result.periods;
@@ -307,42 +342,7 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
     const timer = setInterval(() => move((t) => 1 - t), 1100);
     return () => clearInterval(timer);
   }, [playing]);
-  const shapes = useMemo(() => {
-    const rings = data.geometry.map((g) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
-    const points = rings.flat(2).concat(data.geometry.filter(g=>g?.type==='Point').map(g=>g.coordinates));
-    const [w, e] = range(points.map((p) => p[0])),
-      [s, n] = range(points.map((p) => p[1]));
-    const ratio = Math.cos(((n + s) * Math.PI) / 360);
-    const width = e-w || n-s || 1;
-    const height = n-s || width;
-    const h = Math.max(1, (480 * height) / (width * ratio));
-    return {
-      h,
-      paths: rings.map((parts,i) => {
-        const g=data.geometry[i];
-        if (g?.type==='Point') {
-          const x=(e===w?240:(g.coordinates[0]-w)/width*480);
-          const y=(s===n?h/2:(n-g.coordinates[1])/height*h);
-          return 'M'+x+','+(y-4)+'L'+(x+4)+','+y+'L'+x+','+(y+4)+'L'+(x-4)+','+y+'Z';
-        }
-        return (
-        parts
-          .map(
-            (r) =>
-              'M' +
-              r
-                .map(
-                  ([x, y]) =>
-                    (((x - w) / (e - w)) * 480).toFixed(2) + ',' + (((n - y) / (n - s)) * h).toFixed(2)
-                )
-                .join('L') +
-              'Z'
-          )
-          .join('')
-        );
-      }),
-    };
-  }, [data.geometry]);
+  const shapes=useMemo(()=>viewport??rateShapes(data.geometry),[viewport,data.geometry]);
   const brush = useMapBrush(shapes.paths, { onSelect, onPreview, onCancel });
   if (!shapes.paths.some(Boolean)) return null;
   const values = pair && step < 2 ? pair[step] : result.values;
@@ -388,7 +388,7 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
         </div>
       )}
       <svg {...brush.bind} data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
-        {result.neighbors && data.geometry.every(g=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
+        {!network?.graph && result.neighbors && data.geometry.every(g=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
           {result.neighbors.map((row,i)=>row.map(j=>{
             const from=shapes.paths[i].split('L')[0], to=shapes.paths[j].split('L')[0];
             return <path transform="translate(0 4)" key={i+'-'+j} d={from+'L'+to.slice(1)}/>;
@@ -404,11 +404,10 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
                 data-slot={i}
                 data-value={values[i]}
                 data-class={result.map?.classes[i]}
-                stroke="#fff"
-                strokeWidth=".65"
                 data-selected={selected.has(i)}
-                opacity={selected.size&&!selected.has(i)?.28:1}
-                fill={fill(values[i],i)}
+                {...graphMark(network?.graph,i,selected,{stroke:'#fff',strokeWidth:.65,
+                  opacity:selected.size&&!selected.has(i)?.28:1,fill:fill(values[i],i)})}
+                onPointerMove={()=>network?.inspect?.(i)} onPointerLeave={()=>network?.inspect?.(null)}
                 onClick={(e) => onSelect([i], mode(e))}
               >
                 <title>
@@ -417,6 +416,7 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
               </path>
             )
         )}
+        {network?.graph?.artwork}
         {brush.overlay}
       </svg>
       {!result.map && <p>
@@ -568,7 +568,7 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
     if(id===kind){revise(true);return}
     if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
-    switchRate({id,fields,classification:definition?'geoquantile':classification,solver,
+    switchRate({id,fields,mapGraph:network.settings,classification:definition?'geoquantile':classification,solver,
       params:definition?{...params,classes:4}:params,weightsName:weightsName||activeWeights||''});
   }
   const rawOptions={classification,definition,naturalBreaks,scale:Number(params.scale??1),
@@ -608,6 +608,10 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
   const active = new Set(selected);
+  const viewport=useMemo(()=>isRate&&result?.map?rateShapes(data.geometry):null,[isRate,!!result?.map,data.geometry]);
+  const network=useMapGraph({saved:saved?.mapGraph??rateSetup?.mapGraph,run,epoch,
+    activeWeights:result?.weightsName||activeWeights,weightNames,selected,project:viewport?.project});
+  const graphKey=JSON.stringify(network.summary);
   useEffect(()=>{
     if(!saved)return;
     if(!autoRestore(view,data)||saved.weightsName&&!weightNames?.includes(saved.weightsName)){
@@ -780,6 +784,7 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
+      if(network.settings)summary.mapGraph=network.summary;
       if(definition)summary.breaks=definition.breaks;
       if(naturalBreaks){
         summary.breaks=result.metrics['断点'];
@@ -800,8 +805,8 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
       summary.reportCount=reports.length;
       summary.outputs={...summary.outputs,reports};
     }
-    record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
-  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports]);
+    record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
+  },[result,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -1144,8 +1149,8 @@ function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {revising&&<RateRevision {...{kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
-            {isRate && result.map && <RateResult key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
-              <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
+            {isRate && result.map && <RateResult network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+              <RateMap {...{result,fields,data,onSelect,onPreview,onCancel,network,viewport}} selected={active}/>
             </RateResult>}
             {kind==='change' && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />

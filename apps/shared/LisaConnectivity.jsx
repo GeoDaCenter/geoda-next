@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {useDark} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 
 const initial={showGraph:false,showNeighbors:false,hideMap:false,thickness:'normal',edgeColor:'#373737',
@@ -58,8 +59,9 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
     if(!enabled||loaded?.key===key&&loaded.neighbors)return;
     let current=true;
     const {name,params}=live.current.graphSpec;
-    live.current.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors})=>{
-      if(current)receive({key,neighbors});
+    live.current.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors,centers})=>{
+      if(params.centroids&&centers?.length!==neighbors.length)throw Error('Missing graph centers.');
+      if(current)receive({key,neighbors,centers});
     }).catch(e=>{
       if(current){live.current.warn?.(e.message);receive({key,error:e.message})}
     });
@@ -73,19 +75,20 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
     let d='',edges=0;
     if(graph?.neighbors){
       const rows=graph.neighbors;
+      const centers=geo.project?graph.centers.map(p=>p&&geo.project(p)):geo.centers;
       const seen=new Set();
       const visit=i=>{
-        const a=geo.centers[i];
+        const a=centers[i];
         for(const j of rows[i]||[]){
           if(j===i)continue;
           if(o.showNeighbors&&marked.size&&!marked.has(j))neighbors.add(j);
-          if(!o.showGraph||!a||!geo.centers[j])continue;
+          if(!o.showGraph||!a||!centers[j])continue;
           // Draw reciprocal links once. For a focused selection, only
           // outgoing neighbors belong to the selected row's neighborhood.
           const pair=Math.min(i,j)*rows.length+Math.max(i,j);
           if(seen.has(pair))continue;
           seen.add(pair);
-          const b=geo.centers[j];
+          const b=centers[j];
           d+='M'+a[0]+','+a[1]+'L'+b[0]+','+b[1];
           edges++;
         }
@@ -132,15 +135,18 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
 }
 // Map overlays pin a named matrix when the user enables them. The label in
 // the picker may follow the active matrix until then. A reset releases it.
-export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],centers,selected}){
+export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],centers,project,selected}){
   const t=usePlotText();
   const [settings,set]=useState(saved);
   const [hover,inspect]=useState(null);
   const name=settings?.matrix||activeWeights||weightNames[0]||'';
   const available=weightNames.includes(name);
+  const night=useDark();
   const options={...initial,...settings};
+  if(night&&!settings?.edgeColor)options.edgeColor='#bad7ef';
   function configure(patch){
     if(patch===initial){set(undefined);inspect(null);return}
+    if(patch.showNeighbors===false)inspect(null);
     set(previous=>{
       const next={matrix:name,...previous,...patch};
       if(patch.showGraph===false)next.hideMap=false;
@@ -148,9 +154,9 @@ export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],center
     });
   }
   const enabled=!!(options.showGraph||options.showNeighbors);
-  const geo=useMemo(()=>({centers}),[centers]);
-  const graph=useLisaGraph({epoch,run,graphSpec:{name,params:{}},selectionFocus:true,
-    connectivity:{options,configure}},geo,selected,hover,!available||!centers,1);
+  const geo=useMemo(()=>({centers,project}),[centers,project]);
+  const graph=useLisaGraph({epoch,run,graphSpec:{name,params:project?{centroids:true}:{}},selectionFocus:true,
+    connectivity:{options,configure}},geo,selected,hover,!available||(!centers&&!project),1);
   const {ready,edges,neighbors,error}=graph.summary;
   const problem=!available&&settings?'Choose an available weights matrix.':error;
   const page=<div className="map-connectivity" data-map-connectivity="">

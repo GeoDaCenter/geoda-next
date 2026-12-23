@@ -62,7 +62,7 @@ const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','comp
 const perKind={...pairArgs,
   regression:['estimator','weights','whiteTest','predictions','coefficientMatrix'],
   ...Object.fromEntries(moranKinds.map(k=>[k,moranArgs])),
-  ...Object.fromEntries(rateKinds.map(k=>[k,['classification','rateScale','classes',...(k==='risk'?[]:['naturalBreaks']),...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
+  ...Object.fromEntries(rateKinds.map(k=>[k,['mapGraph','classification','rateScale','classes',...(k==='risk'?[]:['naturalBreaks']),...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
   validity22:['originIndicator','targetIndicator','additional','inspectConnectivity','mapIndex','epsg','k','numberOfRegions','weights','shape','background'],
   match22:['originIndicator','targetIndicator','originIds','k','numberOfRegions','weights','shape','background'],
   pca:['solver','standardization','axes','reverse'],
@@ -110,7 +110,7 @@ const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const connectionStyle={type:'object',properties:{showGraph:bool,showNeighbors:bool,hideMap:bool,thickness:choice('light','normal','strong'),
         edgeColor:color,selectedFill:color,selectedOutline:color,neighborFill:color},required:[],additionalProperties:false};
 const plotArgs={
-  mapGraph:{...connectionStyle,description:'Overlay a named weights matrix on mapView or colocation. Update individual settings. An empty object resets the overlay.',
+  mapGraph:{...connectionStyle,description:'Overlay a named weights matrix on mapView, colocation or rate maps. Update individual settings. An empty object resets the overlay.',
     properties:{matrix:string(1024),...connectionStyle.properties}},
   naturalBreaks:{...choice('classic','exact'),description:'mapView, cartogram or rate map geojenks only. Classic GeoDa seed 123456789 (new maps) or exact Jenks.'},
   categoryOutlines:{...list(0,66,string(7,0)),description:'mapView or cartogram outlines in original class order. Each value is #rrggbb or empty to inherit. [] resets.'},

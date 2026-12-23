@@ -2,7 +2,7 @@
 // Never replay commands or external resources from a project file.
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
-const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
+const {methods:studies,rateKinds,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
 const {validMatchIds,densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
@@ -513,7 +513,7 @@ function viewState(kind,fields,options={},rect){
   if(!view.options)return null;
   if(options.mapGraph!==undefined){
     const g=options.mapGraph;
-    if(!['mapView','colocation'].includes(kind)||!g||typeof g.matrix!=='string'||!g.matrix||g.matrix.length>1024)return null;
+    if(!['mapView','colocation',...rateKinds].includes(kind)||!g||typeof g.matrix!=='string'||!g.matrix||g.matrix.length>1024)return null;
     const {matrix,...display}=g;
     if(!connectivityDisplay('graph',display)||display.hideMap&&!display.showGraph)return null;
     view.options.mapGraph={matrix,...display};
