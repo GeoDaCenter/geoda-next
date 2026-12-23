@@ -213,6 +213,7 @@ fn statistics(
 ) -> Result<Value, String> {
     let n = ds.keys.len();
     let mut centers = vec![Vec::new(); o.k];
+    let mut original_centers = vec![Vec::new(); o.k];
     let mut parts = vec![0.; o.k];
     let mut total = 0.;
     for name in x {
@@ -226,6 +227,8 @@ fn statistics(
         for (i, slots) in groups.iter().enumerate() {
             let m = slots.iter().map(|&j| values[j]).sum::<f64>() / slots.len() as f64;
             centers[i].push(m);
+            // Invert the affine input transform for the classic summary.
+            original_centers[i].push(m * b + a);
             parts[i] += slots.iter().map(|&j| (values[j] - m).powi(2)).sum::<f64>();
         }
     }
@@ -235,7 +238,7 @@ fn statistics(
     let within = parts.iter().sum::<f64>();
     let (components, edges) = graph.components(degrees);
     Ok(
-        json!({"components":components,"edges":edges,"fields":x,"centers":centers,
+        json!({"components":components,"edges":edges,"fields":x,"centers":centers,"originalCenters":original_centers,
        "groups":parts,"total":total,"within":within,"between":total-within,"ratio":1.-within/total}),
     )
 }

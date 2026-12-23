@@ -149,7 +149,9 @@ fn summary(
             .sum::<f64>()
     };
     let total_ss = ss(&(0..n).collect::<Vec<_>>());
-    let within_ss = sets.iter().map(|ids| ss(ids)).sum::<f64>();
+    // Align with displayed labels, including sampled and reordered fits.
+    let group_ss: Vec<_> = order.iter().map(|&g| ss(&sets[g])).collect();
+    let within_ss = group_ss.iter().sum::<f64>();
     let groups = order
         .iter()
         .map(|&g| {
@@ -162,7 +164,7 @@ fn summary(
     let within = groups.iter().sum::<f64>();
     let total = (0..n).map(|i| distance(i, first)).sum::<f64>();
     json!({"groups":groups,"total":total,"within":within,"ratio":within/total,"first":first,
-        "totalSS":total_ss,"withinSS":within_ss,"betweenRatio":1.-within_ss/total_ss})
+        "groupSS":group_ss,"totalSS":total_ss,"withinSS":within_ss,"betweenRatio":1.-within_ss/total_ss})
 }
 
 fn fit(

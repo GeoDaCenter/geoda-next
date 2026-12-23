@@ -155,10 +155,7 @@ function Elbow({rows,metric,title,current,pick}){
 // units, while sums and distances come from the transformed Rust fit.
 export function partitionText(name,c,r,labelFor,t){
   const o=c.options??partitionDefaults(),median=c.model==='kmedians';
-  const cell=value=>String(value).replace(/[\r\n\t]/g,' ');
-  const row=values=>values.map(cell).join('\t');
-  const num=x=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
-  const field=(key,v)=>row([t(key),v]);
+  const {field,num}=reportCells(t);
   const lines=[field('Method',t(median?'KMedians':'KMeans')),field('Data set',name),
     field('Observations',r.n),field('Variables',c.x.map(labelFor).join(', ')),field('Number of Clusters',r.k),
     field('Initialization Method',o.seedRows?.length?t('Initial rows')+' '+o.seedRows.map(v=>v+1).join(', '):
@@ -167,18 +164,60 @@ export function partitionText(name,c,r,labelFor,t){
     field('Transformation',t(transforms[o.transform])),field('Distance Function',t(distances[o.distance]))];
   if(r.boundSums)lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+o.bound));
   if(r.proportion?.length)lines.push(field('PCA variance explained',r.proportion.map(num).join(', ')));
-  lines.push('',t('Cluster centers · original units')+(median?' ('+t('Median')+')':''),
+  return centerReport(lines,r,labelFor,t,median?t('Median'):'',o);
+}
+
+function reportCells(t){
+  const cell=value=>String(value).replace(/[\r\n\t]/g,' ');
+  const row=values=>values.map(cell).join('\t');
+  const num=x=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
+  const field=(key,v)=>row([t(key),v]);
+  return {field,row,num};
+}
+
+// Original units for centers, transformed inputs for sums of squares.
+// All arrays use the label order returned by the core.
+function centerReport(lines,r,labelFor,t,subtitle,o){
+  const {field,row,num}=reportCells(t);
+  lines.push('',t('Cluster centers · original units')+(subtitle?' ('+subtitle+')':''),
     row([t('Cluster'),t('Count'),...r.x.map(labelFor)]),
     ...r.centers.map((v,i)=>row(['C'+(i+1),r.sizes[i],...v.map(num)])),
     '',field('Total SS',num(r.total)),row([t('Cluster'),t('Within SS'),...(r.boundSums?[labelFor(o.boundField)]:[])]),
     ...r.groups.map((v,i)=>row(['C'+(i+1),num(v),...(r.boundSums?[num(r.boundSums[i])]:[])])),
     field('Within SS',num(r.within)),field('Between SS',num(r.between)),field('Between / Total SS',num(r.ratio)));
   const d=r.distances;
-  if(d)lines.push('',t('Manhattan distances to medians'),field('Total Manhattan distance',num(d.total)),
+  const medoids=!!r.medoids;
+  if(d)lines.push('',medoids?t('Distances to medoids')+' · '+t(o.distance==='euclidean'&&o.method!=='classic'?'Squared Euclidean':distances[o.distance])
+    :t('Manhattan distances to medians'),field(medoids?'Total distance':'Total Manhattan distance',num(d.total)),
     row([t('Cluster'),t('Distance'),t('Average')]),
     ...d.groups.map((v,i)=>row(['C'+(i+1),num(v),num(v/r.sizes[i])])),
-    field('Within Manhattan distance',num(d.within)),field('Within / Total distance',num(d.ratio)));
+    field(medoids?'Within distance':'Within Manhattan distance',num(d.within)),field('Within / Total distance',num(d.ratio)));
   return lines.join('\n')+'\n';
+}
+
+export function medoidSpectralText(data,fields,o,result,labelFor,t){
+  const {field,row}=reportCells(t);
+  const {medoids,distances:d,statistics:s,metrics:{sizes}}=result;
+  const lines=[field('Method',medoids?t('K-Medoids')+' ('+({pam:'FastPAM',clara:'FastCLARA',clarans:'FastCLARANS',classic:'PAM'})[o.method]+')':t('Spectral Clustering')),
+    field('Data set',data.name),field('Observations',data.keys.length),field('Number of Clusters',sizes.length),
+    field('Transformation',t(transforms[o.transform])),field('Distance Function',t(distances[o.distance]))];
+  if(!medoids){
+    const affinity={knn:'K-NN',mutual:'Mutual K-NN',gaussian:'Gaussian'}[o.affinity];
+    lines.push(field('Affinity',t(affinity)+(o.affinity==='gaussian'?' σ='+o.sigma:' K='+o.neighbors)),
+      field('Initialization Method',o.init==='random'?t('Random'):'KMeans++'),
+      field('Initialization Re-runs',o.starts),field('Maximum Iterations',o.iterations),field('Seed',o.seed));
+    return centerReport(lines,{...s,x:s.fields,sizes,centers:s.originalCenters},labelFor,t,'',o);
+  }
+  if(o.method==='clara'||o.method==='clarans')lines.push(field('Samples',o.samples),field('Sampling',o.sampling));
+  if(o.method!=='clarans')lines.push(field('Initialization Method',o.method==='classic'&&o.seedRows?.length?
+    t('Initial rows')+' '+o.seedRows.map(v=>v+1).join(', '):o.method==='classic'?'BUILD':o.initialization.toUpperCase()));
+  if(o.method==='clara'||o.method==='clarans'||o.method==='pam'&&o.initialization==='lab')lines.push(field('Seed',o.seed));
+  if(o.centroid)lines.push('EPSG '+o.centroid);
+  lines.push('',row([t('Cluster'),t('Medoid row'),t('Key')]),...medoids.map((slot,i)=>row(['C'+(i+1),slot+1,data.keys[slot]])));
+  const x=o.centroid?[t('X-Centroids'),t('Y-Centroids')]:fields;
+  const centers=result.coordinatesOfMedoids??medoids.map(slot=>fields.map(f=>data.columns[f][slot]));
+  return centerReport(lines,{medoids,x,centers,sizes,groups:d.groupSS,total:d.totalSS,within:d.withinSS,
+    between:d.totalSS-d.withinSS,ratio:d.betweenRatio,distances:d},o.centroid?v=>v:labelFor,t,t('Medoid'),o);
 }
 
 export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,keys,onRefit}){

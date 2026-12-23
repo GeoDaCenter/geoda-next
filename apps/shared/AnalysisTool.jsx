@@ -24,6 +24,8 @@ const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
+import {ReportTextArea} from './TextReport.jsx';
+import {medoidSpectralText} from './Partition18.jsx';
 import {spectralDefaults} from './spectralOptions.cjs';
 import {isSpirals,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {ModeControls79,modeOptions79} from './Modes79.jsx';
@@ -798,6 +800,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     t('Final cost')+': '+result.metrics.kl.toFixed(6),
     ...result.trace.slice().reverse().map(({iteration,error})=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
   ].join('\n'):null,[tsne,result,t]);
+  const clusterText=useMemo(()=>medoid&&result?.distances?.groupSS||spectral&&result?.statistics?.originalCenters?
+    medoidSpectralText(data,fields,medoid?{...params,...pam}:params,result,labelFor,t):null,[result,time,fields,params,pam,t,data]);
   const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
   const displayCoords=useMemo(()=>(mds||tsne)&&plotStyle.standard&&coords?.length<=5000?
@@ -881,6 +885,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
         result.coordinates.map((p,i)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
     }
+    if(clusterText)summary.outputs={...summary.outputs,partitionReport:clusterText};
     if(iterationLog)summary.outputs={...summary.outputs,iterationLog,trace:result.trace};
     if((multiple||isRate)&&time)summary.inputLabels=inputLabels;
     if(reports){
@@ -888,7 +893,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={...summary.outputs,reports};
     }
     record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
-  },[result,time,rateSync,failedPeriod,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,iterationLog,network.settings,graphKey]);
+  },[result,time,rateSync,failedPeriod,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,iterationLog,clusterText,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -1195,6 +1200,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary labelFor={labelFor} output={clusterOutput} {...{data,run,result,onSelect,kind}} selected={active}/>}
+            {clusterText&&<details data-partition-report="">
+              <summary>{t('Cluster summary')}</summary>
+              <ReportTextArea title={t('Cluster summary')} name={kind+'-report'} text={clusterText} epoch={epoch} height={310}/>
+            </details>}
             {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result,onSelect,params}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
