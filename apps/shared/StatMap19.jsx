@@ -65,13 +65,16 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     mapStyle:{...tools.appearance,colors:legend.map((_,i)=>fill(i)),order}};
   const [preview,showPreview]=useState(null);
   const [imageError,reportImageError]=useState('');
-  const output=style.cartogram?'Cartogram':null;
+  const surface=useRef(null);
+  const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
-    const body=freezeMap(navigation?.ref?.current,visual.map_background);
+    if(backdrop?.ready===false||network?.summary?.ready===false)throw Error('Wait for the map to finish drawing.');
+    const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
     const rows=order.map(i=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
     const key=transparent=>legendBox(legendTheme,{...colors,background:transparent?'none':visual.background},
-      rows,ink(transparent?visual.map_background:visual.background));
+      rows,transparent&&backdrop?.underlay?'#17334a':ink(transparent?visual.map_background:visual.background),
+      transparent&&!!backdrop?.underlay);
     return {body,legend:key,size:{width:1592,height:1106}};
   }
   function render(part,size,layout,format='png'){
@@ -81,7 +84,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
   }
-  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,render,(part,size,layout)=>render(part,size,layout,'bmp'));
+  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,render,
+    (part,size,layout)=>render(part,size,layout,'bmp'),(part,size,layout)=>render(part,size,layout,'svg'));
   async function image(copy){
     reportImageError('');
     try{
@@ -120,15 +124,15 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
       {output&&<>
-        <button data-cart-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
-        <button data-cart-image="" onClick={()=>image(false)}>{t('Save Image As…')}</button>
+        <button data-cart-copy={style.cartogram?'':undefined} data-map-copy={tools.single?'':undefined} onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
+        <button data-cart-image={style.cartogram?'':undefined} data-map-image={tools.single?'':undefined} onClick={()=>image(false)}>{t('Save Image As…')}</button>
       </>}
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>{t('Clear Selection')}</button>
       <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>{t('Invert Selection')}</button>
     </>}>
     {imageError&&<small role="alert">{t(imageError)}</small>}
     {preview&&<div className="xp-root" style={{display:'contents'}}>
-      <LisaLayoutPreview scene={preview} plotTitle={output} epoch={tools.epoch} close={()=>showPreview(null)}/>
+      <LisaLayoutPreview vector mapTitle={tools.single} scene={preview} plotTitle={output} epoch={tools.epoch} close={()=>showPreview(null)}/>
     </div>}
     {editing!=null&&legendTheme&&<LegendOptions independent cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
       apply={next=>{
@@ -136,7 +140,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
       }} close={()=>setEditing(null)}/>}
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
@@ -513,7 +517,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,single,...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>

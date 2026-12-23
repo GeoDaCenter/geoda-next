@@ -139,14 +139,16 @@ export function sceneImage(snapshot,width,height){
   return out.join('');
 }
 
-export function legendBox(theme,colors,labels,ink){
+export function legendBox(theme,colors,labels,ink,halo=false){
+  // A transparent legend can straddle light land and dark margins.
+  const text=halo?'<text stroke="white" stroke-width="3" stroke-linejoin="round" paint-order="stroke"':'<text';
   const width=Math.max(180,...[theme.field,...labels].map(s=>s.length*8+50)),height=44+22*labels.length;
   const out=[box(width,height,colors.background),
-    '<g fill="'+ink+'" font-size="14"><text font-weight="bold" x="13" y="23">'+esc(theme.field)+'</text>'];
+    '<g fill="'+ink+'" font-size="14">'+text+' font-weight="bold" x="13" y="23">'+esc(theme.field)+'</text>'];
   for(const [i,s] of labels.entries()){
     const y=i*22+34;
     out.push('<rect x="13" y="'+y+'" width="15" height="14" fill="'+colors.colors[i]+
-      '" stroke="'+(colors.outlines?colors.categoryOutlines?.[i]||colors.outline:'none')+'"/><text x="37" y="'+(y+12)+'">'+esc(s)+'</text>');
+      '" stroke="'+(colors.outlines?colors.categoryOutlines?.[i]||colors.outline:'none')+'"/>'+text+' x="37" y="'+(y+12)+'">'+esc(s)+'</text>');
   }
   return {width,height,body:out.join('')+'</g>'};
 }

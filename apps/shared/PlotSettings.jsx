@@ -83,20 +83,31 @@ export function LowessDialog({settings,apply,close}){
 
 // Use the same PNG encoder as Copy and Save. Tools return image data,
 // never write the system clipboard. Scope reads to a live study window.
-export function usePlotPng(epoch,owner,ready,render,renderBmp){
+export function usePlotPng(epoch,owner,ready,render,renderBmp,renderSvg){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{
       async read({part,size,format,layout}){
-        const bmp=format==='bmp'&&renderBmp;
-        const blob=await (bmp?renderBmp:render)(part,size,layout);
-        if(blob?.type!==(bmp?'image/bmp':'image/png')||blob.size<(bmp?54:33)||blob.size>16*1024*1024)
+        const bmp=format==='bmp',svg=format==='svg';
+        const draw=svg?renderSvg:bmp?renderBmp:render;
+        const blob=await draw?.(part,size,layout);
+        if(blob?.type!==(svg?'image/svg+xml':bmp?'image/bmp':'image/png')||blob.size<(bmp?54:33)||blob.size>16*1024*1024)
           throw Error('Plot must be an image up to 16 MiB.');
-        const header=new DataView(await blob.slice(0,26).arrayBuffer());
-        const width=bmp?header.getUint32(18,true):header.getUint32(16);
-        const height=bmp?header.getUint32(22,true):header.getUint32(20);
-        const valid=bmp?header.getUint16(0)===0x424d:header.getUint32(0)===0x89504e47;
-        if(!valid||!width||!height||width*height>25000000)
+        let width,height;
+        if(svg){
+          const header=await blob.slice(0,160).text();
+          const dimensions=header.match(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="(\d+)" height="(\d+)"/);
+          width=Number(dimensions?.[1]);
+          height=Number(dimensions?.[2]);
+        }else{
+          const header=new DataView(await blob.slice(0,26).arrayBuffer());
+          const valid=bmp?header.getUint16(0)===0x424d:header.getUint32(0)===0x89504e47;
+          if(valid){
+            width=bmp?header.getUint32(18,true):header.getUint32(16);
+            height=bmp?header.getUint32(22,true):header.getUint32(20);
+          }
+        }
+        if(!width||!height||width*height>25000000)
           throw Error('Plot must be an image of at most 25 megapixels.');
         const base64=await new Promise((resolve,reject)=>{
           const reader=new FileReader();
