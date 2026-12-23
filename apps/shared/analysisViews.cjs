@@ -110,12 +110,6 @@ function analysisOptions(kind,fields,options){
     o.axes=axes;
     if(kind==='pca')o.reverse=options.reverse===true;
     if(kind==='mds'){
-      if(options.axisNames!==undefined){
-        const names=options.axisNames;
-        if(!Array.isArray(names)||names.length!==o.dimensions||
-          !names.every(name=>typeof name==='string'&&name.length<=129))return null;
-        o.axisNames=names.slice();
-      }
       if(o.algorithm==='smacof'&&o.power||o.epsilon<=0)return null;
       const angles=options.angles??[0,0];
       if(!Array.isArray(angles)||angles.length!==2||!angles.every(number(-360,360)))return null;
@@ -150,6 +144,16 @@ function analysisOptions(kind,fields,options){
   if(kind==='tsne'&&options.captureIteration!==undefined){
     if(!integer(1,o.stopIteration??o.iterations)(options.captureIteration))return null;
     o.captureIteration=options.captureIteration;
+  }
+  if((kind==='mds'||kind==='tsne')&&options.axisNames!==undefined){
+    const names=options.axisNames;
+    if(!Array.isArray(names)||names.length!==(kind==='tsne'?2:o.dimensions)||
+      !names.every(name=>typeof name==='string'&&name.length<=129))return null;
+    if(kind==='tsne'){
+      if(!integer(1,o.stopIteration??o.iterations)(options.axisIteration))return null;
+      o.axisIteration=options.axisIteration;
+    }
+    o.axisNames=names.slice();
   }
   return o;
 }

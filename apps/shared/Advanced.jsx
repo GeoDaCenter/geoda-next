@@ -313,7 +313,7 @@ export function Playback({ result, children, comparison, index, set, pauseRef, e
         <input
           type="range"
           style={{ flex: 1, minWidth: 90 }}
-          aria-label="Iteration"
+          aria-label={t('Iteration')}
           min="0"
           max={limit}
           value={index}
@@ -323,7 +323,7 @@ export function Playback({ result, children, comparison, index, set, pauseRef, e
           }}
         />
         <select
-          aria-label="Speed"
+          aria-label={t('Speed')}
           value={speed}
           style={{ width: 78 }}
           onChange={(e) => delay(+e.target.value)}

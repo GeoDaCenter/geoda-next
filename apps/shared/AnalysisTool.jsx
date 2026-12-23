@@ -608,7 +608,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const svg=React.useRef(),openWeights=React.useRef();
   const [prompt,setPrompt]=useState(false);
   const [axisNames,setAxisNames]=useState(saved?.axisNames);
-  const axisLabels=mds&&axisNames&&!angles.some(Boolean)?axes.map(i=>axisNames[i]||'V'+(i+1)):null;
+  const axisLabels=mds&&axisNames&&!angles.some(Boolean)?axes.map(i=>axisNames[i]||'V'+(i+1)):
+    tsne&&axisNames&&frame?.iteration===sne.axisIteration?axes.map(i=>axisNames[i]||'V'+(i+1)+'tsne'):null;
   const [precision,setPrecision]=useState('');
   const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','standard','status']
     .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved[k]])));
@@ -644,7 +645,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(isRate)setReferenceRate('');
     mapDimension(-1);
     if (embedding) chooseAxes([0,1]);
-    if (tsne) seekFrame(null);
+    if (tsne) {seekFrame(null);setAxisNames(undefined)}
     if (mds) {setAngles([0,0]);setAxisNames(undefined)}
     if (pca) setReverse(false);
     show(null);
@@ -664,6 +665,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if (busy || incomplete) return;
     const publish=e?.nativeEvent?.submitter?.id==='analysis-publish'&&classicMap;
     clear();
+    if(tsne&&captureIteration)setAxisNames(axisNames);
     wait(true);
     const options = extra
       ? optionsForRun(params)
@@ -756,7 +758,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     const base=extra?optionsForRun(params):{};
     const values=zoning?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,axisNames,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
-      tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration,
+      tsne?{...base,...sne,...plotStyle,axisNames,colorField:categoryName,captureIteration:frame.iteration,
         stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
         modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,definition,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
@@ -787,8 +789,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       medoids:result.medoids.map((slot,i)=>({row:slot+1,key:data.keys[slot],cluster:i+1,
         coordinates:result.coordinatesOfMedoids?.[i]??fields.map(f=>data.columns[f][slot])}))});
     if((mds||tsne)&&coords?.length<=5000)summary.plotAxes=embeddingAxes(displayCoords,plotStyle);
-    if(tsne)Object.assign(summary,{kl:result.metrics.kl,iterations:result.metrics.iterations,
-      captureIteration:frame.iteration,rank:rank??null,frames:frames.map(f=>f.iteration),
+    if(tsne)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),kl:result.metrics.kl,iterations:result.metrics.iterations,
+      captureIteration:frame.iteration,rank:rank??null,finalRank:result.metrics.rank??null,finalOverlap:result.metrics.overlap,frames:frames.map(f=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(mds)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),...result.metrics,converged:result.mds.converged,
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
@@ -844,9 +846,16 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     return {values,metrics:{'断点':breaks}};
   }, [spatialScores,coords,dimension,result]);
   const hasMap=classicMap&&result&&data.geometry?.some(Boolean);
-  const groupButtons = result && result.groups.length > 0 && (
+  const visibleGroups=useMemo(()=>{
+    if(!tsne||!frame||index===frames.length-1)return result?.groups;
+    const groups=result.groups.map(({label})=>({label,slots:[]}));
+    frame.points.forEach(([x],slot)=>groups[x>=0?0:1].slots.push(slot));
+    return groups;
+  },[tsne,result,frame,index]);
+  const frameMetrics=tsne&&frame?{...result.metrics,iterations:frame.iteration,rank}:result?.metrics;
+  const groupButtons = result && visibleGroups.length > 0 && (
               <div className="abar">
-                {result.groups.map(({ label, slots }, i) => (
+                {visibleGroups.map(({ label, slots }, i) => (
                   <button
                     data-group={i}
                     key={i}
@@ -873,7 +882,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     update:setPlotStyle,epoch,fail,title,fit:result.metrics,colors:k=>clusterColor(k-1)})}:mds||tsne?embeddingMenu({t,setPrecision,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
     openWeights,svg,epoch,fail,run,resize,selected:active.size,title:tsne?'t-SNE':'MDS',enabled:plotReady}):null;
   return (
-    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')'+(axisLabels?' - '+axisLabels.join(', '):''):t(title))+' · '+data.name}
+    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot')+(axisLabels?' - '+axisLabels.join(', '):''):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')'+(axisLabels?' - '+axisLabels.join(', '):''):t(title))+' · '+data.name}
       shortcuts={hasMap&&<button data-show-clusters="" onClick={()=>
         clusterReport.current?.querySelector('[data-cluster-map]')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
       actions={<>
@@ -945,7 +954,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
               <option value="">{t('None')}</option>
-              {intFields.map(f=><option key={f}>{f}</option>)}</select>
+              {intFields.map(f=><option key={f} value={f}>{labelFor(f)}</option>)}</select>
           </label>}
           {mds && <MdsSettings {...{labelFor,fields,columns,categoryName,setCategory,intFields}} options={mdsOptions}
             onOptions={next=>{clear();setMdsOptions(next)}}/>}
@@ -953,7 +962,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             onOptions={next=>{clear();setPcaOptions(next)}}/>}
           {extra ? (
             <>
-              {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
+              {tsne && <SneSettings labelFor={labelFor} columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
               {spectral&&data.keys.length<=512&&<label>{t('Inspect graph row')}
@@ -1090,9 +1099,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values,medoids:result.medoids}}/>
             </div>}
             <dl className="asummary" style={summary?undefined:{display:"none"}}>
-              {Object.entries(result.metrics).map(([key, value]) => (
+              {Object.entries(frameMetrics).map(([key, value]) => (
                 <div key={key}>
-                  <dt>{t(spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key)}</dt>
+                  <dt>{t(tsne&&key==='overlap'?'Final 5-neighbor overlap':tsne&&key==='kl'?'Final cost':spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key)}</dt>
                   <dd data-metric={key} title={JSON.stringify(value)}>
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
@@ -1132,9 +1141,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               />
             )}
             {tsne && result.selfNeighborSlots && <p data-self-slots={result.selfNeighborSlots.join(',')}>
-              GeoDa 1.x compatibility · {result.selfNeighborSlots.length} self-neighbors
+              {t('GeoDa 1.x compatibility')} · {result.selfNeighborSlots.length} {t('self-neighbors')}
               {!!result.selfNeighborSlots.length&&<button type="button" data-self-select=""
-                onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>Select affected records</button>}
+                onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>{t('Select affected records')}</button>}
             </p>}
             {tsne && !mapped && (
               <Playback result={result} index={index} set={seekFrame} pauseRef={pauseReplay}
@@ -1143,13 +1152,13 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                   <Regions {...{data,onSelect,onPreview,onCancel,mode}} selected={active}
                     pointColors={category?.colors||points.map(()=>'#217888')}
                     values={points.map(pair=>pair.map(fmt).join(', '))}/>
-                  <small>Observation locations · {active.size} selected</small>
+                  <small>{t('Observation locations')} · {active.size} {t('selected')}</small>
                 </section>
               ):null}>
                 {(points,iteration,pause) => points.length<=5000?
                   <EmbeddingWeights {...{run,points,iteration,pause,openWeights,data}} keys={data.keys}>
                     <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
-                      metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
+                      axisLabels={axisLabels} metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
                       pointColors={category?.colors} selected={active}/>
                   </EmbeddingWeights>:(
                   <Scatter

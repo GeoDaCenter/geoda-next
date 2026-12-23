@@ -106,7 +106,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
           version={version}
           state={{ ...props.state, output:item.output, facet: item.facet,draftFields:item.draftFields,savedView:item.savedView,movieRevision:item.movieRevision,moviePlay:item.moviePlay,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
-            if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((item.kind==='mds'&&item.summary?.axisLabels||fields)?.join(' × '));
+            if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
           }}
           onClose={close}
           owner={item.id}

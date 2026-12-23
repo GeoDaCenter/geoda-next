@@ -1,4 +1,8 @@
 {
+  "Final 5-neighbor overlap": "最终 5 近邻重合率",
+  "self-neighbors": "个自身邻居",
+  "Select affected records": "选择受影响的记录",
+  "Observation locations": "观测位置",
   "Raw stress": "原始压力值",
   "Rayleigh quotient": "瑞利商",
   "First": "首次",

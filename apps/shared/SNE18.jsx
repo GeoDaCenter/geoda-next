@@ -16,7 +16,7 @@ export function sneOptions(params,options){
   return {...params,trace:true,localFit,...(options.inspect!=null?{inspect:+options.inspect}:{}),...(options.legacyVp?{legacyVp:true}:{}),
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
 }
-export function SneSettings({columns,options,setOptions,preset,rows,ids}){
+export function SneSettings({labelFor,columns,options,setOptions,preset,rows,ids}){
   const t=usePlotText();
   return <>
     <details style={{marginBottom:12}} data-sne-presets="">
@@ -39,6 +39,6 @@ export function SneSettings({columns,options,setOptions,preset,rows,ids}){
         {ids.map((key,i)=><option key={key} value={i}>ID {key}</option>)}
       </select>
     </label>}
-    <NeighborSettings {...{columns,options}} modify={value=>setOptions({...options,...value})} label="t-SNE"/>
+    <NeighborSettings {...{labelFor,columns,options}} modify={value=>setOptions({...options,...value})} label="t-SNE"/>
   </>;
 }

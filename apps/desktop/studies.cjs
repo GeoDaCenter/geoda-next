@@ -78,7 +78,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       const {weightsName,connectivity}=v.savedView.options||{};
       const header=v.kind==='weights22'
         ?weightsName?'Connectivity '+({map:'Map',graph:'Graph',histogram:'Histogram'})[connectivity]+' · '+weightsName:title
-        :title+' · '+((v.kind==='mds'&&v.summary?.axisLabels||fields).join(' × ')||'Point coordinates');
+        :title+' · '+((['mds','tsne'].includes(v.kind)&&v.summary?.axisLabels||fields).join(' × ')||'Point coordinates');
       v.win.setTitle(header+' · '+state().name);
     }
   });
@@ -315,7 +315,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_mds' && ['match22','validity22','heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch){
-      if(v.kind==='mds'&&spec.resultView?.kind==='mds')
+      if(['mds','tsne'].includes(v.kind)&&spec.resultView?.kind===v.kind)
         return saveMds(epoch,spec,{...spec.resultView,owner:v.id});
       if(spec.resultView&&(spec.resultView.kind!=='clusterMap'||spec.resultView.method!==v.kind))throw Error('Invalid cluster map');
       return saveMds(epoch,spec,spec.resultView);

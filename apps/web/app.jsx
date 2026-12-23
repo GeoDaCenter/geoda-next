@@ -1251,7 +1251,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_mds'&&['clusterMap','mds'].includes(spec.resultView?.kind))
+            if (spec.model==='save_mds'&&['clusterMap','mds','tsne'].includes(spec.resultView?.kind))
               return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_regression'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')

@@ -165,7 +165,7 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
   const [inspect,showInspector]=useState(false);
   const [mirror,setMirror]=useState(false);
   const mds=result.mds || {dimensions:2,intersection:result.intersection,localFit:result.localFit};
-  const points=result.coordinates || coords;
+  const points=result.mds?result.coordinates:frame.points;
   const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
   async function save(){
     wait(true); fail('');
@@ -173,7 +173,8 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
       const fields=names.map((name,i)=>({field:name.trim(),
         values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third})).filter((_,i)=>!omit.includes(i));
       const indices=names.map((_,i)=>i+1).filter(k=>!omit.includes(k-1));
-      const resultView=result.mds?{kind:'mds',owner,indices,reverse:mirror&&indices.includes(1)?[1]:[]}:undefined;
+      const resultView={kind:result.mds?'mds':'tsne',iteration:frame?.iteration,owner,indices,
+        reverse:mirror&&indices.includes(1)?[1]:[]};
       await run({model:'save_mds',keys:data.keys,fields,resultView});
       setNames(null);
     } catch(e){fail(e.message)}
