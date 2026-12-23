@@ -302,7 +302,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   const graph=target||result;
   const image=useDegreeImage(epoch,setError);
   const degrees=pinned&&view==='histogram';
-  const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
+  const isolates=graph?.isolates??[];
   const connectivity=<>
     {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
       onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
@@ -325,7 +325,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
       {graph&&<>
         {view==='histogram'&&<button data-intervals="" onClick={()=>choose(true)}>{t('Choose Intervals')}…</button>}
         <button data-save-connectivity="" onClick={()=>{if(pinned)return promptField("counts");setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
-        <button disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>{t('Select Neighborless Observations')} ({isolates.length})</button>
+        <button data-select-isolates="" disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>{t('Select Neighborless Observations')} ({isolates.length})</button>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <hr/>
       </>}

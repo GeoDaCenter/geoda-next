@@ -145,7 +145,7 @@ export async function weightsCommand(args,host,current){
     current();
     return {epoch,active:request.name};
   }
-  const {entry:stored,matrix,ids}=await query(request);
+  const {entry:stored,matrix,ids,isolates:slots,sourceKeys}=await query({...request,sourceKeys:true});
   const entry={...stored},p=entry.params;
   const inputs=p?.block?[p.block,...(p.blockFields??[])]:p?.fields;
   if(Array.isArray(inputs)&&inputs.length){
@@ -156,15 +156,15 @@ export async function weightsCommand(args,host,current){
     const i=ids.indexOf(key);
     if(i<0)throw Error('Unknown weights ID');
     const neighbors=matrix.neighbors[i];
-    return {epoch,entry,key,count:neighbors.length,neighbors:neighbors.slice(0,1000).map(j=>ids[j]),
+    return {epoch,entry,key,sourceKey:sourceKeys[i],count:neighbors.length,neighbors:neighbors.slice(0,1000).map(j=>ids[j]),
       ...(matrix.values&&{values:matrix.values[i].slice(0,1000)})};
   }
   const rows=[];
   let matches=0,budget=1000;
-  for(const [i,row] of matrix.neighbors.entries()){
-    if(isolates&&row.some(j=>j!==i))continue;
+  for(const i of isolates?slots:matrix.neighbors.keys()){
+    const row=matrix.neighbors[i];
     if(matches++>=offset&&rows.length<limit){
-      const item={key:ids[i],neighbors:row.length};
+      const item={key:ids[i],sourceKey:sourceKeys[i],neighbors:row.length};
       if(args.includeNeighbors){
         if(row.length>budget)throw Error('Use a smaller page or query one weights ID.');
         item.ids=row.map(j=>ids[j]);

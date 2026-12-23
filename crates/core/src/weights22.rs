@@ -275,6 +275,14 @@ impl Matrix {
         Ok(())
     }
     /// Counts in dataset row order, including a stored kernel diagonal.
+    // Kernel diagonals count as stored entries, but a self-link is
+    // not evidence that another observation is reachable.
+    pub fn isolates(&self) -> impl Iterator<Item = usize> + '_ {
+        self.neighbors.iter().enumerate().filter_map(|(i, row)| {
+            row.iter().all(|&j| j == i).then_some(i)
+        })
+    }
+
     pub fn degrees(&self) -> Vec<usize> {
         self.neighbors.iter().map(Vec::len).collect()
     }
@@ -295,10 +303,23 @@ impl Matrix {
         });
         json!({"n":n,"links":links,"min":counts[0],"max":counts[n-1],"mean":links as f64/n as f64,
             "median":(counts[(n-1)/2]+counts[n/2]) as f64/2.,
-            "density":100.*links as f64/(n as f64).powi(2),"islands":counts.partition_point(|&v|v==0),
+            "density":100.*links as f64/(n as f64).powi(2),"islands":self.isolates().count(),
             "symmetric":symmetric,"weighted":self.values.is_some()})
     }
 }
+#[cfg(test)]
+#[test]
+fn isolate_slots_ignore_diagonal_but_keep_stored_degrees() {
+    let matrix = Matrix {
+        neighbors: vec![vec![], vec![1], vec![1, 2], vec![2]],
+        values: Some(vec![vec![], vec![1.], vec![0.5, 1.], vec![0.5]]),
+    };
+    assert_eq!(matrix.isolates().collect::<Vec<_>>(), vec![0, 1]);
+    assert_eq!(matrix.summary()["islands"], 2);
+    assert_eq!(matrix.degrees(), vec![0, 1, 2, 1]);
+    assert_eq!(matrix.summary()["links"], 4);
+}
+
 impl Entry {
     fn info(&self) -> Value {
         json!({"name":self.name,"kind":self.kind,"id":self.id,"params":self.params,"summary":self.matrix.summary()})
@@ -698,6 +719,10 @@ impl Manager {
             result["entry"] = entry.info();
             result["ids"] = json!(ids(ds, &entry.id)?);
             result["matrix"] = json!(entry.matrix);
+            result["isolates"] = json!(entry.matrix.isolates().collect::<Vec<_>>());
+            if options["sourceKeys"] == true {
+                result["sourceKeys"] = json!(ds.keys);
+            }
             if let Some(t) = options.get("theme").filter(|v| v.is_object()) {
                 let s = |k: &str| t[k].as_str().ok_or("Invalid theme");
                 let profiles = t.get("profiles").cloned().unwrap_or(json!([]));

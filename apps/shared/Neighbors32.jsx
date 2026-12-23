@@ -56,9 +56,10 @@ export function NeighborControls({project,count,change}){
 
 export function Isolates({result,onSelect}){
   const t=usePlotText();
-  const isolated=[],connected=[];
-  result.matrix.neighbors.forEach((row,i)=>(row.some(j=>j!==i)?connected:isolated).push(i));
-  if(!isolated.length)return null;
+  const isolated=result.isolates;
+  if(!isolated?.length)return null;
+  const excluded=new Set(isolated);
+  const connected=result.ids.flatMap((_,i)=>excluded.has(i)?[]:[i]);
   return <aside className="wm-row" style={{padding:7,borderRadius:6,background:'color-mix(in srgb, #e6a24a 15%, transparent)'}}
     data-isolates={isolated.length}>
     <b>{isolated.length} {t('without neighbors')}</b>

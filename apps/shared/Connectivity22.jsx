@@ -80,6 +80,10 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
       style={paper?{background:paper.background,color}:undefined} viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
       onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
     {paper&&<rect width="100%" height="100%" fill={paper.background} pointerEvents="none"/>}
+    {!!result.isolates?.length&&<text data-neighborless={result.isolates.length}
+      x={282} y={17} textAnchor="middle" fontWeight="600" fill="currentColor">
+      {t('Warning')} · {result.isolates.length} {t('without neighbors')}
+    </text>}
     {axes&&<>
       <text transform="translate(13 157) rotate(-90)" textAnchor="middle">{t('Frequency')}</text>
       <line x1={47} x2={47} y1={39} y2={274} stroke="currentColor"/>
