@@ -83,7 +83,7 @@ const perKind={...pairArgs,
   medianLocal:[...localArgs,'separateMedians'],
   pcp:[...classStyle,'axisPage','displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'syncFields','timeScaleX','timeScaleY','scale','opacity','standard','axisDigits','axisFixed','origin','outlines','background','legendBackground','displayDigits','scientific'],
-  '3d':[...plotStyle,'highlight','background','dataPoints','angles','roll','zoom','pan','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
+  '3d':[...plotStyle,'syncFields','highlight','background','dataPoints','angles','roll','zoom','pan','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
     'neighbors','connections','brushCenter','brushSize','clearBox'],
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
@@ -166,7 +166,7 @@ const plotArgs={
   starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,32,bool),description:'One time flag per input for multivariate Local Geary. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,32,bool),description:'One time flag per input for multivariate Local Geary or 3D scatter (X, Y, Z). For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -915,8 +915,8 @@ function synced(window,time){
     const next=lisaPeriods(time,kind,fields,options);
     return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
   }
-  if(kind==='bubble'){
-    const slots=[fields[0],fields[1],fields[2]??'',options.colorField];
+  if(kind==='bubble'||kind==='3d'){
+    const slots=kind==='3d'?fields:[fields[0],fields[1],fields[2]??'',options.colorField];
     const next=plotPeriods(time,slots,options.syncFields);
     return next.fields.every((f,i)=>f===slots[i])&&JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[]);
   }

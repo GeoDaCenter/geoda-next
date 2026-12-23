@@ -1,3 +1,4 @@
+import {periodLabel} from './time20.mjs';
 import React,{useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {screenDelta} from './arcball.mjs';
@@ -5,7 +6,7 @@ import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multivie
 
 const empty=()=>({center:[0,0,0],size:[.1,.1,.1]});
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
+export function useCube({data,time,names,selected,onSelect,onPreview,onCancel},o={}){
   const [angles,turn]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
   const [pan,setPan]=useState(o.pan??[0,0]);
   function navigate(camera,action,dx,dy){
@@ -130,12 +131,12 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
     <label><input type="checkbox" data-cube-select="" checked={!!box}
       onChange={e=>apply(e.target.checked?empty():null,false,true)}/>{t('Select, hold Ctrl / ⌘ for brushing')}</label>
     {names.map((n,j)=>{
-      const [lo,hi]=bounds[j];
+      const [lo,hi]=bounds[j],label=periodLabel(time,n);
       const span=box&&[0,1].map(a=>+(lo+clamp(box.center[j]+.5+(a-.5)*box.size[j],0,1)*(hi-lo)).toPrecision(4));
       return <div key={j}>
-        <strong>{'XYZ'[j]} · {n}</strong>
+        <strong>{'XYZ'[j]} · {label}</strong>
         <section>{['center','size'].map(key=><input key={key} type="range" min={key==='size'?.0001:-.5} max={key==='size'?1:.5}
-          step={key==='size'?.0001:.00005} disabled={!box} data-cube-axis={key+j} aria-label={n+' '+t(key)}
+          step={key==='size'?.0001:.00005} disabled={!box} data-cube-axis={key+j} aria-label={label+' '+t(key)}
           title={t(key)} value={(box??empty())[key][j]} onChange={e=>position(key,j,+e.target.value)}/>)}</section>
         {box&&<output>{span.join(' – ')}</output>}
       </div>;

@@ -187,8 +187,8 @@ const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
 function multiOptions(kind,fields,o){
   const settings={};
-  if(kind==='bubble'&&'syncFields' in o){
-    if(!Array.isArray(o.syncFields)||o.syncFields.length!==4||o.syncFields.some(v=>typeof v!=='boolean'))return null;
+  if((kind==='bubble'||kind==='3d')&&'syncFields' in o){
+    if(!Array.isArray(o.syncFields)||o.syncFields.length!==(kind==='bubble'?4:3)||o.syncFields.some(v=>typeof v!=='boolean'))return null;
     settings.syncFields=o.syncFields.slice();
   }
   const flags=kind==='bubble'?['timeScaleX','timeScaleY','axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats','displayFixed','scientific']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
@@ -781,4 +781,13 @@ function connectivityWindow(spec,names){
   return view;
 }
 
-module.exports={movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+// Offer the most recently opened compatible plot as a draft. Never
+// auto-run it or substitute its fields for an explicit project recipe.
+function plotDraft(kind,views){
+  if(kind!=='3d'&&kind!=='bubble')return;
+  for(const view of Array.from(views).reverse()){
+    const plot=view.settings??view.savedView;
+    if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
+  }
+}
+module.exports={plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

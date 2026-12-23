@@ -25,7 +25,7 @@
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1，自动刻度见 13.2，双轴缺测联动见 13.3|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退，分期与保存选择见 14.2|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4|
-|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3|
+|16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2|
@@ -1609,6 +1609,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 对照[卷一图 8.7](https://lanselin.github.io/introbook_vol1/pics/pics08/08_07_bubbledefault.png)。在旧版 Oaxaca 将 X 设为 p_PJOB (2020)，Y 为 p_PHA (2010)，大小选 p_CAR (2010) 后颜色也变为该变量和年份。Options → Time Variable Options 有四项同步开关，名字相同时也分开，Scale Options 有两轴固定刻度。
 - Next 为每个角色标注用途，按首个联动变量平移，遇空期整组保留并标注。原始单位可独立固定两轴，标准化时使用当期刻度。图例、轴、图下注释显示各自的年份。Save Selection 直接打开赋值对话框。MCP/WebMCP geoda_view_open / update 使用 syncFields（X、Y、大小、颜色四个布尔值，常量大小也占一位）、timeScaleX/Y，summary 返回 axisLabels、timeLimits 和 missingPeriods。
 - visit408 桌面中文和 Web 英文均通过。固定颜色为 2010、解除 Y 固定刻度、移动至 2010/2000/2000，570 行分组计数和 X 刻度不变。重开 .gda 验证四路标签与开关，打开并取消保存选择，经工具恢复联动和固定刻度。见 runs/phase408/lag.png。
+
+### 16.4　三维图沿用变量和时间联动 · 阶段 409
+
+- [卷一图 8.12](https://lanselin.github.io/introbook_vol1/pics/pics08/08_12_3drotate.png) 和本机旧版实开。气泡图后从 Explore 新建 3D Plot，三个列表预选 p_PJOB (2020)、p_PHA (2010)、p_CAR (2010)，Data 标年。Options 中三色和三个同步项，关掉 Z 同步。旧版 Time Player 调到 Time Editor，未观察到这次手动单步，联动边界另按 C3DPlotCanvas::TimeChange 核对。
+- 两端新建气泡图或 3D 时，从当前工作区最近打开且仍在的三字段气泡图或 3D 取草稿，仍显示对话框，恢复和显式工具配置优先。Next 右键也可保存选择。geoda_view_open / update 支持三项 syncFields，geoda_time_seek 依首个同步轴对齐并保持间隔，空期不提交错误字段。
+- visit409 中文桌面、英文 Web 均通过。验证沿用三变量，右键取消 Z 同步，Y 空期保留整组，下一有效期保持 X/Y 间距、Z 固定和 X-Y 投影，.gda 重开，MCP/WebMCP 重联三轴并限制起始期。570 行。见 runs/phase409/held.png。
 
 ## 复核依据
 

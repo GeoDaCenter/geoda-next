@@ -212,7 +212,7 @@ function Panels({result,onSelect}){
   </div>;
 }
 
-export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
@@ -222,7 +222,7 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
   const opts=stored?.options;
   initialFacet=opts?.facet??initialFacet;
   const cuts=key=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
-  const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored):stored.fields):chooseFields(kind,cols,data,initialFacet));
+  const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored):stored.fields):draftFields?.every(f=>cols.includes(f))?draftFields:chooseFields(kind,cols,data,initialFacet));
   const [requestedPage,setPage]=useState(opts?.axisPage??1);
   const range=axisRange(names.length,requestedPage);
   const page=Math.min(requestedPage,range.total);
@@ -261,26 +261,26 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
   const exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
   executor.current=run;
   const micromap=conditional&&facet==='map';
-  const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
+  const cube=useCube({data,time,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
   const min=cube3?3:2;
   const ready=names.length>=min;
   const canConfigure=pc?cols.length>=min:ready;
   const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&canConfigure&&!autoRestore(stored,data)?'start':null);
   const opening=variables==='start';
-  const timed=bubble&&time;
-  const [syncFields,sync]=useState(()=>opts?.syncFields??[true,true,true,true]);
+  const timed=(bubble||cube3)&&time;
+  const [syncFields,sync]=useState(()=>opts?.syncFields??Array(cube3?3:4).fill(true));
   const [timeScaleX,scaleX]=useState(opts?.timeScaleX??true),[timeScaleY,scaleY]=useState(opts?.timeScaleY??true);
-  const slots=useMemo(()=>[names[0],names[1],names[2]??'',colorField],[names,colorField]);
-  const roles=['X','Y','Bubble Size','Bubble Color'];
+  const slots=useMemo(()=>cube3?names:[names[0],names[1],names[2]??'',colorField],[cube3,names,colorField]);
+  const roles=cube3?['X','Y','Z']:['X','Y','Bubble Size','Bubble Color'];
   const hasPeriods=timed&&slots.some(f=>groupOf(time,f));
   const periods=useMemo(()=>hasPeriods?plotPeriods(time,slots,syncFields):null,[hasPeriods,time,slots,syncFields]);
   const axisLabels=periods?.axisLabels;
-  const timeLimits=useMemo(()=>periods&&!standard?
+  const timeLimits=useMemo(()=>bubble&&periods&&!standard?
     periodLimits(periods.ranges.slice(0,2),data.columns,[timeScaleX,timeScaleY]):null,
-    [periods,data.columns,timeScaleX,timeScaleY,standard]);
+    [bubble,periods,data.columns,timeScaleX,timeScaleY,standard]);
   function follow(next){
     if(next.some((f,i)=>i<3&&f!==slots[i]))setNames(next.slice(0,constant?2:3));
-    if(next[3]!==colorField)setColorField(next[3]);
+    if(bubble&&next[3]!==colorField)setColorField(next[3]);
   }
   const previousPeriod=useRef(time?.index);
   useEffect(()=>{
@@ -293,7 +293,7 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
       <input type="checkbox" data-follow={i} checked={syncFields[i]} onChange={e=>{
         const flags=syncFields.map((flag,j)=>i===j?e.target.checked:flag);
         sync(flags);
-        if(flags[i])follow(plotPeriods(time,slots,flags).fields);
+        if(bubble&&flags[i])follow(plotPeriods(time,slots,flags).fields);
       }}/>{t(roles[i])} · {groupOf(time,field).name} · {t('Synchronize with Time Player')}
     </label>)}
   </div>;
@@ -359,7 +359,8 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
       record?.(conditionalFields(names,settings),{...settings,regression,hinge,...shared,...display,showAxes,digits},
         conditionalSummary(result,data.keys,mapLayout));
     }else if(cube3){
-      record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length,bounds:result.bounds,
+      record?.(request.x,{...shared,...cube.settings,...(timed?{syncFields}:{})},
+        {n:result.n,...(periods?{axisLabels,missingPeriods:periods.missingPeriods}:{}),pairs:result.pairs.length,bounds:result.bounds,
         neighborCount:links.adjacent.size,connectionCount:links.lines.length});
     }else{
       const {displayFixed,legendBackground,background,scientific,displayDigits}=display;
@@ -415,7 +416,7 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
   async function act(action){
     warn('');
     try{
-      if(action==='selection'&&bubble)return open('selection');
+      if(action==='selection'&&(bubble||cube3))return open('selection');
       if(action==='selection')return await run({model:'plot_selection'});
       if(action==='categories'){
         if(!field.trim())throw Error('Enter a new field name.');
@@ -463,7 +464,7 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
     </>}
     pages={{
       'Time Variable Options':timeOptions,
-      'Scale Options':hasPeriods&&periods.ranges.slice(0,2).some(Boolean)&&<>
+      'Scale Options':bubble&&hasPeriods&&periods.ranges.slice(0,2).some(Boolean)&&<>
         {[timeScaleX,timeScaleY].map((fixed,i)=>periods.ranges[i]&&<label key={i}>
           <input type="checkbox" data-scale-axis={i?'y':'x'} disabled={standard} checked={!standard&&fixed}
             onChange={e=>(i?scaleY:scaleX)(e.target.checked)}/>
@@ -546,7 +547,7 @@ export function Multi20({time,state,epoch,activeWeights,owner,view,record,kind,d
       </>,
       'Save & Export':<>
       {classes&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
-      <button data-plot-selection="" disabled={!bubble&&!selected.length} onClick={()=>act('selection')}>{t('Save Selection')}</button>
+      <button data-plot-selection="" disabled={!bubble&&!cube3&&!selected.length} onClick={()=>act('selection')}>{t('Save Selection')}</button>
       <button data-copy-plot="" disabled={!current||!result} onClick={()=>act('copy')}>{t('Copy Image to Clipboard')}</button>
         <button data-save-plot="" disabled={!current||!result} onClick={()=>act('image')}>{t('Save Image As…')}</button>
       </>

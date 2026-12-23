@@ -1,6 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
-const {rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
+const {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
@@ -37,7 +37,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         mapLayers:v.kind==='weights22'||lisaKinds.includes(v.kind)||['lisa','neighbor'].includes(v.output?.renderer)?layerList(s.project):undefined,
         closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
-        savedView:v.savedView,movieRevision:v.movieRevision,moviePlay:v.moviePlay,allowTiles:v.allowTiles,version:v.version??0,
+        draftFields:v.draftFields,savedView:v.savedView,movieRevision:v.movieRevision,moviePlay:v.moviePlay,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
         ...(v.role==='conditionalLisa'||Object.hasOwn(rateTools,v.kind)||lisaKinds.includes(v.kind)||['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare','cartogram'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
@@ -125,7 +125,8 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       const r=fitWindow(savedView.rect,area,minWidth,minHeight);
       win.setBounds({...r,x:area.x+r.x,y:area.y+r.y});
     }
-    const v = { id: win.webContents.id, win, kind, facet, savedView, allowTiles, outlets:placements(kind,savedView?.outlets), epoch: state().epoch };
+    const v = { id: win.webContents.id, win, kind, facet, savedView, allowTiles,
+      draftFields:!savedView?plotDraft(kind,[...views.values()].filter(w=>w.epoch===state().epoch)):undefined, outlets:placements(kind,savedView?.outlets), epoch: state().epoch };
     views.set(v.id, v);
     if (views.size === 1) send({ op: 'subscribe', enabled: true });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -267,7 +268,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     }
     if(spec?.model==='weights_edit'&&spec.edit?.action==='remove')throw Error('Review weights removal first.');
     if(spec?.model==='save_study_selection'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch&&
-       (['matrix','bubble','cartogram'].includes(v.kind)||(v.kind==='mapOutput'&&v.ready&&v.role==='outline'))){
+       (['matrix','bubble','3d','cartogram'].includes(v.kind)||(v.kind==='mapOutput'&&v.ready&&v.role==='outline'))){
       return studySelectionEdit(spec,state().project?.activeWeights).then(variable=>saveConnectivity(epoch,variable));
     }
     if(weights&&!v.busy&&spec?.model==='save_connectivity'&&spec.name&&spec.name===v.savedView?.options?.weightsName){

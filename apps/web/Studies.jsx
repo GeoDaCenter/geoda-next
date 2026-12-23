@@ -1,7 +1,7 @@
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {usePlotText} from '../shared/locale.jsx';
 import {referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
-import {rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
+import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
@@ -104,7 +104,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         <Study
           {...props}
           version={version}
-          state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,movieRevision:item.movieRevision,moviePlay:item.moviePlay,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
+          state={{ ...props.state, output:item.output, facet: item.facet,draftFields:item.draftFields,savedView:item.savedView,movieRevision:item.movieRevision,moviePlay:item.moviePlay,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
             if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe(fields?.join(' × '));
           }}
@@ -267,7 +267,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       return;
     }
     const item = { kind, facet, savedView, id: ++serial.current };
-    update((prev) => [...prev, item]);
+    update(prev=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
   }
   // Use the same command definitions as the main menus. The icon may
   // narrow the list (e.g. local statistics), but never creates a second view.
