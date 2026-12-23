@@ -18,7 +18,7 @@ import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
 import {embeddingRequest} from './embeddingWeights.mjs';
 import {weightsCommand} from './weightsCommand.mjs';
-import {prepareTime,outputTypes,fileContent} from './time-export.mjs';
+import {timeGaps,prepareTime,outputTypes,fileContent} from './time-export.mjs';
 import {lisaPeriods,moranPeriods} from './time20.mjs';
 import {filterParams,inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
@@ -350,7 +350,7 @@ export const workspaceTools=[
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),patterns:list(1,32,string(128)),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
-  tool('time_table','Use format postgis alone to open the Time Editor database dialog. Credentials and table creation stay in the dialog. Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
+  tool('time_table','Use format postgis alone to open the Time Editor database dialog. Credentials and table creation stay in the dialog. Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages. missingPeriods lists blank periods by group, independent of individual missing cells. Alternatively set format alone for a complete file as base64 up to 3 MiB.',
     {epoch,offset:integer(0,2147483647),limit:integer(1,100),format:choice(...Object.keys(outputTypes),'gal','postgis')},['epoch']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true with the entire reordered fields array to move variables between fixed periods. Use an empty string for a missing period. Each group needs at least one real numeric field.',
     {epoch,name:string(128),fields:list(2,128,string(1024,0)),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
@@ -1755,7 +1755,7 @@ export async function workspaceCommand(name,args,host){
       if('offset' in args||'limit' in args||!theme.time)throw Error('Choose a complete grouped time table for file output.');
       if(args.format==='postgis'){
         if(!theme.time.groups?.length||!host.timeExport())throw Error('Open a grouped time table first.');
-        return {epoch,format:args.format,dialog:'timeEditor',requiresConfirmation:true};
+        return {epoch,format:args.format,dialog:'timeEditor',requiresConfirmation:true,missingPeriods:timeGaps(theme.time)};
       }
       const {revision}=await query({});
       const size=3*1024*1024;
@@ -1763,13 +1763,13 @@ export async function workspaceCommand(name,args,host){
         args.format,theme.time,revision,initial.project?.activeWeights,size);
       current();
       const base64=fileContent(file.bytes);
-      return {epoch,revision,format:args.format,extension:file.extension,rows:file.total,base64};
+      return {epoch,revision,format:args.format,extension:file.extension,rows:file.total,base64,missingPeriods:timeGaps(theme.time)};
     }
     const {offset=0,limit=25}=args;
     const page=await host.query(epoch,{model:'time_page',start:offset,limit});
     current();
     if(!page||page.end!==offset+page.rows.length||page.end>page.total)throw Error('Invalid space-time page');
-    return {epoch,offset,...page};
+    return {epoch,offset,...page,missingPeriods:timeGaps(page.time)};
   }
   if(name==='geoda_time_period'||name==='geoda_time_group'||name==='geoda_time_seek'){
     const t=theme.time;

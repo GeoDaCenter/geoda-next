@@ -2,7 +2,8 @@ import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.jsx';
-import {changed,prepareTime,outputTypes as formats} from './time-export.mjs';
+import {TimeExportGaps} from './TimeExportGaps.tsx';
+import {changed,timeGaps,prepareTime,outputTypes as formats} from './time-export.mjs';
 
 export function TimeExport({state,query,close,initial}){
   const t=usePlotText();
@@ -66,6 +67,7 @@ export function TimeExport({state,query,close,initial}){
       {Object.entries(formats).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
     </select></label>}
     <small>{t('Output rows')} · {state.rows} × {time.labels.length} = {state.rows*time.labels.length} · {t('Table only · No geometry or CRS')}</small>
+    <TimeExportGaps gaps={timeGaps(time)} t={t}/>
     <div className="t20-actions">
       <button disabled={busy} onClick={close}>{t('Close')}</button>
       <button id="time-save" disabled={busy||!name.trim()||database&&!target} className="primary" onClick={()=>save(false)}>{t(database?'Create table':'Save')}</button>

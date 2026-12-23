@@ -3,6 +3,14 @@ export const changed='The table or weights changed. Start the export again.';
 export const outputTypes={csv:'Comma Separated Value (*.csv)',parquet:'Parquet (*.parquet)',arrow:'Arrow (*.arrow)',
   gdb:'ESRI File Geodatabase (*.gdb · ZIP)',sqlite:'SQLite (*.sqlite)',dbf:'dBASE table (*.dbf)',ods:'OpenDocument Spreadsheet (*.ods)'};
 
+// Structural gaps are different from missing values in an existing source field.
+export function timeGaps(time){
+  return time.groups.flatMap(({name,fields})=>{
+    const periods=time.labels.filter((_,i)=>fields[i]==='');
+    return periods.length?[{group:name,periods}]:[];
+  });
+}
+
 export function fileContent(bytes){
   if(bytes.length>3*1024*1024)throw Error('Read smaller pages with offset and limit.');
   let base64='';

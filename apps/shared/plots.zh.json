@@ -1,4 +1,6 @@
 {
+  "Groups with missing periods": "含缺失时期的变量组",
+  "These periods will be blank for every observation.": "导出时，以下时期的所有观测值都将留空。",
   "unused import row": "未使用的导入记录",
   "Unmatched keys": "未匹配的键",
   "Matched rows with missing values": "有缺失值的已匹配行",

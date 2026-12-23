@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–7，含分期选择与 148,104 对实测，另核对滑块和整层半对角线|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，子窗设置见 22.1.22，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.9，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.10，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9，分组缺期导出见 23.10|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.6，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期、跨期标记与方向|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.4，已核对移除和重加协变量|
 
@@ -2269,6 +2269,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 对照[卷一图 2.22](https://lanselin.github.io/introbook_vol1/pics/pics02/02_22_merge_dialog.png)。旧版 Oaxaca 用 Table → Merge，选 CSV，默认按 ID 键。用 > 加入 p_PHA20 和 p_PHA10，未核对每行值，旧版提示成功。Calculator 同时列出 p_PHA (all times) 和两列原名称。仅在临时会话操作，未保存源文件。
 - Next 保留时间组物理列，为冲突名称追加可编辑的 _1、_2 等后缀。MCP / WebMCP geoda_table_merge 可选 autoRename=true 复用界面规则，默认仍拒绝重名，显式 targets 和自动更名互斥。DuckDB 返回每行匹配标记，预览和 geoda_table_preview 支持 matched、unmatched、matchedMissing，逐行返回 matched。缺失值筛选仍包括所有含空值的记录。
 - visit514 中文 Electron 与英文 Chromium，4 条乱序导入记录中匹配 3 条，另有 1 条未用。20002 匹配但仅有 2010 年值，567 条未匹配，最后一页 67 条。实测两列自动更名、原组 2010/2020 不变、重开后逐行核验 570 行，新列空值 567 和 568。9 项界面与合并单测通过。见 runs/phase481/src/runs/phase514。
+
+### 23.10　时空表多组缺期预览与导出 · 阶段 515
+
+- 旧版 Oaxaca Time Editor 依次显示四组，选 p_PHA 后点 Save Space-Time Table/Weights 打开 Save As。对应[第一册 §9.2.1.2](https://lanselin.github.io/introbook_vol1/time-editor.html#savingspacetimedata)。输出包含已定义的时间组，未限定为所点的一组。
+- Next 保存面板用双语折叠列表标出每组整体留空的年份。单个观测值缺失不算整期缺失。MCP / WebMCP geoda_time_table 在分页、文件及数据库配置入口返回 missingPeriods。数值、ID 和时间哑变量沿用 Rust time_page。
+- TSX 严格检查和 visit515 两端通过。Oaxaca 四期 570 行，Cars 缺 1990/2010，Housing 缺 1990/2000。分别对照 UI 和工具导出的 CSV，每行核对 9 列，按 ID 对应源值和空值，在三处跨年和 2,048 行分批边界核验类型化输出。桌面截图 runs/phase481/src/runs/phase515/gaps.png。
 
 ## 复核依据
 
