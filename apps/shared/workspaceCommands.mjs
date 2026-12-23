@@ -24,6 +24,7 @@ import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {categoryScene,svg as imageSvg} from './image33.mjs';
 import {categoryHistogram,request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
@@ -259,8 +260,8 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. histogram returns numeric edges, fractional widths, counts, frequency ticks and maximum without the missing-value class. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Select brushes one-based histogram categories using revision and mode without storing the scheme. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
-    {epoch,action:choice('preview','create','select'),title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. histogram returns numeric edges, fractional widths, counts, frequency ticks and maximum without the missing-value class. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. For preview only, image=svg returns an SVG string including selection, with an optional #rrggbb background. Select brushes one-based histogram categories using revision and mode without storing the scheme. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+    {epoch,action:choice('preview','create','select'),image:choice('svg'),background:color,title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
       categories:list(1,10,integer(1,10)),revision:string(24),mode:choice('replace','add','subtract','toggle'),
       naturalBreaks:choice('classic','exact'),source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(0,9,{type:'number'}),
       colors:list(1,10,color),labels:list(1,10,string(128)),boundary:choice('mixed','lower','upper')},
@@ -1060,6 +1061,7 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_custom_breaks'){
     const {action,title,period,source,k=5}=args;
+    if((args.image&&action!=='preview')||(args.background&&!args.image))throw Error('Use image and background only for preview images.');
     const selecting=action==='select';
     if(selecting?args.revision===undefined||!args.mode||!args.categories:('revision' in args||'mode' in args||'categories' in args))
       throw Error('Supply categories, revision and mode only with select');
@@ -1102,6 +1104,24 @@ export async function workspaceCommand(name,args,host){
     }
     const histogram=categoryHistogram(preview.theme.legend,preview.range,definition.breaks);
     let selection;
+    if(args.image){
+      const counts=histogram.counts.map(()=>0);
+      const selected=new Set();
+      let revision;
+      for(let offset=0;offset<initial.rows;offset+=200){
+        const page=await query({selectedOnly:true,offset,limit:200});
+        if(offset&&page.revision!==revision)throw Error('Selection changed during preview.');
+        revision=page.revision;
+        for(const row of page.rows)selected.add(row.key);
+        if(selected.size>=page.selectedCount)break;
+      }
+      preview.keys.forEach((key,i)=>{
+        const c=preview.classes[i];
+        if(selected.has(key)&&c>=0&&c<counts.length)counts[c]++;
+      });
+      const {width,height,body}=categoryScene(histogram,preview.theme.legend,counts,field,args.background);
+      selection={revision,selectedCounts:counts,svg:imageSvg(width,height,body,300)};
+    }
     if(selecting){
       const classes=new Set(args.categories.map(n=>n-1));
       if(classes.size!==args.categories.length||args.categories.some(n=>n>histogram.counts.length))

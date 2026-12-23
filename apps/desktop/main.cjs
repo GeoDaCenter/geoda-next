@@ -140,7 +140,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
   if(png.readUInt32BE(16)>3072||png.readUInt32BE(20)>3072)return;
   send({op:'mapframe',epoch,source,camera,bounds,png:png.toString('hex')});
 });
-const pngPlots=new Set([...require('../shared/pairViews.cjs').pairKinds,'HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
+const pngPlots=new Set(['categories','cartogram','mapView',...require('../shared/view-state.cjs').localMaps,...Object.keys(require('../shared/rates19.cjs').rateTools),...require('../shared/pairViews.cjs').pairKinds,'HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
   const active=(view?.kind==='mapView'||view?.kind==='weights22'||pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.kind==='neighborMatch'||['lisa','neighbor'].includes(view?.output?.renderer))&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
@@ -247,7 +247,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=textReport(shape)?['txt']:['timeEditor','averages'].includes(shape?.kind)?timeExtensions:shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
+  const types=textReport(shape)?['txt']:['timeEditor','averages'].includes(shape?.kind)?timeExtensions:image?['png','svg','bmp']:shape?.kind==='categories'?['gda']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods','sqlite'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||

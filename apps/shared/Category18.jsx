@@ -1,3 +1,6 @@
+import {ImageDimensions,plotDimensions} from './ImageDimensions.jsx';
+import {plotImage} from './PlotSettings.jsx';
+import {categoryScene,encodeImage} from './image33.mjs';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.jsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
@@ -65,11 +68,13 @@ function Distribution({preview,state,query,choose,enabled}){
   const {menu,setMenu,dismiss,openMapMenu,trigger}=useWindowMenu(!enabled,'category-options',{},t);
   const [status,setStatus]=useState(false),[saving,save]=useState(false);
   const [color,paint]=useState(null),[hover,point]=useState(null);
+  const [image,setImage]=useState(null),[imageError,reportImage]=useState('');
   const defaultPaper=paper(useDark()),bg=color??defaultPaper;
   if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
   const {theme:{legend,field},range,classes}=preview;
   const cuts=preview.options.definition?.breaks;
-  const {edges,widths,maximum,ticks:frequency}=categoryHistogram(legend,range,cuts);
+  const histogram=categoryHistogram(legend,range,cuts);
+  const {edges,widths,maximum,ticks:frequency}=histogram;
   const labelFor=cutFormat([...new Set(edges)]);
   const counts=legend.map(()=>0);
   for(const slot of selected||[])counts[classes[slot]]++;
@@ -82,6 +87,16 @@ function Distribution({preview,state,query,choose,enabled}){
     at+=cuts?100*(widths[i]??0):100;
   });
   const active=bars[hover];
+  async function output(copy,size){
+    reportImage('');
+    try{
+      const scene=image??categoryScene(histogram,legend,counts,field,bg,t('Frequency'));
+      if(!copy&&!size){setImage(scene);return}
+      const dimensions=size??plotDimensions(scene,{width:1200});
+      const file=encodeImage(scene.body,{width:1,height:1},{...dimensions,show:false,x:0,y:0,scale:1},'png');
+      await plotImage(copy,file,state.epoch,t('Category Editor'));
+    }catch(e){reportImage(e.message)}
+  }
   function context(e){
     if(e.target.closest('[data-study-selection], .lisa-actions, .image-dimensions'))return;
     if(e.type==='contextmenu'||e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))e.stopPropagation();
@@ -99,8 +114,12 @@ function Distribution({preview,state,query,choose,enabled}){
         <button data-submenu="color" onClick={()=>setMenu({...menu,page:'color'})}>{t('Color')}</button>
         <button data-cat-status="" aria-pressed={status} onClick={()=>setStatus(!status)}>{t('Show Status Bar')}</button>
         <button data-cat-selection="" disabled={!enabled} onClick={()=>save(true)}>{t('Save Selection')}</button>
+        <button data-cat-copy="" disabled={!enabled} onClick={()=>output(true)}>{t('Copy Image to Clipboard')}</button>
+        <button data-cat-image="" disabled={!enabled} onClick={()=>output(false)}>{t('Save Image As…')}</button>
       </>}
     </WindowMenu>
+    {image&&<ImageDimensions box={image} initialWidth={image.width} close={()=>setImage(null)} save={size=>output(false,size)}/>}
+    {imageError&&<div role="alert">{t(imageError)}</div>}
     {saving&&<StudySelection state={state} run={query} close={()=>save(false)}/>}
     <small>{t('Click a bar to select its observations.')}</small>
     <div className="cat-histogram" style={{background:bg,color:darkPaper(bg)?'#eff6ff':'#183347'}}>

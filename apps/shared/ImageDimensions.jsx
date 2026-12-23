@@ -33,11 +33,11 @@ export function ImageDimensions({box,close,save,initialWidth=1000,children}){
   </label>;
   return <PlotDialog title={title} close={close} className="image-dimensions">
     <style>{`
-      :is(.atool,.pairs23,.lisa-layout,.wm22) dialog.image-dimensions{border:1px solid #b3c6d3;border-radius:10px;width:min(355px,92vw);padding:18px;color:inherit}
-      :is(.atool,.pairs23,.lisa-layout,.wm22) dialog.image-dimensions form{display:grid;gap:12px;padding:0;margin:0;border:0;max-height:85vh;overflow:auto}
-      :is(.atool,.pairs23,.lisa-layout,.wm22) dialog.image-dimensions label{display:flex;width:100%;max-width:none;justify-content:space-between;align-items:center;margin:0}
-      :is(.atool,.pairs23,.lisa-layout,.wm22) dialog.image-dimensions label :is(select,input){width:126px;margin:0}
-      :is(.atool,.pairs23,.lisa-layout,.wm22) dialog.image-dimensions footer{display:flex;gap:8px;justify-content:flex-end}
+      :is(.atool,.pairs23,.lisa-layout,.wm22,.cat-chart) dialog.image-dimensions{border:1px solid #b3c6d3;border-radius:10px;width:min(355px,92vw);padding:18px;color:inherit}
+      :is(.atool,.pairs23,.lisa-layout,.wm22,.cat-chart) dialog.image-dimensions form{display:grid;gap:12px;padding:0;margin:0;border:0;max-height:85vh;overflow:auto}
+      :is(.atool,.pairs23,.lisa-layout,.wm22,.cat-chart) dialog.image-dimensions label{display:flex;width:100%;max-width:none;justify-content:space-between;align-items:center;margin:0}
+      :is(.atool,.pairs23,.lisa-layout,.wm22,.cat-chart) dialog.image-dimensions label :is(select,input){width:126px;margin:0}
+      :is(.atool,.pairs23,.lisa-layout,.wm22,.cat-chart) dialog.image-dimensions footer{display:flex;gap:8px;justify-content:flex-end}
     `}</style>
     <form onSubmit={e=>{e.preventDefault();if(size){save(size);close()}}}>
       <strong>{title}</strong>

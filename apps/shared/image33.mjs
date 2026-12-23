@@ -14,6 +14,41 @@ export function svg(w,h,body,dpi){
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+
     '" font-family="Arial,sans-serif"'+(dpi?' data-dpi="'+dpi+'"':'')+'>'+body+'</svg>';
 }
+// Render the class preview without HTML controls. Text comes from local
+// fields, so escape every string and restrict paints to plain RGB colors.
+export function categoryScene(histogram,legend,selected,field,background='#ffffff',frequency='Frequency'){
+  const {widths,counts,ticks,maximum,edges}=histogram;
+  const paint=c=>{
+    if(!/^#[0-9a-f]{6}$/i.test(c))throw Error('Invalid class color');
+    return c;
+  };
+  const [r,g,b]=paint(background).slice(1).match(/../g).map(x=>parseInt(x,16));
+  const ink=r*30+g*59+b*11<14000?'#eff6ff':'#183347';
+  const width=600,height=500;
+  const baseline=398,y=value=>baseline-value/maximum*342;
+  let x=80;
+  const parts=['<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 600 500" fill="'+ink+'" font-size="13">',
+    box(width,height,background),'<text x="300" y="26" text-anchor="middle">'+esc(field)+'</text>',
+    '<text transform="translate(18 228) rotate(-90)" text-anchor="middle">'+esc(frequency)+'</text>',
+    '<path d="M75 56V398H576" fill="none" stroke="'+ink+'"/>'];
+  for(const value of ticks)parts.push('<text x="69" y="'+n(y(value)+4)+'" text-anchor="end">'+value+'</text>');
+  let last=-Infinity;
+  const label=(v,pos)=>{
+    const value=Number.isInteger(v)?String(v):Number(v.toFixed(3))===v?v.toFixed(3):String(+v.toPrecision(7));
+    parts.push('<text transform="translate('+n(pos+4)+' 408) rotate(-90)" text-anchor="end">'+esc(value)+'</text>');
+    last=pos;
+  };
+  const rect=(count,w,color)=>'<rect x="'+n(x)+'" y="'+n(y(count))+'" width="'+n(w)+'" height="'+n(baseline-y(count))+'" fill="'+paint(color)+'"/>';
+  counts.forEach((count,i)=>{
+    const w=496*widths[i];
+    if(count)parts.push(rect(count,w,legend[i].color));
+    if(selected[i])parts.push(rect(selected[i],w,'#fe681a'));
+    if((!i||edges.length===counts.length+1)&&x-last>=16&&x<=560)label(edges[i],x);
+    x+=w;
+  });
+  label(edges.at(-1),576);
+  return {width,height,body:parts.join('')+'</svg>'};
+}
 export const uri=xml=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 
 export function sceneImage(snapshot,width,height){
