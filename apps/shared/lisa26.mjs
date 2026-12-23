@@ -92,6 +92,7 @@ export function screen(result,cutoff){
   const bands=legend(significance,labels,colors,cuts).map(row=>row.i>0?
     {...row,paletteIndex:row.i+offset,threshold:thresholds[row.i-1]}:row);
   return {cluster,significance,counts,cuts,cores,cutoff,floor,
+    neighborless:bands.find(row=>row.i===-1)?.n??0,
     legends:{cluster:legend(cluster,['getis','getisStar'].includes(result.kind)?['Not Significant','High','Low']:result.labels,result.colors,counts),significance:bands}};
 }
 

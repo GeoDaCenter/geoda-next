@@ -28,7 +28,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase521'?require('./visit521.cjs').moranIsolates:
+  const special=stage==='--phase522'?require('./visit522.cjs').lisaIsolates:
+    stage==='--phase521'?require('./visit521.cjs').moranIsolates:
     stage==='--phase520'?require('./visit520.cjs').bandIsolates:
     stage==='--phase519'?require('./visit519.cjs').windowMenu:
     stage==='--phase518'?require('./visit518.cjs').screenLayout:
@@ -412,10 +413,11 @@ async function run(){
         return windowFor('table').webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
       for(let i=0;i<250;i++){
         // A separately rendered reference map may be newer than its source.
-        if(step==='smoothText396:local'){
+        if(step==='smoothText396:local'||step==='lisaIsolates522'){
+          const selector=step==='lisaIsolates522'?'[data-lisa-neighborless="6"]':'[data-study=spatialrate] [data-pair124]';
           for(const win of BrowserWindow.getAllWindows()){
             if(win.webContents.getURL().endsWith('/study.html')&&!win.webContents.isLoading()&&
-              await js(win,()=>!!document.querySelector('[data-study=spatialrate] [data-pair124]')))
+              await win.webContents.executeJavaScript('!!document.querySelector('+JSON.stringify(selector)+')'))
               return js(win,fn);
           }
           await new Promise(r=>setTimeout(r,20));

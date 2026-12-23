@@ -665,7 +665,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{...periodIssue,members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
-        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,joinPopulation:result.joinPopulation,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,permutationFloor:view.floor,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+        ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,joinPopulation:result.joinPopulation,targetCount:result.targetCount,...(time?{inputLabels:result.fields.map(f=>periodLabel(time,f))}:{})}:{}),...(median?{center:result.center}:{}),cutoff,permutationFloor:view.floor,significant:view.cores.length,tested:result.inference.tested,neighborless:view.neighborless,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,syncFields,time]);
   useEffect(()=>{
@@ -1161,6 +1161,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     {(status||!portable&&!pair)&&<div className="lisa-summary" role="status" title={'Seed '+result.seed+' · '+result.ranges+' CPU ranges'}>
       {join&&!result.inference.tested?<b>{t('No neighboring pairs')}</b>:
         <b>{view.cores.length} {t('of')} {result.inference.tested} {t('significant')}</b>}
+      {view.neighborless>0&&<span data-lisa-neighborless={view.neighborless}>{view.neighborless} {t('without neighbors')}</span>}
       <span>{result.permutations} {t('permutations')}{method!=='alpha'||!levels.includes(cutoff)?' · p ≤ '+format(cutoff):''}</span>
       {join&&<div data-lisa-sites="">{result.sites} {t('focal locations · binary weights · locations with zero joins are not tested')}</div>}
       {result.center&&<div data-lisa-center="">{t('Median')} {format(result.center.z)} · {t('Lag median')} {format(result.center.lag)} · {t('Quadrant cutoffs')} {result.center.reference.map(format).join(' / ')}</div>}

@@ -283,6 +283,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     {status&&(m.paired||display)&&<div className="lisa-summary" role="status">
       {m.result.inference.tested?<b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>:
         <b>{t('No neighboring pairs')}</b>}
+      {m.view.neighborless>0&&<span data-lisa-neighborless={m.view.neighborless}>{m.view.neighborless} {t('without neighbors')}</span>}
       <span>p ≤ {Number(m.view.cutoff.toPrecision(6))} · {m.result.permutations} {t('permutations')}</span>
       <span>{selected.length} {t('selected')}</span>
     </div>}
