@@ -50,6 +50,23 @@ export function groupedFields(columns,time) {
   return result;
 }
 
+// Animation has its own period chooser. A blank at the current period
+// must not make an entire series disappear from the variable list.
+export function movieColumns(columns,time,period){
+  const groups=new Map(time?.groups.flatMap(g=>g.fields.filter(Boolean).map(f=>[f,g])));
+  const seen=new Set(),options=[];
+  for(const field of columns){
+    const group=groups.get(field);
+    if(!group)options.push([field,field]);
+    else if(!seen.has(group)){
+      seen.add(group);
+      const current=group.fields[period];
+      options.push([current||field,current?group.name:group.name+' ('+time.labels[group.fields.indexOf(field)]+')']);
+    }
+  }
+  return options;
+}
+
 export function groupGrid(columns,time,order){
   const missing=new Set();
   if(!time)return {order,names:columns,missing,resolve:i=>i};

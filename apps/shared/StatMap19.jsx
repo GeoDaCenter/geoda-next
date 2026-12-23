@@ -15,7 +15,7 @@ import {useWindowBase} from './WindowBase.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
-import {groupOf,groupedFields} from './time20.mjs';
+import {groupOf,movieColumns} from './time20.mjs';
 import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,coLimit,coField} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
@@ -145,8 +145,7 @@ function Animation({meta,state,query,send,owner,record,onClose}){
   const time=state.theme?.time,group=groupOf(time,field);
   const [lastPeriod,setPeriod]=useState(0);
   const period=group?group.fields.indexOf(field):Math.min(lastPeriod,(time?.labels.length??1)-1);
-  const columns=groupedFields(meta.fields,time&&{...time,index:period})
-    .map(([f])=>[f,groupOf(time,f)?.name??f]);
+  const columns=useMemo(()=>movieColumns(meta.fields,time,period),[meta.fields,time,period]);
   const [descending,sort]=useState(opts?.descending??false);
   const [answer,receive]=useState();
   const queue=useRef(Promise.resolve()),live=useRef();
@@ -224,7 +223,8 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     const slot=order[frame-1];
     record?.(fields,{frame,cumulative,loop,reverse,...timing,descending,showSettings},
       {count,linked:!!shown,playing,selectedCount:selected.size,delayMs:delay,
-        ...(group?{group:group.name,period,periodLabel:time.labels[period]}:{}),
+        ...(group?{group:group.name,period,periodLabel:time.labels[period],
+          availablePeriods:group.fields.flatMap((f,i)=>f?[i]:[])}:{}),
         ...(count?{minimum:left.values[order[descending?count-1:0]],maximum:left.values[order[descending?0:count-1]]}:{}),
         ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],displayValue:displayValue(left.values[slot])}:{})});
   },[result,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);
@@ -257,8 +257,13 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
       </label>
       {!!time?.groups.length&&<label>{t('Time')}
         <select id="movie-period" disabled={!group} value={period}
-          onChange={e=>change(()=>controls.choose(group.fields[+e.target.value]))}>
-          {time.labels.map((v,i)=><option value={i} key={i}>{v}</option>)}
+          onChange={e=>{
+            const next=group?.fields[+e.target.value];
+            if(next)change(()=>controls.choose(next));
+          }}>
+          {time.labels.map((v,i)=><option value={i} key={i} disabled={!!group&&!group.fields[i]}>
+            {group&&!group.fields[i]?v+' · '+t('<placeholder>'):v}
+          </option>)}
         </select>
       </label>}
     </div>}

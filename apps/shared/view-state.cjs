@@ -112,8 +112,11 @@ function canRestoreFields(view,data){
 function matchBudget(o,n){
   return n<=4096&&o.neighborCount<n&&n*o.neighborCount<=1000000&&(n<=1000||!o.matchPermutations);
 }
+// Single-field Animation loads one Rust permutation and values, without a pair of maps.
+const movieLimit=50000;
 function autoRestore(view,data){
-  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=(view.kind==='colocation'?coLimit:1000))&&view.fields.length<=(view.kind==='pcp'?pcpLimit:32)&&
+  const rowLimit=view?.kind==='colocation'?coLimit:view?.kind==='movie'&&view.fields.length===1?movieLimit:1000;
+  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=rowLimit)&&view.fields.length<=(view.kind==='pcp'?pcpLimit:32)&&
     canRestoreFields(view,data)&&viewFields(view).every(f=>view.fields.includes(f)||Object.hasOwn(data.columns,f)||
       localMaps.includes(view.kind)&&Object.hasOwn(data.textConditions??{},f)&&
         (view.options.horizontalField===f&&view.options.hm==='unique'||view.options.verticalField===f&&view.options.vm==='unique')||
@@ -774,4 +777,4 @@ function connectivityWindow(spec,names){
   return view;
 }
 
-module.exports={pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
