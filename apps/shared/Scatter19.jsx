@@ -6,7 +6,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Variables40} from './Variables40.jsx';
 import {Plot,style} from './Explore.jsx';
-import {groupOf,groupedFields,scatterPeriods} from './time20.mjs';
+import {groupOf,periodColumns,scatterPeriods,missingAxes} from './time20.mjs';
 
 const initial = {syncX:true,syncY:true,timeScale:true,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
@@ -119,12 +119,15 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
   const names=sources;
   const axesInfo=useMemo(()=>scatterPeriods(time,names,v),[time,names,v.syncX,v.syncY]);
   const labels=axesInfo.map(a=>a.label);
+  const gaps=missingAxes(axesInfo);
+  const gapKey=JSON.stringify(gaps);
   const scaleX=v.timeScaleX??v.timeScale,scaleY=v.timeScaleY??v.timeScale;
   const [picker,pick]=useState(restored?'':'initial');
-  const periods=groupedFields(fields,time).map(([key])=>groupOf(time,key)?.name||key);
+  const periods=periodColumns(fields,time,time?.index).map(([key])=>groupOf(time,key)?.name||key);
   function axis(i,value) {
     const group=time?.groups.find(g=>g.name===value);
-    const source=group?.fields[time.index]||value;
+    if(!value)return;
+    const source=group?.fields[time.index]||group?.fields.find(Boolean)||value;
     if(!group&&groupOf(time,value))change(i?'syncY':'syncX',false);
     setNames(names.map((n,j)=>j===i?source:n));
   }
@@ -195,7 +198,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
-    const summary={revision,...fit,axes:options.scales,...(hasPeriods?{axisLabels:labels,timeLimits}:{})};
+    const summary={revision,...fit,axes:options.scales,...(hasPeriods?{axisLabels:labels,timeLimits,missingPeriods:gaps}:{})};
     if(data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
         const pair=names.map(f=>options.columns[f][i]);
@@ -203,7 +206,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       })};
     }
     record?.(names,v,summary);
-  },[ready,names,v,fit,computed,revision,options,values,data.keys]);
+  },[ready,names,v,fit,computed,revision,options,values,data.keys,gapKey]);
   function change(id,value){set(old=>({...old,[id]:value}));}
   async function action(cmd){
     warn('');
@@ -227,7 +230,9 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
           </label>
           {group && <label>{t('Time')}
             <select aria-label={'Scatter Plot '+title+' Time'} value={name} onChange={e=>axis(i,e.target.value)}>
-              {group.fields.map((f,j)=><option key={f} value={f}>{time.labels[j]}</option>)}
+              {group.fields.map((f,j)=><option key={j} value={f} disabled={!f}>
+                {f?time.labels[j]:time.labels[j]+' · '+t('<placeholder>')}
+              </option>)}
             </select>
           </label>}
         </React.Fragment>;
@@ -263,6 +268,9 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
         if(time&&picker==='initial')set(old=>({...old,syncX:true,syncY:true}));
         pick('');
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
+    {gaps.length>0&&<div data-axis-gap={gapKey} role="status">
+      {t('No variable for this period')} · {gaps.map(g=>g.axis+' '+time.labels[g.period]).join(', ')} → {labels.join(' × ')}
+    </div>}
     {error&&<div role="alert">{error}</div>}
     {fit&&fit.n>0&&!fit.full&&<div role="status">{t('Regression unavailable for constant X or fewer than two complete pairs.')}</div>}
     <div className="s19-graph" style={{'--paper':background}} data-status={v.status}>

@@ -113,14 +113,27 @@ export function scatterPeriods(time,names,{syncX,syncY}){
   const lag=paired?positions[1]-positions[0]:0;
   const start=Math.max(0,-lag),end=(time?.labels.length??1)-1-Math.max(0,lag);
   const index=Math.max(start,Math.min(end,time?.index??0));
+  const missing=groups.map((g,i)=>{
+    const target=index+(i?lag:0);
+    return g&&(i?syncY:syncX)&&!g.fields[target]?target:null;
+  });
+  // Do not move just one side of a lagged pair through a placeholder.
+  const hold=missing.some(p=>p!==null);
+  const valid=Array.from({length:end-start+1},(_,i)=>start+i).filter(j=>
+    !paired||groups[0].fields[j]&&groups[1].fields[j+lag]);
   return groups.map((g,i)=>{
     const offset=i?lag:0;
     return {
-      field:g&&(i?syncY:syncX)?g.fields[index+offset]:names[i],
+      field:!hold&&g&&(i?syncY:syncX)?g.fields[index+offset]:names[i],
       label:g?g.name+' ('+time.labels[positions[i]]+')':names[i],
-      range:g?.fields.slice(start+offset,end+offset+1)
+      missing:missing[i],
+      range:g&&valid.map(j=>g.fields[j+offset]).filter(Boolean)
     };
   });
+}
+
+export function missingAxes(axes){
+  return axes.flatMap((a,i)=>a.missing==null?[]:[{axis:i?'Y':'X',period:a.missing}]);
 }
 
 export function boxPeriods(length,index,count){

@@ -1,6 +1,6 @@
 // GeoDa VariableSettingsDlg uses three or four independent list boxes.
 // The third list also sets the fourth. A subsequent color choice overrides it.
-import {groupOf,groupedFields} from './time20.mjs';
+import {groupOf,periodColumns} from './time20.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.jsx';
@@ -25,9 +25,9 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
   },[columns,sorted,data,condition]);
   const choices=i=>{
     const available=condition&&i<2?conditions:fields;
-    return !time?available.map(f=>[f,f]):groupedFields(available,time).map(([f])=>{
-      const g=groupOf(time,f);
-      return g?[g.fields[years[i]],g.name+' ('+time.labels[years[i]]+')']:[f,f];
+    return periodColumns(available,time,years[i]).map(([field,label])=>{
+      const g=groupOf(time,field);
+      return [field,g?g.name+' ('+time.labels[g.fields.indexOf(field)]+')':label];
     });
   };
   const dialog=useRef(null);
@@ -57,6 +57,8 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
   const choose=(i,value)=>{
     const next=values.slice();
     next[i]=value;
+    const group=groupOf(time,value);
+    if(group)setYears(old=>old.map((year,j)=>i===j?group.fields.indexOf(value):year));
     if(bubble&&i===2&&value)next[3]=value;
     set(next);
   };
@@ -101,10 +103,13 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
           <select style={{height:31}} aria-label={label+' time'} data-picker-period={i}
             value={years[i]} onChange={e=>{
               const year=Number(e.target.value);
-              setYears(old=>old.map((y,j)=>j===i?year:y));
               const group=groupOf(time,values[i]);
-              if(group)choose(i,group.fields[year]);
-            }}>{time.labels.map((t,j)=><option key={j} value={j}>{t}</option>)}</select>
+              if(!group)setYears(old=>old.map((y,j)=>j===i?year:y));
+              else if(group.fields[year])choose(i,group.fields[year]);
+            }}>{time.labels.map((label,j)=>{
+              const group=groupOf(time,values[i]),gap=group&&!group.fields[j];
+              return <option key={j} value={j} disabled={gap}>{gap?label+' · '+t('<placeholder>'):label}</option>;
+            })}</select>
         </label>}</div>)}
       </div>
       <p>{missing?t('Choose at least one conditioning variable.'):!n?t('The selected variables have no complete observations.'):

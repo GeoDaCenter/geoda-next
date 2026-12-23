@@ -38,7 +38,7 @@ import {operations,dates,groupedCalculation} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {mergePreview} from './Merge17.mjs';
 import {toolPreview} from './DataTools.mjs';
-import {availablePeriods,groupOf,periodDelay,playbackStep,scatterPeriods} from './time20.mjs';
+import {availablePeriods,groupOf,periodDelay,playbackStep,scatterPeriods,missingAxes} from './time20.mjs';
 
 const bool={type:'boolean'};
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
@@ -341,7 +341,7 @@ export const workspaceTools=[
     {epoch,operation:choice('add','remove','rename','ungroup'),label:string(128),fields:list(1,128,string(1024,0)),index:integer(0,4095),labels:list(2,128,string(128)),name:string(128)},['epoch','operation']),
   tool('time_step','Step through the Time Player. The first step always wraps. Supply frames for bounded playback (1–20, up to 8 seconds of delay), reverse, loop and speed 0–100. Returns the visited period indices.',
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
-  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods.',
+  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
@@ -915,7 +915,11 @@ function synced(window,time){
     const next=lisaPeriods(time,kind,fields,options);
     return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
   }
-  if(kind==='SCATTER')return scatterPeriods(time,fields,options).every((a,i)=>a.field===fields[i]);
+  if(kind==='SCATTER'){
+    const axes=scatterPeriods(time,fields,options);
+    const gaps=missingAxes(axes);
+    return axes.every((a,i)=>a.field===fields[i])&&JSON.stringify(gaps)===JSON.stringify(window.summary?.missingPeriods??[]);
+  }
   return fields.every((name,i)=>{
     const flag=i?'syncSecond':'sync';
     const group=groupOf(time,name);
