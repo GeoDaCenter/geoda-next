@@ -1,5 +1,6 @@
 import React,{useContext,useEffect,useRef,useState} from 'react';
 import {expandedColumns,periodLabel} from './time20.mjs';
+import {RegressionVariables} from './RegressionVariables.tsx';
 import {Models} from './Models.jsx';
 import {MapHost} from './MapWindow.jsx';
 import {usePlotText} from './locale.jsx';
@@ -37,10 +38,7 @@ export function RegressionDialog(props){
   const [y,...x]=fields;
   const fieldLabel=f=>periodLabel(props.time,f);
   const numeric=(props.fieldOrder??Object.keys(data.columns)).filter(f=>Object.hasOwn(data.columns,f));
-  const candidates=expandedColumns(numeric,props.time).filter(f=>!fields.includes(f));
-  const [left,pick]=useState(''),[right,choose]=useState('');
-  const candidate=candidates.includes(left)?left:candidates[0];
-  const covariate=x.includes(right)?right:x[0];
+  const [resetId,resetLists]=useState(0);
   const [latest,store]=useState(null),[save,ask]=useState(false);
   const [busy,working]=useState(false),[error,warn]=useState('');
   const [notice,message]=useState('');
@@ -56,18 +54,17 @@ export function RegressionDialog(props){
   },[activeWeights]);
   const graph=o.weights!=='none';
   const available=o.weights!=='active'||data.hasWeights;
-  const weights={none:t('None'),queen:t('Queen'),rook:t('Rook'),active:activeWeights||t('Active weights')};
+  const weights={none:t('None'),queen:t('queen'),rook:t('rook'),active:activeWeights||t('Active weights')};
   function clear(){
     warn('');message('');
     if(current)record?.(null,null,null);
   }
   function settings(patch){clear();set({...o,...patch})}
   function move(next){
-    clear();select(next);pick('');choose('');
-    if(next.length<2)set({...o,weights:'none',estimator:'ols'});
+    clear();select(next);
   }
   function reset(){
-    move([]);store(null);
+    move([]);store(null);resetLists(id=>id+1);
     set({...defaults,predictions:o.predictions,coefficientMatrix:o.coefficientMatrix});
   }
   function show(text){
@@ -88,7 +85,7 @@ export function RegressionDialog(props){
         return v;
       });
       const report='>>'+new Date().toISOString()+'\n'+regressionText(data.name,
-        {fields:inputLabels,options:o},{...result,names:coefficientLabels},t);
+        {fields:inputLabels,options:o,weightLabel:weights[o.weights]},{...result,names:coefficientLabels},t);
       const reports=[report,...props.reportLog].slice(0,10);
       props.reportLog.splice(0,props.reportLog.length,...reports);
       const text=reports.join('\n');
@@ -117,12 +114,6 @@ export function RegressionDialog(props){
     finally{working(false)}
   }
   if(advanced)return <Models {...props} view={view?.options?.classic?undefined:view} initialFit={view?.options?.classic?undefined:initialFit}/>;
-  const list=(items,value,choose,accept,label,id)=><select id={id} aria-label={t(label)} size="10" value={value??''}
-    onChange={e=>choose(e.target.value)} onDoubleClick={e=>{if(e.target.tagName==='OPTION')accept(e.target.value)}}
-    onKeyDown={e=>{if(e.key==='Enter'&&value){e.preventDefault();accept(value)}}}>
-    {items.map(f=><option key={f} value={f}>{fieldLabel(f)}</option>)}
-  </select>;
-  const drop=f=>move(fields.filter(v=>v!==f));
   const check=(k,label,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
     onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
   return <main className="reg-classic" aria-busy={busy}>
@@ -130,29 +121,16 @@ export function RegressionDialog(props){
     <header><strong>{t('Regression')}</strong>
       <button data-reg-advanced="" disabled={busy} onClick={()=>{clear();expand(true)}}>{t('Advanced Models…')}</button></header>
     <fieldset disabled={busy}>
-      <div className="reg-vars">
-        <section><label htmlFor="reg-vars">{t('Variables')}</label>
-          {list(candidates,candidate,pick,f=>move([...fields,f]),'Variables','reg-vars')}</section>
-        <div className="reg-arrows">
-          <button id="reg-y" title={t('Dependent Variable')} disabled={!candidate} onClick={()=>move([candidate,...x])}>›</button>
-          <button id="reg-add" title={t('Add covariate')} disabled={!y||!candidate} onClick={()=>move([...fields,candidate])}>›</button>
-          <button id="reg-drop" title={t('Remove covariate')} disabled={!covariate} onClick={()=>drop(covariate)}>‹</button>
-          <button id="reg-all" title={t('Add all')} disabled={!y||!candidate} onClick={()=>move([...fields,...candidates])}>»</button>
-          <button id="reg-none" title={t('Remove all')} disabled={!x.length} onClick={()=>move([y])}>«</button>
-        </div>
-        <section><label htmlFor="reg-dependent">{t('Dependent Variable')}</label>
-          <input id="reg-dependent" readOnly value={y?fieldLabel(y):''}/>
-          <label htmlFor="reg-x">{t('Covariates')} ({x.length})</label>
-          {list(x,covariate,choose,drop,'Covariates','reg-x')}</section>
-      </div>
+      <RegressionVariables key={resetId} columns={expandedColumns(numeric,props.time)} fields={fields}
+        fieldLabel={fieldLabel} move={move} t={t}/>
       {x.length>16&&<p role="alert">{t('Choose up to 16 covariates.')}</p>}
       <div className="reg-weights"><label><input type="checkbox" disabled={!x.length} id="reg-weighted" checked={graph}
         onChange={e=>settings(e.target.checked?{weights:data.hasWeights?'active':''}:{weights:'none',estimator:'ols'})}/>{t('Weights File')}</label>
-        {graph&&<select id="reg-weights" value={o.weights} aria-label={t('Weights File')} onChange={e=>settings({weights:e.target.value})}>
+        <select id="reg-weights" disabled={!graph||!x.length} value={graph?o.weights:data.hasWeights?'active':''} aria-label={t('Weights File')} onChange={e=>settings({weights:e.target.value})}>
           <option value="" disabled>{t('Choose weights…')}</option>
           {['active','queen','rook'].map(key=><option key={key} value={key} disabled={key==='active'&&!data.hasWeights}>{weights[key]}</option>)}
-        </select>}
-        {graph&&<button id="reg-manager" onClick={()=>run({model:'open_weights'}).catch(e=>warn(e.message))}>{t('Weights Manager')}</button>}
+        </select>
+        <button id="reg-manager" disabled={!graph||!x.length} onClick={()=>run({model:'open_weights'}).catch(e=>warn(e.message))}>{t('Weights Manager')}</button>
       </div>
       <fieldset><legend>{t('Models')}</legend>
         <div className="reg-models">

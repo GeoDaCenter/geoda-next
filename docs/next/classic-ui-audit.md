@@ -34,7 +34,7 @@
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.9，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.6，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期、跨期标记与方向|
-|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.3，回到第 1 项复核数据入口|
+|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.4，已核对移除和重加协变量|
 
 ## 打开项目、连接数据和表格
 
@@ -2020,6 +2020,12 @@ Desktop 和 Web 点击时复用当前项目的时钟及普通编辑器，初次�
 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)及旧版 Oaxaca。选择 All 后两个分组锁定，p_PHA 默认 2000 和 2010，时间带到相邻点的中线为止，右侧标出两期均值。Next 的 AverageChart.tsx 在明暗主题下将时间带、均值栏和右侧符号配对，跨期时点击图面保留两期。旧版在选择同一期时弹窗，Next 直接禁选，多期同组 MCP / WebMCP 拒绝相同及逆序时期。均值差标明第一期减第二期，回归 TIME 方向相反。
 
 严格类型检查、visit472.cjs 的 Electron 中文和 Chromium 英文通过。两端刻度 7/26/45/64/83，均值 13.31 / 53.38，F(1,1138)=1258.1423。geoda_averages_panel 核对 1,140 条、T2000_2010 系数 40.072874、SE 1.12976、t 35.4703、SSR、log L、AIC 及 Schwarz。另阶段 471 构建的本地包签名、69 项样本、76+10 项 MCP 与 75 个 Web 文件校验通过，含当时工作区回归改动，未安装。
+
+### 25.4　经典回归的候选顺序和权重草稿 · 阶段 473
+
+按 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与本机旧版 Regression 操作。Y 为 ppov_20，加入 ALTID，勾选权重、Spatial Lag，移除全部 X，再加入 ppov_10。旧版保留权重和模型，暂时禁用 Run、权重和模型控件，White 不可用。候选列表右键未出现额外命令，独立报告可右键 Copy。
+
+RegressionVariables.tsx 保留原列表位置，移除的变量排入候选末尾，Reset 恢复初始顺序。报告保留运行时的实际权重名称。严格类型检查、visit473.cjs 在 Electron 中文和 Chromium 英文通过，用 geoda_weights 创建 OaxacaQueen473，按当前表顺序检查后继变量（原版临时工程与 Next 样本列序不同），geoda_regression_rows 核对报告。570 行，截距 −16.1654，斜率 0.921326，ρ 0.233896，R² 0.819309，log L −1975.76，AIC 3957.53，Schwarz 3970.56，方差 59.4344 与原版显示一致。
 
 ## 复核依据
 

@@ -6,7 +6,7 @@ export function regressionText(dataset,view,r,t){
   const {fields:[y],options:o}=view;
   const fmt=v=>Number.isFinite(v)?Number(v.toPrecision(7)).toString():'—';
   const lines=[t('Regression Report')+' · '+t(estimators[o.estimator]),'',
-    t('Data set')+'   '+dataset,t('Weights File')+'   '+t(o.weights),''];
+    t('Data set')+'   '+dataset,t('Weights File')+'   '+(view.weightLabel??t(o.weights)),''];
   const pair=(a,b,c,d)=>{
     const item=(k,v)=>v==null?'':pad(t(k),28)+' '+(typeof v==='string'?v:fmt(v));
     if(b!=null||d!=null)lines.push(pad(item(a,b),43)+'  '+item(c,d));
