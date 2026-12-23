@@ -635,6 +635,8 @@ function viewState(kind,fields,options={},rect){
   if(kind==='mapView'){
     if(options.shape!=null&&!['rectangle','circle','line'].includes(options.shape))return null;
     view.options.shape=options.shape??'rectangle';
+    if(options.status!=null&&typeof options.status!=='boolean')return null;
+    view.options.status=options.status??true;
     if(options.style==='unique'&&clusterMapKinds.includes(options.clusterSource)){
       if(options.clusterSource==='match22'){
         if(!validMatchIds(options.matchIds))return null;

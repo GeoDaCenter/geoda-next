@@ -15,6 +15,7 @@ import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {containsCenter,inside} from './rectangle.mjs';
+import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
 import {useWindowBase} from './WindowBase.jsx';
@@ -135,7 +136,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     t(types73[method].split(' · ')[0])+' · '+(style.breaks.length+1):types73[method]?t(types73[method]):method.slice(7)):'')}
     shortcuts={<>
-      {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
+      {!tools?.single&&!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {!tools?.single&&backdrop?.controls}{settingsButton}
     </>}
@@ -191,6 +192,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       </div>)}
     </div>
     </Dock>
+    {tools?.single&&tools.status&&<MapStatus {...{keys,selected,hover,t}}
+      neighbors={network?.graph?.adjacency}
+      value={hover==null||method==='themeless'?'':values?t(format(values[hover])):labelFor(classes[hover])}/>}
     {style.cartogram&&tools?.status&&<footer className="cart-status">
       {selected.size.toLocaleString()} / {keys.length.toLocaleString()} {t('selected')}
       {Number.isInteger(hover)&&<> · #{hover+1} ({format(values[hover])}, {format(style.values[hover])})</>}
@@ -458,6 +462,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const [shape,setShape]=useState(opts?.shape??'rectangle');
+  const [status,showStatus]=useState(opts?.status??true);
   const [saveSelection,promptSelection]=useState(false);
   const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
   const [ratio,resizeMap]=useState(null);
@@ -472,12 +477,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{camera,shape,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -551,7 +556,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+  const tools={t,single,...(single?{stack,status,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
     ...(single?{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
@@ -567,6 +572,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     </details>}
     {naturalBreaks&&<label><input type="checkbox" data-natural-classic="" checked={natural==='classic'}
       onChange={e=>classify(style,k,e.target.checked?'classic':'exact')}/>{t('Use classic natural breaks')}</label>}
+    {single&&<button data-map-status-toggle="" aria-pressed={status} onClick={()=>showStatus(!status)}>{t('Show Status Bar')}</button>}
     {single&&<button data-map-selection="" onClick={()=>promptSelection(true)}>{t('Save Selection')}</button>}
     {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>{t('Save Categories…')}</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
@@ -727,6 +733,10 @@ export const css=`
 .stat-view .map-fields option{padding:4px}
 .stat-view section{display:flex;gap:1px;background:#d6e1eb;min-height:0}
 .stat-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-width:0;background:white}
+.stat-view[data-study=mapView] .stat-panel:has(>.map-status){grid-template-rows:auto minmax(0,1fr) auto}
+.stat-view[data-study=mapView] .map-status{grid-column:1/-1;grid-row:3;display:flex;align-items:center;gap:14px;padding:5px 10px;border-top:1px solid #889aaa55;font-size:12px;white-space:nowrap;overflow:hidden}
+.map-status>span{flex:none}
+.map-status>[data-map-hover]{flex:1;overflow:hidden;text-overflow:ellipsis}
 .stat-panel .map-hover{overflow:hidden;text-overflow:ellipsis;max-width:30%}
 .stat-panel svg{width:100%;height:100%;cursor:crosshair}
 .stat-view button,.stat-view select,.stat-view input:not([type=checkbox],[type=color],[type=range]){border-radius:6px;font:inherit;color:inherit;background:white;border:1px solid #b8cad8;padding:6px 8px;cursor:pointer}

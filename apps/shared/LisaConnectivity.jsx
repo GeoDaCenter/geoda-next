@@ -131,7 +131,7 @@ export function useLisaGraph(display,geo,selected,hover,split,z){
     ctx.restore();
   }
   const summary={...o,ready,edges,neighbors:neighbors.size,error:graph?.error};
-  return {summary,configure,artwork,draw,symbol,hidden};
+  return {summary,configure,artwork,draw,symbol,hidden,adjacency:graph?.neighbors};
 }
 // Map overlays pin a named matrix when the user enables them. The label in
 // the picker may follow the active matrix until then. A reset releases it.
