@@ -375,7 +375,7 @@ function createTools(engine, stage) {
           if(typeof request.layer!=='string'||!request.layer)throw Error('Choose a layer');
           return engine.importFile('crs',files,'extent',request.layer);
         }
-        if(request.op==='listLayers'&&request.attributes===true&&files.length===1&&/\.sqlite$/i.test(files[0].name))
+        if(request.op==='listLayers'&&request.attributes===true&&files.length===1&&/\.(sqlite|gpkg)$/i.test(files[0].name))
           return engine.readSpatial(files,{list:true});
         return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);
       }

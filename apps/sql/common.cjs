@@ -141,18 +141,27 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
       if(inspect==='layers'||layer!==undefined||seen.has('sqlite')||gdb||choose){
-        const tables=gdb||seen.has('gpkg')&&name==='temp_geoda_import';
+        const tables=gdb||seen.has('gpkg')&&(name==='temp_geoda_import'||name==='overlay');
         const layers=await featureLayers(query,path,tables);
         if(inspect==='layers'||choose&&(layers.length>1||layer!==undefined))return {layers};
         const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);
         if(!entry)throw Error('Select a feature table from this database.');
-        if(entry.tableOnly&&name==='temp_geoda_import'&&!inspect){
+        if(entry.tableOnly&&!inspect&&(name==='temp_geoda_import'||name==='overlay')){
           const src='ST_Read('+path+', layer := '+literal(entry.name)+')';
           const columns=(await query('DESCRIBE SELECT * FROM '+src,513)).rows;
           if(!columns.length||columns.length>512)throw Error('Choose a table with 1–512 columns.');
           const max=Math.min(LIMIT,Math.floor(8000000/columns.length));
           if(columns.some(([,t])=>!['SMALLINT','INTEGER','BIGINT','VARCHAR','FLOAT','DOUBLE','BOOLEAN','DATE','TIMESTAMP','TIME'].includes(t)))
             throw Error('Choose scalar attributes and one supported geometry column.');
+          if(name==='overlay'){
+            // Keep DuckDB types for Merge, including text keys with leading zeroes.
+            if(columns.some(([key])=>/^__geoda_ids?$/i.test(key)))
+              throw Error('Choose at most 512 columns without reserved GeoDa field names.');
+            const count=(await query('SELECT count(*) FROM ('+'SELECT * FROM '+src+' LIMIT '+(max+1)+')')).rows[0][0];
+            if(!count||count>max)throw Error('Choose 1–100,000 rows and at most eight million cells.');
+            await run('CREATE OR REPLACE TABLE '+table(name)+' AS SELECT * FROM '+src);
+            return {columns:columns.map(([key])=>key),rows:count,source:entry.name};
+          }
           const select=columns.map(([key,t])=>ident(key)+(['BIGINT','DATE','TIMESTAMP','TIME'].includes(t)?'::VARCHAR':'')).join(',');
           const {rows}=await query('SELECT '+select+' FROM '+src+' LIMIT '+(max+1),max+1);
           if(!rows.length||rows.length>max)throw Error('Choose 1–100,000 rows and at most eight million cells.');

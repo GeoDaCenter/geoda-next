@@ -414,8 +414,8 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const file = useRef(null);
   const data = tool === 'data';
   const merging = tool === 'merge';
-  const sqlite=remote==='sqlite';
-  const [connection,setConnection]=useState(sqlite?null:remote);
+  const localDatabase=remote==='sqlite'||remote==='gpkg';
+  const [connection,setConnection]=useState(localDatabase?null:remote);
   const [importLabel,setImportLabel]=useState('');
   const [mergePlan,setMergePlan] = useState(null);
   const [database,setDatabase]=useState(null);
@@ -595,7 +595,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           const {layers}=await request({op:'listLayers',files,attributes:merging||data});
           if(!current())return;
           layer=initialLayer(layers);
-          const list=merging&&/\.sqlite$/i.test(files[0].name);
+          const list=merging;
           if(list||layers.length>1){
             if(list&&presetLayer){
               if(!layers.some(l=>l.name===presetLayer&&(l.crs||l.tableOnly)))throw Error('The requested layer is unavailable. Choose a listed layer.');
@@ -880,9 +880,9 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                 <button
                   id="data-open"
                   onClick={() => file.current.click()}
-                  title={merging?t('Choose a CSV, TSV or spatial dataset'):t('Load a spatial dataset as overlay')}
+                  title={merging?t('Choose a CSV, TSV, database table or spatial dataset'):t('Load a spatial dataset as overlay')}
                 >
-                  {t(sqlite?'Open SQLite…':'Open file…')}
+                  {t(remote==='sqlite'?'Open SQLite…':remote==='gpkg'?'Open GeoPackage…':'Open file…')}
                 </button>
                 <button id="data-source" onClick={()=>setConnection('postgis')}>{t('Connect to Data Source')}…</button>
                 <input
@@ -891,12 +891,13 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   hidden
                   multiple
                   ref={file}
-                  accept={sqlite?'.sqlite':merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
+                  accept={localDatabase?'.'+remote:merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
                   onChange={(e) => {
                     const input = [...e.target.files];
                     e.target.value = '';
                     if (input.length){
-                      if(sqlite&&(input.length!==1||!/\.sqlite$/i.test(input[0].name)))setError(t('Choose a SQLite database.'));
+                      if(localDatabase&&(input.length!==1||!input[0].name.toLowerCase().endsWith('.'+remote)))
+                        setError(t(remote==='sqlite'?'Choose a SQLite database.':'Choose a GeoPackage database.'));
                       else upload(input);
                     }
                   }}

@@ -1,4 +1,8 @@
 {
+  "Open GeoPackage…": "打开 GeoPackage…",
+  "Choose a GeoPackage database.": "请选择 GeoPackage 数据库。",
+  "Choose a SQLite or GeoPackage source for a table name.": "指定表名时请选择 SQLite 或 GeoPackage 数据源。",
+  "Choose a CSV, TSV, database table or spatial dataset": "选择 CSV、TSV、数据库表或空间数据集",
   "Output table": "输出表",
   "Stack matching keys or append new records to a separate table.": "按键匹配记录，将新记录追加到单独的表中。",
   "Append records to a separate table.": "将记录追加到单独的表中。",
