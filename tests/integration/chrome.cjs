@@ -151,6 +151,7 @@ if (sql) {
     32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     209:['folder209.json'],
+    432:['folder209.json'],
     208:['towns208.mif','towns208.mid','areas208.tab','areas208.map','areas208.id','areas208.dat'],
     207:['towns207.sqlite'],
     380:['Records375.sqlite'],

@@ -141,10 +141,22 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
       if(inspect==='layers'||layer!==undefined||seen.has('sqlite')||gdb){
-        const layers=await featureLayers(query,path);
+        const layers=await featureLayers(query,path,gdb);
         if(inspect==='layers')return {layers};
         const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);
         if(!entry)throw Error('Select a feature table from this database.');
+        if(entry.tableOnly&&name==='temp_geoda_import'&&!inspect){
+          const src='ST_Read('+path+', layer := '+literal(entry.name)+')';
+          const columns=(await query('DESCRIBE SELECT * FROM '+src,513)).rows;
+          if(!columns.length||columns.length>512)throw Error('Choose a table with 1–512 columns.');
+          const max=Math.min(LIMIT,Math.floor(8000000/columns.length));
+          if(columns.some(([,t])=>!['SMALLINT','INTEGER','BIGINT','VARCHAR','FLOAT','DOUBLE','BOOLEAN','DATE','TIMESTAMP','TIME'].includes(t)))
+            throw Error('Choose scalar attributes and one supported geometry column.');
+          const select=columns.map(([key,t])=>ident(key)+(['BIGINT','DATE','TIMESTAMP','TIME'].includes(t)?'::VARCHAR':'')).join(',');
+          const {rows}=await query('SELECT '+select+' FROM '+src+' LIMIT '+(max+1),max+1);
+          if(!rows.length||rows.length>max)throw Error('Choose 1–100,000 rows and at most eight million cells.');
+          return require('./columnar376.cjs').attributeTable(columns,rows);
+        }
         if(!entry.crs)throw Error('Missing or unsupported layer CRS.');
         if(inspect==='extent'){
           // Scan the selected feature stream in source units, without
@@ -242,6 +254,7 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer,preserveCrs);
+      if(source.csv)return source;
       try {
         const converted = await query(
           'SELECT * EXCLUDE (geometry), ST_AsGeoJSON(ST_Force2D(geometry))::VARCHAR AS ' +

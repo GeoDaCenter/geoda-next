@@ -75,4 +75,4 @@ async function parquet(path,query){
   const select=[...fields.map(quote),'ST_AsGeoJSON(ST_Force2D('+shape+'))::VARCHAR'].join(',');
   return features(fields,await read(select),crs);
 }
-module.exports={parquet};
+module.exports={parquet,attributeTable};

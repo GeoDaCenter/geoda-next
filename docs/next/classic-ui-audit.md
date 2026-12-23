@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.3。变量属性见 4.12–4.12.2|
@@ -1763,6 +1763,14 @@ visit430.cjs 在 Electron 中文和 Chromium 英文通过。空期 2005 省略�
 对照 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与旧版 Regression。Oaxaca 底部每个时间组逐年展开，双击 p_PHA (2020) 给 Y，p_PHA (2010) 给 X，Run 后独立报告右键可 Copy。570 行，旧版 R² 0.024698、截距 70.9664、斜率 0.0899919、F 14.3836。
 
 Next 的候选、移除再添加、因变量框、协变量框、独立报告及协方差表均用时期标签，跳过空期。MCP / WebMCP 保留 fields、names 的计算列，另有 inputLabels 和 coefficientLabels。geoda_regression_rows 读取当次报告，不随播放器改写。visit431.cjs 两端修正列表参数同名遮蔽后通过，R² 0.02469781、截距 70.96638945、斜率 0.08999193，核对 F、重开、Queen Lag 的 W_p_PHA (2020)。此项只改经典对话框和工具说明，未改估计器。
+
+### 1.13　File Geodatabase 普通表 · 阶段 432
+
+参照[卷一文件选择器](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File → New → ESRI File Geodatabase 选临时库，Layer names 同时列出 towns 和 Annual。旧版重复询问一次，选 Annual 后直接进入 Table，2 行 5 列。数据来自阶段 380 导出的普通表。
+
+Desktop DuckDB ST_Read_Meta 和 Web GDAL Worker 都保留零几何列的表。两端复用 Parquet 的类型化表格转换与 Rust 表格导入，普通表无 CRS。MCP / WebMCP 的 geoda_connect_source 预选 gdb 和 layer，仍由用户指定目录。只读，标量，至多 512 列、100,000 行、八百万个单元格，64 MiB 输入与表格转换上限。
+
+visit432.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 FileList。Electron 中文、Chromium 英文各自通过。空间层可选，属性表显示无几何。核对 008 / 009、中文、负小数、空值和 geoda_id 列，保存 .gda 后重开键值保持。
 
 ## 复核依据
 

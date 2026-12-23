@@ -14,7 +14,8 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
     const info=dataset.info||await g.ogrinfo(dataset);
     if(gdb){
       if(info.driverShortName!=='OpenFileGDB')throw Error('Expected a File Geodatabase.');
-      const layers=info.layers.filter(l=>l.geometryFields?.length===1).map(l=>{
+      const layers=info.layers.filter(l=>l.geometryFields?.length<=1).map(l=>{
+        if(!l.geometryFields.length)return {name:l.name,rows:l.featureCount??-1,tableOnly:true};
         const field=l.geometryFields[0],id=field.coordinateSystem?.projjson?.id;
         const crs=id?.authority==='EPSG'&&/^\d+$/.test(id.code)?'EPSG:'+id.code:null;
         return {name:l.name,rows:l.featureCount??-1,geometry:field.type,crs};
@@ -23,6 +24,24 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
         new Set(layers.map(l=>l.name.toLowerCase())).size!==layers.length)throw Error('Expected 1–1,024 unique vector layer names.');
       if(layer===null)return self.postMessage({layers});
       const selected=layers.find(l=>l.name===layer);
+      if(selected?.tableOnly){
+        const fields=info.layers.find(l=>l.name===layer).fields;
+        if(!fields?.length||fields.length>512)throw Error('Choose a table with 1–512 columns.');
+        const max=Math.min(100000,Math.floor(8000000/fields.length));
+        const types={Integer:'INTEGER',Integer64:'VARCHAR',Real:'DOUBLE',String:'VARCHAR',Date:'VARCHAR',Time:'VARCHAR',DateTime:'VARCHAR'};
+        const columns=fields.map(({name,type})=>{
+          if(!Object.hasOwn(types,type))throw Error('Choose scalar attributes and one supported geometry column.');
+          return [name,types[type]];
+        });
+        // Keep 64-bit IDs as strings before crossing JSON's numeric boundary.
+        const file=await g.ogr2ogr(dataset,['-f','GeoJSON','-limit',String(max+1),'-mapFieldType','Integer64=String',layer],'attributes');
+        const bytes=await g.getFileBytes(file);
+        if(bytes.length>64*1024*1024)throw Error('Converted table exceeds 64 MiB.');
+        const {features}=JSON.parse(new TextDecoder().decode(bytes));
+        if(!features.length||features.length>max)throw Error('Choose 1–100,000 rows and at most eight million cells.');
+        const rows=features.map(({properties:p})=>columns.map(([name])=>p&&Object.hasOwn(p,name)?p[name]:null));
+        return self.postMessage({columns,rows});
+      }
       if(!selected?.crs)throw Error('Select a feature layer with a supported EPSG code.');
       info.layers=[info.layers.find(l=>l.name===layer)];
     }else if(info.driverShortName!=='MapInfo File')throw Error('Expected MapInfo data.');

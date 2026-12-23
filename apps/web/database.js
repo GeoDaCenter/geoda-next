@@ -61,7 +61,8 @@ export async function packageFile(bytes,layer,kind='gpkg'){
     require('../shared/gdb209.cjs').validate(bytes);
     const result=await vectorRead({files:[new File([bytes],'input.gdb.zip')],gdb:true,layer,preserveCrs:true});
     if(layer===null)return result;
-    geojson=result.geojson;
+    if(result.columns)({csv,options}=require('../sql/columnar376.cjs').attributeTable(result.columns,result.rows));
+    else geojson=result.geojson;
   }else{
     if(layer===null)return readSpatial(start,files,{list:true});
     ({geojson,csv,options}=await readSpatial(start,files,{layer,preserveCrs:true}));
