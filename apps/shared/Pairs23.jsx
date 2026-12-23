@@ -1,5 +1,6 @@
 import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
+import {expandedColumns,periodLabel,periodColumns,groupOf} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
 import {histogramColors} from './histogramColors.mjs';
@@ -234,16 +235,22 @@ function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}){
   </>
 }
 
-export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFit,...linked}){
+export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,initialFit,...linked}){
   const t=usePlotText();
   const saved=view?.kind===kind?view:null,v=saved?.options;
-  const names=Object.keys(data.columns);
+  const names=expandedColumns(Object.keys(data.columns),time);
+  const labelFor=f=>periodLabel(time,f);
   const scatter=kind==='distanceScatter';
   const title=t(scatter?'Distance Scatter Plot':'Spatial Correlogram');
   const example=names.includes('COORD_X')&&names.includes('COORD_Y');
   const [fields,setFields]=useState(saved?.fields??[names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
+  // Correlograms have a local time choice. Distance scatter accepts
+  // multiple periods at once. Both analyses retain fixed physical fields.
+  const [clock,setClock]=useState(time?.index??0);
+  const group=groupOf(time,fields[0]);
+  const period=group?group.fields.indexOf(fields[0]):time?.labels[clock]!=null?clock:0;
   const [o,configure]=useState(()=>({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
-    variableDistance:'euclidean',metric:example||data.epsg!==4326?'euclidean':'km',bins:10,
+    variableDistance:'euclidean',metric:'euclidean',bins:10,
     half:false,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
     size:scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000,
     sampling:'distinct',diagonal:false,...samplingSeed(read128()),span:.75,degree:2,family:'gaussian',
@@ -311,8 +318,9 @@ export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFi
   },[]);
   useEffect(()=>{
     if(!r)return;
-    record?.(fields,recipe(r.draws?.seed??+o.seed),pairSummary(data.keys,r));
-  },[r,axis,showStatus,precision,stats,points,range,palette]);
+    record?.(fields,recipe(r.draws?.seed??+o.seed),{...pairSummary(data.keys,r),
+      ...(time?{inputLabels:fields.map(labelFor),coordinateLabels:JSON.parse(location).fields.map(labelFor)}:{})});
+  },[r,axis,showStatus,precision,stats,points,range,palette,time]);
   function reset(){
     if(r)record?.(null,null);
     result(null);note('');setEditor(false)
@@ -340,7 +348,7 @@ export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFi
     }catch(err){note(err.message)}finally{setBusy(false)}
   }
   function edit(p){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
-  const options=names.map(n=><option key={n}>{n}</option>);
+  const options=names.map(n=><option key={n} value={n}>{labelFor(n)}</option>);
   function pick(k,label,dict){
     return <label>{t(label)}<select aria-label={label} value={o[k]} onChange={e=>edit({[k]:e.target.value})}>
       {dict?Object.entries(dict).map(([s,v])=><option key={s} value={s}>{t(v)}</option>):options}
@@ -391,7 +399,7 @@ export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFi
       <button>{t('Apply')}</button>
     </form>}
   </>;
-  return <AnalysisFrame className="pairs23" pageLabel={t} heading={title+' · '+fields.join(', ')+(scatter&&r?' ('+format(r.count)+' '+t('data points')+')':'')}
+  return <AnalysisFrame className="pairs23" pageLabel={t} heading={title+' · '+fields.map(labelFor).join(scatter?' / ':', ')+(scatter&&r?' ('+format(r.count)+' '+t('data points')+')':'')}
     result={r} {...{busy,error,onClose}} selected={linked.selected} rows={data.keys.length} onSelect={linked.onSelect}
     actions={<>
       <button type="button" data-edit-smoother="" aria-expanded={editor} onClick={()=>setEditor(!editor)}>
@@ -408,10 +416,28 @@ export function Pairs23({data,kind,epoch,owner,onClose,run,view,record,initialFi
       <h3>{t(scatter?'Distance Plot Parameters':'Correlogram Parameters')}</h3>
       <fieldset disabled={busy}>
         {scatter?<VariablePicker id="distance-variables" title="Select Variables (Multi-Selection)"
-          columns={names} fields={fields} onChange={next=>{reset();setFields(next)}}/>:
-          <label>{t('Variable')}
-            <select aria-label="Variables" value={fields[0]??''} onChange={e=>{reset();setFields([e.target.value])}}>{options}</select>
-          </label>}
+          labelFor={labelFor} columns={names} fields={fields} onChange={next=>{reset();setFields(next)}}/>:
+          <div className={time?.groups.length?'pair-xy':undefined}>
+            <label>{t('Variable')}
+              <select aria-label="Variables" value={fields[0]??''} onChange={e=>{
+                reset();setClock(period);setFields([e.target.value]);
+              }}>
+                {periodColumns(names,time,period).map(([field])=><option key={field} value={field}>{labelFor(field)}</option>)}
+              </select>
+            </label>
+            {!!time?.groups.length&&<label>{t('Time')}
+              <select data-pair-period="" value={period} onChange={e=>{
+                const at=+e.target.value;
+                if(group&&!group.fields[at])return;
+                setClock(at);
+                if(group){reset();setFields([group.fields[at]])}
+              }}>
+                {time.labels.map((label,i)=><option key={i} value={i} disabled={!!group&&!group.fields[i]}>
+                  {group&&!group.fields[i]?label+' · '+t('<placeholder>'):label}
+                </option>)}
+              </select>
+            </label>}
+          </div>}
         {scatter&&pick('variableDistance','Variable Distance',{euclidean:'Euclidean',cityblock:'Manhattan',rootL1:'GeoDa legacy · √Manhattan'})}
         {scatter&&o.variableDistance==='rootL1'&&<small>{t('GeoDa’s original Manhattan option takes the square root of the sum of absolute standardized differences. Choose Manhattan for the sum itself.')}</small>}
         {pick('source','Coordinates',{geo:'Geometric centroids',xy:'X and Y fields'})}
@@ -496,7 +522,8 @@ const style=`
 .pairs23 select[multiple]{min-height:108px}
 .pairs23 button{cursor:pointer}.pairs23 button:hover{background:#e1f3f4}
 .pairs23 label.pair-flag:not(.vp-row),.pairs23 .pair-options label{display:flex;align-items:center;gap:5px}
-.pairs23 .pair-xy{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.pairs23 .pair-xy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pairs23 .pair-xy:has([data-pair-period]){grid-template-columns:minmax(0,2fr) minmax(72px,1fr)}
 .pairs23 .pair-launch{position:sticky;bottom:-15px;padding:12px 0;background:#f5f8fb;display:flex;gap:10px}
 .pairs23 .pair-launch button:first-child{flex:1;color:white;background:#076e73;border-color:#076e73}
 .pairs23 .pair-launch button:disabled{opacity:.6;cursor:wait}

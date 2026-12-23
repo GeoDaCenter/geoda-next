@@ -30,7 +30,7 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3，分期指标见 19.17.2–19.19.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–5，含分期、缺期及固定纵轴|
-|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
+|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–5，含分期选择与 148,104 对实测|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.7，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，下一项 Averages Chart|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.4，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，下一项 Regression|
@@ -1711,6 +1711,14 @@ visit423 中文 Electron / Metal 和英文 Chromium / Wasm 通过。Oaxaca CATMA
 Next 单列和双列选择器禁用占位符。右键时间变量选项分别控制两期，MCP / WebMCP 通过 sync、syncSecond 和 geoda_time_seek 操作。跟随的两列保持相对期差，遇缺期或与固定列重合时保留原组合并提示。差分固定，局部结果的关联图继续由源窗口控制。时空相关、回归表和四列保存对话框补齐中英文和实际时期。
 
 visit424 中文 Electron / Metal 和英文 Chromium / Wasm 均通过，Oaxaca 570 行四窗并存。B 缺期保留 A/B，C 联动到 p_PHA10 与 p_PJOB20，固定第二变量回 A 并重开 .gda 后仍为 p_PHA00 与 p_PJOB20。D 单变量 I=0.28606363535，99 次置换 p=0.01，与独立同种子计算的均值及 p 一致，EB 0.26802138820，差分 0.27889133288。见 runs/phase424。
+
+### 21.5　相关图时期与距离散点图跨期多选 · 阶段 425
+
+旧版 Oaxaca 实开 Space 两入口。相关图单选 p_PHA，Time 由 2000 改 2010，Apply 后关闭参数，标题仍为 2010，Options 有 Change Parameters、LOWESS、View、Save Results。距离散点图末尾三期分别列出，Shift+↓ 同选 2010、2020，默认欧氏距离，最大距离 2.22995，标题 148,104 个点。教材卷一 [参数](https://lanselin.github.io/introbook_vol1/pics/pics14/14_13_correlogram_parms.png) 与 [平滑图](https://lanselin.github.io/introbook_vol1/pics/pics14/14_17_smoothed_dist_scatplot.png)。
+
+Next 相关图按组选择并禁止空期，散点和坐标列按期展开。MCP / WebMCP 摘要提供 inputLabels、coordinateLabels，字段名保持物理列。新开窗口默认欧氏距离，地理坐标单位提示为度，可切换弧距。已保存的项目沿用其原距离单位。
+
+visit425 中文 Electron / Metal 与英文 Chromium / Wasm 通过。Oaxaca 570 个质心，2010 相关图 10 组、162,165 对。跨期散点图切换全局时间保持两期，Rust 截断值 2.22994916865386，最后一对距离 2.22989754001977，实际 148,104 对。另用 Shapely 独立计算全部质心的两两欧氏距离，中点 2.22994916865382，同计数。见 runs/phase425。
 
 ## 复核依据
 
