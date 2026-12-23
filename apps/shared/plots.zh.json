@@ -1,4 +1,7 @@
 {
+  "Default displayed decimal places in Table": "表格默认显示小数位数",
+  "Full precision": "完整精度",
+  "Applies to real columns set to Automatic. Editing and exports keep the original values.": "适用于显示小数位设为自动的实数列。编辑和导出保留原值。",
   "LOWESS": "局部加权平滑 (LOWESS)",
   "Standardize Variables": "变量标准化",
   "PCA": "主成分分析 (PCA)",

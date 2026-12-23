@@ -23,6 +23,7 @@ import { BrushMenu } from './Brush17.jsx';
 import {recentFiles,browserSource} from '../shared/recent101.cjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
+import {readTableDigits} from '../shared/DataPreferences.tsx';
 import {menuText} from '../shared/translations.cjs';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
@@ -547,6 +548,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          tableDigits:readTableDigits,
           projectFiles:()=>origins.describe(latest.current.scene.project),
           promptProject(filename){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first.');

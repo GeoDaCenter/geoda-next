@@ -1,4 +1,5 @@
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
+import {DataPreferences,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
 import React,{useEffect,useState} from 'react';
@@ -7,6 +8,8 @@ import {defaults128,read128,save128,observe128,ranges128} from './preferences128
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
 
 export function Preferences128({state,onClose}){
+  const [tab,setTab]=useState('System'),[digits,setDigits]=useState(undefined);
+  const savedDigits=useTableDigits();
   const language=useLanguage(),t=usePlotText();
   const [languageDraft,pickLanguage]=useState(null);
   const appearance=useToolbarIcons();
@@ -24,6 +27,7 @@ export function Preferences128({state,onClose}){
     try{
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      if(digits!==undefined){saveTableDigits(digits);setDigits(undefined)}
       saveToolbarIcons(icons);
       if(theme)chooseAppearance(theme);
       if(languageDraft)setLanguage(languageDraft);
@@ -39,7 +43,19 @@ export function Preferences128({state,onClose}){
     <form noValidate onSubmit={e=>{e.preventDefault();submit(true)}} onKeyDown={e=>{
       if(e.key==='Escape'){e.stopPropagation();onClose()}
     }}>
-      <h3>{t('System')}</h3>
+      <div className="pref-tabs" role="tablist" aria-label={t('Preferences')}>
+        {['System','Data'].map(name=>
+          <button type="button" key={name} role="tab" id={'pref-tab-'+name}
+            aria-selected={tab===name} tabIndex={tab===name?0:-1} aria-controls="pref-panel"
+            onKeyDown={e=>{
+              if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+              e.preventDefault();
+              const next=e.key==='Home'?'System':e.key==='End'?'Data':tab==='System'?'Data':'System';
+              setTab(next);document.getElementById('pref-tab-'+next).focus();
+            }} onClick={()=>setTab(name)}>{t(name)}</button>)}
+      </div>
+      <section id="pref-panel" role="tabpanel" aria-labelledby={'pref-tab-'+tab}>
+      {tab==='System'?<>
       <label className="appearance-choice">
         {t('Language')}
         <select id="pref-language" value={languageDraft??language}
@@ -67,9 +83,12 @@ export function Preferences128({state,onClose}){
         <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
       <p>{t('Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.')}</p>
+      </>:<DataPreferences t={t} digits={digits===undefined?savedDigits:digits}
+        change={v=>{setDigits(v);status(false);warn('')}}/>}
+      </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setDigits(defaultDigits);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>
@@ -82,7 +101,10 @@ const css=`
 .pref128 .appearance-choice{margin-bottom:10px;font-weight:600}
 .pref128 .appearance-choice select{font:inherit;padding:5px 12px;min-width:135px;border:1px solid #bdcedb;border-radius:5px}
 .pref128 form{padding:14px 16px;max-width:530px;margin:auto}
-.pref128 h3{margin:0 0 6px;font-size:15px;color:#116981}
+.pref128 .pref-tabs{display:flex;justify-content:center;gap:4px;margin-bottom:12px}
+.pref128 .pref-tabs button{min-width:95px}
+.pref128 .pref-tabs [aria-selected=true]{background:#146b80;color:white}
+.pref128 footer{margin-top:14px}
 .pref128 fieldset{display:grid;gap:9px;border:1px solid #c6d5df;background:white;border-radius:8px;padding:10px 14px}
 .pref128 legend{font-weight:600}
 .pref128 label,.pref128 fieldset div,.pref128 footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -100,6 +122,6 @@ const css=`
 .pref128 button{cursor:pointer;border:1px solid #adbfcd;border-radius:5px;padding:5px 10px;background:white;color:#1e4156}
 .pref128 button:hover{border-color:#146b80}
 .pref128 [type=submit]{background:#146b80;color:white}
-.pref128 button:first-child{margin-right:auto}
+.pref128 footer button:first-child{margin-right:auto}
 .pref128 [role=alert]{color:#a63726}.pref128 [role=status]{color:#066249}
 `;

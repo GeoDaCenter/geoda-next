@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.4。Spatial Join 见 5.3、5.3.1–2。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10，分块见 6.11，精度见 6.12，跨期坐标与多选见 6.13|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8，率图自定义断点见 7.9，共址图见 7.10，率图解释见 7.11，主菜单共址图和保存见 7.12，独立地图连接图见 7.13，率图连接图见 7.14，对照率图保存见 7.15，对照率图连接图见 7.16，跨期变量见 7.17，时间同步见 7.18|
@@ -90,7 +90,7 @@
 |Rename Variable|标题、New variable name、预填字段、OK、Cancel|右键 Shape_Area 时预填并锁定目标列。测试取消后读取原始值，另外通过工具执行重命名并校验值|
 |Add Variable|默认 Real，插在第一个字段前。无名称时不能添加，整数禁用小数位|两端已核对。Next 还可设置初值和日期类型|
 |Delete Variable(s)|初始未选择，Delete 禁用，另有 Close|从顶部菜单进入时无预选。右键可预选当前字段。保留依赖检查和输入确认。未在旧版执行删除|
-|Setup Number Formatting|Decimal、Thousands、Reset to default、OK、Cancel|两端校验分隔符不同，支持逗号小数、句点分组、空格或无分组。保存为本地显示偏好，列的显式格式优先。初次启动保留原始数字显示|
+|Setup Number Formatting|Decimal、Thousands、Reset to default、OK、Cancel|两端校验分隔符不同，支持逗号小数、句点分组、空格或无分组。保存为本地显示偏好，列的显式格式优先。实数默认显示 6 位，完整精度选项见 4.12.3|
 |Encode|提供现有表的多种编码|支持按列预览、转换、撤销，原始字节无法还原则拒绝写回。另保留编码文件导入，见 4.9|
 
 ## 地图窗口工具栏
@@ -2056,6 +2056,12 @@ Desktop MCP 与 WebMCP 的 geoda_save_as.dbfAliases 预填源名、输出名，�
 在旧版 Quantile: ppov_10 打开 GeoDa → Preferences… → System，Language 列出系统默认、中英法葡俄西。展开后 Escape 收起，Close 回到地图。对照卷一第 2 章打开数据菜单与格式图（02_2、02_3）。Next 当前提供 English / 简体中文，在 Preferences 选择后 Apply 或 OK 才改变个人设置。桌面原生菜单、工具栏弹出菜单和 Web 菜单共享词典，用命令 ID 路由。操作系统提供的菜单项仍由系统决定语言。未承诺其他四种语言已翻译。
 
 `visit478.cjs` 在 Desktop Electron/Metal 与 Chromium 各用 Oaxaca 切到中文再切回英文，核对 25 项工具提示和辅助标签、File → New、Explore → Matrix、Edit → Category、无时间组时禁用 Time Player。MCP 和 WebMCP 切换前后以同一 epoch 读取 ppov_10 前两行一致。语言是本机显示偏好，不改变工具参数。另用 `menu-labels478.cjs` 检查 125 项静态文字、New 菜单与新值语境及恰好名为 Map 的自定义标题。
+
+### 4.12.3　Preferences → Data 的表格显示精度 · 阶段 479
+
+旧版 GeoDa Preference Setup → Data 的默认显示位数为 6，Edit Variable Properties 的 Oaxaca 实数字段 ppov_10 等显示 6，ID 整数列留空。参考卷一第 2 章 02_8 的 Integer、Real、String 类型，以及 PreferenceDlg::OnDisplayDecimal 刷新已打开表格的逻辑。Next 用 System / Data 分页，支持键盘切换。自动实数列默认六位，也可选 0–15 或完整精度。按 Apply 确认，草稿可取消。列覆盖优先，存储精度和字段原值独立。Data 其他设置分项跟进。
+
+`visit479.cjs` 在 Electron/Metal 和 Chromium 用 Carjackings 实测，已打开表格中 Longitude 从 −87.648175 切到 −87.65，双击编辑仍为 −87.648174955，Latitude 独立 0 位显示 42。恢复默认后取消仍为 2。MCP 与 WebMCP 的 geoda_table_properties 返回 effectiveDigits 2 / 0，geoda_table_read 前两行不变。修复分页组件变量作用域后两端通过。严格 TS 检查通过，另用 TypeScript 检查 210 个 JSX 文件的未定义标识符，并通过内存移除 digits 声明的反例。
 
 ## 复核依据
 

@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "main": "apps/desktop/main.cjs",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && node tools/check-jsx-names.cjs",
     "pretest": "npm run typecheck",
     "prepare:data": "python3 tools/prepare.py",
     "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx apps/desktop/study.jsx --bundle --minify --loader:.wgsl=text --loader:.png=dataurl --outdir=dist && node tools/classroom.cjs dist/classroom.html && node tools/maplibre.cjs dist",

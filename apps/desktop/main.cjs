@@ -95,6 +95,11 @@ const send = (cmd) => {
 };
 // Only the main renderer owns native chrome. The other windows subscribe
 // to profile changes and use the same resolved color scheme.
+let profileDigits;
+ipcMain.on('table-digits',(event,value)=>{
+  if(event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
+    (value===null||Number.isInteger(value)&&value>=0&&value<=15))profileDigits=value;
+});
 let menuLanguage='en';
 ipcMain.on('map-language',(event,language)=>{
   if(fullToolbar&&event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
@@ -1442,6 +1447,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        tableDigits:()=>profileDigits,
         projectFiles:()=>origins.describe(latest.project),promptProject,
         dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
         join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),

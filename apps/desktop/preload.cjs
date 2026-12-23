@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 ipcRenderer.on('map-options',(_,id)=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id})));
 contextBridge.exposeInMainWorld('geo', {
+  tableDigits:value=>ipcRenderer.send('table-digits',value),
   mapLanguage:code=>ipcRenderer.send('map-language',code),
   appearance:choice=>ipcRenderer.send('appearance',choice),
   drop: (file,epoch) => {

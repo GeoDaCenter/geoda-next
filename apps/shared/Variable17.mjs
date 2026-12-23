@@ -32,9 +32,10 @@ export function systemSeparators(locale){
 }
 
 const formatters=new Map();
-export function displayValue(value,format,separators) {
+export function displayValue(value,format,separators,defaultDigits) {
   if (typeof value!=='number' || !format) return value;
-  const {digits,style='plain'}=format;
+  const {style='plain'}=format;
+  const digits=format.digits??(format.kind==='number'?defaultDigits:null);
   if (style==='plain') {
     const text=digits==null?value:value.toFixed(digits);
     if(!separators)return text;

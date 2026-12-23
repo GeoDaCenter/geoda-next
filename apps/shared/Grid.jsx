@@ -1,5 +1,6 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import {useTableDigits} from './DataPreferences.tsx';
 import {usePlotText} from './locale.jsx';
 import { groupGrid } from './time20.mjs';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
@@ -78,12 +79,12 @@ function CellInput({cell,close,apply}) {
 
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, missing, order, widths, variables, sourceColumns, editor, separators }) {
+  function Cells({ values, missing, order, widths, variables, sourceColumns, editor, separators, digits }) {
     return order.map((index) => {
       const value = missing.has(index)?null:values[index];
       const diagnostic = index >= sourceColumns;
       const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6))
-        : displayValue(value,variables?.[index]?.format,separators);
+        : displayValue(value,variables?.[index]?.format,separators,digits);
       return (
         <td
           key={index}
@@ -99,7 +100,7 @@ const Cells = memo(
       );
     });
   },
-  (a, b) => a.missing===b.missing && a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
+  (a, b) => a.digits===b.digits && a.missing===b.missing && a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
 export function Grid({ stats, client }) {
@@ -244,6 +245,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const anchor = useRef(null);
   const viewport = useRef(null);
   const dragged = useRef(null);
+  const digits=useTableDigits();
   const [separators,changeSeparators]=useState(readSeparators);
   const [showSeparators,configure]=useState(false);
   const [variable,setVariable] = useState(null);
@@ -592,7 +594,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   data-rank={showRanks?start+index+1:undefined}>
                   {key}
                 </th>
-                <Cells missing={grouped.missing} separators={separators} editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
+                <Cells digits={digits} missing={grouped.missing} separators={separators} editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
                   apply={variable=>client.apply({epoch,variable})} close={()=>editInline(v=>v===inline?null:v)}/>} : null}
                   values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
               </tr>

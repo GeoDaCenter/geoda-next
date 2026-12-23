@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {usePlotText} from './locale.jsx';
+import {useTableDigits} from './DataPreferences.tsx';
 import { dbfRange, displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
 import { formats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
 import { InsertPosition } from './Result117.jsx';
@@ -37,6 +38,8 @@ export function VariableDialog({request,page,stats,client,close}) {
   const dialog=useRef(null);
   const fields=page.columns.slice(0,page.sourceColumns);
   const entries=page.variables;
+  const defaultDigits=useTableDigits();
+  const automatic=t('Automatic')+' ('+(defaultDigits??t('Full precision'))+')';
   const action=request.action;
   const cell=action==='cell', drop=action==='dropVariable', add=action==='addVariable';
   const rename=action==='rename', properties=action==='properties', formatOnly=action==='format';
@@ -180,7 +183,7 @@ export function VariableDialog({request,page,stats,client,close}) {
     </select></>;
   const precision=<select aria-label={t('Display decimals')} id="variable-digits" disabled={format.kind!=='number'}
     value={format.digits??''} onChange={e=>setFormat({...format,digits:e.target.value===''?null:Number(e.target.value)})}>
-    <option value="">{format.kind==='number'?t('Automatic'):'—'}</option>
+    <option value="">{format.kind==='number'?automatic:'—'}</option>
     {Array.from({length:16},(_,i)=><option value={i} key={i}>{i}</option>)}
   </select>;
   return (
@@ -211,7 +214,7 @@ export function VariableDialog({request,page,stats,client,close}) {
                 <span data-edit="name">{f}</span><span data-edit="type">{t(typeNames[kind])}</span>
                 {context}<span data-edit="width">{entries[i].format.dbf?.width??'—'}</span>
                 <span data-edit="decimals">{entries[i].format.dbf?.decimals??'—'}</span>
-                <span data-edit="digits">{kind==='number'?digits??t('Automatic'):'—'}</span>
+                <span data-edit="digits">{kind==='number'?digits??defaultDigits??t('Full precision'):'—'}</span>
                 <span>{entries[i].missing}</span>
               </button>
             })}
@@ -301,7 +304,7 @@ export function VariableDialog({request,page,stats,client,close}) {
                 <option value="dot">1.234,56</option>
               </select>
             </label>
-            <p>{t('Display only')} · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
+            <p>{t('Display only')} · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format,undefined,defaultDigits)}</output></p>
           </>}
           {converting&&<ConversionPreview result={result}/>}
           {!converting && !cell && !add && !rename && (!drop||targets.length===1) && preview!=null && <p>{t('Current sample')} · {String(preview)}</p>}
