@@ -10,6 +10,8 @@ struct View {
   pixel: f32,
   count: u32,
   selection: u32,
+  fade: f32,
+  scatter: u32,
 }
 @group(0) @binding(0) var<storage, read> marks: array<Mark>;
 @group(0) @binding(1) var<storage, read> flags: array<u32>;
@@ -36,7 +38,8 @@ struct Quad {
   let xy = mark.xyuv.xy;
   var center = xy;
   var unit = vec2f(1.,0.);
-  var halfSize = vec2f(mark.size + select(0., 1., overlay));
+  let preserve = view.scatter != 0u && (mark.kind == 6u || mark.kind == 3u);
+  var halfSize = vec2f(mark.size + select(0., 1., overlay && !preserve));
   switch mark.kind {
     case 0u, 5u: { // Box body or histogram bin with bottom-aligned selected count
       var dims = mark.xyuv.zw;
@@ -52,7 +55,7 @@ struct Quad {
       halfSize = vec2f(n*.5,select(mark.size*.5,1.,overlay));
     }
     case 4u, 9u: { halfSize = vec2f(mark.size); }
-    case 3u: { halfSize = vec2f(select(1.,1.5,overlay)); }
+    case 3u: { halfSize = vec2f(select(1.,1.5,overlay && !preserve)); }
     default: {}
   }
   let local = signXY * (halfSize + view.pixel);
@@ -60,24 +63,27 @@ struct Quad {
   var color = unpack4x8unorm(mark.color);
   if (mark.kind == 4u || mark.kind == 9u) {
     // Bubbles retain their category, area and fill opacity when brushed.
-    if (!overlay && view.selection != 0u) { color.a *= .18; }
+    if (!overlay && view.selection != 0u) { color.a *= view.fade; }
   } else if (mark.kind == 8u) {
     if (overlay) { color.a = 1.; }
-    else if (view.selection != 0u) { color.a *= .18; }
+    else if (view.selection != 0u) { color.a *= view.fade; }
   } else if (mark.kind == 5u) {
     // GeoDa's multicolor histogram shows the selected fraction in the
     // original bin color, dimming the remainder of each bar.
-    if (!overlay && view.selection != 0u) { color.a *= .18; }
+    if (!overlay && view.selection != 0u) { color.a *= view.fade; }
   } else if (mark.kind == 7u) {
     if (overlay || hits == 2u) {
       let rgb = u32(mark.xyuv.z);
       color = vec4f(f32(rgb >> 16u),f32((rgb >> 8u) & 255u),f32(rgb & 255u),select(255.,102.,hits == 2u)) / 255.;
     }
+  } else if (preserve) {
+    if (overlay) { color.a = 1.; }
+    else if (view.selection != 0u) { color.a *= view.fade; }
   } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
-  else if (view.selection != 0u) { color.a *= .84; }
+  else if (view.selection != 0u && mark.key != 0u) { color.a *= view.fade; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
   let kind = select(mark.kind,10u,mark.kind==4u && !overlay && view.selection!=0u);
-  return Quad(vec4f(pos,0.,1.),local,halfSize,color,select(kind,2u,overlay && mark.kind==6u));
+  return Quad(vec4f(pos,0.,1.),local,halfSize,color,select(kind,2u,overlay && mark.kind==6u && !preserve));
 }
 @fragment fn fragment(q:Quad) -> @location(0) vec4f {
   let edge = abs(q.local)-q.radius;
@@ -85,7 +91,7 @@ struct Quad {
   let d = select(outer,abs(outer+0.55)-0.55,q.kind==6u);
   // Keep a visible 1px outline even for fully transparent bubble fills.
   let outline = (q.kind==4u || q.kind==10u) && d > -1.;
-  let opacity = select(q.color.a,select(.18,1.,q.kind==4u),outline);
+  let opacity = select(q.color.a,select(view.fade,1.,q.kind==4u),outline);
   let alpha = opacity * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
   var rgb = select(q.color.rgb,q.color.rgb*.7,outline);
   if (q.kind == 7u) {

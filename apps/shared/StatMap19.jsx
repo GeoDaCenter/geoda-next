@@ -19,6 +19,7 @@ import {pointPicker} from './pointPicker.ts';
 import {registerLisaMap} from './lisa-image.mjs';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
+import {usePlotAlpha} from './PlotTransparency.tsx';
 import {MapColors,useLisaPerimeter} from './LisaAppearance.jsx';
 import {useMatchHeat} from './MatchHeat.jsx';
 import {mapHeatStyle,mapShapeStyle} from './view-state.cjs';
@@ -105,8 +106,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [editing,setEditing]=useState(null);
   const night=useDark();
   const visual=tools?.appearance&&displayMap(tools.appearance,night);
+  const plotAlpha=usePlotAlpha();
   const profile=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
-  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram,profile);
+  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram,profile,plotAlpha);
   const click=useLegendClick(visual&&title);
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,

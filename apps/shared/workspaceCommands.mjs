@@ -93,11 +93,11 @@ const perKind={...pairArgs,
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['useProfileAlpha','outlines','boundary','background',...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
-  cartogram:['syncFields','naturalBreaks','selectionAlpha','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
+  cartogram:['useProfileAlpha','syncFields','naturalBreaks','selectionAlpha','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['movieAction','frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
-  SCATTER:['axisFixed','displayFixed','fixed','shape','origin','status','span','iterations','delta','digits','axisDigits','point','background','line','syncX','syncY','timeScale','timeScaleX','timeScaleY','standard','lowess','linear','regimes','statistics'],
+  SCATTER:['useProfileAlpha','unselectedAlpha','axisFixed','displayFixed','fixed','shape','origin','status','span','iterations','delta','digits','axisDigits','point','background','line','syncX','syncY','timeScale','timeScaleX','timeScaleY','standard','lowess','linear','regimes','statistics'],
   box:[...distributionStyle,'hinge','count'],
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
@@ -118,7 +118,8 @@ export const selectionAlphaSchema={...list(2,2,integer(0,255)),
   description:'Selected and unselected opacity, 0 transparent to 255 opaque. Active during selection only. Maps default to [255,80], cartograms to [255,50].'};
 const plotArgs={
   selectionAlpha:selectionAlphaSchema,
-  useProfileAlpha:{...bool,description:'Set true to clear a map selection opacity override and follow local preferences.'},
+  useProfileAlpha:{...bool,description:'Set true to clear a map, cartogram or SCATTER selection opacity override and follow local preferences.'},
+  unselectedAlpha:{...integer(0,255),description:'SCATTER opacity for unselected points during brushing. 0 transparent, 255 opaque.'},
   mapGraph:{...connectionStyle,description:'Overlay a named weights matrix on mapView, colocation or rate maps. Update individual settings. An empty object resets the overlay.',
     properties:{matrix:string(1024),...connectionStyle.properties}},
   naturalBreaks:{...choice('classic','exact'),description:'mapView, cartogram or rate map geojenks only. Classic GeoDa seed 123456789 (new maps) or exact Jenks.'},
@@ -555,6 +556,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     return view;
   }
   const o={...initial(kind,rows),...prior?.options,...patch};
+  if(kind==='SCATTER'&&patch.useProfileAlpha!=null){
+    if(!patch.useProfileAlpha||patch.unselectedAlpha!=null)throw Error('Choose unselectedAlpha or useProfileAlpha=true.');
+    delete o.unselectedAlpha;
+  }
   if(kind==='SCATTER'&&'timeScale' in patch){
     if('timeScaleX' in patch||'timeScaleY' in patch)throw Error('Set timeScale or individual axis scales');
     delete o.timeScaleX;

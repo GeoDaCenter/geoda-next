@@ -1,3 +1,4 @@
+import {PlotTransparency,usePlotAlpha} from './PlotTransparency.tsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {useCanvasImage} from './CanvasImage.jsx';
 import {PrecisionDialog,LowessDialog,smoothDefaults} from './PlotSettings.jsx';
@@ -40,6 +41,8 @@ function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOption
     Color:<>
       {Object.entries({line:'Regression Line',point:'Point',background:'Background'}).map(([id,label])=>
         <label key={id}>{t(label+' Color')}<input type="color" value={v[id]} onChange={e=>change(id,e.target.value)}/></label>)}
+      <PlotTransparency id="scatter-alpha" value={v.resolvedAlpha} t={t} change={n=>change('unselectedAlpha',n)}/>
+      <button disabled={v.unselectedAlpha==null} onClick={()=>change('unselectedAlpha',undefined)}>{t('Use profile defaults')}</button>
       <button onClick={()=>change('background',undefined)}>{t('Use theme background')}</button>
     </>,
     'Save & Export':<>
@@ -105,7 +108,9 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
   const dark=useDark();
   const background=v.background??paper(dark);
   const night=darkPaper(background);
-  const display={...v,background,night,point:v.point??(night?'#83c1ff':'#2453bb'),line:v.line??(night?'#dca1ed':'#7d328e')};
+  const plotProfile=usePlotAlpha();
+  const resolvedAlpha=v.unselectedAlpha??plotProfile;
+  const display={...v,resolvedAlpha,background,night,point:v.point??(night?'#83c1ff':'#2453bb'),line:v.line??(night?'#dca1ed':'#7d328e')};
   // Respect the initial pair chosen in the dialog, even if the player is
   // parked on another period. Only an actual time change advances both.
   const lastPeriod=useRef(time?.index);
@@ -193,13 +198,13 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
     const [x,y]=names.map((name,i)=>scatterAxis(columns[name],timeLimits?.[i],v.axisDigits,v.axisFixed));
-    return {kind:'SCATTER',scales:{x,y},t,paper:background,contextMenu:true,columns,names,labels,timeLimits,shape:v.shape,standard:v.standard,
+    return {kind:'SCATTER',unselectedAlpha:resolvedAlpha,scales:{x,y},t,paper:background,contextMenu:true,columns,names,labels,timeLimits,shape:v.shape,standard:v.standard,
       curve:v.lowess&&values?translate(values,my,sy):[],point:display.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
-  },[ready,t,background,names,axesInfo,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,display.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
+  },[ready,resolvedAlpha,t,background,names,axesInfo,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,display.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
-    const summary={revision,...fit,axes:options.scales,...(hasPeriods?{axisLabels:labels,timeLimits,missingPeriods:gaps}:{})};
+    const summary={revision,...fit,unselectedAlpha:resolvedAlpha,axes:options.scales,...(hasPeriods?{axisLabels:labels,timeLimits,missingPeriods:gaps}:{})};
     if(data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
         const pair=names.map(f=>options.columns[f][i]);

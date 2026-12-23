@@ -94,7 +94,7 @@ export function saveMapAlpha(value){
   }catch{throw Error('Could not save this preference.')}
   refreshAlpha();
 }
-export const selectionAlpha=(style,cartogram=false,profile=currentAlpha)=>style?.selectionAlpha??(cartogram?[255,50]:profile);
+export const selectionAlpha=(style,cartogram=false,profile=currentAlpha,plotAlpha=50)=>style?.selectionAlpha??(cartogram?[255,plotAlpha]:profile);
 
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,

@@ -1,4 +1,7 @@
 {
+  "Plot selection transparency": "图表选区透明度",
+  "Unselected observations": "未选中的观测值",
+  "Unselected observations in 2D plots and cartograms fade during selection.": "刷选时，二维图表和变形地图中未选中的观测值会按此设置淡化。",
   "Map selection transparency": "地图选区透明度",
   "Use profile defaults": "使用个人默认值",
   "Maps without their own selection settings use these values.": "未单独设置选区透明度的地图使用这些值。",

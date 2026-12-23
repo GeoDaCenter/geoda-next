@@ -102,6 +102,8 @@ export async function plotGPU(canvas, probe, onLoss) {
     if (uploaded !== scene) upload(scene);
     selection(scene, selected, mask);
     words[4] = Number(selected.length > 0);
+    params[5] = scene.fade;
+    words[6] = Number(scene.scatter);
     device.queue.writeBuffer(flags, 0, mask);
     device.queue.writeBuffer(view, 0, params);
     const encoder = device.createCommandEncoder();

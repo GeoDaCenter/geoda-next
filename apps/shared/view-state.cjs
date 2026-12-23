@@ -587,6 +587,10 @@ function viewState(kind,fields,options={},rect){
     for(const key of ['manual','count'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
   }
   for(const k of flags)if(typeof options[k]==='boolean')view.options[k]=options[k];
+  if(kind==='SCATTER'&&options.unselectedAlpha!=null){
+    if(!Number.isInteger(options.unselectedAlpha)||options.unselectedAlpha<0||options.unselectedAlpha>255)return null;
+    view.options.unselectedAlpha=options.unselectedAlpha;
+  }
   if(kind==='SCATTER'||kind==='matrix'||kind==='conditional'){
     for(const k of ['point','line','background'])if(typeof options[k]==='string'&&/^#[0-9a-f]{6}$/i.test(options[k]))view.options[k]=options[k];
     if(['rectangle','circle','line'].includes(options.shape))view.options.shape=options.shape;

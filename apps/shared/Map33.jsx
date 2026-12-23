@@ -1,6 +1,7 @@
 import {usePlotText} from './locale.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
+import {usePlotAlpha} from './PlotTransparency.tsx';
 import {SelectionTransparency} from './SelectionTransparency.tsx';
 import {coloredClasses,recolor,mapStyle,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
@@ -99,6 +100,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
     const list=theme.legend.map((_,i)=>i===index?value:style.categoryOutlines?.[i]||'');
     change({categoryOutlines:list.some(Boolean)?list:undefined,outlines:true,boundary:false});
   }
+  const plotAlpha=usePlotAlpha();
   const profile=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
   const visual=displayMap(style,useDark());
   const ranks=theme.legend[index].ranks;
@@ -184,9 +186,9 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
         {!independent&&<label>{t('Show Status Bar')}<input id="map-show-status" type="checkbox" checked={!style.hide_status}
           onChange={e=>change({hide_status:!e.target.checked})}/></label>}
       </div>
-      <SelectionTransparency t={t} value={selectionAlpha(style,cartogram,profile)}
+      <SelectionTransparency t={t} value={selectionAlpha(style,cartogram,profile,plotAlpha)}
         change={selectionAlpha=>change({selectionAlpha})}/>
-      {!cartogram&&style.selectionAlpha&&<button type="button" id="legend-use-profile"
+      {style.selectionAlpha&&<button type="button" id="legend-use-profile"
         onClick={()=>change({selectionAlpha:undefined})}>{t('Use profile defaults')}</button>}
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>{t('Copy Legend to Clipboard')}</button>

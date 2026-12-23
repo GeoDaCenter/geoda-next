@@ -1,3 +1,4 @@
+import {defaultPlotAlpha,usePlotAlpha} from './PlotTransparency.tsx';
 import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {plotNumber,histogramAxes} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
@@ -463,6 +464,7 @@ export function makeScene(ctx, W, H, opts) {
     curve: smooth,
     axes,
     lineAlpha,pcp:kind==='pcp',
+    scatter:kind==='SCATTER',fade:(opts.unselectedAlpha??defaultPlotAlpha)/255,
     classicBox:kind==='box'||kind==='timebox'||kind==='conditional'&&facet==='box',
     hollow:kind==='conditional'||kind==='timebox'||kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
@@ -483,13 +485,9 @@ function sphereFill(ctx,p,j,color){
   ctx.fillStyle=g;
 }
 
-function fallbackLayer(scene, canvas) {
-  const { points, palette, colors, lines, curve, bars, boxes } = scene;
-  const base = document.createElement('canvas');
-  base.width = canvas.width;
-  base.height = canvas.height;
-  const ctx = base.getContext('2d');
-  ctx.scale(scene.dpr, scene.dpr);
+// Guides and fitted curves are not observations. Keep them legible even at zero opacity.
+function drawGuides(ctx,scene) {
+  const {boxes,curve}=scene;
   function stroke(coords, color, width) {
     ctx.beginPath();
     for (const [x, y] of coords) ctx.lineTo(x, y);
@@ -529,13 +527,28 @@ function fallbackLayer(scene, canvas) {
       2.5
     );
   }
+  if (curve.length) stroke(curve, teal, 2.7);
+}
+
+function fallbackLayer(scene, canvas) {
+  const {points,palette,colors,lines,bars} = scene;
+  const base = document.createElement('canvas');
+  base.width = canvas.width;
+  base.height = canvas.height;
+  const ctx = base.getContext('2d');
+  ctx.scale(scene.dpr, scene.dpr);
   for (const b of bars) {
     ctx.fillStyle = b.color || blue;
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
-  if (curve.length) stroke(curve, teal, 2.7);
   ctx.globalAlpha = scene.lineAlpha;
-  for (const l of lines) stroke(l.coords, l.color || blue, 1.15);
+  ctx.lineWidth = 1.15;
+  for (const l of lines) {
+    ctx.beginPath();
+    for(const [x,y] of l.coords)ctx.lineTo(x,y);
+    ctx.strokeStyle=l.color||blue;
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
   const dense = !scene.bubble && points.count > 50000;
   if (!dense) ctx.globalAlpha = scene.opacity ?? 0.72;
@@ -664,7 +677,11 @@ function paintBubble(ctx,scene,j){
 
 function fallbackPaint(ctx, canvas, scene, slots, n) {
   scene.base ??= fallbackLayer(scene, canvas);
-  ctx.globalAlpha = slots.size && !scene.sphere ? (scene.pcp||scene.bubble||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
+  ctx.save();
+  ctx.scale(scene.dpr, scene.dpr);
+  drawGuides(ctx,scene);
+  ctx.restore();
+  ctx.globalAlpha = slots.size && !scene.sphere ? scene.fade : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
@@ -684,6 +701,20 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
     for (let j = 0; j < points.count; j++) {
       if (!slots.has(points.slots[j])) continue;
       if(scene.bubble){paintBubble(ctx,scene,j);continue;}
+      if(scene.scatter){
+        const color=scene.palette[scene.colors[j]];
+        if(points.count>50000){
+          ctx.fillStyle=color;
+          ctx.fillRect(points.x[j]-1,points.y[j]-1,2,2);
+        }else{
+          ctx.beginPath();
+          ctx.arc(points.x[j],points.y[j],points.radius[j],0,Math.PI*2);
+          ctx.strokeStyle=color;
+          ctx.lineWidth=1.1;
+          ctx.stroke();
+        }
+        continue;
+      }
       if(scene.sphere)ctx.fillStyle=scene.highlight;
       if (!scene.bubble && points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
       else {
@@ -801,6 +832,8 @@ function anchor(scene) {
 const camera = [35, 23];
 export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, navigate, setAngles, exportPlot, overlay, adjacent, children }) {
   const dark=useDark();
+  const profile=usePlotAlpha();
+  const unselectedAlpha=options.unselectedAlpha??profile;
   const canvas = useRef(),
     layout = useRef(),
     marks = useRef(),
@@ -853,7 +886,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       const el=canvas.current,width=el.clientWidth,height=el.clientHeight;
       if(!scene.current||!width||!height)return null;
       const {selected,overlay,adjacent}=latest.current;
-      const recipe={...options,night:darkPaper(options.paper??paper(dark))};
+      const recipe={...options,unselectedAlpha,night:darkPaper(options.paper??paper(dark))};
       return {root:el.closest('.xp-root'),width,height,pixels:el.width,
         draw(ctx,scale){
           ctx.save();
@@ -866,7 +899,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         }};
     };
     return () => { exportPlot.current = null; };
-  }, [exportPlot,dark,options]);
+  }, [exportPlot,dark,options,unselectedAlpha]);
   function stop() {
     cancelAnimationFrame(tick.current);
     tick.current = undefined;
@@ -935,7 +968,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       ctx.resetTransform();
       ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
-      const model = makeScene(ctx, W, H, {...options,night:darkPaper(options.paper??paper(dark))});
+      const model = makeScene(ctx, W, H, {...options,unselectedAlpha,night:darkPaper(options.paper??paper(dark))});
       scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay, adjacent: latest.current.adjacent };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       if(model.bubble&&options.reportBubbles){
@@ -962,7 +995,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [options, probe,dark]);
+  }, [options, probe,dark,unselectedAlpha]);
   useLayoutEffect(() => {
     if (!scene.current) return;
     scene.current.overlay = overlay;
