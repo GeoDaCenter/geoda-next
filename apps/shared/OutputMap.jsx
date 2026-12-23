@@ -23,35 +23,7 @@ import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
-function InferenceSettings({model,apply,close}){
-  const t=usePlotText();
-  const {inference,permutations}=model.result;
-  const [method,choose]=useState(model.correction??'alpha');
-  const [input,change]=useState(String(inference.alpha));
-  const value=method==='alpha'?Number(input):inference.alpha;
-  const submit=e=>{
-    e.preventDefault();
-    if(value>0&&value<=1)apply({threshold:value,correction:method});
-  };
-  return <form className="lisa-popup" role="dialog" aria-label={t('Inference Settings')} data-linked-inference=""
-    style={{position:'absolute',inset:0,height:'fit-content',margin:'auto',width:'min(390px,96%)'}}
-    onSubmit={submit} onContextMenu={e=>e.stopPropagation()}
-    onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape')close()}}>
-    <div className="xp-row"><h3>{t('Inference Settings')} ({permutations} {t('permutations')})</h3></div>
-    {Object.entries({bonferroni:'Bonferroni Bound',fdr:'False Discovery Rate',alpha:'Input significance'}).map(([key,label])=>
-      <div className="xp-row" key={key}>
-        <label style={{flex:1}}><input type="radio" name="correction" checked={key===method} value={key}
-          onChange={()=>choose(key)}/>{t(label)}</label>
-        {key==='alpha'?<input aria-label={t(label)} type="number" min="0" max="1" step="any" required value={input}
-          onFocus={()=>choose('alpha')} onChange={e=>{choose('alpha');change(e.target.value)}} disabled={method!=='alpha'}/>:
-          <output data-bound={key}>{Number(inference[key].toPrecision(6))}</output>}
-      </div>)}
-    <div className="xp-row">
-      <button className="lisa-main" type="submit" disabled={!(value>0&&value<=1)}>{t('OK')}</button>
-      <button type="button" onClick={close}>{t('Close')}</button>
-    </div>
-  </form>;
-}
+import {InferenceSettings} from './InferenceSettings.tsx';
 
 function SaveLinked({model,host,close}){
   const t=usePlotText();
@@ -299,7 +271,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     {opened==='conditional'&&<ConditionalVariables variables={m.variables} field={m.result.fields[0]}
       close={close} apply={conditional=>{close();infer({conditional})}}/>}
     {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
-    {opened==='inference'&&<InferenceSettings model={m} close={close} apply={action=>{close();infer(action)}}/>}
+    {opened==='inference'&&<InferenceSettings linked t={t} result={m.result} correction={m.correction} close={close} apply={action=>{close();infer(action)}}/>}
     <LisaPeriodNotice issue={m.periodIssue} time={time}/>
     {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}

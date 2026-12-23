@@ -5,6 +5,8 @@
   "license": "GPL-3.0-or-later",
   "main": "apps/desktop/main.cjs",
   "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run typecheck",
     "prepare:data": "python3 tools/prepare.py",
     "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx apps/desktop/study.jsx --bundle --minify --loader:.wgsl=text --loader:.png=dataurl --outdir=dist && node tools/classroom.cjs dist/classroom.html && node tools/maplibre.cjs dist",
     "build": "npm run prepare:data && node apps/sql/build.cjs --native && npm run build:ui && bash tools/cargo.sh build --release --locked",
@@ -65,7 +67,9 @@
     "sql.js": "1.14.1"
   },
   "devDependencies": {
+    "@types/react": "19.2.18",
     "electron": "42.9.0",
-    "esbuild": "0.27.7"
+    "esbuild": "0.27.7",
+    "typescript": "5.9.3"
   }
 }

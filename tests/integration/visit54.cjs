@@ -54,6 +54,7 @@ async function multi54(kind,step,arg){
     await set('#lisa26-filter','0.01');
     await click('#lisa26-inference');
     await click('#lisa26-bonferroni');
+    await click('#lisa26-apply');
     await wait(()=>counts()[1]===23);
     const adjusted=counts();
     await click('#lisa26-select');

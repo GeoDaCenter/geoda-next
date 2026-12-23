@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，PCA 分期、连选与报告另存见 19.1.3–4，MDS 分期、精度、单位、保存和三维图见 19.2.6–9，t-SNE 回放、日志和核心数值见 19.3.3–5，年度下限和聚类摘要见 19.4.2–3 / 19.5.2–3，质心加权与报告见 19.6.2–3 / 19.7.2–3 / 19.8.2–3，密度聚类年度、阈值与历史见 19.9.2–3 / 19.10.2–3，空间约束见 19.11.2–19.14.2，连通修复与树划分摘要见 19.11.3–19.14.3，百分比下限与摘要见 19.15.2–3 / 19.16.3–4，分期指标见 19.17.2–19.19.2，指标与独立报告见 19.17.3–19.19.3|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–7，含分期选择与 148,104 对实测，另核对滑块和整层半对角线|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.5，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.3，回到第 1 项复核数据入口|
@@ -1974,6 +1974,12 @@ visit464 中文 Electron / Metal 及英文 Chromium / Wasm 通过。两种上限
 Next 统一主窗、显著性子窗、对照视图和图例编辑器的色带索引。标准阈值保留各档原色，非标准阈值合为一档，原始 p 值与 Rust 推断不变。仍用 p ≤ 表达上界。低于分辨率时由禁用改为中英文提示，并在 MCP / WebMCP 摘要返回 permutationFloor。geoda_lisa_map 的各档返回精确 threshold 和 paletteIndex。
 
 visit465 中文 Electron / Metal、英文 Chromium / Wasm 均通过。0.05 → 0.025 → 0.01 → 0.0001 的计数依次为 382/92/57/39、431/139、474/57/39、570，与实开旧版一致。检查全部 570 条自定义分类、首 100 条跨步骤 p 值、图例色号和父子窗口同步。visit291 更新精度提示断言后复核 Bonferroni 和 FDR，同样通过。见 runs/phase465/custom.png 和 floor.png。
+
+### 22.2.5 / 22.3.2 / 22.4.2　共享显著性推断对话框与 TSX · 阶段 466
+
+- 在旧版 GeoDa 依次打开差分、EB、单变量 Local Geary、Gi 和 Gi*。默认输出聚类图，可勾选显著性图，差分与 EB 另可勾散点图，G 系列默认行标准化。对照教材 [差分](https://lanselin.github.io/introbook_vol1/pics/pics16/16_04_differential_local.png)、[EB](https://lanselin.github.io/introbook_vol1/pics/pics16/16_05_eblocal_sig.png)、[Geary](https://lanselin.github.io/introbook_vol1/pics/pics17/17_06_unins_LG.png)、[Gi*](https://lanselin.github.io/introbook_vol1/pics/pics16/16_16_gistar.png)。右键 Significance Filter → Custom Inference 三选一，点 OK 生效。
+- 主窗口和显著性图共用 InferenceSettings.tsx。Bonferroni 与 FDR 使用上次应用的 α，切回手动保留草稿，0 禁止提交。保留主窗口检验排序。中英文提示和键盘取消。统计仍由 Rust 计算。首个严格 TSX 组件及 npm run typecheck 已接入 pretest，范围见 [TS 说明](typescript.md)。
+- 阶段 466 通过类型检查、Electron/Metal 中文深色及 Chromium 英文，含 MCP/WebMCP 开窗、阈值和父子摘要。Oaxaca Queen，999 次置换，seed 123456789，6 段，α = 0.025 均为一档绿色。显著数与旧版逐项一致，p_P614NS 2010 减 2000 为 50，EB peduc_20 / ppov_20 为 153（只复核界面及数值，百分数不是有效事件和人口示例），peduc_20 的 Geary 为 153，Gi 和 Gi* 都为 139。截图 runs/phase466/{diffLocal,ebLocal}.png。
 
 ## 复核依据
 

@@ -1,3 +1,4 @@
+import {InferenceSettings} from './InferenceSettings.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {groupOf,periodColumns,lisaPeriods,periodLabel} from './time20.mjs';
 import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
@@ -566,7 +567,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const [visible,toggle]=useState({cluster:saved?.cluster??!join,significance:saved?.significance??!classic,scatter:saved?.scatter??false});
   const [chooseOutputs,promptOutputs]=useState(classic&&!saved);
   const [draftOutputs,stageOutputs]=useState(null);
-  const [method,adjust]=useState(saved?.correction??'alpha'),[target,input]=useState(String(saved?.threshold??.05));
+  const [method,adjust]=useState(saved?.correction??'alpha');
   const [save,rename]=useState([]);
   const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const variables=useMemo(()=>{
@@ -822,7 +823,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       if(getis)normalize(useRows);
       promptOutputs(false);
       pendingAxes.current=null;
-      editSettings(false);inspectBox(null);setGroups(null);compare(right);accept(getis?{...next,standard:useRows}:next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
+      editSettings(false);inspectBox(null);setGroups(null);compare(right);accept(getis?{...next,standard:useRows}:next);adjust(recipe?.correction??method);condition(partition);
     });
   }
   function classifyBox(method){
@@ -862,7 +863,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         }
         accept({...result,inference});
       }
-      setGroups(null);adjust(method);input(String(alpha));
+      setGroups(null);adjust(method);
     });
   }
   function components(mutual){
@@ -956,7 +957,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   function submenu(id,label,key){
     return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{t(label)}</button>;
   }
-  const customInference=()=>{input(String(result.inference.alpha));show('Custom Inference')};
+  const customInference=()=>show('Custom Inference');
   const filterSelect=result&&<select id="lisa26-filter" aria-label="Significance Filter" title="Significance Filter"
     disabled={busy||!!popup} value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
     onChange={e=>e.target.value==='custom'?customInference():filter(e.target.value)}>
@@ -1176,7 +1177,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} {t('selected')}</span>
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
-    {popup==='Show As Conditional Map'?<ConditionalVariables variables={variables} field={result.fields[0]}
+    {popup==='Custom Inference'?<InferenceSettings linked={false} {...{result,t,busy,error}} correction={method}
+      close={()=>show('')} ranked={()=>show('Ranked Tests')} apply={({threshold,correction})=>filter(threshold,correction)}/>:
+      popup==='Show As Conditional Map'?<ConditionalVariables variables={variables} field={result.fields[0]}
       recipe={split?.recipe} allowInline={portable&&!join} inline={join||!portable||!!split&&!detached}
       apply={conditional} close={()=>show('')} {...{busy,error}}/>:popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?getisSaveTitle(result,t):
@@ -1243,23 +1246,6 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         </div>
         <small>{t('GeoDa starts one random stream per CPU range. Use 6 to reproduce the textbook examples.')}</small>
         <div className="xp-row"><button className="lisa-main" disabled={!ready} onClick={()=>calculate()}>{t('Run')}</button></div>
-      </>}
-      {popup==='Custom Inference'&&<>
-        <div className="xp-row">
-          <label>{t('Target α')}<input type="number" step="any" min={0} max={1} id="lisa26-alpha" value={target} onChange={e=>input(e.target.value)}/></label>
-          <button id="lisa26-apply" onClick={()=>filter(target)}>{t('Apply')}</button>
-        </div>
-        <div className="xp-row">
-          {Object.entries({bonferroni:'Bonferroni Bound',fdr:'False Discovery Rate'}).map(([key,label])=>
-            <button key={key} id={'lisa26-'+key} aria-pressed={method===key} onClick={()=>filter(target,key)}>
-              {t(label)}{+target===result.inference.alpha?' · '+format(result.inference[key]):''}
-            </button>)}
-        </div>
-        <div className="xp-row">
-          <button id="lisa46-ranked" onClick={()=>show('Ranked Tests')}>{t('Ranked Tests…')}</button>
-          <small>Uses the last applied α of {result.inference.alpha}</small>
-        </div>
-        <small>{result.inference.tested} valid local tests · Minimum possible pseudo p-value {view.floor}</small>
       </>}
     </fieldset>}
   </section>;
