@@ -10,7 +10,7 @@ mod density56;
 use crate::{
     dataset::{Dataset, Geometry},
     projection::planar,
-    spectral::{transform, transformation, Transform},
+    spectral::{transform_with_scales, transformation, Scales, Transform},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -70,7 +70,7 @@ impl Default for Options {
         }
     }
 }
-fn inputs(ds: &Dataset, x: &[String], o: &Options) -> Result<Rows, String> {
+fn inputs(ds: &Dataset, x: &[String], o: &Options) -> Result<(Rows, Scales), String> {
     let n = ds.keys.len();
     let mut rows: Rows = if o.mds {
         if o.epsg.is_some() || o.method != Method::Hdbscan {
@@ -94,16 +94,18 @@ fn inputs(ds: &Dataset, x: &[String], o: &Options) -> Result<Rows, String> {
             })
             .collect::<Result<_, _>>()?
     } else {
-        return transform(ds, x, &o.transform);
+        return transform_with_scales(ds, x, &o.transform);
     };
+    let mut scales = Vec::with_capacity(2);
     for j in 0..2 {
         let v = rows.iter().map(|p| p[j]).collect::<Vec<_>>();
         let (a, b) = transformation(&v, n, "coordinates", &o.transform)?;
+        scales.push((a, b));
         for row in &mut rows {
             row[j] = (row[j] - a) / b;
         }
     }
-    Ok(rows)
+    Ok((rows, scales))
 }
 type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
 type Edge = (usize, usize, f64);
@@ -398,7 +400,7 @@ fn hierarchy(nodes: &[Edge], sizes: &[usize], o: &Options) -> (Vec<usize>, Value
     )
 }
 
-fn summarize(rows: &Rows, raw: &[usize]) -> (Value, Vec<Vec<usize>>) {
+fn summarize(rows: &Rows, raw: &[usize], scales: &Scales) -> (Value, Vec<Vec<usize>>) {
     let n = rows.len();
     let cols = rows[0].len();
     let mut ids = vec![vec![]; n + 1];
@@ -438,7 +440,14 @@ fn summarize(rows: &Rows, raw: &[usize]) -> (Value, Vec<Vec<usize>>) {
     } else {
         None
     };
+    // Keep the fit and sums of squares in transformed space. Only
+    // non-noise observations contribute to either set of centers.
+    let original: Rows = centers
+        .iter()
+        .map(|row| row.iter().zip(scales).map(|(v, (a, b))| a + b * v).collect())
+        .collect();
     let result = json!({"values":values,"groups":groups,"noise":ids[0],"centers":centers,"within":within,
+        "originalCenters":original,
         "metrics":{"totalSS":total,"withinSS":wss,"fit":fit,"sizes":groups.iter().map(Vec::len).collect::<Vec<_>>(),"noise":ids[0].len()}});
     (result, groups)
 }
@@ -482,7 +491,7 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     {
         return Err("Heat Map requires a point layer with raw planar coordinates.".into());
     }
-    let rows = inputs(ds, x, &o)?;
+    let (rows, scales) = inputs(ds, x, &o)?;
     if heat && rows[0].len() != 2 {
         return Err("Select projected X and Y.".into());
     }
@@ -564,7 +573,7 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
             labels
         }
     };
-    let (mut result, groups) = summarize(&rows, &raw);
+    let (mut result, groups) = summarize(&rows, &raw, &scales);
     // Bound the optional order comparison separately from full path matrices.
     if o.method == Method::Dbscan && n <= 1000 {
         result["borders"] = borders94::audit(&groups, &core, radius, &d);

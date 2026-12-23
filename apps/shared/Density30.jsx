@@ -1,3 +1,5 @@
+import {ReportTextArea} from './TextReport.jsx';
+import {densityText} from './Partition18.jsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {usePlotText} from './locale.jsx';
 import {clusterPages} from './ClusterPages.jsx';
@@ -267,7 +269,7 @@ function Condensed({result:r,selected,onSelect}){
   </details>;
 }
 
-export function DensityResults({time,output,update,menu,popup,switchLayer,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
+export function DensityResults({time,epoch,reports=[],output,update,menu,popup,switchLayer,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
   const t=usePlotText();
 
   const labelFor=f=>periodLabel(time,f);
@@ -302,9 +304,9 @@ export function DensityResults({time,output,update,menu,popup,switchLayer,view,r
       radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
       ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:db?{panel,mapSpace:input?'input':'geography'}:{})},
       heat?{bandwidth:o.coreField?null:r.radius,automaticBandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
-        {...densityStatistics(data.keys,r,hdb),
+        {...densityStatistics(data.keys,r,hdb),reportCount:reports.length,outputs:{densityReports:reports},
           ...(time&&o.source!=='points'?{inputLabels:fields.map(labelFor)}:{})});
-  },[r,o,fields,time,color,show,opacity,graph,roles,settings,layer,panel]);
+  },[r,o,fields,time,color,show,opacity,graph,roles,settings,layer,panel,reports]);
   const roleView=o.method==='dbscan'&&roles;
   const palette=db?dbColor:clusterPalette(r);
   const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):
@@ -397,10 +399,15 @@ export function DensityResults({time,output,update,menu,popup,switchLayer,view,r
       {hdb&&<p>HDBSCAN · {t('Min Cluster Size')} {o.minSize} · {t('Min Points')} {o.minPts} · {t(transforms[o.transform])} · {t(distances[o.distance])}</p>}
       {db&&<p>{methods[o.method]} · ε {fmt(r.radius)} · {t('Min Points')} {o.minPts} · {t(transforms[o.transform])} · {t(distances[o.distance])}</p>}
       <p>{t('Noise excluded')} · {t('Within SS')} {fmt(r.metrics.withinSS)} · {t('Total SS')} {fmt(r.metrics.totalSS)} · BSS / TSS {fmt(r.metrics.fit)}</p>
+      <strong>{t('Cluster centers · original units')}</strong>
       <div style={{overflow:'auto'}}><table><thead><tr><th>{t('Cluster')}</th><th>N</th>
         {(o.source==='mds'?['V1s','V2s']:o.source==='points'?['X','Y']:fields).map(c=><th key={c}>{o.source==='fields'?labelFor(c):c}</th>)}<th>{t('Within SS')}</th>
-      </tr></thead><tbody>{r.centers.map((row,i)=><tr key={i}><td>{i+1}</td><td>{r.groups[i].length}</td>
+      </tr></thead><tbody>{r.originalCenters.map((row,i)=><tr key={i}><td>{i+1}</td><td>{r.groups[i].length}</td>
         {row.map((v,j)=><td key={j}>{fmt(v)}</td>)}<td>{fmt(r.within[i])}</td></tr>)}</tbody></table></div>
+      <details data-density-text="">
+        <summary>{t('Report history')} ({reports.length}) · {t('Latest report first')}</summary>
+        <ReportTextArea title={t('Cluster summary')} name={o.method+'-summary'} text={reports.join('\n------\n')} epoch={epoch} height={310}/>
+      </details>
     </details>}
     {!heat&&!r.groups.length&&<p role="status">{t('No clusters found. Adjust the parameters and run again.')}</p>}
     <Save method={o.method} key={db?r.radius:undefined} output={!heat?output:undefined} onSaved={!heat?()=>update({panel:'map'}):undefined} {...{data,run,result:r,mds:o.source==='mds'}}/>
@@ -413,14 +420,14 @@ function dbPanel(o,r,data){
   return data.geometry?.length||r?.points[0].length===2?'map':'summary';
 }
 function densityStatistics(keys,r,hdb){
-  const stats=clusterSummary(keys,r.values,r.groups.map(ids=>ids.length),r.noise.length,hdb?r:null);
+  const stats={...clusterSummary(keys,r.values,r.groups.map(ids=>ids.length),r.noise.length,hdb?r:null),
+    originalCenters:r.originalCenters,groupSS:r.within,withinSS:r.metrics.withinSS,totalSS:r.metrics.totalSS};
   if(hdb)return {...stats,retained:r.hierarchy.branches.filter(b=>b.selected).map(b=>b.id),
     branches:keys.length<=1000?r.hierarchy.branches.map(({id,parent,birth,death,stability,size,selected})=>({id,parent,birth,death,stability,size,selected})):undefined,
     scoreBreaks:r.hierarchy.scoreBreaks,tieOrder:r.tieOrder,tiedEdges:r.tiedEdges,fit:r.metrics.fit};
   const roles=r.values.map((_,i)=>densityRole(r,i));
   if(stats.members)Object.assign(stats.members,{roles,core:r.core});
   return {...stats,radius:r.radius,bandwidth:r.bandwidth,fit:r.metrics.fit,centers:r.centers,
-    withinSS:r.metrics.withinSS,totalSS:r.metrics.totalSS,
     core:roles.filter(v=>v==='Core').length,border:roles.filter(v=>v==='Border').length};
 }
 
@@ -460,6 +467,17 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
   const xy=['X','Y'].every(k=>Object.hasOwn(data.columns,k));
   const [o,set]=useState(()=>({...densitySettings(kind,data),epsg:projected,...view?.options}));
   const [fields,choose]=useState(()=>view?.fields.length?view.fields:heat&&bank?['COORD_X','COORD_Y']:heat||bank?pair(data):[]);
+  // Retain only the ten newest text snapshots, never the pairwise graphs.
+  const [reports,setReports]=useState([]);
+  function accept(r,next){
+    if(!heat){
+      const labels=next.source==='mds'?['V1s','V2s']:next.source==='points'?['X','Y']:fields.map(labelFor);
+      const text=densityText(data.name,methods[next.method],next,labels,r,t);
+      setReports(previous=>[text,...previous.slice(0,9)]);
+    }
+    set(next);
+    show(r);
+  }
   const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [suggestion,pending]=useThreshold(db,o,fields,data,run,!busy&&!result);
   const suggested=result?.bandwidth??suggestion;
@@ -475,12 +493,12 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
     wait(true);fail('');
     try{
       if(pending.current)await pending.current;
-      const r=await run(densitySpec(next,fields,data));set(next);show(r);
+      const r=await run(densitySpec(next,fields,data));accept(r,next);
     }catch(err){fail(err.message)}finally{wait(false)}
   }
   useEffect(()=>{
     if(!view)return;
-    if(initialFit)show(initialFit);
+    if(initialFit)accept(initialFit,o);
     else if(autoRestore(view,data))submit(o);
     else fail(t('Review the restored fields and press Run to recompute.'));
   },[]);
@@ -504,10 +522,13 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
   function summary(action){
     const el=article.current.querySelector('[data-db-report]');
     if(action==='all')return window.getSelection()?.selectAllChildren(el);
-    if(action==='copy')return navigator.clipboard.writeText(window.getSelection()?.toString()||el.innerText).catch(e=>fail(e.message));
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([el.innerText],{type:'text/plain;charset=utf-8'}));
-    a.download=o.method+'-summary.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    if(action==='copy'){
+      const selection=window.getSelection();
+      const text=selection&&el.contains(selection.anchorNode)&&selection.toString()||reports.join('\n------\n');
+      return navigator.clipboard.writeText(text).catch(e=>fail(e.message));
+    }
+    el.querySelector('[data-density-text]').open=true;
+    el.querySelector('[data-save-report]').click();
   }
   function showSave(){
     const save=article.current.querySelector('.d30-save');
@@ -605,7 +626,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
     </form>
     <article ref={article}>{!result&&<div className="top21"><strong>{n} {t('observations')} · {selected.length} {t('selected')}</strong>
       <button onClick={()=>link.onSelect([],'replace')}>{t('Clear Selection')}</button></div>}
-      {result?<DensityResults {...{time,output,update,menu,popup,switchLayer,view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
+      {result?<DensityResults {...{time,epoch,reports,output,update,menu,popup,switchLayer,view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           t('Run to inspect the clusters. Select a legend class or brush the points to update linked views.')}</p>}
     </article>

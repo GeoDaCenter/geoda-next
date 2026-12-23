@@ -202,6 +202,24 @@ function centerReport(lines,r,labelFor,t,subtitle,o){
   return lines.join('\n')+'\n';
 }
 
+export function densityText(name,method,o,labels,r,t){
+  const {field,num}=reportCells(t);
+  const lines=[field('Method',method),field('Data set',name),field('Observations',r.values.length),
+    field('Not Clustered',r.noise.length),field('Min Points',o.minPts)];
+  if(o.method!=='dbscan')lines.push(field('Min Cluster Size',o.minSize));
+  if(o.method==='hdbscan'){
+    lines.push(field('Cluster Selection Method',t(o.selection==='leaf'?'Leaf':'Excess of Mass')),
+      field('Alpha',o.alpha),field('tied edges',r.tiedEdges),field('Equal-distance edges',t(r.tieOrder==='classic'?'Classic GeoDa (macOS)':'Current GeoDa')));
+  }else lines.push(field('Distance Threshold (epsilon)',num(r.radius)));
+  if(o.source==='points')lines.push('EPSG '+o.epsg);
+  lines.push(field('Transformation',t(transforms[o.transform])),field('Distance Function',t(distances[o.distance])),
+    field('Number of Clusters',r.groups.length),t('Noise excluded'));
+  if(!r.groups.length)return lines.concat(t('No clusters found. Adjust the parameters and run again.'),'').join('\n');
+  const {withinSS,totalSS,fit,sizes}=r.metrics;
+  return centerReport(lines,{x:labels,centers:r.originalCenters,sizes,groups:r.within,
+    total:totalSS,within:withinSS,between:totalSS-withinSS,ratio:fit},v=>v,t,'',o);
+}
+
 export function medoidSpectralText(data,fields,o,result,labelFor,t){
   const {field,row}=reportCells(t);
   const {medoids,distances:d,statistics:s,metrics:{sizes}}=result;

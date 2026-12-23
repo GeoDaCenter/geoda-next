@@ -95,6 +95,16 @@ fn distance(x: &[f64], y: &[f64], metric: &Distance) -> f64 {
 }
 
 pub(crate) fn transform(ds: &Dataset, fields: &[String], mode: &Transform) -> Result<Rows, String> {
+    transform_with_scales(ds, fields, mode).map(|(rows, _)| rows)
+}
+
+pub(crate) type Scales = Vec<(f64, f64)>;
+
+pub(crate) fn transform_with_scales(
+    ds: &Dataset,
+    fields: &[String],
+    mode: &Transform,
+) -> Result<(Rows, Scales), String> {
     let n = ds.keys.len();
     if fields.is_empty()
         || fields.len() > 32
@@ -106,14 +116,16 @@ pub(crate) fn transform(ds: &Dataset, fields: &[String], mode: &Transform) -> Re
         return Err("Choose 1–32 distinct numeric variables".into());
     }
     let mut rows = vec![Vec::with_capacity(fields.len()); n];
+    let mut scales = Vec::with_capacity(fields.len());
     for f in fields {
         let col = ds.numeric(f);
         let (offset, scale) = transformation(&col, n, f, mode)?;
+        scales.push((offset, scale));
         for (r, v) in rows.iter_mut().zip(col) {
             r.push((v - offset) / scale)
         }
     }
-    Ok(rows)
+    Ok((rows, scales))
 }
 
 pub(crate) fn transformation(
