@@ -359,12 +359,36 @@ struct Preview {
     method: String,
     k: usize,
     definition: Option<Definition>,
+    #[serde(rename = "derivedValues")]
+    derived_values: Option<Vec<f64>>,
     periods: Option<Vec<String>>,
     #[serde(rename = "naturalSeed")]
     natural_seed: Option<u32>,
 }
 pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let request: Preview = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    // The rate editor previews computed values without adding a temporary
+    // column. Preserve source slots so its histogram brushes the same rows.
+    let derived;
+    let ds = if let Some(values) = request.derived_values {
+        if request.periods.is_some()
+            || values.len() != ds.keys.len()
+            || !values.iter().all(|v| v.is_finite())
+        {
+            return Err("Expected one finite value per observation".into());
+        }
+        derived = Dataset::from_rows(
+            0,
+            vec![request.field.clone()],
+            ds.keys
+                .iter()
+                .zip(values)
+                .map(|(key, v)| Ok((key.clone(), crate::dataset::Geometry::Empty, vec![json!(v)]))),
+        )?;
+        &derived
+    } else {
+        ds
+    };
     let profiles = request.definition.into_iter().collect();
     let column = request.field.as_str();
     if request.natural_seed.is_some() && request.method != "geojenks" {

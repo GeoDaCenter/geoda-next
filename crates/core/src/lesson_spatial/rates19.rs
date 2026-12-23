@@ -260,6 +260,14 @@ fn classify(
     values: &[f64],
     options: &Options,
 ) -> Result<Categories, String> {
+    if let Some(d) = &options.definition {
+        if method == "risk"
+            || options.natural_breaks.is_some()
+            || options.classification.as_deref() != Some(d.method().as_str())
+        {
+            return Err("Choose a matching custom rate classification".into());
+        }
+    }
     if method == "risk" {
         // GeoDa CatClassification.cpp. Equality joins the higher bin for
         // .25, .5 and 1, but the lower bin for 2 and 4.
@@ -307,7 +315,7 @@ fn classify(
         "rate",
         options.classification.as_deref().unwrap_or("quantile"),
         options.classes.unwrap_or(4),
-        Vec::new(),
+        options.definition.iter().cloned().collect(),
         seed,
     )?;
     let legend = theme.metadata()["legend"].as_array().unwrap().clone();
@@ -339,6 +347,37 @@ mod tests64 {
         )
         .unwrap()
     }
+    #[test]
+    fn rate_custom_boundaries_and_preview_match_the_scaled_result() {
+        let fields = vec!["events".into(), "base".into()];
+        let ds = Dataset::from_rows(
+            0,
+            fields.clone(),
+            (1..=5).map(|i| Ok((i.to_string(), Geometry::Empty, vec![json!(i), json!(10)]))),
+        )
+        .unwrap();
+        let definition = json!({"title":"Bands", "breaks":[2.,4.],
+            "colors":["#aa0000","#00bb00","#0000cc"], "labels":["L","M","H"]});
+        let mut options: Options = serde_json::from_value(json!({"classification":"custom:Bands",
+            "classes":3,"definition":definition,"scale":10}))
+        .unwrap();
+        let output = rates("rate", &ds, &fields, &options).unwrap();
+        let map = &output["map"];
+        assert_eq!(map["classes"], json!([0, 1, 1, 1, 2]));
+        let mut request = json!({"field":"rate","method":"custom:Bands","k":3,
+            "derivedValues":output["values"],"definition":definition});
+        let preview = crate::category18::preview(&ds, &request).unwrap();
+        assert_eq!(preview["classes"], map["classes"]);
+        assert_eq!(preview["theme"]["legend"], map["legend"]);
+        request["derivedValues"] = json!([0]);
+        assert!(crate::category18::preview(&ds, &request).is_err());
+        assert!(rates("risk", &ds, &fields, &options).is_err());
+        options.classes = Some(4);
+        assert!(rates("rate", &ds, &fields, &options).is_err());
+        options.classification = Some("geoquantile".into());
+        assert!(rates("rate", &ds, &fields, &options).is_err());
+    }
+
     #[test]
     fn chicago_rate_classic_four_groups() {
         let ds =

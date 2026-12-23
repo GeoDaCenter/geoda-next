@@ -283,7 +283,7 @@ fn date_parts_use_calendar_fields_and_checked_constants() {
         &Default::default(),
     )
     .unwrap();
-    let run = |opts: Value| calculate(&ds, &opts);
+    let run = |opts: Value| calculate(&ds, &opts, None);
     let day = run(json!({"op":"date","part":"Day","x":"stamp","pattern":"%Y-%m-%d"})).unwrap();
     assert_eq!(day["values"], json!([29., null]));
     let hour = run(json!({"op":"date","part":"Hour","x":"n","pattern":"%Y%m%d%H%M%S"})).unwrap();

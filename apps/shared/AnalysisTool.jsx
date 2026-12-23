@@ -462,7 +462,7 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+function AnalysisPanel({ owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
   const t=usePlotText(),night=useDark();
@@ -520,7 +520,9 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const [solver,setSolver]=useState(saved?.naturalBreaks??rateSetup?.solver??(saved?.classification==='geojenks'?'exact':'classic'));
   const naturalBreaks=isRate&&kind!=='risk'&&classification==='geojenks'?solver:undefined;
-  const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
+  const [rateScheme,setScheme]=useState(saved?.definition);
+  const definition=rateScheme&&classification==='custom:'+rateScheme.title?rateScheme:undefined;
+  const fixedClasses=!!definition||kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const example=(embedding||tsne)&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
   const init = () => {
     if(embedding||tsne||medoid)return [];
@@ -555,6 +557,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   function applyRate(next,options,fit){
     setFields(next);
     setClassification(options.classification);
+    setScheme(options.definition);
     setParams({scale:options.scale,classes:options.classes});
     setSolver(options.naturalBreaks??'classic');
     if(localRate)pickWeights(options.weightsName);
@@ -565,9 +568,10 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     if(id===kind){revise(true);return}
     if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
-    switchRate({id,fields,classification,solver,params,weightsName:weightsName||activeWeights||''});
+    switchRate({id,fields,classification:definition?'geoquantile':classification,solver,
+      params:definition?{...params,classes:4}:params,weightsName:weightsName||activeWeights||''});
   }
-  const rawOptions={classification,naturalBreaks,scale:Number(params.scale??1),
+  const rawOptions={classification,definition,naturalBreaks,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
       classification==='unique'?5:Number(params.classes??6)};
   const [answerData, show] = useState(null),
@@ -664,7 +668,8 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
     } else if (isRate) {
       options.classification=classification;
       if(naturalBreaks)options.naturalBreaks=naturalBreaks;
-      if (fixedClasses) options.classes=classification==='unique'?5:6;
+      if(definition)Object.assign(options,{definition,classes:definition.colors.length});
+      else if (fixedClasses) options.classes=classification==='unique'?5:6;
     }
     try {
       if(tsne){
@@ -741,7 +746,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration,
         stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
-        modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
+        modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,definition,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
@@ -775,6 +780,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
+      if(definition)summary.breaks=definition.breaks;
       if(naturalBreaks){
         summary.breaks=result.metrics['断点'];
         if(naturalBreaks==='classic')summary.naturalSeed=123456789;
@@ -909,10 +915,10 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             </label>
           ))}
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
-          {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
+          {isRate && <RateSettings cases={examples} kind={kind} classification={classification} definition={definition}
             naturalBreaks={naturalBreaks} setSolver={v=>{clear();setSolver(v)}}
             preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
-            change={v=>{clear();setSolver("classic");setClassification(v)}}/>}
+            change={v=>{clear();if(definition)setParams({...params,classes:4});setSolver("classic");setClassification(v)}}/>}
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
               <option value="">{t('None')}</option>
@@ -1138,7 +1144,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {revising&&<RateRevision {...{kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
-            {isRate && result.map && <RateResult key={rateVersion} legend={groupButtons} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

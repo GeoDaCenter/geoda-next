@@ -159,7 +159,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (
-        <AnalysisTool {...props} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
+        <AnalysisTool {...props} rateState={state} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
         <RegressionDialog {...props} reportLog={reportLog} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (

@@ -29,7 +29,7 @@ const enums={
   solver:one('SVD','Eigen'),algorithm:one('classic','smacof'),distance:one('euclidean','manhattan'),
   ties:one('first','last'),init:one('kmeans++','random'),initialization:one('build','lab'),
   centroid:one(0,3435,32616,3857),method:one('pam','clara','clarans','classic'),fastSwap:one('on','off'),
-  affinity:one('knn','mutual','gaussian'),classification:one(...themes),
+  affinity:one('knn','mutual','gaussian'),classification:v=>themes.includes(v)||typeof v==='string'&&/^custom:.{1,128}$/.test(v),
   weightsName:v=>typeof v==='string'&&v.length<=1024,
   k:integer(2,20),starts:integer(1,1000),iterations:integer(1,10000),dimensions:integer(2,3),
   neighbors:integer(1,1000),epsilon:number(0,1e6),seed:integer(0,2147483647),perplexity:number(1,1000),
@@ -75,6 +75,19 @@ function analysisOptions(kind,fields,options){
       if(!Array.isArray(a)||a.length&&a.length!==o.k||new Set(a).size!==a.length||!a.every(integer(0,999)))return null;
       o.seedRows=a;
     }
+  }
+  // Store a snapshot with the output so renaming or editing a scheme
+  // elsewhere cannot silently change the meaning of saved rate classes.
+  if(rateKinds.includes(kind)&&o.classification.startsWith('custom:')){
+    const d=options.definition;
+    const valid=s=>typeof s==='string'&&s.length>0&&s.trim()===s&&new TextEncoder().encode(s).length<=128&&!/[\x00-\x1f\x7f-\x9f]/.test(s);
+    if(kind==='risk'||!valid(d?.title)||o.classification!=='custom:'+d.title||
+      !Array.isArray(d.breaks)||d.breaks.length>9||!d.breaks.every((v,i)=>Number.isFinite(v)&&(!i||v>d.breaks[i-1]))||
+      !Array.isArray(d.colors)||d.colors.length!==d.breaks.length+1||!d.colors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))||
+      d.labels!=null&&(!Array.isArray(d.labels)||d.labels.length!==d.colors.length||!d.labels.every(valid))||
+      !['mixed','lower','upper'].includes(d.boundary??'mixed'))return null;
+    o.classes=d.colors.length;
+    o.definition={title:d.title,breaks:d.breaks,colors:d.colors,labels:d.labels??null,boundary:d.boundary??'mixed'};
   }
   if(rateKinds.includes(kind)&&o.classification==='geojenks'&&kind!=='risk'){
     if(!one('classic','exact')(options.naturalBreaks??'exact'))return null;

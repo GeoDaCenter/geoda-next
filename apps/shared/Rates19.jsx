@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
+import {MapCategoryDialog} from './Category18.jsx';
 import {types} from './classicMaps.cjs';
 import {RateWeights22} from './Lag22.jsx';
 import {usePlotText} from './locale.jsx';
@@ -96,7 +97,7 @@ export function RateRevision({kind,fields:current,columns,scale,weightsName,weig
   </dialog>;
 }
 
-export function RateSettings({cases,kind,classification,change,preset,naturalBreaks,setSolver}){
+export function RateSettings({cases,kind,classification,definition,change,preset,naturalBreaks,setSolver}){
   const t=usePlotText();
   return <>
     {cases.length>0 && <div className="abar">
@@ -107,6 +108,7 @@ export function RateSettings({cases,kind,classification,change,preset,naturalBre
       <label>{t('Map Themes')}
         <select data-rate-theme="" value={classification} onChange={e=>change(e.target.value)}>
           {classicThemes.map(id=><option key={id} value={id}>{t(id==='geojenks'?'Natural Breaks':id==='geoequal'?'Equal Intervals':methods[id])}</option>)}
+          {definition&&<option value={'custom:'+definition.title}>{definition.title}</option>}
           <option value="quantile">{t('Quantile (legacy)')}</option>
         </select>
       </label>}
@@ -207,7 +209,7 @@ function SingleVariableMap({initial,columns,source,run,cancel}){
   </dialog>;
 }
 
-export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
   const [categories,setCategories]=useState(false);
@@ -243,6 +245,23 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState(null);
   const [variableMap,selectMap]=useState(null);
+  const [editing,edit]=useState(false);
+  const profiles=rateState?.theme?.profiles??[];
+  const nameForRate=t(rateTools[kind])+' ('+fields.join(' / ')+')';
+  const rateField=Object.hasOwn(data.columns,nameForRate)?nameForRate+' *':nameForRate;
+  async function custom(definition){
+    setAt(null);setMessage('');setBusy(true);
+    try{
+      const options=analysisOptions(kind,fields,{
+        ...rawOptions,classification:'custom:'+definition.title,definition,
+        classes:definition.colors.length,weightsName:result.weightsName??''
+      });
+      if(!options)throw Error(t('Check the rate settings.'));
+      const next=await run(analysisSpec({kind,fields,options}));
+      apply(fields,options,options.weightsName?{...next,weightsName:options.weightsName}:next);
+    }catch(e){setMessage(t(e.message))}
+    finally{setBusy(false);edit(false)}
+  }
   function choice(item,title){
     return <button key={item.id} type="button" role="menuitem" data-rate-change={item.id}
       onClick={()=>{setAt(null);selectMap({...item,title})}}>{t(item.label)}</button>;
@@ -278,9 +297,16 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
     <style>{pairStyle64}
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
+    {editing&&<MapCategoryDialog field={rateField} method={rawOptions.classification}
+      state={{...rateState,theme:{...rateState.theme,columns:[rateField,...Object.keys(data.columns)],time:undefined}}}
+      data={{legend:result.map.legend,breaks:result.metrics['断点']}}
+      query={spec=>spec.model==='category_preview'&&spec.options.field===rateField?
+        run({...spec,options:{...spec.options,derivedValues:result.values}}):run(spec)}
+      send={({slots,mode})=>selection.onSelect(slots,mode)} target="Map"
+      close={()=>edit(false)} onStore={custom}/>}
     {variableMap&&<SingleVariableMap initial={fields[0]} columns={Object.keys(data.columns)} source={variableMap} run={run} cancel={()=>selectMap(null)}/>}
     <div className="abar">
-    <strong style={{marginRight:'auto'}} data-rate-title="">{t(rateTools[kind])} {fields[0]} {t('over')} {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
+    <strong style={{marginRight:'auto'}} data-rate-title="">{rawOptions.definition&&<span data-rate-profile="">{rawOptions.definition.title} · </span>}{t(rateTools[kind])} {fields[0]} {t('over')} {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
@@ -334,6 +360,13 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
             <summary>{t(item.label)}</summary>
             <div>{item.children.map(child=>choice(child,item.label))}</div>
           </details>:choice(item,item.label))}
+          {kind!=='risk'&&<details data-rate-custom="">
+            <summary>{t('Custom Breaks')}</summary>
+            <button type="button" role="menuitem" disabled={busy} data-rate-new-custom=""
+              onClick={()=>{setAt(null);edit(true)}}>{t('Create New Custom…')}</button>
+            {profiles.map(d=><button type="button" key={d.title} role="menuitemradio" data-rate-scheme={d.title}
+              disabled={busy} aria-checked={rawOptions.definition?.title===d.title} onClick={()=>custom(d)}>{d.title}</button>)}
+          </details>}
         </details>
         <button role="menuitem" type="button" autoFocus data-rate-context=""
           onClick={()=>saveMode(false)}>{t('Save Rates…')}</button>

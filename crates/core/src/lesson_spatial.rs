@@ -39,6 +39,7 @@ struct Options {
     scale: Option<f64>,
     classes: Option<usize>,
     classification: Option<String>,
+    definition: Option<crate::category18::Definition>,
     natural_breaks: Option<NaturalBreaks>,
     table: bool,
     k: Option<usize>,
