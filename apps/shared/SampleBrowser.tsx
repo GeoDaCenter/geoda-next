@@ -14,6 +14,7 @@ type Sample = {
   key?: string;
 };
 const catalog: Record<keyof typeof samples, Sample> = {...textbook, ...additional};
+const geometryLabel = (s: Sample) => s.geometry==='Points'?'Point features':'Polygon features';
 const ids = Object.keys(catalog) as Array<keyof typeof samples>;
 const normalize = (s: string) => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 
@@ -59,14 +60,14 @@ export function SampleBrowser({filter, setFilter, open, t}: Props) {
               <path d={item.dots} fill="none" stroke="#087b78" strokeWidth={item.rows>500?3:5} strokeLinecap="round"/>
             </svg>
             <span>{samples[id]}</span>
-            <small>{t(item.place??item.geometry)} · {item.rows.toLocaleString('en-US')} {t('rows')}</small>
+            <small>{t(item.place??geometryLabel(item))} · {item.rows.toLocaleString('en-US')} {t('rows')}</small>
           </button>;
         })}
         {!current&&<p>{t('No matching data. Try a different field name or volume.')}</p>}
       </div>
       {current&&data&&<div className="co-detail">
         <div>{t(data.description??samples[current])}</div>
-        <small>{t(data.geometry)} · {data.fields.length} {t('fields')} · {matching.length?
+        <small>{t(geometryLabel(data))} · {data.fields.length} {t('fields')} · {matching.length?
           t('Matching fields')+' · '+matching.join(', '):data.key?t('Key')+' · '+data.key:data.fields.slice(0,4).join(', ')}</small>
       </div>}
     </div>

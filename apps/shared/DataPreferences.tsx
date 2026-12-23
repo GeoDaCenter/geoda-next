@@ -97,7 +97,24 @@ export function HttpTimeout({id,value,change,t}: TimeoutProps) {
   </label>;
 }
 
+const sqliteKey = 'geoda-next.show-sqlite-metadata.v1';
+export function showSqliteMetadata() {
+  try { return localStorage.getItem(sqliteKey) === '1'; }
+  catch { return false; }
+}
+
+export function saveSqliteMetadata(show: boolean) {
+  try {
+    if (show) localStorage.setItem(sqliteKey, '1');
+    else localStorage.removeItem(sqliteKey);
+  } catch {
+    throw Error('Could not save this preference.');
+  }
+}
+
 type Props = {
+  showMetadata: boolean;
+  changeMetadata: (show: boolean) => void;
   timeout: string;
   changeTimeout: (value: string) => void;
   csvt: boolean;
@@ -107,11 +124,16 @@ type Props = {
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, t}: Props) {
   const example = 123.456789123;
   return <>
     <fieldset>
       <legend>{t('Data Source')}</legend>
+      <label>
+        {t('Hide system tables in SQLite connections')}
+        <input type="checkbox" id="pref-hide-sqlite" checked={!showMetadata}
+          onChange={e=>changeMetadata(!e.target.checked)}/>
+      </label>
       <HttpTimeout id="pref-http-timeout" value={timeout} change={changeTimeout} t={t}/>
       <small>{t('Applies to WFS and GeoJSON requests. Use 0 for no timeout.')}</small>
     </fieldset>

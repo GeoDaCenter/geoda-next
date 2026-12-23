@@ -1,6 +1,9 @@
-// Only real user tables in the in-memory copy. Views, virtual tables and
+// Only ordinary tables in the read-only, in-memory copy. Views, virtual tables and
 // spatial indexes are not attribute layers. Keep geometry decoding in GDAL.
 const reserved=/^(?:sqlite_|gpkg_|(?:views_|virts_)?geometry_columns(?:_|$)|spatial_ref_sys(?:_|$)|spatialite_history$|data_licenses$|sql_statements_log$|(?:idx|cache)_.*_geometry(?:_|$))/i;
+// Only known descriptive metadata, never sqlite_* internals, logs, virtual
+// tables, index shadows or user-defined views. Keep these after user layers.
+const metadata=/^(?:(?:views_|virts_)?geometry_columns(?:_auth|_statistics|_time)?|spatial_ref_sys(?:_aux)?|data_licenses)$/i;
 const limit=64*1024*1024;
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 function read(db,name,overlay){
@@ -53,9 +56,10 @@ async function attributes(sqlite,bytes,list,layer,spatial,overlay=false){
       for(const [name] of names)excluded.add(String(name).toLowerCase());
     }
     const names=tables.filter(n=>!reserved.test(n)&&!excluded.has(n.toLowerCase())&&n.trim()&&!/[\0-\x1f]/.test(n));
-    if(tables.length>=1100||names.length+excluded.size>1024)throw Error('Choose a database with up to 1,024 layers.');
+    const system=tables.filter(n=>metadata.test(n)&&!excluded.has(n.toLowerCase()));
+    if(tables.length>=1100||names.length+system.length+excluded.size>1024)throw Error('Choose a database with up to 1,024 layers.');
     if(!list){
-      if(names.includes(layer))return read(db,layer,overlay);
+      if(names.includes(layer)||system.includes(layer))return read(db,layer,overlay);
       if(excluded.has(layer.toLowerCase()))return null;
       throw Error('Choose a listed SQLite layer.');
     }
@@ -65,6 +69,10 @@ async function attributes(sqlite,bytes,list,layer,spatial,overlay=false){
       if(rows)layers.push({name,rows,tableOnly:true});
     }
     if(!layers.length)throw Error('Choose a database with nonempty tables.');
+    for(const name of system){
+      const rows=db.exec('SELECT count(*) FROM main.'+quote(name))[0].values[0][0];
+      if(rows)layers.push({name,rows,tableOnly:true,system:true});
+    }
     return {layers};
   }finally{db.close()}
 }

@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
@@ -2116,6 +2116,12 @@ Electron 与 Chromium 的 book31_gate 通过，逐一核验 25 枚经典图标�
 旧版 GeoDa Preference Setup → Data 显示 5 秒，PreferenceDlg::OnTimeoutInput 接受非负整秒。参考[第一册图 2.5](https://lanselin.github.io/introbook_vol1/pics/pics02/02_5_geojson.png)。Next 将原有 30 秒定时器改为本机首选项（默认 5，0 不限时），Web 数据源页可单次覆盖，作用于读取目录和要素，不改动项目。浏览器计时器上限为 2147483 整秒。MCP / WebMCP geoda_connect_source 可预填 timeoutSeconds，仅适用于 wfs 和 geojson，用户仍需点 Connect。
 
 visit488 中文桌面和英文浏览器验证应用 1 秒、重置草稿后取消、WFS 临时 0、主动停止、重试超时和新 GeoJSON 继承 1 秒。模拟 Worker 挂起与迟到回调，无外部请求，验证终止和拒绝旧响应，拒绝负数、小数、溢出、空值和文件连接误用。npm run typecheck 通过。
+
+### 1.25　SQLite 元数据可见性 · 阶段 489
+
+参考[卷一图 2.3](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)，实开旧版 Table → Merge → SQLite/SpatiaLite 的 Mixed375.sqlite。旧版默认不隐藏，列表在三个数据层后还包含 geometry_columns、spatial_ref_sys、SpatialIndex、日志、视图等。Next 沿用原有默认隐藏，可在 Preferences → Data 改默认，或在连接与合并的 Layer names 窗口临时显示。只提供已识别且非空的普通空间元数据表，跳过虚表、视图、内部索引及日志。预选元数据时显示该表，并保留用户确认步骤。改为隐藏时选择普通层。另修正中文示例卡片的点要素标签。
+
+visit489 在中文 Electron 与英文 Chromium 通过，MCP / WebMCP geoda_connect_source 指定 geometry_columns 后列出 3 个业务层和 6 个描述表，geoda_table_read 读回 towns / 4326 与 projected / 3857。设置应用后重开，普通表 Annual totals 预选保留，重置后取消不生效。共享列表改变后定向验证 visit388，单表取消、多表选择、Enter 和键匹配通过。npm run typecheck 通过。
 
 ## 复核依据
 

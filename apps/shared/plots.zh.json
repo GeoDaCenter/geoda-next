@@ -1,4 +1,9 @@
 {
+  "Hide system tables in SQLite connections": "隐藏 SQLite 连接中的系统表",
+  "Show SQLite metadata tables": "显示 SQLite 元数据表",
+  "Spatial metadata": "空间元数据",
+  "Point features": "点要素",
+  "Polygon features": "面要素",
   "HTTP timeout (seconds)": "HTTP 超时（秒）",
   "Use 0 for no timeout.": "0 表示不限时。",
   "Applies to WFS and GeoJSON requests. Use 0 for no timeout.": "适用于 WFS 和 GeoJSON 请求。0 表示不限时。",

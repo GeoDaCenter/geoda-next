@@ -1,3 +1,4 @@
+import {showSqliteMetadata} from './DataPreferences.tsx';
 import {usePlotText} from './locale.jsx';
 import React,{useRef,useState} from 'react';
 import {spatialFiles} from './DataTools.mjs';
@@ -5,23 +6,35 @@ import {spatialFiles} from './DataTools.mjs';
 export function LayerChoice({layers,name,choose,list=false,accept}){
   const t=usePlotText();
   const selected=layers.find(layer=>layer.name===name);
-  return <label style={{display:'grid',gap:7,minWidth:0}}>
+  const [show,setShow]=useState(()=>showSqliteMetadata()||!!selected?.system);
+  // An explicit layer hint from Connect/Merge must be visible before confirmation.
+  const visible=show||!!selected?.system;
+  return <div style={{display:'grid',gap:6,minWidth:0,flex:1}}>
+    <label style={{display:'grid',gap:7,minWidth:0}}>
     {t(list?'Please select the layer name to connect':'Feature table')}
     <select id="database45-layer" value={name} size={list?6:undefined}
       autoFocus={list} onDoubleClick={list?accept:undefined}
       onKeyDown={e=>{if(list&&e.key==='Enter'){e.preventDefault();accept()}}} onChange={e=>choose(e.target.value)}>
-      {layers.map(layer=><option key={layer.name} disabled={!layer.crs&&!layer.tableOnly} value={layer.name}>
-        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' '+t('rows')+' · ':''}{layer.tableOnly?t('Attribute table'):layer.crs||t('Unknown CRS')}
+      {layers.filter(layer=>visible||!layer.system).map(layer=><option key={layer.name} disabled={!layer.crs&&!layer.tableOnly} value={layer.name}>
+        {layer.name} · {layer.rows>=0?layer.rows.toLocaleString('en-US')+' '+t('rows')+' · ':''}{layer.system?t('Spatial metadata'):layer.tableOnly?t('Attribute table'):layer.crs||t('Unknown CRS')}
       </option>)}
     </select>
     {selected&&<small id="database45-info" data-size={selected.rows} data-crs={selected.crs}>
       {selected.tableOnly?t('No geometry'):<>{selected.geometry} · {selected.crs} → WGS 84</>}
     </small>}
-  </label>;
+    </label>
+    {layers.some(l=>l.system)&&<label style={{display:'flex',alignItems:'center',gap:6}}>
+      <input type="checkbox" id="database45-system" checked={visible} onChange={e=>{
+        if(!e.target.checked&&selected?.system)choose(initialLayer(layers));
+        setShow(e.target.checked);
+      }}/>
+      {t('Show SQLite metadata tables')}
+    </label>}
+  </div>;
 }
 
 export function initialLayer(layers){
-  const entry=layers.find(l=>l.crs||l.tableOnly);
+  const entry=layers.find(l=>!l.system&&(l.crs||l.tableOnly));
   if(!entry)throw Error('No feature tables with a supported EPSG code.');
   return entry.name;
 }
