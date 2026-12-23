@@ -1,4 +1,10 @@
 {
+  "Date/Time formats": "日期和时间格式",
+  "Separate formats with commas. Automatic tries each format in order for every value.": "用英文逗号分隔。自动识别时，对每个值依次尝试这些格式。",
+  "Automatic · Preferences": "自动识别 · 偏好设置",
+  "Enter 1–32 distinct date or time formats separated by commas.": "请输入 1 至 32 种不同的日期或时间格式，用英文逗号分隔。",
+  "Choose 1–32 calendar or clock formats.": "请选择 1 至 32 种日期或时间格式。",
+  "Choose a calendar or clock format.": "请选择日期或时间格式。",
   "Hide system tables in SQLite connections": "隐藏 SQLite 连接中的系统表",
   "Show SQLite metadata tables": "显示 SQLite 元数据表",
   "Spatial metadata": "空间元数据",

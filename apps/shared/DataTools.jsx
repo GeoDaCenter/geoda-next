@@ -17,7 +17,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { calculatorFields as rateFields } from './rates19.cjs';
-import { groupOutput,groupedCalculation,specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, enumerate } from './Calculator17.mjs';
+import { groupOutput,groupedCalculation,specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, readDateFormats, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {SaveJoin,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -65,7 +65,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   const t=usePlotText();
   const editor = useRef(null);
   const {dateColumn,dateFormat,datePart,dateConstant}={...dateDefaults,...settings};
-  const [savedPatterns]=useState(readPatterns);
+  const [savedPatterns]=useState(()=>[...new Set([...readDateFormats(),...readPatterns()])]);
   function changeDate(patch) {
     const next={...dateDefaults,...settings,mode:'date',...patch};
     if('dateColumn' in patch){
@@ -141,11 +141,12 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
             </select>
           </label>
           {!dateColumn&&<label>{t('Date constant')}
-            <input id="calc-date-constant" maxLength={128} value={dateConstant} placeholder={formats[dateFormat]||dateFormat}
+            <input id="calc-date-constant" maxLength={128} value={dateConstant} placeholder={dateFormat==='auto'?t('Date constant'):formats[dateFormat]||dateFormat}
               onChange={e=>changeDate({dateConstant:e.target.value})}/>
           </label>}
           <label>{t('Input format')}
             <select id="calc-date-format" value={dateFormat} onChange={e=>changeDate({dateFormat:e.target.value})}>
+              <option value="auto">{t('Automatic · Preferences')}</option>
               {options(formats)}
               {savedPatterns.filter(p=>!Object.hasOwn(formats,p)).map(p=><option key={p}>{p}</option>)}
             </select>

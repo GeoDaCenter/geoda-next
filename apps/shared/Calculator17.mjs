@@ -18,6 +18,27 @@ export const operations = {
 const historyKey='geoda.datePatterns.v1';
 export const validPattern=s=>typeof s==='string' && s.length<=128 &&
   (/%[Yy]/.test(s) ? /%m/.test(s) && /%[de]/.test(s) : /%[HI]/.test(s) && !/%[mde]/.test(s)) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
+const dateFormatsKey='geoda-next.date-formats.v1';
+export const defaultDateFormats=[
+  '%Y-%m-%d %H:%M:%S','%Y/%m/%d %H:%M:%S','%d.%m.%Y %H:%M:%S','%m/%d/%Y %H:%M:%S',
+  '%Y-%m-%d','%m/%d/%Y','%Y/%m/%d','%H:%M:%S','%H:%M','%Y/%m/%d %H:%M %p','%m/%d/%Y %I:%M:%S %p',
+];
+export function parseDateFormats(text) {
+  const items=text.split(',').map(s=>s.trim());
+  return items.length<=32 && new Set(items).size===items.length && items.every(validPattern) ? items : null;
+}
+export function readDateFormats() {
+  try { return parseDateFormats(localStorage.getItem(dateFormatsKey)||'') ?? defaultDateFormats; }
+  catch { return defaultDateFormats; }
+}
+export function saveDateFormats(items) {
+  const text=items.join(',');
+  try {
+    if(text===defaultDateFormats.join(','))localStorage.removeItem(dateFormatsKey);
+    else localStorage.setItem(dateFormatsKey,text);
+  } catch { throw Error('Could not save this preference.'); }
+}
+
 export function readPatterns() {
   try {
     return JSON.parse(localStorage.getItem(historyKey)||'[]').filter(validPattern).slice(0,8);
@@ -30,7 +51,7 @@ export function writePatterns(patterns) {
   catch { return false; }
 }
 
-export const dateDefaults={mode:'date',datePart:'Year',dateFormat:'%m/%d/%Y %I:%M:%S %p',dateColumn:'',dateConstant:''};
+export const dateDefaults={mode:'date',datePart:'Year',dateFormat:'auto',dateColumn:'',dateConstant:''};
 export const dates = ['Year','Month','Day','Hour','Minute','Second'];
 export const formats = {
   '%m/%d/%Y %I:%M:%S %p': 'MM/DD/YYYY hh:mm:ss AM/PM',
@@ -45,8 +66,15 @@ export const formats = {
 };
 
 export function dateFormula(column, format, part) {
-  if (!column || (!Object.hasOwn(formats,format)&&!validPattern(format)) || !dates.includes(part)) throw Error('Choose a date and format.');
-  return part.toLowerCase() + "(try_strptime(" + quoted(column) + "::VARCHAR, '" + format + "'))";
+  const patterns=format==='auto'?readDateFormats():[format];
+  if (!column || !patterns.every(validPattern) || !dates.includes(part)) throw Error('Choose a date and format.');
+  const expressions=patterns.map(pattern=>{
+    const parsed="try_strptime(trim(" + quoted(column) + "::VARCHAR), '" + pattern.replaceAll('%e','%-d') + "')";
+    // GeoDa uses zero for the date components of a clock, even in the expression editor.
+    if(!/%[Yy]/.test(pattern) && dates.indexOf(part)<3)return '0 * hour('+parsed+')';
+    return part.toLowerCase() + '(' + parsed + ')';
+  });
+  return patterns.length===1 ? expressions[0] : 'coalesce('+expressions.join(', ')+')';
 }
 
 function number(text) {
@@ -102,7 +130,7 @@ export function unaryOptions({op,x,a,fixedShuffle,shuffleSeed},preview=false){
 export function calculatorOptions(settings,preview=false){
   if(settings.mode==='date'){
     const {datePart:part,dateFormat:pattern,dateColumn:x,dateConstant:constant}=settings;
-    return {op:'date',part,pattern,...(x?{x}:{constant})};
+    return {op:'date',part,...(pattern==='auto'?{patterns:readDateFormats()}:{pattern}),...(x?{x}:{constant})};
   }
   if(settings.mode==='special')return specialOptions(settings,preview);
   if(settings.mode==='univariate')return unaryOptions(settings,preview);

@@ -170,7 +170,8 @@ enum Stream {
 enum Operation {
     Date {
         part: Part,
-        pattern: String,
+        pattern: Option<String>,
+        patterns: Option<Vec<String>>,
         x: Option<String>,
         constant: Option<String>,
     },
@@ -223,24 +224,36 @@ enum Part {
 fn calendar(
     ds: &Dataset,
     part: Part,
-    pattern: &str,
+    patterns: &[String],
     field: Option<String>,
     constant: Option<String>,
 ) -> Result<Vec<f64>, String> {
     use crate::dataset::variable17::{parse_calendar, validate_calendar_pattern};
     use chrono::{Datelike, NaiveTime, Timelike};
-    validate_calendar_pattern(pattern)?;
-    let clock = !pattern.contains("%Y") && !pattern.contains("%y");
-    if pattern.is_empty() || (clock && !pattern.contains("%I") && !pattern.contains("%H")) {
-        return Err("Choose a calendar or clock format.".into());
+    if !(1..=32).contains(&patterns.len()) {
+        return Err("Choose 1–32 calendar or clock formats.".into());
     }
+    let formats = patterns
+        .iter()
+        .map(|pattern| {
+            validate_calendar_pattern(pattern)?;
+            let clock = !pattern.contains("%Y") && !pattern.contains("%y");
+            if clock && !pattern.contains("%I") && !pattern.contains("%H") {
+                return Err("Choose a calendar or clock format.");
+            }
+            Ok((pattern.as_str(), clock))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let extract = |s: &str| -> Option<f64> {
-        let (date, time) = if clock {
-            (None, NaiveTime::parse_from_str(s.trim(), pattern).ok()?)
-        } else {
-            let dt = parse_calendar(s.trim(), pattern)?;
-            (Some(dt.date()), dt.time())
-        };
+        let s = s.trim();
+        let (date, time) = formats.iter().find_map(|&(pattern, clock)| {
+            if clock {
+                Some((None, NaiveTime::parse_from_str(s, pattern).ok()?))
+            } else {
+                let dt = parse_calendar(s, pattern)?;
+                Some((Some(dt.date()), dt.time()))
+            }
+        })?;
         Some(match part {
             Part::Year => date.map_or(0, |d| d.year()) as f64,
             Part::Month => date.map_or(0, |d| d.month()) as f64,
@@ -274,6 +287,27 @@ fn calendar(
         }
         _ => Err("Choose a date field or a constant.".into()),
     }
+}
+
+#[test]
+fn ordered_calendar_formats_choose_first_valid_per_row() {
+    let ds = crate::csv::read(
+        b"stamp,id\n04/03/2024,1\n29/02/2024,2\n2024-12-31,3\n29/02/2023,4\n23:56,5\n",
+        &Default::default(),
+    )
+    .unwrap();
+    let run = |formats: Value| {
+        calculate(&ds, &json!({"op":"date","x":"stamp","part":"Month","patterns":formats}), None)
+    };
+    let a = run(json!(["%d/%m/%Y","%m/%d/%Y","%Y-%m-%d","%H:%M"])).unwrap();
+    assert_eq!(a["values"], json!([3.,2.,12.,null,0.]));
+    let b = run(json!(["%m/%d/%Y","%d/%m/%Y"])).unwrap();
+    assert_eq!(b["values"], json!([4.,2.,null,null,null]));
+    assert!(run(json!([])).is_err());
+    assert!(run(json!(vec!["%H:%M"; 33])).is_err());
+    assert!(run(json!(["%Y-%m-%d", "%z"])).is_err());
+    assert!(calculate(&ds, &json!({"op":"date","x":"stamp","part":"Year",
+        "pattern":"%Y-%m-%d","patterns":["%Y-%m-%d"]}), None).is_err());
 }
 
 #[test]
@@ -471,9 +505,17 @@ fn evaluate(
         Operation::Date {
             part,
             pattern,
+            patterns,
             x,
             constant,
-        } => calendar(ds, part, &pattern, x, constant)?,
+        } => {
+            let formats = match (pattern, patterns) {
+                (Some(single), None) => vec![single],
+                (None, Some(list)) => list,
+                _ => return Err("Choose either pattern or patterns.".into()),
+            };
+            calendar(ds, part, &formats, x, constant)?
+        }
         Operation::Bivariate { method, x, y } => {
             let mut values = x.resolve(ds)?;
             for (v, right) in values.iter_mut().zip(y.resolve(ds)?) {

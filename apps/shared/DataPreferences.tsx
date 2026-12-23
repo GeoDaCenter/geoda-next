@@ -113,6 +113,8 @@ export function saveSqliteMetadata(show: boolean) {
 }
 
 type Props = {
+  dateFormats: string;
+  changeFormats: (value: string) => void;
   showMetadata: boolean;
   changeMetadata: (show: boolean) => void;
   timeout: string;
@@ -124,7 +126,7 @@ type Props = {
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, dateFormats, changeFormats, t}: Props) {
   const example = 123.456789123;
   return <>
     <fieldset>
@@ -151,6 +153,11 @@ export function DataPreferences({digits, change, csvt, changeCsvt, timeout, chan
       {digits === null ? String(example) : example.toFixed(digits)}
     </output></small>
     <small>{t('Applies to real columns set to Automatic. Editing and exports keep the original values.')}</small>
+    <label htmlFor="pref-date-formats">{t('Date/Time formats')}</label>
+    <textarea id="pref-date-formats" rows={4} spellCheck={false} value={dateFormats}
+      style={{resize:'vertical',font:'12px/1.5 monospace',padding:6}} aria-describedby="pref-date-hint"
+      onChange={e=>changeFormats(e.target.value)}/>
+    <small id="pref-date-hint">{t('Separate formats with commas. Automatic tries each format in order for every value.')}</small>
     <label>
       {t('Create CSVT when saving CSV file')}
       <input type="checkbox" id="pref-csvt" checked={csvt} onChange={e => changeCsvt(e.target.checked)}/>
