@@ -57,7 +57,7 @@ module.exports = function service(createEngine, reply) {
         if (['layer', 'spatial', 'subset', 'merge'].includes(message.request?.op)) staged = null;
         reply({result:await tools(message.request)});
       } else if (op === 'import') {
-        reply({result:await engine.importFile('overlay', files, false, message.request?.layer)});
+        reply({result:await engine.importFile('overlay', files, false, message.request?.layer,false,false,message.request?.csv)});
       } else if (op === 'query') {
         reply({result:await engine.query(sql)});
       } else throw Error('Unsupported request.');

@@ -4,6 +4,7 @@ import { Export17 } from './Export17.jsx';
 import { Aggregate85, GroupMethod } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import {TableSource} from './TableSource.jsx';
+import {MergeCsv,showMergeCsv} from './MergeCsv.tsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
 import {usePlotText} from './locale.jsx';
@@ -418,7 +419,9 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const data = tool === 'data';
   const merging = tool === 'merge';
   const localDatabase=['sqlite','gpkg','kml'].includes(remote);
-  const [connection,setConnection]=useState(localDatabase?null:remote);
+  const csvOnly=remote==='csv';
+  const [csvFile,setCsvFile]=useState(null);
+  const [connection,setConnection]=useState(localDatabase||csvOnly?null:remote);
   const [importLabel,setImportLabel]=useState('');
   const [mergePlan,setMergePlan] = useState(null);
   const [database,setDatabase]=useState(null);
@@ -586,6 +589,17 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   function editLayer(action) {
     if (!projectLayer || busy) return;
     execute(() => client.apply({ epoch, action, index: allLayers.indexOf(projectLayer), value: rename.trim() }));
+  }
+
+  async function csvRequest(csv) {
+    const files=await spatialFiles([csvFile]);
+    return client.sql({epoch,op:'import',files,request:{csv}});
+  }
+  async function acceptCsv(settings){
+    try{await csvRequest(settings)}
+    catch{throw Error('Check all rows for invalid coordinates or field types.')}
+    setCsvFile(null);setDatabase(null);setImportLabel('');setMergePlan(null);setResult(null);
+    await execute(current=>catalog(current,'overlay'));
   }
 
   function upload(input,layer) {
@@ -833,6 +847,8 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           {stats.name} · {format(stats.rows)}
         </span>
       </header>
+      {csvFile&&<MergeCsv file={csvFile} t={t} cancel={()=>setCsvFile(null)}
+        inspect={settings=>csvRequest({...settings,preview:true})} accept={acceptCsv}/>}
       {connection&&ready&&<TableSource source={connection} epoch={epoch} upload={upload} close={()=>setConnection(null)}/>}
       <section ref={viewport} aria-label={titles[tool]}>
         <fieldset
@@ -885,7 +901,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   onClick={() => file.current.click()}
                   title={merging?t('Choose a CSV, TSV, database table or spatial dataset'):t('Load a spatial dataset as overlay')}
                 >
-                  {t(remote==='sqlite'?'Open SQLite…':remote==='gpkg'?'Open GeoPackage…':remote==='kml'?'Open KML…':'Open file…')}
+                  {t(csvOnly?'Open CSV or TSV…':remote==='sqlite'?'Open SQLite…':remote==='gpkg'?'Open GeoPackage…':remote==='kml'?'Open KML…':'Open file…')}
                 </button>
                 <button id="data-source" onClick={()=>setConnection('postgis')}>{t('Connect to Data Source')}…</button>
                 <input
@@ -894,13 +910,16 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   hidden
                   multiple
                   ref={file}
-                  accept={localDatabase?'.'+remote:merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
+                  accept={csvOnly?'.csv,.tsv':localDatabase?'.'+remote:merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
                   onChange={(e) => {
                     const input = [...e.target.files];
                     e.target.value = '';
                     if (input.length){
                       if(localDatabase&&(input.length!==1||!input[0].name.toLowerCase().endsWith('.'+remote)))
                         setError(t(remote==='sqlite'?'Choose a SQLite database.':remote==='kml'?'Choose a KML file.':'Choose a GeoPackage database.'));
+                      else if(merging&&input.length===1&&/\.(csv|tsv)$/i.test(input[0].name)&&(csvOnly||showMergeCsv()))
+                        setCsvFile(input[0]);
+                      else if(csvOnly)setError(t('Choose a CSV or TSV file.'));
                       else upload(input);
                     }
                   }}

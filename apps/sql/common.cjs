@@ -66,7 +66,53 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
     const count = await query('SELECT count(*) FROM ' + dest);
     return { columns: keys, rows: count.rows[0][0] };
   }
-  async function importFile(name, files, inspect = false, layer, preserveCrs=false,choose=false) {
+  async function mergeCsv(name,files,config) {
+    const {header,delimiter,preview,types,x,y}=config;
+    if(name!=='overlay'||files.length!==1||!/[.](csv|tsv)$/i.test(files[0].name)||
+       typeof header!=='boolean'||![',','\t',';','|'].includes(delimiter))
+      throw Error('Choose a CSV or TSV and a supported delimiter.');
+    return stage([{name:'input.csv',bytes:files[0].bytes}],async dir=>{
+      const reader=options=>'read_csv('+literal(dir+'input.csv')+', delim='+literal(delimiter)+
+        ', header='+header+', strict_mode=true, ignore_errors=false, sample_size=-1, '+options+')';
+      const inferred=reader("auto_type_candidates=['BIGINT','DOUBLE','VARCHAR']");
+      const fields=(await query('DESCRIBE SELECT * FROM '+inferred,513)).rows;
+      if(!fields.length||fields.length>512||fields.some(([key])=>/^__geoda_ids?$/i.test(key)))
+        throw Error('Choose at most 512 columns without reserved GeoDa field names.');
+      const raw=reader('all_varchar=true');
+      if(preview===true){
+        const {rows}=await query('SELECT * FROM '+raw+' LIMIT 100',100);
+        if(!rows.length)throw Error('This table is empty.');
+        return {fields,rows};
+      }
+      const allowed=['VARCHAR','BIGINT','INTEGER','DOUBLE','DATE','TIME','TIMESTAMP'];
+      if(!Array.isArray(types)||types.length!==fields.length||!types.every(type=>allowed.includes(type)))
+        throw Error('Choose one supported type for every field.');
+      const names=fields.map(([field])=>field);
+      const columns=names.map((field,i)=>{
+        const ref=ident(field),type=types[i];
+        // DuckDB rounds fractional input when casting to integers. An ID must be exact.
+        if(type==='INTEGER'||type==='BIGINT'){
+          return `CASE WHEN ${ref} IS NULL OR regexp_full_match(trim(${ref}), '[+-]?[0-9]+([.]0+)?')
+            THEN ${ref}::${type} ELSE error('Expected whole numbers.') END AS ${ref}`;
+        }
+        return ref+'::'+type+' AS '+ref;
+      });
+      if(x||y){
+        if(!names.includes(x)||!names.includes(y)||x===y||names.some(n=>n.toLowerCase()==='geometry'))
+          throw Error('Choose two different coordinate fields without a geometry column.');
+        const lon=ident(x)+'::DOUBLE',lat=ident(y)+'::DOUBLE';
+        columns.push(`CASE WHEN ${lon} BETWEEN -180 AND 180 AND ${lat} BETWEEN -90 AND 90
+          THEN ST_Point(${lon},${lat}) ELSE error('Check longitude and latitude.') END AS geometry`);
+        names.push('geometry');
+      }
+      const dest=table(name);
+      await run('CREATE OR REPLACE TABLE '+dest+' AS SELECT '+columns.join(',')+' FROM '+raw);
+      const count=await query('SELECT count(*) FROM '+dest);
+      return {columns:names,rows:count.rows[0][0]};
+    });
+  }
+  async function importFile(name, files, inspect = false, layer, preserveCrs=false,choose=false,csv) {
+    if(csv!==undefined)return mergeCsv(name,files,csv);
     const gdb=files.length===1&&files[0].name==='database.gdb.zip';
     if(gdb)require('../shared/gdb209.cjs').validate(files[0].bytes);
     else if(name==='overlay'&&!inspect&&files.length===1&&/\.kml$/i.test(files[0].name)){

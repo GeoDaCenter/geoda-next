@@ -33,6 +33,7 @@ async function driveMerge17(profiles,{apply=false,select=false}={}) {
   upload.items.add(file);
   q('#data-files').files=upload.files;
   q('#data-files').dispatchEvent(new Event('change',{bubbles:true}));
+  await click('#merge-csv-ok');
   await wait(()=>q('#merge-source')?.value==='overlay' && q('#merge-exclude')?.options.length===4,'CSV schema');
   if (q('#merge-current').value!=='area_num_1' || q('#merge-import').value!=='GEOID')
     throw Error('Expected Chicago key names');

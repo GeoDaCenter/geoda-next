@@ -1,6 +1,7 @@
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
 import {showPostgisMetadata,savePostgisMetadata,defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './Calculator17.mjs';
+import {showMergeCsv,saveMergeCsv} from './MergeCsv.tsx';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
 import React,{useEffect,useState} from 'react';
@@ -15,6 +16,7 @@ export function Preferences128({state,onClose}){
   const [stop,setStop]=useState(undefined);
   const [patterns,setPatterns]=useState(undefined);
   const [http,setHttp]=useState(undefined);
+  const [mergeCsv,setMergeCsv]=useState(undefined);
   const [csvt,setCsvt]=useState(undefined);
   const savedDigits=useTableDigits();
   const language=useLanguage(),t=usePlotText();
@@ -46,6 +48,7 @@ export function Preferences128({state,onClose}){
       if(postgres!==undefined){savePostgisMetadata(postgres);setPostgres(undefined)}
       if(metadata!==undefined){saveSqliteMetadata(metadata);setMetadata(undefined)}
       if(seconds!==undefined){saveHttpTimeout(seconds);setHttp(undefined)}
+      if(mergeCsv!==undefined){saveMergeCsv(mergeCsv);setMergeCsv(undefined)}
       if(csvt!==undefined){saveCsvt(csvt);setCsvt(undefined)}
       saveToolbarIcons(icons);
       if(theme)chooseAppearance(theme);
@@ -84,6 +87,10 @@ export function Preferences128({state,onClose}){
       </label>
       <Appearance value={theme} change={v=>{setTheme(v);status(false)}}/>
       <ToolbarAppearance value={icons} change={v=>{selectIcons(v);status(false);warn('')}}/>
+      <label>{t('Show CSV configuration in Merge Data Dialog')}
+        <input type="checkbox" id="pref-merge-csv" checked={mergeCsv??showMergeCsv()}
+          onChange={e=>{setMergeCsv(e.target.checked);status(false);warn('')}}/>
+      </label>
       <fieldset>
         <legend>{t('Method')}</legend>
         <label htmlFor="pref-fixed">{t('Use specified seed')}
@@ -113,7 +120,7 @@ export function Preferences128({state,onClose}){
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);setMergeCsv(true);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>

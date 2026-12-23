@@ -40,6 +40,7 @@ async function drive105(step,payload){
     upload.items.add(new File([csv],'Chicago105.csv',{type:'text/csv'}));
     q('#data-files').files=upload.files;
     q('#data-files').dispatchEvent(new Event('change',{bubbles:true}));
+    await click('#merge-csv-ok');
     await wait(()=>q('#merge-source')?.value==='overlay'&&q('#merge-exclude')?.options.length===6);
     const keys=[q('#merge-current').value,q('#merge-import').value];
     await click('#merge-all');

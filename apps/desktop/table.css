@@ -702,3 +702,29 @@ td .cell-problem{position:absolute;z-index:4;display:block;max-width:min(320px,7
 #table-source [role=alert]{color:light-dark(#9a3914,#ffb096)}
 #table-source :is(#source53-summary,[role=alert]){overflow-wrap:anywhere}
 #table-source button+button{margin-left:6px}
+
+#merge-csv {
+  width: min(820px, 96vw); max-height: 95vh; overflow: auto; padding: 16px;
+  background: white; color: inherit; border: 1px solid #b1c5d7; border-radius: 10px;
+}
+#merge-csv::backdrop { background: #10243e55; }
+#merge-csv h2 { margin: 0 0 12px; font-size: 16px; overflow-wrap: anywhere; }
+#merge-csv fieldset {
+  margin: 0; padding: 0; border: 0; min-width: 0; display: grid;
+  grid-template-columns: minmax(0, 1fr); gap: 10px;
+}
+#merge-csv .csv-config { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+#merge-csv label { display: flex; align-items: center; gap: 6px; }
+#merge-csv :is(select, input[type=number]) {
+  max-width: 150px; height: 26px; padding: 2px 5px; font: inherit;
+  background: white; color: #203e5c; border: 1px solid #b1c5d7; border-radius: 5px;
+}
+#merge-csv input[type=number] { width: 65px; }
+#merge-csv .csv-preview { overflow: auto; max-height: clamp(140px, 95vh - 188px, 48vh); }
+#merge-csv :is(th,td) { padding: 4px 7px; overflow: hidden; text-overflow: ellipsis; }
+#merge-csv th { left: auto; }
+#merge-csv th select { display: block; width: 100%; margin-top: 4px; min-width: 92px; }
+#merge-csv [role=alert] { color: #a63820; overflow-wrap: anywhere; max-height: 95px; overflow: auto; }
+#merge-csv footer { padding: 0; gap: 8px; justify-content: flex-end; }
+#merge-csv-ok:enabled { color: white; background: #006e68; }
+#merge-csv-ok:enabled:hover { background: #005852; }
