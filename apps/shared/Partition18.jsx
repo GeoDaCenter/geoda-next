@@ -4,7 +4,7 @@ import {Elbow135} from './Elbow135.jsx';
 import {Restarts75} from './Restarts75.jsx';
 import {RelocationSettings,Relocation44} from './Relocation44.jsx';
 import {DistanceSummary} from './Medians18.jsx';
-import {transforms,distances} from './Hierarchy18.jsx';
+import {describe,transforms,distances} from './Hierarchy18.jsx';
 
 // Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
@@ -156,6 +156,13 @@ function Elbow({rows,metric,title,current,pick}){
 export function partitionText(name,c,r,labelFor,t){
   const o=c.options??partitionDefaults(),median=c.model==='kmedians';
   const {field,num}=reportCells(t);
+  if(c.model==='ward'){
+    const [method,transform,distance]=describe(o);
+    const lines=[field('Method',t(method)),field('Data set',name),field('Observations',r.n),
+      field('Number of Clusters',r.k),field('Transformation',t(transform)),field('Distance Function',t(distance))];
+    if(o.legacy_ward)lines.push(t('Original GeoDa Ward tie order'));
+    return centerReport(lines,r,labelFor,t,'',o);
+  }
   const lines=[field('Method',t(median?'KMedians':'KMeans')),field('Data set',name),
     field('Observations',r.n),field('Variables',c.x.map(labelFor).join(', ')),field('Number of Clusters',r.k),
     field('Initialization Method',o.seedRows?.length?t('Initial rows')+' '+o.seedRows.map(v=>v+1).join(', '):

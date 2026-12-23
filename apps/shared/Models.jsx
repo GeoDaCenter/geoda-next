@@ -879,7 +879,7 @@ function ReportSections({result,report,tree}){
 function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const t=usePlotText();
   const { result: r, config } = reportData;
-  const partition=partitions.includes(config.model),downloadReport=useRef(null);
+  const partition=config.model==='ward'||partitions.includes(config.model),downloadReport=useRef(null);
   const text=useMemo(()=>partition?partitionText(data.name,config,r,labelFor,t):null,
     [partition,data.name,config,r,labelFor,t]);
   const [eqIndex,setEqIndex]=useState(0);
@@ -925,7 +925,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
       {changed && <p className="md-notice">{t('Inputs changed. Run to update these results.')}</p>}
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run,output}} onSaved={tree?()=>tree.change('map'):undefined} result={r}/>}
       {!cutsOnly(r)&&<Numbers result={r} />}
-      {partition&&<details data-partition-report="">
+      {partition&&(!tree||tree.page==='summary')&&<details data-partition-report="">
         <summary>{t('Cluster summary')}</summary>
         <ReportTextArea title={t('Cluster summary')} saveRef={downloadReport} name={config.model+'-report'} text={text} epoch={epoch} height={310}/>
       </details>}
@@ -1289,7 +1289,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     const settings=c.model==='ward'?{...c.options,k:c.k}:
       {...(c.options??{fast:true}),k:c.k,seed:c.seed,...(r.clusterOrder?{clusterOrder:r.clusterOrder}:{})};
     record(c.x,{...settings,...mapStyle,...(c.model==='ward'?{treeOrientation,hierarchyPage}:{}),resultKind:c.model},
-      {...partitionSummary(data.keys,r),...(partitions.includes(c.model)?
+      {...partitionSummary(data.keys,r),...(c.model==='ward'||partitions.includes(c.model)?
         {outputs:{partitionReport:partitionText(data.name,c,r,labelFor,t)}}:{}),...(times?{inputLabels:c.x.map(labelFor),
         ...(c.options?.boundField?{boundLabel:labelFor(c.options.boundField)}:{})}:{})});
   }
@@ -1440,7 +1440,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
           {tree?.page==='summary'&&<>
             <button data-tree-save="" onClick={()=>rhs.current.querySelector('#model-export').click()}>{t('Save')}</button>
             <button data-tree-copy="" onClick={async()=>{
-              const text=window.getSelection()?.toString()||report(data.name,latest.config,latest.result,true,labelFor);
+              const selection=window.getSelection();
+              const text=selection&&rhs.current.contains(selection.anchorNode)&&selection.toString()||
+                partitionText(data.name,latest.config,latest.result,labelFor,t);
               try{await navigator.clipboard.writeText(text)}catch(e){setError(e.message)}
             }}>{t('Copy')}</button>
             <button data-tree-all="" onClick={()=>window.getSelection()?.selectAllChildren(rhs.current.querySelector('#model-output'))}>{t('Select All')}</button>
