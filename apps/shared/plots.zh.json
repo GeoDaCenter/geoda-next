@@ -1,4 +1,8 @@
 {
+  "Choose at least one output column.": "请至少选择一个输出字段。",
+  "Field already exists.": "字段已存在。",
+  "Enter a field name.": "请输入字段名。",
+  "Duplicate field name.": "字段名重复。",
   "valid local tests": "个有效局部检验",
   "Minimum possible pseudo p-value": "最小可能伪 p 值",
   "Estimated pairs depend on slider position. Apply counts pairs using their actual distances.": "配对数按滑块位置估算。点击应用后，按实际距离统计配对数。",

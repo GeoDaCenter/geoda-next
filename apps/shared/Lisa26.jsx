@@ -1,3 +1,4 @@
+import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {InferenceSettings} from './InferenceSettings.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {groupOf,periodColumns,lisaPeriods,periodLabel} from './time20.mjs';
@@ -480,21 +481,6 @@ function Axis({axis,value,update,columns,text,time}){
   </div>;
 }
 
-export function LisaSaveFields({save,rename,rows}){
-  const t=useLisaText();
-  return <>
-        {save.map(({label,caption},i)=>{
-          const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
-          return <div key={i} className="xp-row">
-            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(caption)}</label>
-            <input type="text" aria-label={label+' field'} value={save[i].field}
-              disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
-          </div>;
-        })}
-        <small>{save.filter(v=>v.enabled).length} / {save.length} {t('fields')} · {rows} {t('rows')} · {t('Existing fields are preserved.')}</small>
-  </>;
-}
-
 export function Lisa26(props){
   const [plot,openPlot]=useState(()=>scatterOnly(props.view));
   if(plot)return <Moran23 {...props} view={plot} kind={plot.kind}
@@ -574,6 +560,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     const text=Object.keys(data.textConditions??{});
     return {columns:[...columns,...text],text,time};
   },[columns,data.textConditions,time]);
+  const validation=useMemo(()=>validateLisaFields(save,variables.columns),[save,variables]);
   const [split,condition]=useState(initialResult?.partition??null);
   const detached=split?.recipe.conditionalWindow;
   // Large saved analyses wait for an explicit OK. Keep their axes until that run.
@@ -899,7 +886,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       !values.every((v,j)=>v===data.columns[field][j])):all;
   }
   function saveChoices(items){
-    const taken=new Set(columns.map(f=>f.toLowerCase()));
+    const taken=new Set(variables.columns.map(f=>f.toLowerCase()));
     return (items||saveColumns()).map(({field,label},i)=>{
       let name=field;
       for(let n=2;taken.has(name.toLowerCase());n++)name=field+'_'+n;
@@ -920,8 +907,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     return execute(async()=>{
       const valuesToSave=limit?focalFields88(prepared,result,data.columns):prepared;
       const fields=valuesToSave.flatMap(({values},i)=>choices[i].enabled?[{field:choices[i].field.trim(),values}]:[]);
-      const names=fields.map(f=>f.field.toLowerCase());
-      if(!names.length||names.includes('')||new Set(names).size!==names.length||columns.some(s=>names.includes(s.toLowerCase())))
+      if(!validateLisaFields(choices,variables.columns).valid)
         throw Error('Choose distinct new field names.');
       await run({model:'save_lisa',keys:data.keys,fields});
     });
@@ -951,8 +937,8 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     [geary?'LocalGeary Indices':'Lisa Indices','Clusters','Significance'];
   const saveInfo=useMemo(()=>portable&&result&&visible.significance?{
     title:join?'Save Results: Local Join Count':getis?'Save Results':saveTitle,
-    choices:saveChoices(null),join
-  }:null,[result,columns,visible.significance]);
+    choices:saveChoices(null),join,columns:variables.columns
+  }:null,[result,variables,visible.significance]);
   const page=menu?.page;
   function submenu(id,label,key){
     return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{t(label)}</button>;
@@ -1227,14 +1213,14 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           <button key={key} id={'lisa26-'+key} onClick={()=>expand(key)}>{t(label)}</button>)}
       </div>}
       {popup==='Save Results'&&<div className="lisa-save">
-        <LisaSaveFields {...{save,rename}} rows={data.keys.length}/>
+        <LisaSaveFields {...{save,rename,t,validation}} rows={data.keys.length}/>
         {join&&!rankFields&&<div className="xp-row">
           <label><input type="checkbox" id="focal88" checked={focalOnly} onChange={e=>limitRows(e.target.checked)}/>
             {t('Focal locations only')} · {result.sites} {t('rows')}</label>
           <small>{t(focalOnly?'JC and NN will be missing outside the focal group.':'GeoDa saves JC and NN on all complete rows.')} {t('PP_VAL is missing for zero joins.')}</small>
         </div>}
         {!join&&!rankFields&&<small>{t('Cluster IDs use the current significance filter')} (p ≤ {format(cutoff)}). {t('Non-significant locations are coded 0.')}</small>}
-        <div className="xp-row"><button id="lisa26-commit" className="lisa-main" onClick={commit}>{t('Save to Table')}</button></div>
+        <div className="xp-row"><button id="lisa26-commit" disabled={!validation.valid} className="lisa-main" onClick={commit}>{t('Save to Table')}</button></div>
       </div>}
       {popup==='Randomization'&&<>
         <div className="xp-row">

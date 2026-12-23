@@ -14,7 +14,7 @@ import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from '
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
-import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
 import {ReportTextArea} from './TextReport.jsx';
 import {MapHost} from './MapWindow.jsx';
@@ -23,17 +23,18 @@ import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
+import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {InferenceSettings} from './InferenceSettings.tsx';
 
 function SaveLinked({model,host,close}){
   const t=usePlotText();
-  const {title,choices,join}=model.saveInfo;
+  const {title,choices,join,columns}=model.saveInfo;
   const heading=['getis','getisStar'].includes(model.result.kind)?getisSaveTitle(model.result,t):t(title);
   const [save,rename]=useState(choices);
   const [focalOnly,limit]=useState(false);
   const [busy,wait]=useState(false),[error,warn]=useState('');
-  const names=save.filter(v=>v.enabled).map(v=>v.field.trim().toLowerCase());
-  const invalid=!names.length||names.includes('')||names.length!==new Set(names).size;
+  const validation=validateLisaFields(save,columns);
+  const invalid=!validation.valid;
   async function submit(e){
     e.preventDefault();
     if(invalid||busy)return;
@@ -49,10 +50,10 @@ function SaveLinked({model,host,close}){
     onSubmit={submit} onContextMenu={e=>e.stopPropagation()}
     onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&!busy)close()}}>
     <div className="xp-row"><h3>{heading}</h3></div>
-    <LisaSaveFields {...{save,rename}} rows={model.keys.length}/>
+    <LisaSaveFields {...{save,rename,t,validation}} rows={model.keys.length}/>
     {join&&<div className="xp-row"><label><input type="checkbox" checked={focalOnly}
       onChange={e=>limit(e.target.checked)}/>{t('Focal locations only')}</label></div>}
-    {(error||invalid)&&<small role="alert">{invalid?t('Choose distinct new field names.'):error}</small>}
+    {error&&!invalid&&<small role="alert">{error}</small>}
     <div className="xp-row">
       <button className="lisa-main" disabled={invalid||busy} type="submit">{t('OK')}</button>
       <button type="button" disabled={busy} onClick={close}>{t('Close')}</button>
