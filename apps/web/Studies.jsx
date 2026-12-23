@@ -17,7 +17,8 @@ import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
 import classicMaps from '../shared/classicMaps.cjs';
 
-import {menuText} from '../shared/translations.cjs';
+import {WindowList} from './WindowList.tsx';
+import {menuText,studyTitle} from '../shared/translations.cjs';
 function mapItem(open,t,{id,label,children,kind,facet}){
   const caption=menuText(t,id,label);
   return children?<details key={id}><summary data-command={id}>{caption}</summary>
@@ -59,8 +60,10 @@ function FloatingView({ item, focus, close, z, ...props }) {
       const view=item.settings??item.savedView;
       return view?{...view,rect:item.getBounds()}:null;
     };
+    item.minimized=hidden;
+    item.minimize=()=>{item.getBounds();hide(true)};
     item.reveal=()=>hide(false);
-    return ()=>{delete item.snapshot;delete item.getBounds;delete item.reveal};
+    return ()=>{delete item.snapshot;delete item.getBounds;delete item.minimize;delete item.reveal};
   },[item,hidden,rect]);
   function down(e) {
     if (e.button!==0||e.target.closest('button,input,label,select,a,summary'))return;
@@ -78,7 +81,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
     <div
       className="floating"
       role="region"
-      aria-label={item.output?.title??t(labels[item.kind])}
+      aria-label={studyTitle(item,labels,t)}
       ref={pos}
       data-minimized={hidden}
       onPointerDownCapture={focus}
@@ -99,19 +102,19 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{animation?'Animation':map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??t(labels[item.kind])}</strong>{' '}
+        <strong>{animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
         <span>
-          {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
+          {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
         </span>
-        <button type="button" title={hidden ? 'Restore' : 'Minimize'} onClick={() => hide(!hidden)}>
+        <button type="button" title={t(hidden?'Restore':'Minimize')} aria-label={t(hidden?'Restore':'Minimize')} onClick={()=>hidden?item.reveal():item.minimize()}>
           {hidden ? '□' : '−'}
         </button>
-        <button type="button" title="Close window" onClick={close}>
+        <button type="button" title={t('Close window')} aria-label={t('Close window')} onClick={close}>
           ×
         </button>
       </div>
       <div className="study-body">
-        <FloatingControls.Provider value={{close,minimize:()=>hide(true),
+        <FloatingControls.Provider value={{close,minimize:()=>item.minimize(),
           drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
         <Study
           {...props}
@@ -143,7 +146,7 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
-const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
+const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }) {
   const t=usePlotText();
   const [info,information]=useState(false);
@@ -151,6 +154,11 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     bar = useRef();
   const [menu, setMenu] = useState(null),
     [views, update] = useState(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+  function activate(item){
+    if(!item)return;
+    item.reveal?.();
+    update(all=>all.includes(item)?[...all.filter(v=>v!==item),item]:all);
+  }
   function snapshotView(item){
     const view=item.snapshot?.();
     if(!view)return null;
@@ -218,7 +226,12 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     automation.current={
       showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
-      windows:layout=>views.map(item=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.())})})),
+      windows:layout=>views.map(item=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
+      windowAction(id,action){
+        const item=lookup(id);
+        if(action==='minimize')item.minimize();
+        else activate(item);
+      },
       close(id){
         closeItem(lookup(id));
       },
@@ -248,7 +261,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       }
     };
     return ()=>{automation.current=null};
-  },[automation,views,state.epoch]);
+  },[automation,views,state.epoch,t]);
   useEffect(() => {
     const cancel = (e) => {
       if(e.target?.closest?.('[data-classic]') && e.key!=='Escape')return;
@@ -372,7 +385,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
           <div className="gda-menu" key={title}>
             <button
               type="button"
-              disabled={disabled||(!demo&&title==='Sample Data')}
+              disabled={disabled||(!demo&&title==='Sample Data')||(title==='Window'&&!views.length)}
               data-menu={title}
               aria-expanded={menu === title}
               onClick={() => {place(null);setMenu(menu === title && !popup ? null : title);}}
@@ -381,6 +394,9 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             </button>
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
+                {title==='Window'&&<WindowList t={t}
+                  entries={views.map(v=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
+                  activate={id=>{setMenu(null);activate(views.find(v=>v.id===id))}}/>}
                 {title!=='Map'&&menus.legacy[title]?.map(({id,label,kind,facet,entry})=>
                   <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}

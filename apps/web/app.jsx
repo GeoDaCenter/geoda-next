@@ -605,6 +605,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
           },
           windows:layout=>automation.current?.windows(layout)||[],
+          windowAction:(id,action)=>automation.current.windowAction(id,action),
           showPlayer:()=>automation.current.showPlayer(),
           timeExport:()=>automation.current.timeExport(),
           show:(...args)=>automation.current.show(...args),

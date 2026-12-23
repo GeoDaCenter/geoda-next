@@ -16,7 +16,7 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const classicMaps = require('../shared/classicMaps.cjs');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-const {plotZh,menuText}=require('../shared/translations.cjs');
+const {plotZh,menuText,studyTitle}=require('../shared/translations.cjs');
 module.exports = function studies({ language, layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
@@ -62,7 +62,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
   const {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId}=require('../shared/weightsCommand.mjs');
   const matrixHost={
     windows:layout=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>({
-      ...describeWindow(v,v.epoch),...(layout&&{rect:windowGeometry(bounds(v))})
+      ...describeWindow(v,v.epoch),...(layout&&{rect:windowGeometry(bounds(v)),minimized:v.win.isMinimized(),windowTitle:v.win.getTitle()})
     })),
     close:id=>activeWindow(id).win.close(),
     weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
@@ -80,15 +80,11 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
     if(!recordWindow(v,version,fields,options,summary,state()?.project?.activeWeights))return;
     v.savedView=v.settings;
-    if(v.savedView){
-      const title=v.kind==='mapView'?'Map':v.kind==='movie'&&fields.length===1?'Animation':labels[v.savedView.kind];
-      const {weightsName,connectivity}=v.savedView.options||{};
-      const header=v.kind==='weights22'
-        ?weightsName?'Connectivity '+({map:'Map',graph:'Graph',histogram:'Histogram'})[connectivity]+' · '+weightsName:title
-        :title+' · '+((['mds','tsne'].includes(v.kind)&&v.summary?.axisLabels||fields).join(' × ')||'Point coordinates');
-      v.win.setTitle(header+' · '+state().name);
-    }
+    updateTitle(v);
   });
+  function updateTitle(v){
+    v.win.setTitle(studyTitle(v,labels,text())+' · '+state().name);
+  }
   const homeScreen=()=>screen.getDisplayMatching(toolbar().getBounds());
   function areaFor(rect){
     return resolveScreen(rect,homeScreen(),rect?.screenOffset?screen.getAllDisplays():[]).workArea;
@@ -513,7 +509,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
         label,
         submenu: items(cmds),
       })),
-      { role: 'windowMenu' },
+      { role: 'windowMenu',label:'Window' },
       {
         label: 'Help',
         submenu: [{
@@ -555,8 +551,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
     views, snapshot,
     refreshLanguage(){
       if(menuState)menu(menuState.empty,menuState.demo);
-      for(const v of views.values())if(v.kind==='preferences'&&!v.win.isDestroyed())
-        v.win.setTitle(text()('Preferences')+' · '+state().name);
+      for(const v of views.values())if(!v.win.isDestroyed())updateTitle(v);
     },
     updateTime(ready){
       const item=Menu.getApplicationMenu()?.getMenuItemById('timePlayer');
@@ -576,6 +571,15 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:matrixHost.windows,close:matrixHost.close,check:matrixHost.check,
+      windowAction(id,action){
+        const {win}=activeWindow(id);
+        if(action==='minimize')win.minimize();
+        else{
+          if(win.isMinimized())win.restore();
+          win.show();
+          win.focus();
+        }
+      },
       outlineDisplay(id,version,outline){
         const peer=activeWindow(id);
         updateOutline(peer,version,outline);

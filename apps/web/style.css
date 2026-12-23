@@ -482,6 +482,6 @@ canvas {
 }
 .bar:has([data-classic]) {row-gap:5px;padding-block:6px 2px}
 .bar .gda-menubar{flex-wrap:wrap}
-.gda-menu:has(>button:is([data-menu=Regression],[data-menu=Rates])) .gda-dropdown{left:auto;right:0}
+.gda-menu:has(>button:is([data-menu=Regression],[data-menu=Rates],[data-menu=Window])) .gda-dropdown{left:auto;right:0}
 .gda-menu .gda-dropdown{z-index:4000}
 .gda-dropdown button:focus-visible,.gda-dropdown summary:focus-visible{outline-offset:-2px}

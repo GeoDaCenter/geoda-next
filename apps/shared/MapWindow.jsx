@@ -1,11 +1,13 @@
 import React,{createContext,useContext,useLayoutEffect} from 'react';
 
+import {usePlotText} from './locale.jsx';
+
 export const MapHost=createContext(null);
 
 // Publish only on a change in map content. The window receives brushes
 // directly from the layer, so pointer motion never republishes geometry.
 export function MapWindow({role,model,track}){
-  const host=useContext(MapHost);
+  const host=useContext(MapHost),t=usePlotText();
   const closed=host?.closed?.includes(role);
   useLayoutEffect(()=>{
     if(!closed)host?.publish(role,model);
@@ -13,7 +15,7 @@ export function MapWindow({role,model,track}){
   useLayoutEffect(()=>()=>host?.publish(role,null),[role]);
   if(!closed)return null;
   return <button type="button" className="reopen-map" style={{alignSelf:'flex-start',margin:6}}
-    onClick={()=>host.publish(role,model,true)}>Reopen {model.title}</button>;
+    onClick={()=>host.publish(role,model,true)}>{t('Reopen')} {model.title}</button>;
 }
 
 export function LinkedStat({role,title,keys,layout,style,method,colors}){
