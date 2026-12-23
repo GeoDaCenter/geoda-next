@@ -113,6 +113,11 @@ function Workspace({ stats, client }) {
   useLayoutEffect(() => {
     if (!client.apply) return;
     function launch(id) {
+      if(id?.type==='separators'){
+        setOpen(null);
+        setSignal({id:'separators',preset:id.preset});
+        return;
+      }
       if(id?.type==='map-rank'){
         setSignal(null);
         finishLocate(id);
@@ -300,7 +305,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     if (['merge','group','calculate'].includes(key)) edit(key);
     if (key==='encode') client.encode();
     if (key==='recode') setVariable({action:key,index:index??activeCell.current});
-    if (key==='separators') configure(true);
+    if (key==='separators') configure({initial:signal?.preset??separators});
     if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current,context:index!=null});
     if (key === 'grid' || key === 'points') setShape(key);
     if (key === 'top' && selected) setQuery(gridTop(rev));
@@ -455,7 +460,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
           {ready ? format(onPage) + ' on page' : 'Updating…'}
         </button>
       </header>
-      {showSeparators&&<NumberSeparators initial={separators} close={()=>configure(false)}
+      {showSeparators&&<NumberSeparators key={JSON.stringify(showSeparators)} initial={showSeparators.initial} close={()=>configure(false)}
         apply={next=>{changeSeparators(next);configure(false)}}/>}
       {variable && page?.variables && (variable.action==='recode'
         ? <EncodeDialog index={variable.index} {...{stats,page,client}} close={()=>setVariable(null)}/>

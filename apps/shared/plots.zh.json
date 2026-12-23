@@ -1,4 +1,13 @@
 {
+  "Set Number Separators in Table": "设置表格数字分隔符",
+  "Choose a period or comma for decimals. Leave thousands blank to turn grouping off.": "小数点可用句点或逗号。千位分隔符留空可关闭分组。",
+  "Decimal": "小数点",
+  "Thousands": "千位分隔符",
+  "Choose different separators. Thousands may also be a space.": "两种分隔符不能相同。千位分隔符也可用空格。",
+  "Applies to plain numeric columns. Custom column formats are preserved.": "仅应用于常规数值列。保留列的自定义格式。",
+  "Could not save this preference.": "无法保存设置。",
+  "Reset to default": "恢复默认",
+  "Apply system separators immediately": "立即应用系统分隔符",
   "Only text with a unique original byte sequence can be repaired. For ambiguous characters, import the source again.": "仅能修复可唯一还原原始字节的文本。存在歧义时，请重新导入源文件。",
   "Choose distinct event and base variables.": "请选择不同的事件变量和基数变量。",
   "Choose a spatial lag or table rate.": "请选择空间滞后或表格率计算。",

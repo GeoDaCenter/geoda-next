@@ -2,7 +2,7 @@
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
 import {details as projectDetails,projectName} from './project-files.cjs';
 import {parseCRS as parseExportCRS} from './export-crs17.cjs';
-import {dbfRange} from './Variable17.mjs';
+import {dbfRange,validSeparators,displayValue} from './Variable17.mjs';
 import fileTypes from './formats82.cjs';
 import {endpoint53} from './request53.js';
 import {classicSpec,saveColumns} from './classicRegression.cjs';
@@ -203,7 +203,8 @@ export const workspaceTools=[
   tool('save_project','Open Save Project for a complete DuckDB .gda snapshot including data and views. Optional file name only. The user must confirm the destination or download.',{epoch,filename:string(204)},['epoch']),
   tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table.',
     {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
-  tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
+  tool('table_show','Show or focus the active attribute table without changing its selection or data. Pass separators={} for Setup Number Formatting, or supply both decimal and thousands for a preview. Only a user action saves the local preference.',
+    {epoch,separators:{type:'object',properties:{decimal:choice('.',','),thousands:choice('.',',',' ','')},required:[],additionalProperties:false}},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
@@ -1192,6 +1193,13 @@ export async function workspaceCommand(name,args,host){
     return {epoch,format,selectedOnly,rows:selectedOnly?selected:records,createProject,awaitingInput:true};
   }
   if(name==='geoda_table_show'){
+    if(args.separators){
+      const preset=Object.keys(args.separators).length?args.separators:null;
+      if(preset&&!validSeparators(preset))throw Error('Choose different decimal and thousands separators.');
+      await host.tableTool({type:'separators',preset});
+      current();
+      return {epoch,awaitingInput:true,preview:preset?displayValue(1234.56,{style:'plain',digits:2},preset):null};
+    }
     const visible=await host.showTable();
     current();
     if(!visible)throw Error('Table did not open');

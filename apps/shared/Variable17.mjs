@@ -21,6 +21,16 @@ export function dbfRange({kind,dbf}){
     maximum:'9'.repeat(whole)+fraction};
 }
 
+export const validSeparators=({decimal,thousands})=>['.',','].includes(decimal)&&['.',',',' ',''].includes(thousands)&&decimal!==thousands;
+export function systemSeparators(locale){
+  const parts=new Intl.NumberFormat(locale).formatToParts(12345.6);
+  const part=type=>parts.find(p=>p.type===type)?.value;
+  const decimal=part('decimal')===','?',':'.';
+  const group=part('group');
+  const thousands=!group?'':/\s/u.test(group)?' ':group;
+  return validSeparators({decimal,thousands})?{decimal,thousands}:{decimal,thousands:decimal==='.'?',':'.'};
+}
+
 const formatters=new Map();
 export function displayValue(value,format,separators) {
   if (typeof value!=='number' || !format) return value;
