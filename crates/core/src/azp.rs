@@ -1307,6 +1307,11 @@ fn solve(
     if o.statistics {
         let ids = labels.iter().map(|g| g - 1).collect::<Vec<_>>();
         let mut summary = crate::cluster::spatial21::report(&data, x, &ids, ordered.len(), &graph)?;
+        // Use the final, size-ordered labels for both the transformed fit
+        // and the unscaled centers printed by AZP and max-p.
+        let raw = transform(ds, x, &Transform::Raw)?;
+        summary["statistics"]["rawCenters"] =
+            json!(crate::cluster::means(&raw, &ids, ordered.len()).0);
         response["statistics"] = summary["statistics"].take();
         response["metrics"]["components"] = summary["metrics"]["components"].take();
         response["metrics"]["totalSS"] = json!(total);

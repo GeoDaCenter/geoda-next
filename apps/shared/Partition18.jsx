@@ -202,6 +202,35 @@ function centerReport(lines,r,labelFor,t,subtitle,o){
   return lines.join('\n')+'\n';
 }
 
+export function zoningText(data,kind,r,labelFor,t){
+  const {field,num,row}=reportCells(t),m=r.metrics,s=r.statistics,o=r.searchOptions;
+  const local={sa:'Simulated Annealing',tabu:'Tabu Search',azp:kind==='maxp'?'Greedy':'AZP'};
+  const lines=[field('Method',kind==='maxp'?'max-p':'AZP'),field('Data set',data.name),
+    field('Observations',data.keys.length),field('Actual regions',r.groups.length),
+    field('Weights',t({queen:'Queen',rook:'Rook',active:'Active spatial weights'}[o.weights]??o.weights)),
+    field('Local search',t(local[o.search])),field('Seed',o.seed),field('Construction Re-runs',o.starts)];
+  if(o.search==='sa')lines.push(field('Cooling Rate',o.cooling),field('Maximum Iterations',o.iterations));
+  if(o.search==='tabu')lines.push(field('Tabu Length',o.tabu),field('ConvTabu',o.iterations));
+  if(o.initialField||o.initialSchc)lines.push(field('Initial Regions',o.initialSchc?'SCHC':labelFor(o.initialField)));
+  if(o.minSize)lines.push(field('Min Region Size',o.minSize));
+  if(o.maxSize)lines.push(field('Max Region Size',o.maxSize));
+  const limits=[];
+  if(o.boundField&&m.lowerSums){
+    lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+num(o.bound)));
+    limits.push([o.boundField,m.lowerSums]);
+  }
+  if(o.upperField&&m.upperSums){
+    lines.push(field('Maximum Bound',labelFor(o.upperField)+' ≤ '+num(o.upperBound)));
+    limits.push([o.upperField,m.upperSums]);
+  }
+  lines.push(field('Initial objective value',num(m.initialSS)),field('Final objective value',num(m.withinSS)),
+    field('Distance Function',t('Euclidean')),field('Transformation',t(transforms[o.transform])));
+  if(limits.length)lines.push('',t('Constraint totals'),row([t('Cluster'),...limits.map(([name])=>labelFor(name))]),
+    ...m.sizes.map((_,i)=>row(['C'+(i+1),...limits.map(([,sums])=>num(sums[i]))])));
+  return centerReport(lines,{x:s.fields,centers:s.rawCenters,sizes:m.sizes,groups:s.within,total:m.totalSS,
+    within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio},labelFor,t,'',o);
+}
+
 export function regionalText(data,o,method,linkage,weights,r,labelFor,t){
   const {field,num}=reportCells(t),m=r.metrics,s=r.statistics;
   const lines=[field('Method',method),field('Data set',data.name),field('Observations',data.keys.length),

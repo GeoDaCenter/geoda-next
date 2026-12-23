@@ -25,7 +25,7 @@ import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
 import {ReportTextArea} from './TextReport.jsx';
-import {medoidSpectralText} from './Partition18.jsx';
+import {medoidSpectralText,zoningText} from './Partition18.jsx';
 import {spectralDefaults} from './spectralOptions.cjs';
 import {isSpirals,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {ModeControls79,modeOptions79} from './Modes79.jsx';
@@ -800,7 +800,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     t('Final cost')+': '+result.metrics.kl.toFixed(6),
     ...result.trace.slice().reverse().map(({iteration,error})=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
   ].join('\n'):null,[tsne,result,t]);
-  const clusterText=useMemo(()=>medoid&&result?.distances?.groupSS||spectral&&result?.statistics?.originalCenters?
+  const clusterText=useMemo(()=>zoning&&result?.statistics?.rawCenters?
+    zoningText(data,kind,result,labelFor,t):medoid&&result?.distances?.groupSS||spectral&&result?.statistics?.originalCenters?
     medoidSpectralText(data,fields,medoid?{...params,...pam}:params,result,labelFor,t):null,[result,time,fields,params,pam,t,data]);
   const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
@@ -838,7 +839,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       if(recipe.upperField)summary.upperLabel=labelFor(recipe.upperField);
       if(recipe.initialField)summary.initialLabel=labelFor(recipe.initialField);
       Object.assign(summary,{initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums,
-        centers:result.statistics.centers,seed:recipe.seed,chosen:result.searchTrace?.chosen,
+        centers:result.statistics.centers,rawCenters:result.statistics.rawCenters,clusterWithin:result.statistics.within,seed:recipe.seed,chosen:result.searchTrace?.chosen,
         steps:result.searchTrace?.total,regions:result.groups.length,
         ...(result.growth?{finalists:result.growth.finalists.length,winningIndex:result.growth.best,winningFinalist:result.growth.best+1,constructions:result.growth.counts.length}:{})});
     }

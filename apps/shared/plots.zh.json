@@ -1,4 +1,11 @@
 {
+  "Local search": "局部搜索",
+  "Initial objective value": "目标函数初始值",
+  "Final objective value": "目标函数最终值",
+  "Construction Re-runs": "构造次数",
+  "Max Region Size": "最大区域规模",
+  "Maximum Bound": "上限",
+  "Constraint totals": "约束合计",
   "Report history": "报告历史",
   "Latest report first": "最新报告在前",
   "Distances to medoids": "到中心点的距离",

@@ -63,7 +63,7 @@ fn initialize(rows: &Rows, k: usize, seed: &mut u64) -> Result<Rows, String> {
     Ok(centers)
 }
 
-fn means(rows: &Rows, groups: &[usize], k: usize) -> (Rows, Vec<usize>) {
+pub(crate) fn means(rows: &Rows, groups: &[usize], k: usize) -> (Rows, Vec<usize>) {
     let mut centers = vec![vec![0.; rows[0].len()]; k];
     let mut sizes = vec![0; k];
     for (row, &g) in rows.iter().zip(groups) {
