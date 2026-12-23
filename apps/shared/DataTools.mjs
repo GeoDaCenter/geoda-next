@@ -108,6 +108,15 @@ export function readTablePreview({epoch,previewId,page=0,filter='all',search=''}
 }
 
 export function toolPreview(result, count) {
+  if(result.stack?.tableOnly){
+    const {rows,preview,sourceKeys}=result;
+    if(preview.length!==Math.min(100,rows))throw Error('Incomplete Stack result.');
+    const keyed=sqlResult({columns:['__geoda_ids','Record'],keys:sourceKeys,
+      rows:preview.map(({keys},i)=>[keys,i+1])},count);
+    if(preview.some(({keys},i)=>keys.length!==(keyed.links[i]?.length??0)))throw Error('Invalid feature membership.');
+    keyed.rows=preview.map(({keys},i)=>[keys[0]??null,i+1]);
+    return {...keyed,count:rows};
+  }
   const layer = 'geojson' in result;
   if (!layer && (result.keys.length !== count || result.values.length !== count))
     throw Error('Expected one result for each source record.');

@@ -91,7 +91,10 @@ function createTools(engine, stage) {
       const kind = first[0]?.[0];
       geometryType = {POINT:'Point', POLYGON:'Polygon', MULTIPOLYGON:'MultiPolygon'}[kind] || kind || null;
     }
-    return {...table, columns, rows, geometry, geometryType, spatial: !!geometry};
+    // The project IPC schema reserves a nullable geometry column even
+    // for plain tables. Keep it hidden, but don't treat it as a map.
+    const spatial=table.name==='geoda'?!!geometryType:!!geometry;
+    return {...table, columns, rows, geometry, geometryType, spatial};
   }
 
   // Draw a bounded sample but compute the extent and excluded pair count
@@ -173,6 +176,19 @@ function createTools(engine, stage) {
     name = label(name, 'layer');
     const relation = select(sql);
     const columns = await schema(relation);
+    if(spatialMeta?.tableOnly){
+      // Preview at most 100 records. The export rebuilds the complete plan
+      // in DuckDB and never sends an attribute table to Add Layer.
+      const {members,metrics}=spatialMeta;
+      const width=columns.length-1;
+      if(width>512)throw Error('Reduce the layer to 512 columns or fewer.');
+      const rows=await query('SELECT count(*) OVER (),'+[members,...metrics].map(ident).join(',')+
+        ' FROM '+relation+' LIMIT 100',100);
+      const total=rows[0]?.[0];
+      if(!total||total*width>8000000)throw Error('Reduce the layer to 512 columns and 8 million cells.');
+      const preview=rows.map(([,keys,value,...extra])=>({keys,value,extra}));
+      return {name,rows:total,preview};
+    }
     const key = columns.find(c => c.name.toLowerCase() === projectKey);
     const spatial = columns.filter(c => c.type.startsWith('GEOMETRY'));
     if (spatial.length > 1) throw Error('Select only one geometry column.');

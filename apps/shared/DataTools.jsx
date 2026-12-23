@@ -764,7 +764,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const needsConfirmation=chosen?.length===0||!!existing&&(!review?.changed||review.field!==existing||existing!==typed);
   const targetProblem=resultProblem(result?.apply,target);
   async function apply() {
-    if (!result || busy || needsConfirmation || targetProblem || result.profile?.emptyDate) return;
+    if (!result || result.stack?.tableOnly || busy || needsConfirmation || targetProblem || result.profile?.emptyDate) return;
     setSaving(true);
     try {
       await execute(async () => {
@@ -1162,11 +1162,11 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
               {t('Preview')}
             </button>
             {merging&&merge?.stack&&result?.stack&&<button id="stack-save" disabled={!canPreview}
-              onClick={()=>setGroupPreset({filename:merge.name.trim(),format:'geojson',stackPlan:merge,stackRows:result.count})}>
+              onClick={()=>setGroupPreset({filename:merge.name.trim(),format:result.stack.tableOnly?'csv':'geojson',stackPlan:merge,stackRows:result.count})}>
               {t('Save As')}…</button>}
-            <button id="tools-apply" disabled={!ready || !!database || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
+            {!(merging&&merge?.stack&&!main.spatial)&&<button id="tools-apply" disabled={!ready || !!database || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
               {merging ? t(merge?.stack?'Add Layer':'Merge') : layer || spatial ? t('Add Layer') : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
-            </button>
+            </button>}
           </>
         )}
       </footer>

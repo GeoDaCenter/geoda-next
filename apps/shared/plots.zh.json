@@ -1,4 +1,9 @@
 {
+  "Output table": "输出表",
+  "Stack matching keys or append new records to a separate table.": "按键匹配记录，将新记录追加到单独的表中。",
+  "Append records to a separate table.": "将记录追加到单独的表中。",
+  "Stack two tables or two spatial layers.": "请选择两个普通表或两个空间图层进行追加。",
+  "Save a table Stack separately without a coordinate system.": "请将追加结果另存为不含坐标系的普通表。",
   "Min value of Y axis": "Y 轴最小值",
   "Max value of Y axis": "Y 轴最大值",
   "Adjust Value Range of Y Axis": "调整 Y 轴范围",

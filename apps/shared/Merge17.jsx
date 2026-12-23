@@ -44,10 +44,10 @@ export function MergeSettings({main, source, config, update}) {
       <div className="merge-method">
         <label><input type="radio" name="merge-mode" id="merge-columns" checked={!stack}
           onChange={()=>switchMode({stack:false,overwrite:false,mode:'key'})}/>{t('Merge')}</label>
-        <label><input type="radio" name="merge-mode" id="merge-stack" checked={stack} disabled={!source.spatial||!main.spatial}
+        <label><input type="radio" name="merge-mode" id="merge-stack" checked={stack} disabled={!!source.spatial!==!!main.spatial}
           onChange={()=>switchMode({stack:true,overwrite:true,mode:'order',name:name||'Stacked'})}/>{t('Stack')}</label>
       </div>
-      {stack&&<label>{t('New layer')}
+      {stack&&<label>{t(main.spatial?'New layer':'Output table')}
         <input id="stack45-name" value={name} onChange={e=>change({name:e.target.value})}/>
       </label>}
       <div className="merge-method tool-wide">
@@ -67,7 +67,8 @@ export function MergeSettings({main, source, config, update}) {
         </select>
       </label>
       {available&&<small className="tool-wide">{t(stack
-        ? byKey?'New keys add records. Matching keys keep their original geometry.':'Append all records to a new layer.'
+        ? !main.spatial?(byKey?'Stack matching keys or append new records to a separate table.':'Append records to a separate table.')
+          : byKey?'New keys add records. Matching keys keep their original geometry.':'Append all records to a new layer.'
         : byKey?'Use unique text or integer IDs. Unmatched rows keep a missing value.':'Pairs rows by file order, ignoring any table sort. Surplus import rows are skipped.')}</small>}
       <div className="tool-wide merge-fields">
         <label>{t('Exclude')} ({excluded.length})

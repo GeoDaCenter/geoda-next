@@ -1,11 +1,12 @@
-// A spatial Stack in GeoDa is either append-by-record or a full outer key
+// A Stack in GeoDa is either append-by-record or a full outer key
 // join. Existing geometry wins on matching IDs. Only rows originating from
 // the current table participate in its brush-and-link preview.
 const {ident}=require('../sql/common.cjs');
 
 async function stack(request,{left,right,joinKey,query,project,label,layer}){
   const {mode,currentKey,importKey,fields,overwrite,name}=request;
-  if(!left.geometry||!right.geometry)throw Error('Stack requires two spatial layers.');
+  const tableOnly=!left.spatial;
+  if(tableOnly!==!right.spatial)throw Error('Stack two tables or two spatial layers.');
   if(!right.rows)throw Error('Choose a nonempty import layer.');
   const family=async t=>{
     const g=ident(t.geometry);
@@ -15,7 +16,7 @@ async function stack(request,{left,right,joinKey,query,project,label,layer}){
     if(kinds.length!==1||!kinds[0][0])throw Error('Stack requires complete point or polygon geometry.');
     return kinds[0][0];
   };
-  if(await family(left)!==await family(right))throw Error('Stack requires matching geometry types.');
+  if(!tableOnly&&await family(left)!==await family(right))throw Error('Stack requires matching geometry types.');
   if(mode==='order'&&right.kind==='VIEW')throw Error('Choose key values when stacking a view.');
 
   const columns=left.columns.filter(c=>c.name!==left.geometry&&c.name!=='__geoda_id');
@@ -48,16 +49,16 @@ async function stack(request,{left,right,joinKey,query,project,label,layer}){
     return sql+' AS '+ident(c.name);
   });
   for(const [key,attr] of additions)if(!targets.has(key))select.push(attr.sql+' AS '+ident(attr.field));
-  select.push(`COALESCE(a.${ident(left.geometry)},b.${ident(right.geometry)}) AS geometry`,
-    `IF(a.__geoda_id IS NULL,[],[a.__geoda_id]) AS ${members}`);
+  if(!tableOnly)select.push(`COALESCE(a.${ident(left.geometry)},b.${ident(right.geometry)}) AS geometry`);
+  select.push(`IF(a.__geoda_id IS NULL,[],[a.__geoda_id]) AS ${members}`);
   const relation=(table,expr)=>`(SELECT *,${expr} AS ${id},row_number() OVER () AS ${pos} FROM ${ident(table.name)})`;
   const sql=`SELECT ${select.join(',')} FROM ${relation(left,l)} a
     FULL OUTER JOIN ${relation(right,r)} b ON ${keyed?'a.'+id+'=b.'+id:'FALSE'}
     ORDER BY a.${pos} NULLS LAST,b.${pos} NULLS LAST`;
   const metrics=Array.from(additions.values(),a=>a.field);
-  const result=await layer({name,sql},{members,metric:metrics[0],metrics});
+  const result=await layer({name:label(name,'layer'),sql},{members,metric:metrics[0],metrics,tableOnly});
   const appended=result.rows-left.rows,matched=right.rows-appended;
   if(appended<0||matched<0||(!keyed&&matched))throw Error('Incomplete Stack result.');
-  return {...result,stack:{metrics,appended,matched,existing:left.rows}};
+  return {...result,stack:{metrics,appended,matched,existing:left.rows,...(tableOnly?{tableOnly:true}:{})}};
 }
 module.exports={stack};
