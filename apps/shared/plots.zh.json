@@ -1,4 +1,12 @@
 {
+  "Manhattan distances to medians": "到中位数的曼哈顿距离",
+  "Total Manhattan distance": "曼哈顿距离总和",
+  "Within Manhattan distance": "簇内曼哈顿距离总和",
+  "Initial rows": "初始行",
+  "KMeans": "K 均值",
+  "KMedians": "K 中位数",
+  "Cluster summary": "聚类摘要",
+  "Inputs changed. Run to update these results.": "输入已更改，请重新运行以更新结果。",
   "Iteration log": "迭代日志",
   "Open 3D Scatter Plot after saving all three coordinates": "保存三个坐标后打开三维散点图",
   "Save all three MDS coordinates to open a 3D plot.": "请保存全部三个 MDS 坐标以打开三维散点图。",

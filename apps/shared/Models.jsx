@@ -1,6 +1,8 @@
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {clusterColors,clusterPages} from './ClusterPages.jsx';
 import {usePlotText} from './locale.jsx';
+import {ReportTextArea} from './TextReport.jsx';
+import {partitionText} from './Partition18.jsx';
 import {randomSeed128} from './preferences128.mjs';
 import {RegressionTools} from './RegressionTools.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
@@ -216,10 +218,6 @@ function report(name, config, r, textOnly=false,labelFor=v=>v) {
   }else if (r.labels) {
     const [,transform,distance]=config.options ? describe(config.options) : [null,'Standardize (Z)','Euclidean'];
     lines.push('Transformation  '+transform, 'Distance  '+distance, 'Number of clusters  ' + r.k);
-    if (model === 'kmeans' || model === 'kmedians')
-      lines.push(
-        (r.options?.seedRows?.length?'Initial rows '+r.options.seedRows.map(i=>i+1).join(', '):(config.options?.init==='random'?'Random':'KMeans++')+'  Seed ' + config.seed) + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
-      );
     lines.push(
       'Total sum of squares  ' + r.total,
       'Within-cluster sum of squares  ' + r.within,
@@ -878,9 +876,12 @@ function ReportSections({result,report,tree}){
   </div>;
 }
 
-function Output({ labelFor,tree,mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
+function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const t=usePlotText();
   const { result: r, config } = reportData;
+  const partition=partitions.includes(config.model),downloadReport=useRef(null);
+  const text=useMemo(()=>partition?partitionText(data.name,config,r,labelFor,t):null,
+    [partition,data.name,config,r,labelFor,t]);
   const [eqIndex,setEqIndex]=useState(0);
   const [period,setPeriod]=useState(0);
   const activePeriod=r.wide?.periods[period]===undefined?0:period;
@@ -890,7 +891,7 @@ function Output({ labelFor,tree,mapStyle,output, data, reportData, onRefit, sele
       <div className="md-line">
         <strong>{t('Summary of Output')}</strong>
         <div>
-          <button type="button" id="model-export" onClick={() => report(data.name, config, r,false,labelFor)}>
+          <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():report(data.name,config,r,false,labelFor)}>
             {t('Save to File')}
           </button>{' '}
           {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download('probit.tex',r.report.latex+'\n')}>LaTeX</button>}
@@ -921,9 +922,13 @@ function Output({ labelFor,tree,mapStyle,output, data, reportData, onRefit, sele
       </p>}
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
-      {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
+      {changed && <p className="md-notice">{t('Inputs changed. Run to update these results.')}</p>}
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run,output}} onSaved={tree?()=>tree.change('map'):undefined} result={r}/>}
       {!cutsOnly(r)&&<Numbers result={r} />}
+      {partition&&<details data-partition-report="">
+        <summary>{t('Cluster summary')}</summary>
+        <ReportTextArea title={t('Cluster summary')} saveRef={downloadReport} name={config.model+'-report'} text={text} epoch={epoch} height={310}/>
+      </details>}
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary labelFor={labelFor} keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
       {cutsOnly(r)?<section id="model-cuts">
         <h3>Regional cuts</h3>
@@ -1284,10 +1289,11 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     const settings=c.model==='ward'?{...c.options,k:c.k}:
       {...(c.options??{fast:true}),k:c.k,seed:c.seed,...(r.clusterOrder?{clusterOrder:r.clusterOrder}:{})};
     record(c.x,{...settings,...mapStyle,...(c.model==='ward'?{treeOrientation,hierarchyPage}:{}),resultKind:c.model},
-      {...partitionSummary(data.keys,r),...(times?{inputLabels:c.x.map(labelFor),
+      {...partitionSummary(data.keys,r),...(partitions.includes(c.model)?
+        {outputs:{partitionReport:partitionText(data.name,c,r,labelFor,t)}}:{}),...(times?{inputLabels:c.x.map(labelFor),
         ...(c.options?.boundField?{boundLabel:labelFor(c.options.boundField)}:{})}:{})});
   }
-  useEffect(()=>{recordClusters(latest)},[latest,mapStyle,treeOrientation,hierarchyPage,times]);
+  useEffect(()=>{recordClusters(latest)},[latest,mapStyle,treeOrientation,hierarchyPage,times,t]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
     setK(value);
@@ -1916,7 +1922,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
           {error && <p role="alert">{error}</p>}
           {latest ? (
             <Output
-              {...{ labelFor,onPreview, onCancel }}
+              {...{ epoch,labelFor,onPreview, onCancel }}
               data={data}
               reportData={latest} tree={tree} mapStyle={mapStyle} output={output}
               onRefit={!busy&&!changed?applyElbow:undefined}

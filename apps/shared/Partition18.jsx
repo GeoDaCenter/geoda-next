@@ -151,6 +151,36 @@ function Elbow({rows,metric,title,current,pick}){
     </svg>
   </div>;
 }
+// Keep the order already applied to the map. Centers use the original
+// units, while sums and distances come from the transformed Rust fit.
+export function partitionText(name,c,r,labelFor,t){
+  const o=c.options??partitionDefaults(),median=c.model==='kmedians';
+  const cell=value=>String(value).replace(/[\r\n\t]/g,' ');
+  const row=values=>values.map(cell).join('\t');
+  const num=x=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
+  const field=(key,v)=>row([t(key),v]);
+  const lines=[field('Method',t(median?'KMedians':'KMeans')),field('Data set',name),
+    field('Observations',r.n),field('Variables',c.x.map(labelFor).join(', ')),field('Number of Clusters',r.k),
+    field('Initialization Method',o.seedRows?.length?t('Initial rows')+' '+o.seedRows.map(v=>v+1).join(', '):
+      o.init==='random'?t('Random'):'KMeans++'),
+    field('Initialization Re-runs',r.starts),field('Maximum Iterations',r.max_iterations),field('Seed',c.seed),
+    field('Transformation',t(transforms[o.transform])),field('Distance Function',t(distances[o.distance]))];
+  if(r.boundSums)lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+o.bound));
+  if(r.proportion?.length)lines.push(field('PCA variance explained',r.proportion.map(num).join(', ')));
+  lines.push('',t('Cluster centers · original units')+(median?' ('+t('Median')+')':''),
+    row([t('Cluster'),t('Count'),...r.x.map(labelFor)]),
+    ...r.centers.map((v,i)=>row(['C'+(i+1),r.sizes[i],...v.map(num)])),
+    '',field('Total SS',num(r.total)),row([t('Cluster'),t('Within SS'),...(r.boundSums?[labelFor(o.boundField)]:[])]),
+    ...r.groups.map((v,i)=>row(['C'+(i+1),num(v),...(r.boundSums?[num(r.boundSums[i])]:[])])),
+    field('Within SS',num(r.within)),field('Between SS',num(r.between)),field('Between / Total SS',num(r.ratio)));
+  const d=r.distances;
+  if(d)lines.push('',t('Manhattan distances to medians'),field('Total Manhattan distance',num(d.total)),
+    row([t('Cluster'),t('Distance'),t('Average')]),
+    ...d.groups.map((v,i)=>row(['C'+(i+1),num(v),num(v/r.sizes[i])])),
+    field('Within Manhattan distance',num(d.within)),field('Within / Total distance',num(d.ratio)));
+  return lines.join('\n')+'\n';
+}
+
 export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,keys,onRefit}){
   const t=usePlotText();
   const x=r.x;
