@@ -972,7 +972,7 @@ function Output({ labelFor,tree,mapStyle,output, data, reportData, onRefit, sele
   );
 }
 
-export function Models({ time:periods,epoch, view, record, initialFit, kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
+export function Models({ time:periods,epoch, view, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }) {
   const reg = kind === 'regression';
   const times=reg?null:periods;
   const labelFor=v=>periodLabel(times,v);
@@ -1448,7 +1448,13 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
         <form onSubmit={execute}>
           <fieldset disabled={busy}>
             <div className="md-options">
-              {!reg && onSpatial && <button type="button" data-spatial21="" onClick={()=>onSpatial({method:model,fields:x})}>
+              {!reg && data.geometry?.some(Boolean) && <button type="button" data-spatial21="" onClick={async()=>{
+                const {transform,starts,iterations,linkage,distance}=config.options??{};
+                try{
+                  await run({model:'open_centroids',method:model,fields:x,k:k===''?undefined:+k,transform,
+                    ...(model==='ward'?{linkage,distance}:{starts,iterations,seed:+seed})});
+                }catch(e){setError(t(e.message))}
+              }}>
                 {t('Use geometric centroids')}…
               </button>}
               <label>

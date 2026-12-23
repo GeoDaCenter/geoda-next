@@ -54,7 +54,6 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
   const linked=kind==='mapOutput'&&state.output?.moran;
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
-  const [spatial,setSpatial]=useState(null);
   const { epoch, rev, x, y, name, selectedSlots } = state;
   const hasAnalysis=Boolean(state.hasAnalysis || state.activeWeights);
   const container = useRef();
@@ -156,14 +155,14 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
         <Validity22 {...props} reportLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
         <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
-      ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
-        <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
+      ) : kind==='scmeans' || kind==='makespatial' ? (
+        <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : analysis ? (
         <AnalysisTool {...props} rateState={state} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
         <RegressionDialog {...props} reportLog={reportLog} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (
-        <Models {...props} epoch={epoch} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
+        <Models {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} {...{state,owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (

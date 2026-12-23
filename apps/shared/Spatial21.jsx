@@ -23,7 +23,7 @@ export const spatialDefaults=(data,kind,method='kmeans')=>({
   ...defaults(data.keys.length,cearaExample(data),method),
   mode:kind==='scmeans'||kind==='makespatial'?'repair':'attributes'
 });
-const methods={kmeans:'K-Means',kmedians:'K-Medians',pam:'K-Medoids',ward:'Hierarchical · Ward',spectral:'Spectral'};
+const methods={kmeans:'K-Means',kmedians:'K-Medians',pam:'K-Medoids',ward:'Hierarchical',spectral:'Spectral'};
 const modes={attributes:'Attributes only',only:'X-Centroids and Y-Centroids only',
   include:'Append X-Centroids and Y-Centroids',auto:'Auto Weighting',manual:'Weighting',repair:'Make Spatial'};
 export const weightsChoices=data=>({queen:'Queen',rook:'Rook',...(data.hasWeights?{active:'Active spatial weights'}:{})});
@@ -123,10 +123,10 @@ export function RegionResults({hideMap=false,onSaveError,page,style,output,origi
       </p>
       {s.applied>.5&&<p className="note21">{t('Coordinates carry more weight than the attributes. The reported fit uses the attributes alone.')}</p>}
       {r.assessment?<Assessment67 result={r} change={review} {...{view,onSelect}}/>:<details>
-        <summary>Search history · {s.trace.length} trials</summary>
-        <table><thead><tr><th>Weight</th><th>Applied</th><th>Components</th><th>Connected</th></tr></thead>
+        <summary>{t('Search history')} · {s.trace.length} {t('trials')}</summary>
+        <table><thead><tr><th>{t('Weight')}</th><th>{t('Applied')}</th><th>{t('Connected parts')}</th><th>{t('Connected')}</th></tr></thead>
           <tbody>{s.trace.map((v,i)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
-            <td>{v.components}</td><td>{v.connected?'Yes':'No'}</td></tr>)}</tbody>
+            <td>{v.components}</td><td>{t(v.connected?'Yes':'No')}</td></tr>)}</tbody>
         </table>
       </details>}
     </>}
@@ -159,7 +159,7 @@ export function regionInputs(settings,set,t=s=>s){
   </label>;
   return {select,numeric};
 }
-export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,selected,onClose,epoch,record,view:saved,initialFit,...link}){
+export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoch,record,view:saved,initialFit,...link}){
   const t=usePlotText(),article=useRef(null);
   const connected=regionKinds.includes(kind);
   const restore=connected&&saved?.kind===kind?saved:null;
@@ -170,9 +170,9 @@ export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,select
   const cols=expandedColumns(Object.keys(data.columns),time);
   const labelFor=f=>periodLabel(time,f);
   const named=kind==='makespatial';
-  const reset=()=>draft?.options??({...spatialDefaults(data,kind,initial?.method),...(named&&data.hasWeights?{weights:'active'}:{})});
+  const reset=()=>draft?.options??({...spatialDefaults(data,kind),...(named&&data.hasWeights?{weights:'active'}:{})});
   const [o,set]=useState(()=>restore?.options??reset());
-  const initFields=()=>draft?.fields??(cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3));
+  const initFields=()=>draft?.fields??(cearaExample(data)?cearaFields:cols.slice(0,3));
   const [fields,choose]=useState(()=>restore?.fields.length?restore.fields:initFields());
   const [pickerKey,resetPicker]=useState(0);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
@@ -188,6 +188,14 @@ export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,select
     if(changes.method)changes.seed=changes.method==='pam'?123456789:1;
     const next={...o,...changes,sourceClusters:false};
     if(next.method!=='kmeans'||next.mode!=='repair'||next.indicator)Object.assign(next,{bound:0,boundField:'',init:'kmeans++'});
+    if(next.method==='ward'){
+      next.linkage??='ward';
+      if(next.linkage==='ward')next.distance='euclidean';
+      next.distance??='euclidean';
+    }else{
+      delete next.linkage;
+      delete next.distance;
+    }
     set(next);
   }
   const {select,numeric}=regionInputs(o,patch,t);
@@ -233,13 +241,20 @@ export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,select
     <form onSubmit={compute}>
       <h2>{t(title+' Settings')}</h2>
       <fieldset disabled={busy}>
-        {onBack&&<button type="button" onClick={onBack}>← Classic settings</button>}
         {!named && select('mode','Analysis',modes)}
         {o.mode==='repair'&&select('indicator','Select Cluster Indicator',{'':named?'Select a saved indicator':'Compute initial clusters',...indicatorOpts})}
         {named&&!Object.keys(indicatorOpts).length&&<p role="status">{t('No saved cluster indicator with 2–64 integer categories.')}</p>}
         {o.mode==='repair'&&data.keys.length<=512&&<label><input type="checkbox" data-trace-repair="" checked={!!o.traceRepair}
           onChange={e=>patch({traceRepair:e.target.checked})}/>{t('Show component moves')}</label>}
         {!o.indicator&&!named&&select('method','Method',methods)}
+        {!o.indicator&&o.method==='ward'&&<>
+          {select('linkage','Linkage',{ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'})}
+          {select('distance','Distance Function',{euclidean:'Euclidean',manhattan:'Manhattan'},o.linkage==='ward')}
+        </>}
+        {checked&&['kmeans','kmedians'].includes(o.method)&&<p data-weighting-method={o.method}>
+          {t(o.method==='kmeans'?'Spatial weighting uses K-Means++ and Euclidean distance without PCA or a minimum bound.':
+            'Spatial weighting uses random starts and Manhattan distance without PCA or a minimum bound.')}
+        </p>}
         {checked&&['pam','spectral'].includes(o.method)&&<p data-weighting-method={o.method}>
           {t(o.method==='pam'?'Spatial weighting uses FastPAM, LAB and Manhattan distance.':'Spatial weighting uses K-NN, Euclidean distance and K-Means++.')}
         </p>}
@@ -263,7 +278,7 @@ export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,select
             const next={...o,mode:'auto'};
             set(next);compute(e,next);
           }}>{t('Auto Weighting')}</button>
-          <input type="range" aria-label="Weighting slider" step=".01" min="0" max="1"
+          <input type="range" aria-label={t('Weighting slider')} step=".01" min="0" max="1"
             value={o.mode==='auto'?r?.spatial.applied??1:o.weight} onChange={e=>patch({mode:'manual',weight:+e.target.value})}/>
           <label>{t('Weighting')}
             <input type="number" min="0" max="1" step="any" data-regional-setting="weight" required

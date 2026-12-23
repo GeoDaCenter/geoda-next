@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     method: String,
+    linkage: Option<String>,
+    distance: Option<String>,
     init: String,
     bound: f64,
     bound_field: String,
@@ -37,6 +39,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             method: "kmeans".into(),
+            linkage: None,
+            distance: None,
             init: "kmeans++".into(),
             bound: 0.,
             bound_field: String::new(),
@@ -318,7 +322,11 @@ fn solve(rows: &Rows, o: &Settings) -> Result<Vec<usize>, String> {
             &ds,
             &names,
             o.k,
-            &json!({"linkage":"ward","transform":"raw","order":"size"}),
+            &json!({
+                "linkage":o.linkage.as_deref().unwrap_or("ward"),
+                "distance":o.distance.as_deref().unwrap_or("euclidean"),
+                "transform":"raw","order":"size"
+            }),
         )?,
         "spectral" => crate::spectral::run(
             &ds,
@@ -525,6 +533,9 @@ pub(crate) fn run(
     if n < 2 || n > 5000 || x.len() > 30 || (!o.indicator.is_empty() && o.mode != "repair") {
         return Err("Choose 2–5,000 observations and up to 30 attributes.".into());
     }
+    if o.method != "ward" && (o.linkage.is_some() || o.distance.is_some()) {
+        return Err("Linkage and distance require hierarchical clustering.".into());
+    }
     if o.trace_repair && (o.mode != "repair" || n > 512) {
         return Err(
             "The Make Spatial walkthrough supports up to 512 observations in repair mode.".into(),
@@ -658,7 +669,9 @@ pub(crate) fn run(
                             let geo = applied / 2.;
                             let attr = (1. - applied) / names.len() as f64;
                             let factor = |v: f64| {
-                                if matches!(o.method.as_str(), "kmedians" | "pam") {
+                                if matches!(o.method.as_str(), "kmedians" | "pam")
+                                    || o.distance.as_deref() == Some("manhattan")
+                                {
                                     v
                                 } else {
                                     v.sqrt()

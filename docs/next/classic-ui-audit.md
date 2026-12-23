@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1670,6 +1670,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Oaxaca 两个设置窗均从未勾选的 Use geometric centroids 启用 Auto Weighting、0–1 滑块、1.00 数值框和 OaxacaDR392 权重选择。K Medoids 滑到 45 时显示 0.45。对照卷二 [图 7.14](https://lanselin.github.io/introbook_vol2/pics/pics25/25_14_medoidsummary.png) 和 [图 8.4](https://lanselin.github.io/introbook_vol2/pics/pics25/25_18_spectral_k3.png) 的普通聚类结果。
 - Next 从参数窗另开空间聚类设置，保留原结果，带入变量、变换、k、种子和适用的近邻、重启、迭代数。默认手动 1，点 Run 才计算。共享 Rust spatial21 使用 FastPAM/LAB/曼哈顿或 K-NN/欧氏/K-Means++，窗内说明限定，不能沿用任意普通聚类算法。分期变量显示组和期名。
 - 阶段 418，中文 Electron/Metal、英文 Chromium/Wasm，ChicagoCCA 77 行，三个变量、k=4。两种方法均点开独立窗口，滑至 0.45，核对原结果仍在、实际权重和组数，再经 MCP / WebMCP geoda_view_open（scmeans、clusterMethod、spatialMode=manual、weight）重建。人数依次 25/24/16/12 和 30/22/15/10。证据 runs/phase418/{desktop.json,web.json,weighted.png}。仅比较跨端人数，未主张与旧版分区逐行一致。
+
+### 19.8.2 / 19.4.3 / 19.5.3　层次聚类连接方式与 K Means、K Medians 质心设置 · 阶段 419
+
+- 对照卷二 [图 5.14](https://lanselin.github.io/introbook_vol2/pics/pics23/23_14_variable_settings.png) 和[图 6.13](https://lanselin.github.io/introbook_vol2/pics/pics24/24_13_kmeans_varsetting.png)。旧版 Oaxaca 启用几何质心时显示 1.00、Auto Weighting 与 OaxacaDR392。Ward 锁定欧氏距离，切换 Average 后距离可选，质心保持启用。四种连接分别为 Single、Ward、Complete、Average。关闭后原图保留。
+- 三个入口均保留原窗口，独立设置可重新选变量，带入聚类数、变换、连接与距离或搜索参数。加权 K Means 和 K Medians 说明固定初始化、距离及未继承的 PCA 和下限。共享 Rust spatial21 调用现有层次聚类，L1 按权重缩放各列，L2 按权重平方根缩放。MCP / WebMCP scmeans 的 clusterMethod=ward 接受 linkage 和 distance，Ward 拒绝曼哈顿。加权结果展示分区，尚无加权树拖拽切分。
+- 阶段 419 中文 Electron/Metal 和英文 Chromium/Wasm，ChicagoCCA 77 行。0.35 时两端组数逐项一致，均值 29/19/18/11，中位数 23/22/18/14，平均连接 49/20/4/4，单连接 71/4/1/1，全连接 37/18/18/4，Ward 30/22/18/7。权重 0 的平均连接曼哈顿与普通结果逐对同簇关系完全一致。验证切换 Ward 还原欧氏及非法更新拒绝。证据 runs/phase419/{desktop.json,web.json,average.png}。
 
 ## 复核依据
 

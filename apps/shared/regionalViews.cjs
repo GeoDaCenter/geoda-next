@@ -9,15 +9,18 @@ const spatialDefaults=(n,ceara=false,method='kmeans')=>({
   neighbors:8,transform:'zscore',init:'kmeans++',bound:0,boundField:''
 });
 // Seed a separate settings window. Do not run a second analysis until Run.
-function centroidDraft(method,spec,{theme,rows,activeWeights,activeEpsg}){
+function centroidDraft(source,spec,{theme,rows,activeWeights,activeEpsg}){
   const {fields,k,seed,transform,starts,iterations,neighbors,epsg}=spec;
-  if(!['pam','spectral'].includes(method)||!Array.isArray(fields)||fields.length>30||
+  const method=spec.method??source;
+  const switched=['kmeans','ward'].includes(source)&&['kmeans','ward'].includes(method);
+  if(!['pam','spectral','kmeans','kmedians','ward'].includes(source)||(!switched&&source!==method)||!Array.isArray(fields)||fields.length>30||
       fields.some(f=>typeof f!=='string'||!theme.columns.includes(f)))
     throw Error('Choose up to 30 variables for centroid weighting.');
   const projection=epsg||activeEpsg;
   const options={...spatialDefaults(rows,false,method),mode:'manual',weight:1,
     epsg:[3857,32724,32616,3435].includes(projection)?projection:3857,weights:activeWeights?'active':'queen'};
-  for(const [key,value] of Object.entries({k,seed,transform,...(method==='spectral'?{starts,iterations,neighbors}:{})}))
+  for(const [key,value] of Object.entries({k,seed,transform,...(method==='ward'?
+    {linkage:spec.linkage,distance:spec.distance}:{starts,iterations,neighbors})}))
     if(value!=null)options[key]=value;
   // The list may still be empty while editing. Only valid, nonempty fits are recorded.
   const draft=regionOptions('scmeans',fields,options,true);
@@ -55,6 +58,12 @@ function regionOptions(kind,fields,o,editing=false){
      !int(starts,1,1000)||!int(iterations,1,10000)||!int(seed,1,2147480000)||!int(neighbors,1,5000)||
      !['random','kmeans++'].includes(init)||!Number.isFinite(bound)||bound<0||!text(boundField)||bound&&!boundField||
      (boundField||init==='random')&&(mode!=='repair'||method!=='kmeans'||indicator))return null;
+  if(method==='ward'){
+    const {linkage='ward',distance='euclidean'}=o;
+    if(!['ward','single','complete','average'].includes(linkage)||
+      !['euclidean','manhattan'].includes(distance)||linkage==='ward'&&distance!=='euclidean')return null;
+    Object.assign(out,{linkage,distance});
+  }else if(o.linkage!==undefined||o.distance!==undefined)return null;
   for(const key of ['traceRepair','assess','compareScale','inspectAxes','cearaMercator','sourceClusters'])
     if(typeof o[key]==='boolean')out[key]=o[key];
   if((out.sourceClusters||out.traceRepair)&&mode!=='repair')return null;

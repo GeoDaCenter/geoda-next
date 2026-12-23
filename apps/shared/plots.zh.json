@@ -1,4 +1,11 @@
 {
+  "Search history": "搜索记录",
+  "trials": "次试算",
+  "Connected": "已连通",
+  "Linkage": "连接方式",
+  "Spatial weighting uses K-Means++ and Euclidean distance without PCA or a minimum bound.": "空间加权使用 K-Means++ 和欧氏距离，不启用主成分分析或最小下限。",
+  "Spatial weighting uses random starts and Manhattan distance without PCA or a minimum bound.": "空间加权使用随机初始化和曼哈顿距离，不启用主成分分析或最小下限。",
+  "Use Ward with Euclidean distance.": "Ward 连接只支持欧氏距离。",
   "Spatial Clustering": "空间聚类",
   "Spatial Clustering Settings": "空间聚类设置",
   "Spatial weighting uses FastPAM, LAB and Manhattan distance.": "空间加权使用 FastPAM、LAB 初始化和曼哈顿距离。",
