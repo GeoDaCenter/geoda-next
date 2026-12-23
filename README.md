@@ -10,6 +10,14 @@
 
 `npm run test:teaching` 只执行构建和课堂专项检查。它会实际启动 Electron 和 Chrome，检查练习册、离线恢复、色带、地图 AI 工具和项目跨端往返。练习册核对使用归档的 M12 答案页。该检查不启动 24 窗口测试，不代表逐节重新执行全部教材或通过 M15 完整稳定性验收。
 
+在本机生成试用包后，可用下列命令检查随包的 18 个项目。将路径换成刚生成的目录。这个步骤会执行目录中的应用代码，请只使用自己构建的包。
+
+```sh
+node_modules/.bin/electron tests/integration/preview-projects.cjs dist/teaching-XXXXXXXX runs/preview-check
+```
+
+脚本通过本地 Electron 载入包内桌面资源，在 Chrome 中打开包内 Web 站点。两端通过 **File → Open Project** 依次打开项目，检查活动图层行数、选中数、分析窗口及联动窗口，关闭后核对空工作区。结果写入 `desktop.json` 和 `web.json`。末尾可追加项目名（例如 `Oaxaca-Local-Moran`）单独定位失败项。
+
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
 [两卷教材逐节验收索引](docs/next/textbook.md)列出课堂步骤、数据、原版差异和对应报告。用 `npm run test:book` 重新计算案例，或用 `npm run test:book:replay` 离线复核。两个命令默认都不打开窗口。

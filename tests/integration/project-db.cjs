@@ -60,7 +60,14 @@ function checkViews(){
   const conditional={kind:'conditional',fields:['z','x'],options:{facet:'map',hm:'none',vm:'geoquantile',hk:2,vk:3,
     theme:'inline',k:6,colorCuts:[1,3,5],status:false}};
   const online={kind:'mapView',fields:['y'],options:{basemap:'bright',transparency:40,labels:false}};
-  assert.deepEqual(detachViews(attachViews(text,[{...online,options:{...online.options,online:true,allowTiles:true}}])).views,[online]);
+  // Map appearance is normalized on load. Network consent must never travel with a project.
+  const normalized={...online,options:{...online.options,camera:[.5,.5,1],shape:'rectangle',status:true,
+    centroids:false,meanCenters:false,thiessen:false,spanningTree:false,treeColor:'#276f98',treeWidth:'normal',
+    coreField:'',heatAuto:true,heatColor:'#286fb9',heatMap:false,heatOpacity:20/255,heatOutline:false,
+    heatRadius:0,heatSingle:false,heatStroke:'#52718d',heatTop:false,heatUnit:'deg'}};
+  const restored=detachViews(attachViews(text,[{...online,options:{...online.options,online:true,allowTiles:true}}]));
+  assert.deepEqual(restored,{text,views:[normalized]});
+  assert.deepEqual(detachViews(attachViews(text,restored.views)),restored);
   assert.throws(()=>attachViews(text,[{...online,options:{basemap:'unlisted'}}]),/Invalid comparison/);
   const plots=[matrix,conditional];
   assert.deepEqual(detachViews(attachViews(text,plots)),{text,views:plots});

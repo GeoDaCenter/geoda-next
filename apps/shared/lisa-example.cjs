@@ -3,7 +3,8 @@ const {checkedViews}=require('./view-state.cjs');
 const chicago={sample:'ChicagoSDOH',fields:['ChldPvt14','EP_CROWD','EP_UNINSUR']};
 const knn={neighborCount:6,metric:'euclidean',epsg:3435};
 const examples=[
-  {id:'local-moran',label:'Oaxaca · Local Moran (Fig. 16.2)',file:'Oaxaca-Local-Moran.gda'},
+  {id:'local-moran',label:'Oaxaca · Local Moran (Fig. 16.2)',file:'Oaxaca-Local-Moran.gda',
+    options:{cluster:true,significance:true}},
   {id:'conditional-moran',label:'Oaxaca · Conditional Cluster Map (Fig. 16.15)',file:'Oaxaca-Conditional-Moran.gda',
     options:{horizontalField:'p_PIND10',hm:'geojenks',hk:2,significance:false}},
   {id:'compare-moran',label:'Oaxaca · Compare Local Statistics (Ch. 17)',file:'Oaxaca-Compare-Moran.gda',

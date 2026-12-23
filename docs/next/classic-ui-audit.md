@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28，切层重建见 1.29|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28，切层重建见 1.29，整包开窗验收见 1.30|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11，多排与多屏恢复见 3.12|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.7。变量属性见 4.12–4.12.2。日期自动匹配见 4.12.4–5|
@@ -2329,6 +2329,14 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 对照 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 和旧版 Recent → Italy Community Banks，加载阶段 520 的 GWT。双击 xkm、ykm，勾选 Weights File，Classic → Run。独立报告支持右键 Copy，保留 261 行，R² 0.531645，截距 3127.37、斜率 −0.483525。
 - Rust 仅为经典 OLS 允许矩阵空行，保留观测和残差，空间滞后按零处理，拒绝整图无边。按旧版 smile2.cpp 的 Compute_MoranI 采用实际行标准化数值，Compute_MoranZ 用二值邻接的行标准化矩阵求零假设矩。报告补出 I 与 z 及孤立点数，geoda_regression_rows 的报告与视图摘要均可读取。高级模型沿用原规则。
 - 首次对照 Web I=0.934417、Desktop 0.938268，定位原生线程只传递拓扑。原生线程与 Wasm 现在共用 Spec::run_with_entry。visit524 Desktop 中文与 Web 英文 I=0.9344174678061、z=28.6517849148，旧版 0.9344 和 28.6518。LM lag 222.4248、稳健 lag 2.3000、LM error 712.4215、稳健 error 492.2967、SARMA 714.7215。两端重开项目后核对 261 行预测和残差。Rust 二值空行、空图拒绝、Chicago、无效权重与高级模型边界通过。相关 visit203 双端与 visit515 原生权重 ID 导出通过。
+
+### 1.30　双语讲义与随包项目的实际开窗 · 阶段 525
+
+旧版 Space → Univariate Local Moran’s I，ItalyBands520 / xkm。What windows to open? 初始只选 Cluster Map，勾选 Significance Map 后 Window 分列两个窗口。对照[第一卷图 16.2](https://lanselin.github.io/introbook_vol1/pics/pics15/15_02_sigclustermap_999.png)，Oaxaca 教学示例原来继承了普通工具的单图默认值。现由示例显式请求两张独立地图，普通用户新建分析的默认值保持不变。
+
+- 隔离构建从 57ea3d9 的 2,623 个文件开始。类型检查、31 / 106 / 138、57、141、课堂指南、Web 到 Desktop 往返与离线失败恢复通过。项目数据库检查更新为精确比对规范化的相机、热图和选区默认值，再次序列化稳定且不保存联网许可。修正示例后重建 Web、重验离线更新和第二次启动，再生成内含新示例的应用和项目。已通过且无关的教材批次复用同次构建记录。
+- [preview-projects.cjs](../../tests/integration/preview-projects.cjs) 由本地 Electron 载入包内 Desktop 资源和原生程序，Chrome 从本地服务运行包内 Web，文件选择器和 WebMCP 注册容器使用测试替身。两端从空项目逐个 File → Open Project，按 MCP / WebMCP 状态等齐窗口后关闭。18 个项目每端各 32 扇分析与联动窗口，行数、选中数、窗口类型和数量完全一致。含 Ceará 两张率图、Chicago 两层 77 / 1,412 行及 207 个选中事件。Oaxaca 570 行、聚类图 454 / 40 / 48 / 12 / 16，显著性图 454 / 72 / 35 / 9。原生应用另经独立启动与联动检查。
+- 本地 dist/teaching-wdvZnphZ.zip，SHA-256 `affbd7618e8d26a8123b00a2ff88a158d0f375f92df6ae667f6ce1c162f88c05`，18 个项目摘要与清单一致。33 章、161 个练习、74 个离线资源和中英讲义。记录在 runs/phase525/final。Apple Silicon Mac 临时签名，未公证，允许窗口被遮挡。未覆盖 M15 的 24 窗压力、在线实时瓦片或逐节重做教材。
 
 ## 复核依据
 
