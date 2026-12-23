@@ -1,3 +1,5 @@
+import {StudySelection} from './ConnectivitySave.jsx';
+import {periodLabel,expandedColumns} from './time20.mjs';
 import {usePlotText} from './locale.jsx';
 import {useDark} from './Appearance.jsx';
 import {PrecisionDialog,LowessDialog,usePlotPng,plotImage} from './PlotSettings.jsx';
@@ -61,7 +63,7 @@ const matrixStyle=`
 .mx19 [role=alert]{padding:7px 14px;background:#fff4e9;color:#873514}
 `;
 
-function Variables({fields,include,update,limit,close,apply}) {
+function Variables({time,fields,include,update,limit,close,apply}) {
   const t=usePlotText();
   const [help,toggle]=useState(false);
   const [left,choose]=useState(''),[right,mark]=useState('');
@@ -94,7 +96,7 @@ function Variables({fields,include,update,limit,close,apply}) {
       <label>{t('Variables')}
         <select aria-label={t("Variables")} data-matrix-control="Variables" size={9} value={left} autoFocus onChange={e=>choose(e.target.value)}
           onDoubleClick={e=>add(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')add(left);}}>
-          {available.map(k=><option key={k}>{k}</option>)}
+          {available.map(k=><option key={k} value={k}>{periodLabel(time,k)}</option>)}
         </select>
       </label>
       <div>
@@ -104,7 +106,7 @@ function Variables({fields,include,update,limit,close,apply}) {
       <label>{t('Include')} · {include.length}
         <select aria-label={t("Include")} data-matrix-control="Include" size={9} value={right} onChange={e=>mark(e.target.value)}
           onDoubleClick={e=>remove(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Delete')remove(right);}}>
-          {include.map(k=><option key={k}>{k}</option>)}
+          {include.map(k=><option key={k} value={k}>{periodLabel(time,k)}</option>)}
         </select>
       </label>
     </div>
@@ -155,7 +157,10 @@ function matrixPages({v,set,save,rows,open,t}) {
       <label>{t('Point Color')}<input type="color" data-matrix-color="point" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
       <button data-reset-colors="" onClick={()=>set('resetColors',true)}>{t('Reset')}</button>
     </>,
-    'Save & Export':<button data-save-matrix="" onClick={save}>{t('Save Image As')}…</button>
+    'Save & Export':<>
+      <button data-matrix-selection="" onClick={()=>open('selection')}>{t('Save Selection')}…</button>
+      <button data-save-matrix="" onClick={save}>{t('Save Image As')}…</button>
+    </>
   };
 }
 
@@ -163,7 +168,7 @@ function PairDetails({results,data,regimes,set,onSelect}) {
   const t=usePlotText();
   const [pair,inspect]=useState([1,0]);
   const [row,col]=pair;
-  const {names,cells,standard}=results;
+  const {names,axisLabels,cells,standard}=results;
   const {fit,error}=cells.find(c=>c.row===row&&c.col===col)||{};
   const back=cells.find(c=>c.row===col&&c.col===row)?.fit;
   const x=names[col],y=names[row];
@@ -182,26 +187,26 @@ function PairDetails({results,data,regimes,set,onSelect}) {
   const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():'—';
   return <div className="mx-compare">
     <div className="mx-grid"><table aria-label={t("Choose matrix pair")} data-matrix-control="Choose matrix pair">
-      <thead><tr><th scope="col">Y ↓ / X →</th>{names.map(n=><th key={n}>{n}</th>)}</tr></thead>
+      <thead><tr><th scope="col">Y ↓ / X →</th>{names.map((n,i)=><th key={n}>{axisLabels[i]}</th>)}</tr></thead>
       <tbody>{names.map((name,r)=><tr key={name}>
-        <th scope="row">{name}</th>
+        <th scope="row">{axisLabels[r]}</th>
         {names.map((field,c)=>{
           const f=cells.find(item=>item.row===r&&item.col===c)?.fit?.full;
           return <td key={field}>{r===c?'·':<button data-cell110={r+'-'+c}
-            aria-label={name+' '+t('on')+' '+field} aria-pressed={row===r&&col===c}
-            title={name+' '+t('on')+' '+field+' · p = '+fmt(f?.slope.p)}
+            aria-label={axisLabels[r]+' '+t('on')+' '+axisLabels[c]} aria-pressed={row===r&&col===c}
+            title={axisLabels[r]+' '+t('on')+' '+axisLabels[c]+' · p = '+fmt(f?.slope.p)}
             onClick={()=>choose(r,c)}>{coefficient(f)}</button>}</td>;
         })}
       </tr>)}</tbody>
     </table></div>
     <div className="mx-detail" data-pair110={row+'-'+col}>
-      <div><b>{y} {t('on')} {x}</b> · n = {fit?.n??'—'}
+      <div><b>{axisLabels[row]} {t('on')} {axisLabels[col]}</b> · n = {fit?.n??'—'}
         <button data-swap110 onClick={()=>choose(col,row)}>⇄ {t('Swap axes')}</button></div>
       {error?<span>{error}</span>:<>
         <div>{t(standard?'Correlation':'Slope')} <b data-slope110={fit?.full?.slope.value}>{coefficient(fit?.full)}</b>
           {' · '+t('Reverse')+' '}<b data-back110={back?.full?.slope.value}>{coefficient(back?.full)}</b>
           {' · R² '+fmt(fit?.full?.r2)}</div>
-        <div>{t('Brush')} {x} · {t('Original units, inclusive')}</div>
+        <div>{t('Brush')} {axisLabels[col]} · {t('Original units, inclusive')}</div>
         <div>
           <input type="number" step="any" aria-label={t("Lower X")} data-matrix-control="Lower X" placeholder="Min" value={lo} onChange={e=>lower(e.target.value)}/>
           {' – '}
@@ -235,7 +240,7 @@ function Estimates({results,regimes,data,set,onSelect}) {
         {regimes&&<><th>{t('Selected n')}</th><th>{t('Selected slope')}</th><th>{t('Other slope')}</th></>}
       </tr></thead>
       <tbody>{results.cells.map(({row,col,fit,error})=><tr key={row+'-'+col} title={error}>
-        <td>{results.names[row]}</td><td>{results.names[col]}</td>
+        <td>{results.axisLabels[row]}</td><td>{results.axisLabels[col]}</td>
         <td>{fit?.n??'—'}</td><td>{coefficient(fit?.full)}</td>
         <td>{fit?.full?.slope.p?.toPrecision(4)??'—'}</td>
         {regimes&&<><td>{fit?.marked??'—'}</td><td>{coefficient(fit?.selected)}</td><td>{coefficient(fit?.other)}</td></>}
@@ -245,9 +250,9 @@ function Estimates({results,regimes,data,set,onSelect}) {
   </>;
 }
 
-export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+export function Matrix19({time,state,epoch,owner,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
   const t=usePlotText(),night=useDark();
-  const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
+  const fields=useMemo(()=>expandedColumns(Object.keys(data.columns),time),[data.columns,time]);
   const limit=maxVariables(data.keys.length,fields.length);
   const restored=view?.fields.length<=limit&&autoRestore(view,data);
   const [committed,commit]=useState(()=>restored?view.fields:[]);
@@ -257,6 +262,8 @@ export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSe
   const [details,expand]=useState(restored&&!!view.options.details);
   const [fit,showFit]=useState(),[lines,showLines]=useState(),[error,warn]=useState('');
   const names=panel==='variables'?draft:committed;
+  const labelKey=JSON.stringify(names.map(field=>periodLabel(time,field)));
+  const axisLabels=useMemo(()=>JSON.parse(labelKey),[labelKey]);
   const ready=names.length>=2;
   const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef();
   submit.current=run;
@@ -267,8 +274,8 @@ export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSe
   const scaleKey=JSON.stringify(results?.standard?results.scales:null);
   const scales=useMemo(()=>JSON.parse(scaleKey),[scaleKey]);
   const colors=matrixColors({...v,night});
-  const geometry=useMemo(()=>({kind:'matrix',scales,t,columns:data.columns,names,point:colors.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
-    [names,scales,t,data.columns,colors.point,v.shape,v.intervals,v.multicolor]);
+  const geometry=useMemo(()=>({kind:'matrix',axisLabels,scales,t,columns:data.columns,names,point:colors.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
+    [axisLabels,names,scales,t,data.columns,colors.point,v.shape,v.intervals,v.multicolor]);
   const curves=lines?.key===smoothKey?lines.values:null;
   useEffect(()=>{
     if(!ready)return;
@@ -312,11 +319,11 @@ export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSe
   useEffect(()=>{
     if(!panel&&!ready){record?.(null,null);return}
     if(panel!=='variables'&&results&&(!v.lowess||curves)){
-      record?.(committed,{...v,details},{cells:results.cells.length,intervals:v.intervals,outputs:{pairs},
+      record?.(committed,{...v,details},{axisLabels,cells:results.cells.length,intervals:v.intervals,outputs:{pairs},
         ...(v.regimes?{revision}:{}),
         fitted:results.cells.filter(c=>c.fit).length,curves:v.lowess?curves.cells.filter(c=>c.points?.length).length:0});
     }
-  },[panel,results,curves,committed,v,details]);
+  },[panel,results,curves,committed,v,details,axisLabels]);
   const set=(id,value)=>configure(prev=>{
     if(id!=='resetColors')return {...prev,[id]:value};
     const {point,line,...rest}=prev;
@@ -346,13 +353,14 @@ export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSe
     onKeyDown={e=>{if(e.key==='Escape' && panel){e.stopPropagation();close();}}}
     >
     <style>{style+matrixStyle}</style>
-    {panel==='variables'&&<Variables fields={fields} include={draft} update={update}
+    {panel==='selection'&&<StudySelection state={state} run={run} close={close}/>}
+    {panel==='variables'&&<Variables time={time} fields={fields} include={draft} update={update}
       {...{limit,close}} apply={()=>{commit(draft);close()}}/>}
     {panel==='lowess'&&<LowessDialog settings={v} close={close} apply={patch=>configure(prev=>({...prev,...patch}))}/>}
     {panel==='precision'&&<PrecisionDialog axes digits={v.axisDigits} fixed={v.axisFixed} max={8}
       close={close} apply={(axisDigits,axisFixed)=>configure(prev=>({...prev,axisDigits,axisFixed}))}/>}
     {!ready?<div className="xp-empty" style={{paddingRight:panel?'min(365px,50%)':0}} role="status">
-      {k===1?<span><b>{names[0]}</b> · {t('Please add at least one additional variable.')}</span>:
+      {k===1?<span><b>{axisLabels[0]}</b> · {t('Please add at least one additional variable.')}</span>:
        t(limit<2?'Choose a layer with at least two numeric variables.':'Select at least two variables.')}
     </div>:<>
       {error && <div role="alert">{error}</div>}
@@ -361,7 +369,7 @@ export function Matrix19({epoch,owner,view,record,revision,data,selected=[],onSe
           probe={Boolean(onStatistics)} overlay={drawMatrix(results,curves,display)}/>
       </div>
       {details && fit && <div hidden={!results}>
-        <Estimates key={JSON.stringify(fit.values.names)} {...{results:fit.values,regimes:v.regimes,data,set,onSelect}}/>
+        <Estimates key={JSON.stringify(fit.values.names)} {...{results:{...fit.values,axisLabels},regimes:v.regimes,data,set,onSelect}}/>
       </div>}
       <div className="mx-foot">
         <b style={{color:display.line}}>{t(v.standard?'Correlation':'Slope')}</b>

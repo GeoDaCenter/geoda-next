@@ -38,6 +38,18 @@ export function periodLabel(time,field){
   return group?group.name+' ('+time.labels[group.fields.indexOf(field)]+')':field;
 }
 
+// Matrix-style pickers expose every observed period, independent of the player.
+export function expandedColumns(columns,time){
+  if(!time?.groups.length)return columns;
+  const remaining=new Set(columns),ordered=[];
+  for(const column of columns){
+    if(!remaining.has(column))continue;
+    for(const field of groupOf(time,column)?.fields??[column])
+      if(field&&remaining.delete(field))ordered.push(field);
+  }
+  return ordered;
+}
+
 export function groupedFields(columns,time) {
   if(!time)return columns.map(c=>[c,c]);
   const groups=new Map(time.groups.flatMap(g=>g.fields.map(f=>[f,g])));

@@ -348,12 +348,12 @@ export function makeScene(ctx, W, H, opts) {
     axes={names,cells:[],ranges,width,height};
     vars.forEach((v,row)=>{
       const x0=80+row*width, y0=5+row*height;
-      label(names[row],x0+(width-16)/2,H-11,'center',ink,12,true,width-10);
+      label(opts.axisLabels?.[row]??names[row],x0+(width-16)/2,H-11,'center',ink,12,true,width-10);
       if(ctx.rotate){
         ctx.save();
         ctx.translate(10,y0+height/2);
         ctx.rotate(-Math.PI/2);
-        label(names[row],0,0,'center',ink,12,true,height-7);
+        label(opts.axisLabels?.[row]??names[row],0,0,'center',ink,12,true,height-7);
         ctx.restore();
       }
       ctx.fillStyle=muted;
@@ -1060,7 +1060,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
             : 'Key ' +
                 data.keys[i] +
                 ' · ' +
-                options.names.map((k) => k + ' ' + fmt(data.columns[k][i])).join(' · ')
+                options.names.map((k,j) => (options.axisLabels?.[j]??k) + ' ' + fmt(data.columns[k][i])).join(' · ')
         );
       });
       return;
@@ -1113,7 +1113,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
           data-layer="fallback"
           ref={canvas}
           role="img"
-          aria-label={titles[options.kind] + ' · ' + options.names.join(', ')}
+          aria-label={titles[options.kind] + ' · ' + (options.axisLabels??options.names).join(', ')}
           tabIndex={0}
           style={{ cursor: rotate ? 'grab' : 'crosshair' }}
           onPointerDown={down}

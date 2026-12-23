@@ -173,7 +173,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
         <Multi20 {...props} activeWeights={state.activeWeights} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
-        <Matrix19 {...props} epoch={epoch} owner={owner} />
+        <Matrix19 {...props} state={state} epoch={epoch} owner={owner} />
       ) : (
         <Explore {...props} />
       )}
