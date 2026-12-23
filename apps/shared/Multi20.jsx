@@ -1,4 +1,8 @@
 import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './time20.mjs';
+import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
+import {canvasLayout} from './CanvasImage.jsx';
+import {plotDimensions} from './ImageDimensions.jsx';
+import {layoutImage} from './lisa-layout.mjs';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.jsx';
 import {usePlotText} from './locale.jsx';
@@ -445,6 +449,16 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     const next=names.slice();
     const [moved]=next.splice(a,1);next.splice(b,0,moved);editAxes(next);
   }
+  const [preview,previewImage]=useState(null);
+  function captureImage(){
+    return canvasLayout(exportPlot,display.background??background,legendTitle,spec.style,
+      spec.theme.legend.map(c=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
+  }
+  function renderLayout(size,layout,format){
+    const scene=captureImage();
+    const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
+    return layoutImage(scene,{...layout,...dimensions},format);
+  }
   async function act(action){
     warn('');
     try{
@@ -454,6 +468,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
         const values=categoryCodes(result.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
+      if(action==='image'&&(bubble||pc))return previewImage(captureImage());
       const image=renderPng(action);
       await plotImage(action!=='image',image,epoch,titles[kind]);
     }catch(e){warn(e.message);}
@@ -467,14 +482,16 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   if((pc||micromap&&!display.legendFixed)&&spec)spec.style.trimZeros=true;
   const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'})[theme])||methods[theme]||theme.replace(/^custom:/,'')),periodLabel(time,classes.theme.field)].join(' · '):classes?.theme.field;
-  function renderPng(part){
+  function renderPng(part,size,layout){
+    if(layout||size)return renderLayout(size,layout,'png');
     if(part==='legend'){
       if(!spec)throw Error('This plot has no legend.');
       return legendPng(spec,legendTitle);
     }
     return exportPlot.current(cube3?cube.background:display.background);
   }
-  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng);
+  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng,
+    (part,size,layout)=>renderLayout(size,layout,'bmp'));
   const Selector=pc?Variables68:Variables40;
   const pages=pc&&ready&&range.total>1&&<label className="pcp-pages">{t('Axes')}
     <select data-axis-page="" value={page} aria-label={t('Visible axes')} onChange={e=>{
@@ -594,6 +611,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
       {t('No variable for this period')} · {periods.missingPeriods.map(g=>t(roles[g.slot])+' '+time.labels[g.period]).join(', ')} → {axisLabels.filter(Boolean).join(' × ')}
     </div>}
+    {preview&&<LisaLayoutPreview scene={preview} plotTitle={titles[kind]} epoch={epoch} close={()=>previewImage(null)}/>}
     {panel==='selection'?<StudySelection state={state} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
       n={data.keys.length} style={display} set={update} close={()=>open('')}/>:panel==='pcp'?<PrecisionDialog digits={digits} max={6} fixed={display.displayFixed}
       apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}

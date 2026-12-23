@@ -87,9 +87,9 @@ export function usePlotPng(epoch,owner,ready,render,renderBmp){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{
-      async read({part,size,format}){
+      async read({part,size,format,layout}){
         const bmp=format==='bmp'&&renderBmp;
-        const blob=await (bmp?renderBmp:render)(part,size);
+        const blob=await (bmp?renderBmp:render)(part,size,layout);
         if(blob?.type!==(bmp?'image/bmp':'image/png')||blob.size<(bmp?54:33)||blob.size>16*1024*1024)
           throw Error('Plot must be an image up to 16 MiB.');
         const header=new DataView(await blob.slice(0,26).arrayBuffer());

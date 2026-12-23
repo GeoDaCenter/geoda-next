@@ -1,14 +1,14 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {PlotDialog} from './PlotSettings.jsx';
+import {PlotDialog,plotImage} from './PlotSettings.jsx';
 import {ImageDimensions} from './ImageDimensions.jsx';
 import {placeLegend,svg,uri} from './image33.mjs';
 import {layoutDefaults,layoutImage} from './lisa-layout.mjs';
 import {usePlotText} from './locale.jsx';
 
 const clamp=n=>Math.max(0,Math.min(1,n));
-export function LisaLayoutPreview({scene,close,epoch,type}){
+export function LisaLayoutPreview({scene,close,epoch,type,plotTitle}){
   const t=usePlotText(),drag=useRef(null);
-  const [o,edit]=useState(layoutDefaults);
+  const [o,edit]=useState(()=>({...layoutDefaults,...scene.size}));
   const [format,select]=useState('png');
   const [size,resize]=useState(false);
   const [busy,wait]=useState(false);
@@ -34,7 +34,9 @@ export function LisaLayoutPreview({scene,close,epoch,type}){
     try{
       const image=await layoutImage(scene,{...o,...dimensions},format);
       const name=type==='matches'?'Local Neighbor Match Map':type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
-      if(window.study?.saveLisa){
+      if(plotTitle){
+        if(await plotImage(false,image,epoch,plotTitle,format)==='Canceled')return;
+      }else if(window.study?.saveLisa){
         const bytes=new Uint8Array(await image.arrayBuffer());
         if(await window.study.saveLisa({epoch,bytes,name,extension:format})==='Canceled')return;
       }else{
@@ -47,7 +49,7 @@ export function LisaLayoutPreview({scene,close,epoch,type}){
     }catch(e){warn(e.message)}
     finally{wait(false)}
   }
-  const title=t('Map Layout Preview');
+  const title=t(plotTitle?'Canvas Layout Preview':'Map Layout Preview');
   return <PlotDialog className="lisa-layout" title={title} close={()=>!busy&&close()}>
     <style>{`
       .xp-root dialog.lisa-layout{width:min(800px,94vw);padding:16px;box-sizing:border-box}
@@ -61,7 +63,7 @@ export function LisaLayoutPreview({scene,close,epoch,type}){
       .lisa-layout .layout-settings footer{margin-left:auto}
     `}</style>
     <strong>{title}</strong>
-    <div className="layout-frame">
+    <div className="layout-frame" style={{maxWidth:(59*o.width/o.height)+'vh'}}>
       <img alt={title} src={preview}/>
       {o.show&&<button type="button" aria-label={t('Move legend')} data-layout-legend="" disabled={busy}
         style={{left:left/o.width*100+'%',top:top/o.height*100+'%',width:w/o.width*100+'%'}}
@@ -80,7 +82,7 @@ export function LisaLayoutPreview({scene,close,epoch,type}){
       <label>{t('Legend size')}<input type="range" min=".2" max="2" step=".01" disabled={!o.show}
         value={o.scale} onChange={e=>update({scale:e.target.valueAsNumber})}/></label>
       <label>{t('Format')}<select data-layout-format="" value={format} onChange={e=>select(e.target.value)}>
-        {['bmp','png','svg'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}
+        {(plotTitle?['bmp','png']:['bmp','png','svg']).map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}
       </select></label>
       <footer>
         <button type="button" data-layout-close="" onClick={close}>{t('Close')}</button>

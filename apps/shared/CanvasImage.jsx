@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {usePlotPng,plotImage} from './PlotSettings.jsx';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.jsx';
-import {density} from './image33.mjs';
+import {density,legendBox} from './image33.mjs';
 import {darkPaper} from './Appearance.jsx';
 
 // Snapshot all visible statistics, including cells scrolled out of view.
@@ -56,6 +56,28 @@ function snapshot(ref,background){
     const file=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not encode the plot.'))));
     return density(new Uint8Array(await file.arrayBuffer()),size.dpi);
   }};
+}
+
+// Capture the active page once. Render at the requested pixel density
+// so enlarging the image does not enlarge the screen's individual pixels.
+export function canvasLayout(ref,background,title,style,labels){
+  const source=ref.current?.snapshot?.();
+  if(!source)throw Error('Waiting for the plot to be ready.');
+  const size=plotDimensions(source,{width:Math.min(1592,Math.ceil(5000*source.width/source.height))});
+  function body({width,height}){
+    const canvas=document.createElement('canvas');
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle=background;
+    ctx.fillRect(0,0,width,height);
+    ctx.scale(width/source.width,height/source.height);
+    source.draw(ctx,width/source.width);
+    return '<image width="100%" height="100%" preserveAspectRatio="none" href="'+canvas.toDataURL()+'"/>';
+  }
+  const legend=transparent=>legendBox({field:title},
+    {...style,background:transparent?'none':style.background},labels,
+    darkPaper(transparent?background:style.background)?'#dfebf7':'#183e61');
+  return {size,body,legend};
 }
 
 export function useCanvasImage(ref,epoch,owner,ready,background,title,warn){

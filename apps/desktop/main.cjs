@@ -220,7 +220,7 @@ ipcMain.handle('plot-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(view?.kind==='weights22'&&view.savedView?.options?.connectivity==='histogram'&&
      ['png','svg','bmp'].includes(options?.extension))return saveExport(event,options,true,view);
-  if(view?.kind==='matrix'&&options?.extension==='bmp')return saveExport(event,options,true,view);
+  if(['matrix','bubble','pcp'].includes(view?.kind)&&options?.extension==='bmp')return saveExport(event,options,true,view);
   if(!pngPlots.has(view?.kind)||options?.extension!=='png')
     throw Error('Save a PNG from a plot window.');
   return saveExport(event,options,true,view);
