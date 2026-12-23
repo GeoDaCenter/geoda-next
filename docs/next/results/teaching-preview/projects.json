@@ -1,0 +1,176 @@
+{
+  "Ceara-Cartogram": {
+    "n": 184,
+    "selected": 0,
+    "windows": [
+      "cartogram",
+      "outline"
+    ],
+    "pending": []
+  },
+  "Ceara-Co-location": {
+    "n": 184,
+    "selected": 17,
+    "windows": [
+      "colocation",
+      "mapView",
+      "mapView"
+    ],
+    "pending": []
+  },
+  "Ceara-Map-Movie": {
+    "n": 184,
+    "selected": 21,
+    "windows": [
+      "movie",
+      "second"
+    ],
+    "pending": []
+  },
+  "Ceara-Rates": {
+    "n": 184,
+    "selected": 0,
+    "windows": [
+      "eb",
+      "referenceRate"
+    ],
+    "pending": []
+  },
+  "Chicago-Bivariate-Moran": {
+    "n": 791,
+    "selected": 0,
+    "windows": [
+      "localBi",
+      "paired"
+    ],
+    "pending": []
+  },
+  "Chicago-Multivariate-Geary": {
+    "n": 791,
+    "selected": 0,
+    "windows": [
+      "gearyMulti",
+      "localParallel"
+    ],
+    "pending": []
+  },
+  "Chicago-Neighbor-Match": {
+    "n": 791,
+    "selected": 0,
+    "windows": [
+      "neighborMatch"
+    ],
+    "pending": []
+  },
+  "Chicago": {
+    "n": 1412,
+    "selected": 207,
+    "windows": [],
+    "pending": [],
+    "layers": [
+      77,
+      1412
+    ]
+  },
+  "Guerry-Teaching": {
+    "n": 85,
+    "selected": 0,
+    "windows": [
+      "kmeans",
+      "kmedians",
+      "pca",
+      "weights22"
+    ],
+    "pending": []
+  },
+  "ItalyBanks-HDBSCAN": {
+    "n": 261,
+    "selected": 0,
+    "windows": [
+      "hdbscan30"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Averages": {
+    "n": 570,
+    "selected": 121,
+    "windows": [
+      "averages",
+      "mapView"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Compare-Moran": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "lisa26",
+      "paired"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Compare-Rates": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "lisa26",
+      "paired"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Conditional-Moran": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "lisa26"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Correlations": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "matrix"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Histogram": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "HISTOGRAM"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Linked": {
+    "n": 570,
+    "selected": 99,
+    "windows": [
+      "HISTOGRAM",
+      "mapView"
+    ],
+    "pending": []
+  },
+  "Oaxaca-Local-Moran": {
+    "n": 570,
+    "selected": 0,
+    "windows": [
+      "lisa26",
+      "significance"
+    ],
+    "pending": [],
+    "cluster": [
+      454,
+      40,
+      48,
+      12,
+      16
+    ],
+    "significance": [
+      454,
+      72,
+      35,
+      9
+    ]
+  }
+}

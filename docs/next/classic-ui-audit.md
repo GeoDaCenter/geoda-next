@@ -6,6 +6,21 @@
 
 **如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。第一轮在 Next 两端触发 25 个主按钮，下拉按钮各走一条路径。第二轮从空项目启动，另走两条跨窗口的完整操作。第三轮以本机旧版 Oaxaca 项目核对第 5–7 项，分开记录窗口观察、源码依据与 Next 结果。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
 
+## 0.1 Teaching Preview 验收摘要 · 阶段 528
+
+面向 Apple Silicon Mac 和支持 WebGPU 的 Chrome。按[五批计划](cheatsheet-plan.md)核对，较新记录补充此前的首轮结论。按功能查找时，先看主表最后一列和对应阶段。按教学项目查找时，参见[中文](teaching-preview.md)或[英文](teaching-preview.en.md)讲义。
+
+|核查范围|本次证据|
+|---|---|
+|旧版界面|主工具栏 25 项、地图工具栏 10 项的名称顺序和中文提示，Clusters 19 项及局部统计 9 组的记录。具体按钮、右键、取消与输出见相应条目。|
+|教材|[两卷索引](textbook.md)的 698 个编号中，615 个有直接报告，53 个父标题已有下级案例，30 个为 Topics Covered。覆盖按案例和参数判定。33 章共 161 个练习。|
+|自动化|Cheat Sheet 61 条入口映射到可用分析、地图类型或工具。包内 86 个 MCP 工具与 WebMCP 共用参数定义，Web 另有 geoda_map_window。注册检查使用测试容器，具体调用见各阶段。|
+|课堂试用包|1.30 验收 18 个项目在每端共 32 个分析与联动窗口。[项目记录](results/teaching-preview/projects.json)和[连续切层记录](results/teaching-preview/lesson45.json)各保存两端深比较一致后的单份数据。1.31 验收 45 轮连续操作。[试用清单](results/teaching-preview/preview.json)和[断网恢复](results/teaching-preview/offline.json)对应同一个 Web 构建。|
+
+运行 `node tools/teaching-audit.cjs` 可检查入口与教材记录，追加试用目录可比对工具目录、双语讲义中的项目名、项目摘要和 Web 资源。该命令不启动应用。实际开窗检查见[仓库说明](../../README.md)。
+
+**已知差异与范围**　19.3.6 记录旧版 t-SNE 编译选项对 ItalyBanks 的影响和 Oaxaca 界面轨迹未对齐的情况。3.12 用模拟屏幕验证拔屏回落，实体双屏和物理触控板未实测。数据库测试有本机 PostgreSQL / PostGIS 证据，未完成 MySQL / Oracle 实例验证。KML 仅支持 1.8 等条目所列输入。试用包使用临时签名，未公证。Windows / Linux、24 窗压力与真实课堂反馈未纳入本次试用验收。
+
 ## 主工具栏，从左到右
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
