@@ -142,18 +142,23 @@ const css=`
 
 // Geographic companion has its own camera and legend. Brushing operates
 // on the shared row slots, never on the displaced circle coordinates.
-export function CartogramOutline({state,run,model,Panel,selected,links,epoch,owner}){
+export function CartogramOutline({state,run,record,model,Panel,selected,links,epoch,owner}){
   const t=usePlotText();
-  const [camera,move]=useState([.5,.5,1]);
-  const [shape,setShape]=useState('rectangle');
-  const [legendWidth,width]=useState();
-  const [legendPosition,placeLegend]=useState(null);
-  const [appearance,changeAppearance]=useState({});
-  const [local,paint]=useState(null);
+  const {layout,keys,title,style,colors,outline:saved}=model;
+  const [camera,move]=useState(saved?.camera??[.5,.5,1]);
+  const [shape,setShape]=useState(saved?.shape??'rectangle');
+  const [legendWidth,width]=useState(saved?.legendWidth);
+  const [legendPosition,placeLegend]=useState(saved?.legendPosition??null);
+  const [appearance,changeAppearance]=useState(saved?.appearance??{});
   const [saving,prompt]=useState(false);
-  const {layout,keys,title,style,colors}=model;
   const signature=JSON.stringify([title,style.method,style.legend,colors]);
-  const fill=local?.signature===signature?local.colors:colors??{};
+  const [local,paint]=useState(()=>saved?.colors?.length===style.legend.length?{signature,colors:saved.colors}:null);
+  const custom=local?.signature===signature?local.colors:null;
+  const fill=custom??colors??{};
+  useLayoutEffect(()=>{
+    record?.([],{camera,shape,legendWidth,legendPosition,appearance,
+      ...(custom&&{colors:style.legend.map((_,i)=>custom[i]??'')})});
+  },[camera,shape,legendWidth,legendPosition,appearance,custom,signature]);
   const active=new Set(selected);
   const [generation,redraw]=useState(0);
   const nav=useSvgNavigation(camera,move,layout,()=>

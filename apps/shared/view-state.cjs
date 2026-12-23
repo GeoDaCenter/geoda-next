@@ -5,6 +5,7 @@ const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,rateKinds,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
 const {validMatchIds,densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {connectivityDisplay,normalizeMapGraph}=require('./graph-display.cjs');
+const {mapCamera,legendLayout,mapAppearance}=require('./map-frame.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -601,9 +602,9 @@ function viewState(kind,fields,options={},rect){
   }
   const connectionMap=kind==='weights22'&&!!view.options.display;
   if(connectionMap||kind==='mapView'){
-    const c=options.camera??[.5,.5,1];
-    if(!Array.isArray(c)||c.length!==3||!c.every(Number.isFinite)||c[0]<-1||c[0]>2||c[1]<-1||c[1]>2||c[2]<1||c[2]>24)return null;
-    view.options.camera=c.slice();
+    const frame=mapCamera(options);
+    if(!frame)return null;
+    Object.assign(view.options,frame);
   }
   if((kind==='mapView'||connectionMap)&&options.basemap!=null){
     if(!baseSources.includes(options.basemap))return null;
@@ -616,43 +617,17 @@ function viewState(kind,fields,options={},rect){
     // The current session's permission to fetch tiles is deliberately absent.
   }
   if(connectionMap||kind==='mapView'||kind==='cartogram'||kind==='conditional'){
-    const {legendPosition:p,legendWidth}=options;
-    if(legendWidth!=null&&legendWidth!==0){
-      if(!Number.isInteger(legendWidth)||legendWidth<140||legendWidth>480)return null;
-      view.options.legendWidth=legendWidth;
-    }
-    if(p!=null){
-      if(!Array.isArray(p)||p.length!==2||!p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return null;
-      view.options.legendPosition=p.slice();
-    }
+    const frame=legendLayout(options);
+    if(!frame)return null;
+    Object.assign(view.options,frame);
   }
   if(kind==='mapView'||kind==='cartogram'){
     const order=options.legendOrder;
     if(kind==='mapView'&&Array.isArray(order)&&order.length<=66&&new Set(order).size===order.length&&
        order.every(i=>Number.isInteger(i)&&i>=0&&i<order.length))view.options.legendOrder=order.slice();
-    const a=options.appearance;
-    if(a){
-      const style={};
-      if(a.selectionAlpha!=null){
-        const pair=a.selectionAlpha;
-        if(!Array.isArray(pair)||pair.length!==2||!Array.from(pair).every(v=>Number.isInteger(v)&&v>=0&&v<=255))return null;
-        style.selectionAlpha=pair.slice();
-      }
-      if(a.categoryOutlines!=null){
-        const list=a.categoryOutlines;
-        if(!Array.isArray(list)||list.length>66||!list.every(v=>typeof v==='string'&&(!v||/^#[0-9a-f]{6}$/i.test(v))))return null;
-        if(list.some(Boolean))style.categoryOutlines=list.slice();
-      }
-      for(const key of ['outline','background','map_background'])
-        if(/^#[0-9a-f]{6}$/i.test(a[key]))style[key]=a[key];
-      for(const key of ['outlines','scientific'])if(typeof a[key]==='boolean')style[key]=a[key];
-      if(kind==='mapView'&&a.boundary!=null){
-        if(typeof a.boundary!=='boolean'||a.boundary&&style.outlines!==false)return null;
-        style.boundary=a.boundary;
-      }
-      if(Number.isInteger(a.precision)&&a.precision>=0&&a.precision<=15)style.precision=a.precision;
-      if(Object.keys(style).length)view.options.appearance=style;
-    }
+    const frame=mapAppearance(options,kind);
+    if(!frame)return null;
+    Object.assign(view.options,frame);
   }
   if(kind==='mapView'){
     const shapes=mapShapeStyle(options);

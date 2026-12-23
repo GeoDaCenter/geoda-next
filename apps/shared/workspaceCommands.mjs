@@ -32,6 +32,7 @@ import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {containsCenter,bounds as orderedBounds} from './rectangle.mjs';
 import {circleBrush,circleLayout,cartogramHits} from './statmaps19.mjs';
+import {outlineOptions} from './map-frame.cjs';
 import {defaultIterations,automaticLimit,cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend,coLimit,coField} from './colocation.cjs';
 import {cutoffFrame,manualFrame} from './statmaps19.mjs';
@@ -125,7 +126,7 @@ const plotArgs={
   naturalBreaks:{...choice('classic','exact'),description:'mapView, cartogram or rate map geojenks only. Classic GeoDa seed 123456789 (new maps) or exact Jenks.'},
   categoryOutlines:{...list(0,66,string(7,0)),description:'mapView or cartogram outlines in original class order. Each value is #rrggbb or empty to inherit. [] resets.'},
   legendFixed:bool,legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
-  camera:{...list(3,3,number(-1,24)),description:'Independent mapView center x,y in [-1,2] and zoom [1,24]. Full extent is [0.5,0.5,1].'},
+  camera:{...list(3,3,number(-1,24)),description:'Independent mapView or linked cartogram map center x,y in [-1,2] and zoom [1,24]. Full extent is [0.5,0.5,1].'},
   cartCamera:list(3,3,number(-1,24)),
   cartIterations:integer(1,automaticLimit),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
@@ -360,7 +361,7 @@ export const workspaceTools=[
   tool('time_seek','Move the Time Player to a zero-based period. Set showPlayer=true to open or raise the clock and grouping editor together. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
     {epoch,index:integer(0,4095),showPlayer:bool},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. On point maps (up to 10000 rows) set heatMap:true and choose heatAuto:true for degrees, heatRadius or a nonnegative coreField with heatUnit deg/m/km. Use heatSingle, heatColor, heatOpacity, heatTop, heatOutline and heatStroke. Set background for the map, legendBackground for its key. Use outlines or polygon boundary, mutually exclusive. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
-  tool('view_update','Update the named window, retaining its other settings. A linked localScatter Moran plot accepts only display settings (linear, lowess, span, iterations, delta, origin, fixed, regimes, dynamic, shape, digits, axisDigits, status, point, line and background). A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_update','Update the named window, retaining its other settings. A cartogram outline accepts camera, shape, legendWidth, legendPosition or dockLegend=true, displayDigits, scientific, legendBackground, background, outlines, selectionAlpha and cartColors. A linked localScatter Moran plot accepts only display settings (linear, lowess, span, iterations, delta, origin, fixed, regimes, dynamic, shape, digits, axisDigits, status, point, line and background). A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
       appearance:{type:'object',properties:{outlines:bool,boundary:bool,background:color,shape:choice('rectangle','circle','line'),status:bool},required:[],additionalProperties:false},
@@ -896,7 +897,7 @@ export function describeWindow(item,epoch){
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,permutationFloor:item.output.view.floor,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
       seed:item.output.result.seed,ranges:item.output.result.ranges}}:{}),
-    ...(item.role==='outline'&&item.output.style?.cartogram?{summary:{
+    ...(item.role==='outline'&&item.output.style?.cartogram?{options:item.outline,summary:{
       method:item.output.style.method,breaks:item.output.style.breaks,
       legend:(item.output.style.coOrder??item.output.style.legend.map((_,i)=>i)).map(id=>{
         const {label,count}=item.output.style.legend[id];return {id,label,count};
@@ -923,6 +924,12 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary,activeWeights){
   if(version!==(item.version??0))return false;
+  if(item.kind==='mapOutput'&&item.role==='outline'&&item.output?.style?.cartogram){
+    const frame=outlineOptions(options);
+    if(!frame)return false;
+    item.outline=frame;
+    return false;
+  }
   if(item.kind==='mapOutput'&&item.role==='referenceRate'&&item.output?.renderer==='rate'){
     const graph=normalizeMapGraph(options?.mapGraph);
     if(options?.mapGraph&&!graph)return false;
@@ -1808,6 +1815,34 @@ export async function workspaceCommand(name,args,host){
       await host.query(epoch,{model:'weights22',options:{action:'lisaGraph',name:network.matrix,params:{}}});
       current();
     }
+  }
+  if(name==='geoda_view_update'&&prior?.kind==='mapOutput'&&prior.role==='outline'){
+    const {epoch:unused,id,...patch}=args;
+    const visual={displayDigits:'precision',scientific:'scientific',legendBackground:'background',
+      background:'map_background',outlines:'outlines',selectionAlpha:'selectionAlpha'};
+    const allowed=['camera','shape','legendWidth','legendPosition','dockLegend','cartColors',...Object.keys(visual)];
+    if(!prior.ready||!prior.options||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed.includes(k)))
+      throw Error('Choose display settings for a ready cartogram companion map.');
+    if(patch.dockLegend!=null&&(!patch.dockLegend||patch.legendPosition))throw Error('Use dockLegend=true or legendPosition');
+    const config={...prior.options,appearance:{...prior.options.appearance}};
+    for(const key of Object.keys(patch)){
+      if(Object.hasOwn(visual,key))config.appearance[visual[key]]=patch[key];
+      else if(key==='dockLegend')delete config.legendPosition;
+      else if(key==='cartColors'){
+        if(patch.cartColors.length&&patch.cartColors.length!==prior.summary.legend.length)throw Error('Use one color per class or an empty list.');
+        if(patch.cartColors.length)config.colors=patch.cartColors;
+        else delete config.colors;
+      }else config[key]=patch[key];
+    }
+    const frame=outlineOptions(config);
+    if(!frame)throw Error('Invalid linked map camera or legend.');
+    host.outlineDisplay(id,prior.version,frame);
+    const view=await waitFor(()=>{
+      const w=windows().find(w=>w.id===id);
+      if(!w||w.version>prior.version+1)throw Error('Cartogram companion map changed.');
+      return w.ready&&w.version===prior.version+1&&w;
+    });
+    return {epoch,view};
   }
   if(name==='geoda_view_update'&&prior?.kind==='mapOutput'&&prior.role==='localScatter'){
     const {id,epoch:unused,...changes}=args;

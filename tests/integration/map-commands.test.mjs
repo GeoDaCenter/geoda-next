@@ -1,4 +1,14 @@
 import {attachViews,detachViews} from '../../apps/shared/project-db.cjs';
+test('cartogram companion keeps a bounded frame without geometry or the parent settings',()=>{
+  const rect={x:0,y:0,width:480,height:420};
+  const outlet=outline=>detachViews(attachViews('{}',[{kind:'cartogram',fields:['a','a'],options:{linkedMap:true},
+    outlets:{outline:{...rect,outline}}}])).views[0].outlets.outline;
+  const frame={camera:[.3,.4,1.5],shape:'line',legendPosition:[.2,.3],legendWidth:160};
+  assert.deepEqual(outlet({...frame,keys:['abc'],geometry:[1],cartIterations:3}),{...rect,outline:frame});
+  for(const patch of [{camera:[0,0,25]},{shape:'other'},{legendPosition:[.2,2]},{legendWidth:139},{colors:['red']}])
+    assert.deepEqual(outlet({...frame,...patch}),rect);
+});
+
 test('linked scatter display excludes source and simulation parameters',()=>{
   const rect={x:1,y:2,width:420,height:360};
   const outlet=scatterStyle=>detachViews(attachViews('{}',[{kind:'lisa26',fields:['p'],options:{scatter:true,cluster:true},

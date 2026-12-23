@@ -3,7 +3,7 @@ const path = require('node:path');
 const {centroidDraft,regionKinds}=require('../shared/regionalViews.cjs');
 const {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {scatterOutput,linkedDisplay,updateScatter}=require('../shared/moranViews.cjs');
-const {referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
+const {updateOutline,referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const {timeWindowBounds}=require('../shared/time20.mjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
@@ -89,7 +89,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
   function bounds(v){
     const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
     const {x,y,width,height}=v.win.getNormalBounds();
-    return {x:x-area.x,y:y-area.y,width,height,...linkedDisplay(v),...(v.mapGraph?{mapGraph:v.mapGraph}:{})};
+    return {x:x-area.x,y:y-area.y,width,height,...linkedDisplay(v),...(v.outline&&{outline:v.outline}),...(v.mapGraph?{mapGraph:v.mapGraph}:{})};
   }
   function snapshot(owner){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
@@ -249,12 +249,14 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       if(!peer)return;
       peer.sourceId=source.id;peer.role=role;
       peer.mapGraph=saved?.mapGraph;
+      peer.outline=saved?.outline;
       place(peer,saved?.width?saved:plan.map,350);
       source.outlets[role]=bounds(peer);
       if(saved?.closed)update(source,s);
     }else peer.version=(peer.version??0)+1;
     peer.ready=false;
     peer.output=role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,style);
+    if(role==='outline')peer.output={...model,outline:peer.outline};
     peer.win.setTitle(model.title+' · '+s.name);
     if(peer.loaded)update(peer,s,true);
   });
@@ -567,6 +569,11 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:matrixHost.windows,close:matrixHost.close,check:matrixHost.check,
+      outlineDisplay(id,version,outline){
+        const peer=activeWindow(id);
+        updateOutline(peer,version,outline);
+        update(peer,state(),true);
+      },
       scatterDisplay(id,version,style){
         const peer=activeWindow(id);
         updateScatter(peer,version,style);

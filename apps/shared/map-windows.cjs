@@ -1,6 +1,7 @@
-// Only window placement, Moran display and reference graph settings travel in a project. Rendered data and callbacks
+// Only window placement and presentation settings travel in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
 const {scatterKinds,scatterStyle}=require('./moranViews.cjs');
+const {outlineOptions}=require('./map-frame.cjs');
 const {normalizeMapGraph}=require('./graph-display.cjs');
 const {cartClasses}=require('./cartogram.cjs');
 const {rateRows,saveRates}=require('./rates19.cjs');
@@ -28,6 +29,10 @@ function placements(kind,input){
     if(out[role]&&role==='localScatter'&&Object.hasOwn(scatterKinds,kind)){
       const style=scatterStyle(entry.scatterStyle);
       if(style)out[role].scatterStyle=style;
+    }
+    if(out[role]&&role==='outline'&&entry.outline){
+      const options=outlineOptions(entry.outline);
+      if(options)out[role].outline=options;
     }
     const graph=role==='referenceRate'&&normalizeMapGraph(entry.mapGraph);
     if(out[role]&&graph)out[role].mapGraph=graph;
@@ -107,4 +112,12 @@ function referenceGraph(peer,version,mapGraph){
   peer.output={...peer.output,mapGraph};
 }
 
-module.exports={referenceGraph,referenceEdit,layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};
+function updateOutline(peer,version,outline){
+  if(!peer?.ready||peer.role!=='outline'||!peer.output?.style?.cartogram||(peer.version??0)!==version)
+    throw Error('Choose a ready cartogram companion map.');
+  peer.version=version+1;
+  peer.ready=false;
+  peer.outline=outline;
+  peer.output={...peer.output,outline};
+}
+module.exports={updateOutline,referenceGraph,referenceEdit,layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};

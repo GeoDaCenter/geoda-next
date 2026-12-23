@@ -587,6 +587,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,
+          outlineDisplay:(...args)=>automation.current.outlineDisplay(...args),
           scatterDisplay:(...args)=>automation.current.scatterDisplay(...args),
           referenceGraph:(...args)=>automation.current.referenceGraph(...args),
           analysisRows:id=>automation.current.analysisRows(id),

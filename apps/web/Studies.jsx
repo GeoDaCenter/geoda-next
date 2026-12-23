@@ -2,7 +2,7 @@ import {details as projectDetails} from '../shared/project-files.cjs';
 import {timeWindowBounds} from '../shared/time20.mjs';
 import {usePlotText} from '../shared/locale.jsx';
 import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.cjs';
-import {referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
+import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {centroidDraft} from '../shared/regionalViews.cjs';
 import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
@@ -50,6 +50,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       const {x,y,width,height}=el.getBoundingClientRect();
       if(!hidden)item.bounds={x,y,width,height};
       const bounds=item.bounds??rect;
+      if(item.outline)return {...bounds,outline:item.outline};
       if(item.output?.moran)return {...bounds,...linkedDisplay(item)};
       return item.role==='referenceRate'?{...bounds,mapGraph:item.mapGraph}:bounds;
     };
@@ -116,6 +117,9 @@ function FloatingView({ item, focus, close, z, ...props }) {
           version={version}
           state={{ ...props.state, output:item.output, facet: item.facet,draftFields:item.draftFields,savedView:item.savedView,movieRevision:item.movieRevision,moviePlay:item.moviePlay,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
+            // A pending calculation can invalidate savedView before its child opens.
+            // Keep the independent window positions and display settings through that gap.
+            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets);
             if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
           }}
           onClose={close}
@@ -170,7 +174,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         return all.filter(v=>v!==peer);
       }
       if(peer){
-        peer.output=role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
+        peer.output=role==='outline'?{...model,outline:peer.outline}:role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
         peer.version=(peer.version??0)+1;
         peer.ready=false;
         return all.slice();
@@ -183,7 +187,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       const initialRect=saved?.width?saved:plan.map;
       source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
       return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,initialRect,
-        output:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
+        outline:saved?.outline,
+        output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
     });
   }
   function infer(peer,version,action){
@@ -214,6 +219,10 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       windows:()=>views.map(describe),
       close(id){
         closeItem(lookup(id));
+      },
+      outlineDisplay(id,version,outline){
+        updateOutline(lookup(id),version,outline);
+        update(all=>all.slice());
       },
       scatterDisplay(id,version,style){
         updateScatter(lookup(id),version,style);

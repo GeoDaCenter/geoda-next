@@ -17,7 +17,7 @@
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.4。Spatial Join 见 5.3、5.3.1–2。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10，分块见 6.11，精度见 6.12，跨期坐标与多选见 6.13，双矩阵四窗重开见 6.14|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8，率图自定义断点见 7.9，共址图见 7.10，率图解释见 7.11，主菜单共址图和保存见 7.12，独立地图连接图见 7.13，率图连接图见 7.14，对照率图保存见 7.15，对照率图连接图见 7.16，跨期变量见 7.17，时间同步见 7.18，主地图选区透明度见 7.19，独立地图高亮见 7.20，整图导出见 7.21，独立地图工具栏见 7.22，选择形状及赋值见 7.23，状态栏见 7.24，重叠记录见 7.25，形状中心与几何图层见 7.26，点图热图见 7.27，颜色见 7.28|
-|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4，图内保存选择见 8.5，跨期变量见 8.6，选区透明度见 7.20，图片布局见 8.7|
+|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4，图内保存选择见 8.5，跨期变量见 8.6，选区透明度见 7.20，图片布局见 8.7，联动地图恢复见 8.8|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2，时间缺口和单变量行数见 9.3，并列排名见 9.4|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程。自动自然断点见 10.2，断点滑块见 10.3，单类方案见 10.4，跨期固定范围与占位符见 10.5，频数轴见 10.6，右键与保存选择见 10.7，预览图片见 10.8|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2，轴与精度见 11.3，分期与时间缺口见 11.4，图片尺寸见 11.5|
@@ -1228,7 +1228,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版 ChicagoRook343 在管理器依次打开 Histogram、Connectivity Map、Connectivity Graph，Window 菜单四窗同时存在，标题标注矩阵。两个地图有各自十按钮、图例、Connectivity 子菜单，图可单独调粗边。Remove 提示关闭相关视图，No 返回。对照[卷一图 10.23](https://lanselin.github.io/introbook_vol1/pics/pics10/10_23_connmap.png)、[图 10.24](https://lanselin.github.io/introbook_vol1/pics/pics10/10_24_conngraph.png)。
 - 两端在权重列表下增加三个独立窗口入口，原切换栏标注为预览。独立窗口去掉管理器和创建、移除等操作，使用当前矩阵名称并在窗口设置中记录。MCP / WebMCP geoda_connectivity 的 weightsName 预设对应矩阵，省略时更新现有窗口会保留原绑定。图形外观和专属地图工具栏继续分项对照。
-- runs/phase344 中文桌面、英文 Web 打开三个窗口，确认 77 个图节点，切换到 Queen 后 Rook 仍有三个依赖，Queen 为零。工具对原直方图调成四组仍为 16/39/20/2。拒绝缺失矩阵，确认移除 Rook 只关三个关联窗口且保留 Queen 和管理器。未验证项目重开。
+- runs/phase344 中文桌面、英文 Web 打开三个窗口，确认 77 个图节点，切换到 Queen 后 Rook 仍有三个依赖，Queen 为零。工具对原直方图调成四组仍为 16/39/20/2。拒绝缺失矩阵，确认移除 Rook 只关三个关联窗口且保留 Queen 和管理器。项目重开见 6.14。
 
 ### 6.6　Connectivity / Show Graph、Show Selection and Neighbors、Hide Map · 阶段 345
 
@@ -1299,7 +1299,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 [卷一图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)是两个窗口。旧版 ChicagoCCA 实操从独立率图点一个地区，Cartogram 状态栏显示 #selected=1，对应圆保留其分类色，其余变淡。
 
-Next 右键 Show linked map 或 linkedMap=true，地理窗口有独立的选择、反选、放大、缩小、平移、全图、刷新和可移动调整的图例。右键可选三种选区形状。换分类后刷新色带。子窗本地缩放和图例微调限当前窗口，项目保存父图分类和子窗位置。MCP / WebMCP geoda_class_select 对两个窗口都按可见图例顺序（从 1 起）选择；geoda_analysis_rows 的 category 是显示顺序，value 是写表原码。
+Next 右键 Show linked map 或 linkedMap=true，地理窗口有独立的选择、反选、放大、缩小、平移、全图、刷新和可移动调整的图例。右键可选三种选区形状。换分类后刷新色带。子窗本地缩放和图例设置的项目恢复见 8.8。MCP / WebMCP geoda_class_select 对两个窗口都按可见图例顺序（从 1 起）选择；geoda_analysis_rows 的 category 是显示顺序，value 是写表原码。
 
 visit356 中文 Electron/Metal 与英文 Chromium 通过。Ceará housing 反序图例首类 1 条，核验选中颜色和 183 个淡化区，地理图放大与全图、右键圆形模式，单选键 2301802 在父图读到显示 2、原码 5，子图选第二类 43 条。截图 runs/phase356/linked.png。
 
@@ -2257,6 +2257,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 旧版 Oaxaca 用 Univariate Local Moran’s I 选 AREA100，输出默认仅 Cluster Map，加选 Moran Scatter Plot。独立窗口 Options 有颜色、原点、分组回归、两种精度及线性和 LOWESS 平滑。Edit LOWESS Parameters 默认 0.20、5、0.02。参考[卷一图 13.12](https://lanselin.github.io/introbook_vol1/pics/pics13/13_12_morscat_lowess.png)。
 - 修复子窗不独立选期时访问缺期列表导致渲染失败。Desktop 和 Web 将散点图样式随父图 outlets.localScatter 存储，表格数据和计算结果不写入子窗设置。MCP / WebMCP geoda_view_update 可按子窗 ID 调整显示，变量、时期、权重仍跟随局部统计。项目仅恢复显示选项，模拟推断须另行运行。
 - visit512 中文 Electron/Metal 和英文 Chromium 通过。ChicagoCCA 77 行的 Rook I=0.35084724645，两端右键关闭过原点轴线，重开保留颜色、精度、圆形笔刷和 LOWESS 0.31/3/0.04，父图仍 99 次、种子 512。单测丢弃非法子窗选项。受影响的差分 visit308 双端通过，含 570 行与更换权重。证据 runs/phase481/src/runs/phase512、phase308。
+
+### 8.8　Cartogram 联动地理图的独立显示与项目重开 · 阶段 513
+
+- 旧版 Oaxaca 依次激活 AREA100 Cartogram 和 ppov_10 Quantile，分别有 Zoom In、Zoom Out 和 Pan，普通地图独立进入放大工具。对照[卷一图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)。
+- 联动地理图保留自己的镜头、选区形状、图例位置宽度、颜色、透明度和显示精度。MCP / WebMCP 可用 geoda_view_update 和 outline 子窗 ID 读写显示配置。修复 Web 在父图重算期间清空子窗布局的情况。与其他地图复用镜头、图例和外观校验，项目不在子窗内重复存储几何或计算结果。
+- visit513 中文 Electron/Metal、英文 Chromium 通过。Ceará housing 子窗从 1.5 倍用工具栏放大至 3 倍，重开核对 SVG viewBox、187 px 浮动图例、六个颜色、线形选择、四位精度，父图仍为全图。第一类选中 6 行，恢复停靠与默认颜色保留镜头。三项相关单测通过。见 runs/phase481/src/runs/phase513。
 
 ## 复核依据
 
