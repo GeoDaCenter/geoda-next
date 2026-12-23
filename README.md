@@ -4,7 +4,7 @@
 
 [按 Cheat Sheet 查看实施计划和截图](docs/next/cheatsheet-plan.md)。主工具栏下方的全局变量选择器已移除。从工具打开新窗口时选变量，各窗口共享选区。表格支持直接编辑和列类型转换。
 
-主工具栏沿用原版 GeoDa 的 25 个按钮和分组，默认使用[新版图标](docs/next/results/toolbar/toolbar31.png)。对照参考书时，可在 [Preferences](docs/next/results/toolbar/preferences-icons31.png) 的 **Main toolbar icons** 选择 [Classic](docs/next/results/toolbar/classic31.png)，点击 **Apply**。macOS 用 ⌘, 打开偏好设置，[Web](docs/next/results/toolbar/web.png) 用 **File → Preferences**。选择保存在各自的本机配置中。
+主工具栏沿用原版 GeoDa 的 25 个按钮和分组，默认使用 **Classic HD**。在偏好设置中可改用 **Original PNG** 或 **Modern**。见[中文课堂说明](docs/next/teaching-preview.md)和 [English guide](docs/next/teaching-preview.en.md)。
 
 锁屏时可显式运行 `npm run package:teaching -- --occluded`。此时仍检查原生窗口 ID、显示状态和联动，允许窗口被遮挡。清单中的 `requiresUnoccludedWindows` 为 `false`，不能证明前台可见性。默认打包仍要求无遮挡。
 
@@ -32,15 +32,15 @@
 
 ## 桌面版
 
-双击 [GeoDa Next.command](GeoDa%20Next.command)，或在仓库目录执行 `npm start`。默认打开真实的 [Guerry 样例](assets/demo/Guerry.geojson)、工具栏和四个独立窗口。关闭表格后可以点 **Table** 重开。关闭工具栏或全部绘图窗口会退出。
+双击 [GeoDa Next.command](GeoDa%20Next.command)，或在仓库目录执行 `npm start`。默认进入空项目。点 **Open → Sample Data**，选 [Guerry](assets/demo/Guerry.geojson)。按需打开表格、直方图和散点图。
 
-1. 在地图点巴黎，表格应选中行键 `75`。右上角的页内选中数按钮可滚动到选中行。地图支持滚轮缩放，右击切换离线底图。
-2. 在散点图拖框或选择直方图的箱。Shift 追加、⌘ 或 Ctrl 切换、Option 减选。Esc 取消拖动，空闲时清空选区。
-3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，三张图应标出 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。工具栏提供 Undo、Invert 和 Clear。
-4. 在主工具栏选择 X、Y。打开地图窗口的图层图标，在 **Layers & style** 中选择地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。选择 **Method → Box Map** 可切换 1.5 或 3 倍四分位距的六类地图。点击图例选中该组，表格反选时可查看各组的选中数。
-5. 点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 GeoDa Next 项目（`.gda`、`.gdan`）。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
+1. 点 **Table**，在地图上选巴黎，在表格中核对行键 `75`。滚轮缩放，地图窗口的 **Base Map** 切换底图。
+2. 打开直方图选 `Litercy`，点击一根柱子查看联动选区。按 Esc 取消拖动或清空选区。
+3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，检查行键 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。
+4. 打开 **Scatter Plot** 单独选择 X、Y。在 **Map** 菜单选择分类方式和变量，双击主地图图例项调整配色。点击图例选中该组，表格反选时可查看各组的选中数。
+5. 保存后关闭当前项目，再点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 GeoDa Next 项目（`.gda`、`.gdan`）。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
 6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存单个 [DuckDB 项目文件](docs/next/projects.md)（`.gda`）。当前图层、数据、权重、时间位置、地图和表格设置可在另一端恢复。原版 XML 请使用 **Open → File → Legacy XML** 导入。
-7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与原有四视图联动。[操作与限制](docs/next/spatial.md)
+7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与同层已打开的视图联动。[操作与限制](docs/next/spatial.md)
 
 8. 在 **File → Sample Data → Chicago Community Areas** 打开课堂样例。在 **Regression → Regression** 中选择模型，或在 **Explore** 与 **Clusters** 中打开独立窗口。Web 顶栏直接提供 **Sample Data**。
 

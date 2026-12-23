@@ -1,0 +1,62 @@
+# GeoDa Next 0.1 Teaching Preview
+
+[简体中文](teaching-preview.md)
+
+## Start a session
+
+On an Apple Silicon Mac, open **GeoDa Next 0.1 Teaching Preview.app**. This local build is ad hoc signed and has not been notarized. For the Web version, run the following command from the unpacked folder and open [the local site](http://127.0.0.1:4173/) in Chrome with WebGPU enabled.
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory Web
+```
+
+Keep the server running during the first visit to populate the offline cache. Online basemaps and links to the books need an internet connection.
+
+1. Start with the folder button **Open**. In **Connect to Data Source**, choose **Sample Data** and select **Guerry**. Expect 85 observations. Click **Table** to open the attribute table. Select Paris on the map and find key `75` in the table. Press Escape to clear the selection.
+2. Open **Histogram** and choose `Litercy`. Select a bar and check the highlighted features on the map. Open **Scatter Plot** to choose a separate pair of variables. Use the **Map** menu to make a classified map. Double-click a legend entry to open **Legend Options**. Change **Color scheme** and verify that the selection stays intact.
+3. To keep your work, use **File → Save Project** and choose a new name. Close the current project with **File → Close** before switching. Open **File → Open Project** or use **Open → File → Browse** to load an included project.
+4. Open `Chicago.gda`. The two layers contain 77 community areas and 1,412 carjackings. The 207 selected November events span 55 areas. Change the selection, save a new project and open that copy on the other platform. Check the layers and selection.
+
+## Language, windows and tables
+
+- Choose English or 简体中文 in **Open → Textbook**. In a project use **Preferences → System → Language → Apply**. Open Preferences with Command-comma on macOS or **File → Preferences** on the Web. **Classic HD** is the default for the 25 toolbar buttons. The other icon choices are **Original PNG** and **Modern**. These settings stay on this device.
+- Right-click a result or use its **Options** button. Open maps in separate windows to compare them side by side. Conditional maps show multiple panels. In the main map, drag the legend header to move it or its divider to resize it.
+- Double-click a table cell or press F2. Enter commits the value and Escape cancels. Use **Edit Variable Properties** to preview a type conversion. **Preferences → Data** sets the displayed decimal places for real columns with automatic precision. The default is six. A per-column setting takes priority. Editing still uses the original value.
+- To preserve field types when exporting, enable **Create CSVT when saving CSV file**. **Save As** offers a per-export override. Extract the ZIP and keep the CSV, CSVT and any projection file together. Use a project file to preserve analysis windows and selections.
+- Open **Help → Classroom Exercises** on desktop or [Classroom Exercises](http://127.0.0.1:4173/classroom.html) on the local server. The bilingual workbook covers both volumes in 33 chapters. Search by method, dataset or chapter. Try a task before revealing its check, then mark it complete. Progress belongs to the browser profile and site.
+
+## Bundled projects
+
+Open one project at a time. Start with a copy if you plan to save changes.
+
+| Project | What to try |
+| --- | --- |
+| `Guerry-Teaching.gda` | Brush the connectivity histogram. Compare the same observations in PCA, K-Means and K-Medians. |
+| `Ceara-Co-location.gda` | Compare the two unique-value maps with the co-location map. Both indicators equal one for 17 municipalities. |
+| `Ceara-Cartogram.gda` | Compare the housing cartogram and its linked map. Use **Improve Cartogram** to refine the layout. |
+| `Ceara-Map-Movie.gda` | Check frame 21 and the value 0.536. Toggle **Cumulative** to change which observations are selected. |
+| `Ceara-Rates.gda` | Compare raw rates with empirical Bayes smoothing. Use **Save Rates** for values and **Save Categories** for class IDs. |
+| `Oaxaca-Histogram.gda` | Inspect the seven intervals and statistics for `ppov_20`. |
+| `Oaxaca-Linked.gda` | Compare the elevation map with the nine categories of `CATMAX20`. The first two groups contain 99 observations. |
+| `Oaxaca-Correlations.gda` | Reorder the four matrix variables. Check all 12 off-diagonal plots. |
+| `Oaxaca-Averages.gda` | Compare `pfood_20` for the 121 municipalities in Region 8 with the rest. |
+| `ItalyBanks-HDBSCAN.gda` | Compare seven clusters with [Figure 20.18](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25). Select group 5 to see 19 Sicilian banks. |
+| `Oaxaca-Local-Moran.gda` | Compare the significance and cluster maps. Select High-High to find 40 areas. |
+| `Oaxaca-Conditional-Moran.gda` | Select a panel heading and check the linked selection. The example starts with 999 permutations. |
+| `Oaxaca-Compare-Moran.gda` | Inspect overlap and cross-tabulate the two local statistics. |
+| `Oaxaca-Compare-Rates.gda` | Compare local results for raw and smoothed rates. |
+| `Chicago-Bivariate-Moran.gda` | Swap `ChldPvt14` and `EP_CROWD` and compare the direction of association. |
+| `Chicago-Multivariate-Geary.gda` | Brush observations in parallel coordinates and locate them on the map. |
+| `Chicago-Neighbor-Match.gda` | Select **2 (10)** to find ten areas with two matching neighbors. The optional linked map opens in its own window. |
+
+Use [Volume I](https://lanselin.github.io/introbook_vol1/) for the original figures. When the optional NYC folder is present, its six additional projects and source information are listed in `NYC/source.json`.
+
+## Scope and automation
+
+This preview is for small classes. Windows and Linux desktop runs, the 24-window stress test and classroom feedback are still pending. Keep backups of the input data.
+
+Desktop MCP is opt-in. A connected client can read the active data, change selections and edit tables. Start the app from the unpacked folder with the command below. Configure the client to run Node 24 with the absolute path to `Contents/Resources/app/tools/map-mcp.cjs` inside the app. A browser with WebMCP support can discover tools on the page. See `tools.json` for the desktop tool schemas and `preview.json` for package checksums.
+
+```sh
+"./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp
+```

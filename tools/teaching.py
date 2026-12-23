@@ -1,6 +1,7 @@
 """Create a new isolated Teaching Preview folder only after the classroom run."""
 import json
 import platform
+import re
 import shutil
 import subprocess
 import argparse
@@ -35,6 +36,21 @@ def copy_web(folder, build_id):
         shutil.copyfile(web/name, target)
         require(digest(target) == expected, f"Web resource mismatch: {name}")
     return len(assets)
+
+
+def copy_guides(stage):
+    guides = {"zh": "README.md", "en": "README.en.md"}
+    projects = {p.name for p in stage.glob("*.gda")}
+    for language, filename in guides.items():
+        suffix = ".en" if language == "en" else ""
+        text = (ROOT/f"docs/next/teaching-preview{suffix}.md").read_text()
+        text = text.replace("(teaching-preview.en.md)", "(README.en.md)").replace("(teaching-preview.md)", "(README.md)")
+        referenced = set(re.findall(r"`([A-Za-z0-9-]+\.gda)`", text))
+        # Optional NYC projects live in their own folder.
+        referenced = {name for name in referenced if not name.startswith("NYC-")}
+        require(referenced == projects, f"{language} guide project mismatch: {referenced ^ projects}")
+        (stage/filename).write_text(text)
+    return guides
 
 
 def package(out, *, occluded=False, nyc_geojson=None):
@@ -83,7 +99,6 @@ def package(out, *, occluded=False, nyc_geojson=None):
         require(len(set(schemes)) == 24, "Incomplete desktop MCP palette catalog")
         smoke_bundle(bundle, occluded=occluded)
         shutil.copyfile(out/"Chicago.gda", stage/"Chicago.gda")
-        shutil.copyfile(ROOT/"docs/next/teaching-preview.md", stage/"README.md")
         shutil.copyfile(ROOT/"COPYING", stage/"COPYING")
         record = dict(name=NAME, platform="macOS arm64", signing="ad hoc", notarized=False,
                       chapters=len(guide["bundled"]), exercises=guide["workflows"],
@@ -136,6 +151,7 @@ def package(out, *, occluded=False, nyc_geojson=None):
             require(len(files) == 6 and json.loads((folder/"source.json").read_bytes())["projects"] ==
                     [f.name for f in files], "Incomplete NYC sample set")
             record["nycSHA256"] = {f.name: digest(f) for f in files}
+        record["guides"] = copy_guides(stage)
         (stage/"preview.json").write_text(json.dumps(record, indent=2)+"\n")
         zipped = Path(work)/archive.name
         subprocess.run(["ditto", "-c", "-k", "--keepParent", stage, zipped], check=True)
