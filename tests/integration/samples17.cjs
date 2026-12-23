@@ -11,11 +11,14 @@ async function chooseSample17(name, open = true) {
   if(!q('#connect-source')) q('#OPEN').click();
   await wait(()=>q('#connect-source[open]') && q('[data-sample="'+name+'"]'));
   const list=()=>Array.from(document.querySelectorAll('#connect-source [data-sample]'),b=>b.dataset.sample);
+  const filter=q('#connect-source [data-volume]');
+  filter.value='1';
+  filter.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>list().length===7);
   const samples=list();
   if(parseFloat(getComputedStyle(q('#connect-source [data-sample] span')).fontSize)>16)
     throw Error('The toolbar icon style leaked into the sample list');
   if(samples.length!==7) throw Error('Incomplete Vol 1 list');
-  const filter=q('#connect-source [aria-label="Textbook volume"]');
   filter.value='2';
   filter.dispatchEvent(new Event('change',{bubbles:true}));
   await wait(()=>list().length===5);

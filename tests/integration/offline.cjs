@@ -67,6 +67,14 @@ async function exercise(token, sql, teaching) {
       iframe.height = 850;
       iframe.src = '/app/';
       document.body.append(iframe);
+      const q = s => iframe.contentDocument?.querySelector(s);
+      const press = async selector => {
+        await waitFor(() => q(selector), 'offline control missing '+selector);
+        q(selector).click();
+      };
+      await press('[data-tool=OPEN]:enabled');
+      await press('#connect-source[open] [data-sample=Guerry]');
+      await press('[data-tool=TABLE]:enabled');
       const rows = () => iframe.contentDocument?.querySelectorAll('tbody tr[data-key]');
       await waitFor(() => rows()?.length === 85, 'offline Guerry table unavailable');
       check(iframe.contentWindow.navigator.serviceWorker.controller, 'uncontrolled app');
@@ -79,7 +87,6 @@ async function exercise(token, sql, teaching) {
       );
       if (sql) {
         const win = iframe.contentWindow;
-        const q = (s) => win.document.querySelector(s);
         q('#sql-toggle').click();
         await waitFor(() => q('#sql-editor'), 'SQL editor missing');
         const editor = q('#sql-editor');
@@ -97,7 +104,13 @@ async function exercise(token, sql, teaching) {
         await waitFor(() => q(paris).ariaSelected === 'true', 'offline query did not link');
       }
       if(sample){
-        const win=iframe.contentWindow,input=win.document.querySelector('.bar input[type=file]');
+        await press('[data-tool=CLOSE]:enabled');
+        await press('.close-workspace[open] [value=close]');
+        await waitFor(()=>q('[data-tool=OPEN]:enabled'),'could not close offline Guerry');
+        const win=iframe.contentWindow,input=q('.bar input[type=file]');
+        input.addEventListener('click',event=>event.preventDefault(),{once:true});
+        await press('[data-menu=File]');
+        await press('[data-command=file-project]:enabled');
         const files=new win.DataTransfer();
         files.items.add(new win.File([sample],'Chicago.gda'));
         input.files=files.files;

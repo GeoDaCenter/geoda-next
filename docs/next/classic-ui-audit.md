@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
@@ -2096,6 +2096,14 @@ Electron 与 Chromium 的 book31_gate 通过，逐一核验 25 枚经典图标�
 对照原版 Oaxaca Bubble Chart Variables 和[教材调整气泡大小的图](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubble-chart-options)。Web 从已恢复的气泡图右键打开 Adjust Bubble Size，核对滑条 1.2 与读数 120%，关闭后查图例与 3D、PCP、矩阵和条件地图。属性表按需打开。
 
 复用阶段 481 的 Desktop 项目，Web visit138、两项 book138_gate、project-db 和回传 Desktop 均通过。覆盖 85+125 行、选中键与排序、九个分析窗口、单元格修改和撤销重做，以及 Chicago.gda 的 207 个联动记录。
+
+### 1.22　连接窗口补全示例库和断网恢复 · 阶段 486
+
+旧版打开项目后 File → New、New From Recent 和 Open Project 禁用，Close 仍可用。参考[第一册图 2.2](https://lanselin.github.io/introbook_vol1/pics/pics02/02_2_openfiledialog.png)。实际课堂步骤暴露出连接窗口只列出 7 个教材样例，无法按两种语言的说明找到 Guerry。
+
+共享 SampleBrowser.tsx 默认列出样例清单的全部 17 项。保留教材筛选与数据原名，支持字段检索，中文补齐样例说明。额外 10 项从随包 GeoJSON 生成行数、字段与缩略图，npm run typecheck 校验索引和 TSX。visit486 中文 Electron 与英文 Web 比较 geoda_workspace_state 的样例清单，分别筛出卷一 7 项、卷二 5 项，搜索 Litercy 后打开 Guerry，geoda_table_read 读回原列。
+
+隔离构建的 offline.cjs --teaching 依次执行升级失败、断网、重试和再次断网。两次从空项目经连接窗口载入 Guerry、显示表格并选择，先关闭再打开 Chicago.gda，207/1412 及第二卷第 12 章自评进度恢复，应用请求漏出数 0。
 
 ## 复核依据
 

@@ -9,12 +9,7 @@ import { Postgis } from './Postgis.jsx';
 import { Database45 } from './Database45.jsx';
 import fileTypes from './formats82.cjs';
 import {datasetFiles} from './data32.mjs';
-import samples from './samples.json';
-import book from './book-samples.json';
-
-function normalized(text) {
-  return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-}
+import {SampleBrowser} from './SampleBrowser.tsx';
 
 export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const t=usePlotText();
@@ -55,9 +50,7 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
     }catch(problem){setTab('File');warning(t(problem.message))}
   }
   const ref = useRef();
-  const [filter, setFilter] = useState('');
-  const [volume, setVolume] = useState(0);
-  const [chosen, setChosen] = useState('Carjackings');
+  const [filter,setFilter]=useState({query:'',volume:'all',chosen:'Carjackings'});
   const [driver,setDriver]=useState(entry?.driver||'local');
   const [dbPreset,prepareDb]=useState('');
   async function openExercise(name){
@@ -82,15 +75,6 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
     try{localStorage.setItem('geoda.hideSamples',collapsed?'0':'1')}catch{}
     collapse(!collapsed);
   }
-  const term = normalized(filter.trim());
-  const ids = Object.keys(book).filter(k => {
-    const b = book[k];
-    return (!volume || b.volumes.includes(volume)) &&
-      normalized([k,samples[k], b.description,b.place,...b.fields].join(' ')).includes(term);
-  });
-  const id = ids.includes(chosen) ? chosen : ids[0];
-  const data = book[id];
-  const matching = data?.fields.filter(f=>term && normalized(f).includes(term)) || [];
   useLayoutEffect(() => {
     const dlg=ref.current;
     dlg.showModal();
@@ -171,34 +155,8 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
       {!collapsed&&tab!=='Textbook'&&<section className="co-library" aria-label="Available data">
         <div className="co-tabs">{[...(onRecent?['Recent']:[]),'Sample Data'].map(label=>
           <button key={label} data-source={label} aria-pressed={label===library} onClick={()=>setLibrary(label)}>{t(label)}</button>)}</div>
-        {library==='Recent'?<Recent action={onRecent} onClose={onClose}/>:<>
-      <div className="co-find">
-        <input type="search" aria-label="Search sample data" placeholder={t('Search datasets or variables')}
-          value={filter} onChange={e=>setFilter(e.target.value)}
-          onKeyDown={e=>{if(e.key==='Enter' && id) open(id);}}/>
-        <select aria-label="Textbook volume" value={volume} onChange={e=>setVolume(+e.target.value)}>
-          <option value={0}>{t('Both volumes')}</option><option value={1}>{t('Volume 1')}</option>
-          <option value={2}>{t('Volume 2')}</option>
-        </select>
-      </div>
-      <div className="co-grid">
-        <div className="co-items" aria-label="Textbook datasets">
-          {ids.map(k=><button key={k} data-sample={k} data-current={k===id?k:undefined}
-            title={book[k].description} onFocus={()=>setChosen(k)} onClick={()=>open(k)}>
-            <svg viewBox="0 0 250 144" aria-hidden="true">
-              <path d={book[k].dots} fill="none" stroke="#087b78" strokeWidth={book[k].rows>500?3:5} strokeLinecap="round"/>
-            </svg>
-            <span>{samples[k]}</span>
-            <small>{book[k].place} · {book[k].rows.toLocaleString('en-US')} {t('rows')}</small>
-          </button>)}
-          {!id && <p>{t('No matching data. Try a different field name or volume.')}</p>}
-        </div>
-        {id&&<div className="co-detail">
-          <div>{data.description}</div>
-          <small>{data.geometry} · {data.fields.length} {t('fields')} · {matching.length?t('Matching fields')+' · '+matching.join(', '):t('Key')+' · '+data.key}</small>
-        </div>}
-      </div>
-      </>}
+        {library==='Recent'?<Recent action={onRecent} onClose={onClose}/>:
+          <SampleBrowser {...{filter,setFilter,open,t}}/>}
       </section>}
     </div>
     {tab!=='Textbook'&&<div className="co-bottom">
