@@ -164,6 +164,7 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
   const [busy,wait]=useState(false),[error,fail]=useState('');
   const [inspect,showInspector]=useState(false);
   const [mirror,setMirror]=useState(false);
+  const [open3d,show3d]=useState(true);
   const mds=result.mds || {dimensions:2,intersection:result.intersection,localFit:result.localFit};
   const points=result.mds?result.coordinates:frame.points;
   const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
@@ -174,10 +175,10 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
         values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third})).filter((_,i)=>!omit.includes(i));
       const indices=names.map((_,i)=>i+1).filter(k=>!omit.includes(k-1));
       const resultView={kind:result.mds?'mds':'tsne',iteration:frame?.iteration,owner,indices,
-        reverse:mirror&&indices.includes(1)?[1]:[]};
+        reverse:mirror&&indices.includes(1)?[1]:[],open3d:open3d&&indices.length===3};
       await run({model:'save_mds',keys:data.keys,fields,resultView});
       setNames(null);
-    } catch(e){fail(e.message)}
+    } catch(e){fail(t(e.message))}
     finally{wait(false)}
   }
   return <section className="region-audit">
@@ -218,6 +219,11 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
     </div>}
     {names && <ScoreDialog title={result.mds?'MDS':'t-SNE'} busy={busy} close={close}>
       <strong>{t('Save Results')}: {result.mds?'MDS':'t-SNE · '+t('Iteration')+' '+frame?.iteration}</strong>
+      {mds.dimensions===3&&<label>
+        <input type="checkbox" style={{width:15,minHeight:15}} data-mds-open3d="" disabled={omit.length>0}
+          checked={open3d&&!omit.length} onChange={e=>show3d(e.target.checked)}/>
+        {t('Open 3D Scatter Plot after saving all three coordinates')}
+      </label>}
       {result.mds&&<label>
         <input type="checkbox" style={{width:15,minHeight:15}} data-mds-mirror=""
           checked={mirror} onChange={e=>setMirror(e.target.checked)}/>

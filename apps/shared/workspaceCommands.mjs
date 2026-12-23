@@ -24,7 +24,7 @@ import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
-import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {cubeFields,movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {categoryScene,svg as imageSvg} from './image33.mjs';
 import {categoryHistogram,request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
@@ -234,8 +234,8 @@ export const workspaceTools=[
     {epoch,id,action:choice('preview','create'),name:string(128),idField:string(),kind:choice('band','knn','kernel'),
       threshold:number(0,1e15),k:integer(1,4999),power:integer(1,10),ties:choice('source','random','all'),tieSeed:integer(0,4294967295),kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),
       bandwidth:choice('manual','adaptive','maximum'),diagonal:bool},['epoch','id','action','kind']),
-  tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate. The restored source window uses saved axis names for MDS or the saved t-SNE frame. Refresh window IDs after saving.',
-    {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
+  tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate. The restored source window uses saved axis names for MDS or the saved t-SNE frame. Use open3d=true with all three MDS axes for a linked 3D scatter plot in V1, V2, V3 order. Refresh window IDs after saving.',
+    {epoch,id,open3d:bool,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
   tool('validation_report','Read the displayed Spatial Validation Summary. Run 1 is newest (default). Up to 10 reports in the current window and data epoch.',
     {epoch,id,run:integer(1,10)},['epoch','id']),
@@ -2012,11 +2012,12 @@ export async function workspaceCommand(name,args,host){
       if(!out?.axes||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
       edit={keys:out.keys,fields:indices.map((k,i)=>({field:fields[i],values:out.axes[k-1].map(v=>reverse.includes(k)?-v:v)}))};
     }
-    const destination=pca?undefined:{kind:prior.kind,owner:Number(prior.id.slice(epoch.length+1)),
+    const destination=pca?undefined:{kind:prior.kind,open3d:args.open3d,owner:Number(prior.id.slice(epoch.length+1)),
       iteration:prior.summary.captureIteration,indices,reverse};
     const next=await host.edit(epoch,edit,destination);
     if(!next||next===epoch)throw Error('No table change confirmed');
-    return {epoch:next,indices,fields,rows:initial.rows};
+    return {epoch:next,indices,fields,rows:initial.rows,
+      ...(args.open3d?{plotFields:cubeFields(indices,fields)}:{})};
   }
   if(name==='geoda_rate_save'){
     if(!prior.ready||(!referenceRows&&!rateKinds.includes(prior.kind)))throw Error('Choose a ready rate map');

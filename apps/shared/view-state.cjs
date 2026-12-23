@@ -294,6 +294,10 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
   return {quantiles:bins,noColocation};
 }
 // Carry only a validated recipe across the indicator edit, never a write instruction.
+function cubeFields(indices,fields){
+  return [1,2,3].map(axis=>fields[indices.indexOf(axis)]);
+}
+
 function resultViews(snapshot,view,fields){
   // The host marks the source window, even for identical side-by-side fits.
   // Derive captions from the actual write, never a second set of field names.
@@ -302,7 +306,7 @@ function resultViews(snapshot,view,fields){
     if(!Array.isArray(indices)||!indices.length||indices.length!==fields?.length||
       new Set(indices).size!==indices.length||!Array.isArray(reverse)||
       reverse.some(i=>!indices.includes(i)))throw Error('Invalid embedding outputs');
-    return checkedViews(snapshot.map(v=>{
+    const saved=snapshot.map(v=>{
       if(!v.resumeTarget)return v;
       const sne=view.kind==='tsne';
       const count=sne?2:v.options.dimensions;
@@ -313,7 +317,15 @@ function resultViews(snapshot,view,fields){
       const axisNames=prior?.slice()??Array(count).fill('');
       indices.forEach((k,i)=>{axisNames[k-1]=(reverse.includes(k)?'−':'')+fields[i].field});
       return {...v,options:{...v.options,axisNames,...(sne?{axisIteration:frame}:{})}};
-    }));
+    });
+    if(view.open3d){
+      if(view.kind!=='mds'||indices.length!==3||!snapshot.some(v=>v.resumeTarget))
+        throw Error('Save all three MDS coordinates to open a 3D plot.');
+      // The column write can be reordered or sign-flipped. The linked cube
+      // uses the actual saved columns in V1, V2, V3 order, with no second flip.
+      saved.push({kind:'3d',fields:cubeFields(indices,fields.map(f=>f.field)),options:{}});
+    }
+    return checkedViews(saved);
   }
   if(view.kind==='clusterMap'){
     const density=densityMaps.includes(view.method);
@@ -818,4 +830,4 @@ function plotDraft(kind,views){
     if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
   }
 }
-module.exports={conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

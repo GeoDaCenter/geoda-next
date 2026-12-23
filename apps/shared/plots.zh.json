@@ -1,4 +1,7 @@
 {
+  "Open 3D Scatter Plot after saving all three coordinates": "保存三个坐标后打开三维散点图",
+  "Save all three MDS coordinates to open a 3D plot.": "请保存全部三个 MDS 坐标以打开三维散点图。",
+  "A project can restore up to 16 comparison windows.": "一个项目最多可恢复 16 个比较窗口。",
   "Canvas Layout Preview": "图表布局预览",
   "Rank": "排名",
   "Tied ranks": "并列范围",
