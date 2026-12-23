@@ -21,7 +21,7 @@ async function legend47(action,value){
     field:legend().dataset.mapField,method:legend().dataset.method,
     breaks:JSON.parse(legend().dataset.breaks),
     counts:all().map(b=>+b.dataset.count),labels:all().map(b=>b.querySelector('.gda-class-label').textContent),
-    ties:all().map(b=>+(b.querySelector('small')?.dataset.ties||0)),
+    ties:all().map(b=>+(b.querySelector('[data-ties]')?.dataset.ties||0)),
   });
   if(action==='init'){
     for(const [id,text] of Object.entries({x:'housing',y:'sanitation',field:'housing',method:'geoquantile',k:'5'}))

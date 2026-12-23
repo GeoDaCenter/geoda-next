@@ -192,8 +192,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
         const active = selected?.[index] || 0;
         const total = count.toLocaleString('en-US');
         const title = label + ' · ' + total + ' observations' +
-          (selected ? ' · ' + active + ' selected' : '') +
-          (tied?' · '+tied+' tied at breaks. Right-click to inspect ranks in Table.':'');
+          (selected ? ' · ' + active + ' selected' : '');
         return (
           <span role="listitem" className="gda-class" key={index}
             onDoubleClick={dock?e=>{e.stopPropagation();click.cancel();show(index)}:undefined}>
@@ -218,11 +217,10 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
               <span className="gda-class-label">
                 {legendLabel(theme,label,compact)}
               </span>
-              <span className="gda-class-meta">
+              <span className="gda-class-meta" data-ties={tied||undefined}>
                 <span className="gda-class-total" data-reserve={dock?'('+total+'/'+total+')':undefined}>
                   <span>({active > 0 ? active.toLocaleString('en-US') + '/' : ''}{total})</span>
                 </span>
-                {!!tied&&<small data-ties={tied} style={{color:style?.background&&!active?'inherit':'light-dark(#805535,#ffd39a)',fontSize:11}}>{tied} tied</small>}
               </span>
             </Tag>
           </span>

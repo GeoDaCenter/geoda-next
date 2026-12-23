@@ -298,12 +298,6 @@ impl Legend {
             } else {
                 label(raw, style, &data.theme.method)
             };
-            let tied = tied_count(e);
-            let ties = if tied > 0 {
-                if base.chinese() { format!("{tied} 并列") } else { format!("{tied} tied") }
-            } else {
-                String::new()
-            };
             let fill = rgb(e["color"].as_str().unwrap_or("#aaaabb"));
             let contrast = if n > 0 { !base.dark } else { light };
             if n > 0 {
@@ -337,10 +331,8 @@ impl Legend {
             );
             crate::map_bar::rounded(pix, dpi, [x + 11., top + row / 2. - 5., 12., 12.], 2., fill);
             let available = w - 38.;
-            let width = |s: &str| base.measure(s, dpi, 11., false);
-            let gap = if tied > 0 { 6. } else { 0. };
             // Reserve the largest possible selection before brushing.
-            let details = width(&format!("({total}/{total})")) + gap + width(&ties);
+            let details = base.measure(&format!("({total}/{total})"), dpi, 11., false);
             let narrow = row > 24.;
             let wrap = narrow || base.measure(&label, dpi, 12., false) + 5. + details > available;
             let size = if wrap && !narrow { 11. } else { 12. };
@@ -390,28 +382,12 @@ impl Legend {
                     [223, 234, 247]
                 },
             );
-            if tied > 0 {
-                let tx = cx + width(&count) + gap;
-                let text = base.fit_text(&ties, start + available - tx, dpi, 11., false);
-                base.draw_label(
-                    pix,
-                    [tx, cy],
-                    &text,
-                    dpi,
-                    11.,
-                    false,
-                    if contrast {
-                        [128, 85, 53]
-                    } else {
-                        [255, 211, 154]
-                    },
-                );
-            }
         }
     }
 }
 
 // The rank spans are inclusive; a class can contain ties at both breaks.
+#[cfg(test)]
 fn tied_count(entry: &serde_json::Value) -> u64 {
     entry["ranks"]["ties"]
         .as_array()
@@ -478,7 +454,7 @@ fn automatic_precision_only_rounds_displayed_intervals() {
 }
 
 #[test]
-fn chicago_break_ties_match_web() {
+fn chicago_ties_remain_in_metadata_only() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
     let data = crate::model::load(&root.join("Carjackings.geojson")).unwrap();
     let theme = data.theme.metadata();
@@ -488,6 +464,16 @@ fn chicago_break_ties_match_web() {
         [0, 0, 46, 12, 0]
     );
     assert_eq!(number(1412), "1,412");
+    // Only the class intervals and counts appear in either language.
+    let mut base = Base::load(&data);
+    let mut render = |zh| {
+        base.zh = zh;
+        let mut pix = Pixmap::new(1300, 800).unwrap();
+        Legend::default().paint(&mut pix, 2., &data, &base);
+        pix
+    };
+    assert!(render(false).data() == render(true).data());
+    assert_eq!(data.theme.metadata(), theme);
 }
 
 #[test]

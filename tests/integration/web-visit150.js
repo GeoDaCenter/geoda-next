@@ -7,6 +7,9 @@ exercise(async h=>{
   const items=Array.from(document.querySelectorAll('.map-window .gda-legend [data-legend-item]'));
   const item=items.at(-1);
   if(!item||items.length!==5)throw Error('Expected five classes');
+  const ties=items.map(b=>Number(b.querySelector('[data-ties]')?.dataset.ties||0));
+  if(ties.join()!=='0,0,46,12,0'||items.some(b=>/tied|并列/.test(b.textContent+b.title)))
+    throw Error('Keep rank ties in the metadata only');
   const {count,color}=item.dataset;
   item.click();
   await h.selected(Number(count));
