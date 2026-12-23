@@ -128,6 +128,10 @@ function conditionalFields(names,{hm,vm,facet}){
   return [...(hm==='none'?[]:[names[2]]),...(vm==='none'?[]:[names[3]]),
     ...names.slice(0,facet==='scatter'?2:1)];
 }
+// Stable dialog roles for compact recipes that omit disabled conditions.
+function conditionalRoles(o){
+  return conditionalFields([2,3,0,1],o);
+}
 function conditionalNames({fields,options:{hm,vm}}){
   let i=0;
   const h=hm!=='none'?fields[i++]:null,v=vm!=='none'?fields[i++]:null;
@@ -153,6 +157,10 @@ function conditionalOptions(fields,o){
   const count=Number(o.hm!=='none')+Number(o.vm!=='none');
   if(!count||fields.length!==count+(o.facet==='scatter'?2:1))return null;
   const options={facet:o.facet};
+  if('syncFields' in o){
+    if(!Array.isArray(o.syncFields)||o.syncFields.length!==fields.length||o.syncFields.some(v=>typeof v!=='boolean'))return null;
+    options.syncFields=o.syncFields.slice();
+  }
   if(o.intervals!==undefined){
     if(!Number.isInteger(o.intervals)||o.intervals<1||o.intervals>200)return null;
     options.intervals=o.intervals;
@@ -790,4 +798,4 @@ function plotDraft(kind,views){
     if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
   }
 }
-module.exports={plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

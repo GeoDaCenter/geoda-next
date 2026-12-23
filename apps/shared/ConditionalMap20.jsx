@@ -1,3 +1,4 @@
+import {periodLabel} from './time20.mjs';
 import {encodeImage,legendBox} from './image33.mjs';
 import {ink,legendLabel} from './Map33.jsx';
 import React,{useId,useLayoutEffect,useRef} from 'react';
@@ -39,12 +40,12 @@ export function conditionalPaths(geometry,result){
   const centers=paths.map(d=>d?brushCenter(d):null);
   return {background,paths,centers,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+62};
 }
-export function ConditionalMap20({layout,data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
+export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
   const t=usePlotText();
   function title({theme:{method,field}}){
     const label={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks',
       unique:'Unique Values',box15:'Hinge=1.5',box30:'Hinge=3.0',percentile:'Percentile',stddev:'Standard Deviation'}[method];
-    return (label?t(label):method.replace(/^custom:/,''))+': '+field;
+    return (label?t(label):method.replace(/^custom:/,''))+': '+periodLabel(time,field);
   }
   const ref=useRef(null);
   const paper=options.background;
@@ -61,7 +62,7 @@ export function ConditionalMap20({layout,data,result,selected,onSelect,onPreview
       node.setAttribute('width',String(width));node.setAttribute('height',String(height));
       const xml=new XMLSerializer().serializeToString(node);
       const {theme,style}=spec;
-      const legend=legendBox(theme,style,theme.legend.map(c=>legendLabel(theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
+      const legend=legendBox({...theme,field:periodLabel(time,theme.field)},style,theme.legend.map(c=>legendLabel(theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
       const w=width+legend.width,h=Math.max(height,legend.height);
       const body='<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale(2)">'+legend.body+
         '<g transform="translate('+legend.width+' 0)">'+xml+'</g></g>';

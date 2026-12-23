@@ -268,7 +268,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     }
     if(spec?.model==='weights_edit'&&spec.edit?.action==='remove')throw Error('Review weights removal first.');
     if(spec?.model==='save_study_selection'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch&&
-       (['matrix','bubble','3d','pcp','cartogram'].includes(v.kind)||(v.kind==='mapOutput'&&v.ready&&v.role==='outline'))){
+       (['matrix','bubble','3d','pcp','conditional','cartogram'].includes(v.kind)||(v.kind==='mapOutput'&&v.ready&&v.role==='outline'))){
       return studySelectionEdit(spec,state().project?.activeWeights).then(variable=>saveConnectivity(epoch,variable));
     }
     if(weights&&!v.busy&&spec?.model==='save_connectivity'&&spec.name&&spec.name===v.savedView?.options?.weightsName){

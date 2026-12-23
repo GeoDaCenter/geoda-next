@@ -91,11 +91,12 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,li
   const w=(W-99)/cols.length,h=(H-62)/rows.length;
   const fmt=v=>plotNumber(v,opts.axisDigits??1,opts.axisFixed??false);
   const number=v=>plotNumber(v,opts.digits??3,opts.displayFixed??true);
-  const left=horizontal?.theme.field,side=vertical?.theme.field;
-  const xTitle=[left,facet==='scatter'?names[0]:null].filter(Boolean).join(' · ');
+  const left=opts.conditionLabels?.[0]??horizontal?.theme.field,side=opts.conditionLabels?.[1]??vertical?.theme.field;
+  const axis=opts.axisLabels??names;
+  const xTitle=[left,facet==='scatter'?axis[0]:null].filter(Boolean).join(' · ');
   label(xTitle,84+(W-99)/2,H-10,'center',ink,12,true,W-90);
   if(side)label(side,79,13,'right',ink,12,true,76);
-  label(facet==='scatter'?names[1]:names[0],84,13,'left',ink,12,true,W-90);
+  label(facet==='scatter'?axis[1]:axis[0],84,13,'left',ink,12,true,W-90);
   for(const tick of conditionTicks(result,'horizontal',opts))
     label(tick.label,84+w*tick.at,H-29,'center',ink,11,false,w-6);
   for(const tick of conditionTicks(result,'vertical',opts))

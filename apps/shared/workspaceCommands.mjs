@@ -23,7 +23,7 @@ import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
-import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
@@ -87,7 +87,7 @@ const perKind={...pairArgs,
     'neighbors','connections','brushCenter','brushSize','clearBox'],
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
-  conditional:[...plotStyle,'legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
+  conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['mapGraph','naturalBreaks','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['naturalBreaks','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
@@ -166,7 +166,7 @@ const plotArgs={
   starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -617,6 +617,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }
   if(kind==='bubble'&&fields?.[2]&&fields[2]!==prior?.fields[2]&&!patch.colorField)o.colorField=fields[2];
   if(kind==='conditional'){
+    if(!patch.syncFields&&prior?.options.syncFields){
+      const before=conditionalRoles(prior.options);
+      o.syncFields=conditionalRoles(o).map(role=>prior.options.syncFields[before.indexOf(role)]??true);
+    }
     const axes=conditionalAxes(o);
     names.forEach((f,i)=>{
       if(theme.columns.includes(f))return;
@@ -925,8 +929,8 @@ function synced(window,time){
       JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[])&&
       JSON.stringify(next.conflicts??[])===JSON.stringify(window.summary?.conflicts??[]);
   }
-  if(kind==='bubble'||kind==='3d'){
-    const slots=kind==='3d'?fields:[fields[0],fields[1],fields[2]??'',options.colorField];
+  if(kind==='bubble'||kind==='3d'||kind==='conditional'){
+    const slots=kind!=='bubble'?fields:[fields[0],fields[1],fields[2]??'',options.colorField];
     const next=plotPeriods(time,slots,options.syncFields);
     return next.fields.every((f,i)=>f===slots[i])&&JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[]);
   }

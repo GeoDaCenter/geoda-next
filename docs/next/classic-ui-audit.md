@@ -27,7 +27,7 @@
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
-|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3|
+|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
@@ -1621,6 +1621,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 参照[卷一标准化图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_16_pcp_standard.png)。旧版 Oaxaca 实际 Exclude 列出各个物理时期。逐次加入 p_PJOB (2000/2010/2020)，一轴不能确认，二轴可确认。Options 有三个同名同步项。Save Selection 默认 SELECTED、1、0 和不包含邻居。
 - 两端变量列表、画布、图例、离群按钮和操作柄显示组名与时期，时间菜单分轴标明年份，保存选择使用图内对话框。geoda_view_open/update 的 syncFields 与轴一一对应，重排或删减保留开关，geoda_time_seek 按联动轴的间隔移动并跟随分类字段。和固定轴相撞时整组保留，summary.conflicts 列出冲突字段，避免创建无效的重复轴。
 - visit410 中文桌面和英文 Web 通过。固定第二、三期，再用键盘上移第二期。时间移至 2010 触发冲突，工具缩至两轴后移至 2020，确认颜色对应 2020，另一轴仍为 2010。重开 .gda 后核对年份和开关，570 行。截图 runs/phase410/periods.png。
+
+### 18.4　四类条件图的时间角色 · 阶段 411
+
+- 旧版逐一实开 Conditional Scatter Plot、Map、Histogram、Box Plot。参考[卷一条件散点图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_21_condscat1.png)。变量框与 Time Variable Options 顺序为横向分组、纵向分组、X 和 Y，后三种只有一个分析变量。箱线图实开 Save Selection，默认 SELECTED、1、0，未含邻居。
+- 两端支持逐项选期、同步和窗口内保存选择，条件地图标题、图例、导出、条件图坐标与菜单标年。MCP/WebMCP geoda_view_open / update 按 fields 同序传 syncFields，仅列出有效分组。切图种、移除或恢复分组，按用途保留开关。
+- visit411 中文 Electron 和英文 Chromium 通过。Oaxaca 四组联动中固定 p_CAR，9 格共 570 行，转单条件箱线图、9 组直方图，再转双条件地图，验证分面计数、年份、三个时间开关、取消保存选择、项目恢复和重新联动。桌面测试使用原生菜单，浏览器走工具栏。见 runs/phase411/map.png。
 
 ## 复核依据
 
