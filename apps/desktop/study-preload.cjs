@@ -37,7 +37,6 @@ contextBridge.exposeInMainWorld('study', {
   saveTime:options=>ipcRenderer.invoke('time-export',options),
   savePairCsv:options=>ipcRenderer.invoke('pair-export',options),
   savePlot:options=>ipcRenderer.invoke('plot-export',options),
-  saveCartogram:options=>ipcRenderer.invoke('cartogram-export',options),
   saveLisa:options=>ipcRenderer.invoke('lisa-export',options),
   saveClassification: options=>ipcRenderer.invoke('classification-export',options),
   saveShape: options=>ipcRenderer.invoke('shape-export',options),

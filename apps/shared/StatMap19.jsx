@@ -1,7 +1,11 @@
 import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
 import {useDark,displayMap} from './Appearance.jsx';
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
-import {usePlotPng} from './PlotSettings.jsx';
+import {plotImage,usePlotPng} from './PlotSettings.jsx';
+import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
+import {plotDimensions} from './ImageDimensions.jsx';
+import {freezeMap,layoutImage} from './lisa-layout.mjs';
+import {legendBox} from './image33.mjs';
 import {LegendOptions,legendLabel,ink,legendPng} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
 import {useMapGraph,graphMark} from './LisaConnectivity.jsx';
@@ -59,7 +63,32 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
     mapStyle:{...tools.appearance,colors:legend.map((_,i)=>fill(i)),order}};
-  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,()=>legendPng(legendTheme,{...legendTheme.mapStyle,...visual},compact));
+  const [preview,showPreview]=useState(null);
+  const [imageError,reportImageError]=useState('');
+  const output=style.cartogram?'Cartogram':null;
+  function capture(){
+    const body=freezeMap(navigation?.ref?.current,visual.map_background);
+    const rows=order.map(i=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
+    const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
+    const key=transparent=>legendBox(legendTheme,{...colors,background:transparent?'none':visual.background},
+      rows,ink(transparent?visual.map_background:visual.background));
+    return {body,legend:key,size:{width:1592,height:1106}};
+  }
+  function render(part,size,layout,format='png'){
+    if(part==='legend')return legendPng(legendTheme,{...legendTheme.mapStyle,...visual},compact);
+    if(!output)throw Error('Choose a ready plot with the requested output.');
+    const scene=capture();
+    const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
+    return layoutImage(scene,{...layout,...dimensions},format);
+  }
+  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,render,(part,size,layout)=>render(part,size,layout,'bmp'));
+  async function image(copy){
+    reportImageError('');
+    try{
+      if(copy)await plotImage(true,render('plot'),tools.epoch,output);
+      else showPreview(capture());
+    }catch(e){reportImageError(e.message)}
+  }
   const stroke=i=>visual?.categoryOutlines?.[i]||visual?.outline;
   const editLegend=(e,i)=>{
     if(!visual||fixed(i))return;
@@ -90,9 +119,17 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     </>}
     pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
+      {output&&<>
+        <button data-cart-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
+        <button data-cart-image="" onClick={()=>image(false)}>{t('Save Image As…')}</button>
+      </>}
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>{t('Clear Selection')}</button>
       <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>{t('Invert Selection')}</button>
     </>}>
+    {imageError&&<small role="alert">{t(imageError)}</small>}
+    {preview&&<div className="xp-root" style={{display:'contents'}}>
+      <LisaLayoutPreview scene={preview} plotTitle={output} epoch={tools.epoch} close={()=>showPreview(null)}/>
+    </div>}
     {editing!=null&&legendTheme&&<LegendOptions independent cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
       apply={next=>{
         const {colors,order,...appearance}=next??{};

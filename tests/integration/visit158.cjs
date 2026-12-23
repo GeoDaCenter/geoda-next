@@ -17,8 +17,15 @@ async function output(){
   if(!q('[data-cart-image]'))menu();
   await wait(()=>q('[data-cart-image]'));
   if(q('[data-cart-selection]').disabled)throw Error('Save Selection must support assigning all unselected rows');
-  if(window.study){
+  async function save(){
     q('[data-cart-image]').click();
+    await wait(()=>q('[data-layout-save]'));
+    q('[data-layout-save]').click();
+    await wait(()=>q('.image-dimensions button[type=submit]'));
+    q('.image-dimensions button[type=submit]').click();
+  }
+  if(window.study){
+    await save();
     return {status};
   }
   const click=HTMLAnchorElement.prototype.click;
@@ -32,7 +39,7 @@ async function output(){
     HTMLAnchorElement.prototype.click=function(){
       if(!this.download.endsWith('.png')||!blob)throw Error('Expected a PNG download');
     };
-    q('[data-cart-image]').click();
+    await save();
     await wait(()=>blob);
     const png=await createImageBitmap(await blob);
     const width=png.width;

@@ -1,10 +1,9 @@
 import {groupOf,periodLabel,plotPeriods} from './time20.mjs';
 import {VariableColumn} from './VariableColumn.jsx';
 import {StudySelection} from './ConnectivitySave.jsx';
-import {palette,selectionAlpha} from './palette106.mjs';
+import {palette} from './palette106.mjs';
 import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.jsx';
-import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
@@ -102,43 +101,6 @@ function CartSave({data,meta,query,cancel}){
       </div>
     </form>
   </dialog>;
-}
-
-// Export the displayed camera, brush and ordered legend at 2x resolution.
-function cartPng({layout,thematic,ids,fill,selected,camera,title,visual}){
-  const style={...visual,order:ids,colors:fill};
-  const key=legendImage({...thematic,field:title,mapStyle:style},style);
-  const canvas=document.createElement('canvas');
-  canvas.width=key.width+1240;
-  canvas.height=Math.max(1000,key.height);
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle=visual.background;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(key,0,0);
-  ctx.translate(key.width,0);
-  ctx.fillStyle=visual.map_background;
-  ctx.fillRect(0,0,1240,canvas.height);
-  ctx.beginPath();
-  ctx.rect(0,0,1240,1000);
-  ctx.clip();
-  const [x,y,z]=camera;
-  ctx.translate(620,500);
-  ctx.scale(2*z,2*z);
-  ctx.translate(-620*x,-500*y);
-  ctx.lineWidth=.55;
-  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,true);
-  layout.locations.forEach(([cx,cy],i)=>{
-    ctx.globalAlpha=selected.size?(selected.has(i)?chosenAlpha:otherAlpha)/255:1;
-    ctx.fillStyle=fill[thematic.classes[i]];
-    ctx.beginPath();
-    ctx.arc(cx,cy,layout.radius[i],0,2*Math.PI);
-    ctx.fill();
-    if(visual.outlines){
-      ctx.strokeStyle=visual.categoryOutlines?.[thematic.classes[i]]||visual.outline;
-      ctx.stroke();
-    }
-  });
-  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG encoding failed.'))));
 }
 
 const css=`
@@ -420,23 +382,6 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
   const title=t('Size')+': '+sizeLabel+' · '+(spec.style.startsWith('custom:')?hinge:t(hinge))+': '+colorLabel;
   const visual={outlines:true,outline:'#657e8a',...appearance};
-  async function image(copy){
-    try{
-      const png=cartPng({layout,thematic,ids,fill,selected,camera,title,visual:displayMap(visual,night)});
-      if(window.study?.saveCartogram){
-        const bytes=new Uint8Array(await (await png).arrayBuffer());
-        if(copy)return await window.study.copyImage(bytes);
-        return await window.study.saveCartogram({bytes,name:'Cartogram',extension:'png',epoch:state.epoch});
-      }
-      if(copy)return await copyPng(png);
-      const a=document.createElement('a');
-      a.download='Cartogram - '+spec.color+'.png';
-      const url=URL.createObjectURL(await png);
-      a.href=url;
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch(e){fail(e.message)}
-  }
   const tools={busy,t,epoch:state.epoch,owner,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
     appearance:visual,status:showStatus,
     actions:<>
@@ -444,8 +389,6 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <button data-save-cart="" onClick={()=>show('save')}>{t('Save Categories…')}</button>
     <button data-cart-status="" aria-pressed={showStatus} onClick={()=>setShowStatus(!showStatus)}>{t('Show Status Bar')}</button>
     <button data-cart-selection="" onClick={()=>show('selection')}>{t('Save Selection')}</button>
-    <button data-cart-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
-    <button data-cart-image="" onClick={()=>image(false)}>{t('Save Image As…')}</button>
     <button data-compare-cart="" onClick={toggle}>{t(compare?'Hide linked map':'Show linked map')}</button>
     <hr/>
   </>,pages:{
