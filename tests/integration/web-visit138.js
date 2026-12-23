@@ -37,11 +37,27 @@ async function run(ctx){
   const restored=()=>q('[data-micromap] [data-slot]')&&q('[data-matrix-size="3"]')&&
     q('[data-study=bubble] .m20-classified canvas')&&q('[data-study=pcp] [data-axis68=Litercy]')&&
     q('[data-study="3d"] [data-project="2"]:checked');
-  for(let i=0;i<250&&!restored();i++)await new Promise(r=>setTimeout(r,24));
+  const waitFor=async(fn,msg)=>{
+    for(let n=0;n<300;n++){
+      if(fn())return;
+      await new Promise(r=>setTimeout(r,24));
+    }
+    throw Error(msg+' '+document.body.innerText.slice(-260));
+  };
+  const bubble=sel=>q('[data-study=bubble] '+sel);
+  await waitFor(restored,'Five Guerry plots did not restore');
+  bubble('canvas').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,button:2,cancelable:true}));
+  await waitFor(()=>bubble('[data-adjust-bubble]'),'Missing bubble context menu');
+  bubble('[data-adjust-bubble]').click();
+  await waitFor(()=>bubble('[data-bubble-scale]'),'Missing bubble size dialog');
+  const size=bubble('[data-bubble-scale]');
+  if(size.value!=='1.2'||size.closest('form').querySelector('output').textContent!=='120%')
+    throw Error('Restored bubble scale '+size.value);
+  size.closest('form').querySelector('[type=submit]').click();
+  await waitFor(()=>!bubble('[data-bubble-scale]'),'Size did not close');
   const legend=q('[data-study=bubble] .m20-legend');
   if(!restored()||document.querySelectorAll('.floating').length!==5||
      legend?.getAttribute('aria-label')!=='Litercy'||legend.scrollWidth>legend.clientWidth+1||
-     q('[data-study=bubble] [data-bubble-scale]').value!=='1.2'||
      q('[data-study=pcp] [data-field="0"]').value!=='Litercy'||!q('[data-study="3d"] [data-cube-select]:checked')||
      q('[data-study="3d"] [aria-label=Zoom]').value!=='1.3'||ctx.state().selected.length!==0||
      !q('[data-matrix-size="3"][data-standard="true"]')||
@@ -51,6 +67,8 @@ async function run(ctx){
   await ctx.settled();
   await checkViews();
   const {scene,selected}=ctx.state();
+  if(!q('.table-host tbody tr'))q('[data-tool=TABLE]').click();
+  await waitFor(()=>q('.table-host tbody tr'),'Table did not open');
   const first=q('.table-host tbody tr');
   if(scene.project.layers.length!==2||selected.length!==1||scene.keys[selected[0]]!=='k24'||
     first.dataset.key!=='k24'||first.getAttribute('aria-selected')!=='true')
@@ -90,16 +108,11 @@ async function run(ctx){
   // Edit the first visible row of the sorted table after reopening. Validate by
   // source row key, including survival of all nine linked windows on epoch change.
   await checkViews();
+  if(!q('.table-host tbody tr'))q('[data-tool=TABLE]').click();
+  await waitFor(()=>q('[data-column=city]'),'Missing city column');
   const city=q('[data-column=city]').closest('th').dataset.fieldIndex;
   const cell=()=>q('.table-host tbody tr[data-key=k24] td[data-cell-index="'+city+'"]');
   cell().dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
-  const waitFor=async(fn,msg)=>{
-    for(let n=0;n<250;n++){
-      if(fn())return;
-      await new Promise(r=>setTimeout(r,24));
-    }
-    throw Error(msg);
-  };
   await waitFor(()=>cell()?.querySelector('[data-edit-cell]'),'No Web cell editor');
   const input=cell().querySelector('[data-edit-cell]');
   input.value='Browser edit';

@@ -24,7 +24,7 @@
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1，刻度见 12.2，GPU 几何见 12.3，时间缺口见 12.4，图片尺寸见 12.5|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1，自动刻度见 13.2，双轴缺测联动见 13.3，图片尺寸见 13.4|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退，分期与保存选择见 14.2，位图格式见 14.3|
-|15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4，导出版面见 15.5|
+|15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4，导出版面见 15.5，教学项目往返见 15.6|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4，导出菜单见 16.5（15.5 合记）|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3，导出版面见 17.4（15.5 合记）|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4，导出见 18.5，工具栏联测见 18.6|
@@ -2090,6 +2090,12 @@ Desktop MCP 与 WebMCP 的 geoda_save_as.dbfAliases 预填源名、输出名，�
 旧版 Map → Conditional Map 显示 Horizontal Cells、Vertical Cells、Map Theme，当前 Oaxaca 会话带入 AREA100、QT、ppov_20。对照[卷一 §8.4 的 2×2 条件地图](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)。Next 在新项目中两个条件为空，需指定至少一个。visit31 显式选择 ChicagoCCA 2000_POP、2010_POP、TOT_POP，按 OK 后检查 77 个不重复地区。
 
 Electron 与 Chromium 的 book31_gate 通过，逐一核验 25 枚经典图标及标题、7 个下拉入口、键盘循环、21 条窗口路由和 Douglas 的选中键 35。含标题、原图摘要、路由和菜单状态反例。
+
+### 15.6　跨宿主教学项目的气泡大小与联动恢复 · 阶段 485
+
+对照原版 Oaxaca Bubble Chart Variables 和[教材调整气泡大小的图](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubble-chart-options)。Web 从已恢复的气泡图右键打开 Adjust Bubble Size，核对滑条 1.2 与读数 120%，关闭后查图例与 3D、PCP、矩阵和条件地图。属性表按需打开。
+
+复用阶段 481 的 Desktop 项目，Web visit138、两项 book138_gate、project-db 和回传 Desktop 均通过。覆盖 85+125 行、选中键与排序、九个分析窗口、单元格修改和撤销重做，以及 Chicago.gda 的 207 个联动记录。
 
 ## 复核依据
 
