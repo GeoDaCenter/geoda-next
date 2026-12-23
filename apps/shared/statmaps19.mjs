@@ -3,15 +3,31 @@ export function movieDelay(speed){
   return 50+Math.floor(950*Math.floor((100-speed)**2/100)/100);
 }
 
-// Match the six decimals displayed by GeoDa (e.g. 0.53600001 is 0.536).
-// The Rust order excludes missing values. Include the entire boundary tie.
+// Keep up to six decimals for cutoffs even if the classic three-decimal
+// label would hide a difference. Rust supplies a sorted, non-missing order.
 export const displayValue=value=>Number(value.toFixed(6));
-export function cutoffFrame({order,left},cutoff,descending){
+export function movieLabel(value){
+  const n=displayValue(value);
+  return Number.isInteger(n)?String(n):Number(n.toFixed(3))===n?n.toFixed(3):String(n);
+}
+function boundaryRank({order,left},boundary,descending,inclusive){
+  let lo=0,hi=order.length;
+  while(lo<hi){
+    const mid=Math.floor((lo+hi)/2);
+    const value=displayValue(left.values[order[mid]]);
+    if(value===boundary?inclusive:descending?value>boundary:value<boundary)lo=mid+1;
+    else hi=mid;
+  }
+  return lo;
+}
+export function cutoffFrame(result,cutoff,descending){
   if(!Number.isFinite(cutoff))throw Error('Choose a finite movie cutoff');
-  const boundary=displayValue(cutoff);
-  const end=order.findIndex(slot=>descending?displayValue(left.values[slot])<boundary:
-    displayValue(left.values[slot])>boundary);
-  return end<0?order.length:end;
+  return boundaryRank(result,displayValue(cutoff),descending,true);
+}
+export function movieRanks(result,frame,descending){
+  if(!frame)return null;
+  const value=displayValue(result.left.values[result.order[frame-1]]);
+  return [boundaryRank(result,value,descending,false)+1,boundaryRank(result,value,descending,true)];
 }
 
 export function movieFrame(order,frame,cumulative){

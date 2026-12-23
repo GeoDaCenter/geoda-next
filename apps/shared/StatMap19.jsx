@@ -16,7 +16,7 @@ import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
 import {groupOf,availablePeriods,periodColumns} from './time20.mjs';
-import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
+import {movieLabel,movieRanks,movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,coLimit,coField} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
@@ -196,6 +196,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   const frame=Math.min(position?.rank??0,count);
   const request=useMemo(()=>order?movieFrame(order,frame,cumulative):null,
     [order,position,frame,cumulative]);
+  const ranks=useMemo(()=>movieRanks(result,frame,descending),[result,frame,descending]);
   const shown=request&&request.length===selected.size&&request.every(i=>selected.has(i));
   const last=useRef(null),pending=useRef(null);
   useEffect(()=>{
@@ -226,8 +227,8 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
         ...(group?{group:group.name,period,periodLabel:time.labels[period],
           availablePeriods:availablePeriods(group)}:{}),
         ...(count?{minimum:left.values[order[descending?count-1:0]],maximum:left.values[order[descending?0:count-1]]}:{}),
-        ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],displayValue:displayValue(left.values[slot])}:{})});
-  },[result,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);
+        ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],rankRange:ranks,valueLabel:movieLabel(left.values[slot]),displayValue:displayValue(left.values[slot])}:{})});
+  },[result,ranks,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);
   useEffect(()=>{
     if(!playing||!shown)return;
     const next=nextFrame(frame,count,reverse,loop);
@@ -280,7 +281,10 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     </form>
     <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
       data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
-      {frame?frame+' / '+count+' · '+t('Observation')+' '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):
+      {frame?<>{controls&&<span>{t('Rank')} </span>}{frame} / {count}
+          {controls&&ranks[0]!==ranks[1]&&<span data-tied-ranks="" title={t('Include ties at six displayed decimals')}> ({t('Tied ranks')} {ranks.join('–')})</span>}
+          {' · '+t('Observation')+' '+(slot+1)+' · ID '+keys[slot]+' · '}
+          {controls?t('Value')+' '+movieLabel(left.values[slot]):format(left.values[slot])}</>:
         count?t('Ready')+' · '+count+' '+t('records'):controls?.error?<span role="alert">{controls.error}</span>:
         field?t('Loading…'):t('Observation')+' —     '+t('Value')+' —'}
     </output>
@@ -288,8 +292,8 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
       <input disabled={!count} aria-label={t('Observation')} id="movie-frame" type="range" min={0} max={count} value={frame}
         onChange={e=>{play(false);show(+e.target.value);}}/>
       <small className="movie-range">
-        <span>{t(descending?'Max':'Min')} {order?format(left.values[order[0]]):'—'}</span>
-        <span>{t(descending?'Min':'Max')} {order?format(left.values[order[count-1]]):'—'}</span>
+        <span>{t(descending?'Max':'Min')} {order?movieLabel(left.values[order[0]]):'—'}</span>
+        <span>{t(descending?'Min':'Max')} {order?movieLabel(left.values[order[count-1]]):'—'}</span>
       </small>
     </div>
     <div className="stat-row">
@@ -668,12 +672,12 @@ export const css=`
 .animation .movie-tools{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:
  "variable variable variable" "readout readout readout" "range range range" "transport speed speed"
  "modes modes modes" "order order order" "cutoff reset close";
- align-items:center;gap:13px 10px;padding:0;border:0}
+ align-items:center;gap:9px 10px;padding:0;border:0}
 .animation-field{grid-area:variable;display:flex;align-items:center;gap:14px;font-weight:600}
 .animation-field label{display:flex;align-items:center;gap:8px;min-width:0}
 .animation-field label:first-child{flex:1}
 .animation .animation-field select{flex:1;min-width:0;margin:0}
-.animation output{grid-area:readout;overflow-wrap:anywhere;white-space:pre-wrap}
+.animation output{grid-area:readout;line-height:1.4;font-variant-numeric:tabular-nums;text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}
 .animation .animation-range{grid-area:range}
 .animation .stat-row{grid-area:transport}
 .animation .animation-speed{grid-area:speed}
