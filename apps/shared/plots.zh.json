@@ -1,4 +1,11 @@
 {
+  "About Precision Threshold": "关于精度阈值",
+  "A small tolerance can bridge gaps between polygon boundaries. Use the layer’s units, for example 0.0000001 degrees. Check the histogram for isolates before creating weights.": "小容差可以弥合多边形边界间的缝隙。请使用图层单位，例如 0.0000001 度。创建权重前，请检查直方图中是否有孤岛。",
+  "Enter a nonnegative threshold.": "请输入非负的精度阈值。",
+  "Precision applies only to polygon contiguity": "精度阈值仅适用于多边形邻接。",
+  "Use 0 for exact matching or increase precision threshold": "请用 0 精确匹配，或增大精度阈值。",
+  "Reduce precision threshold": "请减小精度阈值。",
+  "Use order 1–100 and a nonnegative precision": "邻接阶数须为 1–100，精度阈值须为非负数。",
   "Block weights": "分块权重",
   "Block variables": "分组变量",
   "Choose distinct block fields": "请选择不重复的分组变量",

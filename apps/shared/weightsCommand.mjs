@@ -62,6 +62,14 @@ export function blockParams(fields){
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
   const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
+  if(action==='precision'){
+    if(Object.keys(args).some(k=>!['epoch','action'].includes(k)))throw Error('Request suggested precision with epoch only.');
+    const {value,epsg}=await host.query(epoch,{model:'weights22',options:{action:'precision'}});
+    current();
+    return {epoch,precision:value,epsg};
+  }
+  if(args.precision!==undefined&&(!['preview','create'].includes(action)||!['rook','queen'].includes(kind)))
+    throw Error('Use precision only for Queen or Rook contiguity.');
   if(action==='addId'){
     if(!args.field||Object.keys(args).some(k=>!['epoch','action','field'].includes(k)))
       throw Error('Supply only a new ID field name.');
@@ -117,7 +125,7 @@ export async function weightsCommand(args,host,current){
   const params=!create?undefined:block?blockParams(fields):metricKind?{
     ...(kernel?kernelOptions(current().rows,args):fixed?{method:'band',threshold}:{method:'knn',k}),
     ...(fields&&{fields,transform:transform??'raw'}),metric:metric??'euclidean'
-  }:{order:order??1,includeLower:includeLower??false};
+  }:{order:order??1,includeLower:includeLower??false,precision:args.precision??0};
   const request=create?{action,id:idField??'__geoda_id',kind:kernel?'advanced':metricKind||block?'distance':kind,params,name:name?.trim()||'Preview'}:
     {action,name:name??current().project?.activeWeights};
   if(combine){

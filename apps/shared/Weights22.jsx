@@ -72,6 +72,16 @@ function RemoveWeights({plan:{name,dependents},cancel,confirm}){
   </dialog>;
 }
 
+function PrecisionHelp({close}){
+  const t=usePlotText(),ref=useRef(null);
+  useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
+  return <dialog id="weights22-precision-help" aria-labelledby="precision-title" ref={ref} onCancel={close}>
+    <strong id="precision-title">{t('About Precision Threshold')}</strong>
+    <p>{t('A small tolerance can bridge gaps between polygon boundaries. Use the layer’s units, for example 0.0000001 degrees. Check the histogram for isolates before creating weights.')}</p>
+    <button type="button" className="wm-primary" onClick={close}>{t('OK')}</button>
+  </dialog>;
+}
+
 function IntervalDialog({intervals,entry,apply,close}){
   const t=usePlotText(),dialog=useRef(null);
   const max=Math.min(120,entry.summary.max-entry.summary.min+1);
@@ -107,6 +117,15 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
   const [removing,remove]=useState('');
   const [name,setName]=useState(draft?.name??data.name.replace(/[/\\"]/g,'_')+'_q');
   const [addId,setAddId]=useState(false);
+  const [help,setHelp]=useState(false),explained=useRef(false);
+  const polygonMode=kind==='queen'||kind==='rook';
+  const precisionOn=polygonMode&&params.precision!==undefined;
+  const invalidPrecision=precisionOn&&(params.precision===''||!Number.isFinite(+params.precision)||+params.precision<0);
+  function togglePrecision(enabled){
+    setParams({...params,precision:enabled?'0':undefined});
+    if(enabled&&!explained.current){explained.current=true;setHelp(true)}
+    if(preview){setResult(null);showPreview(false)}
+  }
   const [warning,setWarning]=useState(null);
   const [field,setField]=useState('NUM_NBRS');
   const settings=savedView?.options;
@@ -187,14 +206,17 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
     });
   }
   function change(next){
-    setKind(next);setParams(next==='block'?{method:'block'}:{});setError('');
+    if(!(polygonMode&&(next==='queen'||next==='rook')))
+      setParams(next==='block'?{method:'block'}:{});
+    setKind(next);setError('');
     if(preview){setResult(null);showPreview(false)}
     if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
       setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
   }
   function handle(action,other){
     job(async ticket=>{
-      const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,params};
+      const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,
+        params:precisionOn?{...params,precision:+params.precision}:params};
       if(action==='preview'){
         const next=await query({...edit,action:'preview'});
         accept(next,ticket,true);
@@ -228,7 +250,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
       const options={...params,precision:value};
       const next=await query({action:'preview',id,name:name.trim()||'Preview',kind,params:options});
       if(current.current!==ticket)return;
-      setParams(options);
+      setParams({...options,precision:suggest?String(value):undefined});
       setView('histogram');
       accept(next,ticket,true);
     });
@@ -289,7 +311,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
       {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
   </div>;
   return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||addId||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
+    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||help||addId||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={!pinned&&<>
@@ -329,6 +351,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{t(error)}</div>}
+    {help&&<PrecisionHelp close={()=>setHelp(false)}/>}
     {addId&&<WeightsId data={data} close={()=>setAddId(false)}
       save={field=>submit({model:'weights_id',field,draft:{kind,params,name,owner}})}/>}
     {pinned&&savingField&&<ConnectivitySave selection={savingField==='selection'} name={pinned} selected={selected.length}
@@ -383,10 +406,14 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
             </div>
             {kind==='block'?<BlockFields columns={data.fields} params={params} onChange={setParams}/>:<>
             {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
-            <label className="wm-pick">{t('Precision threshold')}
-              <input type="number" id="weights22-precision" min={0} step="any" value={params.precision??0}
-                onChange={e=>setParams({...params,precision:+e.target.value})}/>
-            </label>
+            <div className="wm-pick">
+              <label><input type="checkbox" id="weights22-use-precision" checked={precisionOn}
+                onChange={e=>togglePrecision(e.target.checked)}/>{t('Precision threshold')}</label>
+              <input type="number" id="weights22-precision" aria-label={t('Precision threshold')}
+                min={0} step="any" disabled={!precisionOn} aria-invalid={invalidPrecision} value={params.precision??0}
+                onChange={e=>{setParams({...params,precision:e.target.value});if(preview){setResult(null);showPreview(false)}}}/>
+            </div>
+            {invalidPrecision&&<small role="alert">{t('Enter a nonnegative threshold.')}</small>}
             <div className="wm-row">
               <button type="button" id="precision108-suggest" onClick={()=>precision(true)}>{t('Suggest and Preview')}</button>
               <button type="button" id="precision108-exact" onClick={()=>precision(false)}>{t('Exact Match')}</button>
@@ -404,8 +431,8 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
           </>:kind==='distance'?<Distance22 {...child}/>:<Advanced22 {...child}/>}
           <label className="wm-pick">{t('Save as')}<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
           <div className="wm-row">
-            <button id="weights22-preview" disabled={missingBlock} onClick={()=>handle('preview')}>{t('Preview')}</button>
-            <button id="weights22-create" disabled={missingBlock} onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
+            <button id="weights22-preview" disabled={missingBlock||invalidPrecision} onClick={()=>handle('preview')}>{t('Preview')}</button>
+            <button id="weights22-create" disabled={missingBlock||invalidPrecision} onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
           </div>
           </fieldset>
           <button id="weights22-cancel" onClick={()=>{
@@ -507,6 +534,8 @@ const style=`
 .wm-bin-stats th{text-align:left}.wm-bin-stats td{text-align:right;padding:1px 5px}
 .wm-bin-stats tr:nth-child(odd){background:color-mix(in srgb,currentColor 5%,transparent)}
 .wm-bin-stats>div{text-align:center;margin-top:5px}
+.wm22 #weights22-precision-help {width:min(355px,80vw)}
+.wm22 #weights22-precision-help button{display:block;margin-left:auto;min-width:72px}
 .wm22 #weights-id-dialog {width:min(340px,80vw)}
 .wm22 #weights-id-dialog label{display:grid;gap:5px}
 .wm22 #weights-id-list {height:144px;padding:3px}
@@ -514,7 +543,7 @@ const style=`
 .wm22 dialog[data-connectivity-save] fieldset{display:grid;gap:7px}
 .wm22 dialog[data-connectivity-save] input[type=number]{width:90px;margin-left:auto}
 .wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save],#weights-id-dialog) form{display:grid;gap:12px}
-.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save],#weights-id-dialog),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
+.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save],#weights-id-dialog,#weights22-precision-help),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
 .wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}
