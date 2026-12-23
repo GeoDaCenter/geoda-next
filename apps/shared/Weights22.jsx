@@ -7,7 +7,7 @@ import {connectivityDisplay} from './view-state.cjs';
 import {useDegreeImage} from './DegreeImage.jsx';
 import {ConnectivitySave} from './ConnectivitySave.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
-import {Distance22} from './Distance22.jsx';
+import {BlockFields,Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
 import {Isolates} from './Neighbors32.jsx';
 import {WeightOperations} from './WeightOps39.jsx';
@@ -28,7 +28,7 @@ function Properties({entry,matrix,epsg}){
   const method=p.method||(kind==='distance'?'band':'');
   const threshold=useMemo(()=>p.threshold??(kind==='distance'&&method==='band'?automatic120(matrix.values):null),
     [matrix,kind,method,p.threshold]);
-  const derived={inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection',union:'Union',intersection:'Intersection',average:'Average with transpose'};
+  const derived={block:'Block weights',inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection',union:'Union',intersection:'Intersection',average:'Average with transpose'};
   const fields={
     Type:derived[method]?t(derived[method]):kernel?t('Kernel'):[kind,p.family,method].filter(Boolean).map(k=>t(({queen:'Queen',rook:'Rook'})[k]||k)).join(' · '),
     ...(kernel?{'Kernel function':t(kernelNames[p.kernel??'epanechnikov']),
@@ -187,14 +187,14 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
     });
   }
   function change(next){
-    setKind(next);setParams({});setError('');
+    setKind(next);setParams(next==='block'?{method:'block'}:{});setError('');
     if(preview){setResult(null);showPreview(false)}
     if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
       setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
   }
   function handle(action,other){
     job(async ticket=>{
-      const edit=other||{action:'create',id,name:name.trim(),kind:kind==='distance'&&params.family==='kernel'?'advanced':kind,params};
+      const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,params};
       if(action==='preview'){
         const next=await query({...edit,action:'preview'});
         accept(next,ticket,true);
@@ -266,7 +266,8 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
   const child={data,id,entries,params,onChange:setParams,run:submit};
   const text=result?.entry?.name;
   const point=data.geometry.some(g=>g?.type==='Point');
-  const contig=kind==='queen'||kind==='rook';
+  const contig=kind==='queen'||kind==='rook'||kind==='block';
+  const missingBlock=params.method==='block'&&!params.block;
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
     if(display&&!navigation)return;
@@ -375,11 +376,12 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
           </div>
           {contig?<>
             <div className="wm-row">
-              {['queen','rook'].map(v=><label key={v}>
+              {['queen','rook','block'].map(v=><label key={v}>
                 <input id={'weights22-'+v} type="radio" checked={kind===v} onChange={()=>change(v)}/>
-                {t(v==='queen'?'Queen contiguity':'Rook contiguity')}
+                {t(v==='block'?'Block weights':v==='queen'?'Queen contiguity':'Rook contiguity')}
               </label>)}
             </div>
+            {kind==='block'?<BlockFields columns={data.fields} params={params} onChange={setParams}/>:<>
             {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
             <label className="wm-pick">{t('Precision threshold')}
               <input type="number" id="weights22-precision" min={0} step="any" value={params.precision??0}
@@ -398,11 +400,12 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
             <label><input type="checkbox" id="weights22-lower" disabled={!(params.order>1)}
               checked={!!params.includeLower} onChange={e=>setParams({...params,includeLower:e.target.checked})}/>
               {t('Include lower orders')}</label>
+          </>}
           </>:kind==='distance'?<Distance22 {...child}/>:<Advanced22 {...child}/>}
           <label className="wm-pick">{t('Save as')}<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
           <div className="wm-row">
-            <button id="weights22-preview" onClick={()=>handle('preview')}>{t('Preview')}</button>
-            <button id="weights22-create" onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
+            <button id="weights22-preview" disabled={missingBlock} onClick={()=>handle('preview')}>{t('Preview')}</button>
+            <button id="weights22-create" disabled={missingBlock} onClick={()=>handle('create')} className="wm-primary">{t('Create')}</button>
           </div>
           </fieldset>
           <button id="weights22-cancel" onClick={()=>{

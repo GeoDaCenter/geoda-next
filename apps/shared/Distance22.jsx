@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.jsx';
 import {kernelOptions,kernelNames,bandwidthNames} from './kernel22.mjs';
+import {VariablePicker} from './VariablePicker.jsx';
+import {blockParams} from './weightsCommand.mjs';
 import {TieSettings} from './WeightOps39.jsx';
 const operations={
   band:'Distance Band',knn:'K-Nearest Neighbors',kernel:'Kernel',queen:'Thiessen · Queen',rook:'Thiessen · Rook',
@@ -11,6 +13,15 @@ const operations={
 const transformations={raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',mad:'Standardize (MAD)',range:'Range adjust',rangesd:'Range standardize'};
 const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'};
 const round=x=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximumSignificantDigits:9});
+export function BlockFields({columns,params,onChange}){
+  const t=usePlotText();
+  const fields=params.block?[params.block,...(params.blockFields||[])]:[];
+  return <>
+    <VariablePicker id="weights22-block-fields" title="Block variables" columns={columns} fields={fields}
+      onChange={next=>onChange(next.length?blockParams(next):{method:'block'})}/>
+    <small>{t('Members must match on every selected field. A one-member block is an isolate.')}</small>
+  </>;
+}
 export function Distance22({data,entries=[],params={},onChange,run,advanced=false,embedding}){
   const t=usePlotText();
   const options=map=>Object.entries(map).map(([key,label])=><option key={key} value={key}>{t(label)}</option>);
@@ -88,17 +99,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
         {options(advanced?{band:operations.band,knn:operations.knn}:operations)}
       </select>
     </details>}
-    {method==='block'?<>
-      {pick('block','Block variable',(data.fields||cols).filter(f=>!params.blockFields?.includes(f))
-        .map(f=><option key={f}>{f}</option>),params.block)}
-      {params.block&&<label>Additional fields
-        <select id="block35-extra" multiple value={params.blockFields||[]}
-          onChange={e=>edit({blockFields:Array.from(e.target.selectedOptions,o=>o.value)})}>
-          {(data.fields||cols).filter(f=>f!==params.block).map(f=><option key={f}>{f}</option>)}
-        </select>
-      </label>}
-      <small>Members must match on every selected field. A one-member block is an isolate.</small>
-    </>:['intersection','union','inclusive','mutual','average'].includes(method)?<>
+    {method==='block'?<BlockFields columns={data.fields||cols} {...{params,onChange}}/>:['intersection','union','inclusive','mutual','average'].includes(method)?<>
       {pair('left','First weights')}
       {['intersection','union'].includes(method)&&pair('right','Second weights')}
       <small>{method==='average'?'(W + Wᵀ) / 2 · A reciprocal link receives 1 and a one-way link receives ½ in each direction.':

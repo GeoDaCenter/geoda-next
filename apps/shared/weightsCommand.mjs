@@ -52,6 +52,13 @@ export function weightsId(field){
   return {action:'add',name:field,position:'first',format:{kind:'integer'},initial:{sequence:'recordIds'}};
 }
 
+// Keep the existing distance22 record format for saved matrices.
+export function blockParams(fields){
+  if(!Array.isArray(fields)||!fields.length)throw Error('Choose a block field');
+  if(new Set(fields).size!==fields.length)throw Error('Choose distinct block fields');
+  return {method:'block',block:fields[0],blockFields:fields.slice(1)};
+}
+
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
   const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
@@ -87,10 +94,11 @@ export async function weightsCommand(args,host,current){
     return result;
   };
   const create=action==='preview'||action==='create';
-  const kernel=kind==='kernel',metricKind=kernel||kind==='band'||kind==='knn';
+  const block=kind==='block',kernel=kind==='kernel',metricKind=kernel||kind==='band'||kind==='knn';
   const {fields,transform,threshold,bandwidth,diagonal}=args;
   if(create!==!!kind||(!create&&[idField,order,includeLower].some(v=>v!==undefined))||
-      (!metricKind&&[fields,transform,k,metric,threshold].some(v=>v!==undefined))||
+      (block&&[order,includeLower].some(v=>v!==undefined))||
+      (!metricKind&&[block?undefined:fields,transform,k,metric,threshold].some(v=>v!==undefined))||
       (!kernel&&[args.kernel,bandwidth,diagonal].some(v=>v!==undefined)))
     throw Error('Choose a method only for preview or creation');
   const combine=['intersection','union','inclusive','mutual','average'].includes(kind);
@@ -106,11 +114,11 @@ export async function weightsCommand(args,host,current){
     throw Error('Use a weights name without read filters');
   if(key!=null&&(args.includeNeighbors||isolates||args.offset!==undefined||args.limit!==undefined))
     throw Error('Choose a single ID without paging or isolate filters');
-  const params=!create?undefined:metricKind?{
+  const params=!create?undefined:block?blockParams(fields):metricKind?{
     ...(kernel?kernelOptions(current().rows,args):fixed?{method:'band',threshold}:{method:'knn',k}),
     ...(fields&&{fields,transform:transform??'raw'}),metric:metric??'euclidean'
   }:{order:order??1,includeLower:includeLower??false};
-  const request=create?{action,id:idField??'__geoda_id',kind:kernel?'advanced':metricKind?'distance':kind,params,name:name?.trim()||'Preview'}:
+  const request=create?{action,id:idField??'__geoda_id',kind:kernel?'advanced':metricKind||block?'distance':kind,params,name:name?.trim()||'Preview'}:
     {action,name:name??current().project?.activeWeights};
   if(combine){
     const {entries}=await query({action:'catalog'});

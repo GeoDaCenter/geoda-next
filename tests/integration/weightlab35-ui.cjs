@@ -105,10 +105,10 @@ async function matrix35(task){
   }
   if(task==='block'){
     await click('#weights22-new');
-    await click('#weights22-distance');
-    await set('#distance22-method','block');
-    await set('[aria-label="Block variable"]','Region');
-    await set('#block35-extra','GRAD00');
+    await set('#weights22-id','mun');
+    await click('#weights22-block');
+    await click('#weights22-block-fields [value="Region"]');
+    await click('#weights22-block-fields [value="GRAD00"]');
     await save('oaxaca_nested',14110);
     if(prop('Block variables')!=='Region · GRAD00')throw Error('Lost block fields');
     return {links:+prop('Links'),isolates:+prop('Isolates')};

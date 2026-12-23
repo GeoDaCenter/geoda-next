@@ -34,7 +34,7 @@ async function matrices124(){
     }else if(name==='region'){
       await click('#weights22-distance');
       await set('#distance22-method','block');
-      await set('[aria-label="Block variable"]','Region');
+      await click('#weights22-block-fields [value="Region"]');
     }else{
       await click(name==='idk6'?'#weights22-advanced':'#weights22-distance');
       await set('#distance22-method','knn');

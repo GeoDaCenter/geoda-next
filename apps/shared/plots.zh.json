@@ -1,4 +1,11 @@
 {
+  "Block weights": "分块权重",
+  "Block variables": "分组变量",
+  "Choose distinct block fields": "请选择不重复的分组变量",
+  "Choose a block field": "请选择分组变量",
+  "Block identifiers require complete integer or string values": "分组变量必须是没有缺失值的整数或文本",
+  "Too many within-block links": "分组内的连接数过多",
+  "Members must match on every selected field. A one-member block is an isolate.": "所有选中变量的取值都相同才互为邻居。组内只有一条记录时，该记录为孤岛。",
   "Queen contiguity": "Queen 邻接",
   "Rook contiguity": "Rook 邻接",
   "Enter new ID variable name": "输入新 ID 变量名",
