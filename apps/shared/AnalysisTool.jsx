@@ -299,7 +299,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
-function rateShapes(geometry){
+export function rateShapes(geometry){
   const rings = geometry.map((g) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
   const points = rings.flat(2).concat(geometry.filter(g=>g?.type==='Point').map(g=>g.coordinates));
   const [w, e] = range(points.map((p) => p[0])),

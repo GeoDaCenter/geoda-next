@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useState} from 'react';
-import {RateMap,mode,style as rateStyle} from './AnalysisTool.jsx';
+import {RateMap,rateShapes,mode,style as rateStyle} from './AnalysisTool.jsx';
 import {rateFields} from './rates19.cjs';
 import {rateLabel} from './Rates19.jsx';
 import {Band64,pairStyle64} from './RatePair64.jsx';
@@ -11,7 +11,7 @@ import {CartogramOutline} from './Cartogram60.jsx';
 import {Panel as StatPanel,SaveCodes,css as statCss} from './StatMap19.jsx';
 import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
-import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
+import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
 import {FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
@@ -86,7 +86,7 @@ function SaveLinked({model,host,close}){
   </form>;
 }
 
-export function OutputMap({model:m,state,outputVersion,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
+export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
@@ -109,6 +109,13 @@ export function OutputMap({model:m,state,outputVersion,owner,epoch,run,selected,
   useLayoutEffect(()=>{
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
+  const viewport=React.useMemo(()=>m.renderer==='rate'?rateShapes(m.geometry):null,[m]);
+  const network=useMapGraph({saved:m.mapGraph,run,epoch,activeWeights:state.activeWeights,
+    weightNames:state.weightNames,selected,project:viewport?.project});
+  const graphKey=JSON.stringify(network.summary);
+  useLayoutEffect(()=>{
+    if(viewport)record?.([],{mapGraph:network.settings},network.summary);
+  },[viewport,network.settings,graphKey]);
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
   if(m.renderer==='regressionReport')return <RegressionReport text={m.text} epoch={epoch}/>;
   if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
@@ -126,7 +133,7 @@ export function OutputMap({model:m,state,outputVersion,owner,epoch,run,selected,
     const output={field:category?'CATEGORIES':rateFields[m.method]??rateFields.rate,
       title:t(category?'Save Categories':'Save Rates')+' · '+m.fields[0]+' '+t('over')+' '+m.fields[1],
       label:category?'Category':'Rate'};
-    return <WindowFrame heading={m.title} pageLabel={t} count={selected.length} className="atool"
+    return <WindowFrame heading={m.title} pageLabel={t} count={selected.length} className="atool" pages={{Connectivity:network.page}}
       style={{display:'block',overflow:'auto'}} actions={<>
         <button data-reference-save="values" onClick={()=>show({model:m,page:'values'})}>{t('Save Rates…')}</button>
         <button data-reference-save="categories" onClick={()=>show({model:m,page:'categories'})}>{t('Save Categories…')}</button>
@@ -140,7 +147,7 @@ export function OutputMap({model:m,state,outputVersion,owner,epoch,run,selected,
       <section className="rate-host" style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
         <div className="rate-pane">
           <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
-          <RateMap data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
+          <RateMap {...{network,viewport}} data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
         </div>
       </section>
     </WindowFrame>;

@@ -120,6 +120,12 @@ test('Project stores linked map placements without result data or unsupported wi
   const saved=attachViews('{}',[view]);
   assert.deepEqual(detachViews(saved).views[0].outlets,{reference:rect,attribute:{closed:true}});
   assert.ok(!saved.includes('private'));
+  const rate={kind:'eb',fields:['cases','population'],options:{referenceRate:'rate'}};
+  const graph={matrix:'rook',showGraph:true,hideMap:true};
+  for(const [mapGraph,expected] of [[graph,{...rect,mapGraph:graph}],[{...graph,keys:['private']},rect],[{...graph,showGraph:false},rect]]){
+    const value=attachViews('{}',[{...rate,outlets:{referenceRate:{...rect,mapGraph}}}]);
+    assert.deepEqual(detachViews(value).views[0].outlets.referenceRate,expected);
+  }
   assert.equal(validModel(view.kind,'reference',{renderer:'stat',keys:['a'],title:'A'},1),false);
   const {source,map}=position({width:1470,height:960},rect,'reference');
   assert.ok(source.x+source.width<map.x&&map.x+map.width<=1470);

@@ -1,7 +1,7 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
-const {referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
+const {referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -85,7 +85,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
   function bounds(v){
     const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
     const {x,y,width,height}=v.win.getNormalBounds();
-    return {x:x-area.x,y:y-area.y,width,height};
+    return {x:x-area.x,y:y-area.y,width,height,...(v.mapGraph?{mapGraph:v.mapGraph}:{})};
   }
   function snapshot(owner){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
@@ -227,12 +227,13 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       peer=open('mapOutput');
       if(!peer)return;
       peer.sourceId=source.id;peer.role=role;
+      peer.mapGraph=saved?.mapGraph;
       place(peer,saved?.width?saved:plan.map,350);
       source.outlets[role]=bounds(peer);
       if(saved?.closed)update(source,s);
     }else peer.version=(peer.version??0)+1;
     peer.ready=false;
-    peer.output=model;
+    peer.output=role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:model;
     peer.win.setTitle(model.title+' · '+s.name);
     if(peer.loaded)update(peer,s,true);
   });
@@ -509,6 +510,11 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:matrixHost.windows,close:matrixHost.close,check:matrixHost.check,
+      referenceGraph(id,version,graph){
+        const peer=activeWindow(id);
+        referenceGraph(peer,version,graph);
+        update(peer,state(),true);
+      },
       analysisRows:id=>analysisRows(activeWindow(id)),
       clusterMembers:id=>activeWindow(id).members,
       weights:matrixHost.weights,

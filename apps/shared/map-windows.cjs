@@ -1,5 +1,6 @@
-// Only window placement travels in a project. Rendered data and callbacks
+// Only window placement and optional reference graph settings travel in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
+const {normalizeMapGraph}=require('./graph-display.cjs');
 const {cartClasses}=require('./cartogram.cjs');
 const {rateRows,saveRates}=require('./rates19.cjs');
 const slots={
@@ -22,6 +23,8 @@ function placements(kind,input){
     if([x,y,width,height].every(n=>Number.isFinite(n)&&Math.abs(n)<=32768)&&width>=280&&height>=180)
       out[role]={x,y,width,height,...(entry.closed===true?{closed:true}:{})};
     else if(entry.closed===true)out[role]={closed:true};
+    const graph=role==='referenceRate'&&normalizeMapGraph(entry.mapGraph);
+    if(out[role]&&graph)out[role].mapGraph=graph;
   }
   return out;
 }
@@ -88,4 +91,14 @@ function overlayShapes({project,extent,layers}){
   });
   return {overlays,extent};
 }
-module.exports={referenceEdit,layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};
+function referenceGraph(peer,version,mapGraph){
+  if(!peer?.ready||peer.role!=='referenceRate'||peer.output?.renderer!=='rate'||(peer.version??0)!==version)
+    throw Error('Choose a ready reference rate map.');
+  peer.version=version+1;
+  peer.ready=false;
+  peer.summary=undefined;
+  peer.mapGraph=mapGraph;
+  peer.output={...peer.output,mapGraph};
+}
+
+module.exports={referenceGraph,referenceEdit,layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};

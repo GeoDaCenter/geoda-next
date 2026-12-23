@@ -4,6 +4,7 @@ const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,rateKinds,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
 const {validMatchIds,densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {connectivityDisplay,normalizeMapGraph}=require('./graph-display.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -512,11 +513,9 @@ function viewState(kind,fields,options={},rect){
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
   if(options.mapGraph!==undefined){
-    const g=options.mapGraph;
-    if(!['mapView','colocation',...rateKinds].includes(kind)||!g||typeof g.matrix!=='string'||!g.matrix||g.matrix.length>1024)return null;
-    const {matrix,...display}=g;
-    if(!connectivityDisplay('graph',display)||display.hideMap&&!display.showGraph)return null;
-    view.options.mapGraph={matrix,...display};
+    const g=normalizeMapGraph(options.mapGraph);
+    if(!['mapView','colocation',...rateKinds].includes(kind)||!g)return null;
+    view.options.mapGraph=g;
   }
   const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
     kind==='conditional'?['regression','status','legendFixed','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','timeScaleX','timeScaleY','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
@@ -753,19 +752,6 @@ function fitWindow(rect,area,minWidth,minHeight){
 }
 // Standalone graph and map windows start in different modes. Normalize
 // saved projects and tool updates before passing settings to a renderer.
-function connectivityDisplay(view,patch={}){
-  if(!['graph','map'].includes(view)||!patch||typeof patch!=='object'||Array.isArray(patch))return null;
-  const style={showGraph:view==='graph',showNeighbors:view==='map',hideMap:false,
-    thickness:'normal',edgeColor:'#373737',neighborFill:'#ffffff',selectedOutline:'#101820',selectedFill:'#359f56'};
-  for(const [key,v] of Object.entries(patch)){
-    if(!Object.hasOwn(style,key)||typeof v!==typeof style[key])return null;
-    if(key==='thickness'?!['light','normal','strong'].includes(v):
-      typeof v==='string'&&!/^#[0-9a-f]{6}$/i.test(v))return null;
-    style[key]=v;
-  }
-  return style.hideMap&&!style.showGraph?null:style;
-}
-
 // Resolve one command from the same menu as the independent map.
 function rateVariableMap(kind,{field,id,fields,options},theme){
   if(!require('./analysisViews.cjs').rateKinds.includes(kind))throw Error('Choose an active rate map.');

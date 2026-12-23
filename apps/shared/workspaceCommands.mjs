@@ -1,5 +1,6 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {normalizeMapGraph} from './graph-display.cjs';
 import {details as projectDetails,projectName} from './project-files.cjs';
 import {parseCRS as parseExportCRS} from './export-crs17.cjs';
 import {dbfRange,validSeparators,displayValue} from './Variable17.mjs';
@@ -343,7 +344,7 @@ export const workspaceTools=[
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
-  tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
       appearance:{type:'object',properties:{outlines:bool,boundary:bool,background:color,shape:choice('rectangle','circle','line'),status:bool},required:[],additionalProperties:false},
@@ -403,15 +404,20 @@ function initial(kind,n){
   }
 }
 const mapStyles=theme=>[...styles.slice(1),...(theme.profiles||[]).map(p=>'custom:'+p.title)];
+function patchGraph(previous,g){
+  if(!g||typeof g!=='object'||Array.isArray(g))throw Error('Check mapGraph options.');
+  if(!Object.keys(g).length)return undefined;
+  const graph={...previous,...g};
+  if(g.showGraph===false&&g.hideMap===undefined)graph.hideMap=false;
+  const valid=normalizeMapGraph(graph);
+  if(!valid)throw Error('Check mapGraph options.');
+  return valid;
+}
+
 export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,rows}){
   kind=kind??prior?.kind;
   if(kind!=='pcp'&&fields?.length>32)throw Error('Use up to 32 variables');
-  if(patch.mapGraph!==undefined){
-    const g=patch.mapGraph;
-    if(!g||typeof g!=='object'||Array.isArray(g))throw Error('Check mapGraph options.');
-    patch.mapGraph=Object.keys(g).length?{...prior?.options.mapGraph,...g}:undefined;
-    if(g.showGraph===false&&g.hideMap===undefined)patch.mapGraph.hideMap=false;
-  }
+  if(patch.mapGraph!==undefined)patch.mapGraph=patchGraph(prior?.options?.mapGraph,patch.mapGraph);
   const allowed=perKind[kind];
   if(!allowed||Object.keys(patch).some(k=>!allowed.includes(k))||preset&&!allowed.includes('preset'))
     throw Error('Unsupported options for '+kind);
@@ -823,7 +829,9 @@ export function describeWindow(item,epoch){
         const {label,count}=item.output.style.legend[id];return {id,label,count};
       })
     }}:{}),
-    ...(item.role==='referenceRate'&&item.output.result?.map?{summary:{legend:rateLegend(item.output.result)}}:{}),
+    ...(item.role==='referenceRate'&&item.output.result?.map?{
+      options:{mapGraph:item.mapGraph},...(item.mapGraph?{weightSources:[item.mapGraph.matrix]}:{}),
+      summary:{legend:rateLegend(item.output.result),mapGraph:item.summary}}:{}),
     fields:item.output.moran?.fields??item.output.fields??item.output.result?.fields??[],map:item.output.renderer==='neighbor'?'matches':item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
@@ -842,6 +850,14 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary,activeWeights){
   if(version!==(item.version??0))return false;
+  if(item.kind==='mapOutput'&&item.role==='referenceRate'&&item.output?.renderer==='rate'){
+    const graph=normalizeMapGraph(options?.mapGraph);
+    if(options?.mapGraph&&!graph)return false;
+    item.mapGraph=graph??undefined;
+    item.summary=graph&&summary?{ready:summary.ready===true,edges:summary.edges,
+      neighbors:summary.neighbors,error:summary.error}:undefined;
+    return false;
+  }
   if(item.kind==='mapOutput'&&item.role==='localScatter'&&item.output?.moran){
     // A plot is ready only after the Rust fit for this exact parent recipe.
     // Keep it out of settings, otherwise it becomes a second project view.
@@ -1576,6 +1592,31 @@ export async function workspaceCommand(name,args,host){
   }
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
+  async function checkNetwork(network){
+    if(!initial.project?.weightNames?.includes(network.matrix))throw Error('Choose an available weights matrix.');
+    if(network.showGraph||network.showNeighbors){
+      await host.query(epoch,{model:'weights22',options:{action:'lisaGraph',name:network.matrix,params:{}}});
+      current();
+    }
+  }
+  if(name==='geoda_view_update'&&prior?.kind==='mapOutput'&&prior.role==='referenceRate'){
+    const {id,mapGraph,epoch:unused,...rest}=args;
+    if(!prior.ready||Object.keys(rest).length)throw Error('Use only mapGraph on a ready reference rate map.');
+    const graph=patchGraph(prior.options?.mapGraph,mapGraph);
+    if(graph)await checkNetwork(graph);
+    const latest=windows().find(w=>w.id===id);
+    if(!latest?.ready||latest.version!==prior.version||
+       JSON.stringify(latest.options)!==JSON.stringify(prior.options))throw Error('Reference rate map changed.');
+    host.referenceGraph(id,prior.version,graph);
+    const view=await waitFor(()=>{
+      const w=windows().find(w=>w.id===id);
+      if(!w||w.version>prior.version+1)throw Error('Reference rate map changed.');
+      if(!w.ready||w.version===prior.version)return false;
+      if(w.summary.mapGraph?.error)throw Error(w.summary.mapGraph.error);
+      return (!graph||w.summary.mapGraph?.ready)&&w;
+    });
+    return {epoch,view};
+  }
   if(name==='geoda_view_update'&&['conditionalLisa','significance'].includes(prior?.role)&&prior.kind==='mapOutput'){
     const {epoch:unused,id,...changes}=args;
     if(!prior.ready||!prior.summary)throw Error('Choose a ready LISA map.');
@@ -2131,13 +2172,7 @@ export async function workspaceCommand(name,args,host){
   // Validate expensive or fallible computations before replacing a working
   // window. A rejected recipe leaves the previous display intact.
   const network=next.options.mapGraph;
-  if(network){
-    if(!initial.project?.weightNames?.includes(network.matrix))throw Error('Choose an available weights matrix.');
-    if(network.showGraph||network.showNeighbors){
-      await host.query(epoch,{model:'weights22',options:{action:'lisaGraph',name:network.matrix,params:{}}});
-      current();
-    }
-  }
+  if(network)await checkNetwork(network);
   if(['mapView','compare'].includes(next.kind)){
     for(const [i,field] of next.fields.entries()){
       const style=i&&next.options.secondary||next.options.style;

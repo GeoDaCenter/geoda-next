@@ -1,6 +1,6 @@
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {usePlotText} from '../shared/locale.jsx';
-import {referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
+import {referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
@@ -42,7 +42,8 @@ function FloatingView({ item, focus, close, z, ...props }) {
     item.getBounds=()=>{
       const {x,y,width,height}=el.getBoundingClientRect();
       if(!hidden)item.bounds={x,y,width,height};
-      return item.bounds??rect;
+      const bounds=item.bounds??rect;
+      return item.role==='referenceRate'?{...bounds,mapGraph:item.mapGraph}:bounds;
     };
     item.snapshot=()=>{
       const view=item.settings??item.savedView;
@@ -159,7 +160,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         return all.filter(v=>v!==peer);
       }
       if(peer){
-        peer.output=model;
+        peer.output=role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:model;
         peer.version=(peer.version??0)+1;
         peer.ready=false;
         return all.slice();
@@ -171,7 +172,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       if(!saved?.width&&!source.arranged)source.arranged=plan.source;
       const initialRect=saved?.width?saved:plan.map;
       source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
-      return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,output:model,initialRect}];
+      return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,initialRect,
+        output:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:model,mapGraph:saved?.mapGraph}];
     });
   }
   function infer(peer,version,action){
@@ -201,6 +203,10 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       windows:()=>views.map(describe),
       close(id){
         closeItem(lookup(id));
+      },
+      referenceGraph(id,version,graph){
+        referenceGraph(lookup(id),version,graph);
+        update(all=>all.slice());
       },
       analysisRows:id=>analysisRows(lookup(id)),
       clusterMembers:id=>lookup(id).members,
