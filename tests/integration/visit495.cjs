@@ -1,0 +1,54 @@
+async function connectPanel({call,toolbar,source=toolbar,drive,menu,menuItems}){
+  const wait=async f=>{
+    for(let i=0;i<320;i++){if(await f())return;await new Promise(r=>setTimeout(r,25))}
+    throw Error(String(f));
+  };
+  await require('./visit145.cjs').sample(toolbar,call,'Guerry');
+  if(menuItems)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
+  await menu('File','preferences');
+  const label=await drive('study',async()=>{
+    const q=s=>document.querySelector(s),tick=()=>new Promise(requestAnimationFrame);
+    const el=q('#pref-show-samples');
+    if(!el.checked)throw Error('Default hidden');
+    el.click();await tick();q('#pref-apply').click();await tick();
+    if(el.checked||!q('.pref128 [role=status]'))throw Error('Apply');
+    q('#pref-defaults').click();await tick();
+    if(!el.checked)throw Error('Reset');
+    const text=el.closest('label').innerText.trim();
+    q('.pref128 footer button:nth-child(2)').click();
+    return text;
+  },'connectPanel495');
+  if(!label.includes(menuItems?'示例数据':'Sample Data'))throw Error(label);
+  await toolbar(()=>{document.querySelector('[data-tool=CLOSE]').click();document.querySelector('.close-workspace [value=close]').click()});
+  await wait(()=>toolbar(()=>!!document.querySelector('[data-tool=OPEN]:enabled')));
+  const inspect=async expected=>{
+    await wait(()=>source(()=>!!document.querySelector('#connect-source[open] #connect-hide-samples')));
+    const actual=await source(()=>{
+      const q=s=>document.querySelector(s);
+      if(!!q('.co-library')===q('#connect-hide-samples').checked)throw Error('Checkbox mismatch');
+      return q('.co-library button[aria-pressed=true]')?.dataset.source||'hidden';
+    });
+    if(actual!==expected)throw Error(expected+' vs '+actual);
+  };
+  const close=async()=>{
+    await source(()=>document.querySelector('#connect-source [aria-label=Close]').click());
+    await wait(async()=>!await source(()=>!!document.querySelector('#connect-source[open]')));
+  };
+  const open=opts=>call('geoda_connect_source',{source:'file',...opts});
+  await menu('File','file-recent');await inspect('Recent');await close();
+  const override=await open({showSamples:true});
+  if(override.showSamples!==true)throw Error('Override lost');
+  await inspect('Sample Data');await close();
+  await open({});await inspect('hidden');
+  await source(()=>document.querySelector('#connect-hide-samples').click());
+  await inspect('Sample Data');await close();
+  await open({showSamples:false});await inspect('hidden');await close();
+  await toolbar(()=>document.querySelector('[data-tool=OPEN]').click());
+  await inspect('Sample Data');
+  const count=await source(()=>document.querySelectorAll('.co-items [data-sample]').length);
+  await close();
+  const {samples}=await call('geoda_workspace_state',{});
+  if(!count||count!==samples.length)throw Error('Sample catalog '+count);
+  return {label,count};
+}
+module.exports={connectPanel};

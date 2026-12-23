@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.6。变量属性见 4.12–4.12.2。日期自动匹配见 4.12.4–5|
@@ -2156,6 +2156,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 旧版 Preferences → System 默认勾选 Merge CSV 配置。Table → Merge 选 StackClassic435.csv，连接前显示 [卷一 CSV 配置图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_8_csv_input_dialog.png) 中的首行字段名、类型、坐标和 10 行预览。双击 code 可在七种类型中选，008、009 识别为 String。旧版 Cancel 后仍出现新来源键，Next 取消时保留原来源，避免意外导入。
 - Desktop/Web 共用 MergeCsv.tsx 和表格样式。支持 CSV/TSV、四种分隔符、1–100 行预览、逐列类型和可选 WGS 84 经度纬度。DuckDB 读取全文件判断候选类型，确认时拒绝将小数取整或坐标越界。System 可关闭自动弹出，MCP/WebMCP 的 geoda_table_merge 传 source=csv 可明确要求文件复核，后续沿用键匹配及 apply。
 - 隔离构建 typecheck、visit494 中文 Electron/Metal 和英文 Chrome 均通过。无表头 TSV 保留 007，取消未导入。带引号逗号和中文的 CSV 调整 10 → 12 行，末行 2.5 选整数被拒，改 Real 后导入含点表。ChicagoCCA 12 匹配、65 未匹配，核对全部 77 行。另检验网格间距、水平溢出和确认按钮命中，桌面暗色截图 runs/phase481/src/runs/phase494/table.png。Web visit105 和单独调用 driveMerge17 倒序按键合并、联动选择通过。
+
+### 1.27　最近打开和示例数据侧栏 · 阶段 495
+
+- 实开旧版 GeoDa Preference Setup → System，Show Recent/Sample data panel in Connect Datasource Dialog 勾选，下一项是 Merge CSV。参照[第一册连接窗口](https://lanselin.github.io/introbook_vol1/pics/pics02/02_2_openfiledialog.png)保留独立文件、数据库和 Web 入口。
+- 两端的系统选项和连接窗口“隐藏最近打开和示例数据”读写同一份用户偏好，沿用已有设置。New From Recent 始终打开最近列表。MCP/WebMCP geoda_connect_source 的可选 showSamples 只指定本次窗口初态，不改个人偏好，也不向工具公开最近路径。
+- typecheck、visit495 中文 Electron 和英文 Chrome 通过。默认展开，Apply 收起，恢复默认后取消仍收起。核对 Recent、两种工具覆盖、连接窗口重新展开后再次打开，侧栏样例和 geoda_workspace_state 都是 17 个。
 
 ## 复核依据
 

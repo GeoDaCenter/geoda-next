@@ -9,6 +9,7 @@ import { Postgis } from './Postgis.jsx';
 import { Database45 } from './Database45.jsx';
 import fileTypes from './formats82.cjs';
 import {datasetFiles} from './data32.mjs';
+import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
 export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onTable, onPractice, onRecent}) {
@@ -68,11 +69,10 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
   }
   const [tab,setTab]=useState(entry?.source==='database'?'Database':['geojson','wfs'].includes(entry?.source)?'Web':'File');
   const [library,setLibrary]=useState((adding||entry==='recent')&&onRecent?'Recent':'Sample Data');
-  const [collapsed,collapse]=useState(()=>{
-    try{return entry!=='recent'&&localStorage.getItem('geoda.hideSamples')==='1'}catch{return false}
-  });
+  const [collapsed,collapse]=useState(()=>
+    entry!=='recent' && !(entry?.showSamples??showSamplePanel()));
   function togglePanel(){
-    try{localStorage.setItem('geoda.hideSamples',collapsed?'0':'1')}catch{}
+    try{saveSamplePanel(collapsed)}catch(e){warning(t(e.message))}
     collapse(!collapsed);
   }
   useLayoutEffect(() => {
@@ -161,7 +161,7 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
       </section>}
     </div>
     {tab!=='Textbook'&&<div className="co-bottom">
-      <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> {t('Hide Recent and Sample Data')}</label>
+      <label><input type="checkbox" id="connect-hide-samples" checked={collapsed} onChange={togglePanel}/> {t('Hide Recent and Sample Data')}</label>
       <Appearance/>
       <button onClick={onClose}>{t('Close')}</button>
       {tab==='File'&&<button id="connect-open" disabled={reading} onClick={()=>open(null)}>{t('Connect…')}</button>}

@@ -200,8 +200,8 @@ import samples from './samples.json' with {type:'json'};
 const legendPlacement={show:bool,transparent:bool,x:number(0,1),y:number(0,1),scale:number(.2,2)};
 const layeredFiles=['gdb','kml','sqlite','gpkg'];
 export const workspaceTools=[
-  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder, multi-layer KML, GeoPackage or SQLite database) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. With this driver layer may preselect geometry_columns or spatial_ref_sys after the user connects. An explicit SQLite layer can preselect a nonempty spatial metadata table such as geometry_columns. Optional timeoutSeconds is specific to this Web connection (0 disables the timer). Only the user can enter credentials, start a request or choose local files.',
-    {source:choice('file','database','geojson','wfs'),timeoutSeconds:integer(0,httpPolicy.maxSeconds),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
+  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder, multi-layer KML, GeoPackage or SQLite database) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. With this driver layer may preselect geometry_columns or spatial_ref_sys after the user connects. An explicit SQLite layer can preselect a nonempty spatial metadata table such as geometry_columns. Use showSamples to show or hide the Recent and Sample Data panel for this dialog only. Optional timeoutSeconds is specific to this Web connection (0 disables the timer). Only the user can enter credentials, start a request or choose local files.',
+    {source:choice('file','database','geojson','wfs'),showSamples:bool,timeoutSeconds:integer(0,httpPolicy.maxSeconds),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
   tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Alternatively pass referenceLayer for a grid dialog using a named layer in a user-chosen KML, SQLite or GeoPackage file, without bounds or epsg. In an empty workspace supply epoch "empty", bounds, epsg and saveAs to prepare a file. Set saveAs to open a detached export instead, without adding a layer.',
@@ -1046,7 +1046,7 @@ export async function workspaceCommand(name,args,host){
          (args.version&&source!=='wfs')||(layer&&!folder&&!metadata&&!(source==='wfs'&&address)))throw Error('Check data source parameters');
       if(address)endpoint53({address,version,layer,action:source==='geojson'?'geojson':layer?'features':'catalog'});
       await host.connectSource({...args});
-      return {source,...(timeout!==undefined&&{timeoutSeconds:timeout}),...(args.driver&&{driver:args.driver}),...(args.format&&{format:args.format}),opened:true,awaitingInput:true};
+      return {source,...(args.showSamples!==undefined&&{showSamples:args.showSamples}),...(timeout!==undefined&&{timeoutSeconds:timeout}),...(args.driver&&{driver:args.driver}),...(args.format&&{format:args.format}),opened:true,awaitingInput:true};
     }
     if(name==='geoda_open_sample'&&Object.hasOwn(samples,args.name)){
       const epoch=await host.openSample(args.name);
