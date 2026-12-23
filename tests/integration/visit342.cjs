@@ -32,7 +32,7 @@ async function aggregateFiles({call,toolbar,menu,table=toolbar,capture,exportFor
     await wait(()=>table(()=>!!document.querySelector('#export-save:enabled')),format);
     const choice=await table(()=>{
       const el=document.querySelector('#export-format');
-      if(el.options.length!==7||document.querySelector('#export-project'))throw Error('File menu');
+      if(el.options.length!==8||document.querySelector('#export-project'))throw Error('File menu');
       if(document.querySelector('#export-xy,#export-crs,#export-proj4'))throw Error('Spatial input');
       return el.value;
     });

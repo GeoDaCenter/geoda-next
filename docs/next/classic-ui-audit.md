@@ -12,7 +12,7 @@
 |---:|---|---|---|---|
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
-|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
+|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.9。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.3。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.3。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10，分块见 6.11，精度见 6.12|
@@ -1779,6 +1779,14 @@ visit432.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 Fil
 Desktop 与 Web 在各自的 DuckDB Spatial 中用 ST_Read_Meta 列出要素层和普通表，只有一个图层且没有预选名时直接读取。geoda_connect_source 支持 format=gpkg 和可选 layer，用户确认文件与图层。GeoPackage 格式保持原样，两端读取无需新 SQLite 会话。
 
 visit433.cjs 双端通过。用 GDAL 建库，经文件选择器验证默认空间层 Point / EPSG:4326，再由 MCP / WebMCP 预选 Annual，双击确认，核对数据源文件名、列数、无边界、前导零、空值、中文与项目重开。
+
+### 3.9　普通表、选择集与汇总另存 GeoPackage · 阶段 434
+
+参照[卷一格式列表](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 Annual 属性表用 File → Save As → GeoPackage 输出到临时目录。GDAL 确认 Geometry None、2 条、5 个属性和独立 fid，原表仍打开。
+
+Next 的表格与汇总另存菜单增加 GeoPackage。geoda_save_as 可选 selectedOnly，geoda_table_aggregate 可传 saveAs=gpkg，无几何时不提供坐标系。复用现有 GeoPackage 写入器和 SQLite 兼容层。Next 表名为 features，普通表另含 geoda_id。更新 223、342、380 菜单数量断言。
+
+visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py 分别检查六份文件的 SQLite 完整性、外键、attributes 元数据、空空间参考和空几何目录，用 GDAL 检查值和类型。汇总首列为 All，调整独立检查后用原文件验证计数 3、合计 65，未重新运行导出。
 
 ## 复核依据
 

@@ -65,7 +65,7 @@ async function tableAggregate({call,toolbar,menu,drive,capture,exportFormat}){
     }
     const label=q('#aggregate-file').textContent,methods=Array.from(q('#join-aggregate').options,o=>o.textContent);
     await click('#aggregate-file');
-    if(q('#export-crs')||q('#export-project')||q('#export-format').options.length!==7)throw Error('Table formats');
+    if(q('#export-crs')||q('#export-project')||q('#export-format').options.length!==8)throw Error('Table formats');
     await click('#export-cancel');
     if(q('#aggregate-group').value!=='districtno'||q('#agg-included').length!==3||q('#join-aggregate').value!=='sum')throw Error('Cancel');
     await click('#aggregate-file');

@@ -156,6 +156,7 @@ if (sql) {
     208:['towns208.mif','towns208.mid','areas208.tab','areas208.map','areas208.id','areas208.dat'],
     207:['towns207.sqlite'],
     380:['Records375.sqlite'],
+    434:['Records375.sqlite'],
     378:['Classic.parquet'],
     377:['Classic.arrow','Next.arrow','Time.arrow'],
     376:['Classic.parquet','Next.parquet','Time.parquet'],

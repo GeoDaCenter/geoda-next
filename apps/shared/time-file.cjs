@@ -60,10 +60,11 @@ async function tableBytes(format,columns,rows,engine,table){
     case 'sqlite':bytes=await sqliteTable(engine.sqlite,columns,rows,table);break;
     case 'arrow':bytes=arrow(columns,rows,false);break;
     case 'parquet':bytes=await engine.parquetTable(arrow(columns,rows,true));break;
+    case 'gpkg':
     case 'gdb':{
       const source=await require('./export-gpkg17.cjs').geopackage(engine.sqlite,4326,columns,rows,null);
       if(source.length>MAX)throw Error('Space-time export exceeds 96 MiB.');
-      bytes=zip(await engine.encodeVector(source,'gdb'));
+      bytes=format==='gpkg'?source:zip(await engine.encodeVector(source,'gdb'));
       break;
     }
     default:throw Error('Unsupported export format.');

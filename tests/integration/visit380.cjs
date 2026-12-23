@@ -35,7 +35,7 @@ async function tableFormats({call,toolbar,menu,source=toolbar,table=toolbar,capt
     if(format==='postgis')break;
     const choice=await table(()=>{
       const f=document.querySelector('#export-format');
-      if(document.querySelector('#export-epsg')||f.options.length!==7)throw Error(f.innerHTML);
+      if(document.querySelector('#export-epsg')||f.options.length!==8)throw Error(f.innerHTML);
       return f.value;
     });
     if(choice!==format)throw Error(choice);
