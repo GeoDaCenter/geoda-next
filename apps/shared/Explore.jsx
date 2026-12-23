@@ -847,8 +847,26 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       return new Promise((resolve, reject) =>
         image.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode the plot.')), 'image/png'));
     };
+    // Rebuild the display list in logical coordinates at output resolution.
+    // Freeze data, selected slots and fit at the moment Save Image is clicked.
+    exportPlot.current.snapshot=()=>{
+      const el=canvas.current,width=el.clientWidth,height=el.clientHeight;
+      if(!scene.current||!width||!height)return null;
+      const {selected,overlay,adjacent}=latest.current;
+      const recipe={...options,night:darkPaper(options.paper??paper(dark))};
+      return {root:el.closest('.xp-root'),width,height,pixels:el.width,
+        draw(ctx,scale){
+          ctx.save();
+          const model=makeScene(ctx,width,height,recipe);
+          ctx.restore();
+          const marks=document.createElement('canvas');
+          marks.width=Math.round(width*scale);marks.height=Math.max(1,Math.round(height*scale));
+          paint(marks,{...model,dpr:scale,driver:{failed:true},overlay,adjacent},selected);
+          ctx.drawImage(marks,0,0,width,height);
+        }};
+    };
     return () => { exportPlot.current = null; };
-  }, [exportPlot,dark]);
+  }, [exportPlot,dark,options]);
   function stop() {
     cancelAnimationFrame(tick.current);
     tick.current = undefined;

@@ -1,5 +1,6 @@
 import {useDark,paper,darkPaper} from './Appearance.jsx';
-import {PrecisionDialog,LowessDialog,smoothDefaults,plotImage} from './PlotSettings.jsx';
+import {useCanvasImage} from './CanvasImage.jsx';
+import {PrecisionDialog,LowessDialog,smoothDefaults} from './PlotSettings.jsx';
 import {usePlotText} from './locale.jsx';
 import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -94,7 +95,7 @@ function Statistics({fit,v}) {
   </div>;
 }
 
-export function Scatter19({epoch,view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Scatter19({epoch,owner,view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText(),[panel,open]=useState('');
   const close=()=>open('');
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
@@ -208,6 +209,8 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
     record?.(names,v,summary);
   },[ready,names,v,fit,computed,revision,options,values,data.keys,gapKey]);
   function change(id,value){set(old=>({...old,[id]:value}));}
+  const image=useCanvasImage(exportPlot,epoch,owner,ready&&fit&&computed.revision===revision&&(!v.lowess||values),
+    background,'Scatter Plot',warn);
   async function action(cmd){
     warn('');
     try{
@@ -215,7 +218,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
         queue.current=queue.current.then(()=>submit.current({model:'plot_selection'})).catch(e=>warn(e.message));
         return;
       }
-      await plotImage(cmd==='copy',exportPlot.current(background),epoch,'Scatter Plot');
+      await image.output(cmd==='copy');
     }catch(e){warn(e.message);}
   }
   if(names.length!==2)return <div role="status" className="xp-empty">Choose a data set with two numeric columns. <button onClick={onClose}>{t('Close')}</button></div>;
@@ -257,6 +260,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
     className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape}>
     <style>{style+css}</style>
+    {image.dialog}
     {panel==='lowess'&&<LowessDialog settings={v} close={close}
       apply={patch=>set(old=>({...old,...patch,lowess:true}))}/>}
     {['axisDigits','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axisDigits'}

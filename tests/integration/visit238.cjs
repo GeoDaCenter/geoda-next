@@ -54,6 +54,8 @@ async function histClick({menu,toolbar,drive,call,capture}){
     const image=q('.lisa-actions div:not([hidden]) button:last-child');
     if(!image?.textContent.includes('图像'))throw Error('Missing image command '+image?.textContent);
     image.click();
+    await new Promise(requestAnimationFrame);
+    q('.image-dimensions button[type=submit]').click();
   },'histClick238');
   return {result,seen,counts:bins.map(b=>b.count)};
 }

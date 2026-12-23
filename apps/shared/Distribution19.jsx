@@ -1,5 +1,6 @@
 import {useDark,paper} from './Appearance.jsx';
-import {PlotDialog,PrecisionDialog,plotImage} from './PlotSettings.jsx';
+import {useCanvasImage} from './CanvasImage.jsx';
+import {PlotDialog,PrecisionDialog} from './PlotSettings.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {usePlotText} from './locale.jsx';
 import {plotNumber,histogramAxes,plotScale} from './plot-number.mjs';
@@ -365,6 +366,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     showPeriods(0);
     show('');
   }
+  const image=useCanvasImage(exportPlot,state.epoch,owner,dynamic?!!temporal?.series:!!options&&current,
+    background,histogram?'Histogram':'Box Plot',warn);
   async function command(name) {
     show('');
     warn('');
@@ -373,7 +376,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         await queue.current;
         return await run({model:'plot_selection'});
       }
-      await plotImage(name==='copy',exportPlot.current(background),state.epoch,histogram?'Histogram':'Box Plot');
+      await image.output(name==='copy');
     } catch(e) { warn(e.message); }
   }
   const unique = active==='unique';
@@ -469,13 +472,14 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       'Save & Export':<>
       <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>{t('Save Selection')}</button>
       <button disabled={dynamic?!temporal?.series:!options||!current} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
-      <button disabled={dynamic?!temporal?.series:!options||!current} onClick={()=>command('image')}>{t('Save Image As…')}</button>
+      <button disabled={dynamic?!temporal?.series:!options||!current} data-plot-export="" onClick={()=>command('image')}>{t('Save Image As…')}</button>
       </>
     }}
     className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
     data-distribution={result && current ? result.field : ''} data-classification={active}
     >
     <style>{style+distributionStyle}</style>
+    {image.dialog}
     {missing&&!picking&&<div className="d19-alert" data-gap={target} role="status">
       {t('No variable for this period')} · {time.labels[target]} → {group.name} ({time.labels[index]})
     </div>}

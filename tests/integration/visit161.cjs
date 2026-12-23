@@ -122,7 +122,11 @@ async function plots({toolbar,drive,call}){
     const q=s=>document.querySelector('.s19 '+s);
     for(let i=0;i<250;i++){
       if(q('canvas')&&q('[data-plot-export]')){
-        if(window.study)q('[data-plot-export]').click();
+        if(window.study){
+          q('[data-plot-export]').click();
+          await new Promise(requestAnimationFrame);
+          q('.image-dimensions button[type=submit]').click();
+        }
         return;
       }
       await new Promise(r=>setTimeout(r,20));

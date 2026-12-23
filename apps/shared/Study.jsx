@@ -168,7 +168,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ) : kind==='averages' ? (
         <Averages20 {...props} {...{owner,epoch}} />
       ) : kind==='SCATTER' ? (
-        <Scatter19 {...props} epoch={epoch} />
+        <Scatter19 {...props} owner={owner} epoch={epoch} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
         <Multi20 {...props} state={state} draftFields={state.draftFields} activeWeights={state.activeWeights} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
