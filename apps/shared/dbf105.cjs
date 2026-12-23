@@ -14,17 +14,49 @@ function dbfNames(names){
   });
 }
 
-function dbfSuggestions(main,fields){
-  const source=main.columns.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name);
-  const names=[...source,...fields.map(f=>f.field.trim())];
-  // File > Save As places a synthetic project key before all user fields.
+function projectId(names){
   const used=new Set(names.map(n=>n.toLowerCase()));
   let id='geoda_id';
   while(used.has(id))id='_'+id;
-  return dbfNames([id,...names]).slice(source.length+1);
+  return id;
+}
+
+function suggestedNames(names){
+  return dbfNames([projectId(names),...names]).slice(1);
+}
+
+// The first column is the generated feature ID. It participates in
+// collision checks but cannot be renamed by a client.
+function outputNames(names,aliases=[]){
+  const all=[projectId(names),...names];
+  const suggested=dbfNames(all);
+  const changes=new Map();
+  for(const [field,value] of aliases){
+    if(!names.includes(field)||changes.has(field))throw Error('Choose existing fields only once.');
+    if(typeof value!=='string'||!/^[A-Za-z_][A-Za-z0-9_]{0,9}$/.test(value))
+      throw Object.assign(Error('Use 1–10 letters, digits or underscores. Do not start with a digit.'),{fields:[field]});
+    changes.set(field,value);
+  }
+  const out=all.map((name,i)=>changes.get(name)??suggested[i]);
+  const seen=new Set(),duplicates=new Set();
+  for(const value of out){
+    const key=value.toLowerCase();
+    if(seen.has(key))duplicates.add(key);
+    seen.add(key);
+  }
+  if(duplicates.size)throw Object.assign(Error('Duplicate field name'),{
+    fields:names.filter((_,i)=>duplicates.has(out[i+1].toLowerCase()))
+  });
+  return out;
+}
+
+function dbfSuggestions(main,fields){
+  const source=main.columns.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name);
+  const names=[...source,...fields.map(f=>f.field.trim())];
+  return suggestedNames(names).slice(source.length);
 }
 function unfit(main,fields){
   const aliases=dbfSuggestions(main,fields);
   return fields.some(({field},i)=>aliases[i]!==field.trim());
 }
-module.exports={dbfNames,dbfSuggestions,unfit};
+module.exports={dbfNames,projectId,suggestedNames,outputNames,dbfSuggestions,unfit};

@@ -60,7 +60,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
       return name;
     }
     const position=available('__geo_position_'+token);
-    const id=available('geoda_id');
+    const id=available(require('./dbf105.cjs').projectId(columns.map(c=>c.name)));
     const attrs=columns.map(c=>project('a',c.name,c.type)+' AS '+ident(c.name));
     // Nullable grouping values must remain attributes. Writers that consume
     // the first column as a feature ID need their own non-null key.
@@ -143,8 +143,8 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');
     if (format==='ods') bytes=require('./documents212.cjs').ods(columns,rows);
     if (format==='kml') bytes=require('./documents212.cjs').kml(columns,rows,geometry);
-    if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true),request.dbfFields);
-    if (format==='dbf') bytes=dbase(columns,rows,request.dbfFields).dbf;
+    if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true),request.dbfFields,summary?undefined:request.dbfAliases);
+    if (format==='dbf') bytes=dbase(columns,rows,request.dbfFields,summary?undefined:request.dbfAliases).dbf;
     if (format==='gml'){
       if(![undefined,'2','3.2'].includes(request.version))throw Error('Choose GML 2 or 3.2.');
       bytes=request.version==='3.2'?gml3(columns,rows,geometry,extent,epsg,request.layerName):

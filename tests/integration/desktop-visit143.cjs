@@ -28,7 +28,8 @@ async function run(){
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
   const stage=process.argv.find(a=>/^--phase\d+$/.test(a));
-  const special=stage==='--phase476'?require('./visit476.cjs').arrowPolygons:
+  const special=stage==='--phase477'?require('./visit477.cjs').exportNames:
+    stage==='--phase476'?require('./visit476.cjs').arrowPolygons:
     stage==='--phase475'?require('./visit475.cjs').overlayFolder:
     stage==='--phase474'?require('./visit474.cjs').layerVersion:
     stage==='--phase473'?require('./visit473.cjs').regressionLists:

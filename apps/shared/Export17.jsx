@@ -1,3 +1,5 @@
+import {ExportFieldNames} from './ExportFieldNames.tsx';
+import {suggestedNames,outputNames} from './dbf105.cjs';
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.jsx';
 import {tableFormats} from './geometry-outputs.cjs';
 import {shapeOutput} from './shape-output.mjs';
@@ -59,6 +61,9 @@ export function Export17({initial,stats,client,close}) {
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
   const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
   const [format,setFormat]=useState(preset.format||(spatial?'geojson':'csv'));
+  const [aliases,setAliases]=useState(preset.dbfAliases??[]);
+  const [review,setReview]=useState(null);
+  const editableNames=!grouped&&!stackPlan&&!shape&&['shp','dbf'].includes(format);
   const database=format==='postgis';
   const create=window.geoTable?.createTable;
   const [target,setTarget]=useDatabaseTarget(database,create);
@@ -120,9 +125,17 @@ export function Export17({initial,stats,client,close}) {
       setStatus(t('Copied EPSG:')+epsg);
     });
   }
+  function reviewNames(){
+    run(async()=>{
+      const {tables}=await request({op:'catalog'});
+      const main=tables.find(t=>t.name==='geoda');
+      if(latest.current?.epoch===epoch)
+        setReview(main.columns.map(c=>c.name).filter(n=>!['geometry','__geoda_id'].includes(n)));
+    });
+  }
   function submit(e){
     e.preventDefault();
-    if(!enabled) return;
+    if(!enabled||review) return;
     run(async()=>{
       const base=name.trim();
       if(/[\x00-\x1f\x7f/\\:]/.test(base) || base.startsWith('.') || new TextEncoder().encode(base).length>200)
@@ -130,6 +143,7 @@ export function Export17({initial,stats,client,close}) {
       if(database)checkTarget(target,base);
       const epsg=projected?parseCRS(code||definition):4326;
       const settings={
+        ...(editableNames&&aliases.length&&{dbfAliases:aliases}),
         ...(['dbf','shp'].includes(format)&&!grouped&&!stackPlan&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
@@ -209,6 +223,10 @@ export function Export17({initial,stats,client,close}) {
           </label>
           <small className="tool-wide">{t("Geometry and attributes are written together. Field names are adjusted for XML compatibility.")}</small>
         </>}
+        {editableNames&&<button id="export-edit-fields" type="button" onClick={reviewNames}>
+          {t('Update Field Name…')}{aliases.length?' ('+aliases.length+')':''}
+        </button>}
+        {spatial&&['dbf','ods'].includes(format)&&<small className="tool-wide">{t('This file will contain attributes only. Geometry will be omitted.')}</small>}
         {format==='shp' && <small className="tool-wide">{t("Open the ZIP directly or extract its files. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.")}</small>}
         {['shp','dbf'].includes(format) && <small className="tool-wide">{t("DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.")}</small>}
         {projected && <>
@@ -251,6 +269,8 @@ export function Export17({initial,stats,client,close}) {
         {status && <p id="export-result" className="tool-wide" role="status">{status}</p>}
       </fieldset>
     </section>
+    {review&&<ExportFieldNames fields={review} initial={aliases} t={t} suggest={suggestedNames}
+      check={outputNames} close={()=>setReview(null)} apply={next=>{setAliases(next);setReview(null);offer(null);setStatus('');setError('')}}/>}
     {error && <div role="alert" className="tool-error">{error}</div>}
     <footer>
       <span>{busy?t('Preparing export…'):stats.name}</span>

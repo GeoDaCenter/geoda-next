@@ -91,9 +91,10 @@ function shapes(geometry) {
   return {shp:shp.bytes,shx:shx.bytes};
 }
 
-const {dbfNames}=require('./dbf105.cjs');
-function dbase(columns, rows,fields) {
-  const names=dbfNames(columns.map(c=>c.name));
+const {dbfNames,outputNames}=require('./dbf105.cjs');
+function dbase(columns, rows,fields,aliases) {
+  const source=columns.map(c=>c.name);
+  const names=aliases?outputNames(source.slice(1),aliases):dbfNames(source);
   const schema=columns.map(({name,numeric,type},i)=>{
     const key=names[i];
     // All-null Arrow arrays can reach the SQL snapshot without a physical type.
@@ -203,9 +204,9 @@ function zip(files) {
   return bytes;
 }
 
-function shapefile(rows, columns, geometry, wkt,fields) {
+function shapefile(rows, columns, geometry, wkt,fields,aliases) {
   const {shp,shx}=shapes(geometry);
-  const {dbf,mapping}=dbase(columns,rows,fields);
+  const {dbf,mapping}=dbase(columns,rows,fields,aliases);
   return zip({'features.shp':shp,'features.shx':shx,'features.dbf':dbf,
     'features.prj':encoder.encode(wkt),'features.cpg':encoder.encode('UTF-8'),
     'fields.json':encoder.encode(JSON.stringify(mapping,null,2))});

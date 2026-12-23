@@ -68,6 +68,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_table_preview` | `{"epoch":"7","filter":"missing","search":"102"}` | 只读当前 Calculator、Merge 或 Join 的待写入值。每页 100 行，下一页传 `page` 为 1 和第一页返回的 `previewId`。搜索按行键部分匹配。替换时还可筛选 `changed`、`cleared` 和 `filled`，`before` 显示原值。关闭或重新生成预览后原 ID 失效。 |
 | `geoda_open_sample` | `{"name":"Oaxaca"}` | 仅在空工作区打开内置示例，返回新 epoch。名称见空工作区的 samples |
 | `geoda_project_info` | `{"epoch":"7"}` | 活动图层、记录数、属性数、分组、选区、权重、源 EPSG 和 WGS 84 边界。不返回本地路径 |
+| `geoda_save_as` | `{"epoch":"7","format":"shp","dbfAliases":[["2000_POP","POP2000"]]}` | 预填另存为。仅 dbf 或 shp 可预填最多 64 对原名与输出名，输出名为 1–10 个英文字母、数字或下划线，首位不能是数字，忽略大小写后必须唯一。仍由用户检查并保存。 |
 | `geoda_table_show` | `{"epoch":"7"}` | 显示或聚焦 Table，保留选区 |
 | `geoda_table_add` | `{"epoch":"7","name":"Score","kind":"number","initial":"0","digits":2}` | 新增字段，默认插入首列。可指定 before 为现有字段名。kind 可取 number、integer、text |
 | `geoda_table_rename` | `{"epoch":"8","field":"Score","name":"Result"}` | 保留类型及显示设置，返回新 epoch、字段名、从零开始的位置及列数 |
