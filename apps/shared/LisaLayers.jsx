@@ -8,10 +8,10 @@ const rgb=c=>'rgb('+c.join(',')+')';
 
 // The project normalizes all layers to one extent. LISA has its own camera,
 // so first put the overlay coordinates back into the result's map units.
-function projectLayers(scene,extent){
+function projectLayers(scene,extent,canvasWidth,canvasHeight){
   if(!scene||!extent)return {};
   const [left,top,width,height]=extent,[x,y,w,h]=scene.extent;
-  const point=([u,v])=>[584*(x+u*w-left)/width,370*(y+v*h-top)/height].map(n=>+n.toFixed(3));
+  const point=([u,v])=>[canvasWidth*(x+u*w-left)/width,canvasHeight*(y+v*h-top)/height].map(n=>+n.toFixed(3));
   return Object.fromEntries(Object.entries(scene.overlays).map(([id,{polygons,points,colors}])=>[id,{
     polygons:polygons.map(([slot,rings])=>[slot,rings.map(r=>'M'+r.map(point).join('L')+'Z').join('')]),
     points:points.map(([slot,u,v])=>[slot,...point([u,v])]),colors
@@ -91,7 +91,7 @@ function layerModel(layer,geometry,z,prefix){
   return {artwork,draw};
 }
 
-export function useLisaLayers({geo,split},display,z){
+export function useLisaLayers({geo,split},display,z,canvasWidth=584,canvasHeight=370){
   const t=usePlotText();
   const prefix=React.useId();
   const layers=useContext(MapHost)?.layers;
@@ -109,7 +109,7 @@ export function useLisaLayers({geo,split},display,z){
     return ()=>{current=false};
   },[fetch,display.epoch]);
   const extent=geo.extent?.join();
-  const shapes=useMemo(()=>projectLayers(scene,geo.extent),[scene,extent]);
+  const shapes=useMemo(()=>projectLayers(scene,geo.extent,canvasWidth,canvasHeight),[scene,extent,canvasWidth,canvasHeight]);
   const signature=enabled?JSON.stringify(layers):'';
   const stack=useMemo(()=>{
     const below=[],above=[];

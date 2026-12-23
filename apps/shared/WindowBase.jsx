@@ -22,7 +22,7 @@ const Offline=React.memo(function Offline({tiles}){
   </g>;
 });
 
-export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh}){
+export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}){
   const t=usePlotText();
   const [style,setStyle]=useState(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
@@ -35,8 +35,18 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const {source,...rest}=style;
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
-  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline,enabled),[outline,enabled,viewportExtent]);
-  const extent=layout.extent;
+  const projected=enabled||overlays;
+  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline,projected),[outline,projected,viewportExtent]);
+  // In an independent map keep geometry in its original layout, but fetch
+  // the basemap for the whole displayed rectangle, including wide margins.
+  const frameBox=useMemo(()=>{
+    if(!camera||!ratio||!enabled||!layout.extent)return null;
+    const [u,v,z]=camera,[x,y,w,h]=layout.extent;
+    const width=Math.max(620,500*ratio)/z,height=Math.max(500,620/ratio)/z;
+    const left=620*u-width/2,top=500*v-height/2;
+    return {left,top,width,height,extent:[x+w*left/620,y+h*top/500,w*width/620,h*height/500]};
+  },[camera,ratio,layout,enabled]);
+  const extent=frameBox?.extent??layout.extent;
   const project=useMemo(()=>{
     if(!single)return null;
     const [x,y,w,h]=extent||mapLayout(outline,true).extent,t=Math.PI/8;
@@ -45,13 +55,14 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
       layers:[{active:true,opacity:1}],mapExtent:extent,camera:[.5,.5,1]};
   },[single,outline,style,extent,enabled]);
   useEffect(()=>{
-    if(!enabled)return;
+    // A provisional extent would publish a ready map before the window is measured.
+    if(!enabled||camera&&!frameBox)return;
     let stale=false;
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
         const tiles=await live.current.query({model:'statmap',method:'basemap',options:{extent,style}});
-        if(!stale)save({project,tiles});
+        if(!stale)save({project,tiles,frameBox});
       }catch(e){if(!stale)save({project,error:e.message});}
     });
     return ()=>{stale=true};
@@ -63,7 +74,9 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     setStyle(base);
   };
   const ready=enabled&&answer?.project===project;
-  const tiles=ready&&answer.tiles;
+  // During pan and resize keep the old tiles at their original coordinates.
+  const previous=!ready&&frameBox&&answer?.project.baseMap===style&&answer.frameBox;
+  const tiles=(ready||previous)&&answer.tiles;
   const image=online&&allowed&&frame?.key===keyFor(project)?frame:null;
   const [left,top,width,height]=image?.bounds||[];
   const prompt=<>
@@ -74,12 +87,15 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
     {prompt}
   </>;
-  const connection=online?<OnlineMap key={refresh} project={project} epoch={state.epoch}
+  const connection=online&&(!camera||frameBox)?<OnlineMap key={refresh} project={project} epoch={state.epoch}
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
-  const underlay=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
+  const artwork=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
     {image?<image href={image.url} x={left*620} y={top*500} width={width*620} height={height*500}
     pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles}/>}
   </svg>:null;
+  const bounds=image?frameBox:previous||frameBox;
+  const underlay=artwork&&bounds?<g data-map-background="" pointerEvents="none"
+    transform={'translate('+bounds.left+' '+bounds.top+') scale('+bounds.width/620+' '+bounds.height/500+')'}>{artwork}</g>:artwork;
   return {layout,controls,underlay,connection,ready:!enabled||ready,
     prompt,open:()=>show(true),apply,tiles,image,
     opacity:underlay?1-style.transparency/100:1,

@@ -16,6 +16,9 @@ import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
+import {useSvgNavigation} from './CartogramNavigation.jsx';
+import {useLisaLayers} from './LisaLayers.jsx';
+import basemapIcon from '../../assets/icons/24x24/34.png';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
@@ -66,9 +69,21 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [preview,showPreview]=useState(null);
   const [imageError,reportImageError]=useState('');
   const surface=useRef(null);
+  const stack=tools?.stack;
+  React.useLayoutEffect(()=>{
+    const svg=navigation?.ref?.current;
+    if(!svg||!tools?.resizeMap)return;
+    const rect=svg.getBoundingClientRect();
+    tools.resizeMap(rect.width&&rect.height?rect.width/rect.height:620/500);
+    const observer=new ResizeObserver(([{contentRect:{width,height}}])=>{
+      if(width&&height)tools.resizeMap(width/height);
+    });
+    observer.observe(svg);
+    return ()=>observer.disconnect();
+  },[navigation?.ref,tools?.resizeMap]);
   const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
-    if(backdrop?.ready===false||network?.summary?.ready===false)throw Error('Wait for the map to finish drawing.');
+    if(backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
     const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
     const rows=order.map(i=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
@@ -119,7 +134,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     shortcuts={<>
       {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
-      {backdrop?.controls}{settingsButton}
+      {!tools?.single&&backdrop?.controls}{settingsButton}
     </>}
     pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
@@ -142,14 +157,15 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       }} close={()=>setEditing(null)}/>}
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
-      {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
+      {stack?.below.map(item=>item.artwork)}
+      {stack?.visible!==false&&locations.map(([cx,cy],i)=>{
+        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
-          stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95});
+          stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',vectorEffect:tools?.single?'non-scaling-stroke':undefined,strokeWidth:(areas||radius) ? .55 : .95});
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
-          <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
+          <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
-      {network?.graph?.artwork}{overlay}{navigationOverlay}
+      {network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
@@ -438,7 +454,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
-  const backdrop=useWindowBase({single,outline,opts,state,queue,live});
+  const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
+  const [ratio,resizeMap]=useState(null);
+  const [refresh,redraw]=useState(0);
+  const backdrop=useWindowBase({single,outline,opts,state,queue,live,refresh,
+    camera:single?camera:null,ratio,overlays:single&&state.mapLayers?.length>1});
+  const stack=useLisaLayers({geo:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
   const network=useMapGraph({saved:opts?.mapGraph,run:query,epoch:state.epoch,activeWeights:state.activeWeights,
     weightNames:state.weightNames,centers:backdrop.layout.locations,selected:state.selectedSlots||[]});
   const graphKey=JSON.stringify(network.summary);
@@ -446,12 +467,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{camera,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -499,6 +520,13 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   },[settings,choosing]);
   const {layout}=backdrop;
   const selected=new Set(state.selectedSlots||[]);
+  const nav=useSvgNavigation(camera,moveCamera,layout,
+    ()=>links.onSelect(meta.keys.flatMap((_,i)=>selected.has(i)?[]:[i]),'replace'),
+    ()=>redraw(n=>n+1),620,500,'Map tools',true,{layers:stack.buttons,
+      basemap:<button type="button" data-map-basemap="" aria-label={t('Base Map')} title={t('Base Map')}
+        aria-pressed={backdrop.options?.basemap!=='none'} aria-haspopup="dialog" onClick={backdrop.open}>
+        <img src={basemapIcon} alt=""/>
+      </button>});
   const fields=['Variable','Compare with'];
   async function saveMatch(field){
     if(!coloc||busy)throw Error('Check map options.');
@@ -517,7 +545,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,single,...(single?{stack,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
@@ -558,8 +586,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {savingCodes&&coloc&&<SaveCodes match close={()=>saveCodes(false)} save={saveMatch}/>}
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
+    {single&&backdrop.prompt}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
-    <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
+    <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>
+      {single&&!choosing&&panels.length>0&&nav.toolbar}
+      {choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
       <h2>Variable Settings</h2>
       <strong>{style.startsWith('custom:')?style.slice(7):types.find(t=>t.id==='map-'+style)?.label}{k?' · '+k:''}</strong>
       <label htmlFor="map145-variable">First Variable (X)</label>
@@ -569,7 +600,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
     </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
       <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
-        style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
+        style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars+refresh}
+      navigation={single?nav.bind:undefined} navigationOverlay={single?nav.overlay:undefined} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
       legendOrder={single&&legendOrder?.length===p.legend.length?legendOrder:undefined}
       changeOrder={single?setLegendOrder:undefined}
       backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
@@ -748,6 +780,13 @@ export const css=`
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
 .stat-view:is([data-study=mapView],[data-study=colocation],[data-study=cartogram]){container:singlemap / inline-size;position:relative}
 .stat-view[data-compact=true]{grid-template-columns:minmax(0,1fr)}
+.stat-view[data-study=mapView]>section{flex-direction:column;min-width:0}
+.stat-view[data-study=mapView] .stat-panel{min-height:0}
+.stat-view[data-study=mapView] .cart-tools{display:flex;gap:3px;padding:3px 7px;background:#f7fafc;flex:none;overflow-x:auto}
+.stat-view[data-study=mapView] .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
+.stat-view[data-study=mapView] .cart-tools img{width:22px;height:22px}
+.stat-view[data-study=mapView] .cart-tools button:is(:nth-child(2),:nth-child(4),:nth-child(8)){margin-right:7px}
+.stat-view[data-study=mapView] .cart-tools button[aria-pressed=true]{border-color:#52918d;background:#ddf3ef}
 .stat-view .stat-connect{position:absolute;bottom:0;left:0;max-width:100%;background:white;z-index:1}
 .stat-view:has(.stat-connect){padding-bottom:26px;box-sizing:border-box}
 .stat-view button.map-settings{font-size:12px;padding:4px 8px}

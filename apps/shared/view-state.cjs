@@ -582,7 +582,7 @@ function viewState(kind,fields,options={},rect){
     }
   }
   const connectionMap=kind==='weights22'&&!!view.options.display;
-  if(connectionMap){
+  if(connectionMap||kind==='mapView'){
     const c=options.camera??[.5,.5,1];
     if(!Array.isArray(c)||c.length!==3||!c.every(Number.isFinite)||c[0]<-1||c[0]>2||c[1]<-1||c[1]>2||c[2]<1||c[2]>24)return null;
     view.options.camera=c.slice();
