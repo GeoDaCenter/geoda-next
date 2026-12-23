@@ -45,7 +45,7 @@ export function MergeSettings({main, source, config, update}) {
         <label><input type="radio" name="merge-mode" id="merge-columns" checked={!stack}
           onChange={()=>switchMode({stack:false,overwrite:false,mode:'key'})}/>{t('Merge')}</label>
         <label><input type="radio" name="merge-mode" id="merge-stack" checked={stack} disabled={!source.spatial||!main.spatial}
-          onChange={()=>switchMode({stack:true,overwrite:true,name:name||'Stacked'})}/>{t('Stack')}</label>
+          onChange={()=>switchMode({stack:true,overwrite:true,mode:'order',name:name||'Stacked'})}/>{t('Stack')}</label>
       </div>
       {stack&&<label>{t('New layer')}
         <input id="stack45-name" value={name} onChange={e=>change({name:e.target.value})}/>

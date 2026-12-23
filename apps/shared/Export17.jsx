@@ -52,7 +52,7 @@ export function Export17({initial,stats,client,close}) {
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
   const shape=preset.shape;
-  const {dissolve,groupTable}=preset;
+  const {dissolve,groupTable,stackPlan,stackRows}=preset;
   const grouped=dissolve||groupTable;
   const source=shape?.epsg??layers.find(l=>l.active)?.epsg;
   const spatial=!groupTable&&!!source;
@@ -83,7 +83,7 @@ export function Export17({initial,stats,client,close}) {
   const file=useRef();
   const latest=useRef();
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
-  const count=shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
+  const count=stackPlan?stackRows:shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
   const enabled=!busy && (!database||target) && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
   const projected=spatial && (['postgis','gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
@@ -130,11 +130,13 @@ export function Export17({initial,stats,client,close}) {
       if(database)checkTarget(target,base);
       const epsg=projected?parseCRS(code||definition):4326;
       const settings={
-        ...(['dbf','shp'].includes(format)&&!grouped&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
+        ...(['dbf','shp'].includes(format)&&!grouped&&!stackPlan&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       };
-      const result=grouped?await request({
+      const result=stackPlan?await request({
+        ...settings,op:'stackExport',plan:stackPlan,format,epsg,
+      }):grouped?await request({
         ...grouped,...settings,op:'aggregateExport',dissolve:!!dissolve,format,epsg,
       }):shape?await shapeOutput(client,epoch,shape,format,epsg,settings):await request({
         ...settings,op:selectedOnly?'exportSelected':'export',format,epsg,
@@ -148,7 +150,7 @@ export function Export17({initial,stats,client,close}) {
       const message=database?t('Created table')+' '+await writeDatabase(create,epoch,selectedOnly?rev:null,target,base,result.batch)+' '+t('rows'):
         await writeFile(result,base,epoch,selectedOnly?rev:null);
       setStatus(message==='Canceled'?t(message):message.replace(/^(Download requested for |Saved )/,m=>t(m))+
-        ((grouped||shape)&&!database?' · '+result.rows+' '+t('rows'):''));
+        ((grouped||shape||stackPlan)&&!database?' · '+result.rows+' '+t('rows'):''));
       if(copy&&message!=='Canceled'){
         if(window.geoTable?.saveExport){
           const saved=await writeFile({bytes:copy,extension:'gda'},base,epoch,selectedOnly?rev:null);
@@ -167,7 +169,7 @@ export function Export17({initial,stats,client,close}) {
     <header>
       <button id="export-close" type="button" disabled={busy} onClick={close}>‹ {t(preset.backLabel||(shape?'Shape':'Table'))}</button>
       <h1>{t(selectedOnly?'Save Selected As':'Save As')}</h1>
-      <span>{grouped?t(dissolve?'Dissolve':'Aggregate')+' · '+(grouped.group||t('All')):shape?(shape.skip_missing?t('Complete pairs only'):t('Output rows')+' · '+count.toLocaleString()):count.toLocaleString('en-US')+' / '+rows.toLocaleString('en-US')}</span>
+      <span>{stackPlan?t('Stack')+' · '+count.toLocaleString()+' '+t('rows'):grouped?t(dissolve?'Dissolve':'Aggregate')+' · '+(grouped.group||t('All')):shape?(shape.skip_missing?t('Complete pairs only'):t('Output rows')+' · '+count.toLocaleString()):count.toLocaleString('en-US')+' / '+rows.toLocaleString('en-US')}</span>
     </header>
     <section aria-label={t('Export data')}>
       <fieldset disabled={busy} className="tool-grid" onChange={()=>{setError('');setStatus('');offer(null);}}>
@@ -196,7 +198,7 @@ export function Export17({initial,stats,client,close}) {
         {['gdb','tab','mif'].includes(format)&&<small className="tool-wide">{t('Extract the ZIP before opening. Keep companion files together. Field names may be adjusted for this format.')}</small>}
         {spatial&&format==='sqlite'&&<small className="tool-wide">{t('Creates an OGR SQLite database with WKB geometry.')}</small>}
         {format==='kml'&&<small className="tool-wide">{t('KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.')}</small>}
-        {!grouped&&format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
+        {!grouped&&!stackPlan&&format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
         {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
           <label>{t("GML version")}
@@ -238,7 +240,7 @@ export function Export17({initial,stats,client,close}) {
           </div>
           <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>
         </>}
-        {!grouped&&<label className="tool-wide export-companion">
+        {!grouped&&!stackPlan&&<label className="tool-wide export-companion">
           <input id="export-project" type="checkbox" checked={companion}
             onChange={e=>toggle(e.target.checked)}/>{t('Create a project file?')}
         </label>}

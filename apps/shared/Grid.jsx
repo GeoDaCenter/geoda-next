@@ -113,6 +113,13 @@ function Workspace({ stats, client }) {
   useLayoutEffect(() => {
     if (!client.apply) return;
     function launch(id) {
+      if(id?.type==='save-as'&&id.stackPlan){
+        // The imported table belongs to this SQL session. Remounting the
+        // editor would close it before Save As could read the chosen rows.
+        setSignal(null);
+        setOpen(previous=>({editor:previous?.editor??previous??'merge',stackRequest:id}));
+        return;
+      }
       if(id?.type==='separators'){
         setOpen(null);
         setSignal({id:'separators',preset:id.preset});
@@ -162,12 +169,14 @@ function Workspace({ stats, client }) {
   if (open)
     return (
       <SqlEditor
-        key={JSON.stringify(open) + version(stats.epoch, stats.project?.layers || [])}
+        key={JSON.stringify(open.editor??open) + version(stats.epoch, stats.project?.layers || [])}
         stats={{...stats, tableOrder:state}}
         client={client}
         sql={sql}
         change={setSql}
-        initialTool={open}
+        initialTool={open.editor??open}
+        stackRequest={open.stackRequest}
+        closeStack={()=>setOpen(open.editor)}
         close={() => setOpen(null)}
       />
     );

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.mjs';
 
+import { Export17 } from './Export17.jsx';
 import { DataTools } from './DataTools.jsx';
 import { spatialFiles, vectorFiles } from './DataTools.mjs';
 
@@ -23,7 +24,7 @@ const SqlCell = React.memo(function SqlCell({ value }) {
   );
 });
 
-export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
+export function SqlEditor({ stats, client, sql, change, close, initialTool, stackRequest, closeStack }) {
   const [tool, setTool] = useState(initialTool);
   const [fromSql, setFromSql] = useState(false);
   const { epoch, rev, selectedSlots, selected } = stats;
@@ -148,6 +149,9 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
     else return;
     event.preventDefault();
   }
+
+  if(stackRequest)return <Export17 key={JSON.stringify(stackRequest)} initial={{...stackRequest,backLabel:'Merge'}}
+    stats={stats} client={client} close={closeStack}/>;
 
   if (tool !== 'sql')
     return (

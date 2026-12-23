@@ -71,7 +71,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     }
     // A union can return Polygon and MultiPolygon in the same layer.
     // OpenFileGDB requires a declared, homogeneous geometry family.
-    const multi=summary?.grouped&&format==='gdb';
+    const multi=summary?.grouped&&summary.geometryType!=='Point'&&format==='gdb';
     if (useGeom) attrs.push('ST_Force2D('+(multi?'ST_Multi('+shape+')':shape)+') AS geometry');
     // Never depend on rowid (it may be a user field), or rescan and
     // sort a potentially very large prefix on every batch.

@@ -801,7 +801,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
         }
       : close;
 
-  if(groupPreset)return <Export17 initial={{...groupPreset,backLabel:spatial?"Dissolve":"Aggregate"}} stats={stats} client={client} close={()=>setGroupPreset(null)}/>;
+  if(groupPreset)return <Export17 initial={{...groupPreset,backLabel:groupPreset.stackPlan?"Merge":spatial?"Dissolve":"Aggregate"}} stats={stats} client={client} close={()=>setGroupPreset(null)}/>;
   return (
     <div
       className="sql-workspace tool-workspace"
@@ -1161,8 +1161,11 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
               {t('Preview')}
             </button>
+            {merging&&merge?.stack&&result?.stack&&<button id="stack-save" disabled={!canPreview}
+              onClick={()=>setGroupPreset({filename:merge.name.trim(),format:'geojson',stackPlan:merge,stackRows:result.count})}>
+              {t('Save As')}…</button>}
             <button id="tools-apply" disabled={!ready || !!database || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? t('Add Layer') : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
+              {merging ? t(merge?.stack?'Add Layer':'Merge') : layer || spatial ? t('Add Layer') : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
         )}

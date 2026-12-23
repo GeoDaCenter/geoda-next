@@ -320,8 +320,8 @@ export const workspaceTools=[
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch','aggregate']),
   tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
     {epoch,table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch','table']),
-  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs or sqlite) to open Merge. For sqlite optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
-    {epoch,source:choice('postgis','geojson','wfs','sqlite'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
+  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs or sqlite) to open Merge. For sqlite optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true adds the result, saveAs opens Save As for a spatial Stack without changing the project.',
+    {epoch,source:choice('postgis','geojson','wfs','sqlite'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. GBK, Big5, Shift JIS, EUC-JP and EUC-KR sources require uniquely reversible bytes. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_properties','Read a field type, missing count, time group, display settings and DBF capacity (dbfRange as exact decimal strings when available). Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
@@ -1382,10 +1382,20 @@ export async function workspaceCommand(name,args,host){
     if(!mode||!fields?.length||targets&&fields.length!==targets.length||
        (mode==='key'?!currentKey||!importKey:currentKey!=null||importKey!=null)||overwrite&&!stack)
       throw Error('Check merge method, keys and output fields.');
-    const result=await host.merge(epoch,{table,mode,currentKey,importKey,stack,name:stackName,overwrite,
-      fields:fields.map((column,i)=>({column,field:targets?.[i]??column}))});
+    const {saveAs,epsg}=args;
+    if(saveAs&&(!stack||apply||!stackName.trim()||/^[.]|[\x00-\x1f\x7f/\\:]/.test(stackName.trim()))||
+       epsg&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(saveAs))
+      throw Error('Choose one destination and a compatible export format.');
+    if(epsg)parseExportCRS(String(epsg));
+    const plan={table,mode,currentKey,importKey,stack,name:stackName,overwrite,
+      fields:fields.map((column,i)=>({column,field:targets?.[i]??column}))};
+    const result=await host.merge(epoch,plan);
     current();
     const preview=stack?toolPreview(result,initial.rows):mergePreview(result,initial.rows);
+    if(saveAs){
+      await host.tableTool({type:'save-as',epoch,filename:result.name,stackPlan:plan,stackRows:preview.count,format:saveAs,epsg});
+      return {epoch,format:saveAs,total:preview.count,awaitingInput:true,...result.stack};
+    }
     const summary=stack?{name:result.name,...result.stack}:{matched:result.matched,unmatched:result.unmatched,unused:result.unused};
     const sample=stack?result.preview.slice(0,10).map(r=>({keys:r.keys,values:[r.value,...(r.extra??[])]})):
       result.keys.slice(0,10).map((key,i)=>({keys:[key],values:result.fields.map(f=>f.values[i])}));
