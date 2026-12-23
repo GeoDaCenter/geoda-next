@@ -22,7 +22,8 @@ const csvWindow=()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL()
 const js=(w,fn)=>w.webContents.executeJavaScript('('+fn.toString()+')()');
 async function run(){
   await app.whenReady();
-  const timeout=setTimeout(()=>{console.error('Controls timeout');app.exit(1)},55000);
+  const cycles=process.argv.includes('--phase510')?require('./lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
+  const timeout=setTimeout(()=>{console.error('Controls timeout');app.exit(1)},55000+40000*cycles);
   const project=path.join(tmp,'project.gda');
   const roundTrip=process.argv.includes('--save-restore');
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
@@ -42,7 +43,7 @@ async function run(){
     stage==='--phase513'?require('./visit513.cjs').cartFrame:
     stage==='--phase512'?require('./visit512.cjs').linkedScatterStyle:
     stage==='--phase511'?require('./visit511.cjs').restoreConnectivity:
-    stage==='--phase510'?require('./visit510.cjs').switchReplay:
+    stage==='--phase510'?h=>require('./visit510.cjs').switchReplay(h,cycles):
     stage==='--phase508'?require('./visit508.cjs').plotOpacity:
     stage==='--phase507'?require('./visit507.cjs').transparencyProfile:
     stage==='--phase506'?require('./visit506.cjs').independentColors:

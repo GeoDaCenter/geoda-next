@@ -39,7 +39,7 @@ if ((weights22 || rates19 || multivariate20) && (sustained || process.env.GEODA_
 const book=require('../../apps/shared/visit.cjs').webVisit(process.argv);
 if(book && (sustained || capacity || process.env.GEODA_HEADLESS!=='1'))
   throw Error('Use GEODA_HEADLESS=1 for chapter tests, without performance flags.');
-const cycles=book===141?require('./lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
+const cycles=[141,510].includes(book)?require('./lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
 const book17=book || weights22 || multivariate20 || rates19 || association18;
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
 const entry = book ? 'web-visit'+book :

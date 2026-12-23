@@ -1,7 +1,8 @@
 const {repeatLesson}=require('./lesson-session.cjs');
 const {workspaceCommand}=require('../../apps/shared/workspaceCommands.mjs');
 
-async function switchReplay({call,toolbar,table=toolbar,menu}){
+async function switchReplay({call,toolbar,table=toolbar,menu},cycles=0,progress=console.log){
+  const count=cycles||2,start=cycles?0:43;
   const state=params=>call('geoda_workspace_state',params||{});
   const wait=async f=>{
     for(let i=0;i<280;i++){const v=await f();if(v)return v;await new Promise(r=>setTimeout(r,22))}
@@ -40,9 +41,11 @@ async function switchReplay({call,toolbar,table=toolbar,menu}){
     const value=await call(name,args);
     if(name==='geoda_layer_activate')versions.push([args.epoch,value.epoch,value.name]);
     return value;
-  },2,()=>{},0,43);
-  if(lesson.requests!==64||lesson.restores!==4||lesson.selectedRows!==17||lesson.periods!==6||
-     lesson.tableUndos!==2||lesson.rejected!==6||versions.map(v=>v[2]).join()!=='Oaxaca,Guerry,Oaxaca,Guerry')
+  },count,progress,cycles?1000:0,start);
+  const selected=Array.from({length:count},(_,i)=>1+(start+i)%9).reduce((a,b)=>a+b,0);
+  if(lesson.requests!==8+28*count||lesson.restores!==2*count||lesson.selectedRows!==selected||
+     lesson.periods!==3*count||lesson.tableUndos!==count||lesson.rejected!==3*count||
+     versions.length!==2*count||versions.some((v,i)=>v[2]!==['Oaxaca','Guerry'][i%2]))
     throw Error(JSON.stringify({lesson,versions}));
   const before=await state();
   const {epoch,revision}=before;
