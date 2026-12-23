@@ -117,15 +117,9 @@ export function OverviewVariables({theme,onChange,standalone,close}){
     <p><button type="button" onClick={()=>ref.current.close()}>Done</button></p>
   </dialog>;
 }
-export function compactLegend(legend) {
-  // Preserve distinct intervals and expose unrounded endpoints in the tooltip.
-  const endpoints = [
-    ...new Set(legend.flatMap(({ label }) => label.match(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [])),
-  ];
-  let precision = 4;
-  const compact = (value) => Number.isSafeInteger(Number(value)) ? String(Number(value)) : String(Number(Number(value).toPrecision(precision)));
-  while (precision < 17 && new Set(endpoints.map(compact)).size < endpoints.length) precision++;
-  return compact;
+// Round only the displayed interval. Class membership and tooltips use the original values.
+export function compactLegend() {
+  return value => String(Number(Number(value).toFixed(3)));
 }
 
 import {LegendDock,useLegendClick} from './LegendDock.jsx';

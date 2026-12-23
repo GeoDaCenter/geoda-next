@@ -203,6 +203,11 @@ impl Legend {
         let Some(entries) = theme["legend"].as_array() else {
             return;
         };
+        let custom_labels = data.theme.method.strip_prefix("custom:").is_some_and(|title| {
+            theme["profiles"].as_array().is_some_and(|profiles| {
+                profiles.iter().any(|p| p["title"] == title && p["labels"].is_array())
+            })
+        });
         self.order = (0..entries.len())
             .map(|j| style["order"][j].as_u64().unwrap_or(j as u64) as usize)
             .collect();
@@ -287,7 +292,12 @@ impl Legend {
             } else {
                 format!("({total})")
             };
-            let label = label(e["label"].as_str().unwrap_or(""), style, &data.theme.method);
+            let raw = e["label"].as_str().unwrap_or("");
+            let label = if custom_labels {
+                raw.to_owned()
+            } else {
+                label(raw, style, &data.theme.method)
+            };
             let tied = tied_count(e);
             let ties = if tied > 0 {
                 if base.chinese() { format!("{tied} 并列") } else { format!("{tied} tied") }
@@ -421,12 +431,15 @@ pub(crate) fn number(n: u64) -> String {
 
 fn label(s: &str, style: &serde_json::Value, method: &str) -> String {
     let sci = style["scientific"].as_bool() == Some(true);
-    if method == "unique" || method.starts_with("custom:") || (!sci && style["precision"].is_null())
-    {
+    if method == "unique" {
         return s.into();
     }
-    let digits = style["precision"].as_u64().unwrap_or(4).min(15) as usize;
-    let mut label = String::new();
+    let precision = style["precision"].as_u64();
+    let digits = precision.unwrap_or(3).min(15) as usize;
+    let (prefix, s) = s.rsplit_once(" · ").map_or(("", s), |(prefix, interval)| {
+        (&s[..prefix.len() + " · ".len()], interval)
+    });
+    let mut label = String::from(prefix);
     let mut token = String::new();
     for c in s.chars().chain(std::iter::once(' ')) {
         if c.is_ascii_digit() || ".-+eE".contains(c) {
@@ -434,11 +447,17 @@ fn label(s: &str, style: &serde_json::Value, method: &str) -> String {
             continue;
         }
         if let Ok(v) = token.parse::<f64>() {
-            label.push_str(&if sci {
-                format!("{v:.digits$e}")
+            if sci {
+                label.push_str(&format!("{v:.digits$e}"));
             } else {
-                format!("{v:.digits$}")
-            });
+                let formatted = format!("{v:.digits$}");
+                let displayed = if precision.is_none() {
+                    formatted.trim_end_matches('0').trim_end_matches('.')
+                } else {
+                    &formatted
+                };
+                label.push_str(if displayed == "-0" { "0" } else { displayed });
+            }
         } else {
             label.push_str(&token)
         }
@@ -448,6 +467,16 @@ fn label(s: &str, style: &serde_json::Value, method: &str) -> String {
     label.pop();
     label
 }
+#[test]
+fn automatic_precision_only_rounds_displayed_intervals() {
+    let auto = serde_json::Value::Null;
+    assert_eq!(label("[-0.0001, 12345.67891)", &auto, "geoquantile"), "[0, 12345.679)");
+    assert_eq!(label("≤ 1.20004", &auto, "custom:Auto"), "≤ 1.2");
+    assert_eq!(label("1.23456", &auto, "unique"), "1.23456");
+    assert_eq!(label("1 SD · > 1.23456", &auto, "stddev"), "1 SD · > 1.235");
+    assert_eq!(label("≤ 1.23456", &serde_json::json!({"precision":2}), "geoquantile"), "≤ 1.23");
+}
+
 #[test]
 fn chicago_break_ties_match_web() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");

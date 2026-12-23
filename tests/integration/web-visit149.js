@@ -1,3 +1,5 @@
+import {legendLabel} from '../../apps/shared/Map33.jsx';
+import {compactLegend} from '../../apps/shared/Theme.jsx';
 import {runMenuTest} from './web-menu-driver.js';
 runMenuTest(async({call})=>{
   const q=s=>document.querySelector(s),frame=()=>new Promise(requestAnimationFrame);
@@ -23,6 +25,15 @@ runMenuTest(async({call})=>{
   q('[data-sample=Oaxaca]').click();
   const dock='.map-window>.legend-dock',plot='.map-window>.plot.map';
   await wait(()=>q(dock+' .gda-class-content')&&q(plot)?.clientWidth,'legend');
+  const raw='[-0.0001, 12345.67891)';
+  if(legendLabel({method:'geoquantile'},raw,compactLegend())!=='[0, 12345.679)'||
+    legendLabel({method:'unique'},'1.23456',compactLegend())!=='1.23456')
+    throw Error('Automatic legend precision');
+  const classes=()=>[...document.querySelectorAll(dock+' .gda-class-content')];
+  const classification=()=>[q(dock+' .gda-legend').dataset.breaks,...classes().map(b=>b.dataset.count)].join('|');
+  const original=classification();
+  if(classes().some(b=>/\.\d{4}/.test(b.querySelector('.gda-class-label').textContent)))
+    throw Error('Expected at most three decimal places in legend');
   const width=q(plot).clientWidth;
   const left=q(plot).getBoundingClientRect().left,origin=q(dock).getBoundingClientRect().left;
   if(Math.abs(origin-left)>1||
@@ -44,6 +55,7 @@ runMenuTest(async({call})=>{
   await frame();
   q('#legend-apply').click();
   await wait(()=>!q('#legend-options'),'apply');
+  if(classification()!==original)throw Error('Precision changed class boundaries or counts');
   const {epoch}=await call('geoda_workspace_state',{});
   const {view}=await call('geoda_view_open',{epoch,kind:'mapView',fields:['DIS20'],style:'geojenks',k:3});
   await wait(()=>q('.stat-panel>.legend-dock .stat-legend'),'independent legend');

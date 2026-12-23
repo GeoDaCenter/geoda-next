@@ -15,7 +15,7 @@ export function legendLabel(theme,label,auto,style=theme.mapStyle){
   const at=label.lastIndexOf(' · ')+3;
   const start=at===2?0:at;
   const format=s=>{
-    if(style?.scientific)return Number(s).toExponential(style.precision??4);
+    if(style?.scientific)return Number(s).toExponential(style.precision??3);
     if(style?.precision!=null){
       const formatted=Number(s).toFixed(style.precision);
       return style.trimZeros&&formatted.includes('.')?formatted.replace(/\.?0+$/,''):formatted;
