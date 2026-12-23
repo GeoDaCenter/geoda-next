@@ -507,7 +507,7 @@ mod tests {
         let mut image = base.image(Kind::Map, layout, 1., false, &d);
         assert!(image.data().chunks_exact(4).all(|px| px == [20, 29, 39, 255]));
         crate::map_bar::paint(&mut image, 1., &d, &base);
-        assert_eq!(image.pixel(3, 3).unwrap().red(), 24);
+        assert_eq!(image.pixel(3, 3).unwrap().red(), 29);
         assert_eq!(d.theme.metadata(), theme);
     }
 

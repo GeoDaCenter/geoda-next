@@ -12,7 +12,12 @@ runMenuTest(async({call,menu})=>{
   await wait(()=>q('[data-tool=OPEN]:enabled'));
   const {epoch}=await call('geoda_open_sample',{name:'Carjackings'});
   await wait(()=>q('.map-close')&&q('.legend-grip'));
-  const buttons=[...document.querySelectorAll('.map-tools button')].map(el=>el.id);
+  const panel=q('.map-close').closest('.panel');
+  if(panel.querySelector('.panel-title')||!panel.querySelector('.map-toolbar-row .map-close')||
+    panel.querySelector('.map-tools').getBoundingClientRect().top-panel.getBoundingClientRect().top>8||
+    !panel.querySelector('.plot.map').clientWidth||!panel.querySelector('.legend-grip').clientWidth)
+    throw Error('Map must start with its toolbar and retain the close button, map and legend');
+  const buttons=[...document.querySelectorAll('.map-tools > button')].map(el=>el.id);
   if(buttons.length!==10||buttons.at(-1)!=='layer-refresh'||q('.map-open,#layer-palette'))
     throw Error('Unexpected map tools '+buttons);
   q('#layer-settings').click();
@@ -33,7 +38,7 @@ runMenuTest(async({call,menu})=>{
   await wait(()=>!q('#legend-options'));
   await call('geoda_map_legend',{width:268});
   await call('geoda_map_view',{camera:[.4,.5,2]});
-  q('#INVERT').click();
+  q('#layer-invert').click();
   const selected=()=>q('.map-selection strong')?.textContent==='1,412 / 1,412 selected';
   await wait(selected);
   q('[data-tool=TABLE]').click();

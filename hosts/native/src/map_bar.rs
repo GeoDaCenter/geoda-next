@@ -3,8 +3,7 @@ use crate::model::{Data, Kind};
 use std::sync::OnceLock;
 use tiny_skia::{Paint, Pixmap, PixmapPaint, Rect, Transform};
 
-pub const HEIGHT: f32 = 68.;
-const TITLE: f32 = 34.;
+pub const HEIGHT: f32 = 34.;
 const TOOLS: [&str; 10] = [
     "select",
     "invert",
@@ -66,6 +65,7 @@ pub fn status_hit(x: f32, w: f32, data: &Data) -> Option<&'static str> {
 // The status bar shares the legend overlay, so a selection changes neither
 // the projection nor the cached basemap.
 pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
+    paint_attribution(pix, dpi, data, base);
     if !data.theme.show_status() {
         return;
     }
@@ -104,7 +104,7 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
 }
 
 pub fn hit([x, y]: [f32; 2], width: f32, data: &Data) -> Option<&'static str> {
-    if !(TITLE..HEIGHT).contains(&y) {
+    if !(0.0..HEIGHT).contains(&y) {
         return None;
     }
     let index = (0..TOOLS.len()).find(|&i| {
@@ -184,19 +184,13 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     };
     let width = pix.width() as f32 / dpi;
     rect(pix, 0., 0., width, HEIGHT, if base.dark { [29, 41, 55] } else { [248, 250, 252] });
-    rect(pix, 0., 0., width, TITLE - 1., if base.dark { [24, 34, 47] } else { [255, 255, 255] });
-    rect(pix, 0., TITLE - 1., width, 1., if base.dark { [57, 77, 97] } else { [220, 230, 238] });
     rect(pix, 0., HEIGHT - 1., width, 1., if base.dark { [57, 77, 97] } else { [205, 218, 228] });
-    base.draw_label(pix, [14., 22.], "Map", dpi, 14., true, if base.dark { [226, 237, 248] } else { [30, 67, 97] });
-    let field = base.fit_text(&data.theme.field, width - 84., dpi, 12., true);
-    let field_x = width - 14. - base.measure(&field, dpi, 12., true);
-    base.draw_label(pix, [field_x, 21.], &field, dpi, 12., true, if base.dark { [176, 200, 222] } else { [85, 114, 139] });
     if width >= 322. {
         for i in [4, 8] {
             rect(
                 pix,
                 slot(i, width)[0] - 5.,
-                TITLE + 7.,
+                7.,
                 1.,
                 20.,
                 if base.dark { [83, 100, 118] } else { [178, 196, 207] },
@@ -206,14 +200,14 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     let current = serde_json::to_value(data.map_tool).unwrap();
     for (i, icon) in icons.iter().enumerate() {
         let [x, w] = slot(i, width);
-        let opacity = if hit([x, TITLE + 16.], width, data).is_some() {
+        let opacity = if hit([x, 16.], width, data).is_some() {
             1.
         } else {
             0.35
         };
         if current == TOOLS[i] || (TOOLS[i] == "baseOptions" && data.basemap()) {
-            rounded(pix, dpi, [x, TITLE + 3., w, 27.], 5., 0x648f91);
-            rounded(pix, dpi, [x + 1., TITLE + 4., w - 2., 25.], 4., if base.dark { 0x305862 } else { 0xd9f1ed });
+            rounded(pix, dpi, [x, 3., w, 27.], 5., 0x648f91);
+            rounded(pix, dpi, [x + 1., 4., w - 2., 25.], 4., if base.dark { 0x305862 } else { 0xd9f1ed });
         }
         let scale = dpi * 22. / icon.width() as f32;
         pix.draw_pixmap(
@@ -231,11 +225,16 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
                 0.,
                 scale,
                 (x + (w - 22.) / 2.) * dpi,
-                (TITLE + 6.) * dpi,
+                6. * dpi,
             ),
             None,
         );
     }
+}
+
+// Keep credits visible when the toolbar is too narrow to fit them beside the buttons.
+fn paint_attribution(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
+    let width = pix.width() as f32 / dpi;
     let source = if data.basemap() && base.has_frame(data.camera) {
         "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors"
     } else if data.basemap() {
@@ -245,22 +244,18 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     };
     let [left, button] = slot(TOOLS.len() - 1, width);
     let x = left + button + 10.;
-    if base.measure(source, dpi, 11., false) <= width - x - 5. {
-        base.draw_label(
-            pix,
-            [x, TITLE + 21.],
-            source,
-            dpi,
-            11.,
-            false,
-            if base.dark { [183, 207, 221] } else { [65, 91, 112] },
-        );
+    let ink = if base.dark { [183, 207, 221] } else { [65, 91, 112] };
+    let paper = if base.dark { 0x1d2937 } else { 0xf8fafc };
+    let size = base.measure(source, dpi, 11., false);
+    if size <= width - x - 5. {
+        rounded(pix, dpi, [x - 2., 5., size + 4., 23.], 0., paper);
+        base.draw_label(pix, [x, 21.], source, dpi, 11., false, ink);
     } else {
-        // Keep the full attribution on narrow maps as a second line in the header.
-        rect(pix, 0., 0., width, TITLE - 1., if base.dark { [24, 34, 47] } else { [255, 255, 255] });
-        base.draw_label(pix, [12., 14.], "Map", dpi, 13., true, if base.dark { [226, 237, 248] } else { [30, 67, 97] });
-        base.draw_label(pix, [field_x, 14.], &field, dpi, 12., true, if base.dark { [176, 200, 222] } else { [85, 114, 139] });
-        base.draw_label(pix, [12., 28.], source, dpi, 9., false, if base.dark { [183, 207, 221] } else { [65, 91, 112] });
+        let y = pix.height() as f32 / dpi - status_height(Kind::Map, data) - 15.;
+        let w = base.measure(source, dpi, 9., false) + 8.;
+        let x = (width - w).max(0.);
+        rounded(pix, dpi, [x, y, w, 15.], 0., paper);
+        base.draw_label(pix, [x + 4., y + 11.], source, dpi, 9., false, ink);
     }
 }
 
@@ -287,6 +282,7 @@ fn toolbar_targets_do_not_overlap_the_map() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo/Guerry.geojson"),
     )
     .unwrap();
+    assert_eq!(HEIGHT, 34.);
     assert_eq!(TOOLS.last(), Some(&"refresh"));
     assert_eq!(TOOLS.iter().filter(|&&id| id == "layers").count(), 1);
     assert!(!TOOLS.contains(&"legendOptions"));
@@ -297,14 +293,14 @@ fn toolbar_targets_do_not_overlap_the_map() {
             assert!(left >= end && left + w <= width);
             end = left + w;
             let x = left + w / 2.;
-            assert_eq!(hit([x, TITLE + 15.], width, &d), Some(*name));
-            assert_eq!(hit([x, TITLE - 1.], width, &d), None);
+            assert_eq!(hit([x, 15.], width, &d), Some(*name));
+            assert_eq!(hit([x, -1.], width, &d), None);
             assert_eq!(hit([x, HEIGHT], width, &d), None);
         }
-        assert_eq!(hit([end + 4., TITLE + 15.], width, &d), None);
+        assert_eq!(hit([end + 4., 15.], width, &d), None);
     }
     let mut pix = Pixmap::new(960, 320).unwrap();
     paint(&mut pix, 2., &d, &crate::Base::load(&d));
-    assert_eq!(pix.pixel(25, 135).unwrap().alpha(), 255);
-    assert_eq!(pix.pixel(25, 136).unwrap().alpha(), 0);
+    assert_eq!(pix.pixel(25, 67).unwrap().alpha(), 255);
+    assert_eq!(pix.pixel(25, 68).unwrap().alpha(), 0);
 }

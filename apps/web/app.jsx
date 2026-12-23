@@ -1312,12 +1312,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         <canvas ref={canvas} hidden={noPlots} aria-hidden="true" />
         {panels.map((title, i) => (
           <div className="panel" key={title} hidden={i===0&&!mapVisible} ref={i===0?mapPanel:null}>
-            <div className="panel-title">
+            {i!==0&&<div className="panel-title">
               {title}
               <small>
                 {
                   [
-                    mapDisabled || theme.field,
                     theme.y + ' × ' + theme.x + (Number.isFinite(s[6])?' · Selected OLS '+s[6].toFixed(4):''),
                     theme.x + ' · 8 bins',
                     analysis &&
@@ -1328,17 +1327,19 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
                         format(analysis.stats.global_p),
                     mapDisabled || 'α = ' + analysis?.config.alpha,
                     mapDisabled || analysis?.config.field,
-                  ][i]
+                  ][i-1]
                 }
               </small>
-              {i===0&&<button type="button" className="map-close" aria-label="Close map" title="Close map"
-                onClick={()=>setMapWindow(false)}>×</button>}
-            </div>
+            </div>}
             {i===0&&<>
-              {mapVisible&&<Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
+              {mapVisible&&<div className="map-toolbar-row">
+                <Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
                 selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length}
                 counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>openSource({overlay:true})}
-                autoSettings={settingsEpoch===epoch} settingsShown={()=>setSettingsEpoch(null)}/>}
+                autoSettings={settingsEpoch===epoch} settingsShown={()=>setSettingsEpoch(null)}/>
+                <button type="button" className="map-close" aria-label="Close map" title="Close map"
+                  onClick={()=>setMapWindow(false)}>×</button>
+              </div>}
               {(mapVisible||hasSpatial)&&<OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>}
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
