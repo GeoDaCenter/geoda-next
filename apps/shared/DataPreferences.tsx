@@ -112,7 +112,30 @@ export function saveSqliteMetadata(show: boolean) {
   }
 }
 
+const stopKey = 'geoda-next.auto-weight-stop.v1';
+export const defaultStop = 0.0001;
+
+export function stoppingCriterion(text: string) {
+  const value = Number(text);
+  return value > 0 && value < 1 ? value : null;
+}
+
+export function readWeightStop() {
+  try { return stoppingCriterion(localStorage.getItem(stopKey) ?? '') ?? defaultStop; }
+  catch { return defaultStop; }
+}
+
+export function saveWeightStop(stop: number) {
+  try {
+    if (stop === defaultStop) localStorage.removeItem(stopKey);
+    else if (stoppingCriterion(String(stop)) !== null) localStorage.setItem(stopKey, String(stop));
+    else throw Error();
+  } catch { throw Error('Could not save this preference.'); }
+}
+
 type Props = {
+  stop: string;
+  changeStop: (value: string) => void;
   dateFormats: string;
   changeFormats: (value: string) => void;
   showMetadata: boolean;
@@ -126,7 +149,7 @@ type Props = {
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, dateFormats, changeFormats, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, dateFormats, changeFormats, stop, changeStop, t}: Props) {
   const example = 123.456789123;
   return <>
     <fieldset>
@@ -163,6 +186,15 @@ export function DataPreferences({digits, change, csvt, changeCsvt, timeout, chan
       <input type="checkbox" id="pref-csvt" checked={csvt} onChange={e => changeCsvt(e.target.checked)}/>
     </label>
     <small>{t('Save As bundles the CSV and its field types in one ZIP.')}</small>
+  </fieldset>
+  <fieldset>
+    <legend>{t('Clustering')}</legend>
+    <label>
+      {t('Stop criterion for auto-weighting')}
+      <input id="pref-auto-weight-stop" type="number" step="any" value={stop} required
+        aria-invalid={stoppingCriterion(stop)===null} onChange={e=>changeStop(e.target.value)}/>
+    </label>
+    <small>{t('Stop when the search interval is this narrow. Smaller values allow more trials.')}</small>
   </fieldset>
   </>;
 }

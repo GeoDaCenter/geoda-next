@@ -58,6 +58,10 @@ function regionOptions(kind,fields,o,editing=false){
      !int(starts,1,1000)||!int(iterations,1,10000)||!int(seed,1,2147480000)||!int(neighbors,1,5000)||
      !['random','kmeans++'].includes(init)||!Number.isFinite(bound)||bound<0||!text(boundField)||bound&&!boundField||
      (boundField||init==='random')&&(mode!=='repair'||method!=='kmeans'||indicator))return null;
+  if(o.autoWeightStop!==undefined){
+    if(mode!=='auto'||!Number.isFinite(o.autoWeightStop)||o.autoWeightStop<=0||o.autoWeightStop>=1)return null;
+    out.autoWeightStop=o.autoWeightStop;
+  }
   if(method==='ward'){
     const {linkage='ward',distance='euclidean'}=o;
     if(!['ward','single','complete','average'].includes(linkage)||

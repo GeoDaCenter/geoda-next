@@ -1,4 +1,5 @@
 import React from 'react';
+import {usePlotText} from './locale.jsx';
 
 export function interval67(trace){
   let lo=0,hi=1;
@@ -16,6 +17,7 @@ export function caption67(id){
 const key=percent=>'w'+Math.round(percent*100);
 
 export function Assessment67({result,view,change,onSelect}){
+  const t=usePlotText();
   const {assessment:a,spatial:s}=result;
   const order=['attributes',...Object.keys(a.entries).filter(k=>k.startsWith('w')).sort((x,y)=>+x.slice(1)- +y.slice(1)),
     ...['schc','skater','redcap'].filter(k=>a.entries[k])];
@@ -30,54 +32,53 @@ export function Assessment67({result,view,change,onSelect}){
     return <tr key={i}>
       <th>{i+1}</th><td>{row.lo.toFixed(6)}</td><td>{row.hi.toFixed(6)}</td><td>{row.weight.toFixed(6)}</td>
       <td><button type="button" data-weight-step={i+1} onClick={()=>change(id)} aria-pressed={view===id}>{row.applied.toFixed(2)}</button></td>
-      <td>{row.components}</td><td>{row.connected?'Decrease weight':'Increase weight'}</td>
+      <td>{row.components}</td><td>{t(row.connected?'Decrease weight':'Increase weight')}</td>
       <td>{ratio(snap).toFixed(6)}</td>
     </tr>;
   };
   return <section data-assessment={view}>
     {s.mode==='auto'&&<details>
-      <summary>Bisection · {s.trace.length} trials</summary>
-      <p>Start with [0, 1]. Test each midpoint using the whole percentage on the slider. Click a weight to inspect its map.</p>
+      <summary>{t('Bisection')} · {s.trace.length} {t('trials')}</summary>
+      <p>{t('Start with [0, 1]. Test each midpoint using the whole percentage on the slider. Click a weight to inspect its map.')}</p>
       <div style={{overflow:'auto',maxHeight:260}}><table>
-        <thead><tr>{['Step','Lower','Upper','Test','Slider','Components','Next','BSS / TSS'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+        <thead><tr>{['Step','Lower','Upper','Test','Slider','Connected components','Next','BSS / TSS'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
         <tbody>{interval67(s.trace).map(step)}</tbody>
       </table></div>
-      <p>Stop once the interval is no wider than 0.0001 or the midpoint leaves the 1–99% range. If no midpoint succeeds, check 100%.</p>
+      <p>{t('Stop when the interval width reaches {stop} or the midpoint leaves 1–99%. If no midpoint succeeds, check 100%.').replace('{stop}',s.autoWeightStop)}</p>
     </details>}
-    <h3>Assess fit and contiguity</h3>
-    <p>Compare the same variables and weights graph across methods. Each ratio uses the indicated variables alone.
-      Join ratio counts neighbors in the same group. Select a row to change the map and the result saved below.</p>
+    <h3>{t('Assess fit and contiguity')}</h3>
+    <p>{t('Compare methods using the same variables and weights graph. Each fit uses only the variables shown. The join ratio is the fraction of neighboring pairs in the same cluster. Choose a row to change the map and the result to save.')}</p>
     <div style={{overflowX:'auto'}}><table>
-      <thead><tr>{['Solution','K','Attribute fit','XY fit','Join ratio','Split groups','Singletons'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <thead><tr>{['Solution','K','Attribute fit','XY fit','Join ratio','Split groups','Singletons'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
       <tbody>{order.map(id=>{
         const {audit,metrics:m}=a.entries[id];
         const pct=100*(audit.links?audit.joins/audit.links:0);
-        return <tr key={id} data-evaluation={id} style={id===view?{background:'#dcefee'}:{}}>
+        return <tr key={id} data-evaluation={id} style={id===view?{background:'rgba(48,168,154,.18)'}:{}}>
           <th><button type="button" data-review={id} aria-pressed={id===view} onClick={()=>change(id)}>
-            {caption67(id)}{id===a.chosen?' · Run':''}</button></th>
+            {t(caption67(id))}{id===a.chosen?' · '+t('Run'):''}</button></th>
           <td>{m.sizes.length}</td><td>{m.betweenRatio.toFixed(6)}</td><td>{audit.spatialRatio.toFixed(6)}</td>
-          <td title={audit.joins+' / '+audit.links} style={{background:'linear-gradient(90deg,#cae6ef '+pct+'%, transparent '+pct+'%)'}}>
+          <td title={audit.joins+' / '+audit.links} style={{background:'linear-gradient(90deg,rgba(56,156,192,.24) '+pct+'%, transparent '+pct+'%)'}}>
             {audit.links?(audit.joins/audit.links).toFixed(4):'—'}</td>
           <td>{audit.fragments.length}</td><td>{m.sizes.filter(n=>n===1).length}</td>
         </tr>;
       })}</tbody>
     </table></div>
-    <small>A split group has more than one connected component.</small>
-    {a.skipped.map(({method,reason})=><p className="note21" key={method}>{caption67(method)} · {reason}</p>)}
-    {a.isolates.length>0&&<button type="button" onClick={()=>select(a.isolates)}>Select isolated observations ({a.isolates.length})</button>}
-    {eligible.length>0&&<p>The best attribute fit among the contiguous XY rows shown is at {caption67(eligible[0])}.
-      The search tests a limited set of weights, including two slider positions on either side of {applied.toFixed(2)}. A global optimum is not guaranteed.</p>}
+    <small>{t('A split group has more than one connected component.')}</small>
+    {a.skipped.map(({method,reason})=><p className="note21" key={method}>{t(caption67(method))} · {t(reason)}</p>)}
+    {a.isolates.length>0&&<button type="button" onClick={()=>select(a.isolates)}>{t('Select isolated observations')} ({a.isolates.length})</button>}
+    {eligible.length>0&&<p>{t('Best attribute fit among the contiguous XY results shown')} · {caption67(eligible[0])}<br/>
+      {t('Only a subset of weights was tested, including two slider positions on each side of {applied}. Other weights may fit better.').replace('{applied}',applied.toFixed(2))}</p>}
     <div className="top21">
-      <strong data-review-label="">Map · {caption67(view)}</strong>
-      {view!==a.chosen&&<button type="button" onClick={()=>change(a.chosen)}>Return to run</button>}
+      <strong data-review-label="">{t('Map')} · {t(caption67(view))}</strong>
+      {view!==a.chosen&&<button type="button" onClick={()=>change(a.chosen)}>{t('Return to run')}</button>}
     </div>
     {current.audit.fragments.length>0&&<details open>
-      <summary>Inspect disconnected clusters</summary>
-      <p>Choose a component to highlight only its members.</p>
+      <summary>{t('Inspect disconnected clusters')}</summary>
+      <p>{t('Choose a component to highlight only its members.')}</p>
       {current.audit.fragments.map(g=><div key={g.id} className="top21">
-        <b>Cluster {g.id}</b>
+        <b>{t('Cluster')} {g.id}</b>
         {g.parts.map((slots,j)=><button type="button" key={j} data-fragment={g.id+'-'+j} onClick={()=>select(slots)}>
-          Part {j+1} · {slots.length}</button>)}
+          {t('Part')} {j+1} · {slots.length}</button>)}
       </div>)}
     </details>}
   </section>;

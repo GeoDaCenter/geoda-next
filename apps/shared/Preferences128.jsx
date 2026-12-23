@@ -1,5 +1,5 @@
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
-import {showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
+import {defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './Calculator17.mjs';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
@@ -11,6 +11,7 @@ import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from '.
 export function Preferences128({state,onClose}){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState(undefined);
   const [metadata,setMetadata]=useState(undefined);
+  const [stop,setStop]=useState(undefined);
   const [patterns,setPatterns]=useState(undefined);
   const [http,setHttp]=useState(undefined);
   const [csvt,setCsvt]=useState(undefined);
@@ -34,8 +35,11 @@ export function Preferences128({state,onClose}){
       if(seconds===null){setTab('Data');throw Error('Enter a whole number of seconds from 0 to 2147483.')}
       const formats=patterns===undefined?undefined:parseDateFormats(patterns);
       if(formats===null){setTab('Data');throw Error('Enter 1–32 distinct date or time formats separated by commas.')}
+      const criterion=stop===undefined?undefined:stoppingCriterion(stop);
+      if(criterion===null){setTab('Data');throw Error('Enter a number greater than 0 and less than 1.')}
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      if(criterion!==undefined){saveWeightStop(criterion);setStop(undefined)}
       if(formats){saveDateFormats(formats);setPatterns(undefined)}
       if(digits!==undefined){saveTableDigits(digits);setDigits(undefined)}
       if(metadata!==undefined){saveSqliteMetadata(metadata);setMetadata(undefined)}
@@ -96,7 +100,8 @@ export function Preferences128({state,onClose}){
         <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
       <p>{t('Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.')}</p>
-      </>:<DataPreferences t={t} dateFormats={patterns??readDateFormats().join(', ')}
+      </>:<DataPreferences t={t} stop={stop??String(readWeightStop())}
+        changeStop={v=>{setStop(v);status(false);warn('')}} dateFormats={patterns??readDateFormats().join(', ')}
         changeFormats={v=>{setPatterns(v);status(false);warn('')}} showMetadata={metadata??showSqliteMetadata()}
         changeMetadata={v=>{setMetadata(v);status(false);warn('')}} timeout={http??String(readHttpTimeout())}
         changeTimeout={v=>{setHttp(v);status(false);warn('')}} csvt={csvt??readCsvt()}
@@ -105,7 +110,7 @@ export function Preferences128({state,onClose}){
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>

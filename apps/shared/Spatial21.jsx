@@ -5,6 +5,7 @@ import {VariablePicker} from './VariablePicker.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useRef} from 'react';
 import {usePlotText} from './locale.jsx';
+import {readWeightStop} from './DataPreferences.tsx';
 import {randomSeed128} from './preferences128.mjs';
 import {ReportTextArea} from './TextReport.jsx';
 import {populationFloor,repairText} from './Partition18.jsx';
@@ -69,6 +70,7 @@ export function regionalSummary(keys,r){
   return {...clusterSummary(keys,values,m.sizes),components:m.components,ratio:m.betweenRatio,
     within:m.withinSS,total:m.totalSS,centers:statistics.centers,fields:statistics.fields,
     ...(statistics.rawCenters?{sourceIds:statistics.sourceIds,rawCenters:statistics.rawCenters,clusterWithin:statistics.within}:{}),
+    ...(s?.mode==='auto'?{autoWeightStop:s.autoWeightStop,trials:s.trace.length}:{}),
     ...(s?{weight:s.weight,applied:s.applied,bound:s.bound,moves:s.moves.length,
       before:s.before?.metrics,changed:s.before?.values.filter((v,i)=>v!==values[i]).length}: {})};
 }
@@ -138,6 +140,7 @@ export function RegionResults({labelFor=f=>f,hideMap=false,onSaveError,page,styl
       <p>{t('Run weighting')} · <strong data-auto-weight="">{s.weight.toFixed(6)}</strong>　{t('Applied')} · {s.applied.toFixed(2)}<br/>
         {t('Each coordinate')} · {(s.applied/2).toFixed(5)}　{t('Each attribute')} · {((1-s.applied)/r.statistics.fields.length).toFixed(5)}
       </p>
+      {s.mode==='auto'&&<p>{t('Stop criterion for auto-weighting')} · <output data-stop-criterion="">{s.autoWeightStop}</output></p>}
       {s.applied>.5&&<p className="note21">{t('Coordinates carry more weight than the attributes. The reported fit uses the attributes alone.')}</p>}
       {r.assessment?<Assessment67 result={r} change={review} {...{view,onSelect}}/>:<details>
         <summary>{t('Search history')} · {s.trace.length} {t('trials')}</summary>
@@ -204,6 +207,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
     if((changes.mode&&changes.mode!=='include')||(changes.transform&&changes.transform!=='zscore'))changes.inspectAxes=false;
     if(changes.method)changes.seed=changes.method==='pam'?123456789:1;
     const next={...o,...changes,sourceClusters:false};
+    if(next.mode!=='auto')delete next.autoWeightStop;
     if(next.method!=='kmeans'||next.mode!=='repair'||next.indicator)Object.assign(next,{bound:0,boundField:'',init:'kmeans++'});
     if(next.method==='ward'){
       next.linkage??='ward';
@@ -222,6 +226,8 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
     e?.preventDefault();if(busy)return;
     clear();wait(true);
     const next={...settings,weight:+settings.weight,...(!fixed?{seed:random()}:{})};
+    // User runs pick up the profile. Restoring a project replays its exact options.
+    if(e && next.mode==='auto')next.autoWeightStop=readWeightStop();
     try{const fit=await run(spec(next));set(next);show(fit);}
     catch(err){fail(err.message);}
     finally{wait(false)}

@@ -23,6 +23,7 @@ struct Settings {
     k: usize,
     weights: String,
     weight: f64,
+    auto_weight_stop: Option<f64>,
     assess: bool,
     ceara_mercator: bool,
     compare_scale: bool,
@@ -49,6 +50,7 @@ impl Default for Settings {
             k: 12,
             weights: "queen".into(),
             weight: 1.,
+            auto_weight_stop: None,
             assess: false,
             ceara_mercator: false,
             compare_scale: false,
@@ -522,6 +524,36 @@ fn compare_axes(
     Ok(results)
 }
 
+// The criterion applies to the full interval before testing its midpoint.
+// Guard against a stalled midpoint when a caller requests sub-ULP precision.
+fn trial_midpoint(left: f64, right: f64, stop: f64) -> Option<f64> {
+    let mid = (left + right) / 2.;
+    (right - left > stop && mid > left && mid < right && (0.01..=0.99).contains(&mid))
+        .then_some(mid)
+}
+
+#[test]
+fn auto_weight_search_respects_interval_and_slider() {
+    let search = |stop| {
+        let (mut left, mut right) = (0., 1.);
+        let mut trials = 0;
+        while let Some(mid) = trial_midpoint(left, right, stop) {
+            trials += 1;
+            if slider_percent(mid) >= 89 {
+                right = mid;
+            } else {
+                left = mid;
+            }
+        }
+        (trials, right)
+    };
+    assert_eq!(search(0.0001), (14, 0.8900146484375));
+    assert_eq!(search(0.125), (3, 1.));
+    assert_eq!(search(0.0625), (4, 0.9375));
+    assert!(search(f64::MIN_POSITIVE).0 < 60);
+    assert!(trial_midpoint(0., 0.015625, 0.0001).is_none());
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],
@@ -529,6 +561,10 @@ pub(crate) fn run(
     active: Option<&Weights>,
 ) -> Result<Value, String> {
     let mut o: Settings = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    let stop = o.auto_weight_stop.unwrap_or(0.0001);
+    if !(stop > 0. && stop < 1.) || (o.auto_weight_stop.is_some() && o.mode != "auto") {
+        return Err("Auto Weighting requires a stopping criterion between 0 and 1 (exclusive).".into());
+    }
     let n = ds.keys.len();
     if n < 2 || n > 5000 || x.len() > 30 || (!o.indicator.is_empty() && o.mode != "repair") {
         return Err("Choose 2–5,000 observations and up to 30 attributes.".into());
@@ -714,11 +750,7 @@ pub(crate) fn run(
                         // but use whole percentages for every trial.
                         let (mut left, mut right) = (0., 1.);
                         let mut best = None;
-                        while right - left > 0.0001 {
-                            let mid = (left + right) / 2.;
-                            if !(0.01..=0.99).contains(&mid) {
-                                break;
-                            }
+                        while let Some(mid) = trial_midpoint(left, right, stop) {
                             let (ids, ok) = weighted(mid, true)?;
                             if ok {
                                 right = mid;
@@ -834,6 +866,9 @@ pub(crate) fn run(
     }
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,
         "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
+    if o.mode == "auto" {
+        result["spatial"]["autoWeightStop"] = json!(stop);
+    }
     if o.bound > 0. {
         let field = ds.numeric(&o.bound_field);
         let sums = |groups: &Value| -> Vec<f64> {
