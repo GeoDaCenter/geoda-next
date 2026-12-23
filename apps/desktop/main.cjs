@@ -66,11 +66,11 @@ function closeProject(){
   layerWindows.open(latest.project,[]);
   showEmpty();
 }
-function addMapLayer(name){
+function addMapLayer(name,entry){
   if(!latest?.project||latest.project.layers.length>=20||closing||loading||pendingCsv||pendingEdit||pendingAnalysis||sampleRequest)
     throw Error('Cannot add a layer right now.');
   if(!name){
-    panel('connect',{entry:{overlay:true}});
+    panel('connect',{entry:{...entry,overlay:true}});
     return;
   }
   if(!Object.hasOwn(require('../shared/samples.json'),name))throw Error('Unknown sample');
@@ -936,8 +936,11 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
     if(!loading&&!pendingAnalysis&&!pendingEdit&&latest.project.layers.length<20)addMapLayer();
     return;
   }
-  if(action==='OPEN'&&sourceMode(event)==='overlay'&&!loading)return fileDialog('OVERLAY',fileType);
-  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType,['kml','sqlite','gpkg'].includes(fileType)&&typeof base==='string'?base:undefined);
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) {
+    const mode=action==='OPEN'&&sourceMode(event)==='overlay'?'OVERLAY':action;
+    const layer=['kml','sqlite','gpkg'].includes(fileType)&&typeof base==='string'?base:undefined;
+    return fileDialog(mode,fileType,layer);
+  }
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });
@@ -1457,9 +1460,9 @@ app.whenReady().then(async () => {
           if(panels.has('connect'))throw Error('Finish the current layer dialog first');
           mapPanel('layerSettings');
         },
-        addMapLayer(name){
+        addMapLayer(name,entry){
           if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');
-          return addMapLayer(name);
+          return addMapLayer(name,entry);
         },
         openSample:openSampleFromTool,
         tableTool,

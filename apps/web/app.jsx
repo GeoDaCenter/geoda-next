@@ -561,9 +561,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             flushSync(()=>{showMap(true);setSettingsEpoch(latest.current.epoch)});
           },
-          async addMapLayer(id){
+          async addMapLayer(id,entry){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
-            if(!id){flushSync(()=>openSource({overlay:true}));return}
+            if(!id){flushSync(()=>openSource({...entry,overlay:true}));return}
             const version=latest.current.epoch, files=await sample(id);
             if(version!==latest.current.epoch)throw Error('Layer changed while loading the sample.');
             return load(files,undefined,'overlay',null,null,[],true);
