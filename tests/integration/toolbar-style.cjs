@@ -46,4 +46,19 @@ async function inspectIcons(style){
   if(groups!=='TABLE,MAP,categories,HISTOGRAM,clusters,moran-menu,time,regression')throw Error('XRC groups '+groups);
   return layout;
 }
-module.exports={applyIcons,inspectIcons};
+// Probe the actual SVG strokes, including both corners below the sloping grid line.
+function inspectMapOutline(){
+  const tools=document.querySelectorAll('nav[data-classic] > button[data-tool]');
+  const icon=tools[6]?.querySelector('svg[data-classic-hd][data-icon=MAP]');
+  if(tools[5]?.dataset.tool!=='weights22'||!icon||icon.getBoundingClientRect().width<20)
+    throw Error('Missing Maps and Rates icon after Weights Manager');
+  const paths=Array.from(icon.querySelectorAll('path'));
+  const check=(x,y)=>{
+    if(!paths.some(p=>p.isPointInStroke(new DOMPoint(x,y))))
+      throw Error('Open map outline at '+x+', '+y);
+  };
+  for(let y=4;y<=27.5;y+=.5){check(4,y);check(28,y)}
+  for(let x=4;x<=28;x+=.5){check(x,4);check(x,27.5)}
+  return icon.getBoundingClientRect().width;
+}
+module.exports={applyIcons,inspectIcons,inspectMapOutline};

@@ -41,8 +41,8 @@ const art={
   'tools-menu':<>{path('M13 13L16.5 10 29 23Q30 24 28.5 25.5L27 27Q26 28 25 27Z','#dc872b')}
     {path('M5 13L8 10 9 11 11 9Q16 3 24 5L24 6Q18 7 16 12L12 15 11 14 9 16 10 17 8 19 4 15Z',purple)}</>,
   weights22:line('M4 6 10 26 16 6 22 26 28 6',purple,4),
-  MAP:<>{line('M4 4H28V25L4 19Z M13 4 10 20.5 M4 7 12 9 M11.6 12 28 16 M19 14 17 22',purple,1.55)}
-    {line('M4 27.5H28',purple,1.85)}</>,
+  MAP:<>{line('M4 4H28V27.5H4Z',purple,1.55)}
+    {line('M4 19 28 25 M13 4 10 20.5 M4 7 12 9 M11.6 12 28 16 M19 14 17 22',purple,1.55)}</>,
   cartogram:<>{circle(16.7,6.7,4.5,gold)}{circle(8.6,11.4,4,purple)}
     {circle(15,13.6,2.3,sky)}{circle(23.3,15,5.5,green)}{circle(5.5,19.7,3.3,green)}
     {circle(10.8,18,1.7,sky)}{circle(10,24.2,2.6,purple)}{circle(17.9,24.2,5.8,gold)}</>,

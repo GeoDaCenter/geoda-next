@@ -43,6 +43,7 @@ async function desktopToolbar({toolbar,call,drive}){
       }
       return [innerWidth,rows.size,tools[0].querySelector('svg').getBoundingClientRect().width];
     });
+    assert.equal(await toolbar(require('./toolbar-style.cjs').inspectMapOutline),metrics[2]);
     assert.equal(metrics[0],w);
     assert.equal(metrics[1],1);
     result.sizes.push(metrics);
