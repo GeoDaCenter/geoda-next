@@ -3,10 +3,11 @@ import React from 'react';
 import {SaveHierarchy} from './Hierarchy18.jsx';
 import {RegionTable} from './Spatial21.jsx';
 
-export const populationBound=(column,percent)=>Math.floor(column.reduce((s,v)=>s+v,0)*percent/100);
+// Only the printed Ceará presets use whole residents. User-defined sums may be fractional.
+const textbookPopulation=(column,percent)=>Math.floor(column.reduce((s,v)=>s+v,0)*percent/100);
 export function zoningDefaults(method,options,data){
   return {...options,seed:123456789,...(method==='azp'?{k:12,iterations:1}:
-    {boundField:'pop',bound:populationBound(data.columns.pop,10),minSize:1,starts:99,iterations:1})};
+    {boundField:'pop',bound:textbookPopulation(data.columns.pop,10),minSize:1,starts:99,iterations:1})};
 }
 export const annealing={search:'sa',cooling:.8,iterations:5};
 export const zonePresets={
@@ -18,7 +19,7 @@ export const zonePresets={
   schc:{...annealing,starts:1}
 };
 export function populationPreset(percent,pop){
-  return {boundField:'pop',bound:populationBound(pop,percent),minSize:1,
+  return {boundField:'pop',bound:textbookPopulation(pop,percent),minSize:1,
     ...(percent===10?{starts:99,search:'azp',iterations:1,cooling:.85}
       :{starts:9999,search:'sa',iterations:5,cooling:.9})};
 }
@@ -46,13 +47,13 @@ export function ZoningSettings({kind,data,chapter,params,change,schc}){
     {variable && +params.starts>100 && <p>{t('Searching')} {params.starts} {t('initial partitions. This can take longer than a default run.')}</p>}
   </section>
 }
-export function ZoningSummary({result:r,data,selected,onSelect,run,kind,output}){
+export function ZoningSummary({labelFor,result:r,data,selected,onSelect,run,kind,output}){
   const t=usePlotText();
   return <>
     <SaveHierarchy {...{data,run,output}} result={{labels:r.values,model:kind}}/>
     <details>
       <summary>{t('Region centers and within SS')}</summary>
-      <RegionTable result={r} {...{selected,onSelect}}/>
+      <RegionTable labelFor={labelFor} result={r} {...{selected,onSelect}}/>
     </details>
   </>;
 }

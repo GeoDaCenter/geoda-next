@@ -32,6 +32,7 @@ import {Enclaves91} from './Enclaves91.jsx';
 import {MoveWorksheet33} from './MoveWorksheet33.jsx';
 import {Forces71} from './Forces71.jsx';
 import {autoTabu59,prepareSearch59,Search59} from './Search59.jsx';
+import {populationFloor} from './Partition18.jsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import {GrowthControls87,Growth87} from './Growth87.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
@@ -533,6 +534,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(spectral)return spirals?['x','y']:[];
     if (ceara) return cearaFields;
     if (azExample) return ['ue90'];
+    if (zoning) return [];
     if (!extra) return config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
     const cols = config.x.filter((x) => columns.includes(x));
     return [...new Set([...cols, ...columns])].slice(0, config.x.length);
@@ -780,6 +782,13 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(zoning){
       const {initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums}=result.metrics;
       if(result.growth&&summary.members)summary.members.finalists=result.growth.finalists;
+      if(recipe.boundField){
+        const total=populationFloor(data.columns[recipe.boundField],100);
+        summary.boundLabel=labelFor(recipe.boundField);
+        summary.boundPercent=total>0?100*recipe.bound/total:null;
+      }
+      if(recipe.upperField)summary.upperLabel=labelFor(recipe.upperField);
+      if(recipe.initialField)summary.initialLabel=labelFor(recipe.initialField);
       Object.assign(summary,{initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums,
         centers:result.statistics.centers,seed:recipe.seed,chosen:result.searchTrace?.chosen,
         steps:result.searchTrace?.total,regions:result.groups.length,
@@ -994,7 +1003,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
                   change:setting=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
-                columns={columns} data={zoning?data:null}
+                columns={zoning?expandedColumns(columns,time):columns} data={zoning?data:null}
+                labelFor={labelFor} manageWeights={zoning?()=>run({model:'open_weights'}).catch(e=>fail(t(e.message))):undefined}
                 kind={kind}
                 params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
                 change={(k, v) => {
@@ -1007,7 +1017,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                     ...(kind==='azp' && k==='initialField' && v?{starts:1}:{}),
                     ...(kind==='azp' && k==='starts' && +v>1?{initialField:''}:{}),
                     [k]: v,
-                    ...(zoning&&k==='boundField'&&v?{bound:Math.floor(data.columns[v].reduce((s,x)=>s+x,0)/10),minSize:1}:{}),
+                    ...(zoning&&k==='boundField'&&v?{bound:populationFloor(data.columns[v]),minSize:1}:{}),
                     ...(k === 'boundField' && !v ? { bound: 0 } : {}),
                     ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
                   });
@@ -1125,7 +1135,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             </dl>
             {!hasMap && !embedding && !(isRate&&result.map) && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
-              <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
+              <RegionAudit {...{ labelFor, result, params, mode, onSelect, selected: active }} />
             )}
             {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
@@ -1133,7 +1143,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               {...{data,fields,params,run,result,azExample,onSelect,onPreview,onCancel,mode}}/>}
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
-            {zoning && result.statistics && <ZoningSummary output={clusterOutput} {...{data,run,result,onSelect,kind}} selected={active}/>}
+            {zoning && result.statistics && <ZoningSummary labelFor={labelFor} output={clusterOutput} {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result,onSelect,params}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (

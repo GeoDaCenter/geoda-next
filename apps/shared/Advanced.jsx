@@ -1,3 +1,4 @@
+import {ClassicIcon} from './ClassicIcon.jsx';
 import {SeedControl} from './SeedControl.jsx';
 import {clusterSwatch} from './clusterViews.cjs';
 import {usePlotText} from './locale.jsx';
@@ -62,7 +63,7 @@ export function optionsForRun(params) {
   );
 }
 
-export function Parameters({ kind, params, change, columns, search59, data }) {
+export function Parameters({ kind, params, change, columns, search59, data, labelFor=f=>f, manageWeights }) {
   const t=usePlotText();
   const weights=data?.hasWeights?{...choices.weights,active:'Active spatial weights'}:choices.weights;
   const total=data&&params.boundField?data.columns[params.boundField].reduce((s,v)=>s+v,0):0;
@@ -114,7 +115,7 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
           <select {...binding}>
             <option value="">{t('None')}</option>
             {columns.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{labelFor(c)}</option>
             ))}
           </select>
         ) : choices[k] ? (
@@ -130,10 +131,13 @@ export function Parameters({ kind, params, change, columns, search59, data }) {
         )}
         {data&&k==='bound'&&total>0&&<span>{t('Percent of total')} · {(100*v/total).toFixed(2)}%
           <input type="range" data-zone-percent="" min="0" max="100" step=".1" value={v*100/total}
-            onChange={e=>change('bound',Math.floor(total*+e.target.value/100))}/></span>}
+            onChange={e=>change('bound',total*+e.target.value/100)}/></span>}
         {auto && <span>{t('Leave blank to use max(10, rows ÷ regions) rounded down.')}</span>}
         {search59&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
       </label>
+      {k==='weights'&&manageWeights&&<button type="button" data-zone-manager="" onClick={manageWeights}>
+        <ClassicIcon id="weights22" size={17}/> {t('Weights Manager')}…
+      </button>}
       {seed&&kind!=='maxp'&&params.search==='sa'&&<label>
         <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!search59.serial}
           onChange={e=>search59.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
@@ -203,13 +207,13 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
   );
 }
 
-export function RegionAudit({ result, params, selected, onSelect, mode }) {
+export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect, mode }) {
   const t=usePlotText();
   const { sizes, lowerSums, upperSums } = result.metrics;
   const cols = [
     [t('Members'), sizes, Number(params.minSize), Number(params.maxSize) || Infinity],
-    ...(lowerSums ? [[params.boundField + ' sum', lowerSums, Number(params.bound), Infinity]] : []),
-    ...(upperSums ? [[params.upperField + ' sum', upperSums, 0, Number(params.upperBound)]] : []),
+    ...(lowerSums ? [[labelFor(params.boundField)+' · '+t('Sum'), lowerSums, Number(params.bound), Infinity]] : []),
+    ...(upperSums ? [[labelFor(params.upperField)+' · '+t('Sum'), upperSums, 0, Number(params.upperBound)]] : []),
   ];
   return (
     <details className="region-audit">
@@ -222,7 +226,8 @@ export function RegionAudit({ result, params, selected, onSelect, mode }) {
               <th key={i}>
                 {name}
                 <br />
-                {lo > 0 ? '≥ ' + lo : ''} {isFinite(hi) ? '≤ ' + hi : ''}
+                {lo>0&&<span title={String(lo)}>≥ {+lo.toPrecision(6)}</span>}{' '}
+                {isFinite(hi)&&<span title={String(hi)}>≤ {+hi.toPrecision(6)}</span>}
               </th>
             ))}
           </tr>

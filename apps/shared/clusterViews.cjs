@@ -40,6 +40,8 @@ const partitions=['kmeans','kmedians'];
 const {regionKinds}=require('./regionalViews.cjs');
 const clusterKinds=['validity22','match22','maxp','azp',...regionKinds,...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+// Share fractional limits across settings, MCP and WebMCP.
+const populationFloor=(values,pct=10)=>values.reduce((s,v)=>s+v,0)*pct/100;
 function partitionDefaults(chapter=false,median=false){
   return {components:chapter?4:0,transform:'zscore',init:median?'random':'kmeans++',
     distance:median?'manhattan':'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:false};
@@ -131,4 +133,4 @@ function clusterPage(members,{category,offset=0,limit=100,finalist}){
   }
   return {total:keys.length,matches:matches.length,offset,...(candidate?{finalist,...costs}:{}),rows:matches.slice(offset,offset+limit)};
 }
-module.exports={validMatchIds,matchLegend,densityMaps,clusterMapNames,clusterMapKinds,clusterColors,clusterSwatch,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};
+module.exports={populationFloor,validMatchIds,matchLegend,densityMaps,clusterMapNames,clusterMapKinds,clusterColors,clusterSwatch,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};

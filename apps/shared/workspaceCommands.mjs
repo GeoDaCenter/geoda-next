@@ -9,7 +9,7 @@ import {endpoint53} from './request53.js';
 import {classicSpec,saveColumns} from './classicRegression.cjs';
 import {randomSeed128} from './preferences128.mjs';
 import {snePerplexity,methods,samplingDefaults,defaults as studyDefaults,rateKinds,analysisSpec,autoAnalysis} from './analysisViews.cjs';
-import {partitions,clusterMapKinds,clusterKinds,partitionDefaults,partitionSpec,automaticPartition,clusterPage} from './clusterViews.cjs';
+import {populationFloor,partitions,clusterMapKinds,clusterKinds,partitionDefaults,partitionSpec,automaticPartition,clusterPage} from './clusterViews.cjs';
 import {spectralDefaults} from './spectralOptions.cjs';
 import {histogramClick} from './histogramClick.mjs';
 import {gridProblem} from './Shape17.mjs';
@@ -164,6 +164,7 @@ const plotArgs={
   slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
   basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
   starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
+  boundPercent:{...number(0,100),description:'AZP and max-p. Percent of the raw nonnegative boundField total, above 0 and at most 100. Omit bound and minRegionSize.'},
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
@@ -2225,7 +2226,25 @@ export async function workspaceCommand(name,args,host){
     return {epoch,closed:args.id};
   }
   if(!prior&&list.filter(v=>v.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
-  const requested=buildView(args,prior,initial);
+  let recipe=args;
+  if(args.boundPercent!==undefined){
+    const field=args.boundField??prior?.options.boundField;
+    if(!['azp','maxp'].includes(args.kind??prior?.kind)||initial.rows>1000||
+        !(args.boundPercent>0&&args.boundPercent<=100)||args.bound!==undefined||args.minRegionSize!==undefined||
+        !field||!initial.theme.columns.includes(field))
+      throw Error('Choose a positive AZP or max-p boundPercent and a bound field without bound or minRegionSize.');
+    const values=[];
+    for(let offset=0;offset<initial.rows;offset+=200){
+      const page=await query({fields:[field],offset,limit:200});
+      values.push(...page.rows.map(row=>row.values[0]));
+    }
+    const {boundPercent,...rest}=args;
+    const bound=populationFloor(values,boundPercent);
+    if(values.length!==initial.rows||values.some(v=>!Number.isFinite(v)||v<0)||!Number.isFinite(bound)||bound<=0)
+      throw Error('Use nonnegative, complete values with a positive finite total.');
+    recipe={...rest,bound,minRegionSize:1};
+  }
+  const requested=buildView(recipe,prior,initial);
   const standalone=scatterOnly(requested);
   const next=standalone?viewState(standalone.kind,standalone.fields,standalone.options):requested;
   // Validate expensive or fallible computations before replacing a working

@@ -8,9 +8,8 @@ import {transforms,distances} from './Hierarchy18.jsx';
 
 // Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
-import {partitionDefaults} from './clusterViews.cjs';
-export {partitionDefaults};
-export const populationFloor=(values,pct=10)=>values.reduce((s,v)=>s+v,0)*pct/100;
+import {partitionDefaults,populationFloor} from './clusterViews.cjs';
+export {partitionDefaults,populationFloor};
 export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}){
   const t=usePlotText();
   const opts=settings||partitionDefaults(false,median);
