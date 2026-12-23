@@ -43,13 +43,29 @@ export function useTableDigits() {
   return useSyncExternalStore(subscribe, readTableDigits, () => defaultDigits);
 }
 
+const csvtKey = 'geoda-next.csvt.v1';
+export function readCsvt() {
+  try { return localStorage.getItem(csvtKey) === '1'; }
+  catch { return false; }
+}
+export function saveCsvt(enabled: boolean) {
+  try {
+    if (enabled) localStorage.setItem(csvtKey, '1');
+    else localStorage.removeItem(csvtKey);
+  } catch {
+    throw Error('Could not save this preference.');
+  }
+}
+
 type Props = {
+  csvt: boolean;
+  changeCsvt: (enabled: boolean) => void;
   digits: TableDigits;
   change: (value: TableDigits) => void;
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, t}: Props) {
   const example = 123.456789123;
   return <fieldset>
     <legend>{t('Table')}</legend>
@@ -65,5 +81,10 @@ export function DataPreferences({digits, change, t}: Props) {
       {digits === null ? String(example) : example.toFixed(digits)}
     </output></small>
     <small>{t('Applies to real columns set to Automatic. Editing and exports keep the original values.')}</small>
+    <label>
+      {t('Create CSVT when saving CSV file')}
+      <input type="checkbox" id="pref-csvt" checked={csvt} onChange={e => changeCsvt(e.target.checked)}/>
+    </label>
+    <small>{t('Save As bundles the CSV and its field types in one ZIP.')}</small>
   </fieldset>;
 }

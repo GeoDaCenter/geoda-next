@@ -1,5 +1,5 @@
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
-import {DataPreferences,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
+import {DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
 import React,{useEffect,useState} from 'react';
@@ -9,6 +9,7 @@ import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from '.
 
 export function Preferences128({state,onClose}){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState(undefined);
+  const [csvt,setCsvt]=useState(undefined);
   const savedDigits=useTableDigits();
   const language=useLanguage(),t=usePlotText();
   const [languageDraft,pickLanguage]=useState(null);
@@ -28,6 +29,7 @@ export function Preferences128({state,onClose}){
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
       if(digits!==undefined){saveTableDigits(digits);setDigits(undefined)}
+      if(csvt!==undefined){saveCsvt(csvt);setCsvt(undefined)}
       saveToolbarIcons(icons);
       if(theme)chooseAppearance(theme);
       if(languageDraft)setLanguage(languageDraft);
@@ -83,12 +85,13 @@ export function Preferences128({state,onClose}){
         <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
       <p>{t('Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.')}</p>
-      </>:<DataPreferences t={t} digits={digits===undefined?savedDigits:digits}
+      </>:<DataPreferences t={t} csvt={csvt??readCsvt()}
+        changeCsvt={v=>{setCsvt(v);status(false);warn('')}} digits={digits===undefined?savedDigits:digits}
         change={v=>{setDigits(v);status(false);warn('')}}/>}
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setDigits(defaultDigits);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setDigits(defaultDigits);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>

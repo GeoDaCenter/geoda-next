@@ -323,14 +323,14 @@ function createTools(engine, stage) {
   const writers={query,describe,project,scalar,sqlite:engine.sqlite,parquet:engine.parquet,parquetTable:engine.parquetTable,encodeVector:engine.encodeVector};
   // Rebuild the same validated plan as Add Layer. Never accept SQL from the
   // renderer or expose the private membership column in a saved dataset.
-  async function stackExport({plan,format,epsg,version,layerName,coordinates}){
+  async function stackExport({plan,format,epsg,version,layerName,coordinates,csvt}){
     if(!plan?.stack)throw Error('Choose a Stack result.');
     const source=await describe({name:'geoda'});
     const output=await merge({...plan,stack:true},{tables,describe,query,project,scalar,label,
       async layer({sql},{members}){
         const columns=(await schema(select(sql))).filter(c=>c.name!==members);
         if(columns.length>513)throw Error('Reduce the layer to 512 columns or fewer.');
-        return exportData({format,epsg,version,layerName,coordinates},writers,
+        return exportData({format,epsg,version,layerName,coordinates,csvt},writers,
           {columns,sql,grouped:true,geometryType:source.geometryType});
       }
     });
@@ -350,8 +350,8 @@ function createTools(engine, stage) {
       sql=await spatial({...config,method:'dissolve'},{describe,query,layer:({sql})=>sql});
     }else sql=groups(config,source.columns).sql;
     const columns=(await schema(select(sql))).filter(c=>!c.type.endsWith('[]'));
-    const {epsg,version,layerName,coordinates}=request;
-    return exportData({format,epsg,version,layerName,coordinates},writers,
+    const {epsg,version,layerName,coordinates,csvt}=request;
+    return exportData({format,epsg,version,layerName,coordinates,csvt},writers,
       {columns,sql,grouped:true,geometryType:dissolve?'Polygon':null});
   }
 

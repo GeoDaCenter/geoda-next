@@ -1,4 +1,7 @@
 {
+  "Create CSVT when saving CSV file": "保存 CSV 时生成 CSVT",
+  "Save As bundles the CSV and its field types in one ZIP.": "另存时将 CSV 和字段类型文件一同打包为 ZIP。",
+  "Include field types (CSV + CSVT in a ZIP)": "包含字段类型（将 CSV 与 CSVT 打包为 ZIP）",
   "Default displayed decimal places in Table": "表格默认显示小数位数",
   "Full precision": "完整精度",
   "Applies to real columns set to Automatic. Editing and exports keep the original values.": "适用于显示小数位设为自动的实数列。编辑和导出保留原值。",

@@ -1,3 +1,4 @@
+import {readCsvt} from './DataPreferences.tsx';
 import {ExportFieldNames} from './ExportFieldNames.tsx';
 import {suggestedNames,outputNames} from './dbf105.cjs';
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.jsx';
@@ -69,6 +70,7 @@ export function Export17({initial,stats,client,close}) {
   const [target,setTarget]=useDatabaseTarget(database,create);
   const [companion,toggle]=useState(!!preset.createProject);
   const [ready,offer]=useState(null);
+  const [csvt,setCsvt]=useState(()=>preset.csvt??readCsvt());
   const [coordinates,setCoordinates]=useState(!!preset.coordinates);
   const [version,setVersion]=useState('2');
   const initialCRS=preset.epsg||source||4326;
@@ -146,6 +148,7 @@ export function Export17({initial,stats,client,close}) {
         ...(editableNames&&aliases.length&&{dbfAliases:aliases}),
         ...(['dbf','shp'].includes(format)&&!grouped&&!stackPlan&&(!shape||shape.kind==='points')&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
+        ...(format==='csv'&&csvt&&{csvt:true}),
         coordinates:spatial && format==='csv' && coordinates,
       };
       const result=stackPlan?await request({
@@ -201,6 +204,10 @@ export function Export17({initial,stats,client,close}) {
             {Object.entries(types).filter(([k])=>spatial || tableFormats.includes(k))
               .map(([id,label])=><option key={id} value={id}>{t(!spatial?label.replace(/^Geo(Arrow|Parquet)/,'$1'):label)}</option>)}
           </select>
+        </label>}
+        {format==='csv'&&<label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
+          <input type="checkbox" id="export-csvt" style={{width:15,height:15}} checked={csvt}
+            onChange={e=>setCsvt(e.target.checked)}/> {t('Include field types (CSV + CSVT in a ZIP)')}
         </label>}
         {format==='csv' && spatial && <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
           <input type="checkbox" id="export-xy" style={{width:15,height:15}} checked={coordinates}

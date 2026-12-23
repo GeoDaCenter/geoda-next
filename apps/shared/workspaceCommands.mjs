@@ -212,8 +212,8 @@ export const workspaceTools=[
     {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG, PROJ.4, source and WGS84 bounds and session file names. No local paths.',{epoch},['epoch']),
   tool('save_project','Open Save Project for a complete DuckDB .gda snapshot including data and views. Optional file name only. The user must confirm the destination or download.',{epoch,filename:string(204)},['epoch']),
-  tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. For ordinary tables gpkg writes attributes without a geometry column or EPSG. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table. For shp or dbf only, dbfAliases accepts [source, output] pairs. Output names are unique, ASCII identifiers up to 10 characters.',
-    {epoch,dbfAliases:list(1,64,list(2,2,string(128))),filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
+  tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. For ordinary tables gpkg writes attributes without a geometry column or EPSG. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table. For csv, csvt=true bundles the CSV with field types in a ZIP, false requests plain CSV. Omit to use the profile default. For shp or dbf only, dbfAliases accepts [source, output] pairs. Output names are unique, ASCII identifiers up to 10 characters.',
+    {epoch,csvt:bool,dbfAliases:list(1,64,list(2,2,string(128))),filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data. Pass separators={} for Setup Number Formatting, or supply both decimal and thousands for a preview. Only a user action saves the local preference.',
     {epoch,separators:{type:'object',properties:{decimal:choice('.',','),thousands:choice('.',',',' ','')},required:[],additionalProperties:false}},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
@@ -1356,6 +1356,7 @@ export async function workspaceCommand(name,args,host){
       if(!coordinates&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format))throw Error('This format does not accept an EPSG code.');
       parseExportCRS(String(epsg));
     }
+    if(args.csvt!==undefined&&(format!=='csv'||typeof args.csvt!=='boolean'))throw Error('Only CSV accepts a boolean csvt option.');
     if(args.dbfAliases){
       if(!['shp','dbf'].includes(format))throw Error('Only DBF or Shapefile accepts dbfAliases');
       outputNames((await query({})).columns,args.dbfAliases);

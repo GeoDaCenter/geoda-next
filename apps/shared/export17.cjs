@@ -18,8 +18,21 @@ function csv(values) {
   }).join(',')+'\r\n';
 }
 
+// Match GDAL's CREATE_CSVT column order after the ID, selected fields and
+// optional geometry have been resolved. A string that looks numeric stays text.
+function csvType({type,numeric}){
+  if(type==='BOOLEAN')return 'Integer(Boolean)';
+  if(type==='DATE')return 'Date';
+  if(type.startsWith('TIMESTAMP'))return 'DateTime';
+  if(type.startsWith('TIME'))return 'Time';
+  if(!numeric)return 'String';
+  if(/^(?:U?(?:TINY|SMALL)INT|INT(?:EGER)?)$/.test(type))return 'Integer';
+  return /INT/.test(type)?'Integer64':'Real';
+}
+
 async function exportData(request,{query,describe,project,scalar,sqlite,parquet,parquetTable,encodeVector},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
+  const csvt=format==='csv'&&request.csvt===true;
   const convert=['sqlite','tab','mif','gdb'].includes(format);
   const wkb=convert||format==='postgis'||['gpkg','arrow'].includes(format);
   if (!convert&&!['postgis','csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
@@ -125,7 +138,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
         const feature=useGeom && format!=='csv'?raw.at(-1):null;
         estimate+=(feature?.length||0)+row.reduce((n,v)=>n+(typeof v==='string'?v.length:8),0);
         if (estimate>MAX*2) throw Error('Export too large. Choose fewer observations.');
-        if (format==='csv') output.push(csv(row));
+        if (format==='csv') output.push(csvt?csv(row.map(v=>typeof v==='boolean'?Number(v):v)):csv(row));
         else if (format==='geojson') {
           const properties=Object.fromEntries(columns.slice(1).map((c,i)=>[c.name,row[i+1]]));
           output.push(JSON.stringify({type:'Feature',id:row[0],geometry:JSON.parse(feature),properties}));
@@ -139,7 +152,20 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     if(tableOnly&&format!=='csv'&&(summary||format!=='dbf'))return {rows:total,...await require('./time-file.cjs').tableBytes(
       format,columns,rows,{sqlite,parquetTable,encodeVector},summary?'Aggregate':'Attributes')};
     let bytes;
-    if (format==='csv') bytes=encoder.encode(output.join(''));
+    if (format==='csv') {
+      bytes=encoder.encode(output.join(''));
+      if(csvt){
+        const types=columns.map(csvType);
+        if(useGeom){
+          if(geometryType==='POINT')types.splice(-2,2,'CoordX','CoordY');
+          else types[types.length-1]='WKT';
+        }
+        bytes=require('./export-shape17.cjs').zip({
+          'features.csv':bytes,'features.csvt':encoder.encode(csv(types)),
+          ...(useGeom&&{'features.prj':encoder.encode(wkt(epsg))}),
+        });
+      }
+    }
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');
     if (format==='ods') bytes=require('./documents212.cjs').ods(columns,rows);
     if (format==='kml') bytes=require('./documents212.cjs').kml(columns,rows,geometry);
@@ -160,7 +186,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
       bytes=format==='sqlite'?parts['features.sqlite']:require('./export-shape17.cjs').zip(parts);
     }
     if (!bytes?.length || bytes.length>MAX) throw Error('Export exceeds 96 MiB. Select fewer observations.');
-    return {bytes,rows:total,extension:['shp','mif','tab','gdb'].includes(format)?'zip':format,epsg:useGeom?epsg:null};
+    return {bytes,rows:total,extension:csvt||['shp','mif','tab','gdb'].includes(format)?'zip':format,epsg:useGeom?epsg:null};
   } finally {
     await query('DROP TABLE IF EXISTS temp.main.'+data);
     if (selected) await query('DROP TABLE IF EXISTS temp.main.'+ids);
