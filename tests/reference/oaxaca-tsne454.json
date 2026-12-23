@@ -1,0 +1,63 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "files": {
+    "tsne.cpp": "223d2b220c7fa92498f8e2779c8042e40462b297916b90e9541ac30299ecee9d",
+    "tsne.h": "cda780a7880448dc0876ef30864b80c7a593736242e7057713a0a049744ec211",
+    "splittree.cpp": "0af2b8e975387ee5c5f99974124e29e23f597a04c19d5056c2fa7f61ac17ab86",
+    "splittree.h": "bc7808b57b1b0cdcc79122251313a557b39aaa224770bc58c3554ffe77528026",
+    "vptree.h": "41f7273cc4397d33410fd571b3b17c86af89e38c91fa74031a0313541f3031b5"
+  },
+  "fixture": "67d112a1178f072cc4309b869ce1336fec7f86def2acc62037d13b9d60fe2254",
+  "sample": "Oaxaca",
+  "x": [
+    "ALTID",
+    "ppov_10",
+    "ppov_20"
+  ],
+  "options": {
+    "perplexity": 30,
+    "theta": 0.5,
+    "iterations": 350,
+    "learningRate": 200,
+    "momentum": 0.5,
+    "finalMomentum": 0.8,
+    "switch": 250,
+    "seed": 123456789
+  },
+  "metrics": {
+    "kl": 0.4290115966765609,
+    "iterations": 350
+  },
+  "firstSHA256": "1954653cd41e98cd3d95db5eafb13b7b2ee8422a5c086450119f87a735f7607b",
+  "pointsSHA256": "13424bd9621fefd19f8fd23e6bc60616dc6305d9f5e371d478be2018b3c76eac",
+  "trace": [
+    [
+      50,
+      56.0351
+    ],
+    [
+      100,
+      55.9492
+    ],
+    [
+      150,
+      56.01
+    ],
+    [
+      200,
+      55.9759
+    ],
+    [
+      250,
+      56.0073
+    ],
+    [
+      300,
+      0.52639
+    ],
+    [
+      350,
+      0.429269
+    ]
+  ]
+}
