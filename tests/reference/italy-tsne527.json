@@ -1,0 +1,63 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "files": {
+    "tsne.cpp": "223d2b220c7fa92498f8e2779c8042e40462b297916b90e9541ac30299ecee9d",
+    "tsne.h": "cda780a7880448dc0876ef30864b80c7a593736242e7057713a0a049744ec211",
+    "splittree.cpp": "0af2b8e975387ee5c5f99974124e29e23f597a04c19d5056c2fa7f61ac17ab86",
+    "splittree.h": "bc7808b57b1b0cdcc79122251313a557b39aaa224770bc58c3554ffe77528026",
+    "vptree.h": "41f7273cc4397d33410fd571b3b17c86af89e38c91fa74031a0313541f3031b5"
+  },
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "sample": "ItalyBanks",
+  "x": [
+    "XKM",
+    "YKM",
+    "distnn"
+  ],
+  "options": {
+    "perplexity": 30,
+    "theta": 0.5,
+    "iterations": 350,
+    "learningRate": 200,
+    "momentum": 0.5,
+    "finalMomentum": 0.8,
+    "switch": 250,
+    "seed": 123456789
+  },
+  "metrics": {
+    "kl": 0.20117954736035568,
+    "iterations": 350
+  },
+  "firstSHA256": "fe39f8fc4031601221bd82d9cd07f1e893a7bef06cfe87e5bf1d2938e4d640df",
+  "pointsSHA256": "cde6f1aa67adeb881d6ff18165ea3c2b5ea35af86d9dc6f88599b0cc51c71826",
+  "trace": [
+    [
+      50,
+      50.8626
+    ],
+    [
+      100,
+      50.6338
+    ],
+    [
+      150,
+      50.6223
+    ],
+    [
+      200,
+      50.6194
+    ],
+    [
+      250,
+      50.6346
+    ],
+    [
+      300,
+      0.243623
+    ],
+    [
+      350,
+      0.201261
+    ]
+  ]
+}

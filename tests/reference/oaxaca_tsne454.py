@@ -1,4 +1,5 @@
 """Emit the standalone no-contraction GeoDa C++ reference, distinct from the GUI run."""
+import argparse
 import json
 import re
 from pathlib import Path
@@ -7,7 +8,13 @@ from tempfile import TemporaryDirectory
 import tsne
 
 
-def reference():
+SAMPLES = {
+    'Oaxaca': ['ALTID', 'ppov_10', 'ppov_20'],
+    'ItalyBanks': ['XKM', 'YKM', 'distnn'],
+}
+
+
+def reference(sample='Oaxaca'):
     driver = tsne.DRIVER
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / 'errors.txt'
@@ -17,8 +24,8 @@ def reference():
             f'    std::ofstream capture({json.dumps(str(path))});\n'
             '    for (const auto& msg : log) capture << msg;')
         try:
-            ref = tsne.generate(data_path=tsne.ROOT / 'assets/demo/Oaxaca.geojson',
-                                fields=['ALTID', 'ppov_10', 'ppov_20'],
+            ref = tsne.generate(data_path=tsne.ROOT / 'assets/demo' / (sample + '.geojson'),
+                                fields=SAMPLES[sample],
                                 configurations=[(30, .5, 350, 250, 123456789, 200)],
                                 measure=lambda x, y: None)
         finally:
@@ -33,4 +40,6 @@ def reference():
 
 
 if __name__ == '__main__':
-    print(json.dumps(reference(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('sample', nargs='?', choices=SAMPLES, default='Oaxaca')
+    print(json.dumps(reference(parser.parse_args().sample), indent=2))
