@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.9。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
@@ -2038,6 +2038,12 @@ visit474.cjs 中文 Desktop MCP 和英文 WebMCP 各做一次受控交错。将�
 对照[第一卷图 2.3](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 Add Map Layer 的过滤器为 *.kml。选择 Folders374.kml 后直接采用首层 1 个区，原图保留 Oaxaca 38/570。附加层右键有范围、缩放选区、关联、颜色、轮廓、边界和移除。Next 仍提供分层选择，默认首层。
 
 geoda_layer_add 可预选文件格式，KML、GDB、SQLite 和 GeoPackage 另可给 layer，用户选择本地文件并确认，禁止项目或样本与文件混用。visit475.cjs 在英文 WebMCP 和中文 Desktop MCP 验证 ChicagoCCA 主层保留 2/77，新增 Schools 0/3。Web 首次通过，Desktop 修复原生文件选择器漏传图层名后单独通过。两端 DuckDB .gda 重开、激活和读回 A & B、 市中心、Lake 与数值 7、8、9 均通过。本次仅实测 KML，未新增 KMZ。
+
+### 1.17　旧版多部件面 GeoArrow 与定点数 · 阶段 476
+
+旧版从 Oaxaca 选 38 行，File → Save Selected As → GeoArrow，保留 WGS84（[卷一图 3.3](https://lanselin.github.io/introbook_vol1/pics/pics03/03_3_newcrs.png)），接受重名 id → id_1。实测输出 437 个属性，其中 213 个 Decimal128。共享 Rust 按十进制比例一次转为分析用 f64，保留空值，绝对值达到 2^53 时拒绝。现有数值模型不保留定点精度信息。decimal_attributes 通过，原生与 Wasm 发布构建成功。
+
+visit476.cjs 中文 Desktop 与英文 Web 从实际导出文件读回 38 行、437 字段。用 geoda_project_info、geoda_table_read、geoda_geometry 和 geoda_view_open 复核范围、ID 与 id_1 的数字/文本类型、Ánimas Trujano、面积和 ppov_20 分位计数 8/7/8/7/8。三处多部件质心对照 PyArrow + Shapely 差异均小于 1e-9 度。tests/reference/arrow476.py 可在给定新路径重建 LZ4 小样，五个所测字段和几何逐行与旧版文件相等。
 
 ## 复核依据
 

@@ -254,6 +254,23 @@ fn geometry(a: &dyn Array, i: usize, kind: &str) -> Result<Geometry, String> {
     })
 }
 
+// Classic GeoDa/GDAL writes fixed-width DBF reals as Decimal128. Parse
+// the scaled decimal in one step to avoid rounding a large mantissa first.
+fn decimal(raw: impl std::fmt::Display, scale: i8) -> Result<Value, String> {
+    let exponent = -i16::from(scale);
+    let value = format!("{raw}e{exponent}")
+        .parse::<f64>()
+        .map_err(|_| BAD)?;
+    if !value.is_finite() || value.abs() >= (1_u64 << 53) as f64 {
+        return Err("Arrow decimal exceeds the safe numeric range".into());
+    }
+    Ok(if scale <= 0 {
+        Value::from(value as i64)
+    } else {
+        Value::from(value)
+    })
+}
+
 fn scalar(a: &dyn Array, i: usize) -> Result<Value, String> {
     if a.is_null(i) {
         return Ok(Value::Null);
@@ -279,6 +296,19 @@ fn scalar(a: &dyn Array, i: usize) -> Result<Value, String> {
         UInt64Array,
         Float32Array,
         Float64Array
+    );
+    macro_rules! decimals {
+        ($($t:ty),*) => {$(
+            if let Some(v) = a.as_any().downcast_ref::<$t>() {
+                return decimal(v.value(i), v.scale());
+            }
+        )*}
+    }
+    decimals!(
+        Decimal32Array,
+        Decimal64Array,
+        Decimal128Array,
+        Decimal256Array
     );
     Err(format!("Unsupported Arrow field type {}", a.data_type()))
 }
@@ -354,6 +384,22 @@ pub fn read(bytes: &[u8]) -> Result<Dataset, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn decimal_attributes() {
+        let a = Decimal128Array::from(vec![Some(39_799_999_999_999_997), None])
+            .with_precision_and_scale(20, 15)
+            .unwrap();
+        assert_eq!(scalar(&a, 0).unwrap(), Value::from(39.8));
+        assert_eq!(scalar(&a, 1).unwrap(), Value::Null);
+        assert_eq!(decimal(-25, -2).unwrap(), Value::from(-2500));
+        assert_eq!(
+            decimal(256_272_998_387_i128, 15).unwrap(),
+            Value::from(0.000256272998387)
+        );
+        assert!(decimal(9_007_199_254_740_993_i128, 0).is_err());
+        assert!(decimal(1, i8::MIN).is_err());
+    }
+
     #[test]
     fn rings_and_bounds() {
         let g = Geometry::Polygons(vec![vec![vec![[0., 0.], [1., 0.], [0., 1.], [0., 0.]]]]);

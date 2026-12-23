@@ -1,4 +1,5 @@
 {
+  "Arrow decimal exceeds the safe numeric range": "Arrow 小数超出安全数值范围",
   "No neighboring pairs": "没有符合条件的相邻位置对",
   "No neighboring pairs. There are no pseudo p-values to rank.": "没有符合条件的相邻位置对，因此没有可排序的伪 p 值。",
   "Correction population": "校正样本量",
