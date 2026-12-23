@@ -6,6 +6,8 @@ import {MapCategoryDialog} from './Category18.jsx';
 import {types} from './classicMaps.cjs';
 import {RateWeights22} from './Lag22.jsx';
 import {usePlotText} from './locale.jsx';
+import {VariableColumn} from './VariableColumn.jsx';
+import {groupOf} from './time20.mjs';
 import {palette} from './palette106.mjs';
 import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.jsx';
@@ -31,8 +33,14 @@ export function rateAppearance(result,naturalBreaks){
 }
 
 const classicThemes=['geoquantile','percentile','box15','box30','stddev','geojenks','geoequal','unique'];
-export function RateFields({columns,fields,choose}){
+export function RateFields({columns,fields,choose,time,scope='rate'}){
   const t=usePlotText();
+  if(time?.groups.length){
+    const plain=columns.filter(c=>!groupOf(time,c));
+    return <div className="rate-variables">{['Event Variable','Base Variable'].map((label,index)=>
+      <VariableColumn key={label} roleIndex={index} columns={plain} {...{label,index,time,fields}} onChange={choose}
+        variableId={scope+'-field-'+index} periodId={scope+'-time-'+index}/>)}</div>;
+  }
   return <div className="rate-variables">{fields.map((field,i)=>
     <label key={i}>{t(i?'Base Variable':'Event Variable')}
       <select data-variable={i} size={Math.min(10,Math.max(3,columns.length))}
@@ -47,7 +55,7 @@ export const rateHeading=kind=>kind==='risk'?'Excess Risk Map Variable Settings'
 
 // Retain the committed map and its queryable class codes until the new
 // calculation succeeds. Escape and validation errors leave it untouched.
-export function RateRevision({kind,fields:current,columns,scale,weightsName,weightNames,run,apply,cancel}){
+export function RateRevision({time,kind,fields:current,columns,scale,weightsName,weightNames,run,apply,cancel}){
   const t=usePlotText(),ref=useRef(null);
   const [fields,choose]=useState(current);
   const [draft,edit]=useState({...defaults[kind],scale,weightsName,naturalBreaks:'classic'});
@@ -77,7 +85,7 @@ export function RateRevision({kind,fields:current,columns,scale,weightsName,weig
     <form onSubmit={submit}>
       <h2 id="rate-revise-title">{t(rateHeading(kind))}</h2>
       <fieldset disabled={busy}>
-        <RateFields {...{columns,fields}} choose={v=>{fail('');choose(v)}}/>
+        <RateFields scope="revise" {...{time,columns,fields}} choose={v=>{fail('');choose(v)}}/>
         {local&&<RateWeights22 names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
         <RateSettings cases={[]} {...{kind,classification}}
           change={v=>change({classification:v})}
@@ -211,7 +219,7 @@ function SingleVariableMap({initial,columns,source,run,cancel}){
   </dialog>;
 }
 
-export function RateResult({network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({inputLabels,network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
   const [categories,setCategories]=useState(false);
@@ -312,7 +320,7 @@ export function RateResult({network,legend,rateState,apply,referenceRate,setRefe
       close={()=>edit(false)} onStore={custom}/>}
     {variableMap&&<SingleVariableMap initial={fields[0]} columns={Object.keys(data.columns)} source={variableMap} run={run} cancel={()=>selectMap(null)}/>}
     <div className="abar">
-    <strong style={{marginRight:'auto'}} data-rate-title="">{rawOptions.definition&&<span data-rate-profile="">{rawOptions.definition.title} · </span>}{t(rateTools[kind])} {fields[0]} {t('over')} {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
+    <strong style={{marginRight:'auto'}} data-rate-title="">{rawOptions.definition&&<span data-rate-profile="">{rawOptions.definition.title} · </span>}{t(rateTools[kind])} {inputLabels[0]} {t('over')} {inputLabels[1]}{result.weightsName && ' · '+result.weightsName}</strong>
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
@@ -324,7 +332,7 @@ export function RateResult({network,legend,rateState,apply,referenceRate,setRefe
           e.stopPropagation();
           if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();save();}
         }} onClose={()=>setMessage('')}>
-        <strong id="rate-dialog-title">{t(categories?'Save Categories':'Save Rates')} · {fields[0]} {t('over')} {fields[1]}</strong>
+        <strong id="rate-dialog-title">{t(categories?'Save Categories':'Save Rates')} · {inputLabels[0]} {t('over')} {inputLabels[1]}</strong>
         <label>{t('Variable Name')}</label>
         <div className="abar">
       <select style={{width:'auto',margin:0}} aria-label={t('Save map values')} disabled={busy} value={categories?'classes':'rates'}
@@ -391,7 +399,7 @@ export function RateResult({network,legend,rateState,apply,referenceRate,setRefe
       </div>}
     </div>
     <p data-rate-reference={reference}>
-      {fields[0]} · {events.toLocaleString('en-US')}　/　{fields[1]} · {population.toLocaleString('en-US')}
+      {inputLabels[0]} · {events.toLocaleString('en-US')}　/　{inputLabels[1]} · {population.toLocaleString('en-US')}
       {'　'}{t('Reference rate')} · {fmt(reference)}
     </p>
     <CompareRates {...{kind,data,fields,result,...selection}}/>

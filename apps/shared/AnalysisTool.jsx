@@ -198,6 +198,9 @@ export const style = `
 .atool.rate-setup [role=alert]{color:#982920}
 .atool .rate-variables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .atool .rate-variables label{text-align:center}
+.atool .rate-variables .rate-choice label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.atool .rate-variables .rate-choice label+label{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.atool .rate-variables .rate-choice select[size]{height:clamp(110px,28vh,230px);width:100%;text-align:left}
 .atool .rate-variables select{padding:3px;overflow:auto}
 .atool .rate-variables option{padding:4px 6px;border-radius:3px}
 .atool .rate-variables option:checked{background:#08796f;color:white}
@@ -831,7 +834,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
         result.coordinates.map((p,i)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
     }
-    if(multiple&&time)summary.inputLabels=inputLabels;
+    if((multiple||isRate)&&time)summary.inputLabels=inputLabels;
     if(reports){
       summary.reportCount=reports.length;
       summary.outputs={...summary.outputs,reports};
@@ -947,7 +950,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {multiple && <VariablePicker key={pickerKey} columns={expandedColumns(columns,time)} {...{fields,labelFor}} min={minimum} onChange={selectFields}/>}
           {(medoid||spectral)&&data.geometry?.some(Boolean)&&<button type="button" data-centroid-setup=""
             onClick={openCentroids}>{t('Use geometric centroids')}…</button>}
-          {isRate&&<RateFields {...{columns,fields}} choose={selectFields}/>}
+          {isRate&&<RateFields {...{time,columns,fields}} choose={selectFields}/>}
           {!isRate && !multiple && !centroids && fields.map((field, i) => (
             <label key={i}>
               {labels[i]||'Variable'}
@@ -1194,9 +1197,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               </Playback>
             )}
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
-            {revising&&<RateRevision {...{kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
+            {revising&&<RateRevision {...{time,kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
-            {isRate && result.map && <RateResult network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult inputLabels={inputLabels} network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel,network,viewport}} selected={active}/>
             </RateResult>}
             {kind==='change' && (
