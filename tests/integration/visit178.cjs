@@ -26,7 +26,7 @@ async function scmeans({menu,toolbar,call,drive,capture}){
     await wait(()=>q('[data-regional-setting=init]'));
     if(q('[data-regional-setting=k]').value!=='12'||q('[data-regional-setting=starts]').value!=='150'||q('[data-regional-setting=iterations]').value!=='1000')throw Error('Defaults');
     q('[aria-label="Minimum Bound"]').click();
-    await wait(()=>q('[data-bound-slider]'));
+    await wait(()=>q('[data-regional-setting=boundField]:enabled'));
     await set('[data-regional-setting=boundField]','pop');
     await set('[data-bound-slider]','0.1');
     await set('[data-regional-setting=bound]','1');

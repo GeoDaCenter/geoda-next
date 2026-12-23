@@ -1,6 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
-const {centroidDraft}=require('../shared/regionalViews.cjs');
+const {centroidDraft,regionKinds}=require('../shared/regionalViews.cjs');
 const {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
@@ -288,7 +288,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return saveConnectivity(epoch,weightsId(spec.field),{...spec.draft,owner:v.id});
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
-    if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti'].includes(v?.kind) && !v.busy &&
+    if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti',...regionKinds].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return !!open('weights22');
     if (spec?.model==='save_regression' && v?.kind==='regression' && v.settings?.options?.classic &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);

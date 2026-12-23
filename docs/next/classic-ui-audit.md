@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -319,7 +319,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 19.11　SC K Means · 阶段 178
 
 - 旧版 Oaxaca 副本实际操作：下界复选框、字段、百分比滑块，默认 Z、KMeans++、150 次、1000 次迭代，欧氏距离锁定。无权重时 Run 报 No Weights Found。点权重旁按钮，在 Weights Manager 以 ID 创建临时一阶 Queen。重新进入保留三个变量、k=4 和 SCK4，运行得到 4 类地图。右键核对 Connectivity、Selection Shape、Color、保存与图像操作。按 KMeansDlg.cpp，先运行 KMeans 再做连通修复。另参考[第二册 §9.4 连接检查与自动加权截图](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#implementation-9)，区分质心加权和连通修复。
-- Rust 复用 partition 和 spatial21，支持随机初始化、下界字段和合计。单独报告连通修复前后下界，修复后不足提示。两端增加种子、输出、形状、颜色、图像菜单。MCP/WebMCP 的 scmeans 支持 spatialMode、sourceClusters、权重、种子、下界及标签写回；项目仅保留参数。Next 可直接构建 Queen/Rook 或选活动权重，未从此窗口直达管理器。表字段需显式保存。扩展分析附页仍有英文。
+- Rust 复用 partition 和 spatial21，支持随机初始化、下界字段和合计。单独报告连通修复前后下界，修复后不足提示。两端增加种子、输出、形状、颜色、图像菜单。MCP/WebMCP 的 scmeans 支持 spatialMode、sourceClusters、权重、种子、下界及标签写回；项目仅保留参数。Next 可直接构建 Queen/Rook 或选活动权重，阶段 421 已增加直达管理器的入口。表字段需显式保存。扩展分析附页仍有英文。
 - visit178 在 macOS Electron/Metal 和 Chromium/Wasm 通过。Ceará 六变量、12 簇，设置 pop 下界后初始 0.682038，连通修复 0.285235，114 条变更，全部连通。自动加权 0.8900146484375，滑块应用 0.89，拟合度 0.247392。另测随机起点 4 簇与 184 行写回。
 
 ### 19.12　SCHC · 阶段 179
@@ -1682,6 +1682,13 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 GeoDa 两个设置窗列出 p_PHA (2000)、(2010)、(2020)。Oaxaca Shift 连选三期，切换 DBScan* 后最小簇大小可改，标准化 Z、欧氏、4/4，Run 后显示 2.48284 并启用 Save/Show Map。旧版 DBScanDlg::OnSelectVars 用 GetMinThreshold 计算最近邻距离的最大值，树切割还允许回写。HDBScan 默认 10/10，三个标签页。对照卷一 [DBSCAN 设置](https://lanselin.github.io/introbook_vol1/pics/pics19/19_07_dbscan_settings.png) 和 [HDBSCAN 凝聚树](https://lanselin.github.io/introbook_vol1/pics/pics19/19_21_condense_tree.png)。
 - Next 普通数据默认空选，保留 ItalyBanks 示例预设。选项与摘要显示组名和年份，summary.inputLabels 与原始字段一一对应。Rust thresholdOnly 在正式计算前只返回 max-min，界面显示建议值，手动值不随距离变更被覆盖，允许恢复自动。MCP / WebMCP geoda_view_update 的 autoRadius=true 与 radius 互斥。
 - 只跑新增 Rust 距离预览测试，欧氏和曼哈顿均匹配实际计算。阶段 420 中文 Electron/Metal 和英文 Chromium/Wasm 均为 570 行，欧氏 2.482836771528813（与旧版显示精度一致），曼哈顿 3.2973468808746165。DBSCAN* 自动、普通 0.5、普通曼哈顿自动、HDBSCAN 10/10 的噪声数分别为 3、61、0、395。未核对旧版逐行标签。证据 runs/phase420/{preview.log,star.png,desktop.json,web.json}。
+
+### 19.11.2–19.14.2　SC K Means、SCHC、SKATER、REDCAP 年度下限与权重入口 · 阶段 421
+
+- 旧版 Oaxaca，SC K Means 与 REDCAP 勾选下限后等待选字段，p_PJOB (2010) 10% 为 2352.44，SKATER 的 (2020) 为 2670.29。SCHC 三期在同一列表，Ward 锁定欧氏。教材卷二 [K Means 权重](https://lanselin.github.io/introbook_vol2/pics/pics26/26_08_kmeans_wcont_chars.png)、[SCHC 变量](https://lanselin.github.io/introbook_vol2/pics/pics27/27_09_schc_dialog.png)、[SKATER 人口](https://lanselin.github.io/introbook_vol2/pics/pics27/27_20_skater_minpop.png)、[REDCAP 摘要](https://lanselin.github.io/introbook_vol2/pics/pics27/27_27_redcap_fit.png)。
+- 两端从权重选择旁的 W 打开独立管理器。勾选下限不默认使用 ID，必须选一列且与最小区域人数互斥。候选列、报告及 MCP/WebMCP inputLabels 和 boundLabel 采用组名与年份，运算仍用真实字段名。修正区域表中连通分量误译为主成分。
+- 阶段 421 中文 Electron/Metal 和英文 Chromium/Wasm，SCHC 打开再关闭管理器原结果仍在，468/56/46。三种约束算法的 10% 对应值均与旧版显示一致，按区求和还原两年的总数。SC K Means 连通修复后两区低于约束（1979.70、1206.18），保留原有警示。只运行新增路径，历史驱动更新了选择字段顺序。见 runs/phase421/{bound.png,desktop.json,web.json}。
+- 上一阶段本地候选包 dist/GeoDa-Next-Teaching-420 包含截至 420 的源码工作树，含其他进行中的回归修改，未安装。codesign、69 个样本校验、打包 MCP 76+10 及 75 个 Web 文件校验通过。
 
 ## 复核依据
 

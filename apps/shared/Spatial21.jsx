@@ -1,3 +1,4 @@
+import {ClassicIcon} from './ClassicIcon.jsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
@@ -42,13 +43,13 @@ export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(23
 .region21 td,.region21 th{padding:5px 7px;border-bottom:1px solid #e1e9ed;text-align:right}.region21 th{background:#eaf1f6}
 .region21 details{margin-top:10px}.region21 summary{color:#076d73;cursor:pointer;font-weight:600}.region21 [role=alert]{color:#8f2d12}
 .region21 .note21{background:#fff3dc;padding:8px 10px;border-left:3px solid #d58c26}.region21 small{color:#587387}.region21 .changed21{color:#a24a19}`;
-export function RegionTable({result:r,selected,onSelect}){
+export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}){
   const t=usePlotText(),s=r.statistics,m=r.metrics;
   return <div style={{overflowX:'auto'}}>
     <table>
-      <thead><tr><th>{t('Cluster')}</th><th>{t('Size')}</th><th>{t('Components')}</th><th>{t('Within SS')}</th>
+      <thead><tr><th>{t('Cluster')}</th><th>{t('Size')}</th><th>{t('Connected parts')}</th><th>{t('Within SS')}</th>
         {s.sourceIds&&<th>{t('Original')}</th>}
-        {s.fields.map(c=><th key={c}>{c}</th>)}</tr></thead>
+        {s.fields.map(c=><th key={c}>{labelFor(c)}</th>)}</tr></thead>
       <tbody>{r.groups.map(({slots},i)=><tr key={i}>
         <td><button type="button" data-regional-group={i+1} style={{borderLeft:'6px solid '+swatch(i)}}
           onClick={()=>onSelect(slots,'replace')}>C{i+1}</button></td>
@@ -72,21 +73,35 @@ export function regionalSummary(keys,r){
 export function regionalPages({r,article,style,update,epoch,fail,title,t}){
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
-export function RegionalBound({o,patch,data,allowNone=false}){
+export function RegionWeights({select,data,run,fail}){
   const t=usePlotText();
-  const names=Object.keys(data.columns).filter(c=>data.columns[c].every(v=>Number.isFinite(v)&&v>=0));
+  return <div className="top21">
+    {select('weights','Select Spatial Weights',weightsChoices(data))}
+    <button type="button" title={t('Weights Manager')} aria-label={t('Weights Manager')} data-region-weights=""
+      onClick={()=>run({model:'open_weights'}).catch(e=>fail(e.message))}><ClassicIcon id="weights22" size={20}/></button>
+  </div>;
+}
+export function RegionalBound({o,patch,data,time,children}){
+  const t=usePlotText();
+  const [pending,choose]=useState(false);
+  const names=React.useMemo(()=>expandedColumns(Object.keys(data.columns),time)
+    .filter(c=>data.columns[c].every(v=>Number.isFinite(v)&&v>=0)),[data.columns,time]);
   const field=o.boundField;
+  const enabled=!!field||pending;
   const total=field?populationFloor(data.columns[field],100):0;
-  const change=name=>patch({...(allowNone&&name?{minSize:1}:{}),boundField:name,bound:name?populationFloor(data.columns[name]):0});
+  function change(name){
+    choose(false);
+    patch({...(children&&name?{minSize:1}:{}),boundField:name,bound:name?populationFloor(data.columns[name]):0});
+  }
   return <>
-    <label><input type="checkbox" aria-label="Minimum Bound" disabled={!names.length} checked={!!field}
-      onChange={e=>change(e.target.checked?names[0]:'')}/> {t('Minimum Bound')}</label>
-    {(field||allowNone)&&<>
-      <select aria-label="Bound Variable" data-regional-setting="boundField" value={field} onChange={e=>change(e.target.value)}>
-        {allowNone&&<option value="">{t('None')}</option>}
-        {names.map(c=><option key={c}>{c}</option>)}
-      </select>
-    </>}
+    <label><input type="checkbox" aria-label="Minimum Bound" disabled={!names.length} checked={enabled}
+      onChange={e=>e.target.checked?choose(true):change('')}/> {t('Minimum Bound')}</label>
+    <select aria-label="Bound Variable" data-regional-setting="boundField" required={enabled}
+      disabled={!enabled} value={field} onChange={e=>change(e.target.value)}>
+      <option value="" disabled>{t('Choose a bound variable')}</option>
+      {names.map(c=><option key={c} value={c}>{periodLabel(time,c)}</option>)}
+    </select>
+    {children&&<fieldset disabled={enabled}>{children}</fieldset>}
     {field&&<>
       <label>{t('Minimum Sum')}<input type="number" data-regional-setting="bound" value={o.bound}
         min="0" step="any" required onChange={e=>patch({bound:+e.target.value})}/></label>
@@ -97,7 +112,7 @@ export function RegionalBound({o,patch,data,allowNone=false}){
   </>;
 }
 const fmtSum=v=>Number(v.toPrecision(7)).toLocaleString();
-export function RegionResults({hideMap=false,onSaveError,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
+export function RegionResults({labelFor=f=>f,hideMap=false,onSaveError,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
   const s=r.spatial;
   const t=usePlotText();
   const [localSource,chooseLocal]=useState(false);
@@ -110,7 +125,7 @@ export function RegionResults({hideMap=false,onSaveError,page,style,output,origi
   const changed=s?.before?.values.flatMap((v,i)=>v===r.values[i]?[]:[i])||[];
   return <>
     {s?.bound&&<div data-sc-bound="">
-      <strong>{t('Minimum Bound')} · {s.bound.field} ≥ {s.bound.minimum}</strong>
+      <strong>{t('Minimum Bound')} · {labelFor(s.bound.field)} ≥ {s.bound.minimum}</strong>
       <p>{t('Before repair')} · {s.bound.initial.map(fmtSum).join(' / ')}</p>
       <p>{t('After repair')} · {s.bound.final.map(fmtSum).join(' / ')}</p>
       {s.bound.final.some(v=>v<s.bound.minimum)&&<p className="note21">{t('Some clusters fell below the minimum after connectivity repair.')}</p>}
@@ -140,7 +155,7 @@ export function RegionResults({hideMap=false,onSaveError,page,style,output,origi
     <div hidden={hideMap||page==='summary'}><Regions pointColors={display.values.map(v=>swatch(v-1))} mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
     {!source&&(!hideMap||page) && <SaveHierarchy {...{data,run,output,onSaveError}} result={{labels:display.values,model:field}}/>}
     <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
-    <RegionTable {...{result:display,selected:active,onSelect}}/></div>
+    <RegionTable {...{labelFor,result:display,selected:active,onSelect}}/></div>
   </>
 }
 
@@ -220,7 +235,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor)}:{}),...(named?{alreadyConnected}:{})});
+    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(named?{alreadyConnected}:{})});
   },[shown,o,time]);
   const style={shape:o.shape,background:o.background};
   const update=p=>set(prev=>({...prev,...p}));
@@ -286,12 +301,12 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
               onChange={e=>patch({mode:'manual',weight:e.target.value===''?'':+e.target.value})}/>
           </label>
         </div>}
-        {select('weights','Select Spatial Weights',weightsChoices(data))}
+        <RegionWeights {...{select,data,run,fail}}/>
         {o.mode==='only'?<p>{t('Raw projected X-Centroids and Y-Centroids')}</p>:select('transform','Transformation',{zscore:'Standardize (Z)',raw:'Raw',mad:'Standardize (MAD)',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'})}
         {!o.indicator&&!named&&<>
           {numeric('k','Number of Clusters',2,Math.min(20,data.keys.length))}
           {o.mode==='repair'&&o.method==='kmeans'&&<>
-            <RegionalBound {...{o,patch,data}}/>
+            <RegionalBound key={pickerKey} {...{o,patch,data,time}}/>
             {select('init','Initialization Method',{'kmeans++':'KMeans++',random:'Random'})}
             <label>{t('Distance Function')}<select disabled value="euclidean"><option value="euclidean">{t('Euclidean')}</option></select></label>
           </>}
@@ -324,7 +339,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
       {r?.axesComparison&&<Features127 fits={r.axesComparison} change={setAxis} {...{axis,data,selected,...link}}/>}
-      {r?<RegionResults hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?<RegionResults labelFor={labelFor} hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{t(named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.')}</p>}
     </article>
   </AnalysisFrame>;

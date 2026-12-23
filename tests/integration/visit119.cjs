@@ -32,6 +32,7 @@ async function inspect119(task){
   if(task==='size12')await change('minSize',10);
   if(task==='pop07'){
     await change('minSize',1);
+    await click('[aria-label="Minimum Bound"]');
     await change('boundField','pop');
     await change('bound',845238);
   }

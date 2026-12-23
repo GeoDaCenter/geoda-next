@@ -7,7 +7,8 @@ import {TwinTrees123} from './TwinTrees123.jsx';
 import {edgeId123} from './cuts123.mjs';
 import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
-import {RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
+import {expandedColumns,periodLabel} from './time20.mjs';
+import {RegionWeights,RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
 import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {buildGeometry} from './Models.jsx';
@@ -65,7 +66,7 @@ export function TreeOverlay({geometry,result:r,complete,focus,cuts}){
     })}
   </g>;
 }
-export function TreeResult({result:r,data,kind,selected,onCut,options,output,update,...link}){
+export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,options,output,update,...link}){
   const t=usePlotText();
   const page=update?options.regionPage:null;
   const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:treeOrientation=>update({treeOrientation})}:null;
@@ -80,9 +81,9 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
     {r.k!==r.requested && <p className="note21" role="status" data-region-shortfall="">
       {t('Requested regions')} · {r.requested}　{t('Actual regions')} · {r.k}　{t('Reduce the minimum to allow further splits.')}
     </p>}
-    {r.boundSums && <p>{t('Bound totals')} · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
+    {r.boundSums && <p data-bound-totals="">{t('Bound totals')} {options?.boundField&&labelFor(options.boundField)} · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
     <div hidden={page&&page!=='map'&&page!=='summary'}>
-    <RegionResults onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
+    <RegionResults labelFor={labelFor} onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21" hidden={compare||page==='summary'}>
         <label><input type="checkbox" data-show-tree="" checked={overlay} onChange={e=>draw(e.target.checked)}/> {t('Show tree')}</label>
@@ -110,10 +111,11 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
     </details>}
   </>;
 }
-export function Regional21({kind,data,run,onClose,selected,record,view,initialFit,epoch,...link}){
+export function Regional21({kind,time,data,run,onClose,selected,record,view,initialFit,epoch,...link}){
   const t=usePlotText(),article=useRef(null),output=useState('CL');
   const connected=regionKinds.includes(kind),restore=connected&&view?.kind===kind?view:null;
-  const cols=Object.keys(data.columns);
+  const cols=expandedColumns(Object.keys(data.columns),time);
+  const labelFor=f=>periodLabel(time,f);
   const defaults=()=>({...regionalDefaults(kind,data),...(connected?{showTree:kind!=='schc',completeTree:false,
     regionPage:kind==='schc'?'tree':'map',treeOrientation:'right'}:{})});
   const initial=()=>cearaExample(data)?cearaFields:cols.slice(0,3);
@@ -148,10 +150,11 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
     if(!connected||!r)return;
     const summary=regionalSummary(data.keys,r);
     if(summary.members)summary.members.tree=treePayload(data,r);
-    record?.(fields,o,{...summary,k:r.k,requested:r.requested,boundSums:r.boundSums,
+    record?.(fields,o,{...summary,...(time?{inputLabels:fields.map(labelFor),
+      ...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),k:r.k,requested:r.requested,boundSums:r.boundSums,
       cuts:r.cuts?.map(row=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
       merges:r.merges,trace:r.trace.map(({edge,reduction})=>({edge:r.edges[edge].slice(0,2).map(i=>data.keys[i]),reduction}))});
-  },[o,r]);
+  },[o,r,time]);
   const page=regionPage=>{update({regionPage});article.current.scrollTop=0;};
   const tabs={...(kind==='schc'?{tree:'Dendrogram'}:{}),summary:'Summary',map:'Cluster Map',...(r?.steps?{steps:'Step by step'}:{})};
   const pages=regionalPages({r:connected&&o.regionPage==='map'&&r,article,style:{shape:o.shape,background:o.background},update,
@@ -170,15 +173,16 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
     <form onSubmit={compute}>
       <h2>{t(titles[kind]+' Settings')}</h2>
       <fieldset disabled={busy}>
-        <RegionFields key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>
-        {select('weights','Select Spatial Weights',weightsChoices(data))}
+        <RegionFields labelFor={labelFor} key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>
+        <RegionWeights {...{select,data,run,fail}}/>
         {kind!=='skater'&&select('linkage','Method',kind==='schc'?links:fullOrder)}
         {select('transform','Transformation',transforms)}
         {select('distance','Distance Function',{euclidean:'Euclidean',manhattan:'Manhattan'},o.linkage==='ward')}
         {numeric('k',kind==='schc'?'Number of Clusters':'Number of Regions',2,Math.min(kind==='schc'?20:64,data.keys.length))}
         {kind!=='schc'&&<>
-          <RegionalBound {...{o,patch,data}} allowNone/>
-          <fieldset disabled={!!o.boundField}>{numeric('minSize','Min Region Size',1,data.keys.length)}</fieldset>
+          <RegionalBound key={pickerKey} {...{o,patch,data,time}}>
+            {numeric('minSize','Min Region Size',1,data.keys.length)}
+          </RegionalBound>
         </>}
         {data.keys.length<=32&&<label>
           <input type="checkbox" data-region-explain="" checked={!!o.explain} onChange={e=>patch({explain:e.target.checked})}/>
@@ -202,7 +206,7 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
       <div className="top21"><strong>{data.name} · {data.keys.length} {t('observations')}</strong>
         <output>{selected.length} {t('selected')}</output><button onClick={onClose}>{t('Close')}</button></div>
       {error&&<p role="alert">{error}</p>}
-      {r?<TreeResult result={r} options={o} update={connected?update:undefined} output={connected?output:undefined} {...{data,kind,selected,run,...link}} onCut={k=>patch({k})}/>:
+      {r?<TreeResult labelFor={labelFor} result={r} options={o} update={connected?update:undefined} output={connected?output:undefined} {...{data,kind,selected,run,...link}} onCut={k=>patch({k})}/>:
         <p>{t(kind==='schc'?'Only adjacent clusters can merge. Run to explore alternative cuts in the dendrogram.':
         'Build a spanning tree and split it into contiguous regions. Use a minimum bound to restrict eligible cuts.')}</p>}
     </article>

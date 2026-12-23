@@ -34,6 +34,8 @@ async function skater({menu,toolbar,call,drive,capture}){
     const sizes=Array.from(document.querySelectorAll('[data-regional-group]'),b=>b.closest('tr').children[1].textContent);
     if(sizes.join()!=='36,21,21,17,14,12,11,11,11,10,10,10')throw Error('Fig. 10 size '+sizes);
     await set(opt('k'),'7');
+    q('[aria-label="Minimum Bound"]').click();
+    await wait(()=>q(opt('boundField')+':enabled'));
     await set(opt('boundField'),'pop');
     if(!q(opt('minSize')).matches(':disabled')||q(opt('minSize')).value!=='1'||!q('[data-bound-slider]'))throw Error('Exclusive lower bounds');
     await set('[data-bound-slider]','9');

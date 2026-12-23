@@ -94,6 +94,7 @@ async function exerciseRegional21(){
   const minSize=await run(.266069,12);
   await change('minSize',1);
   await change('k',7);
+  q('[aria-label="Minimum Bound"]').click();
   await change('boundField','pop');
   await change('bound',845238);
   const population=await run(.223103,6);
