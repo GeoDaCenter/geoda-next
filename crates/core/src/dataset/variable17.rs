@@ -148,12 +148,19 @@ impl Previous {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Sequence {
+    RecordIds,
+}
+
 // A plain string retains the original Add Variable wire format.
 // A calculator preview has exactly one keyed value for each source row.
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Initial {
     Constant(String),
+    Sequence { sequence: Sequence },
     Indicator {
         base: String,
         selected: Option<f64>,
@@ -820,6 +827,15 @@ impl Dataset {
                         convert(no.clone(), format.kind, format.kind.pattern())?;
                         self.replacement(names.len(), format.kind, format.kind.pattern(), |row| {
                             if bits[row] != 0 { yes.clone() } else { no.clone() }
+                        })?
+                    }
+                    Initial::Sequence { sequence: Sequence::RecordIds } => {
+                        if !matches!(format.kind, Kind::Integer) {
+                            return Err("Record IDs require an integer field.".into());
+                        }
+                        // Source order is independent of sorting and brushing.
+                        self.replacement(names.len(), format.kind, format.kind.pattern(), |slot| {
+                            json!(slot + 1)
                         })?
                     }
                     Initial::Computed { keys, values } => {

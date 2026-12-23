@@ -304,7 +304,7 @@ let openingLayer=false;
 let pendingEdit;
 ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
   applyEdit(epoch, edit, () => fromTable(event,epoch)));
-async function applyEdit(epoch, edit, valid, resultView) {
+async function applyEdit(epoch, edit, valid, resultView, resumeWeights) {
   if (!valid() || loading || pendingAnalysis || pendingEdit)
     throw Error('Wait for the active operation and refresh the preview.');
   let staged;
@@ -317,7 +317,7 @@ async function applyEdit(epoch, edit, valid, resultView) {
     if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
-    const views=resultView?resultViews(studies.snapshot(),resultView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):
+    const views=resultView?resultViews(studies.snapshot(),resultView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(resumeWeights?.owner),edit,latest.project,resumeWeights):
       edit.action?studies.snapshot():null;
     await new Promise((resolve, reject) => {
       pendingEdit = {resolve, reject, views, epoch};
@@ -1031,8 +1031,8 @@ const studies = require('./studies.cjs')({
   saveShape(epoch, {name,method,epsg}) {
     return applyEdit(epoch,{name,shape:{kind:'derived',method,epsg}},()=> !closing && latest?.epoch===epoch);
   },
-  saveConnectivity(epoch,variable){
-    return applyEdit(epoch,{variable},()=>!closing&&latest?.epoch===epoch);
+  saveConnectivity(epoch,variable,resumeWeights){
+    return applyEdit(epoch,{variable},()=>!closing&&latest?.epoch===epoch,undefined,resumeWeights);
   },
   saveMds(epoch, {keys,fields}, resultView) {
     return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch,resultView);

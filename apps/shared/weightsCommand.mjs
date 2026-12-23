@@ -1,3 +1,4 @@
+import {validateVariable} from './Variable17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {matrixOperation} from './matrixOps.mjs';
 import {kernelOptions} from './kernel22.mjs';
@@ -45,9 +46,23 @@ export async function connectivityEdit(name,options,query){
   return {action:'add',name:field,position:'first',format:{kind:'integer'},initial:{keys,values}};
 }
 
+export function weightsId(field){
+  const error=validateVariable(field,[]);
+  if(error)throw Error(error);
+  return {action:'add',name:field,position:'first',format:{kind:'integer'},initial:{sequence:'recordIds'}};
+}
+
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
   const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
+  if(action==='addId'){
+    if(!args.field||Object.keys(args).some(k=>!['epoch','action','field'].includes(k)))
+      throw Error('Supply only a new ID field name.');
+    const variable=weightsId(args.field),written=current().rows;
+    const next=await host.edit(epoch,{variable});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return {epoch:next,field:variable.name,written};
+  }
   if(action==='saveCounts'){
     if(!args.field||!name||Object.keys(args).some(k=>!['epoch','name','action','field'].includes(k)))
       throw Error('Supply a matrix name and a new field name.');
@@ -57,7 +72,7 @@ export async function weightsCommand(args,host,current){
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,field:variable.name,name,written:variable.initial.values.length};
   }
-  if(args.field!==undefined)throw Error('Use field with saveCounts only.');
+  if(args.field!==undefined)throw Error('Use field with addId or saveCounts only.');
   if(action==='dependencies'||action==='remove'){
     if(!name||Object.keys(args).some(k=>!['epoch','name','action','closeWindows'].includes(k))||
        (action==='remove')!==(args.closeWindows!==undefined))throw Error('Review dependencies before removing named weights.');

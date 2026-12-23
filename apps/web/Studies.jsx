@@ -180,7 +180,12 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{
-    snapshot.current=()=>views.map(snapshotView).filter(Boolean);
+    snapshot.current=owner=>views.map(item=>{
+      const saved=snapshotView(item);
+      if(!saved)return null;
+      const {resumeWeights,...view}=saved;
+      return item.id===owner?{...view,resumeTarget:true}:view;
+    }).filter(Boolean);
     return ()=>{snapshot.current=null};
   },[views,snapshot]);
   React.useLayoutEffect(()=>{

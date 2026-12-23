@@ -648,7 +648,15 @@ function editImpact(edit,project){
 function affectedViews(views,fields){
   return views.filter(v=>viewFields(v).some(f=>fields.includes(f)));
 }
-function editViews(views,edit,project){
+function editViews(views,edit,project,resumeWeights){
+  // Only the initiating dialog resumes after this edit. This is transient
+  // state, never part of the saved weights matrix or project options.
+  if(resumeWeights&&edit.variable?.initial?.sequence==='recordIds'){
+    const at=views.findIndex(v=>v.resumeTarget&&v.kind==='weights22'&&!v.options.weightsName);
+    views=views.slice();
+    const {resumeTarget,...manager}=at<0?viewState('weights22',[],{}):views[at];
+    views[at<0?views.length:at]={...manager,resumeWeights:{kind:resumeWeights.kind,name:resumeWeights.name,params:resumeWeights.params,id:edit.variable.name}};
+  }
   const {rename,unavailable=[]}=editImpact(edit,project);
   const conflicts=affectedViews(views,unavailable);
   if(conflicts.length)throw Error('Change the variable or close the linked windows first · '+

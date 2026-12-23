@@ -11,6 +11,7 @@ import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
 import {Isolates} from './Neighbors32.jsx';
 import {WeightOperations} from './WeightOps39.jsx';
+import {WeightsId} from './WeightsId.jsx';
 import {WeightsFile32} from './WeightsFile32.jsx';
 
 import {Components120,Threshold120} from './Threshold120.jsx';
@@ -18,7 +19,7 @@ import {automatic120,units120} from './components120.mjs';
 
 const tabs={queen:'Contiguity Weight',distance:'Distance Weight',advanced:'Advanced'};
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
-const display=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
+const formatCount=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=key=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg}){
   const t=usePlotText();
@@ -47,9 +48,9 @@ function Properties({entry,matrix,epsg}){
     Observations:s.n,Links:s.links,
     Symmetric:t(s.symmetric?'Yes':'No'),
     'Min / Max':s.min+' / '+s.max,
-    'Mean neighbors':display(s.mean),
-    Median:display(s.median),
-    'Non-zero':display(s.density)+'%',
+    'Mean neighbors':formatCount(s.mean),
+    Median:formatCount(s.median),
+    'Non-zero':formatCount(s.density)+'%',
     Isolates:s.islands
   };
   return <dl className="wm-summary">
@@ -98,13 +99,13 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
   const pinned=savedView?.options?.weightsName;
   const active=pinned||currentWeights;
   const thematic=initialFacet==='connectivity';
-  const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
-  const [id,setId]=useState('');
+  const draft=!pinned&&data.fields.includes(savedView?.resumeWeights?.id)?savedView.resumeWeights:null;
+  const [kind,setKind]=useState(draft?.kind??'queen'),[params,setParams]=useState(draft?.params??{});
+  const [id,setId]=useState(draft?.id??'');
   const [marked,mark]=useState([]);
   const selectedNames=marked.filter(n=>n!==active&&names.includes(n));
   const [removing,remove]=useState('');
-  const [name,setName]=useState(data.name.replace(/[/\\"]/g,'_')+'_q');
-  const [newId,setNewId]=useState('POLY_ID');
+  const [name,setName]=useState(draft?.name??data.name.replace(/[/\\"]/g,'_')+'_q');
   const [addId,setAddId]=useState(false);
   const [warning,setWarning]=useState(null);
   const [field,setField]=useState('NUM_NBRS');
@@ -130,7 +131,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
   const [choosing,choose]=useState(false);
   const [intervals,setIntervals]=useState(settings?.intervals??0);
   const [target,context]=useState(null);
-  const [creating,create]=useState(false);
+  const [creating,create]=useState(!!draft);
   const [result,setResult]=useState(null);
   const [preview,showPreview]=useState(false);
   const [entries,setEntries]=useState([]);
@@ -166,7 +167,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
     setWarning(null);
     job(async t=>{
       remove('');
-      if(!active){accept(null,t);create(false);return}
+      if(!active){accept(null,t);return}
       const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined});
       accept(next,t);
     });
@@ -287,7 +288,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
       {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
   </div>;
   return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
+    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||addId||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={!pinned&&<>
@@ -327,6 +328,8 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{t(error)}</div>}
+    {addId&&<WeightsId data={data} close={()=>setAddId(false)}
+      save={field=>submit({model:'weights_id',field,draft:{kind,params,name,owner}})}/>}
     {pinned&&savingField&&<ConnectivitySave selection={savingField==='selection'} name={pinned} selected={selected.length}
       revision={revision} run={submit} close={()=>promptField(null)}/>}
     {degrees&&image.dialog}
@@ -364,11 +367,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
               {data.fields.map(f=><option key={f}>{f}</option>)}
             </select>
           </label>
-          <button onClick={()=>setAddId(!addId)}>{t('Add ID Variable…')}</button>
-          {addId&&<div className="wm-row">
-            <input type="text" aria-label="New ID variable" value={newId} onChange={e=>setNewId(e.target.value)}/>
-            <button onClick={()=>saveField(newId,data.keys.map((_,i)=>i+1))}>Save 1–{data.keys.length}</button>
-          </div>}
+          <button id="weights22-add-id" onClick={()=>setAddId(true)}>{t('Add ID Variable…')}</button>
           <fieldset disabled={!id} style={{border:0,padding:0,margin:0,minWidth:0}}>
           <div className="wm-tabs"><small>{t('Preview')}</small>
             {Object.entries(tabs).map(([key,label])=><button key={key} id={'weights22-'+(key==='queen'?'contiguity':key)}
@@ -378,7 +377,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
             <div className="wm-row">
               {['queen','rook'].map(v=><label key={v}>
                 <input id={'weights22-'+v} type="radio" checked={kind===v} onChange={()=>change(v)}/>
-                {v==='queen'?'Queen':'Rook'} contiguity
+                {t(v==='queen'?'Queen contiguity':'Rook contiguity')}
               </label>)}
             </div>
             {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
@@ -432,7 +431,7 @@ export function Weights22({epoch,revision,owner,allowTiles,view:savedView,record
         </div>:<>
           {!pinned&&<><div className="wm-row">
             <b>{preview?t('Preview')+' · ':''}{text}</b>
-            <small>{display(result.entry.summary.mean)} {t('mean neighbors')} · {result.entry.summary.islands} {t('isolates')}</small>
+            <small>{formatCount(result.entry.summary.mean)} {t('mean neighbors')} · {result.entry.summary.islands} {t('isolates')}</small>
             {['rook','queen'].includes(result.entry.kind)&&!point&&<small data-precision108={result.entry.params.precision}>
               {result.entry.params.precision?t('Tolerance')+' '+result.entry.params.precision:t('Exact boundaries')}
             </small>}
@@ -505,10 +504,14 @@ const style=`
 .wm-bin-stats th{text-align:left}.wm-bin-stats td{text-align:right;padding:1px 5px}
 .wm-bin-stats tr:nth-child(odd){background:color-mix(in srgb,currentColor 5%,transparent)}
 .wm-bin-stats>div{text-align:center;margin-top:5px}
+.wm22 #weights-id-dialog {width:min(340px,80vw)}
+.wm22 #weights-id-dialog label{display:grid;gap:5px}
+.wm22 #weights-id-list {height:144px;padding:3px}
+.wm22 #weights-id-dialog .wm-row{justify-content:flex-end}
 .wm22 dialog[data-connectivity-save] fieldset{display:grid;gap:7px}
 .wm22 dialog[data-connectivity-save] input[type=number]{width:90px;margin-left:auto}
-.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save]) form{display:grid;gap:12px}
-.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save]),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
+.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save],#weights-id-dialog) form{display:grid;gap:12px}
+.wm22 dialog:is(:has(#connectivity-intervals),[data-connectivity-save],#weights-id-dialog),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
 .wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}

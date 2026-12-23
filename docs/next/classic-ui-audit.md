@@ -15,7 +15,7 @@
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.3。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.3。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
-|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
+|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2|
@@ -63,9 +63,9 @@
 |Spatial Join|只有一个图层时提示再加载一层|不再把当前层作为自己的来源。网格与 SevenPoints 计数预览匹配 7 条，关系对共 7 个|
 |Dissolve|分组、可选属性双列表、Count、Average、Max、Min、Sum|选择 Oaxaca 的 Region，另在网格按 ROW 预览两个多边形，各含 2 格。保留额外统计方法。输出见 5.4、5.4.1|
 |Weights Manager → Create|未指定 ID 时参数不可用。Queen 一阶默认，含低阶和精度可选|选 ID 创建 Oaxaca 的 Queen，3,306 条有向邻接记录。查看 Connectivity Graph，取消和确认移除|
-|Distance Weight|查看质心、变量、欧氏距离、距离带、KNN 默认 4、Kernel 默认 Uniform|Next 保留 Distance Weight 和 Advanced 分页。Kernel 的位置、带宽和对角线选项未逐项对齐|
-|Load、切换、交集|旧版空列表下依赖矩阵的操作禁用|4 格网格用 POLY_ID 建 Queen，12 条连接。导入合成 Chain.gal，6 条连接。切回 Queen，看 Connectivity Map，选 Chain 取交集，邻居数为 1、2、2、1。未逐项复核 Union、Make Symmetric、mutual|
-|Remove|旧版源码 WeightsManFrame::OnRemoveBtn 只在有依赖窗口时确认，并尝试关闭依赖窗口|Next 总是先确认，取消保留矩阵。未实现旧版依赖窗口的批量关闭|
+|Distance Weight|查看质心、变量、欧氏距离、距离带、KNN 默认 4、Kernel 默认 Uniform|核函数、带宽和对角线见 6.1|
+|Load、切换、交集|旧版空列表下依赖矩阵的操作禁用|4 格网格用 POLY_ID 建 Queen，12 条连接。导入合成 Chain.gal，6 条连接。切回 Queen，看 Connectivity Map，选 Chain 取交集，邻居数为 1、2、2、1。Union、Make Symmetric、mutual 逐行复核见 6.2|
+|Remove|旧版源码 WeightsManFrame::OnRemoveBtn 只在有依赖窗口时确认，并尝试关闭依赖窗口|依赖窗口清单与确认关闭见 6.3。取消保留矩阵|
 |Map → Quantile Map → 4|实测旧版新开 Quantile: ppov_20，最后一组 142 条|Next 得到 141、144、143、142。主菜单创建独立地图，画布右键 Change Current Map Type → Equal Intervals Map → 3 只更新此窗口，计数 39、137、394|
 |主地图和独立专题图的图例|左侧纵排，色块与分类对应|拖动标题栏浮动，拖回左上角停靠。单击分类联动选择，双击标题或分类打开 Legend Options。拖动时保持地图投影和可用宽度不变。主地图按图层、独立专题图和 Cartogram 按窗口在 .gda 里保存位置和样式。Web 浮动后也可点 ↤ 停靠|
 |桌面地图窗口|主工具栏和地图工具栏独立|底图、图层、概览变量、图片导出、项目详情和 Spatial 使用单独窗口。底图署名随所属地图显示。数据集名称、Undo、Invert、Clear 和选中数位于主地图底部，可用 Show Status Bar 切换。隐藏时仍能通过画布右键菜单操作联动选择。Carjackings 选中 499 个点后保留各自分类色，图例不随未选点淡化|
@@ -1500,6 +1500,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 对照第一卷图 2.14。旧版 Oaxaca 选择 shape datasource，再用连接页从 Mixed375.sqlite 选 projected，手填范围禁用，Create 打开米制 Mercator 的 Save As，取消后保留图层。Next 的参考文件增加 SQLite / SpatiaLite 和 GeoPackage，下拉只列空间图层，在隔离的 DuckDB 中对选定几何扫描原坐标范围，不载入项目。底层建格和投影仍由 Rust 执行。
 - geoda_create_grid 传 referenceLayer 可预填图层名、行列数和另存格式，需用户选择本地文件，不接受路径或手填范围混用。runs/phase390 中文 Electron、英文 Chromium 均核对空项目 projected 的 3857 范围（与独立 Mercator 公式差 < 0.00001 米），实际导出 10×5 个 GeoJSON 单元，反投影边界差 < 1e-7 度。返回后切到 towns 为 4326。已开 ChicagoCCA 时另选 GeoPackage 的 cities，三个点范围正确，原项目版本不变。
+
+### 6.10　Weights File Creation 的 Add ID Variable · 阶段 391
+
+- 旧版实机 Oaxaca 与[教材图 10.10](https://lanselin.github.io/introbook_vol1/pics/pics10/10_10_rookcontiguity.png)。Add ID Variable… 弹出已有变量列表，默认 POLY_ID。重复 ID 提示后可改名，成功后自动选择新字段，再次进入可取消。按钮打开模态框，无独立右键操作。
+- Next 用同一对话框，冲突时提前禁用提交。Rust 按源记录顺序从 1 编整数 ID，首列插入。只恢复发起窗口的创建参数。修正初始化收起表单和显示设置覆盖数字格式函数导致的矩阵窗口崩溃。
+- visit391 在中文 Electron/Metal 与英文 Chromium 通过。ChicagoCCA 77 个整数逐行检查。新增 POLY_ID 后保留 Rook、阶数 2、名称 Rook391，取消再次添加，建成 658 条连接并显示直方图。MCP/WebMCP geoda_weights 的 addId 拒绝重复或冲突参数，生成 ID391 后原记录键不变，Queen 预览 394 条连接。
 
 ## 复核依据
 

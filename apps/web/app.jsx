@@ -1,5 +1,5 @@
 import {shapePreset} from '../shared/geometry-outputs.cjs';
-import {weightsRemoval,connectivityEdit} from '../shared/weightsCommand.mjs';
+import {weightsRemoval,connectivityEdit,weightsId} from '../shared/weightsCommand.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -469,7 +469,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },
       async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit},resultView) {
+      async apply({epoch, ...edit},resultView,resumeWeights) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
         if (edit.geojson && typeof edit.geojson === 'object') {
@@ -480,7 +480,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         }
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         const views=resultView?resultViews(studyWindows.current?.()||[],resultView,edit.fields):edit.variable||edit.history?
-          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):
+          editViews(studyWindows.current?.(resumeWeights?.owner)||[],edit,latest.current.scene.project,resumeWeights):
           edit.action?studyWindows.current?.()||[]:null;
         const result=await core.command({op:'applydata',epoch,edit,layer});
         if(views)restore.current={epoch:result.epoch,views};
@@ -1222,6 +1222,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
                 (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result);
               return table.apply({epoch,variable});
             }
+            if(spec.model==='weights_id')return table.apply({epoch,variable:weightsId(spec.field)},undefined,spec.draft);
             if(spec.model==='weights_field')return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_categories') return table.apply({epoch,categories:spec.categories});
             if(spec.model==='time_file')return sql.invoke({epoch,op:'tools',request:{...spec.params,op:'timeFile'}});

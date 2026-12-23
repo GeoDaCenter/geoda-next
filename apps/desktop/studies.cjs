@@ -54,7 +54,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  const {weightsRemoval,connectivityEdit}=require('../shared/weightsCommand.mjs');
+  const {weightsRemoval,connectivityEdit,weightsId}=require('../shared/weightsCommand.mjs');
   const matrixHost={
     windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
     close:id=>activeWindow(id).win.close(),
@@ -87,11 +87,12 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     const {x,y,width,height}=v.win.getNormalBounds();
     return {x:x-area.x,y:y-area.y,width,height};
   }
-  function snapshot(){
+  function snapshot(owner){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
       const outlets={...v.outlets};
       for(const peer of views.values())if(peer.sourceId===v.id&&!peer.win.isDestroyed())outlets[peer.role]=bounds(peer);
-      return {...v.savedView,rect:bounds(v),...(Object.keys(outlets).length?{outlets}:{})};
+      const {resumeWeights,...view}=v.savedView;
+      return {...view,...(v.id===owner&&{resumeTarget:true}),rect:bounds(v),...(Object.keys(outlets).length?{outlets}:{})};
     });
   }
   function open(kind, facet, savedView, allowTiles=false) {
@@ -267,6 +268,8 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return connectivityEdit(spec.name,spec.options,options=>requestWorkspace(epoch,{op:'study',spec:{model:'weights22',options}}))
         .then(variable=>saveConnectivity(epoch,variable));
     }
+    if(weights&&!v.busy&&spec?.model==='weights_id'&&!v.savedView?.options?.weightsName)
+      return saveConnectivity(epoch,weightsId(spec.field),{...spec.draft,owner:v.id});
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
     if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti'].includes(v?.kind) && !v.busy &&

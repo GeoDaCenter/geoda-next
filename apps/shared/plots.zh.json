@@ -1,4 +1,8 @@
 {
+  "Queen contiguity": "Queen 邻接",
+  "Rook contiguity": "Rook 邻接",
+  "Enter new ID variable name": "输入新 ID 变量名",
+  "Integer IDs in source order": "按源记录顺序生成整数编号",
   "Reference file · Shapefile, GeoJSON, GeoPackage or SQLite": "参考文件 · Shapefile、GeoJSON、GeoPackage 或 SQLite",
   "No geometry in this data source.": "此数据源没有几何。",
   "The source must span both X and Y.": "参考范围在 X 和 Y 两个方向都必须有跨度。",
