@@ -244,14 +244,17 @@ export function regionalText(data,o,method,linkage,weights,r,labelFor,t){
     boundSums:r.boundSums},labelFor,t,'',o);
 }
 
-export function repairText(data,o,method,weights,fit,source,labelFor,t){
+export function repairText(data,o,method,weights,fit,source,labelFor,t,outputName){
   const {field,num,row}=reportCells(t);
   const r=source?fit.spatial.before:fit;
   const m=r.metrics,s=r.statistics;
   const lines=[t(source?'Before repair':'After repair'),field('Method',t(method)),
     field('Data set',data.name),field('Observations',data.keys.length),field('Number of Clusters',m.sizes.length),
     field('Weights',t(weights)),field('Transformation',t(transforms[o.transform]))];
-  if(o.indicator)lines.push(field('Select Cluster Indicator',labelFor(o.indicator)));
+  if(o.indicator){
+    lines.push(field('Input indicator',labelFor(o.indicator)));
+    if(!source&&outputName?.trim())lines.push(field('Proposed output field',outputName.trim()));
+  }
   else{
     const city=['kmedians','pam'].includes(o.method);
     lines.push(field('Distance Function',t(distances[o.distance??(city?'manhattan':'euclidean')])));

@@ -189,7 +189,7 @@ ipcMain.handle('classification-export',(event,options)=>{
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
 });
-const textReport=view=>['averagesReport','regressionReport'].includes(view?.role)||['regression','pca','tsne','kmeans','kmedians','pam','spectral','ward','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(view?.kind);
+const textReport=view=>['averagesReport','regressionReport','validationReport'].includes(view?.role)||['validity22','regression','pca','tsne','kmeans','kmedians','pam','spectral','ward','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(view?.kind);
 ipcMain.handle('study-report',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(!textReport(view)||options?.extension!=='txt')

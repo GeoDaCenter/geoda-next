@@ -1,4 +1,6 @@
 {
+  "Input indicator": "输入分类指标",
+  "Proposed output field": "拟用输出字段",
   "Local search": "局部搜索",
   "Initial objective value": "目标函数初始值",
   "Final objective value": "目标函数最终值",

@@ -237,7 +237,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   const text=React.useMemo(()=>connected&&r?.spatial?.before&&shown?.statistics?.rawCenters?
     repairText(data,o,o.indicator?'Make Spatial':o.method==='kmeans'?'SC K Means':methods[o.method],
-      weightsChoices(data)[o.weights]??o.weights,r,original,labelFor,t):null,[connected,r,shown,data,o,time,t,original]);
+      weightsChoices(data)[o.weights]??o.weights,r,original,labelFor,t,output[0]):null,[connected,r,shown,data,o,time,t,original,output[0]]);
   useEffect(()=>{
     if(!connected||!shown)return;
     record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});

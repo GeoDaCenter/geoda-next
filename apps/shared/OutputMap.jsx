@@ -16,6 +16,7 @@ import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivi
 import {usePlotText} from './locale.jsx';
 import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
+import {ReportTextArea} from './TextReport.jsx';
 import {MapHost} from './MapWindow.jsx';
 import {groupOf,lisaPeriods} from './time20.mjs';
 import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
@@ -118,6 +119,10 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     if(viewport)record?.([],{mapGraph:network.settings},network.summary);
   },[viewport,network.settings,graphKey]);
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
+  if(m.renderer==='validationReport')return <section className="xp-root" data-validation-window="" style={{height:'100%',overflow:'auto'}}>
+    <style>{style+'[data-validation-window] [data-text-log]{height:100%;flex:1;min-height:220px}'}</style>
+    <ReportTextArea title={m.title} name="Spatial-Validation" text={m.text} epoch={epoch} height="calc(100% - 50px)"/>
+  </section>;
   if(m.renderer==='regressionReport')return <RegressionReport text={m.text} epoch={epoch}/>;
   if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">

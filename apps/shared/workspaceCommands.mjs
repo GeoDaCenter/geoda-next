@@ -51,7 +51,7 @@ const list=(minItems,maxItems,items=string())=>({type:'array',items,minItems,max
 const epoch={...string(24),description:'Current layer version from geoda_workspace_state. Read again after a table edit.'};
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
-import {indicatorFields} from './indicatorViews.cjs';
+import {indicatorFields,validationReportFile} from './indicatorViews.cjs';
 import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
@@ -237,8 +237,8 @@ export const workspaceTools=[
   tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate. The restored source window uses saved axis names for MDS or the saved t-SNE frame. Use open3d=true with all three MDS axes for a linked 3D scatter plot in V1, V2, V3 order. Refresh window IDs after saving.',
     {epoch,id,open3d:bool,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
-  tool('validation_report','Read the displayed Spatial Validation Summary. Run 1 is newest (default). Up to 10 reports in the current window and data epoch.',
-    {epoch,id,run:integer(1,10)},['epoch','id']),
+  tool('validation_report','Read the displayed Spatial Validation Summary. Run 1 is newest (default). Up to 10 reports in the current window and data epoch. Use all=true without run for the complete text export.',
+    {epoch,id,run:integer(1,10),all:bool},['epoch','id']),
   tool('pca_report','Read one localized PCA report in this window. Run 1 is newest (default). Up to 10 recent fits per window, including runs before a recipe change. Use all=true without run to return the complete Save Summary text.',
     {epoch,id,run:integer(1,10),all:bool},['epoch','id']),
   tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
@@ -1989,9 +1989,9 @@ export async function workspaceCommand(name,args,host){
     const reports=host.analysisRows(prior.id)?.reports;
     const run=args.run??1;
     if(!reports?.[run-1])throw Error(validation?'This validation report is unavailable':'This PCA report is unavailable');
-    if(!validation&&args.all){
-      if(args.run!=null)throw Error('Specify either all or a single PCA run.');
-      return {epoch,id:prior.id,total:reports.length,all:true,text:pcaReportFile(reports)};
+    if(args.all){
+      if(args.run!=null)throw Error('Specify either all or a single run.');
+      return {epoch,id:prior.id,total:reports.length,all:true,text:validation?validationReportFile(reports):pcaReportFile(reports)};
     }
     return {epoch,id:prior.id,total:reports.length,run,text:reports[run-1]};
   }

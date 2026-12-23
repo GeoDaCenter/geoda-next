@@ -1,4 +1,4 @@
-async function validationExport({toolbar,call,drive,menu,capture}){
+async function validationExport({toolbar,call,drive,menu,capture,exportFormat}){
   const epoch=await require('./visit145.cjs').sample(toolbar,call,'Ceara');
   if(menu)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
   const spec={epoch,kind:'validity22',fields:[],originIndicator:'field:micro_code',targetIndicator:'',epsg:32724,inspectConnectivity:true};
@@ -14,14 +14,9 @@ async function validationExport({toolbar,call,drive,menu,capture}){
     const point=document.querySelector('[data-connect-map] [data-slot]');
     if(!point||!/^#[a-f0-9]{6}$/i.test(point.getAttribute('fill')))throw Error('Map missing');
     const buttons=document.querySelectorAll('[data-validation-summary] button');
-    const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;
     const original=Object.getOwnPropertyDescriptor(navigator,'clipboard');
-    let blob,url,download,copy;
+    let copy;
     try{
-      URL.createObjectURL=function(value){blob=value;return url=create.call(URL,value)};
-      HTMLAnchorElement.prototype.click=function(){download=this.href===url&&this.download};
-      buttons[0].click();
-      if(download!=='Spatial-Validation.txt'||await blob.text()!==area.value)throw Error('File differs');
       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{copy=t}}});
       area.setSelectionRange(0,15);
       buttons[1].click();
@@ -30,12 +25,16 @@ async function validationExport({toolbar,call,drive,menu,capture}){
       buttons[1].click();
       if(copy!==area.value)throw Error('Copy whole');
     }finally{
-      HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create;
       if(original)Object.defineProperty(navigator,'clipboard',original);else delete navigator.clipboard;
     }
     return copy;
   },'validationExport282');
   if(content!==text)throw Error('Clipboard payload differs');
+  const file=await exportFormat('Spatial-Validation.txt',async f=>{
+    for(let i=0;i<300;i++){if(await f())return;await new Promise(r=>setTimeout(r,25))}
+    throw Error('Save validation text');
+  },'report');
+  if(new TextDecoder().decode(Uint8Array.from(atob(file),c=>c.charCodeAt(0)))!==text)throw Error('File differs');
   if(capture)await capture('export','[data-validation-summary]');
   const {view:second}=await call('geoda_view_open',{...spec,originIndicator:'field:zika_d',inspectConnectivity:false});
   if((await read(second.id)).total!==1||(await read(view.id)).text!==text)throw Error('Reports leaked between windows');

@@ -7,6 +7,8 @@ import {Connectivity95} from './Connectivity95.jsx';
 import {Counts63,Matrix63,SaveMatch63} from './Validation63.jsx';
 import {Regions} from './Advanced.jsx';
 import {clusterSwatch as swatch} from './clusterViews.cjs';
+import {MapHost} from './MapWindow.jsx';
+import {validationReportFile} from './indicatorViews.cjs';
 import {ValidationSummary,validationText} from './ValidationSummary.jsx';
 import {regionInputs,RegionFields,regionStyle,RegionWeights,cearaFields,cearaExample} from './Spatial21.jsx';
 
@@ -236,6 +238,16 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
         comparisons:r.matrix?.columns.map(col=>col.map(({ari,nid})=>({ari,nid})))}:{}),
       ...(data.keys.length<=1000?{members:{keys:data.keys,labels:values}}:{})});
   },[r,o,current,time]);
+  const host=React.useContext(MapHost);
+  const openReport=useRef(!!view?.outlets?.validationReport);
+  const text=validationReportFile(reports),reportTitle=t('Spatial Validation Summary');
+  function publishReport(reopen){
+    openReport.current=true;
+    host?.publish?.('validationReport',{renderer:'validationReport',title:reportTitle,text,keys:data.keys},reopen);
+  }
+  useEffect(()=>{
+    if(text&&openReport.current)publishReport(false);
+  },[text,reportTitle]);
   const candidates=React.useMemo(()=>expandedColumns(data.fields??cols,time)
     .filter(c=>!Object.hasOwn(data.columns,c)||indicatorIds(data.columns[c])),[data.fields,data.columns,time]);
   const choices={...Object.fromEntries(candidates.map(c=>['field:'+c,t('Table')+' · '+labelFor(c)])),...solutions};
@@ -249,6 +261,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
   const pages=active?clusterPages({t,report,style:mapStyle,update,epoch,fail,title:labels[o.mapIndex],fit:active,
     legend:active.ids.map((label,i)=>({label,count:active.sizes[i],color:swatch(i)}))}):{};
   return <AnalysisFrame heading={t('Validation')} keepSettings pageLabel={t} pages={pages} result={r} selected={link.selected} rows={data.keys.length}
+    shortcuts={active&&<button data-open-validation-report="" onClick={()=>publishReport(true)}>{reportTitle}</button>}
     actions={active&&<button onClick={()=>report.current.querySelector('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
     {...{busy,error,onClose}} onSelect={link.onSelect} className="region21"><style>{style}</style>
     <form onSubmit={submit}><h2>{t('Validation Settings')}</h2>
@@ -282,7 +295,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
     </form>
     <article ref={report}><div className="top21"><strong>{data.keys.length} {t('observations')} · {link.selected.length} {t('selected')}</strong>
       <button onClick={()=>link.onSelect([],'replace')}>{t('Clear selection')}</button></div>
-      {r?<><ValidationSummary reports={reports}/><ValidationReport {...{title,r,o,data,run,update,labels,mapStyle,...link}}/>
+      {r?<><ValidationSummary count={reports.length} text={text} epoch={epoch}/><ValidationReport {...{title,r,o,data,run,update,labels,mapStyle,...link}}/>
         <SaveHierarchy data={data} run={run} result={{labels:active.values,model:'validity22'}}/>
       </>:<p>{t('Choose a cluster indicator and spatial weights. A second indicator is optional.')}</p>}
     </article>

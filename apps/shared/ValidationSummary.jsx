@@ -1,4 +1,5 @@
-import React,{useRef,useState} from 'react';
+import React from 'react';
+import {ReportTextArea} from './TextReport.jsx';
 import {usePlotText} from './locale.jsx';
 
 // Format Rust's per-partition statistics. Keep the printed report only,
@@ -27,31 +28,10 @@ export function validationText(p,name,epsg,t){
   return lines.join('\n');
 }
 
-export function ValidationSummary({reports}){
-  const t=usePlotText(),area=useRef(null),[menu,setMenu]=useState(false);
-  const text=reports.join('\n\n-----\n');
-  const select=()=>{area.current.focus();area.current.select();setMenu(false)};
-  async function copy(){
-    const {selectionStart:a,selectionEnd:b}=area.current;
-    try{await navigator.clipboard.writeText(text.slice(a,b)||text);setMenu(false)}
-    catch{select()}
-  }
-  const save=()=>{
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-    a.download='Spatial-Validation.txt';a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  };
-  return <details data-validation-summary="" onKeyDown={e=>{if(e.key==='Escape'&&menu){e.stopPropagation();setMenu(false)}}}>
-    <summary>{t('Spatial Validation Summary')} ({reports.length})</summary>
-    <div className="top21" role="group" aria-label={t('Report')}>
-      <button type="button" onClick={save}>{t('Save Results as Text')}</button>
-      <button type="button" onClick={copy}>{t('Copy')}</button>
-      {menu&&<><button type="button" data-validation-select="" onClick={select}>{t('Select All')}</button>
-        <button type="button" onClick={()=>setMenu(false)}>{t('Cancel')}</button></>}
-    </div>
-    <textarea ref={area} aria-label={t('Spatial Validation Summary')} readOnly value={text}
-      onContextMenu={e=>{e.preventDefault();e.stopPropagation();setMenu(true)}}
-      style={{width:'100%',height:330,whiteSpace:'pre',fontFamily:'ui-monospace,monospace',tabSize:14}}/>
+export function ValidationSummary({count,text,epoch}){
+  const title=usePlotText()('Spatial Validation Summary');
+  return <details data-validation-summary="">
+    <summary>{title} ({count})</summary>
+    <ReportTextArea {...{title,text,epoch}} name="Spatial-Validation" height={330} selectAttrs={{'data-validation-select':''}}/>
   </details>;
 }

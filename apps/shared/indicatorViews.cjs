@@ -43,4 +43,5 @@ function indicatorIds(values){
   }
   return ids.size>=2?[...ids].sort((a,b)=>a-b):null;
 }
-module.exports={indicatorIds,indicators,indicatorKeys,indicatorFields,indicatorOptions,indicatorSpec,mapIndicator,column};
+const validationReportFile=reports=>reports.join('\n\n-----\n');
+module.exports={validationReportFile,indicatorIds,indicators,indicatorKeys,indicatorFields,indicatorOptions,indicatorSpec,mapIndicator,column};
