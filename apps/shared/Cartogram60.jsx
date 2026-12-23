@@ -1,3 +1,4 @@
+import {StudySelection} from './ConnectivitySave.jsx';
 import {palette} from './palette106.mjs';
 import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.jsx';
@@ -168,7 +169,7 @@ const css=`
 
 // Geographic companion has its own camera and legend. Brushing operates
 // on the shared row slots, never on the displaced circle coordinates.
-export function CartogramOutline({model,Panel,selected,links,epoch,owner}){
+export function CartogramOutline({state,run,model,Panel,selected,links,epoch,owner}){
   const t=usePlotText();
   const [camera,move]=useState([.5,.5,1]);
   const [shape,setShape]=useState('rectangle');
@@ -176,6 +177,7 @@ export function CartogramOutline({model,Panel,selected,links,epoch,owner}){
   const [legendPosition,placeLegend]=useState(null);
   const [appearance,changeAppearance]=useState({});
   const [local,paint]=useState(null);
+  const [saving,prompt]=useState(false);
   const {layout,keys,title,style,colors}=model;
   const signature=JSON.stringify([title,style.method,style.legend,colors]);
   const fill=local?.signature===signature?local.colors:colors??{};
@@ -187,9 +189,11 @@ export function CartogramOutline({model,Panel,selected,links,epoch,owner}){
   const tools={t,epoch,owner,legendPosition,placeLegend,legendWidth,
     resizeLegend:(w,p)=>{width(w||undefined);if(p)placeLegend(p)},
     appearance:{outlines:true,outline:'#657e8a',...appearance},changeAppearance,
+    actions:<button data-cart-selection="" onClick={()=>prompt(true)}>{t('Save Selection')}</button>,
     pages:{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}};
   return <div className="stat-view" data-compact="true" data-cart-outline="">
     <style>{css}</style>
+    {saving&&<StudySelection {...{state,run}} close={()=>prompt(false)}/>}
     <section className="cart60-grid">
       <div className="cart-actions">{nav.toolbar}</div>
       <Panel key={generation+signature} {...{tools,title,keys,layout}} method={style.method}
@@ -391,7 +395,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <button onClick={()=>choose(true)}>{t('Cartogram Variables…')}</button>
     <button data-save-cart="" onClick={()=>show('save')}>{t('Save Categories…')}</button>
     <button data-cart-status="" aria-pressed={showStatus} onClick={()=>setShowStatus(!showStatus)}>{t('Show Status Bar')}</button>
-    <button data-cart-selection="" disabled={!selected.size} onClick={()=>query({model:'plot_selection'}).catch(e=>fail(e.message))}>{t('Save Selection')}</button>
+    <button data-cart-selection="" onClick={()=>show('selection')}>{t('Save Selection')}</button>
     <button data-cart-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
     <button data-cart-image="" onClick={()=>image(false)}>{t('Save Image As…')}</button>
     <button data-compare-cart="" onClick={toggle}>{t(compare?'Hide linked map':'Show linked map')}</button>
@@ -466,6 +470,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         show('');
         await change({style:'custom:'+definition.title,color,k:definition.colors.length===1?spec.k:definition.colors.length},theme.profiles);
       }}/>}
+    {dialog==='selection'&&<StudySelection state={state} run={query} close={()=>show('')}/>}
     {dialog==='save'&&<CartSave {...{data,meta,query}} cancel={()=>show('')}/>}
   </div>;
 }

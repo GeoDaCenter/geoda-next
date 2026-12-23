@@ -55,6 +55,12 @@ async function cartBrush({call,toolbar,drive,menu,capture}){
       context();
       await wait(()=>q('[data-cart-selection]:enabled'));
       q('[data-cart-selection]').click();
+      await wait(()=>q('[data-study-selection][open]'));
+      const field=q('#weights22-count-field');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'CART_HIT');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      await new Promise(requestAnimationFrame);
+      q('#weights22-save-count').click();
       return;
     }
     await wait(()=>root.dataset.count==='0');
@@ -88,26 +94,7 @@ async function cartBrush({call,toolbar,drive,menu,capture}){
   await wait(async()=> (await state()).selectedKeys.join()===String(target));
   if(capture)await capture('line');
   await drive('study',interact,'map');
-  await drive('table',async()=>{
-    const q=s=>document.querySelector(s);
-    for(let i=0;i<350;i++){
-      if(q('#selection-field')&&q('#selection-tool')?.dataset.ready==='true'){
-        const el=q('#selection-field');
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'CART_HIT');
-        el.dispatchEvent(new Event('input',{bubbles:true}));
-        await new Promise(requestAnimationFrame);
-        q('#selection-apply').click();
-        for(let j=0;j<420;j++){
-          if(q('[data-column="CART_HIT"]'))return;
-          await new Promise(r=>setTimeout(r,25));
-        }
-        throw Error('Indicator write '+q('#selection-tool')?.innerText);
-      }
-      await new Promise(r=>setTimeout(r,25));
-    }
-    throw Error('Indicator missing');
-  },'indicator');
-  await wait(async()=>(await state()).epoch!==epoch);
+  await wait(async()=>{try{return (await state()).epoch!==epoch}catch(e){if(!/StaleEpoch|Workspace is busy/.test(e.message))throw e}});
   const result=await call('geoda_table_read',{epoch:(await state()).epoch,fields:['CART_HIT'],limit:100});
   if(result.rows.length!==77||result.rows.some(row=>row.values[0]!==Number(row.key===target)))throw Error('Indicator');
   return {target,titles,disk:disk.matched,line:line.matched,inverted:76,verified:result.rows.length};

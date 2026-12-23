@@ -16,7 +16,7 @@ async function output(){
   q('[data-cart-status]').click();await wait(()=>!q('.cart-status'));
   if(!q('[data-cart-image]'))menu();
   await wait(()=>q('[data-cart-image]'));
-  if(!q('[data-cart-selection]').disabled)throw Error('Save Selection must require a selection');
+  if(q('[data-cart-selection]').disabled)throw Error('Save Selection must support assigning all unselected rows');
   if(window.study){
     q('[data-cart-image]').click();
     return {status};

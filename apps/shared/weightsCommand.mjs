@@ -32,6 +32,12 @@ export async function weightsRemoval({epoch,name,closeWindows},host){
   return {...plan,removed:true,closed};
 }
 
+export function studySelectionEdit({name,options},activeWeights){
+  if(options?.source!=='selection'||(options.include&&(!name||name!==activeWeights)))
+    throw Error('Choose an available weights matrix.');
+  return connectivityEdit(name,options);
+}
+
 export async function connectivityEdit(name,options,query){
   const field=options.field?.trim();
   if(!field||new TextEncoder().encode(field).length>128||/[\x00-\x1f\x7f-\x9f]/.test(field))

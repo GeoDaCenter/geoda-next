@@ -54,7 +54,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  const {weightsRemoval,connectivityEdit,weightsId}=require('../shared/weightsCommand.mjs');
+  const {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId}=require('../shared/weightsCommand.mjs');
   const matrixHost={
     windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
     close:id=>activeWindow(id).win.close(),
@@ -266,6 +266,10 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return weightsRemoval({...spec,epoch},{...matrixHost,owner:epoch+'/'+v.id}).finally(()=>{v.busy=false});
     }
     if(spec?.model==='weights_edit'&&spec.edit?.action==='remove')throw Error('Review weights removal first.');
+    if(spec?.model==='save_study_selection'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch&&
+       (v.kind==='cartogram'||(v.kind==='mapOutput'&&v.ready&&v.role==='outline'))){
+      return studySelectionEdit(spec,state().project?.activeWeights).then(variable=>saveConnectivity(epoch,variable));
+    }
     if(weights&&!v.busy&&spec?.model==='save_connectivity'&&spec.name&&spec.name===v.savedView?.options?.weightsName){
       return connectivityEdit(spec.name,spec.options,options=>requestWorkspace(epoch,{op:'study',spec:{model:'weights22',options}}))
         .then(variable=>saveConnectivity(epoch,variable));

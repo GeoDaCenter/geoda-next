@@ -1,8 +1,25 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 
+export function StudySelection({state,run,close}){
+  const name=state.activeWeights;
+  return <><style>{`
+    dialog[data-study-selection]{color:CanvasText;background:Canvas;max-width:min(400px,90vw);max-height:85vh;
+      overflow:auto;border:1px solid #8296a8;border-radius:10px;padding:16px;margin:auto}
+    dialog[data-study-selection]::backdrop{background:#13243840}
+    dialog[data-study-selection] form,dialog[data-study-selection] fieldset{display:grid;gap:10px;min-width:0}
+    dialog[data-study-selection] strong{overflow-wrap:anywhere}
+    dialog[data-study-selection] label,dialog[data-study-selection] .wm-row{display:flex;align-items:center;gap:8px}
+    dialog[data-study-selection] input:not([type=checkbox]){min-width:0;flex:1;width:115px}
+    dialog[data-study-selection] .wm-row{justify-content:flex-end}
+    dialog[data-study-selection] .wm-primary{background:#06786e;color:white;padding:5px 14px}`}</style>
+    <ConnectivitySave key={name} selection study name={name} selected={state.selectedSlots?.length??0}
+      revision={state.rev} run={run} close={close}/>
+  </>;
+}
+
 // Keep the displayed matrix fixed even if another manager changes the default.
-export function ConnectivitySave({selection,name,selected,revision,run,close}){
+export function ConnectivitySave({selection,study,name,selected,revision,run,close}){
   const t=usePlotText(),dialog=useRef(null);
   const [field,setField]=useState(selection?'SELECTED':'NUM_NBRS');
   const [include,setInclude]=useState(false);
@@ -31,15 +48,15 @@ export function ConnectivitySave({selection,name,selected,revision,run,close}){
     try{
       const options=selection?{source:'selection',field,revision:base,include,
         ...(writeYes&&{selected:yes}),...(writeNo&&{unselected:no})}:{source:'counts',field};
-      await run({model:'save_connectivity',name,options});
+      await run({model:study?'save_study_selection':'save_connectivity',name,options});
       close();
     }catch(e){fail(e.message);wait(false)}
   }
   const ready=field.trim()&&(!selection||((writeYes||writeNo)&&(!include||preview?.base===base)));
-  return <dialog data-connectivity-save={selection?'selection':'counts'} ref={dialog} aria-label={title}
+  return <dialog data-study-selection={study?'':undefined} data-connectivity-save={selection?'selection':'counts'} ref={dialog} aria-label={title}
     onCancel={e=>{e.preventDefault();if(!busy)close()}}>
     <form onSubmit={save}>
-      <strong>{title} · {name}</strong>
+      <strong>{title}{name?' · '+name:''}</strong>
       <label>{t('Variable Name')}
         <input id="weights22-count-field" value={field} required disabled={busy} onChange={e=>setField(e.target.value)}/>
       </label>
@@ -51,7 +68,7 @@ export function ConnectivitySave({selection,name,selected,revision,run,close}){
           <label><input type="checkbox" checked={writeNo} onChange={e=>checkNo(e.target.checked)}/>{t('Unselected')} =
             <input data-count-no="" type="number" step="any" disabled={!writeNo} value={no} onChange={e=>setNo(e.target.value)}/></label>
         </fieldset>
-        <label><input type="checkbox" data-include-neighbors="" disabled={busy} checked={include}
+        <label><input type="checkbox" data-include-neighbors="" disabled={busy||!name||!!study&&!selected&&!include} checked={include}
           onChange={e=>setInclude(e.target.checked)}/>{t('Include neighbors?')}
           <output data-included={(include?preview?.included:selected)??''}>{include?preview?.included??'…':selected}</output>
         </label>

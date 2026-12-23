@@ -17,7 +17,7 @@
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.3。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10，分块见 6.11，精度见 6.12|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8，率图自定义断点见 7.9，共址图见 7.10，率图解释见 7.11，主菜单共址图和保存见 7.12，独立地图连接图见 7.13，率图连接图见 7.14，对照率图保存见 7.15，对照率图连接图见 7.16|
-|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4|
+|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4，图内保存选择见 8.5|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程。自动自然断点见 10.2，断点滑块见 10.3，单类方案见 10.4|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2，轴与精度见 11.3|
@@ -153,7 +153,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |Select、Invert Selection、Zoom In、Zoom Out、Pan、Full Extent、Refresh|保留七个工具和顺序。右键 Selection Shape 可选矩形、圆形和线段。重开核对线形选择，未逐个回放所有拖动手势|
 |Classification Themes → Custom Breaks → Create New Custom|沿用当前颜色字段并提示命名。已有方案在分类选择器中按名复用。新方案不覆盖主地图主题，关联地图仍在独立窗口|
 |Improve Cartogram|追加 100、500、1000、5000、10000、20000 次，另可按时长运行和分批停止。验证 100 到 200 次及分批计算，不以菜单出现作为长时间运行证据|
-|Color、Show Status Bar|支持轮廓、背景色和状态栏。首行显示 0.798 与 0.538。旧版菜单看到了 Show Map Boundary，尚未证实它在变形图上的实际效果，暂未添加|
+|Color、Show Status Bar|支持轮廓、背景色和状态栏。首行显示 0.798 与 0.538。旧版 Show Map Boundary 在变形图上无效，见 8.1|
 |Save Categories、Save Selection、Copy Image、Save Image As|核对了 184 个分类编码和含图例的 2028 像素宽 PNG。Save Selection 走表格指示变量，核对了空选择时禁用。未实际执行选择写表或覆盖系统剪贴板|
 |Map → Custom Breaks → Create New Custom|先选变量，再命名。主地图右键使用当前字段。Category Editor 按钮直接进入编辑器。New、Edit Title 和 Delete 分开，删除需确认。本轮测试取消删除|
 |Assoc. Var.、Breaks、Categories、Color Scheme、Automatic Labels、断点单选与滑块|用 0.4、0.6、0.8、0.9 分五类，sanitation 得 0、75、95、12、2，改用 infra 得 16、139、28、1、0。断点无序时禁用应用。保留空类，预览按区间宽度绘制，缺失值单列在图例|
@@ -1567,6 +1567,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Oaxaca 同时打开 EB 和 Raw Rate，后者右键 Connectivity → Show Graph 后 Hide Map 才可用，隐藏地域后保留分类图例和边。参照[卷一图 6.9](https://lanselin.github.io/introbook_vol1/pics/pics05/05_09_smoothedmaps.png)和图 10.24。
 - 独立窗口复用共享 Rust lisaGraph，初始不继承父图的叠加。两端右键可换权重、显示邻居、调整样式。MCP 和 WebMCP 用 geoda_view_update 指向 referenceRate，仅接受 mapGraph，空对象复位。项目只保存窗口位置和经校验的设置。
 - visit401 中文 Electron 与英文 Chromium 通过。Ceará 父图 Queen 500 边，对照窗切 Rook 468 边并隐藏底图，检查所有端点、无效权重、拒绝修改类别数、线条设置、.gda 重开、复位和 184 条原始率不变。单测确认夹带行键或状态矛盾的图设置被丢弃。截图 runs/phase401/reference.png。
+
+### 8.5　变形图和联动地图直接保存选择 · 阶段 402
+
+- 依[卷一图 5.9](https://lanselin.github.io/introbook_vol1/pics/pics04/04_28_cartogram.png)在旧版 Oaxaca 用 pepov_10 同时设置大小、颜色。右键 Save Selection，变量 SELECTED，选中和未选中默认 1 和 0，可独立取消赋值，默认不含邻居。取消再打开恢复默认。
+- 两个窗口共用紧凑对话框，空选区也可打开，无需切到属性表。邻居按项目当前权重预览。直接保存只新增列，修改已有列仍需通过表格确认。支持小数和留空，复用 geoda_selection_save 的编辑逻辑和 Rust 选区版本检查。
+- visit402 中文 Electron/Metal 和英文 Chromium/Wasm 均通过。ChicagoCCA 空选取消不改数据，联动地图预览 1+4，赋值 2.5，其余缺失，保留选中 1 条。逐键对照 MCP 和 WebMCP 写出的 77 行。更新 visit234 对应入口，在父窗直接保存 CART_HIT 也通过。截图 runs/phase402/save.png。
 
 ## 复核依据
 

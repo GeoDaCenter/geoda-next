@@ -1,5 +1,5 @@
 import {shapePreset} from '../shared/geometry-outputs.cjs';
-import {weightsRemoval,connectivityEdit,weightsId} from '../shared/weightsCommand.mjs';
+import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -1217,6 +1217,10 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
               if(spec.edit?.action==='remove')throw Error('Review weights removal first.');
               await changeWeights(epoch,spec.edit);
               return true;
+            }
+            if(spec.model==='save_study_selection'){
+              const variable=await studySelectionEdit(spec,project.activeWeights);
+              return table.apply({epoch,variable});
             }
             if(spec.model==='save_connectivity'){
               const variable=await connectivityEdit(spec.name,spec.options,async options=>

@@ -154,7 +154,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   }
   if(m.renderer==='stat'&&m.style.cartogram)return <>
     <style>{statCss}</style>
-    <CartogramOutline model={m} Panel={StatPanel} {...{selected,links,epoch,owner}}/>
+    <CartogramOutline {...{state,run}} model={m} Panel={StatPanel} {...{selected,links,epoch,owner}}/>
   </>;
   if(m.renderer==='stat')return <div className="stat-view" data-compact="true">
     <style>{statCss}</style><section>
