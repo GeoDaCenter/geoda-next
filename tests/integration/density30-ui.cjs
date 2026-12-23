@@ -44,7 +44,7 @@ async function exerciseDbscan30(){
     if(m.noise!==noise||m.sizes.join()!==sizes)throw Error(preset+' sizes '+m.sizes);
     return {noise,sizes:m.sizes,fit:+m.fit.toFixed(6)};
   }
-  const mainland=await solve('dbscan124.66-4',0,'242,19');
+  const mainland=await solve('dbscan-4',0,'242,19');
   const compact=await solve('dbscan50-10',70,'110,19,16,14,11,11,10');
   const border=await solve('dbscan50-8',38,'110,22,16,15,14,11,11,10,8,6');
   const star=await solve('star50-10',149,'100,12');

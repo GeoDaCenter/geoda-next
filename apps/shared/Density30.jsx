@@ -85,7 +85,7 @@ export function densitySettings(kind,data){
   const bank=isBanks(data),heat=kind==='heat30',hdb=kind==='hdbscan30';
   const n=data.keys.length;
   return {method:heat?'heat':hdb?'hdbscan':'dbscan',source:heat&&!bank?'points':'fields',
-    transform:heat||bank?'raw':'zscore',distance:'euclidean',radius:bank&&!hdb&&!heat?124.66:'',
+    transform:heat||bank?'raw':'zscore',distance:'euclidean',radius:'',
     minSize:Math.min(hdb||heat?10:4,n),minPts:Math.min(hdb?10:4,n),selection:'eom',allowSingle:false,
     alpha:1,legacyScores:false,...(hdb?{tieOrder:'current',mapSpace:'input'}:{}),coreField:''};
 }
@@ -617,9 +617,9 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
             <button type="button" data-density-preset="banks" onClick={()=>preset({})}>XKM × YKM · 10 / 10</button>
             <button type="button" data-density-preset="meters" onClick={()=>preset({},['COORD_X','COORD_Y'])}>COORD_X × COORD_Y · 10 / 10 · m</button>
             {isMds(data)&&<button type="button" data-density-preset="mds" onClick={()=>preset({source:'mds',minSize:7,minPts:7},bankFields)}>MDS · 7 / 7</button>}</>:
-           [['dbscan',124.66,4],['dbscan',50,10],['dbscan',50,8],['star',50,10],['star',73,10]].map(([method,radius,minPts])=>
+           [['dbscan','',4],['dbscan',50,10],['dbscan',50,8],['star',50,10],['star',73,10]].map(([method,radius,minPts])=>
              <button key={method+radius+'-'+minPts} type="button" data-density-preset={method+radius+'-'+minPts}
-                onClick={()=>preset({method,radius,minPts,minSize:minPts})}>{methods[method]} · {radius} km · {minPts}</button>)}
+                onClick={()=>preset({method,radius,minPts,minSize:minPts})}>{methods[method]} · {radius===''?t('Auto · max-min'):radius+' km'} · {minPts}</button>)}
         </div>}
         {!heat&&<label>{t('Save Cluster in Field')}<input data-db-output="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>}
         <div className="top21"><button type="submit" disabled={o.source!=='points'&&fields.length<(o.source==='mds'?2:1)}>{t(busy?'Computing…':'Run')}</button>
