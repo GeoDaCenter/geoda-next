@@ -51,6 +51,10 @@ export function equalRange(draft, fixedRange) {
   });
   return {fixedRange,breaks:cuts,boundary:'lower',labels:null};
 }
+// The Rust preview expects distinct physical columns, never placeholders.
+export function referencePeriods(group){
+  return group.fields.filter(Boolean);
+}
 export function seed(draft,result) {
   const {theme,range}=result;
   const bounds=draft.source==='geoequal'?{fixedRange:range.map(String),periodRange:result.periodRange}:{};

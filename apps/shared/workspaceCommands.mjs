@@ -24,7 +24,7 @@ import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
-import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
+import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
 import {containsCenter,bounds as orderedBounds} from './rectangle.mjs';
@@ -257,8 +257,8 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
-    {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+    {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
       naturalBreaks:choice('classic','exact'),source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(0,9,{type:'number'}),
       colors:list(1,10,color),labels:list(1,10,string(128)),boundary:choice('mixed','lower','upper')},
     ['epoch','action','title','field']),
@@ -994,6 +994,7 @@ export async function workspaceCommand(name,args,host){
     const group=groupOf(initial.theme.time,args.field);
     const field=period===undefined?args.field:group?.fields[period];
     if(!field)throw Error('Choose an existing period for a grouped variable');
+    if(args.allPeriods&&(!group||source!=='geoequal'))throw Error('Choose Equal Intervals for a grouped variable.');
     if(args.naturalBreaks!=null&&source!=='geojenks')throw Error('Use naturalBreaks with geojenks');
     const naturalBreaks=source==='geojenks'?args.naturalBreaks??'classic':undefined;
     let definition,derivation;
@@ -1002,10 +1003,16 @@ export async function workspaceCommand(name,args,host){
         throw Error('Use a classification source or fixed breaks, not both');
       const draft={...categoryDraft(initial.theme,'new'),title,field,k,source,naturalBreaks};
       const options=categoryRequest(draft);
+      if(args.allPeriods)options.periods=referencePeriods(group);
       if(naturalBreaks)derivation={naturalBreaks,naturalSeed:options.naturalSeed};
       const result=await host.query(epoch,{model:'category_preview',options});
       current();
-      definition=categoryRequest(seedCategory(draft,result)).definition;
+      const seeded=seedCategory(draft,result);
+      if(args.allPeriods){
+        derivation={periodRange:result.periodRange};
+        Object.assign(seeded,equalRange(seeded,result.periodRange.map(String)));
+      }
+      definition=categoryRequest(seeded).definition;
     }else{
       const {breaks,colors,labels,boundary='mixed'}=args;
       if(!breaks||!colors||colors.length!==breaks.length+1||args.k!==undefined)
@@ -1021,7 +1028,8 @@ export async function workspaceCommand(name,args,host){
       await host.categories(epoch,{action:'store',definition});
       current();
     }
-    return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field)}:{}),created:action==='create',legend:preview.theme.legend};
+    return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
+      availablePeriods:group.fields.flatMap((f,i)=>f?[i]:[])}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
   async function calculateGroup(options){

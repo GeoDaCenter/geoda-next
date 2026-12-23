@@ -15,7 +15,7 @@ import {useWindowBase} from './WindowBase.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
-import {groupOf,movieColumns} from './time20.mjs';
+import {groupOf,periodColumns} from './time20.mjs';
 import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,coLimit,coField} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
@@ -145,7 +145,7 @@ function Animation({meta,state,query,send,owner,record,onClose}){
   const time=state.theme?.time,group=groupOf(time,field);
   const [lastPeriod,setPeriod]=useState(0);
   const period=group?group.fields.indexOf(field):Math.min(lastPeriod,(time?.labels.length??1)-1);
-  const columns=useMemo(()=>movieColumns(meta.fields,time,period),[meta.fields,time,period]);
+  const columns=useMemo(()=>periodColumns(meta.fields,time,period),[meta.fields,time,period]);
   const [descending,sort]=useState(opts?.descending??false);
   const [answer,receive]=useState();
   const queue=useRef(Promise.resolve()),live=useRef();

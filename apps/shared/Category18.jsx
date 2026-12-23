@@ -1,7 +1,7 @@
 import {useMapText,usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
-import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
-import {groupedFields,groupOf} from './time20.mjs';
+import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './Category18.mjs';
+import {periodColumns,groupOf} from './time20.mjs';
 import {Project118} from './Project118.jsx';
 import {Projects98} from './Projects98.jsx';
 import {CategoryStyle} from './CategoryStyle18.jsx';
@@ -126,7 +126,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}){
   const group=!candidates&&groupOf(time,field);
   const index=group?group.fields.indexOf(field):time?.index;
   const choices=candidates?candidates.map(v=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
-    groupedFields(columns,time&&{...time,index}).map(([f])=>[f,groupOf(time,f)?.name??f]);
+    periodColumns(columns,time,index);
   return <>
     <label>{t(prompt?'First Variable (X)':'Assoc. Var.')}
       <select id={prompt?'category-initial':'category-variable'} value={field} name="variable"
@@ -137,8 +137,13 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}){
     </label>
     {group&&<label>{t('Time')}
       <select id={prompt?'category-initial-time':'category-period'} value={index}
-        onChange={e=>change(group.fields[+e.target.value])}>
-        {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
+        onChange={e=>{
+          const next=group.fields[+e.target.value];
+          if(next)change(next);
+        }}>
+        {time.labels.map((label,i)=><option key={i} value={i} disabled={!group.fields[i]}>
+          {group.fields[i]?label:label+' · '+t('<placeholder>')}
+        </option>)}
       </select>
     </label>}
   </>;
@@ -237,7 +242,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           const options=request(draft);
           if(!standard&&draft.source==='geoequal'&&!draft.breaks){
             const group=live.time?.groups.find(g=>g.fields.includes(draft.field));
-            if(group)options.periods=group.fields;
+            if(group)options.periods=referencePeriods(group);
           }
           const result=await current.current({model:'category_preview',options});
           if(stale)return;
@@ -391,7 +396,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             {draft.periodRange&&<div className="cat-actions">
               <button type="button" id="category-all-periods"
                 onClick={()=>edit(equalRange(draft,draft.periodRange.map(String)))}>{t('Use All Time Periods')}</button>
-              <small>All periods · {draft.periodRange.map(compact).join(' – ')}</small>
+              <small>{t('All available periods')} · {draft.periodRange.map(compact).join(' – ')}</small>
             </div>}
             <small>{t('These breaks stay fixed when the Time Player advances.')}</small>
           </div>}
