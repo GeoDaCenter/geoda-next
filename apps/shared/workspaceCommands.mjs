@@ -56,7 +56,7 @@ import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
 import {moranColumns,moranOutputs,moranKinds,moranArgs,moranSpec,validMoranTime,scatterKinds,scatterOnly} from './moranViews.cjs';
-import {pairCsv,pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
+import {pairSlider,pairCsv,pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
 const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
@@ -170,6 +170,7 @@ const plotArgs={
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for cartograms (size, color), rate maps (event, base), PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  distancePosition:{...integer(0,1000),description:'Spatial Correlogram and Distance Scatter Plot. Set the classic Max Distance slider, 0 to 1000. Omit cutoff and half. On distance scatter diagonal=true changes the slider maximum. Compare summary.distanceSlider.estimatedPairs with actual summary.count.'},
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -2328,6 +2329,19 @@ export async function workspaceCommand(name,args,host){
       throw Error('Use nonnegative, complete values with a positive finite total.');
     recipe={...rest,bound,minRegionSize:1};
   }
+  let distanceBounds;
+  if(args.distancePosition!==undefined){
+    const {distancePosition, ...rest}=recipe;
+    if(!pairKinds.includes(rest.kind??prior?.kind)||rest.half!==undefined||rest.cutoff!==undefined)
+      throw Error('Use distancePosition only on a distance plot without half or cutoff.');
+    const {options}=buildView({...rest,half:false,cutoff:0},prior,initial);
+    distanceBounds=await host.query(epoch,{model:'weights22',options:{action:'distance',
+      params:{metric:options.metric,fields:options.coordinates}}});
+    current();
+    const slider=pairSlider(initial.rows,distanceBounds,{diagonal:options.diagonal,position:distancePosition});
+    if(!slider||slider.cutoff<=0)throw Error('Choose a larger distance position.');
+    recipe={...rest,half:false,cutoff:slider.cutoff};
+  }
   const requested=buildView(recipe,prior,initial);
   const standalone=scatterOnly(requested);
   const next=standalone?viewState(standalone.kind,standalone.fields,standalone.options):requested;
@@ -2418,7 +2432,7 @@ export async function workspaceCommand(name,args,host){
     const signature=JSON.stringify([epoch,spec]),cached=prior&&host.lisaRun(prior.id);
     const fit=cached?.signature===signature?cached.result.fit:await host.query(epoch,spec);
     current();
-    lisaRun={signature,result:{fit}};
+    lisaRun={signature,result:{fit:distanceBounds?{...fit,distanceBounds}:fit}};
   }
   if(moranKinds.includes(next.kind)){
     const spec=moranSpec(next,initial.selectedSlots??[],true);

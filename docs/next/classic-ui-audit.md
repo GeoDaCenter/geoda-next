@@ -30,7 +30,7 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4，导出见 18.5|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，PCA 分期、连选与报告另存见 19.1.3–4，MDS 分期、精度、单位、保存和三维图见 19.2.6–9，t-SNE 回放、日志和核心数值见 19.3.3–5，年度下限和聚类摘要见 19.4.2–3 / 19.5.2–3，质心加权与报告见 19.6.2–3 / 19.7.2–3 / 19.8.2–3，密度聚类年度、阈值与历史见 19.9.2–3 / 19.10.2–3，空间约束见 19.11.2–19.14.2，连通修复与树划分摘要见 19.11.3–19.14.3，百分比下限与摘要见 19.15.2–3 / 19.16.3–4，分期指标见 19.17.2–19.19.2，指标与独立报告见 19.17.3–19.19.3|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
-|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–6，含分期选择与 148,104 对实测|
+|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–7，含分期选择与 148,104 对实测，另核对滑块和整层半对角线|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.5，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期|
@@ -1958,6 +1958,14 @@ visit462 中文 Electron / Metal 和英文 Chromium / Wasm 通过。570 行，�
 Next 在原有 Randomization 面板中增加直方图右键 Run。固定范围 −1 到 1，最小尾部蓝、主体酒红、观测柱绿、零点单独标线，暗色下提亮，p 保留六位。Rust 按 RandomizationDlg.cpp 分箱，超界只在绘图时放入边缘，观测柱与模拟次数分开。MCP / WebMCP 的 summary.random.histogram 公开 counts、observedBin（从 0 起）、min、max 和 tail。保留按种子重现及显著性解释，尚未将面板改为旧版的独立系统窗口。
 
 reference_histogram_edges 覆盖两端超界及五档分箱。visit463 中文 Electron / Metal 与英文 Chromium / Wasm 通过，peduc_20 的 I=0.5166048306114221，99 次 p=0.01，右键切 499 次重算 125 箱。双变量 p_PHA20、p_PHA10 的 999 次左尾 p=0.363，250 箱。逐箱核对工具与界面及颜色区域。见 runs/phase463/distribution.png、left.png。
+
+### 21.7　距离滑块与整层外接矩形 · 阶段 464
+
+旧版 Oaxaca 实开两个参数窗，参考卷一[图 14.13](https://lanselin.github.io/introbook_vol1/pics/pics14/14_13_correlogram_parms.png)及[图 14.18](https://lanselin.github.io/introbook_vol1/pics/pics14/14_18_smoothdist150.png)。相关图默认不限，勾选后为 500 / 1000，估算 81,367。调到 250 显示 1.11759，估算 40,968，Apply 后打开 Display Statistics，实际 77,711 对。距离图 ppov_20 改为半对角线仍在 250，估算不变，阈值 0.700136，实际 37,151 对。右键有 LOESS、显示点、状态、三种颜色、纵轴范围和精度。
+
+首测发现 Next 半对角线按质心范围算成 0.643106，只有 32,232 对。追至 DistancePlotDlg::GetThreshMax 和 Project::GetMapExtent，Rust 改用所有几何顶点的范围，仍按质心测距。显式 XY 保持字段范围。弧距使用经纬角点间的大圆距离，未照搬旧版将原坐标差直接当弧度的换算。两端共用滑块换算和说明。geoda_view_open/update 增加 distancePosition（0–1000，和 cutoff、half 互斥），summary.distanceSlider 返回位置、范围和 estimatedPairs，实际配对数见 count。
+
+visit464 中文 Electron / Metal 及英文 Chromium / Wasm 通过。两种上限、矛盾参数拒绝、滑块切换、.gda 恢复均已验证。独立 Shapely 取 570 个质心并枚举 162,165 对，阈值 1.117588672149、0.700135679181，计数与旧版和 Next 完全相同。相关图首组 1,422、第九组 11,199，过零 0.549。见 runs/phase464/bins.png 和 scatter.png。
 
 ## 复核依据
 

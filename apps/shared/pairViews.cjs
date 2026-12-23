@@ -33,6 +33,19 @@ function pairOptions(kind,fields,options){
     !['legacy','distinct'].includes(o.pairSampling)||o.pairSampling==='legacy'&&(!sampleSize||seed>4294967295))return null;
   return o;
 }
+// Both classic distance dialogs estimate work from the slider position,
+// not a spatial query. Only the applied result knows the actual pair count.
+function pairSlider(n,bounds,{diagonal=false,half=false,cutoff,position}){
+  const min=bounds.minDistance,max=diagonal?bounds.halfDiagonal:bounds.maxDistance;
+  if(!Number.isFinite(max)||!Number.isFinite(min))return null;
+  const span=Math.max(0,max-min),total=n*(n-1)/2;
+  if(position==null){
+    const distance=half?bounds.maxDistance/2:cutoff;
+    position=span?Math.round(1000*Math.max(0,Math.min(1,(distance-min)/span))):1000;
+  }
+  return {position,min,max,upperBound:!diagonal&&!bounds.exact,cutoff:min+span*position/1000,
+    estimatedPairs:Math.min(total,Math.trunc(n+(total-n)*(position/1000)))};
+}
 function pairSpec({kind,fields,options:o}){
   const {coordinates,metric,half,cutoff,sampleSize,seed,pairSampling,bandwidth,iterations,delta}=o;
   const options={spatial:{metric,fields:coordinates},half,cutoff:cutoff||null,sample:sampleSize||null,seed};
@@ -71,4 +84,4 @@ function pairCsv(r,format='classicCsv',offset=0,limit=Infinity){
       range?'['+fmt(range.lower)+' : '+fmt(range.upper)+']':'',fmt(range?.estimate)].join(',')
   ].join('\n')+'\n';
 }
-module.exports={pairCsv,scatterDefaults,pairKinds,pairArgs,pairOptions,pairSpec,pairSummary};
+module.exports={pairSlider,pairCsv,scatterDefaults,pairKinds,pairArgs,pairOptions,pairSpec,pairSummary};

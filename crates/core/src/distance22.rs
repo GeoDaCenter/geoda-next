@@ -106,6 +106,7 @@ pub(crate) struct Search {
     pub(crate) units: &'static str,
     radius: Option<f64>,
     l1: bool,
+    extent_epsg: Option<u32>,
 }
 impl Search {
     fn new(ds: &Dataset, o: &Options) -> Result<Self, String> {
@@ -256,6 +257,10 @@ impl Search {
             radius,
             units,
             l1: o.metric == "manhattan",
+            extent_epsg: (o.fields.is_empty()
+                && o.embedding.is_none()
+                && matches!(o.transform.as_str(), "" | "raw"))
+            .then_some(epsg),
         })
     }
 
@@ -283,24 +288,35 @@ impl Search {
         }
         Self::new(ds, &options)
     }
-    // Bounding box for the coordinate source chosen in the distance
-    // dialog. For geographic distance recover lon/lat from unit vectors
-    // and measure the great-circle arc between opposite corners.
-    pub(crate) fn diagonal(&self) -> Result<f64, String> {
+    // Classic DistancePlotDlg uses GetMapExtent for the slider limit.
+    // Polygons contribute every vertex to that extent; individual pairs
+    // still measure distances between their representative points.
+    pub(crate) fn diagonal(&self, ds: &Dataset) -> Result<f64, String> {
+        let extent = self
+            .extent_epsg
+            .map(|epsg| crate::dataset::shape17::extent(ds, epsg))
+            .transpose()?;
         if let Some(radius) = self.radius {
-            let mut west = f64::INFINITY;
-            let mut east = f64::NEG_INFINITY;
-            for (&x, &y) in self.axes[0].iter().zip(&self.axes[1]) {
-                let lon = y.atan2(x);
-                west = west.min(lon);
-                east = east.max(lon);
-            }
-            let (lo, hi) = limits(&self.axes[2]);
-            let south = lo.asin();
-            let north = hi.asin();
+            let (west, south, east, north) = if let Some(b) = extent {
+                let [w, s, e, n] = b.map(f64::to_radians);
+                (w, s, e, n)
+            } else {
+                let mut west = f64::INFINITY;
+                let mut east = f64::NEG_INFINITY;
+                for (&x, &y) in self.axes[0].iter().zip(&self.axes[1]) {
+                    let lon = y.atan2(x);
+                    west = west.min(lon);
+                    east = east.max(lon);
+                }
+                let (lo, hi) = limits(&self.axes[2]);
+                (west, lo.asin(), east, hi.asin())
+            };
             let h = ((north - south) * 0.5).sin().powi(2)
                 + south.cos() * north.cos() * ((east - west) * 0.5).sin().powi(2);
             return Ok(2. * radius * h.sqrt().min(1.).asin());
+        }
+        if let Some([w, s, e, n]) = extent {
+            return Ok(self.length([e - w, n - s].into_iter()));
         }
         if self.axes.len() != 2 {
             return Err("Choose two coordinate fields for a bounding box".into());
@@ -421,7 +437,7 @@ pub fn describe(ds: &Dataset, params: &Value) -> Result<Value, String> {
         }))
     };
     Ok(
-        json!({"threshold":threshold,"minDistance":min_distance,"maxDistance":max_distance,"halfDiagonal":s.diagonal().ok().map(|d| d*0.5),"exact":exact,"duplicates":duplicates,"units":s.units}),
+        json!({"threshold":threshold,"minDistance":min_distance,"maxDistance":max_distance,"halfDiagonal":s.diagonal(ds).ok().map(|d| d*0.5),"exact":exact,"duplicates":duplicates,"units":s.units}),
     )
 }
 

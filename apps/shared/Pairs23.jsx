@@ -2,7 +2,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {expandedColumns,periodLabel,periodColumns,groupOf} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
-import {pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
+import {pairSlider,pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
 import {histogramColors} from './histogramColors.mjs';
 import {embeddingPng,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {ImageDimensions} from './ImageDimensions.jsx';
@@ -284,15 +284,12 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     queue.current=job.catch(()=>{});
     return job;
   }
-  const [bounds,setBounds]=useState(null);
   const location=JSON.stringify({metric:o.metric,fields:o.source==='xy'?[o.x,o.y]:[]});
+  const [bounds,setBounds]=useState(()=>initialFit?.distanceBounds?{...initialFit.distanceBounds,location}:null);
   const info=bounds?.location===location?bounds:null;
   const n=data.keys.length,total=n*(n-1)/2;
-  const upper=o.diagonal?info?.halfDiagonal:info?.maxDistance;
-  const extent=info?Math.max(0,upper-info.minDistance):0;
-  const ratio=info&&extent?Math.min(1,Math.max(0,((o.half?info.maxDistance/2:+o.cutoff)-info.minDistance)/extent)):1;
-  const position=Math.round(1000*ratio);
-  const estimated=o.limit&&info?Math.min(total,Math.trunc(n+(total-n)*position/1000)):total;
+  const slider=o.limit&&info?pairSlider(n,info,o):null;
+  const position=slider?.position??500,estimated=slider?.estimatedPairs??total;
   useEffect(()=>{
     if(!o.limit||info)return;
     let stale=false;
@@ -342,10 +339,11 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   useEffect(()=>{
     if(!r)return;
     record?.(fields,recipe(r.draws?.seed??+o.seed),{...pairSummary(data.keys,r),
+      ...(slider?{distanceSlider:{position,min:slider.min,max:slider.max,upperBound:slider.upperBound,estimatedPairs:estimated}}:{}),
       ...(missing?{missingPeriod:time.index}:{}),
       ...(failed!=null&&failed===time?.index?{failedPeriod:failed}:{}),
       ...(time?{inputLabels:fields.map(labelFor),coordinateLabels:JSON.parse(location).fields.map(labelFor)}:{})});
-  },[r,axis,showStatus,precision,stats,points,range,palette,time,failed]);
+  },[r,axis,showStatus,precision,stats,points,range,palette,time,failed,info]);
   function reset(){
     if(r)record?.(null,null);
     result(null);setFailed(null);note('');setEditor(false)
@@ -475,23 +473,27 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
           {scatter&&<label>{t('Slider limit')}<select aria-label="Slider limit" value={o.diagonal?'diagonal':'pairs'}
             onChange={e=>{
               const diagonal=e.target.value==='diagonal';
-              const hi=diagonal?info?.halfDiagonal:info?.maxDistance;
-              edit({diagonal,half:false,cutoff:hi?info.minDistance+Math.max(0,hi-info.minDistance)*ratio:''});
+              const target=info&&pairSlider(n,info,{diagonal,position});
+              edit({diagonal,half:false,cutoff:target?.cutoff??''});
             }}>
             <option value="pairs">{t('Maximum pairwise distance')}</option>
             <option value="diagonal">{t('1/2 diagonal of bounding box')}</option>
           </select></label>}
           {check('Half of maximum distance',o.half,half=>edit({half,diagonal:false}))}
           {!o.half&&number('cutoff','Distance cutoff',0,undefined,'any')}
-          {info&&<label>
+          {slider&&<label>
             <input type="range" data-max-distance="" aria-label={t('Max Distance')} min="0" max="1000"
-              value={position} disabled={!extent||o.half}
-              onChange={e=>edit({cutoff:info.minDistance+extent*+e.target.value/1000})}/>
-            <small>{format(info.minDistance)} – {format(upper)} {t(info.units)} {!info.exact&&!o.diagonal&&t('Upper bound')}</small>
+              value={position} disabled={slider.max<=slider.min||o.half}
+              onChange={e=>edit({cutoff:pairSlider(n,info,{diagonal:o.diagonal,position:+e.target.value}).cutoff})}/>
+            <small>{format(info.minDistance)} – {format(slider.max)} {t(info.units)} {!info.exact&&!o.diagonal&&t('Upper bound')}</small>
           </label>}
         </>}
         {(!o.limit||info)&&!o.sample&&<output data-estimated={estimated}>{t('Estimated Pairs')} · {format(estimated)}</output>}
-        {!scatter&&<details><summary>{t('Help')}</summary>{t('Choose a distance limit to group pairs into equal-width bins. Estimated pairs use the slider position. Counts after Apply use observed distances.')}</details>}
+        <details data-distance-help=""><summary>{t('Help')}</summary>
+          {slider&&<p>{t('Slider position')} · {position} / 1000</p>}
+          {t(scatter?'Estimated pairs depend on slider position. Apply counts pairs using their actual distances.':
+            'Choose a distance limit to group pairs into equal-width bins. Estimated pairs use the slider position. Counts after Apply use observed distances.')}
+        </details>
         <div className="pair-xy">{[false,true].map(b=><label className="pair-flag" key={String(b)}>
           <input name="sampling" type="radio" checked={o.sample===b} onChange={()=>edit({sample:b})}/>
           {t(b?'Random Sample':'All Pairs')}

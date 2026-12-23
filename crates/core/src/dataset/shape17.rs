@@ -228,7 +228,7 @@ impl Dataset {
     }
 }
 
-fn extent(source: &Dataset, epsg: u32) -> Result<[f64; 4], String> {
+pub(crate) fn extent(source: &Dataset, epsg: u32) -> Result<[f64; 4], String> {
     let mut b = [
         f64::INFINITY,
         f64::INFINITY,

@@ -244,7 +244,7 @@ pub fn run(
         };
     let mut maximum = 0_f64;
     if o.diagonal {
-        maximum = geo.diagonal()? * 0.5;
+        maximum = geo.diagonal(ds)? * 0.5;
     } else if o.cutoff.is_none() {
         if legacy {
             // The original distance limit comes from all sites, including
