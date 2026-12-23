@@ -3,7 +3,7 @@
 const reserved=/^(?:sqlite_|gpkg_|(?:views_|virts_)?geometry_columns(?:_|$)|spatial_ref_sys(?:_|$)|spatialite_history$|data_licenses$|sql_statements_log$|(?:idx|cache)_.*_geometry(?:_|$))/i;
 const limit=64*1024*1024;
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
-function read(db,name){
+function read(db,name,overlay){
   const info=db.exec('PRAGMA main.table_info('+quote(name)+')')[0]?.values;
   if(!info?.length||info.length>512)throw Error('Choose a table with 1–512 columns.');
   const fields=info.map(([,key])=>key);
@@ -12,7 +12,7 @@ function read(db,name){
   const csv=[],encoder=new TextEncoder();
   let size=0;
   function write(values){
-    const line=values.map(v=>v==null?'""':quote(String(v))).join(',')+'\r\n';
+    const line=values.map(v=>v==null?(overlay?'':'""'):quote(String(v))).join(',')+'\r\n';
     if((size+=encoder.encode(line).length)>limit)throw Error('Converted table exceeds 64 MiB.');
     csv.push(line);
   }
@@ -33,11 +33,12 @@ function read(db,name){
     }
   }finally{stmt.free()}
   if(csv.length===1)throw Error('Choose a nonempty table.');
+  if(overlay)return {csv:csv.join(''),types:hints.map(t=>t||'string')};
   const types=Object.fromEntries(fields.map((key,i)=>[key.trim(),hints[i]||'string']));
   return {csv:csv.join(''),options:{delimiter:',',types}};
 }
 
-async function attributes(sqlite,bytes,list,layer,spatial){
+async function attributes(sqlite,bytes,list,layer,spatial,overlay=false){
   if(bytes.length>limit||new TextDecoder().decode(bytes.subarray(0,16))!=='SQLite format 3\0')
     throw Error('Select a local SQLite database up to 64 MiB.');
   const db=new (await sqlite()).Database(bytes);
@@ -54,7 +55,7 @@ async function attributes(sqlite,bytes,list,layer,spatial){
     const names=tables.filter(n=>!reserved.test(n)&&!excluded.has(n.toLowerCase())&&n.trim()&&!/[\0-\x1f]/.test(n));
     if(tables.length>=1100||names.length+excluded.size>1024)throw Error('Choose a database with up to 1,024 layers.');
     if(!list){
-      if(names.includes(layer))return read(db,layer);
+      if(names.includes(layer))return read(db,layer,overlay);
       if(excluded.has(layer.toLowerCase()))return null;
       throw Error('Choose a listed SQLite layer.');
     }

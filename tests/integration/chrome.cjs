@@ -157,6 +157,7 @@ if (sql) {
     378:['Classic.parquet'],
     377:['Classic.arrow','Next.arrow','Time.arrow'],
     376:['Classic.parquet','Next.parquet','Time.parquet'],
+    388:['Mixed375.sqlite','Records375.sqlite'],
     375:['Mixed375.sqlite','Records375.sqlite'],
     45:['Chicago45.gpkg'],
   };

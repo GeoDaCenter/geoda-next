@@ -1,4 +1,6 @@
 {
+  "Open SQLite…": "打开 SQLite…",
+  "Choose a SQLite database.": "请选择一个 SQLite 数据库。",
   "Set Number Separators in Table": "设置表格数字分隔符",
   "Choose a period or comma for decimals. Leave thousands blank to turn grouping off.": "小数点可用句点或逗号。千位分隔符留空可关闭分组。",
   "Decimal": "小数点",

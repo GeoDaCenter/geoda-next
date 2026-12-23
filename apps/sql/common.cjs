@@ -75,12 +75,23 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
         throw Error('Select a local SQLite or GeoPackage database.');
     }
     if (name.toLowerCase() === 'geoda') throw Error('The project table is reserved');
+    let columnTypes;
+    if(name==='overlay'&&!inspect&&typeof layer==='string'&&/\.sqlite$/i.test(files[0].name)){
+      const result=await require('./attributes375.cjs').attributes(sqlite,files[0].bytes,false,layer,null,true);
+      if(result){
+        // Preserve text IDs, quoted empty strings and unquoted NULLs.
+        const types={integer:'BIGINT',real:'DOUBLE',string:'VARCHAR'};
+        columnTypes=result.types.map(hint=>literal(types[hint]));
+        files=[{name:'input.csv',bytes:new TextEncoder().encode(result.csv)}];
+      }
+    }
     if (!inspect && files.length===1 && /\.(csv|tsv)$/i.test(files[0].name)) {
       // Only a generated file name enters the private staging directory.
       const sep=/\.tsv$/i.test(files[0].name) ? '\t' : ',';
       return stage([{name:'input.csv',bytes:files[0].bytes}], async dir=>{
         const path=literal(dir+'input.csv');
-        const src=`read_csv(${path}, delim=${literal(sep)}, header=true, sample_size=-1,
+        const typed=columnTypes?'types=['+columnTypes.join(',')+'], allow_quoted_nulls=false, ':'';
+        const src=`read_csv(${path}, delim=${literal(sep)}, header=true, ${typed}sample_size=-1,
           auto_type_candidates=['BIGINT','DOUBLE','VARCHAR'], strict_mode=true, ignore_errors=false)`;
         const info=await query('DESCRIBE SELECT * FROM '+src);
         if (info.rows.length>512 || info.rows.some(([key])=>/^__geoda_ids?$/i.test(key)))

@@ -389,6 +389,9 @@ nav button { width: 26px; font-size: 16px; }
   user-select: text;
 }
 .tool-grid :is(input, textarea, select):focus { outline: 1.5px solid #167c76; outline-offset: -1px; }
+.tool-grid #database45-layer[size] { height: 132px; padding: 3px; }
+.tool-grid #database45-layer[size] option { padding: 2px 5px; }
+.tool-grid label:has(#database45-layer) { flex: 1; }
 .tool-grid select:disabled { opacity: .55; }
 .tool-grid textarea, .tool-grid pre {
   margin: 0;

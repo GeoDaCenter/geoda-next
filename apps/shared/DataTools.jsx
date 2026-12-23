@@ -342,11 +342,11 @@ function Preview({ stats, client, result, busy, fail }) {
 
 export function DataTools(props) {
   if (props.initial?.type==='save-as'||['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
-  if(props.initial?.type==='merge-source')return <ToolPanel {...props} initial="merge" remote={props.initial.source}/>;
+  if(props.initial?.type==='merge-source')return <ToolPanel {...props} initial="merge" remote={props.initial.source} presetLayer={props.initial.layer}/>;
   return <ToolPanel {...props}/>;
 }
 
-function ToolPanel({ remote, initial, stats, client, statement, backToSql, close, openSql, changed }) {
+function ToolPanel({ remote, presetLayer, initial, stats, client, statement, backToSql, close, openSql, changed }) {
   const t=usePlotText();
   const { epoch } = stats;
   const [tool, setTool] = useState(initial);
@@ -414,7 +414,9 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
   const file = useRef(null);
   const data = tool === 'data';
   const merging = tool === 'merge';
-  const [connection,setConnection]=useState(remote);
+  const sqlite=remote==='sqlite';
+  const [connection,setConnection]=useState(sqlite?null:remote);
+  const [importLabel,setImportLabel]=useState('');
   const [mergePlan,setMergePlan] = useState(null);
   const [database,setDatabase]=useState(null);
   const join = tool === 'join';
@@ -455,6 +457,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
     setError('');
   }
   function sourceLabel(table) {
+    if(table.name==='overlay'&&importLabel)return importLabel+' (overlay)';
     if (table.name === 'geoda') return stats.name + ' (geoda)';
     if (/^layer_\d+$/.test(table.name)) {
       const layer = projectLayers[Number(table.name.slice(6)) - 1];
@@ -589,11 +592,16 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       if(!layer){
         setDatabase(null);
         if(files.length===1&&/\.(gpkg|sqlite)$/i.test(files[0].name)){
-          const {layers}=await request({op:'listLayers',files});
+          const {layers}=await request({op:'listLayers',files,attributes:merging||data});
           if(!current())return;
           layer=initialLayer(layers);
-          if(layers.length>1){
-            setDatabase({input,layers,name:layer});
+          const list=merging&&/\.sqlite$/i.test(files[0].name);
+          if(list||layers.length>1){
+            if(list&&presetLayer){
+              if(!layers.some(l=>l.name===presetLayer&&(l.crs||l.tableOnly)))throw Error('The requested layer is unavailable. Choose a listed layer.');
+              layer=presetLayer;
+            }
+            setDatabase({input,layers,name:layer,list});
             return;
           }
         }
@@ -601,6 +609,9 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       const imported = await client.sql({ epoch, op: 'import', files, request:{layer} });
       if (current()) {
         setDatabase(null);
+        setImportLabel(layer||'');
+        setMergePlan(null);
+        setResult(null);
         await catalog(current, imported.layer);
       }
     });
@@ -799,7 +810,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       data-tool={tool}
       onKeyDown={(e) => {
         if (busy) return;
-        if (e.key === 'Escape') back();
+        if (e.key === 'Escape') database?setDatabase(null):back();
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           preview();
@@ -871,7 +882,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
                   onClick={() => file.current.click()}
                   title={merging?t('Choose a CSV, TSV or spatial dataset'):t('Load a spatial dataset as overlay')}
                 >
-                  {t('Open file…')}
+                  {t(sqlite?'Open SQLite…':'Open file…')}
                 </button>
                 <button id="data-source" onClick={()=>setConnection('postgis')}>{t('Connect to Data Source')}…</button>
                 <input
@@ -880,20 +891,23 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
                   hidden
                   multiple
                   ref={file}
-                  accept={merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
+                  accept={sqlite?'.sqlite':merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
                   onChange={(e) => {
                     const input = [...e.target.files];
                     e.target.value = '';
-                    if (input.length) upload(input);
+                    if (input.length){
+                      if(sqlite&&(input.length!==1||!/\.sqlite$/i.test(input[0].name)))setError(t('Choose a SQLite database.'));
+                      else upload(input);
+                    }
                   }}
                 />
               </div>
             </>
           )}
           {database&&<div className="tool-wide" style={{display:'flex',gap:10,alignItems:'center'}}>
-            <LayerChoice {...database} choose={name=>setDatabase({...database,name})}/>
-            <button id="database45-import" onClick={()=>upload(database.input,database.name)}>Import</button>
-            <button onClick={()=>setDatabase(null)}>Cancel</button>
+            <LayerChoice {...database} accept={()=>upload(database.input,database.name)} choose={name=>setDatabase({...database,name})}/>
+            <button id="database45-import" onClick={()=>upload(database.input,database.name)}>{t(database.list?'OK':'Import')}</button>
+            <button id="database45-cancel" onClick={()=>setDatabase(null)}>{t('Cancel')}</button>
           </div>}
           {merging && ready && !active && <small className="tool-wide">{t('Open a CSV, TSV or spatial dataset. You can also merge another project layer.')}</small>}
           {merging && main && <MergeSettings key={active?.name??''} main={main} source={active??{name:'',columns:[]}}
@@ -1147,7 +1161,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
               {t('Preview')}
             </button>
-            <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
+            <button id="tools-apply" disabled={!ready || !!database || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
               {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? t('Add Layer') : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
