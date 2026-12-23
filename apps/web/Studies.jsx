@@ -1,6 +1,7 @@
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {usePlotText} from '../shared/locale.jsx';
 import {referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
+import {centroidDraft} from '../shared/regionalViews.cjs';
 import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
@@ -430,6 +431,11 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
               if(spec.model==='save_reference_rate'){
                 if(!views.includes(v))throw Error('Window closed');
                 return query(referenceEdit(v,spec));
+              }
+              if(spec.model==='open_centroids'){
+                if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                open('scmeans',centroidDraft(v.kind,spec,state));
+                return true;
               }
               if(spec.model==='open_rate_variable_map'){
                 if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');

@@ -8,7 +8,23 @@ const spatialDefaults=(n,ceara=false,method='kmeans')=>({
   weights:'queen',weight:1,indicator:'',starts:150,iterations:1000,seed:method==='pam'?123456789:1,
   neighbors:8,transform:'zscore',init:'kmeans++',bound:0,boundField:''
 });
-function regionOptions(kind,fields,o){
+// Seed a separate settings window. Do not run a second analysis until Run.
+function centroidDraft(method,spec,{theme,rows,activeWeights,activeEpsg}){
+  const {fields,k,seed,transform,starts,iterations,neighbors,epsg}=spec;
+  if(!['pam','spectral'].includes(method)||!Array.isArray(fields)||fields.length>30||
+      fields.some(f=>typeof f!=='string'||!theme.columns.includes(f)))
+    throw Error('Choose up to 30 variables for centroid weighting.');
+  const projection=epsg||activeEpsg;
+  const options={...spatialDefaults(rows,false,method),mode:'manual',weight:1,
+    epsg:[3857,32724,32616,3435].includes(projection)?projection:3857,weights:activeWeights?'active':'queen'};
+  for(const [key,value] of Object.entries({k,seed,transform,...(method==='spectral'?{starts,iterations,neighbors}:{})}))
+    if(value!=null)options[key]=value;
+  // The list may still be empty while editing. Only valid, nonempty fits are recorded.
+  const draft=regionOptions('scmeans',fields,options,true);
+  if(!draft||draft.k>rows)throw Error('Review the cluster count and weighting parameters.');
+  return {centroidSetup:{fields,options:draft}};
+}
+function regionOptions(kind,fields,o,editing=false){
   if(fields.length>30||new Set(fields).size!==fields.length||
     !['queen','rook','active'].includes(o.weights)||
     !['zscore','raw','mad','range','adjust','demean'].includes(o.transform))return null;
@@ -34,7 +50,7 @@ function regionOptions(kind,fields,o){
   if(kind==='makespatial'&&(!indicator||mode!=='repair'||method!=='kmeans'))return null;
   if(!['attributes','repair','manual','auto','only','include'].includes(mode)||
      !['kmeans','kmedians','pam','spectral','ward'].includes(method)||
-     (mode==='only')!==!fields.length||!int(k,2,20)||![3857,32724,32616,3435].includes(epsg)||
+     (!editing&&(mode==='only')!==!fields.length)||!int(k,2,20)||![3857,32724,32616,3435].includes(epsg)||
      !Number.isFinite(weight)||weight<0||weight>1||!text(indicator)||indicator&&mode!=='repair'||
      !int(starts,1,1000)||!int(iterations,1,10000)||!int(seed,1,2147480000)||!int(neighbors,1,5000)||
      !['random','kmeans++'].includes(init)||!Number.isFinite(bound)||bound<0||!text(boundField)||bound&&!boundField||
@@ -70,4 +86,4 @@ function writeTree(keys,labels,{field,name,edges},complete){
   return lines.join('\n')+'\n';
 }
 const treeWeights=(data,r,complete)=>writeTree(data.keys,r.values,treePayload(data,r),complete);
-module.exports={treeKinds,treePayload,treeWeights,writeTree,regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};
+module.exports={centroidDraft,treeKinds,treePayload,treeWeights,writeTree,regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};

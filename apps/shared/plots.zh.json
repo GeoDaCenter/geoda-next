@@ -1,4 +1,12 @@
 {
+  "Spatial Clustering": "空间聚类",
+  "Spatial Clustering Settings": "空间聚类设置",
+  "Spatial weighting uses FastPAM, LAB and Manhattan distance.": "空间加权使用 FastPAM、LAB 初始化和曼哈顿距离。",
+  "Choose up to 30 variables for centroid weighting.": "几何质心加权最多可选择 30 个变量。",
+  "Review the cluster count and weighting parameters.": "请检查聚类数与加权参数。",
+  "Raw projected X-Centroids and Y-Centroids": "投影后的原始质心 X、Y 坐标",
+  "Weighting slider": "权重滑块",
+  "Spatial weighting uses K-NN, Euclidean distance and K-Means++.": "空间加权使用 K 近邻、欧氏距离和 K-Means++ 初始化。",
   "Move {field} earlier": "前移 {field}",
   "Choose a bound variable": "选择约束变量",
   "Random initialization · compatibility": "随机初始化 · 兼容性",

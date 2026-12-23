@@ -653,6 +653,14 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     fail('');
   };
   const incomplete=multiple && fields.length<minimum||isRate&&fields[0]===fields[1];
+  async function openCentroids(){
+    try{
+      await run({model:'open_centroids',fields:centroids?[]:fields,
+        k:params.k?+params.k:undefined,transform:params.transform,
+        ...(medoid?{seed:+pam.seed,epsg:pam.centroid}:
+          {neighbors:+params.neighbors,seed:+params.seed,starts:+params.starts,iterations:+params.iterations})});
+    }catch(e){fail(t(e.message))}
+  }
   function selectFields(next){
     clear();
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
@@ -928,6 +936,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             {t('Use textbook variables')} ({example.length})
           </button>}
           {multiple && <VariablePicker key={pickerKey} columns={expandedColumns(columns,time)} {...{fields,labelFor}} min={minimum} onChange={selectFields}/>}
+          {(medoid||spectral)&&data.geometry?.some(Boolean)&&<button type="button" data-centroid-setup=""
+            onClick={openCentroids}>{t('Use geometric centroids')}…</button>}
           {isRate&&<RateFields {...{columns,fields}} choose={selectFields}/>}
           {!isRate && !multiple && !centroids && fields.map((field, i) => (
             <label key={i}>

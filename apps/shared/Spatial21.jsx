@@ -1,3 +1,4 @@
+import {expandedColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useRef} from 'react';
@@ -143,8 +144,8 @@ export function RegionResults({hideMap=false,onSaveError,page,style,output,origi
   </>
 }
 
-export function RegionFields({columns,fields,change,min=1,max=32}){
-  return <VariablePicker {...{columns,fields,min,max}} onChange={change}/>;
+export function RegionFields({labelFor,columns,fields,change,min=1,max=32}){
+  return <VariablePicker {...{labelFor,columns,fields,min,max}} onChange={change}/>;
 }
 export function regionInputs(settings,set,t=s=>s){
   const select=(key,title,choices,disabled=false)=><label>{t(title)}
@@ -158,18 +159,20 @@ export function regionInputs(settings,set,t=s=>s){
   </label>;
   return {select,numeric};
 }
-export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,record,view:saved,initialFit,...link}){
+export function Spatial21({kind,time,initialFacet,data,onBack,initial,run,selected,onClose,epoch,record,view:saved,initialFit,...link}){
   const t=usePlotText(),article=useRef(null);
   const connected=regionKinds.includes(kind);
   const restore=connected&&saved?.kind===kind?saved:null;
   const defaultField=kind==='makespatial'?'SC':'CL';
   const [preview,previewStep]=useState(2);
   const output=useState(defaultField),[fixed,fix]=useState(true);
-  const cols=Object.keys(data.columns);
+  const draft=kind==='scmeans'?initialFacet?.centroidSetup:null;
+  const cols=expandedColumns(Object.keys(data.columns),time);
+  const labelFor=f=>periodLabel(time,f);
   const named=kind==='makespatial';
-  const reset=()=>({...spatialDefaults(data,kind,initial?.method),...(named&&data.hasWeights?{weights:'active'}:{})});
+  const reset=()=>draft?.options??({...spatialDefaults(data,kind,initial?.method),...(named&&data.hasWeights?{weights:'active'}:{})});
   const [o,set]=useState(()=>restore?.options??reset());
-  const initFields=()=>cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3);
+  const initFields=()=>draft?.fields??(cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3));
   const [fields,choose]=useState(()=>restore?.fields.length?restore.fields:initFields());
   const [pickerKey,resetPicker]=useState(0);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
@@ -209,8 +212,8 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(named?{alreadyConnected}:{})});
-  },[shown,o]);
+    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor)}:{}),...(named?{alreadyConnected}:{})});
+  },[shown,o,time]);
   const style={shape:o.shape,background:o.background};
   const update=p=>set(prev=>({...prev,...p}));
   const modesXY=['auto','manual','include','only'];
@@ -219,7 +222,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
     return n>=2&&n<=64&&col.every(Number.isSafeInteger);
   }).map(c=>[c,c]));
   const checked=['auto','manual'].includes(o.mode);
-  const title=named?'Make Spatial':kind==='scmeans'?'SC K Means':'Spatial Clustering';
+  const title=named?'Make Spatial':kind==='scmeans'&&o.method==='kmeans'?'SC K Means':'Spatial Clustering';
   const pages=regionalPages({r:connected&&shown,article,style,update,epoch,fail,title,t});
   return <AnalysisFrame heading={t(title)} keepSettings={connected} pageLabel={t} pages={pages}
     actions={shown&&!original&&<button onClick={()=>article.current.querySelector('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
@@ -237,7 +240,10 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
         {o.mode==='repair'&&data.keys.length<=512&&<label><input type="checkbox" data-trace-repair="" checked={!!o.traceRepair}
           onChange={e=>patch({traceRepair:e.target.checked})}/>{t('Show component moves')}</label>}
         {!o.indicator&&!named&&select('method','Method',methods)}
-        {o.mode!=='only' && <RegionFields max={30} key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
+        {checked&&['pam','spectral'].includes(o.method)&&<p data-weighting-method={o.method}>
+          {t(o.method==='pam'?'Spatial weighting uses FastPAM, LAB and Manhattan distance.':'Spatial weighting uses K-NN, Euclidean distance and K-Means++.')}
+        </p>}
+        {o.mode!=='only' && <RegionFields labelFor={labelFor} max={30} key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/>{t('Use geometric centroids')}</label>}
         {['include','only'].includes(o.mode)&&<>
           <label><input type="checkbox" data-ceara-projection="" checked={!!o.cearaMercator}
@@ -266,7 +272,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,epoch,r
           </label>
         </div>}
         {select('weights','Select Spatial Weights',weightsChoices(data))}
-        {o.mode==='only'?<p>Raw projected X-Centroids and Y-Centroids</p>:select('transform','Transformation',{zscore:'Standardize (Z)',raw:'Raw',mad:'Standardize (MAD)',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'})}
+        {o.mode==='only'?<p>{t('Raw projected X-Centroids and Y-Centroids')}</p>:select('transform','Transformation',{zscore:'Standardize (Z)',raw:'Raw',mad:'Standardize (MAD)',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'})}
         {!o.indicator&&!named&&<>
           {numeric('k','Number of Clusters',2,Math.min(20,data.keys.length))}
           {o.mode==='repair'&&o.method==='kmeans'&&<>

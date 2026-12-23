@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1664,6 +1664,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 参照[卷二图 6.13](https://lanselin.github.io/introbook_vol2/pics/pics24/24_13_kmeans_varsetting.png)和[图 7.2](https://lanselin.github.io/introbook_vol2/pics/pics25/25_02_kmedians_summary.png)。旧版 Oaxaca 打开两个设置框，K Means 锁定 Euclidean、K Medians 锁定 Manhattan。Minimum Bound 勾选后等待选择，p_PJOB (2010) 和 (2020) 分别给出 2352.44 与 2670.29。旧版还提供几何中心权重，Next 暂由空间聚类入口承担。
 - 界面按期显示候选、选中项、约束、中心表与报告，保留物理字段用于 Rust。普通数据启用约束后须选字段，保留 ChicagoSDOH 教材样本的 Pop2014 快捷默认。MCP / WebMCP 使用 boundField 和 bound，清空字段会解除下限。摘要提供 inputLabels 和 boundLabel。修正空 merges 数组误判成层次聚类，恢复约束总和、最佳起点、收敛与距离信息。
 - visit417 实测中文 Electron/Metal 和英文 Chromium/Wasm。两种方法对三期 570 行用 k=2、12 个起点，组大小 338/232 和 302/268。10% 下限与旧版显示一致，选择与清除、结果标签和约束和数通过。另用独立数组检查两条摘要路径均保留 k，只有层次聚类返回合并树。
+
+### 19.6.2 / 19.7.2　K Medoids 与 Spectral 的质心加权 · 阶段 418
+
+- 旧版 Oaxaca 两个设置窗均从未勾选的 Use geometric centroids 启用 Auto Weighting、0–1 滑块、1.00 数值框和 OaxacaDR392 权重选择。K Medoids 滑到 45 时显示 0.45。对照卷二 [图 7.14](https://lanselin.github.io/introbook_vol2/pics/pics25/25_14_medoidsummary.png) 和 [图 8.4](https://lanselin.github.io/introbook_vol2/pics/pics25/25_18_spectral_k3.png) 的普通聚类结果。
+- Next 从参数窗另开空间聚类设置，保留原结果，带入变量、变换、k、种子和适用的近邻、重启、迭代数。默认手动 1，点 Run 才计算。共享 Rust spatial21 使用 FastPAM/LAB/曼哈顿或 K-NN/欧氏/K-Means++，窗内说明限定，不能沿用任意普通聚类算法。分期变量显示组和期名。
+- 阶段 418，中文 Electron/Metal、英文 Chromium/Wasm，ChicagoCCA 77 行，三个变量、k=4。两种方法均点开独立窗口，滑至 0.45，核对原结果仍在、实际权重和组数，再经 MCP / WebMCP geoda_view_open（scmeans、clusterMethod、spatialMode=manual、weight）重建。人数依次 25/24/16/12 和 30/22/15/10。证据 runs/phase418/{desktop.json,web.json,weighted.png}。仅比较跨端人数，未主张与旧版分区逐行一致。
 
 ## 复核依据
 
