@@ -46,8 +46,17 @@ export function CategoryStyle(){
     .category-editor .cat-axis span{position:absolute;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg)}
     .category-editor .cat-row input[type=color]{padding:2px}
     .category-editor input[type=range]{padding:0;margin:0;accent-color:#116d80}
-    .category-editor .cat-chart{overflow:auto}
-    .category-editor .cat-histogram{display:grid;grid-template-columns:58px minmax(0,1fr);margin:26px 9px 4px 0;row-gap:5px}
+    .category-editor .cat-chart{position:relative;overflow:auto}
+    .category-editor .cat-chart .lisa-bar{padding:0 0 8px;margin-bottom:8px;background:transparent}
+    .category-editor .cat-chart .lisa-bar h3{min-width:0}
+    .category-editor .cat-chart .lisa-trigger{width:auto;flex:none}
+    .category-editor .cat-chart .lisa-actions input[type=color]{width:52px;margin-left:auto}
+    .category-editor .cat-chart .lisa-actions[hidden]{display:none}
+    .category-editor .cat-chart :is(.cat-axis,.cat-range,.cat-bars button,.cat-bars b){color:inherit}
+    .category-editor [data-cat-readout]{padding:5px 0;font-size:12px;overflow-wrap:anywhere}
+    .category-editor [data-study-selection] form{max-width:none;margin:0;padding:6px;border:none;box-shadow:none}
+    .category-editor [data-study-selection] input[type=checkbox]{width:auto}
+    .category-editor .cat-histogram{display:grid;grid-template-columns:58px minmax(0,1fr);margin:8px 0 4px;padding:18px 10px 7px 2px;row-gap:5px}
     .category-editor .cat-frequency{position:relative;font-size:11px}
     .category-editor .cat-frequency strong{position:absolute;top:50%;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg)}
     .category-editor .cat-frequency span{position:absolute;right:0;transform:translateY(50%);font-variant-numeric:tabular-nums}

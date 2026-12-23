@@ -1,3 +1,6 @@
+import {StudySelection} from './ConnectivitySave.jsx';
+import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.jsx';
+import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {useMapText,usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {categoryHistogram,fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './Category18.mjs';
@@ -56,8 +59,13 @@ function automaticLabel(preview,label){
   return label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,cutFormat(definition.breaks));
 }
 
-function Distribution({preview,selected,choose,enabled}){
+function Distribution({preview,state,query,choose,enabled}){
   const t=usePlotText();
+  const selected=state.selectedSlots;
+  const {menu,setMenu,dismiss,openMapMenu,trigger}=useWindowMenu(!enabled,'category-options',{},t);
+  const [status,setStatus]=useState(false),[saving,save]=useState(false);
+  const [color,paint]=useState(null),[hover,point]=useState(null);
+  const defaultPaper=paper(useDark()),bg=color??defaultPaper;
   if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
   const {theme:{legend,field},range,classes}=preview;
   const cuts=preview.options.definition?.breaks;
@@ -73,10 +81,29 @@ function Distribution({preview,selected,choose,enabled}){
     if(i===0||i===edges.length-1||(at-ticks.at(-1).at>=8&&at<=92))ticks.push({value,at});
     at+=cuts?100*(widths[i]??0):100;
   });
-  return <div className="cat-chart">
-    <h3>{field}</h3>
+  const active=bars[hover];
+  function context(e){
+    if(e.target.closest('[data-study-selection], .lisa-actions, .image-dimensions'))return;
+    if(e.type==='contextmenu'||e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))e.stopPropagation();
+    openMapMenu(e);
+  }
+  return <div className="cat-chart study-tools" onContextMenu={context} onKeyDown={context}>
+    <style>{menuStyle}</style>
+    <div className="lisa-bar"><h3>{field}</h3>{trigger}</div>
+    <WindowMenu anchor={menu} close={dismiss}>
+      {menu?.page==='color'?<>
+        <button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{t('Color')}</button>
+        <label>{t('Background Color')}<input type="color" data-cat-bg="" value={bg} onChange={e=>paint(e.target.value)}/></label>
+        <button onClick={()=>paint(null)}>{t('Reset')}</button>
+      </>:<>
+        <button data-submenu="color" onClick={()=>setMenu({...menu,page:'color'})}>{t('Color')}</button>
+        <button data-cat-status="" aria-pressed={status} onClick={()=>setStatus(!status)}>{t('Show Status Bar')}</button>
+        <button data-cat-selection="" disabled={!enabled} onClick={()=>save(true)}>{t('Save Selection')}</button>
+      </>}
+    </WindowMenu>
+    {saving&&<StudySelection state={state} run={query} close={()=>save(false)}/>}
     <small>{t('Click a bar to select its observations.')}</small>
-    <div className="cat-histogram">
+    <div className="cat-histogram" style={{background:bg,color:darkPaper(bg)?'#eff6ff':'#183347'}}>
     <div className="cat-frequency" data-maximum={maximum}>
       <strong>{t('Frequency')}</strong>
       {frequency.map(n=><span key={n} style={{bottom:100*n/maximum+'%'}}>{n}</span>)}
@@ -85,7 +112,8 @@ function Distribution({preview,selected,choose,enabled}){
       {bars.map(({color,label,count},i)=>(
         <button key={i} style={{flex:widths[i]+' 1 0px',minWidth:cuts?(count?2:0):20,overflow:'hidden',containerType:'inline-size'}} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
           aria-label={label+', '+count+' '+t('observations')} disabled={!count||!enabled}
-          onClick={e=>choose(e,classes,i)}>
+          onPointerEnter={()=>point(i)} onPointerLeave={()=>point(null)}
+          onFocus={()=>point(i)} onBlur={()=>point(null)} onClick={e=>choose(e,classes,i)}>
           {count/maximum<=.9&&<b style={{bottom:100*count/maximum+'%'}}>{count}</b>}
           <span style={{height:count/maximum*100+'%',background:color}}>
             {!!counts[i]&&<i style={{height:counts[i]/count*100+'%'}}/>}
@@ -97,6 +125,10 @@ function Distribution({preview,selected,choose,enabled}){
       {ticks.map(({value,at})=><span key={at} style={{left:at+'%'}} title={String(value)}>{Number.isInteger(value)?value:labelFor(value)}</span>)}
     </div>:<div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>}
     </div>
+    {status&&<div role="status" data-cat-readout="">
+      {active?automaticLabel(preview,active.label)+' · '+counts[hover]+' / '+active.count:
+        (selected?.length??0)+' / '+classes.length} {t('selected')}
+    </div>}
     <div className="cat-legend">
       {legend.map(({color,label,count},i)=><div key={i} title={label}>
         <i style={{background:color}}/><span>{label==='No data'?t(label):automaticLabel(preview,label)}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
@@ -438,7 +470,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           </button>
         </div>
       </fieldset>
-      <Distribution {...{preview,choose}} selected={state.selectedSlots} enabled={ready}/>
+      <Distribution {...{preview,choose,state,query}} enabled={ready}/>
       {naming==='variable'?<VariablePrompt fields={live.columns} time={live.time} initial={draft.field} cancel={onClose}
         submit={field=>{setDraft({...fresh(live,'new'),field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
         label="Custom Categories Title" initial={naming==='rename'?draft.title:'Custom Breaks ('+draft.field+')'}

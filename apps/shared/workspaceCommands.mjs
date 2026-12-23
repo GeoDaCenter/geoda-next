@@ -259,8 +259,9 @@ export const workspaceTools=[
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
-  tool('custom_breaks','Preview or create fixed breaks for a numeric field. histogram returns numeric edges, fractional widths, counts, frequency ticks and maximum without the missing-value class. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
-    {epoch,action:choice('preview','create'),title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
+  tool('custom_breaks','Preview or create fixed breaks for a numeric field. histogram returns numeric edges, fractional widths, counts, frequency ticks and maximum without the missing-value class. Supply 0–9 increasing breaks and matching colors (empty breaks and one color for a single category), or a source and k to derive fixed breaks. Only geojenks accepts naturalBreaks: classic (default, seed 123456789) or exact. Saved schemes always freeze the cutoffs. An optional period selects a zero-based time index within the field group. For grouped geoequal, allPeriods=true uses the range of all available periods for the cutoffs and the chosen period for the legend. Select brushes one-based histogram categories using revision and mode without storing the scheme. Create adds a project scheme without changing the base map. Use its style in cartogram and mapView windows.',
+    {epoch,action:choice('preview','create','select'),title:string(128),field:string(),period:integer(0,999),allPeriods:bool,
+      categories:list(1,10,integer(1,10)),revision:string(24),mode:choice('replace','add','subtract','toggle'),
       naturalBreaks:choice('classic','exact'),source:choice('geoquantile','geoequal','geojenks','unique'),k:integer(2,10),breaks:list(0,9,{type:'number'}),
       colors:list(1,10,color),labels:list(1,10,string(128)),boundary:choice('mixed','lower','upper')},
     ['epoch','action','title','field']),
@@ -1059,6 +1060,9 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_custom_breaks'){
     const {action,title,period,source,k=5}=args;
+    const selecting=action==='select';
+    if(selecting?args.revision===undefined||!args.mode||!args.categories:('revision' in args||'mode' in args||'categories' in args))
+      throw Error('Supply categories, revision and mode only with select');
     const group=groupOf(initial.theme.time,args.field);
     const field=period===undefined?args.field:group?.fields[period];
     if(!field)throw Error('Choose an existing period for a grouped variable');
@@ -1097,7 +1101,17 @@ export async function workspaceCommand(name,args,host){
       current();
     }
     const histogram=categoryHistogram(preview.theme.legend,preview.range,definition.breaks);
-    return {epoch,field,style,definition,histogram,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
+    let selection;
+    if(selecting){
+      const classes=new Set(args.categories.map(n=>n-1));
+      if(classes.size!==args.categories.length||args.categories.some(n=>n>histogram.counts.length))
+        throw Error('Choose distinct numeric categories from this preview');
+      const keys=preview.keys.filter((_,i)=>classes.has(preview.classes[i]));
+      await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+      const {revision,selectedCount}=await query({});
+      selection={revision,selectedCount,matched:keys.length};
+    }
+    return {epoch,field,style,definition,histogram,...selection,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
       availablePeriods:availablePeriods(group)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
