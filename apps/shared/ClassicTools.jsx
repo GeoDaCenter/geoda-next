@@ -41,17 +41,17 @@ export function ClassicTools({disabled,web=false,name,run,empty=false,demo=false
             run(id==='SAVE'?'file-menu':'table-menu',e.currentTarget);
           }}>
           <ToolbarIcon id={id} bitmap={bitmap} style={style}/>
-          {id==='SAVE'&&(saving||saved)&&<span role="status">{saving?'Saving…':'Saved'}</span>}
+          {id==='SAVE'&&(saving||saved)&&<span role="status">{t(saving?'Saving…':'Saved')}</span>}
         </button>)}
       {children}
     </nav>
     <dialog ref={close} className="close-workspace" aria-labelledby="close-workspace-title">
       <form method="dialog">
-        <h2 id="close-workspace-title">Close {name||'this workspace'}?</h2>
-        <p>Unsaved changes will be lost. All maps, tables and analyses in this project will close.</p>
+        <h2 id="close-workspace-title">{t('Close {project}?').replace('{project}',()=>name||t('this workspace'))}</h2>
+        <p>{t('Unsaved changes will be lost. All maps, tables and analyses in this project will close.')}</p>
         <div>
-          <button value="cancel" autoFocus data-stay="">Cancel</button>
-          <button value="close" disabled={disabled||saving} onClick={onCloseProject}>Close Project</button>
+          <button value="cancel" autoFocus data-stay="">{t('Cancel')}</button>
+          <button value="close" disabled={disabled||saving} onClick={onCloseProject}>{t('Close Project')}</button>
         </div>
       </form>
     </dialog>

@@ -23,6 +23,7 @@ import { BrushMenu } from './Brush17.jsx';
 import {recentFiles,browserSource} from '../shared/recent101.cjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
+import {menuText} from '../shared/translations.cjs';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -290,7 +291,7 @@ function EmptyWorkspace({core,activate}){
       <nav className="gda-menubar" ref={nav}><div className="gda-menu">
         <button data-menu="File" disabled={loading} aria-expanded={menu==='file'} onClick={()=>toggle(menu==='file'?false:'file')}>{t('File')} ▾</button>
         {menu==='file'&&<div className="gda-dropdown">
-          {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{label}</button>)}
+          {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{menuText(t,id,label)}</button>)}
         </div>}
       </div><div className="gda-menu">
         <button data-menu="Tools" disabled={loading} aria-expanded={menu==='tools'}

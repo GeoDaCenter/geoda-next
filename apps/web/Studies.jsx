@@ -15,10 +15,12 @@ import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
 import classicMaps from '../shared/classicMaps.cjs';
 
-function mapItem(open,{id,label,children,kind,facet}){
-  return children?<details key={id}><summary data-command={id}>{label}</summary>
-    {children.map(item=>mapItem(open,item))}</details>:
-    <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{label}</button>;
+import {menuText} from '../shared/translations.cjs';
+function mapItem(open,t,{id,label,children,kind,facet}){
+  const caption=menuText(t,id,label);
+  return children?<details key={id}><summary data-command={id}>{caption}</summary>
+    {children.map(item=>mapItem(open,t,item))}</details>:
+    <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{caption}</button>;
 }
 import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
@@ -28,6 +30,7 @@ import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.jsx';
 
 function FloatingView({ item, focus, close, z, ...props }) {
+  const t=usePlotText();
   const drag = useRef();
   const [hidden, hide] = useState(false);
   const pos = useRef();
@@ -71,7 +74,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
     <div
       className="floating"
       role="region"
-      aria-label={item.output?.title??labels[item.kind]}
+      aria-label={item.output?.title??t(labels[item.kind])}
       ref={pos}
       data-minimized={hidden}
       onPointerDownCapture={focus}
@@ -80,7 +83,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
         ...(player&&!hidden?{minHeight:'min(210px,74vh)'}:{}),
         ...(animation&&!hidden?{width:'min(546px,96vw)',height:'min(396px,80vh)',minHeight:'min(335px,74vh)'}:{}),
-        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
+        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(584px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
         left: rect?rect.x:Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
         ...(rect?{width:rect.width,height:rect.height}:{}),
@@ -92,7 +95,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{animation?'Animation':map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??labels[item.kind]}</strong>{' '}
+        <strong>{animation?'Animation':map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??t(labels[item.kind])}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>
@@ -347,7 +350,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   }
   return (
     <>
-      <nav onKeyDown={navigation} ref={bar} className="gda-menubar" aria-label="Analysis tools">
+      <nav onKeyDown={navigation} ref={bar} className="gda-menubar" aria-label={t('Analysis tools')}>
         {Object.entries(commands).map(([title, items]) => (
           <div className="gda-menu" key={title}>
             <button
@@ -357,7 +360,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
               aria-expanded={menu === title}
               onClick={() => {place(null);setMenu(menu === title && !popup ? null : title);}}
             >
-              {title} <span>▾</span>
+              {t(title)} <span>▾</span>
             </button>
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
@@ -365,19 +368,19 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                   <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}
                     else open(kind,facet);
-                  }}>{label}</button>)}
+                  }}>{menuText(t,id,label)}</button>)}
                 {title==='File' && <>
-                  <button disabled={!demo} data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
-                  {demo&&<details><summary data-command="file-samples">Sample Data</summary>
+                  <button disabled={!demo} data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>{t('Open…')}</button>
+                  {demo&&<details><summary data-command="file-samples">{t('Sample Data')}</summary>
                     {Object.entries(menuSamples).map(([id,label])=>
                       <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
                   </details>}
-                  <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
+                  <button data-command="preferences" onClick={()=>open('preferences')}>{t('Preferences…')}</button>
                   <button disabled={saving} data-command="file-quick-save" onClick={()=>{setMenu(null);onSave()}}>{t('Save')}</button>
                   <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSaveProject()}}>{t('Save Project')}…</button>
                   <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>{t('Project Information')}</button>
-                  <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector('[data-tool=CLOSE]').click()}}>Close</button>
-                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>
+                  <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector('[data-tool=CLOSE]').click()}}>{t('Close')}</button>
+                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>{t('Export Legacy GeoDa XML (.gda)…')}</button>
                 </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>{t('Weights Manager')}</button>
@@ -388,26 +391,26 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                   <button data-command="tools-join" onClick={()=>open('table-join')}>{t('Spatial Join')}</button>
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>{t('Dissolve')}</button>
                 </>}
-                {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>Show Map</button>}
-                {title==='Map' && classicMaps.menuFor(state.theme?.profiles).map(item=>mapItem(open,item))}
-                {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{maps.mapView}</button>}
+                {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>{t('Show Map')}</button>}
+                {title==='Map' && classicMaps.menuFor(state.theme?.profiles).map(item=>mapItem(open,t,item))}
+                {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{t(maps.mapView)}</button>}
                 {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
                   <details key={kind}>
-                    <summary data-command={'map-'+kind}>{label}</summary>
+                    <summary data-command={'map-'+kind}>{t(label)}</summary>
                     {Object.entries(actions).map(([action,text])=>(
                       <button type="button" key={action} data-command={'map-'+kind+'-'+action}
-                        onClick={()=>open(kind,action)}>{text}</button>
+                        onClick={()=>open(kind,action)}>{t(text)}</button>
                     ))}
                   </details>
                 ))}
                 {title === 'Sample Data' && (
                   <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
-                    onClick={() => setMenu(null)}>Classroom Exercises ↗</a>
+                    onClick={() => setMenu(null)}>{t('Classroom Exercises')} ↗</a>
                 )}
                 {(popup?.only?popup.only.map(id=>[id,items[id]]):Object.entries(items)).map(([kind, label]) =>
                   kind === 'conditional' ? (
                     <details key={kind} open={popup?.id==='conditional'||undefined}>
-                      <summary data-command={kind}>{label}</summary>
+                      <summary data-command={kind}>{t(label)}</summary>
                       {Object.entries(conditional).map(([facet, title]) => (
                         <button
                           key={facet}
@@ -415,13 +418,13 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                           data-command={'conditional-' + facet}
                           onClick={() => open(kind, facet)}
                         >
-                          {title}
+                          {t(title)}
                         </button>
                       ))}
                     </details>
                   ) : (
                     <button type="button" key={kind} disabled={kind==='timePlayer'&&!state.theme?.time?.groups?.length} data-command={kind} onClick={()=>open(kind)}>
-                      {label}
+                      {title==='Sample Data'?label:t(label)}
                     </button>
                   )
                 )}

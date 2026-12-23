@@ -14,7 +14,8 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const classicMaps = require('../shared/classicMaps.cjs');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }) {
+const {plotZh,menuText}=require('../shared/translations.cjs');
+module.exports = function studies({ language, layerTool, openProject, send, sample, toolbar, state, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -123,9 +124,9 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
     const minHeight=Math.min(area.height,animation?335:kind==='timePlayer'?210:player?350:420);
     const width = Math.min(area.width, animation?546:kind==='timePlayer'?540:player ? 500 : 1090),
-      height = Math.min(area.height - 210, animation?396:kind==='preferences'?510:player?235:716);
+      height = Math.min(area.height - 210, animation?396:kind==='preferences'?584:player?235:716);
     const win = new BrowserWindow({
-      title: (animation?'Animation':labels[kind]) + ' · ' + state().name,
+      title: text()(animation?'Animation':labels[kind]) + ' · ' + state().name,
       width,
       height,
       x: area.x + Math.max(0, Math.round((area.width - width) / 2) + ((views.size % 4) - 2) * 20),
@@ -194,13 +195,13 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) {
       const section=Object.hasOwn(menus.section,kind) && menus.section[kind];
       if(section){
-        const item=Menu.getApplicationMenu()?.items.find(i=>i.label===section);
+        const item=Menu.getApplicationMenu()?.getMenuItemById('section-'+section);
         item?.submenu?.popup({window:toolbar()});
       }else if(Object.hasOwn(menus.space,kind)||kind==='lisa-menu'){
         const ids=kind==='lisa-menu'?lisaKinds:menus.space[kind];
-        Menu.buildFromTemplate(ids.map(id=>({label:labels[id],click:()=>open(id)}))).popup({window:toolbar()});
+        Menu.buildFromTemplate(ids.map(id=>({label:text()(labels[id]),click:()=>open(id)}))).popup({window:toolbar()});
       }else if(kind==='conditional'){
-        Menu.buildFromTemplate(facets()).popup({window:toolbar()});
+        Menu.buildFromTemplate(localize(facets())).popup({window:toolbar()});
       }
       else if (kind==='categories') open(kind,facet==='save'?'save':'edit');
       else open(kind);
@@ -411,6 +412,16 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     v.active = ['start', 'preview'].includes(b.phase);
     send({ op: 'brush', epoch, brush: { ...b, owner: v.id } });
   });
+  const identity=s=>s;
+  const text=()=>language()==='zh'?plotZh:identity;
+  function localize(items){
+    return items.map(item=>{
+      const next={...item};
+      if(item.label)next.label=menuText(text(),item.id,item.label);
+      if(item.submenu)next.submenu=localize(item.submenu);
+      return next;
+    });
+  }
   function facets() {
     return Object.entries(conditional).map(([facet, label]) => ({
       id: 'conditional-' + facet,
@@ -423,7 +434,9 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       id === 'conditional' ? { id, label, submenu: facets() } : { id, label, click: () => open(id) }
     );
   }
+  let menuState;
   function menu(empty=false,demo=false) {
+    menuState={empty,demo};
     const tool = (label, id) => ({label, id:'table-'+id, click:()=>tableTool(id)});
     const preferences={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
     const sep=()=>({type:'separator'});
@@ -462,7 +475,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
           { role: 'close',label:'Close Window' },
         ],
       },
-      { role:'editMenu',id:'edit-menu' },
+      { role:'editMenu',id:'edit-menu',label:'Edit' },
       { label: 'Tools', submenu: [
         { label:'Weights Manager', id:'weights22', click: () => open('weights22') },
         {label:'Shape', submenu:[tool('Points from Table','points'), tool('Create Grid','grid')]},
@@ -519,14 +532,21 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         if(item.role==='appMenu')preferences.enabled=false;
       }
     }
-    const appMenu=Menu.buildFromTemplate(template);
+    // Resolve availability before translating labels. Toolbar popups use IDs.
+    for(const item of template)if(item.label&&!item.id)item.id='section-'+item.label;
+    const appMenu=Menu.buildFromTemplate(localize(template));
     const edit=appMenu.getMenuItemById('edit-menu').submenu;
-    if(!empty)[...legacy('Edit'),sep()].forEach((item,i)=>edit.insert(i,new MenuItem(item)));
+    if(!empty)localize([...legacy('Edit'),sep()]).forEach((item,i)=>edit.insert(i,new MenuItem(item)));
     appMenu.getMenuItemById('timePlayer').enabled=!!state()?.theme?.time?.groups?.length;
     Menu.setApplicationMenu(appMenu);
   }
   return {
     views, snapshot,
+    refreshLanguage(){
+      if(menuState)menu(menuState.empty,menuState.demo);
+      for(const v of views.values())if(v.kind==='preferences'&&!v.win.isDestroyed())
+        v.win.setTitle(text()('Preferences')+' · '+state().name);
+    },
     updateTime(ready){
       const item=Menu.getApplicationMenu()?.getMenuItemById('timePlayer');
       if(item&&item.enabled!==ready)item.enabled=ready;

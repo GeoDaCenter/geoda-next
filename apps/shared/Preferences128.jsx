@@ -1,3 +1,4 @@
+import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
 import React,{useEffect,useState} from 'react';
@@ -6,6 +7,8 @@ import {defaults128,read128,save128,observe128,ranges128} from './preferences128
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
 
 export function Preferences128({state,onClose}){
+  const language=useLanguage(),t=usePlotText();
+  const [languageDraft,pickLanguage]=useState(null);
   const appearance=useToolbarIcons();
   const [theme,setTheme]=useState(null);
   // A click can arrive before the first passive effect. Keep unsaved choices
@@ -23,6 +26,8 @@ export function Preferences128({state,onClose}){
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
       saveToolbarIcons(icons);
       if(theme)chooseAppearance(theme);
+      if(languageDraft)setLanguage(languageDraft);
+      pickLanguage(null);
       setTheme(null);
       selectIcons(null);
       update(saved);status(true);
@@ -34,33 +39,40 @@ export function Preferences128({state,onClose}){
     <form noValidate onSubmit={e=>{e.preventDefault();submit(true)}} onKeyDown={e=>{
       if(e.key==='Escape'){e.stopPropagation();onClose()}
     }}>
-      <h3>System</h3>
+      <h3>{t('System')}</h3>
+      <label className="appearance-choice">
+        {t('Language')}
+        <select id="pref-language" value={languageDraft??language}
+          onChange={e=>{pickLanguage(e.target.value);status(false)}}>
+          {Object.entries(languages).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
       <Appearance value={theme} change={v=>{setTheme(v);status(false)}}/>
       <ToolbarAppearance value={icons} change={v=>{selectIcons(v);status(false);warn('')}}/>
       <fieldset>
-        <legend>Method</legend>
-        <label htmlFor="pref-fixed">Use specified seed
+        <legend>{t('Method')}</legend>
+        <label htmlFor="pref-fixed">{t('Use specified seed')}
           <input type="checkbox" id="pref-fixed" checked={draft.fixed} onChange={e=>patch('fixed',e.target.checked)}/>
         </label>
-        <label htmlFor="pref-seed">Set seed for randomization
+        <label htmlFor="pref-seed">{t('Set seed for randomization')}
           <input id="pref-seed" inputMode="numeric" disabled={!draft.fixed} value={draft.seed}
             onChange={e=>patch('seed',e.target.value)}/>
         </label>
-        <div><label htmlFor="pref-manual">Set number of CPU cores manually
+        <div><label htmlFor="pref-manual">{t('Set number of CPU cores manually')}
           <input id="pref-manual" type="checkbox" checked={draft.manual} onChange={e=>patch('manual',e.target.checked)}/>
         </label>
-        <input id="pref-ranges" aria-label="CPU ranges" inputMode="numeric" disabled={!draft.manual}
+        <input id="pref-ranges" aria-label={t('CPU ranges')} inputMode="numeric" disabled={!draft.manual}
           value={draft.manual?draft.ranges:defaults128.ranges} onChange={e=>patch('ranges',e.target.value)}/>
         </div>
-        <small>LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.</small>
+        <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
-      <p>Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.</p>
-      {error?<p role="alert">{error}</p>:saved&&<p role="status">Preferences saved.</p>}
+      <p>{t('Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.')}</p>
+      {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons(defaultIcons);setTheme('system')}}>Restore Defaults</button>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" id="pref-apply" onClick={()=>submit(false)}>Apply</button>
-        <button type="submit">OK</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
+        <button type="submit">{t('OK')}</button>
       </footer>
     </form>
   </section>

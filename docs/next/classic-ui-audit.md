@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
@@ -173,7 +173,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 在 Connect → Textbook 或离线 Classroom Exercises 选择 English 或简体中文。首次使用根据系统语言选择，其他语言回退英文。教程按同一练习记录共享变量、菜单路径、答案和练习文件。离线页按相同章节编号保留进度。构建时检查每条英文练习、说明、文件注释和章节指标，`classroom-locales.cjs` 检查离线页 33 章和 161 项练习。此项只验证内容覆盖和切换，未重新执行全部练习。
 
-两个新窗口的主要标签和提示采用共享语言设置。切换简体中文后用新窗口核对变量标签，acu_mic_4q 的 65 个缺失值只进入图例。全局菜单、部分错误信息和其他窗口仍有英文。后续翻译应保留项目中用户定义的字段名、标题和 MCP 参数，界面显示文字与命令标识分别维护。
+两个新窗口的主要标签和提示采用共享语言设置。切换简体中文后用新窗口核对变量标签，acu_mic_4q 的 65 个缺失值只进入图例。全局菜单见 1.18，部分错误信息和其他窗口仍有英文。后续翻译应保留项目中用户定义的字段名、标题和 MCP 参数，界面显示文字与命令标识分别维护。
 
 ## 主工具栏与第七章图表复核
 
@@ -2050,6 +2050,12 @@ visit476.cjs 中文 Desktop 与英文 Web 从实际导出文件读回 38 行、4
 对照旧版 Oaxaca 的 File → Save Selected As。GeoArrow 重名 id 建议 id_1，另存 DBF 先询问是否去除几何，再分别验证 DBF 和 Shapefile 可保存。对照[卷一 §3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection)。Next 在常规另存和选区另存的 DBF / Shapefile 中按需打开可搜索的改名对话框，显示截短结果、保留待改项、标出冲突并禁用确认。仅属性导出使用行内说明。派生表继续沿用自动命名。
 
 Desktop MCP 与 WebMCP 的 geoda_save_as.dbfAliases 预填源名、输出名，工具、TSX 和实际写入共用校验。严格类型检查与 visit477.cjs 通过。中文 Electron、英文 Chromium 均选 ChicagoCCA 两行，在 233 列中调整 2000_POP → POP2000 和 community → City，检查大小写冲突、生成的行键、源字段、格式限制，读取两份实际 DBF 的列名、记录数及数值，并核对 ZIP 内 fields.json 与原表。
+
+### 1.18　Preferences 语言与菜单 · 阶段 478
+
+在旧版 Quantile: ppov_10 打开 GeoDa → Preferences… → System，Language 列出系统默认、中英法葡俄西。展开后 Escape 收起，Close 回到地图。对照卷一第 2 章打开数据菜单与格式图（02_2、02_3）。Next 当前提供 English / 简体中文，在 Preferences 选择后 Apply 或 OK 才改变个人设置。桌面原生菜单、工具栏弹出菜单和 Web 菜单共享词典，用命令 ID 路由。操作系统提供的菜单项仍由系统决定语言。未承诺其他四种语言已翻译。
+
+`visit478.cjs` 在 Desktop Electron/Metal 与 Chromium 各用 Oaxaca 切到中文再切回英文，核对 25 项工具提示和辅助标签、File → New、Explore → Matrix、Edit → Category、无时间组时禁用 Time Player。MCP 和 WebMCP 切换前后以同一 epoch 读取 ppov_10 前两行一致。语言是本机显示偏好，不改变工具参数。另用 `menu-labels478.cjs` 检查 125 项静态文字、New 菜单与新值语境及恰好名为 Map 的自定义标题。
 
 ## 复核依据
 

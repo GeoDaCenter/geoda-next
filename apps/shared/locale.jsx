@@ -1,9 +1,8 @@
 import {useSyncExternalStore} from 'react';
 
 import zh from './maps.zh.json';
-import plots from './plots.zh.json';
+import {plotZh} from './translations.cjs';
 
-const plotZh=label=>Object.hasOwn(plots,label)?plots[label]:Object.hasOwn(zh,label)?zh[label]:label;
 const identity=label=>label;
 export function usePlotText(){
   return useLanguage()==='zh'?plotZh:identity;

@@ -100,6 +100,7 @@ ipcMain.on('map-language',(event,language)=>{
   if(fullToolbar&&event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
     ['en','zh'].includes(language)&&menuLanguage!==language){
     menuLanguage=language;
+    studies.refreshLanguage();
     send({op:'maplanguage',zh:language==='zh'});
   }
 });
@@ -1020,6 +1021,7 @@ function selectionMenu(context) {
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose,menuLanguage)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
+  language:()=>menuLanguage,
   layerTool(action){
     if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');
     if(action==='add')return addMapLayer();
