@@ -281,7 +281,8 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
       {m.paired?<PairMap type={m.type} panel={panel}/>:<Panel {...panel} display={display}/>}
     </div>
     {status&&(m.paired||display)&&<div className="lisa-summary" role="status">
-      <b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>
+      {m.result.inference.tested?<b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>:
+        <b>{t('No neighboring pairs')}</b>}
       <span>p ≤ {Number(m.view.cutoff.toPrecision(6))} · {m.result.permutations} {t('permutations')}</span>
       <span>{selected.length} {t('selected')}</span>
     </div>}

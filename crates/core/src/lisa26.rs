@@ -36,9 +36,6 @@ fn inference(
                 .ok_or("Invalid local probability.")?,
         );
     }
-    if p.is_empty() {
-        return Err("None of the local statistics has a valid p-value.".into());
-    }
     let tested = p.len();
     if let Some(value) = join_population {
         let count = value
@@ -48,6 +45,11 @@ fn inference(
         // Classic MLJC uses zero for no joins when ranking for FDR only.
         // Keep the original p vector nullable for classification and export.
         p.resize(count as usize, 0.);
+    }
+    // A nonempty binary group can have no adjacent pairs. MLJC still
+    // reports the zero counts and keeps all exported p values missing.
+    if p.is_empty() {
+        return Err("None of the local statistics has a valid p-value.".into());
     }
     let bonferroni = alpha / p.len() as f64;
     let fdr = geoda_fdr(&p, alpha);
@@ -175,6 +177,18 @@ mod tests {
         for invalid in [1, 6] {
             assert!(inference(5, &p, 0.05, Some(&json!(invalid))).is_err());
         }
+    }
+
+    #[test]
+    fn no_adjacent_pairs_still_produce_a_join_map() {
+        let p = json!([null, null, null, null]);
+        let result = inference(4, &p, 0.05, Some(&json!(2))).unwrap();
+        assert_eq!(result["tested"], 0);
+        assert_eq!(result["joinPopulation"], 2);
+        assert_eq!(result["bonferroni"], 0.025);
+        assert_eq!(result["fdr"], 0.05);
+        assert!(inference(4, &p, 0.05, Some(&json!(0))).is_err());
+        assert!(inference(4, &p, 0.05, None).is_err());
     }
 
     #[test]

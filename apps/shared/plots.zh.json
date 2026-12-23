@@ -1,4 +1,6 @@
 {
+  "No neighboring pairs": "没有符合条件的相邻位置对",
+  "No neighboring pairs. There are no pseudo p-values to rank.": "没有符合条件的相邻位置对，因此没有可排序的伪 p 值。",
   "Correction population": "校正样本量",
   "Zero joins count toward the correction, but are never significant.": "零连接计入校正样本量，但不判为显著。",
   "Click a count to select locations. GeoDa stops at the first rank where p ≥ rank × α / n. The fallback cutoff is α / n.": "点击计数选择位置。GeoDa 在首次出现 p ≥ 排名 × α / n 时停止，默认阈值为 α / n。",

@@ -1159,7 +1159,8 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     {groups&&<Connected54 key={String(groups.mutual)} summary={groups}
       {...{view,result,data,selected,onSelect,busy}} change={connect} close={()=>setGroups(null)}/>}
     {(status||!portable&&!pair)&&<div className="lisa-summary" role="status" title={'Seed '+result.seed+' · '+result.ranges+' CPU ranges'}>
-      <b>{view.cores.length} {t('of')} {result.inference.tested} {t('significant')}</b>
+      {join&&!result.inference.tested?<b>{t('No neighboring pairs')}</b>:
+        <b>{view.cores.length} {t('of')} {result.inference.tested} {t('significant')}</b>}
       <span>{result.permutations} {t('permutations')}{method!=='alpha'||!levels.includes(cutoff)?' · p ≤ '+format(cutoff):''}</span>
       {join&&<div data-lisa-sites="">{result.sites} {t('focal locations · binary weights · locations with zero joins are not tested')}</div>}
       {result.center&&<div data-lisa-center="">{t('Median')} {format(result.center.z)} · {t('Lag median')} {format(result.center.lag)} · {t('Quadrant cutoffs')} {result.center.reference.map(format).join(' / ')}</div>}

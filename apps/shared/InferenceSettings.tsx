@@ -75,9 +75,11 @@ export function InferenceSettings(props: Props) {
           {t('Correction population')} {inference.joinPopulation} · {t('Zero joins count toward the correction, but are never significant.')}
         </small>
       )}
-      <small>{inference.tested} {t('valid local tests')} · {t('Minimum possible pseudo p-value')} {Number((1 / (permutations + 1)).toPrecision(6))}</small>
+      {inference.tested === 0
+        ? <small role="status" data-no-joins="">{t('No neighboring pairs. There are no pseudo p-values to rank.')}</small>
+        : <small>{inference.tested} {t('valid local tests')} · {t('Minimum possible pseudo p-value')} {Number((1 / (permutations + 1)).toPrecision(6))}</small>}
       <div className="xp-row">
-        {!linked && <button type="button" id="lisa46-ranked" disabled={busy}
+        {!linked && <button type="button" id="lisa46-ranked" disabled={busy || !inference.tested}
           onClick={props.ranked}>{t('Ranked Tests…')}</button>}
         <button className="lisa-main" type="submit" id={linked ? undefined : 'lisa26-apply'}
           disabled={busy || !valid}>{t('OK')}</button>
