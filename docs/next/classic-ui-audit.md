@@ -30,9 +30,9 @@
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3，分期指标见 19.17.2–19.19.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–5，含分期、缺期及固定纵轴|
-|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–5，含分期选择与 148,104 对实测|
+|21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–6，含分期选择与 148,104 对实测|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.7，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，下一项 Averages Chart|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.4，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
 
@@ -1743,6 +1743,12 @@ visit427 中文 Electron / Metal、英文 Chromium / Wasm，用 ChicagoSDOH 原�
 Next 主图、地理及属性连接图标题、布局图例和 geoda_neighbor_match 的 inputLabels 显示实际期次。主图和子图右键 Save Selection 共用所属窗口的保存对话框，桌面验证子窗类型和版本。保留可选的免写表预览。
 
 visit428 中文 Electron / Metal、英文 Chromium / Wasm 通过。两个版本基数 0/1/2/3 均为 494/70/5/1，与旧版一致。工具选择基数 2 的 5 条，两个子图分别由 geoda_lisa_map 导出 SVG 并检查分期图例与选中标记。从连接图保存 SELECTED，逐行检查 570 条、概率范围及选中标记。未操作系统文件选择器。见 runs/phase428。
+
+### 23.8 / 21.6　相关图跟随播放器 · 阶段 429
+
+旧版 Oaxaca 从 2010 前进 2020，再拖回 2000，逐窗核对 Window 菜单。Spatial Correlogram 没有同步开关，但标题和结果随播放器改变。Distance Scatter Plot 固定 2010 / 2020 的 148,104 对。双变量 Moran、EB 与双变量 LISA 保留一期偏移。参照卷一[播放器](https://lanselin.github.io/introbook_vol1/pics/pics09/09_05_timeplayer.png)和[相关图参数](https://lanselin.github.io/introbook_vol1/pics/pics14/14_13_correlogram_parms.png)。
+
+Next 在播放器移动后用原抽样种子、距离及平滑配置重新调用 Rust。缺期保留上期图，双语提示，MCP / WebMCP 的 geoda_time_seek 等待新摘要或 missingPeriod，拟合失败标记 failedPeriod。visit429.cjs 两端通过，Oaxaca 4,000 抽样、种子 77、15 组，首组均值依次 0.404486、−0.024535、0.417278。2020 与单独拟合逐箱相等，第三箱 284 个端点，.gda 重开后回到 2000 恢复原值。
 
 ## 复核依据
 

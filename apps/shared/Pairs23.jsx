@@ -245,9 +245,11 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   const example=names.includes('COORD_X')&&names.includes('COORD_Y');
   const [fields,setFields]=useState(saved?.fields??[names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
   // Correlograms have a local time choice. Distance scatter accepts
-  // multiple periods at once. Both analyses retain fixed physical fields.
+  // multiple fixed periods at once. Only a fitted correlogram follows playback.
   const [clock,setClock]=useState(time?.index??0);
   const group=groupOf(time,fields[0]);
+  const missing=!scatter&&group&&!group.fields[time.index];
+  const [failed,setFailed]=useState(null);
   const period=group?group.fields.indexOf(fields[0]):time?.labels[clock]!=null?clock:0;
   const [o,configure]=useState(()=>({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
     variableDistance:'euclidean',metric:'euclidean',bins:10,
@@ -316,14 +318,37 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     if(initialFit)result(initialFit);
     else submit();
   },[]);
+  // Preserve a locally chosen period until the player actually moves.
+  // Coalesce steps while the native calculation is in flight.
+  const previous=useRef(time?.index);
+  const latest=useRef();
+  latest.current=group?.fields[time?.index];
+  useEffect(()=>{
+    if(scatter||busy||previous.current===time?.index)return;
+    previous.current=time?.index;
+    setFailed(null);
+    if(!r||!group)return;
+    const next=group.fields[time.index];
+    note('');
+    if(!next||next===fields[0])return;
+    setBusy(true);setEditor(false);resize(null);
+    const options=recipe(r.draws?.seed??+o.seed);
+    query(pairSpec({kind,fields:[next],options})).then(fit=>{
+      if(latest.current===next){setFields([next]);result(fit)}
+    }).catch(err=>{
+      if(latest.current===next){setFailed(time.index);note(labelFor(next)+' · '+err.message)}
+    }).finally(()=>setBusy(false));
+  },[time?.index,busy]);
   useEffect(()=>{
     if(!r)return;
     record?.(fields,recipe(r.draws?.seed??+o.seed),{...pairSummary(data.keys,r),
+      ...(missing?{missingPeriod:time.index}:{}),
+      ...(failed!=null&&failed===time?.index?{failedPeriod:failed}:{}),
       ...(time?{inputLabels:fields.map(labelFor),coordinateLabels:JSON.parse(location).fields.map(labelFor)}:{})});
-  },[r,axis,showStatus,precision,stats,points,range,palette,time]);
+  },[r,axis,showStatus,precision,stats,points,range,palette,time,failed]);
   function reset(){
     if(r)record?.(null,null);
-    result(null);note('');setEditor(false)
+    result(null);setFailed(null);note('');setEditor(false)
   }
   async function exportResults(format){
     note('');
@@ -484,6 +509,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     </form>
     <article>
       {error&&<p role="alert">{error}</p>}
+      {r&&missing&&<p role="status" data-pair-gap="">{t('No variable for this period')} · {time.labels[time.index]} → {labelFor(fields[0])}</p>}
       {r?<div data-pairs={r.count} data-bound={r.bound}>
         <div className="pair-metrics">
           <div><b>{format(r.count)}</b>{t('pairs of')} {format(r.evaluated)} {t('evaluated')}</div>

@@ -947,6 +947,12 @@ function synced(window,time){
       JSON.stringify(next.missingPeriods)===JSON.stringify((window.summary?.missingPeriods??[]).map(({field,name,...gap})=>gap))&&
       JSON.stringify(next.conflicts)===JSON.stringify(window.summary?.conflicts??[]);
   }
+  if(kind==='spatialCorrelogram'){
+    const group=groupOf(time,fields[0]);
+    if(!group||window.summary?.failedPeriod===time.index)return true;
+    const next=group.fields[time.index];
+    return !next?window.summary?.missingPeriod===time.index:fields[0]===next&&window.summary?.missingPeriod===undefined;
+  }
   if(kind==='pcp'||moranKinds.includes(kind)){
     const next=kind==='pcp'?parallelPeriods(time,fields,options.syncFields):moranPeriods(time,kind,fields,options);
     if(!next)return true;
