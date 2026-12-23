@@ -98,6 +98,20 @@ def package(out, *, occluded=False, nyc_geojson=None):
         subprocess.run(["node", "tests/integration/italy-project.cjs", lesson], check=True, cwd=ROOT)
         shutil.copyfile(lesson/"ItalyBanks-HDBSCAN.gda", stage/"ItalyBanks-HDBSCAN.gda")
         record.update(italyBanksSHA256=digest(stage/"ItalyBanks-HDBSCAN.gda"))
+        for script, examples in {
+            "co-project": [("Ceara-Co-location", "cearaCo")],
+            "movie-project": [("Ceara-Map-Movie", "cearaMovie")],
+            "chapter-projects": [
+                ("Ceara-Cartogram", "cearaCartogram"), ("Ceara-Rates", "cearaRates"),
+                ("Oaxaca-Histogram", "oaxacaBins"), ("Oaxaca-Linked", "oaxacaLinked"),
+                ("Oaxaca-Averages", "oaxacaMeans"), ("Oaxaca-Correlations", "oaxacaMatrix"),
+            ],
+        }.items():
+            subprocess.run(["node", f"tests/integration/{script}.cjs", lesson], check=True, cwd=ROOT, timeout=180)
+            for name, key in examples:
+                item = stage/f"{name}.gda"
+                shutil.copyfile(lesson/item.name, item)
+                record[key+"SHA256"] = digest(item)
         record.update(mcpTools=sorted(registry), studyKinds=kinds)
         (stage/"tools.json").write_text(json.dumps(tools, indent=2)+"\n")
         lisa = Path(work)/"local-moran"

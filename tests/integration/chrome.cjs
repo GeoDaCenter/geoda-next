@@ -302,7 +302,8 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  const file = req.url === route ? '/index.html' : req.url;
+  // Match static assets by path, including the workbook's ?lang=zh query.
+  const file = req.url === route ? '/index.html' : req.url.split('?',1)[0];
   if (!files.has(file)) {
     res.writeHead(404);
     res.end();
