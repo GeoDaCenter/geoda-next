@@ -66,13 +66,15 @@ export function fieldProblem(main,{fields,stack,overwrite,dbf}){
 }
 
 export function mergePreview(result,count) {
-  const {keys,fields,sourceKeys,matched,unmatched,unused} = result;
+  const {keys,fields,sourceKeys,matched,unmatched,unused,matchedRows} = result;
   const source = new Set(sourceKeys);
-  if (!fields.length || !fields.every(f=>f.values.length===count) ||
+  if (!Array.isArray(matchedRows)||matchedRows.length!==count||
+      !Array.from(matchedRows).every(v=>typeof v==='boolean')||matchedRows.filter(Boolean).length!==matched||
+      !fields.length || !fields.every(f=>f.values.length===count) ||
       new Set(keys).size!==count || !keys.every(k=>source.has(k)) ||
       !(matched>0) || unmatched<0 || (matched+unmatched)!==count || unused<0)
     throw Error('Incomplete merge result.');
   const first = toolPreview({...fields[0],keys,sourceKeys},count);
   return {...first,apply:{keys,fields},extra:fields.slice(1).map(f=>f.field),
-    merge:{matched,unmatched,unused,columns:fields.slice(1)}};
+    merge:{matched,unmatched,unused,matchedRows,columns:fields.slice(1)}};
 }

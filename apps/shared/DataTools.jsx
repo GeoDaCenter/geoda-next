@@ -278,30 +278,35 @@ function Preview({ stats, client, result, busy, fail }) {
         {format(result.stack.existing)} {t('current')} · {format(result.stack.matched)} {t('matched')} · {format(result.stack.appended)} {t('added')}
       </p>}
       {result.merge && <p data-merge-summary="">
-        {format(result.merge.matched)} {t('matched')} · {format(result.merge.unmatched)} {t('unmatched')} · {format(result.merge.unused)} {t('unused import rows')}
+        {format(result.merge.matched)} {t('matched')} · {format(result.merge.unmatched)} {t('unmatched')} · {format(result.merge.unused)} {t(result.merge.unused===1?'unused import row':'unused import rows')}
       </p>}
-      {result.slots&&<div className="preview-pages" role="group" aria-label="Review proposed values">
-        <input type="search" aria-label="Find row key" placeholder={t('Find key')} value={search}
+      {result.slots&&<div className="preview-pages" role="group" aria-label={t('Review proposed values')}>
+        <input type="search" aria-label={t('Find row key')} placeholder={t('Find key')} value={search}
           onChange={e=>{setSearch(e.target.value);go(0)}}/>
-        <select value={filter} aria-label="Filter preview" onChange={e=>{setFilter(e.target.value);go(0)}}>
+        <select value={filter} aria-label={t('Filter preview')} onChange={e=>{setFilter(e.target.value);go(0)}}>
           <option value="all">{t('All rows')}</option>
           <option value="missing">{t('Missing values')}</option>
+          {result.merge&&<>
+            <option value="matched">{t('Matched keys')}</option>
+            <option value="unmatched">{t('Unmatched keys')}</option>
+            <option value="matchedMissing">{t('Matched rows with missing values')}</option>
+          </>}
           {result.replacement&&<>
             <option value="changed">Changed values</option>
             <option value="cleared">Newly missing</option>
             <option value="filled">Filled values</option>
           </>}
         </select>
-        <button type="button" aria-label="First preview page" disabled={!view.page} onClick={()=>go(0)}>«</button>
-        <button type="button" aria-label="Previous preview page" disabled={!view.page} onClick={()=>go(view.page-1)}>‹</button>
-        <span aria-live="polite">{view.total?format(view.page+1)+' / '+format(view.pages):'No matches'}</span>
-        <button type="button" aria-label="Next preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.page+1)}>›</button>
-        <button type="button" aria-label="Last preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.pages-1)}>»</button>
+        <button type="button" aria-label={t('First preview page')} disabled={!view.page} onClick={()=>go(0)}>«</button>
+        <button type="button" aria-label={t('Previous preview page')} disabled={!view.page} onClick={()=>go(view.page-1)}>‹</button>
+        <span aria-live="polite">{view.total?format(view.page+1)+' / '+format(view.pages):t('No matches')}</span>
+        <button type="button" aria-label={t('Next preview page')} disabled={view.page+1>=view.pages} onClick={()=>go(view.page+1)}>›</button>
+        <button type="button" aria-label={t('Last preview page')} disabled={view.page+1>=view.pages} onClick={()=>go(view.pages-1)}>»</button>
         <button type="button" disabled={!ready||!view.rows.length}
           onClick={()=>select(rowSlots(view,view.sorted,0,view.rows.length-1))}>{t('Select page')}</button>
-        {indices&&<small>{format(view.total)} matches · Apply uses all {format(result.count)} rows</small>}
+        {indices&&<small>{format(view.total)} {t('matches · Apply uses all')} {format(result.count)} {t('rows')}</small>}
       </div>}
-      <table aria-busy={!ready} aria-label="Preview rows">
+      <table aria-busy={!ready} aria-label={t('Preview rows')}>
         <thead>
           <tr>
             <th>{result.groupLabel || t('Key')}</th>

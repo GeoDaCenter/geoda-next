@@ -70,6 +70,8 @@ async function merge(request, {tables,describe,query,project,scalar,label,layer}
   if (!matched) throw Error('No matching keys. Check the chosen variables and ID formats.');
   return {
     keys, matched, unmatched:left.rows-matched, unused:right.rows-matched,
+    // Preserve the SQL join marker even if every imported value in a matching row is NULL.
+    matchedRows:rows.map(row=>Boolean(row[1])),
     fields:imported.map(({field,type},i)=>({field,values:rows.map(r=>scalar(r[i+2],type))})),
   };
 }

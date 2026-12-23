@@ -32,6 +32,8 @@ function keyedPreview({sourceKeys,keys,values,field},count){
 
 export function reviewIndices(result,filter,search){
   if(!result.slots)return null;
+  const byKey=['matched','unmatched','matchedMissing'].includes(filter);
+  if(byKey&&!result.merge)throw Error('Open a Merge preview to filter by matching keys.');
   const text=search.toLowerCase();
   if(!text&&filter==='all')return null;
   const {keys,values,fields}=result.apply;
@@ -39,7 +41,8 @@ export function reviewIndices(result,filter,search){
   const indices=[];
   for(let i=0;i<keys.length;i++){
     if(text&&!keys[i].toLowerCase().includes(text))continue;
-    if(filter==='missing'&&!(fields?fields.some(f=>f.values[i]==null):values[i]==null))continue;
+    if(byKey&&result.merge.matchedRows[i] !== (filter!=='unmatched'))continue;
+    if((filter==='missing'||filter==='matchedMissing')&&!(fields?fields.some(f=>f.values[i]==null):values[i]==null))continue;
     if(result.replacement?.previous){
       const prior=result.replacement.previous;
       if(filter==='changed'&&!fields.some((f,j)=>prior[j][i]!==f.values[i]))continue;
@@ -89,7 +92,7 @@ export function readTablePreview({epoch,previewId,page=0,filter='all',search=''}
   if(page>0&&!previewId)throw Error('Invalid request. Use previewId from the first page.');
   const {result}=entry;
   const {apply,replacement}=result;
-  if(!replacement&&filter!=='all'&&filter!=='missing')
+  if(!replacement&&filter!=='all'&&filter!=='missing'&&!(result.merge&&['matched','unmatched','matchedMissing'].includes(filter)))
     throw Error('Invalid filter. Open a replacement preview to compare values.');
   const view=reviewPage(result,reviewIndices(result,filter,search),page);
   if(view.page!==page)throw Error('Invalid preview page.');
@@ -99,6 +102,7 @@ export function readTablePreview({epoch,previewId,page=0,filter='all',search=''}
     totalMatches:view.total,totalRows:result.count,
     rows:view.indices.map(i=>({
       key:apply.keys[i],values:fields.map(f=>f.values[i]),
+      ...(result.merge&&{matched:result.merge.matchedRows[i]}),
       ...(replacement?{before:replacement.previous?.map(p=>p[i])??replacement.before[i]}:{})
     }))
   };

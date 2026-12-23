@@ -41,7 +41,7 @@ import {seriesEdit,seriesReview} from './replace121.mjs';
 import {operations,dates,groupedCalculation} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {outputNames} from './dbf105.cjs';
-import {mergePreview} from './Merge17.mjs';
+import {mergePreview,include as mergeFields} from './Merge17.mjs';
 import {toolPreview} from './DataTools.mjs';
 import {availablePeriods,groupOf,periodDelay,playbackStep,parallelPeriods,plotPeriods,scatterPeriods,missingAxes} from './time20.mjs';
 
@@ -330,8 +330,8 @@ export const workspaceTools=[
     {epoch,index:integer(0,19),layerId:string(60),snapshot:bool},['epoch','index','layerId']),
   tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
     {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
-  tool('table_preview','Read the open Calculator, Merge or Join preview without applying it. Page zero returns previewId, required for subsequent pages of 100 rows. Search matches part of the row key. Changed, cleared and filled require a replacement preview.',
-    {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled'),search:string(128,0)},['epoch']),
+  tool('table_preview','Read the open Calculator, Merge or Join preview without applying it. Page zero returns previewId, required for subsequent pages of 100 rows. Search matches part of the row key. Use matched, unmatched or matchedMissing on a Merge preview to distinguish missing keys from missing imported values. Changed, cleared and filled require a replacement preview.',
+    {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled','matched','unmatched','matchedMissing'),search:string(128,0)},['epoch']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
   tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag. To export all groups, omit pagination and give saveAs and optional filename. User confirms in Save As.',
@@ -340,8 +340,8 @@ export const workspaceTools=[
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields,output:string(128),apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch','aggregate']),
   tool('spatial_join','Supply only epoch, source and optional layer to choose a local spatial layer in the dialog. Otherwise supply table from geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
     {epoch,source:choice('sqlite','gpkg','kml'),layer:string(255),table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch']),
-  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs, sqlite, gpkg, kml or csv) to open Merge. With csv the user selects a CSV or TSV and reviews header, types and optional coordinates before import. For sqlite, gpkg or kml optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to stack two attribute tables or two spatial layers, overwrite=true to reuse matching fields there. Preview by default. Use saveAs to review a separate file. Only spatial Stack accepts apply=true or epsg.',
-    {epoch,source:choice('postgis','geojson','wfs','sqlite','gpkg','kml','csv'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
+  tool('table_merge','Pass only epoch to list available tables. Supply only epoch and source (postgis, geojson, wfs, sqlite, gpkg, kml or csv) to open Merge. With csv the user selects a CSV or TSV and reviews header, types and optional coordinates before import. For sqlite, gpkg or kml optionally supply layer to preselect a table in the user-chosen file. User enters settings, connects and chooses a layer. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. For Merge only, autoRename=true uses the dialog suffixes for conflicting names when targets are omitted. Reuse the preview fields as explicit targets to commit those exact names. Set stackName to stack two attribute tables or two spatial layers, overwrite=true to reuse matching fields there. Preview by default. Use saveAs to review a separate file. Only spatial Stack accepts apply=true or epsg.',
+    {epoch,source:choice('postgis','geojson','wfs','sqlite','gpkg','kml','csv'),layer:string(255),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,autoRename:bool,stackName:string(128),overwrite:bool,apply:bool,saveAs:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. GBK, Big5, Shift JIS, EUC-JP and EUC-KR sources require uniquely reversible bytes. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_properties','Read a field type, missing count, time group, display settings and DBF capacity (dbfRange as exact decimal strings when available). Optionally set numeric display style and real decimal places, or automatic=true to follow the local table setting. For real columns effectiveDigits includes that fallback (null for full precision). Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
@@ -1636,8 +1636,16 @@ export async function workspaceCommand(name,args,host){
        epsg&&!['postgis','shp','gpkg','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(saveAs))
       throw Error('Choose one destination and a compatible export format.');
     if(epsg)parseExportCRS(String(epsg));
-    const plan={table,mode,currentKey,importKey,stack,name:stackName,overwrite,
-      fields:fields.map((column,i)=>({column,field:targets?.[i]??column}))};
+    let output=fields.map((column,i)=>({column,field:targets?.[i]??column}));
+    if(args.autoRename){
+      if(stack||targets||new Set(fields).size!==fields.length)throw Error('Use autoRename only for distinct merge columns without targets.');
+      const {tables}=await host.merge(epoch);
+      current();
+      const main=tables.find(t=>t.name==='geoda');
+      if(!main)throw Error('Choose an active table.');
+      output=mergeFields(main,{fields:[]},fields);
+    }
+    const plan={table,mode,currentKey,importKey,stack,name:stackName,overwrite,fields:output};
     const result=await host.merge(epoch,plan);
     current();
     if(result.stack?.tableOnly&&(apply||epsg!=null||saveAs&&!tableFormats.includes(saveAs)))
@@ -1649,7 +1657,7 @@ export async function workspaceCommand(name,args,host){
     }
     const summary=stack?{name:result.name,...result.stack}:{matched:result.matched,unmatched:result.unmatched,unused:result.unused};
     const sample=stack?result.preview.slice(0,10).map(r=>({keys:r.keys,values:[r.value,...(r.extra??[])]})):
-      result.keys.slice(0,10).map((key,i)=>({keys:[key],values:result.fields.map(f=>f.values[i])}));
+      result.keys.slice(0,10).map((key,i)=>({keys:[key],matched:result.matchedRows[i],values:result.fields.map(f=>f.values[i])}));
     const next=apply?await host.edit(epoch,preview.apply):epoch;
     if(apply&&(!next||next===epoch))throw Error('No merge confirmed.');
     return {epoch:next,applied:apply,total:preview.count,fields:stack?result.stack.metrics:result.fields.map(f=>f.field),...summary,sample};

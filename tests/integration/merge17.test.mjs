@@ -20,12 +20,12 @@ test('Chicago merge by ID defaults and conflict handling',()=>{
 
 test('Merge preview links by key and rejects partial or duplicate columns',()=>{
   const values=[3,2,1], fields=[{field:'A',values},{field:'B',values}];
-  const input={sourceKeys:['1','2','3'],keys:['3','2','1'],matched:3,unmatched:0,unused:1,fields};
+  const input={sourceKeys:['1','2','3'],keys:['3','2','1'],matched:3,unmatched:0,unused:1,matchedRows:[true,true,true],fields};
   const result=mergePreview(input,3);
   assert.deepEqual(result.links,[[2],[1],[0]]);
   assert.deepEqual(result.apply,{keys:input.keys,fields});
   assert.equal(result.merge.unused,1);
   for (const bad of [{keys:['1','2','2']},{keys:['1','2','foreign']},
-    {fields:[fields[0],{field:'B',values:[3]}]},{matched:2},{unused:-1}])
+    {fields:[fields[0],{field:'B',values:[3]}]},{matched:2},{matchedRows:[true,true,false]},{matchedRows:[true,1,true]},{matchedRows:[]},{unused:-1}])
     assert.throws(()=>mergePreview({...input,...bad},3));
 });
