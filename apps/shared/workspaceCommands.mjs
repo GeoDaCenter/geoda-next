@@ -229,7 +229,7 @@ export const workspaceTools=[
     {epoch,id,action:choice('preview','create'),name:string(128),idField:string(),kind:choice('band','knn','kernel'),
       threshold:number(0,1e15),k:integer(1,4999),power:integer(1,10),ties:choice('source','random','all'),tieSeed:integer(0,4294967295),kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),
       bandwidth:choice('manual','adaptive','maximum'),diagonal:bool},['epoch','id','action','kind']),
-  tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate.',
+  tool('embedding_save','Write MDS coordinates before rotation or t-SNE coordinates at the displayed iteration (captureIteration), to new fields in one-based indices order. Optional reverse lists axes to negate. For MDS the restored source window uses the saved axis names. Refresh window IDs after saving.',
     {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
     ['epoch','id','indices','fields']),
   tool('validation_report','Read the displayed Spatial Validation Summary. Run 1 is newest (default). Up to 10 reports in the current window and data epoch.',
@@ -475,6 +475,8 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       }
     }
     if(kind==='mds'){
+      if(fields||['dimensions','power','standardization','maxIterations','epsilon','algorithm','distance'].some(k=>patch[k]!==undefined))
+        delete settings.axisNames;
       if(patch.algorithm==='smacof'&&patch.power===undefined)settings.power=false;
       if(patch.algorithm==='classic'&&patch.distance===undefined)settings.distance='euclidean';
       if(patch.dimensions===2&&!patch.axes)Object.assign(settings,{axes:[0,1],angles:[0,0]});
@@ -1922,7 +1924,8 @@ export async function workspaceCommand(name,args,host){
       if(!out?.axes||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
       edit={keys:out.keys,fields:indices.map((k,i)=>({field:fields[i],values:out.axes[k-1].map(v=>reverse.includes(k)?-v:v)}))};
     }
-    const next=await host.edit(epoch,edit);
+    const destination=prior.kind==='mds'?{kind:'mds',owner:Number(prior.id.slice(epoch.length+1)),indices,reverse}:undefined;
+    const next=await host.edit(epoch,edit,destination);
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,indices,fields,rows:initial.rows};
   }

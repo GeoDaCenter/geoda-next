@@ -153,7 +153,7 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   </section>
 }
 
-export function MdsResults({labelFor,frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const t=usePlotText();
   const initialNames=()=>Array.from({length:result.mds?.dimensions??2},(_,i)=>'V'+(i+1));
   const [names,setNames]=useState(()=>prompt?initialNames():null);
@@ -172,7 +172,9 @@ export function MdsResults({labelFor,frame,pause,prompt=false,result,fields,tran
     try {
       const fields=names.map((name,i)=>({field:name.trim(),
         values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third})).filter((_,i)=>!omit.includes(i));
-      await run({model:'save_mds',keys:data.keys,fields});
+      const indices=names.map((_,i)=>i+1).filter(k=>!omit.includes(k-1));
+      const resultView=result.mds?{kind:'mds',owner,indices,reverse:mirror&&indices.includes(1)?[1]:[]}:undefined;
+      await run({model:'save_mds',keys:data.keys,fields,resultView});
       setNames(null);
     } catch(e){fail(e.message)}
     finally{wait(false)}

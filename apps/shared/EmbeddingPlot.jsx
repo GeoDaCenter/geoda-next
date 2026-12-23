@@ -76,11 +76,11 @@ function scale({minimum,maximum,ticks,labels},start,end){
 
 // Keep screen coordinates and hit testing together. All fitted axes and
 // exported weights use the unprojected data, even for a rotated 3D view.
-export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}){
+export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}){
   const t=usePlotText(),night=useDark(),bg=style.background??paper(night);
   const dark=darkPaper(bg),ink=dark?'#dce8f2':'#17354d',point=style.point??(dark?'#87c6ff':'#2354ce');
   const sne=metrics.kl!=null;
-  const labels=axes.map(k=>'V'+(k+1)+(sne?'tsne':''));
+  const labels=axisLabels??axes.map(k=>'V'+(k+1)+(sne?'tsne':''));
   const right=style.fixed===false?690:480;
   const {x,y,positions}=useMemo(()=>{
     const [a,b]=embeddingAxes(coords,style);

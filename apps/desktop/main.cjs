@@ -317,7 +317,7 @@ async function applyEdit(epoch, edit, valid, resultView, resumeWeights) {
     if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
-    const views=resultView?resultViews(studies.snapshot(),resultView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(resumeWeights?.owner),edit,latest.project,resumeWeights):
+    const views=resultView?resultViews(studies.snapshot(resultView.owner),resultView,edit.fields):edit.variable||edit.history?editViews(studies.snapshot(resumeWeights?.owner),edit,latest.project,resumeWeights):
       edit.action?studies.snapshot():null;
     await new Promise((resolve, reject) => {
       pendingEdit = {resolve, reject, views, epoch};

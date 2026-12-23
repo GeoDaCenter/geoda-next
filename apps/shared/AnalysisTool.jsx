@@ -607,6 +607,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const intFields=useMemo(()=>mds||tsne?columns.filter(c=>data.columns[c].every(Number.isInteger)):[],[mds,tsne,data]);
   const svg=React.useRef(),openWeights=React.useRef();
   const [prompt,setPrompt]=useState(false);
+  const [axisNames,setAxisNames]=useState(saved?.axisNames);
+  const axisLabels=mds&&axisNames&&!angles.some(Boolean)?axes.map(i=>axisNames[i]||'V'+(i+1)):null;
   const [precision,setPrecision]=useState('');
   const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','standard','status']
     .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved[k]])));
@@ -643,7 +645,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     mapDimension(-1);
     if (embedding) chooseAxes([0,1]);
     if (tsne) seekFrame(null);
-    if (mds) setAngles([0,0]);
+    if (mds) {setAngles([0,0]);setAxisNames(undefined)}
     if (pca) setReverse(false);
     show(null);
     go(0);
@@ -752,7 +754,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     }
     const x=centroids?[]:fields;
     const base=extra?optionsForRun(params):{};
-    const values=zoning?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
+    const values=zoning?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,axisNames,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
       tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration,
         stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
@@ -788,7 +790,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(tsne)Object.assign(summary,{kl:result.metrics.kl,iterations:result.metrics.iterations,
       captureIteration:frame.iteration,rank:rank??null,frames:frames.map(f=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
-    if(mds)Object.assign(summary,{...result.metrics,converged:result.mds.converged,
+    if(mds)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),...result.metrics,converged:result.mds.converged,
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
@@ -816,7 +818,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={...summary.outputs,reports};
     }
     record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
-  },[result,time,axes,angles,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
+  },[result,time,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -871,7 +873,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     update:setPlotStyle,epoch,fail,title,fit:result.metrics,colors:k=>clusterColor(k-1)})}:mds||tsne?embeddingMenu({t,setPrecision,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
     openWeights,svg,epoch,fail,run,resize,selected:active.size,title:tsne?'t-SNE':'MDS',enabled:plotReady}):null;
   return (
-    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':t(title))+' · '+data.name}
+    <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')'+(axisLabels?' - '+axisLabels.join(', '):''):t(title))+' · '+data.name}
       shortcuts={hasMap&&<button data-show-clusters="" onClick={()=>
         clusterReport.current?.querySelector('[data-cluster-map]')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
       actions={<>
@@ -1198,7 +1200,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                   {...{data,run,weightNames,activeWeights,onSelect,onPreview,onCancel}} selected={active}>
                 {mds?<EmbeddingWeights {...{openWeights,run,data}} keys={data.keys} points={result.coordinates} third={result.mds.third}>
                   <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
-                    metrics={result.metrics} keys={data.keys} pointColors={category?.colors} selected={active}/>
+                    axisLabels={axisLabels} metrics={result.metrics} keys={data.keys} pointColors={category?.colors} selected={active}/>
                 </EmbeddingWeights>:<Scatter
                   coords={coords}
                   keys={data.keys}
@@ -1213,7 +1215,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 </PairedMap>
               </div>
             )}
-            {(result.mds || tsne) && <MdsResults labelFor={labelFor} frame={frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults owner={owner} labelFor={labelFor} frame={frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {kind === 'correlogram' && (
               <div className="aplot">

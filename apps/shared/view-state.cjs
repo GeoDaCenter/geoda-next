@@ -295,6 +295,22 @@ function quantileOptions(kind,fields,{quantiles,noColocation=false}){
 }
 // Carry only a validated recipe across the indicator edit, never a write instruction.
 function resultViews(snapshot,view,fields){
+  // The host marks the source window, even for identical side-by-side fits.
+  // Derive captions from the actual write, never a second set of field names.
+  if(view.kind==='mds'){
+    const {indices,reverse=[]}=view;
+    if(!Array.isArray(indices)||!indices.length||indices.length!==fields?.length||
+      new Set(indices).size!==indices.length||!Array.isArray(reverse)||
+      reverse.some(i=>!indices.includes(i)))throw Error('Invalid MDS outputs');
+    return checkedViews(snapshot.map(v=>{
+      if(!v.resumeTarget)return v;
+      if(v.kind!=='mds'||indices.some(i=>!Number.isInteger(i)||i<1||i>v.options.dimensions))
+        throw Error('MDS window changed');
+      const axisNames=v.options.axisNames?.slice()??Array(v.options.dimensions).fill('');
+      indices.forEach((k,i)=>{axisNames[k-1]=(reverse.includes(k)?'−':'')+fields[i].field});
+      return {...v,options:{...v.options,axisNames}};
+    }));
+  }
   if(view.kind==='clusterMap'){
     const density=densityMaps.includes(view.method);
     const limit=['skater','redcap','azp','maxp','makespatial','validity22'].includes(view.method)?64:20;

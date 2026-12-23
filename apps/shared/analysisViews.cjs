@@ -110,6 +110,12 @@ function analysisOptions(kind,fields,options){
     o.axes=axes;
     if(kind==='pca')o.reverse=options.reverse===true;
     if(kind==='mds'){
+      if(options.axisNames!==undefined){
+        const names=options.axisNames;
+        if(!Array.isArray(names)||names.length!==o.dimensions||
+          !names.every(name=>typeof name==='string'&&name.length<=129))return null;
+        o.axisNames=names.slice();
+      }
       if(o.algorithm==='smacof'&&o.power||o.epsilon<=0)return null;
       const angles=options.angles??[0,0];
       if(!Array.isArray(angles)||angles.length!==2||!angles.every(number(-360,360)))return null;
