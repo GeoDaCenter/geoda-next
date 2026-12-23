@@ -600,7 +600,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           infer:(...args)=>automation.current.infer(...args),
           state(){
             const {scene,epoch}=latest.current;
-            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,selectedSlots:latest.current.selected};
+            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
           },
           windows:()=>automation.current?.windows()||[],
           showPlayer:()=>automation.current.showPlayer(),

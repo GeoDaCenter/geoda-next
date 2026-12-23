@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28，切层重建见 1.29|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.6。变量属性见 4.12–4.12.2。日期自动匹配见 4.12.4–5|
@@ -2240,6 +2240,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 实开旧版 Oaxaca AREA100 × CARD470，选中 194、其余 376，共 570。右键 Color 包含回归线、点、背景三个选项，没有透明度滑块。System 图表滑块 50，读数 0.80。对照[卷一图 7.11](https://lanselin.github.io/introbook_vol1/pics/pics07/07_11_regimereg.png)。
 - System 增加图表默认透明度，作用于共用 Explore 绘制的二维图和变形地图的圆。三维、专用分析窗口及原生简版诊断图不使用该偏好。SCATTER 选中点保留自定义颜色、空心和半径，超过五万点沿用密集点方块。Color 增加单窗覆盖。MCP / WebMCP 支持 unselectedAlpha、summary.unselectedAlpha 和 useProfileAlpha，变形地图也可清除单窗覆盖。Canvas 导出与 GPU 分开核实。
 - visit508 中文桌面和英文 Web 使用教材 ppov_20 × pfood_20，15/570，透明度两端极值变更不改变斜率。PNG 中只显示选区与全部显示的绿色像素分别为桌面 364 / 9653、Web 466 / 12441，两组橙色均为零。Web 专项 visit509 真实 GPU 读回两个半径 14 的圆环，376 → 188 → 360 → 376 个有色像素，只上传一次几何。TS 检查通过。截图 runs/phase481/src/runs/phase508/rings.png。
+
+### 1.29　切层重建与同一图层选区版本 · 阶段 510
+
+- 旧版 Map Layer Settings 实看 Oaxaca 当前 194/570、Folders374 叠加 0/1，后者右键含图层范围、选区缩放、关联设置与清除、连线和填色、轮廓、外边界、移除。对照卷一[图层设置](https://lanselin.github.io/introbook_vol1/pics/pics03/03_19_maplayersettings.png)及[叠加菜单](https://lanselin.github.io/introbook_vol1/pics/pics03/03_20_maplayer_options.png)。工作区切换仍是 Next 的扩展。
+- 历史脚本 aa4c13e 起始 8 条，每轮 28 条，第 1244 条是第 45 轮切回 Oaxaca 的首次工作区读取。visit510 只重建 44、45 两组参数，发现普通追加和覆盖层添加的顺序差异，改用样本名查找实时 index、layerId。未复现历史 Workspace changed，不能认定顺序差异是当时原因。
+- 中文 Electron / 英文 Chromium 各完成 64 条课堂命令，恢复窗口 4 次，17 个选中行，6 次跨期检查，2 次编辑撤销，6 次过期操作拒绝。2020 的固定断点分类均为 3/18/49/105/395。MCP 和 WebMCP 的 geoda_workspace_state 可同时指定 epoch、revision。测试另在 Guerry 版本 11 暂存一次实际查询，选取 01/02/03 后返回旧查询，两端拒绝选区版本 0 → 1 和已过期的定版读取。结果见 runs/phase481/src/runs/phase510。
 
 ## 复核依据
 

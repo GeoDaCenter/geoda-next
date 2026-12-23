@@ -6,7 +6,7 @@ function cycles(value){
   return count;
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
+async function repeatLesson(h,invoke,count,log=console.log,dwell=1000,firstStep=0){
   if(!count)return;
   const fields=['p_CAR00','p_CAR10','p_CAR20'];
   const other=['Crm_prs','Crm_prp','Litercy'];
@@ -32,7 +32,7 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
     const expected=epoch;
     let s=await call('workspace_state',{epoch:expected});
     check(s.epoch===expected,'Unexpected layer version '+s.epoch+' after '+expected);
-    const ready=()=>s.layers[layer]?.active&&s.windows.length===kinds.length&&
+    const ready=()=>s.layers.some(l=>l.name===layer&&l.active)&&s.windows.length===kinds.length&&
       kinds.every(kind=>s.windows.some(w=>w.kind===kind&&w.ready&&w.summary));
     if(!ready()){
       const start=Date.now();
@@ -47,10 +47,14 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
       }
       await log('Readiness after request '+requests+' required '+polls+' extra probes in '+(Date.now()-start)+'ms');
     }
-    check(ready(),'Unsettled windows '+JSON.stringify(s.windows.map(v=>[v.kind,v.ready])));
+    check(ready(),'Unsettled '+layer+' '+JSON.stringify({layers:s.layers,windows:s.windows.map(v=>[v.kind,v.ready,!!v.summary])}));
     return s;
   }
-  const activate=(s,index)=>call('layer_activate',{index,layerId:s.layers[index].layerId});
+  const activate=(s,name)=>{
+    const layer=s.layers.find(l=>l.name===name);
+    check(layer,'Missing '+name);
+    return call('layer_activate',{index:layer.index,layerId:layer.layerId});
+  };
   await h.load('Oaxaca',570);
   await state();
   await call('time_group',{name:'Vehicles',fields,labels:['2000','2010','2020']});
@@ -63,15 +67,17 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
   const charts=['bubble','3d'],timeline=['mapView','pcp'];
   const result={cycles:count,selectedRows:0,tableUndos:0,restores:0,periods:0,rejected:0};
   const signatures=[];
-  let guerry=await display(1,charts);
-  for(let step=0;step<count;step++){
+  let guerry=await display('Guerry',charts);
+  // Targeted replays keep the original angle, field order and row offsets.
+  // The request count always measures work actually performed in this run.
+  for(let step=firstStep;step<firstStep+count;step++){
     try{
       const angle=[step*17%360,step%75];
       const cube=guerry.windows.find(v=>v.kind==='3d');
       await call('view_update',{id:cube.id,angles:angle,projectTo:[step%3]});
-      guerry=await display(1,charts);
-      await activate(guerry,0);
-      let s=await display(0,timeline);
+      guerry=await display('Guerry',charts);
+      await activate(guerry,'Oaxaca');
+      let s=await display('Oaxaca',timeline);
       result.restores++;
       await call('view_close',{id:cube.id},true);
       result.rejected++;
@@ -88,7 +94,7 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
       result.selectedRows+=n;
       for(const index of [1,2,0]){
         await call('time_seek',{index});
-        s=await display(0,timeline);
+        s=await display('Oaxaca',timeline);
         const {fields:visible,summary,options}=s.windows.find(w=>w.kind==='mapView');
         check(visible[0]===fields[index]&&options.reference===fields[0],'Time map settings');
         const counts=summary.maps[0].counts;
@@ -103,24 +109,24 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
       const input=(1000.25+step).toString();
       const edit={field:'p_PJOB00',key:keys[0],input};
       await call('table_cell',edit);
-      s=await display(0,timeline);
+      s=await display('Oaxaca',timeline);
       check(s.selectedCount===n&&(await rows(offset,1)).rows[0].values[0]===Number(input),'Edit');
       await call('table_cell',{...edit,epoch:old},true);
       result.rejected++;
       await call('table_history',{action:'undo'});
-      s=await display(0,timeline);
+      s=await display('Oaxaca',timeline);
       const after=(await rows(offset,n)).rows;
       check(after.length===n&&after.every((r,i)=>r.key===keys[i]&&same(r.values,before.rows[i].values)),'Undo changed row keys or values');
       check(after.every(r=>r.selected)&&same(s.selectedKeys,keys),'Undo changed selection');
       result.tableUndos++;
       await open('matrix',fields,{lowess:step%5===0});
-      s=await display(0,[...timeline,'matrix']);
+      s=await display('Oaxaca',[...timeline,'matrix']);
       const matrix=s.windows.find(w=>w.kind==='matrix');
       check(matrix.summary.fitted===6,'Matrix fit');
       await call('view_close',{id:matrix.id});
-      s=await display(0,timeline);
-      await activate(s,1);
-      guerry=await display(1,charts);
+      s=await display('Oaxaca',timeline);
+      await activate(s,'Guerry');
+      guerry=await display('Guerry',charts);
       result.restores++;
       const restored=guerry.windows.find(v=>v.kind==='3d');
       check(same(restored.options.angles,angle)&&restored.options.projectTo[0]===step%3&&
