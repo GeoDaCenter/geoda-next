@@ -34,7 +34,7 @@
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.5，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期|
-|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.2，回到第 1 项复核数据入口|
+|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.3，回到第 1 项复核数据入口|
 
 ## 打开项目、连接数据和表格
 
@@ -1757,6 +1757,12 @@ Next 在播放器移动后用原抽样种子、距离及平滑配置重新调用
 Next 保留独立统计核心，按均值加 10% 边距和经典四段刻度绘图。空样本组只给轴提供基线，不虚构观测。调整与精度用独立对话框，取消保留原值，深色外观用浅色图例。geoda_view_open / update 支持 axisFixed，摘要含 yAxis、periodLabels、omittedPeriods。
 
 visit430.cjs 在 Electron 中文和 Chromium 英文通过。空期 2005 省略，轴为 0、21、42、63、84，范围交叉不可确认，调整后取消保留 −5 / 100，定点一位和 .gda 重开一致，MCP / WebMCP 复位。图例对比度至少 4.5。首轮自定义时触发旧变量引用，已修复，截图见 runs/phase430/range.png。
+
+### 25.3　跨期经典回归 · 阶段 431
+
+对照 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与旧版 Regression。Oaxaca 底部每个时间组逐年展开，双击 p_PHA (2020) 给 Y，p_PHA (2010) 给 X，Run 后独立报告右键可 Copy。570 行，旧版 R² 0.024698、截距 70.9664、斜率 0.0899919、F 14.3836。
+
+Next 的候选、移除再添加、因变量框、协变量框、独立报告及协方差表均用时期标签，跳过空期。MCP / WebMCP 保留 fields、names 的计算列，另有 inputLabels 和 coefficientLabels。geoda_regression_rows 读取当次报告，不随播放器改写。visit431.cjs 两端修正列表参数同名遮蔽后通过，R² 0.02469781、截距 70.96638945、斜率 0.08999193，核对 F、重开、Queen Lag 的 W_p_PHA (2020)。此项只改经典对话框和工具说明，未改估计器。
 
 ## 复核依据
 

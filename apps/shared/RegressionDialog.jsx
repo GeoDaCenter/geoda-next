@@ -1,4 +1,5 @@
 import React,{useContext,useEffect,useRef,useState} from 'react';
+import {expandedColumns,periodLabel} from './time20.mjs';
 import {Models} from './Models.jsx';
 import {MapHost} from './MapWindow.jsx';
 import {usePlotText} from './locale.jsx';
@@ -34,7 +35,9 @@ export function RegressionDialog(props){
   const [fields,select]=useState(()=>view?.options?.classic?view.fields:[]);
   const [o,set]=useState(()=>view?.options?.classic?view.options:defaults);
   const [y,...x]=fields;
-  const candidates=(props.fieldOrder??Object.keys(data.columns)).filter(f=>Object.hasOwn(data.columns,f)&&!fields.includes(f));
+  const fieldLabel=f=>periodLabel(props.time,f);
+  const numeric=(props.fieldOrder??Object.keys(data.columns)).filter(f=>Object.hasOwn(data.columns,f));
+  const candidates=expandedColumns(numeric,props.time).filter(f=>!fields.includes(f));
   const [left,pick]=useState(''),[right,choose]=useState('');
   const candidate=candidates.includes(left)?left:candidates[0];
   const covariate=x.includes(right)?right:x[0];
@@ -76,14 +79,23 @@ export function RegressionDialog(props){
     try{
       const result=fit??await run(classicSpec({fields,options:o}));
       if(o.weights==='active'&&lastWeights.current!==activeWeights)throw Error(t('Weights changed. Run again.'));
-      const report='>>'+new Date().toISOString()+'\n'+regressionText(data.name,{fields,options:o},result,t);
+      // Labels belong to the run. The model, row API and saved recipe keep
+      // physical columns even when two inputs come from the same series.
+      const inputLabels=fields.map(fieldLabel);
+      const coefficientLabels=result.names.map((v,i)=>{
+        if(i>0&&i<inputLabels.length)return inputLabels[i];
+        if(i===inputLabels.length&&result.model==='lag')return 'W_'+inputLabels[0];
+        return v;
+      });
+      const report='>>'+new Date().toISOString()+'\n'+regressionText(data.name,
+        {fields:inputLabels,options:o},{...result,names:coefficientLabels},t);
       const reports=[report,...props.reportLog].slice(0,10);
       props.reportLog.splice(0,props.reportLog.length,...reports);
       const text=reports.join('\n');
       message('');
       store({fields,options:o,result,reports,text});
       const {fitted,residuals,pred_error,solver,...stats}=result;
-      record?.(fields,o,{...stats,outputs:{reports,keys:data.keys,model:result.model,fitted,residuals,pred_error}});
+      record?.(fields,o,{...stats,...(props.time?{inputLabels,coefficientLabels}:{}),outputs:{reports,keys:data.keys,model:result.model,fitted,residuals,pred_error}});
       if(open)show(text);
     }catch(e){warn(e.message)}
     finally{pending.current=false;working(false)}
@@ -108,7 +120,7 @@ export function RegressionDialog(props){
   const list=(items,value,choose,accept,label,id)=><select id={id} aria-label={t(label)} size="10" value={value??''}
     onChange={e=>choose(e.target.value)} onDoubleClick={e=>{if(e.target.tagName==='OPTION')accept(e.target.value)}}
     onKeyDown={e=>{if(e.key==='Enter'&&value){e.preventDefault();accept(value)}}}>
-    {items.map(f=><option key={f} value={f}>{f}</option>)}
+    {items.map(f=><option key={f} value={f}>{fieldLabel(f)}</option>)}
   </select>;
   const drop=f=>move(fields.filter(v=>v!==f));
   const check=(k,label,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
@@ -129,7 +141,7 @@ export function RegressionDialog(props){
           <button id="reg-none" title={t('Remove all')} disabled={!x.length} onClick={()=>move([y])}>«</button>
         </div>
         <section><label htmlFor="reg-dependent">{t('Dependent Variable')}</label>
-          <input id="reg-dependent" readOnly value={y||''}/>
+          <input id="reg-dependent" readOnly value={y?fieldLabel(y):''}/>
           <label htmlFor="reg-x">{t('Covariates')} ({x.length})</label>
           {list(x,covariate,choose,drop,'Covariates','reg-x')}</section>
       </div>
