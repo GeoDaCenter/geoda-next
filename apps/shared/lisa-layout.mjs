@@ -1,3 +1,4 @@
+import {periodLabel} from './time20.mjs';
 import {dimensions,encodeImage,legendBox} from './image33.mjs';
 
 export const layoutDefaults={width:1592,height:1130,dpi:300,show:true,transparent:true,x:.035,y:.04,scale:1};
@@ -22,7 +23,7 @@ export function captureLayout(panel,type,t=s=>s){
   const markup=new XMLSerializer().serializeToString(root);
   const background=panel.appearance?.summary.background??'#ffffff';
   const entries=panel.view.legends[type];
-  const legend=transparent=>legendBox({field:panel.result.fields.join(' · ')},
+  const legend=transparent=>legendBox({field:panel.result.fields.map(f=>periodLabel(panel.time,f)).join(' · ')},
     {background:transparent?'none':'#ffffff',colors:entries.map(e=>e.color)},
     entries.map(e=>t(e.label)+' ('+e.n+')'),'#16334d');
   function body({width,height}){

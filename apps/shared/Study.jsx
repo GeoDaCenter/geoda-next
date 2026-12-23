@@ -140,7 +140,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='neighborMatch' ? (
-        <Neighbor28 {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult}/>
+        <Neighbor28 state={state} {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult}/>
       ) : lisaKinds.includes(kind) ? (
         <Lisa26 {...props} profiles={state.theme?.profiles} owner={owner} epoch={epoch} initialResult={state.lisaResult} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (

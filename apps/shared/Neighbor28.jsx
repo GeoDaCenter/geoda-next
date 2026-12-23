@@ -1,4 +1,5 @@
 import {usePlotText} from './locale.jsx';
+import {StudySelection} from './ConnectivitySave.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {VariableLists,initial24} from './Moran24.jsx';
@@ -136,14 +137,14 @@ export function useMatchImages(epoch,warn){
   return {actions,dialog,current};
 }
 
-export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}){
+export function MatchMap({time,viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}){
   const t=usePlotText();
   const {nav,base,stack,redraw,capture}=viewport;
   React.useLayoutEffect(()=>{
     const counts=new Map();
     result.card.forEach(i=>counts.set(i,(counts.get(i)??0)+1));
     const entries=view?.legends.cluster??Array.from(counts,([i,n])=>({i,n,color:swatch(i),label:i?String(i):'No Match'})).sort((a,b)=>a.i-b.i);
-    const panel={...capture,keys:data.keys,selected,result,view:{legends:{matches:entries}},t,
+    const panel={...capture,time,keys:data.keys,selected,result,view:{legends:{matches:entries}},t,
       appearance:{summary:{background:display.background,outlines:display.outlines}}};
     capture.images.current.current=panel;
     const remove=registerLisaMap(capture.id,'matches',panel);
@@ -203,11 +204,12 @@ export function MatchMap({viewport,result,data,geo,network,selected,onSelect,onP
   </div>;
 }
 
-export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel,owner,epoch,view:restored,initialResult,record}){
+export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel,owner,epoch,view:restored,initialResult,record}){
   const t=usePlotText();
   const [initial]=useState(restored);
   const saved=initial?.options;
   const [fields,choose]=useState(()=>initial?.fields??[]);
+  const inputLabels=useMemo(()=>fields.map(f=>periodLabel(time,f)),[fields,time]);
   const [display,setDisplay]=useState(()=>Object.fromEntries(Object.entries(matchDisplay).map(([k,v])=>[k,saved?.[k]??v])));
   const styleOption=(key,label,color=false)=><label>
     <input data-match-style={key} disabled={key==='neighborColor'&&!display.neighbors} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
@@ -255,14 +257,14 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const view=useMemo(()=>{
     if(!isGeary){
       const v=matchReference(data,{matchPanel:mode,...referenceOptions});
-      if(v&&mode==='field')v.title+=' '+matchOperators[operator]+' '+limit;
+      if(v&&mode==='field')v.title=periodLabel(time,field)+' '+matchOperators[operator]+' '+limit;
       return v;
     }
     if(!geary)return null;
     const v=screen(geary,adjust?geary.inference.bonferroni:.01);
     for(const entry of v.legends.cluster)if(entry.i>=0)entry.color=lisaStyle('gearyMulti').clusterColors[entry.i];
     return {...v,title:'Multivariate Local Geary'};
-  },[mode,data,referenceOptions,geary,adjust]);
+  },[mode,data,referenceOptions,geary,adjust,time]);
   const validCut=cutoff!==''&&+cutoff>=0&&+cutoff<=1;
   const ready=validCut&&(mode!=='field'||!!view)&&(mode!=='selection'||!reference.length||!!view);
   const sites=useMemo(()=>result&&matchGroups(result,+cutoff,view),[view,result,cutoff]);
@@ -273,15 +275,15 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       matchPanel:mode,...referenceOptions,threshold:+cutoff,bonferroni:isGeary&&adjust,
       matchPermutations:isGeary?(geary?.permutations??pending):0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
       ranges:geary?.ranges??saved?.ranges??matchDefaults.ranges};
-    record?.(fields,settings,{members:{keys:data.keys,columns:[result.card,result.p]},counts:groups.map(([card,slots])=>({card,n:slots.length})),
+    record?.(fields,settings,{inputLabels,members:{keys:data.keys,columns:[result.card,result.p]},counts:groups.map(([card,slots])=>({card,n:slots.length})),
       matches:sites.all.length,...(display.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:display.heatUnit}:{}),...(view?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
         omittedMatches:sites.omitted.length,...(isGeary?{gearyOnly:sites.reference.length}:{})}:{} )});
-  },[display,heat.bandwidth,result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready]);
+  },[display,heat.bandwidth,result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready,inputLabels]);
   React.useLayoutEffect(()=>{
     if(!result||!ready)return;
     const keys=data.keys,marked=new Set(selected);
     return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}){
-      const meta={fields,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:view?.cutoff??null};
+      const meta={fields,inputLabels,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:view?.cutoff??null};
       if(key!==undefined){
         const slot=keys.indexOf(key);
         if(slot<0)throw Error('Unknown row key');
@@ -301,7 +303,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         ...(view?{cluster:view.cluster[i],inReference:view.cluster[i]<0?null:view.cluster[i]>0}:{}),
         ...(isGeary&&view?{local:geary.local[i],gearyP:geary.p[i]}:{})}))};
     }});
-  },[owner,epoch,sites,selected,ready,mode]);
+  },[owner,epoch,sites,selected,ready,mode,inputLabels]);
   useEffect(()=>{
     if(!initial||initialResult)return;
     if(!autoRestore(initial,data)||config.k>=data.keys.length){warn(t('Review the variables and neighbor count before running.'));return}
@@ -316,7 +318,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       if(action==='fields'||action==='confirm'){
         const source=draft||result;
         const outputs=[saveCard&&{field:card.trim(),values:source.card},saveP&&{field:p.trim(),values:source.p}].filter(Boolean);
-        const used=new Set(Object.keys(data.columns).map(k=>k.toLowerCase()));
+        const used=new Set((data.fields??Object.keys(data.columns)).map(k=>k.toLowerCase()));
         for(const {field} of outputs){
           if(!field||used.has(field.toLowerCase()))throw Error(t('Choose distinct new field names.'));
           used.add(field.toLowerCase());
@@ -343,7 +345,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     }catch(e){warn(e.message)}finally{wait(false)}
   }
   return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
-    heading={result?t('Local Neighbor Match Test Map')+' ('+config.k+'-nn: '+fields.join('/')+')':t('Local Neighbor Match Test Settings')}
+    heading={result?t('Local Neighbor Match Test Map')+' ('+config.k+'-nn: '+inputLabels.join('/')+')':t('Local Neighbor Match Test Settings')}
     count={display.status?selected.length:null} onClose={onClose} locked={busy||!result||!!panel||!!shapes.dialog||!!heat.dialog||heat.pending||!!images.dialog}
     shortcuts={<>
       {result&&<label>{t("Linked map")}<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
@@ -355,14 +357,14 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     </>}
     actions={<>
       {result&&<button id="neighbor28-settings" aria-expanded={settings}
-        title={fields.join(', ')+' · '+config.k+'-NN'} onClick={()=>showSettings(!settings)}>{t('Variables & Weights')}</button>}
+        title={inputLabels.join(', ')+' · '+config.k+'-NN'} onClick={()=>showSettings(!settings)}>{t('Variables & Weights')}</button>}
         <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
           onClick={()=>changeMode(graphs?'cardinality':'graphs')}>{t('Connectivity Graphs')}</button>
       <hr/>
       <button id="neighbor28-save" disabled={!result||busy} onClick={()=>open(panel==='fields'?'':'fields')}>{t('Save Results…')}</button>
       <button id="neighbor28-weights" disabled={!result||busy} onClick={()=>open(panel==='weights'?'':'weights')}>{t('Save Local Match Weights…')}</button>
       {result&&styleOption('status','Show Status Bar')}
-      {result&&<button data-match-save-selection="" onClick={()=>run({model:'plot_selection'}).catch(e=>warn(e.message))}>{t('Save Selection…')}</button>}
+      {result&&<button data-match-save-selection="" onClick={()=>open('selection')}>{t('Save Selection…')}</button>}
       {result&&images.actions}
     </>}
     pages={{
@@ -422,7 +424,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     {shapes.dialog}
     {shapes.error&&<div role="alert">{shapes.error}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
-    {panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>
+    {panel==='selection'?<StudySelection {...{state,run}} close={()=>open('')}/>:panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>
       {panel!=='weights'?<>
         <strong>{t('Save Results: Local Neighbor Match Test')}</strong>
         <label><input type="checkbox" checked={saveCard} onChange={e=>toggleCard(e.target.checked)}/>{t('Cardinality')}
@@ -455,7 +457,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       </div>}
       {mode==='field'&&<fieldset className="xp-row" disabled={busy}>
         <label>{t('Variable')}<select id="match-field" value={field} onChange={e=>selectField(e.target.value)}>
-          {Object.keys(data.columns).map(f=><option key={f}>{f}</option>)}
+          {expandedColumns(Object.keys(data.columns),time).map(f=><option key={f} value={f}>{periodLabel(time,f)}</option>)}
         </select></label>
         <select aria-label={t('Comparison operator')} value={operator} onChange={e=>setOperator(e.target.value)}>
           {Object.entries(matchOperators).map(([op,symbol])=><option value={op} key={op}>{symbol}</option>)}
@@ -464,11 +466,11 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {!view&&<span role="alert">{t('Choose a numeric field and value.')}</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
-        <MatchMap viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
+        <MatchMap time={time} viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
         {['spatial','attribute'].map(network=>
-          <MapWindow key={network} role={network} track={[result,geo,t]} model={{renderer:'neighbor',network,
-            title:t(network==='spatial'?'Geographic neighbors':'Attribute neighbors'),keys:data.keys,geo,result}}/>)}
-      </div>:<Match84 viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
+          <MapWindow key={network} role={network} track={[result,geo,t,inputLabels]} model={{renderer:'neighbor',network,
+            title:t(network==='spatial'?'Geographic neighbors':'Attribute neighbors')+' · '+inputLabels.join('/'),keys:data.keys,geo,result}}/>)}
+      </div>:<Match84 time={time} viewport={viewport} shapeLayers={shapes.overlay} heat={heat.circles} display={display} key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
     </div></div>}</MatchViewport>:!draft&&<div className="xp-empty">{t('Choose variables and geographic neighbors, then click Run.')}</div>}
   </WindowFrame>;

@@ -5,6 +5,7 @@ import {rateLabel} from './Rates19.jsx';
 import {Band64,pairStyle64} from './RatePair64.jsx';
 import {RegressionReport} from './RegressionReport.jsx';
 import {AverageReport} from './AverageReport.jsx';
+import {StudySelection} from './ConnectivitySave.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {CartogramOutline} from './Cartogram60.jsx';
@@ -163,12 +164,17 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     </section>
   </div>;
   if(m.renderer==='neighbor')return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
-    heading={m.title} count={selected.length} locked={!!images.dialog} actions={images.actions}>
+    heading={m.title} count={selected.length} locked={!!images.dialog||!!opened}
+    actions={<>
+      <button data-match-save-selection="" onClick={()=>show({model:m,page:'selection'})}>{t('Save Selection…')}</button>
+      {images.actions}
+    </>}>
+    {opened==='selection'&&<StudySelection {...{state,run,close}}/>}
     {images.dialog}
     <style>{style+matchCss}</style>
     {error&&<div role="alert">{error}</div>}
     <MatchViewport images={images} geo={m.geo} keys={m.keys} {...{epoch,owner,run,warn,selected,onSelect}}>{viewport=>
-      <div className="nm-work"><MatchMap viewport={viewport} {...m} data={{keys:m.keys}} selected={selected} {...links}/></div>}
+      <div className="nm-work"><MatchMap time={state.theme?.time} viewport={viewport} {...m} data={{keys:m.keys}} selected={selected} {...links}/></div>}
     </MatchViewport>
   </WindowFrame>;
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
