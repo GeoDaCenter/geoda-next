@@ -2,7 +2,6 @@ import React,{useState,useEffect,useMemo} from 'react';
 import {plotNumber} from './plot-number.mjs';
 import {usePlotText} from './locale.jsx';
 import {Plot,timeBoxInset} from './Explore.jsx';
-import {boxPeriods} from './time20.mjs';
 
 export function useBoxSeries(group,queue,submit){
   // Reuse one set of Rust summaries when advancing time or changing hinges.
@@ -16,7 +15,7 @@ export function useBoxSeries(group,queue,submit){
       try{
         for(const field of group.fields){
           if(obsolete)return;
-          series.push(await submit.current({model:'distribution',options:{method:'box',field}}));
+          series.push(field?await submit.current({model:'distribution',options:{method:'box',field}}):null);
         }
         if(!obsolete)save({key,series});
       }catch(e){if(!obsolete)save({key,error:e.message});}
@@ -28,16 +27,15 @@ export function useBoxSeries(group,queue,submit){
 
 export function TimeBox20({group,time,settings,response,exportPlot,data,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
-  const {background,hinge,digits,axisDigits,axisFixed,displayFixed,showStats,axes,markColor,fixed,count,index}=settings;
+  const {background,hinge,digits,axisDigits,axisFixed,displayFixed,showStats,axes,markColor,fixed,periods}=settings;
   const series=response?.series;
-  const periods=boxPeriods(time.labels.length,index,count);
   const labels=JSON.stringify(time.labels),displayed=periods.join();
   const options=useMemo(()=>{
     if(!series)return null;
-    const boxes=series.map(r=>({...r.summary,...(hinge===1.5?r.box15:r.box30)}));
+    const boxes=series.map(r=>r&&({...r.summary,...(hinge===1.5?r.box15:r.box30)}));
     return {kind:'timebox',boxAxis:settings.boxAxis,t,fixed,showStats,paper:background,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
       boxes:periods.map(i=>boxes[i]),labels:periods.map(i=>time.labels[i]),axisDigits,axes,markColor,
-      limits:(fixed?boxes:periods.map(i=>boxes[i])).flatMap(b=>[b.min,b.lower,b.max,b.upper])};
+      limits:(fixed?boxes.filter(Boolean):periods.map(i=>boxes[i])).flatMap(b=>[b.min,b.lower,b.max,b.upper])};
   },[settings.boxAxis,displayed,labels,series,data.columns,hinge,fixed,background,axisDigits,axisFixed,t,axes,markColor,showStats]);
   useEffect(()=>{
     if(options)onStatistics?.({kind:'timebox',names:options.names,labels:options.labels,hinge,

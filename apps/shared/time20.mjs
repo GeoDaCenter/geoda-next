@@ -52,6 +52,8 @@ export function groupedFields(columns,time) {
 
 // Views with a local period chooser can use this list. A blank at the current period
 // must not make an entire series disappear from the variable list.
+export const availablePeriods=group=>group?.fields.flatMap((f,i)=>f?[i]:[])??[];
+
 export function periodColumns(columns,time,period){
   const groups=new Map(time?.groups.flatMap(g=>g.fields.filter(Boolean).map(f=>[f,g])));
   const seen=new Set(),options=[];

@@ -6,7 +6,7 @@ import {plotNumber,histogramAxes,plotScale} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20,useBoxSeries} from './TimeBox20.jsx';
-import {boxPeriods,groupOf,groupedFields} from './time20.mjs';
+import {availablePeriods,boxPeriods,groupOf,periodColumns} from './time20.mjs';
 import {histogramClick} from './histogramClick.mjs';
 import {histogramColors} from './histogramColors.mjs';
 import { Plot, style } from './Explore.jsx';
@@ -196,8 +196,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [sync,follow] = useState(view?.options.sync??true), [manual,seek] = useState(view?.options.manual??0);
   const [fixed,lock] = useState(view?.options.fixed??true), [count,showPeriods] = useState(view?.options.count<time?.labels.length?view.options.count:0);
   const group = groupOf(time,source);
-  const index = group ? Math.min(sync?time.index:manual,time.labels.length-1) : 0;
-  const field = group ? group.fields[index] : source;
+  const availableIds=availablePeriods(group);
+  const target=group?(sync?time.index:manual):(time?.index??0);
+  const missing=!!group&&!group.fields[target];
+  const index=missing?group.fields.indexOf(source):target;
+  const field=group?group.fields[index]:source;
+  // A placeholder has no column. Retain the last real period with an explicit notice.
+  useEffect(()=>{if(group&&sync&&field&&field!==source)choose(field)},[field,sync,source]);
   const dynamic = !histogram && Boolean(group);
   const [hinge, changeHinge] = useState(view?.options.hinge??1.5);
   const text=Object.hasOwn(textFields,field);
@@ -208,9 +213,9 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [pickerField,pickField]=useState(group?.name||field);
   const [pickerIndex,pickIndex]=useState(index);
   const pickingGroup=time?.groups.find(g=>g.name===pickerField);
-  const periodIds=dynamic?boxPeriods(time.labels.length,index,count):[];
+  const periodIds=dynamic?boxPeriods(availableIds.length,availableIds.indexOf(index),count).map(i=>availableIds[i]):[];
   const periodTitle=dynamic?group.name+' ('+time.labels[periodIds[0]]+
-    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)]:'')+')':field;
+    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
   const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
   const [statistics, stats] = useState(saved.showStats??!histogram);
@@ -287,7 +292,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     const series=dynamic?temporal?.series:result&&[result];
     if(!series)return;
     const variant=hinge===1.5?'box15':'box30';
-    const visible=dynamic&&!fixed?periodIds.map(i=>series[i]):series;
+    const visible=dynamic&&!fixed?periodIds.map(i=>series[i]):series.filter(Boolean);
     const lo=Math.min(...visible.map(r=>Math.min(r.summary.min,r[variant].lower)));
     const hi=Math.max(...visible.map(r=>Math.max(r.summary.max,r[variant].upper)));
     return plotScale(lo,hi,axisDigits,axisFixed);
@@ -295,19 +300,19 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   useEffect(()=>{
     if(!source||picking)return;
     const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
+    const periods=group?{group:group.name,period:index,availablePeriods:availableIds,
+      ...(missing?{missingPeriod:target}:{})}:{};
     const activeResult=dynamic?temporal?.series?.[index]:current&&result;
     if(!activeResult)return void record?.(null,null);
     if(!histogram){
       const variant=hinge===1.5?'box15':'box30';
       const {lower,upper,lowerSlots,upperSlots}=activeResult[variant];
-      const summary={...activeResult.summary,lower,upper,axes:boxAxis,legend:[
+      const summary={...periods,...activeResult.summary,lower,upper,axes:boxAxis,legend:[
         {category:1,label:'Lower outliers',count:lowerSlots.length},
         {category:2,label:'Inside fences',count:activeResult.summary.n-lowerSlots.length-upperSlots.length},
         {category:3,label:'Upper outliers',count:upperSlots.length}
       ]};
       if(dynamic){
-        summary.group=group.name;
-        summary.period=index;
         summary.periods=periodIds.map(i=>{
           const r=temporal.series[i],b=r[variant];
           return {index:i,label:time.labels[i],field:group.fields[i],...r.summary,
@@ -325,7 +330,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       return;
     }
     const bins=result.bins.map(({slots,...bin},i)=>({...bin,category:i+1}));
-    const summary={...result.summary,bins,axes:result.scale};
+    const summary={...periods,...result.summary,bins,axes:result.scale};
     if(data.keys.length<=1000){
       // Use the exact Rust membership, including custom boundaries and gaps.
       const categories=Array(data.keys.length).fill(null);
@@ -335,7 +340,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,boxAxis,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
-     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,temporal,index,periodTitle]);
+     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,temporal,index,target,periodTitle]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
@@ -353,8 +358,9 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     const chosen=time?.groups.find(g=>g.name===value);
     const associated=chosen||groupOf(time,value);
     const start=associated?(period??(chosen?time.index:associated.fields.indexOf(value))):0;
-    choose(associated?.fields[start]||value);
-    seek(start);
+    const actual=associated&&!associated.fields[start]?availablePeriods(associated)[0]:start;
+    choose(associated?.fields[actual]||value);
+    seek(actual);
     follow(!associated||start===time.index);
     showPeriods(0);
     show('');
@@ -372,13 +378,19 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   }
   const unique = active==='unique';
   const available = Math.min(200,data.keys.length);
-  const choices = groupedFields(columns,time).map(([key,label])=>{
-    const owner = groupOf(time,key);
-    return <option key={key} value={owner?.name||key}>{owner?.name||label}</option>;
+  const choices=periodColumns(columns,time,time?.index).map(([key,label])=>{
+    const owner=groupOf(time,key);
+    return <option key={key} value={owner?.name||key}>{label}</option>;
   });
+  const periodOptions=g=>time.labels.map((label,i)=><option key={i} value={i} disabled={!!g&&!g.fields[i]}>
+    {g&&!g.fields[i]?label+' · '+t('<placeholder>'):label}
+  </option>);
   const timeOptions=group && <>
-    <label>{t('Time')}<select aria-label="Time period" value={index} onChange={e=>{follow(false);seek(+e.target.value);}}>
-      {time.labels.map((t,i)=><option key={i} value={i}>{t}</option>)}
+    <label>{t('Time')}<select aria-label="Time period" value={index} onChange={e=>{
+      const next=+e.target.value;
+      if(group.fields[next]){follow(false);seek(next)}
+    }}>
+      {periodOptions(group)}
     </select></label>
     <label><input type="checkbox" checked={sync} onChange={()=>{seek(index);follow(!sync);}}/>{t('Synchronize with Time Player')}</label>
   </>;
@@ -413,14 +425,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         <label>{t('Variable')}
           <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
-        {!dynamic&&timeOptions}
       </>,
       'Scale Options':dynamic&&<label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>{t('Fixed scale over time')}</label>,
       'Number of Box Plots':dynamic&&<select aria-label="Number of Box Plots" value={count} onChange={e=>showPeriods(+e.target.value)}>
-        {time.labels.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+        {availableIds.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
         <option value={0}>{t('All')}</option>
       </select>,
-      'Time Variable Options':dynamic&&timeOptions,
+      'Time Variable Options':timeOptions,
       'Histogram Classification':histogram&&!text&&<>
         {classification}
         <button disabled={!current||!result} data-hist-custom="" onClick={()=>show('categories')}>{t('Create New Custom')}…</button>
@@ -465,10 +476,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     data-distribution={result && current ? result.field : ''} data-classification={active}
     >
     <style>{style+distributionStyle}</style>
+    {missing&&!picking&&<div className="d19-alert" data-gap={target} role="status">
+      {t('No variable for this period')} · {time.labels[target]} → {group.name} ({time.labels[index]})
+    </div>}
     {!field?<div className="xp-empty">{t(histogram?'Choose a numeric or text field.':'Choose a layer with a numeric variable.')}</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
       {panel==='initial'?null:dynamic ? <TimeBox20 response={temporal} {...{group,time,data,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
-        settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
+        settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,periods:periodIds}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
@@ -525,11 +539,15 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         {picking ? <>
           <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
           <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
-            defaultValue={group?.name||field} onChange={e=>pickField(e.target.value)}
+            defaultValue={group?.name||field} onChange={e=>{
+              const value=e.target.value,chosen=time?.groups.find(g=>g.name===value);
+              if(chosen&&!chosen.fields[pickerIndex])pickIndex(availablePeriods(chosen)[0]);
+              pickField(value);
+            }}
             onDoubleClick={e=>changeField(e.currentTarget.value,pickerIndex)} required>{choices}</select>
           {!!time?.groups.length&&<label className="plot-start-time">{t('Time')}
             <select name="startPeriod" disabled={!pickingGroup} value={pickerIndex} onChange={e=>pickIndex(+e.target.value)}>
-              {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
+              {periodOptions(pickingGroup)}
             </select>
           </label>}
         </> : <>

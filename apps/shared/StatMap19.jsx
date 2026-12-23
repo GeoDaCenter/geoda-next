@@ -15,7 +15,7 @@ import {useWindowBase} from './WindowBase.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
-import {groupOf,periodColumns} from './time20.mjs';
+import {groupOf,availablePeriods,periodColumns} from './time20.mjs';
 import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,coLimit,coField} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
@@ -224,7 +224,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     record?.(fields,{frame,cumulative,loop,reverse,...timing,descending,showSettings},
       {count,linked:!!shown,playing,selectedCount:selected.size,delayMs:delay,
         ...(group?{group:group.name,period,periodLabel:time.labels[period],
-          availablePeriods:group.fields.flatMap((f,i)=>f?[i]:[])}:{}),
+          availablePeriods:availablePeriods(group)}:{}),
         ...(count?{minimum:left.values[order[descending?count-1:0]],maximum:left.values[order[descending?0:count-1]]}:{}),
         ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],displayValue:displayValue(left.values[slot])}:{})});
   },[result,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);

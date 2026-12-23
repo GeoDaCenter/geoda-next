@@ -38,7 +38,7 @@ import {operations,dates,groupedCalculation} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {mergePreview} from './Merge17.mjs';
 import {toolPreview} from './DataTools.mjs';
-import {groupOf,periodDelay,playbackStep,scatterPeriods} from './time20.mjs';
+import {availablePeriods,groupOf,periodDelay,playbackStep,scatterPeriods} from './time20.mjs';
 
 const bool={type:'boolean'};
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
@@ -341,7 +341,7 @@ export const workspaceTools=[
     {epoch,operation:choice('add','remove','rename','ungroup'),label:string(128),fields:list(1,128,string(1024,0)),index:integer(0,4095),labels:list(2,128,string(128)),name:string(128)},['epoch','operation']),
   tool('time_step','Step through the Time Player. The first step always wraps. Supply frames for bounded playback (1–20, up to 8 seconds of delay), reverse, loop and speed 0–100. Returns the visited period indices.',
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
-  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
+  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods.',
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
@@ -703,7 +703,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.binColumns&&!('showStats' in patch))o.showStats=true;
     }
     const g=groupOf(theme.time,names[0]);
-    if(o.intervals>rows||o.count>(g?.fields.length||0))throw Error('Invalid intervals or period count');
+    if(o.intervals>rows||o.count>availablePeriods(g).length)throw Error('Invalid intervals or period count');
     o.manual=g?g.fields.indexOf(names[0]):0;
   }
   if(kind==='mapView'||kind==='cartogram'||kind==='conditional'){
@@ -919,6 +919,10 @@ function synced(window,time){
   return fields.every((name,i)=>{
     const flag=i?'syncSecond':'sync';
     const group=groupOf(time,name);
+    if((kind==='HISTOGRAM'||kind==='box')&&options.sync&&group){
+      if(!group.fields[time.index])return window.summary?.missingPeriod===time.index;
+      if(window.summary?.missingPeriod!==undefined)return false;
+    }
     return !options[flag]||!group||name===group.fields[time.index];
   });
 }
@@ -1029,7 +1033,7 @@ export async function workspaceCommand(name,args,host){
       current();
     }
     return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field),
-      availablePeriods:group.fields.flatMap((f,i)=>f?[i]:[])}:{}),created:action==='create',legend:preview.theme.legend};
+      availablePeriods:availablePeriods(group)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
   async function calculateGroup(options){
