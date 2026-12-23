@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
@@ -583,7 +583,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 对照[卷一 §2.4 表格右键图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png)及旧版临时表。展开 Table → Encode 的 25 个选项，点 Unicode (UTF-8) 后直接回到表格。旧版设置整表解码，Next 导入后存 Unicode，故对单个文本列显示当前编码、目标编码、对照预览、取消和应用。Import Encoded CSV… 单独保留。
 - 两端共用 encoding113 的严格解码，支持 30 个目标编码。当前解码支持可逆的单字节、UTF-8 与 UTF-16，丢失字节、替换符和任一无效值会阻止写入，不猜测原始编码。Rust 检查键、旧值、字段类型和标识列，使用表格历史撤销。geoda_table_encode 省略 confirm 只预览，写入需确认字段名和数据版本。
-- runs/phase222：Electron 中文、Chromium 英文各用 ChicagoCCA 临时表，表头右键预览取消，菜单应用，SÃ£o Paulo 变为 São Paulo。77 行键和人口、其余 76 个名称保持不变。MCP/WebMCP 撤销和再次转换通过；另测简繁中文、日文及无损恢复失败。未能逆推已经按多字节东亚编码读入的原字节，此时需从文件重新导入。
+- runs/phase222：Electron 中文、Chromium 英文各用 ChicagoCCA 临时表，表头右键预览取消，菜单应用，SÃ£o Paulo 变为 São Paulo。77 行键和人口、其余 76 个名称保持不变。MCP/WebMCP 撤销和再次转换通过；另测简繁中文、日文及无损恢复失败。五种东亚编码逆向恢复见 4.9.1，无法唯一还原时需重新导入。
 
 ### 4.10　Table / Aggregate · 阶段 223
 
@@ -1475,6 +1475,11 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Oaxaca 选 p_CAR 和 p_PHA 的所有时期，Spatial Lag 无权重 Apply 提示 Please specify a Weights matrix。Rates 选 Raw Rate、p_PHA 全期和固定 PTOT00，分母时间不可选。Date/Time 选择 p_CAR 全期写入目标，填 20201211162345，未向原表提交。参照教材的[空间滞后](https://lanselin.github.io/introbook_vol1/pics/pics12/12_06_lagincalc.png)、[率计算](https://lanselin.github.io/introbook_vol1/pics/pics05/05_05_ratescalculator.png)与[日期类型](https://lanselin.github.io/introbook_vol1/pics/pics02/02_19_editdate.png)。
 - geoda_spatial_lag、geoda_rate_calculate 和 geoda_calculator 的 date 接入 resultGroup 预览和 confirm 确认。Rust 复用单期算法，对照键序。原生后台线程起初因缺少权重快照报错，改为仅在跨期计算需要时携带管理器。全期日期常量可写，某期完全不识别日期则不允许整组覆盖。当前时间组仍仅接收数值字段。
 - visit385 两端通过，三期年份均为 2020。首行 4 个近邻为 20196、20260、20296、20359，三个滞后值 21.383189467、50.44420514025、81.9737987525 与独立均值一致。核对 2020 明细、含本身的空间率、界面应用滞后和工具写入 1,710 个原始率。Web 已通过后仅重测原生。见 runs/phase385。
+
+### 4.9.1　Encode 还原东亚多字节文本 · 阶段 386
+
+- 实测旧版 Table → Encode 展开 25 项，在 Oaxaca 选择 UTF-8 后回到地图。对照第一卷图 2.16 的表格菜单。Next 两端共用 Encode 的 29 种来源和 30 种目标选项。GBK、Big5、Shift JIS、EUC-JP、EUC-KR 按宿主解码表反查。歧义或无法恢复的字符阻止整列写入，GB18030 四字节仅作目标。
+- runs/phase386 的单测、Electron 中文和 Chromium 英文通过。ChicagoCCA 表头右键预览并修复“上海”，geoda_table_encode 修复“日本”，拒绝有多个编码的 ∠。核对 77 个行键、人口和其余名称均未改变。
 
 ## 复核依据
 

@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {labels} from './encoding113.cjs';
+import {multibyte} from './multibyte.cjs';
 import {sources,encodings,reviewText,textEdit} from './recode.cjs';
 import {usePlotText} from './locale.jsx';
 
@@ -57,6 +58,7 @@ export function EncodeDialog({index,stats,page,client,close}){
           {codec('from','Currently decoded as',sources,from,source)}
           {codec('to','Read bytes as',encodings,encoding,target)}
           <p>{t('Only this column changes. Use Undo to restore it. The source file stays unchanged.')}</p>
+          {multibyte.includes(from)&&<small className="full">{t('Only text with a unique original byte sequence can be repaired. For ambiguous characters, import the source again.')}</small>}
           {from===encoding&&<p role="alert">{t('Choose two different encodings.')}</p>}
           {result&&<div className="full variable-preview" data-text-changes={result.changed} data-invalid={result.invalid}>
             <strong>{t('Preview')} · {result.changed} / {result.rows} {t('changed')} · {result.missing} {t('missing')}</strong>

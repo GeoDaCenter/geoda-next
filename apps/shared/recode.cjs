@@ -2,9 +2,11 @@
 // CSV import and column repair use the same strict target decoders.
 const {labels,decode,bom}=require('./encoding113.cjs');
 const single=require('./singlebyte113.json');
-const sources=['utf-8','utf-16le','utf-16be',...Object.keys(single)];
+const {multibyte,inverse}=require('./multibyte.cjs');
+const sources=['utf-8','utf-16le','utf-16be',...Object.keys(single),...multibyte];
 const encodings=Object.keys(labels);
 function encoder(from){
+  if(multibyte.includes(from))return inverse(from);
   if(from==='utf-8'){
     const utf=new TextEncoder();
     return text=>utf.encode(text);

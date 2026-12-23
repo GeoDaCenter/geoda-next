@@ -1,4 +1,5 @@
 {
+  "Only text with a unique original byte sequence can be repaired. For ambiguous characters, import the source again.": "仅能修复可唯一还原原始字节的文本。存在歧义时，请重新导入源文件。",
   "Choose distinct event and base variables.": "请选择不同的事件变量和基数变量。",
   "Choose a spatial lag or table rate.": "请选择空间滞后或表格率计算。",
   "Existing columns are matched by period. Fixed inputs stay the same.": "按时期匹配已有列，固定输入在各期保持不变。",
