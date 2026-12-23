@@ -1,5 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
+const {localRect,resolveScreen,geometry:windowGeometry}=require('../shared/screen-rect.cjs');
 const {centroidDraft,regionKinds}=require('../shared/regionalViews.cjs');
 const {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {scatterOutput,linkedDisplay,updateScatter}=require('../shared/moranViews.cjs');
@@ -60,7 +61,9 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
   }
   const {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId}=require('../shared/weightsCommand.mjs');
   const matrixHost={
-    windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
+    windows:layout=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>({
+      ...describeWindow(v,v.epoch),...(layout&&{rect:windowGeometry(bounds(v))})
+    })),
     close:id=>activeWindow(id).win.close(),
     weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
     check:activeWindow,state
@@ -86,10 +89,14 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       v.win.setTitle(header+' · '+state().name);
     }
   });
+  const homeScreen=()=>screen.getDisplayMatching(toolbar().getBounds());
+  function areaFor(rect){
+    return resolveScreen(rect,homeScreen(),rect?.screenOffset?screen.getAllDisplays():[]).workArea;
+  }
   function bounds(v){
-    const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
-    const {x,y,width,height}=v.win.getNormalBounds();
-    return {x:x-area.x,y:y-area.y,width,height,...linkedDisplay(v),...(v.outline&&{outline:v.outline}),...(v.mapGraph?{mapGraph:v.mapGraph}:{})};
+    const normal=v.win.getNormalBounds();
+    const rect=localRect(normal,screen.getDisplayMatching(normal),homeScreen());
+    return {...rect,...linkedDisplay(v),...(v.outline&&{outline:v.outline}),...(v.mapGraph?{mapGraph:v.mapGraph}:{})};
   }
   function snapshot(owner){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
@@ -105,7 +112,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
     if(kind==='timePlayer'&&!state()?.theme?.time?.groups?.length)return;
     if (!state() || state().empty || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
-    const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
+    const area = areaFor(savedView?.rect);
     if(!savedView&&!facet&&(kind==='timePlayer'||kind==='timeEditor')){
       if(kind==='timePlayer'){
         const frames=timeWindowBounds(area.width,area.height,130);
@@ -237,9 +244,9 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       if(saved?.closed&&!reopen)return;
       const area=screen.getDisplayMatching(source.win.getBounds()).workArea;
       const plan=position(area,bounds(source),role);
-      const place=(v,r,min)=>{
-        const p=fitWindow(r,area,min,420);
-        v.win.setBounds({...p,x:p.x+area.x,y:p.y+area.y});
+      const place=(v,r,min,target=area)=>{
+        const p=fitWindow(r,target,min,420);
+        v.win.setBounds({...p,x:p.x+target.x,y:p.y+target.y});
       };
       if(!saved?.width&&!source.arranged&&!source.win.isMaximized()){
         place(source,plan.source,680);
@@ -250,7 +257,7 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
       peer.sourceId=source.id;peer.role=role;
       peer.mapGraph=saved?.mapGraph;
       peer.outline=saved?.outline;
-      place(peer,saved?.width?saved:plan.map,350);
+      place(peer,saved?.width?saved:plan.map,350,saved?.width?areaFor(saved):area);
       source.outlets[role]=bounds(peer);
       if(saved?.closed)update(source,s);
     }else peer.version=(peer.version??0)+1;

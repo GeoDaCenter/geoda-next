@@ -1,5 +1,6 @@
 // Only window placement and presentation settings travel in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
+const {displayHint}=require('./screen-rect.cjs');
 const {scatterKinds,scatterStyle}=require('./moranViews.cjs');
 const {outlineOptions}=require('./map-frame.cjs');
 const {normalizeMapGraph}=require('./graph-display.cjs');
@@ -24,7 +25,7 @@ function placements(kind,input){
     if(!permitted(kind,role)||!entry)continue;
     const {x,y,width,height}=entry;
     if([x,y,width,height].every(n=>Number.isFinite(n)&&Math.abs(n)<=32768)&&width>=280&&height>=180)
-      out[role]={x,y,width,height,...(entry.closed===true?{closed:true}:{})};
+      out[role]={x,y,width,height,...displayHint(entry),...(entry.closed===true?{closed:true}:{})};
     else if(entry.closed===true)out[role]={closed:true};
     if(out[role]&&role==='localScatter'&&Object.hasOwn(scatterKinds,kind)){
       const style=scatterStyle(entry.scatterStyle);

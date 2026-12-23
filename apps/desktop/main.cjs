@@ -283,7 +283,8 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
 }
-const {resultViews,localMaps,editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
+const {otherAreas}=require('../shared/screen-rect.cjs');
+const {resultViews,localMaps,editViews,viewFields,restoreLayout}=require('../shared/view-state.cjs');
 ipcMain.handle('table-selection-filter',(event,{epoch,base,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.selectionFilter({epoch,base,options});
@@ -1311,8 +1312,9 @@ function startNative(empty){
     sql.refresh();
     studies.publish(message);
     if(restore?.length){
-      const area=screen.getDisplayMatching(win.getBounds()).workArea;
-      for(const view of fitComparisonRow(restore,area,680))studies.open(view.kind,undefined,view);
+      const home=screen.getDisplayMatching(win.getBounds());
+      const others=otherAreas(home,screen.getAllDisplays());
+      for(const view of restoreLayout(restore,home.workArea,680,others))studies.open(view.kind,undefined,view);
     }
     publish('stats', message);
     // Table is a user-opened view. Data without a mappable layer needs it

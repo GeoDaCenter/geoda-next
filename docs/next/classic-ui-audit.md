@@ -12,7 +12,7 @@
 |---:|---|---|---|---|
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28，切层重建见 1.29|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
-|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
+|3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11，多排与多屏恢复见 3.12|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.7。变量属性见 4.12–4.12.2。日期自动匹配见 4.12.4–5|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.4。Spatial Join 见 5.3、5.3.1–2。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9，创建 ID 见 6.10，分块见 6.11，精度见 6.12，跨期坐标与多选见 6.13，双矩阵四窗重开见 6.14|
@@ -2287,6 +2287,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 旧版 Sample Data → Italy Community Banks → Clusters → DBScan。Raw / Euclidean 下 coord_x、coord_y 和 xkm、ykm 的默认阈值分别为 124659.981205 与 124.659981。以 50 公里和 MinPts 10 运行，独立地图与[教材图例](https://lanselin.github.io/introbook_vol1/pics/pics19/19_09_dbscan_50_10.png)均为 70 个未聚类点和 110、19、16、14、11、11、10 七组。
 - 删除银行样例的固定默认半径 124.66，初始值与自动预设均由 Rust 求最大最近邻距离。MCP 与 WebMCP 修改输入字段时和 UI 一样清除旧半径，可在同次请求显式给新值。
 - visit517 在隔离快照 Desktop 和 Web 通过。实测默认公里值符合旧版，切换到米后自动值为 124659.9812053089。设 50000 米，261 行逐键比较，簇编号（包括两个各有 11 个点的组）与角色全部一致，核心距离换算最大误差小于 8×10⁻¹⁰ 米。换回标准化字段并显式传 0.3，摘要保留新阈值和变换单位。
+
+### 3.12　独立窗口与子图的多屏布局恢复 · 阶段 518
+
+- 旧版 Italy Community Banks 中核对 Window → Move & Resize 的左右、上下与四分区选项，DBScan Cluster Map 和原图为两项。参考[第一卷聚类地图对照](https://lanselin.github.io/introbook_vol1/pics/pics16/16_02_median_cluster.png)，保持独立窗口。多屏项目恢复为 Next 扩展。
+- Desktop 在 .gda 记录以工具栏显示器为基准的逻辑偏移 screenOffset，主分析、联动子窗分别定位，不保存屏幕标识。屏幕不存在时与 Web 用同一套逻辑合并到可见工作区，空间足够时平铺，否则错开标题。修正 Web 在重算时清空窗口矩形导致 Cartogram 由 800 回到 960 像素的问题。MCP / WebMCP 的 geoda_workspace_state 传 layout=true 可选读 rect。
+- screen-rect.test.cjs 三项模拟通过，覆盖负偏移副屏、联动窗口、拔屏后两排四窗、小屏和无效偏移。visit518 在 Electron 与 Chromium 实际重开 Ceará .gda，直方图、散点图、Cartogram 和轮廓图的 x、y、宽、高 32 个值与保存时最大差 0.25 像素，子窗关联保留。实体双屏热插拔尚缺硬件验收。
 
 ## 复核依据
 

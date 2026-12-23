@@ -228,7 +228,7 @@ export const workspaceTools=[
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
     {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
-  tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys. Each layer has visible and selectedCount. Supply epoch after a switch to reject a read of another version. Add revision to require the same selection within that epoch.',{epoch,revision:string(24)},[]),
+  tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys. Each layer has visible and selectedCount. Supply epoch after a switch to reject a read of another version. Add revision to require the same selection within that epoch. Pass layout=true for window rect in logical pixels relative to its work area or browser viewport. Optional screenOffset is [dx,dy] from the toolbar display origin.',{epoch,revision:string(24),layout:bool},[]),
   tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. Set camera [x,y,zoom] with zoom 1–24, legendWidth, legendPosition or dockLegend. Online basemaps require online=true. hideMap requires showGraph. Use status and background for the histogram. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
     {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,
       camera:list(3,3,number(-1,24)),basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
@@ -1101,7 +1101,7 @@ export async function workspaceCommand(name,args,host){
     if(!s||s.epoch!==epoch)throw Error('Workspace changed during '+name+' from '+epoch+' to '+(s?.epoch??'busy'));
     return s;
   };
-  const windows=()=>{current();return host.windows()};
+  const windows=layout=>{current();return host.windows(layout)};
   const query=async(params,version=epoch)=>{
     const r=await host.query(version,{model:'workspace',...params});
     const now=host.state();
@@ -1120,7 +1120,7 @@ export async function workspaceCommand(name,args,host){
       throw Error('Selection changed during workspace read for epoch '+epoch+' from '+stats.revision+' to '+s.rev);
     const layers=s.project?.layers?.map(({name,active,rows,visible,selected},index)=>({
       index,name,active,rows,visible,selectedCount:active?stats.selectedCount:selected,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
-    return {...stats,windows:windows().map(w=>w.summary?.revision!=null&&String(w.summary.revision)!==String(stats.revision)
+    return {...stats,windows:windows(args.layout).map(w=>w.summary?.revision!=null&&String(w.summary.revision)!==String(stats.revision)
       ?{...w,ready:false,summary:undefined}:w),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:['themeless',...mapStyles(s.theme)],
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }

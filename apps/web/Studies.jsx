@@ -4,7 +4,8 @@ import {usePlotText} from '../shared/locale.jsx';
 import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.cjs';
 import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {centroidDraft} from '../shared/regionalViews.cjs';
-import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
+import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,restoreLayout,studyWidth} from '../shared/view-state.cjs';
+import {geometry as windowGeometry} from '../shared/screen-rect.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
@@ -40,8 +41,8 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const map=item.kind==='mapView';
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
   const player=item.kind==='timePlayer';
-  const minWidth=player?412:animation?385:item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
-  const preset=item.initialRect??item.arranged??item.savedView?.rect;
+  const minWidth=player?412:animation?385:item.output?350:(item.restoredRect??item.savedView?.rect)?studyWidth(item.kind,660):map?360:660;
+  const preset=item.initialRect??item.arranged??item.restoredRect??item.savedView?.rect;
   const rect=useMemo(()=>preset&&fitWindow(preset,
     {width:innerWidth,height:innerHeight},minWidth,player?210:animation?335:440),[item,minWidth,preset,animation,player]);
   React.useLayoutEffect(()=>{
@@ -119,6 +120,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
           record={(fields,options,summary)=>{
             // A pending calculation can invalidate savedView before its child opens.
             // Keep the independent window positions and display settings through that gap.
+            if(item.savedView?.rect)item.restoredRect??=item.savedView.rect;
             if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets);
             if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
           }}
@@ -148,7 +150,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
-    [views, update] = useState(()=>fitComparisonRow(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+    [views, update] = useState(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
   function snapshotView(item){
     const view=item.snapshot?.();
     if(!view)return null;
@@ -216,7 +218,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     automation.current={
       showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
-      windows:()=>views.map(describe),
+      windows:layout=>views.map(item=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.())})})),
       close(id){
         closeItem(lookup(id));
       },

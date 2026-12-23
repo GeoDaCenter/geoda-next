@@ -6,6 +6,7 @@ const {methods:studies,rateKinds,analysisOptions:studyOptions,autoAnalysis}=requ
 const {validMatchIds,densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {connectivityDisplay,normalizeMapGraph}=require('./graph-display.cjs');
 const {mapCamera,legendLayout,mapAppearance}=require('./map-frame.cjs');
+const {displayHint}=require('./screen-rect.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -682,7 +683,7 @@ function viewState(kind,fields,options={},rect){
   if(rect&&['x','y','width','height'].every(k=>Number.isFinite(rect[k])&&Math.abs(rect[k])<=32768)
     &&rect.width>=280&&rect.height>=180){
     const {x,y,width,height}=rect;
-    view.rect={x,y,width,height};
+    view.rect={x,y,width,height,...displayHint(rect)};
   }
   return view;
 }
@@ -741,6 +742,58 @@ function studyWidth(kind,normal){
   if(kind==='mapView'||kind==='colocation')return 360;
   return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box','averages'].includes(kind)?560:normal;
 }
+// Keep each display's tiled rows independent. If screens are missing (including
+// a desktop project opened in a browser), fit the displaced windows together
+// with those on the toolbar screen, preserving stacking order and outlet roles.
+function restoreLayout(views,area,normal,others=[]){
+  const screens=new Map(others.map(screen=>[screen.screenOffset.join(),screen]));
+  const groups=new Map();
+  const result=views.map(v=>({...v,...(v.outlets&&{outlets:{...v.outlets}})}));
+  function add(kind,rect,put,linked){
+    const offset=rect?.screenOffset;
+    const target=screens.get(offset?.join())??area;
+    if(!groups.has(target))groups.set(target,[]);
+    groups.get(target).push({kind,rect,put,linked,missing:!!offset&&target===area});
+  }
+  for(const v of result){
+    add(v.kind,v.rect,r=>{if(r)v.rect=r},false);
+    for(const [role,r] of Object.entries(v.outlets??{})){
+      if(!r.closed&&r.width)add('mapOutput',r,p=>{v.outlets[role]=p},true);
+    }
+  }
+  for(const [target,items] of groups){
+    if(!items.some(w=>w.missing)){
+      const parents=items.filter(w=>!w.linked);
+      const fitted=fitComparisonRow(parents,target,normal);
+      parents.forEach((w,i)=>w.put(fitted[i].rect));
+      continue;
+    }
+    const frames=items.filter(w=>w.rect);
+    const gap=6,top=target.top??0;
+    const min=Math.max(...frames.map(w=>w.linked?350:studyWidth(w.kind,normal)));
+    const cols=Math.max(1,Math.min(frames.length,Math.floor((target.width-gap)/(min+gap))));
+    const rows=Math.ceil(frames.length/cols);
+    const width=Math.floor((target.width-gap)/cols)-gap;
+    const height=Math.floor((target.height-top-gap)/rows)-gap;
+    frames.sort((a,b)=>{
+      const [ax,ay]=a.rect.screenOffset??[0,0], [bx,by]=b.rect.screenOffset??[0,0];
+      return ay-by||ax-bx||a.rect.y-b.rect.y||a.rect.x-b.rect.x;
+    });
+    frames.forEach(({rect,put},i)=>{
+      const {screenOffset,...rest}=rect;
+      if(width>=min&&height>=440){
+        put({...rest,x:gap+(i%cols)*(width+gap),y:top+gap+Math.floor(i/cols)*(height+gap),width,height});
+      }else{
+        // A small laptop cannot tile all views. Keep title bars reachable.
+        const delta=Math.min(32,Math.max(0,Math.floor((target.height-top-440)/frames.length)));
+        const y=top+delta*i;
+        put({...rest,x:Math.min(i*18,Math.max(0,target.width-min)),y,
+          width:Math.min(rest.width,Math.max(min,target.width-i*18)),height:Math.min(rest.height,Math.max(440,target.height-y))});
+      }
+    });
+  }
+  return result;
+}
 // Preserve intentional layering. Only resize rows that form a tiled grid.
 // The original array order doubles as the window stacking order.
 function fitComparisonRow(views,area,normal){
@@ -794,7 +847,7 @@ function fitOneRow(views,area,normal){
     const width=keepX?r.width:r.min+Math.floor(Math.max(0,r.width-r.min)*scale);
     const y=r.y+r.height<=area.height?r.y:Math.max(0,Math.min(r.y,120,area.height-440));
     const height=Math.min(r.height,area.height-y);
-    result[r.i]={...views[r.i],rect:{x:keepX?r.x:x,y,width,height}};
+    result[r.i]={...views[r.i],rect:{...displayHint(views[r.i].rect),x:keepX?r.x:x,y,width,height}};
     x+=width+gap;
   }
   return result;
@@ -840,4 +893,4 @@ function plotDraft(kind,views){
     if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
   }
 }
-module.exports={mapHeatStyle,heatKeys,mapShapeStyle,cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={mapHeatStyle,heatKeys,mapShapeStyle,cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,restoreLayout,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
