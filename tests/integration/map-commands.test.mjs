@@ -1,4 +1,13 @@
 import {attachViews,detachViews} from '../../apps/shared/project-db.cjs';
+test('linked scatter display excludes source and simulation parameters',()=>{
+  const rect={x:1,y:2,width:420,height:360};
+  const outlet=scatterStyle=>detachViews(attachViews('{}',[{kind:'lisa26',fields:['p'],options:{scatter:true,cluster:true},
+    outlets:{localScatter:{...rect,scatterStyle}}}])).views[0].outlets.localScatter;
+  const style={point:'#887733',span:.27,iterations:2,origin:false};
+  assert.deepEqual(outlet(style),{...rect,scatterStyle:style});
+  for(const patch of [{weights:'Q'},{fields:['p']},{seed:1},{permutations:999},{span:0},{origin:1},{point:'red'},{keys:[5]}])
+    assert.deepEqual(outlet({...style,...patch}),rect);
+});
 import {referenceEdit,validModel,position} from '../../apps/shared/map-windows.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

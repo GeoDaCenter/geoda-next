@@ -57,7 +57,7 @@ import {indicatorFields,validationReportFile} from './indicatorViews.cjs';
 import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
-import {moranColumns,moranOutputs,moranKinds,moranArgs,moranSpec,validMoranTime,scatterKinds,scatterOnly} from './moranViews.cjs';
+import {scatterStyle,moranColumns,moranOutputs,moranKinds,moranArgs,moranSpec,validMoranTime,scatterKinds,scatterOnly} from './moranViews.cjs';
 import {pairSlider,pairCsv,pairKinds,pairArgs,pairSpec} from './pairViews.cjs';
 const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
@@ -360,7 +360,7 @@ export const workspaceTools=[
   tool('time_seek','Move the Time Player to a zero-based period. Set showPlayer=true to open or raise the clock and grouping editor together. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
     {epoch,index:integer(0,4095),showPlayer:bool},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. On point maps (up to 10000 rows) set heatMap:true and choose heatAuto:true for degrees, heatRadius or a nonnegative coreField with heatUnit deg/m/km. Use heatSingle, heatColor, heatOpacity, heatTop, heatOutline and heatStroke. Set background for the map, legendBackground for its key. Use outlines or polygon boundary, mutually exclusive. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
-  tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_update','Update the named window, retaining its other settings. A linked localScatter Moran plot accepts only display settings (linear, lowess, span, iterations, delta, origin, fixed, regimes, dynamic, shape, digits, axisDigits, status, point, line and background). A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
       appearance:{type:'object',properties:{outlines:bool,boundary:bool,background:color,shape:choice('rectangle','circle','line'),status:bool},required:[],additionalProperties:false},
@@ -1808,6 +1808,19 @@ export async function workspaceCommand(name,args,host){
       await host.query(epoch,{model:'weights22',options:{action:'lisaGraph',name:network.matrix,params:{}}});
       current();
     }
+  }
+  if(name==='geoda_view_update'&&prior?.kind==='mapOutput'&&prior.role==='localScatter'){
+    const {id,epoch:unused,...changes}=args;
+    const style=scatterStyle(changes);
+    if(!prior.ready||!prior.plotKind||!style||!Object.keys(style).length)
+      throw Error('Choose display settings for a ready linked Moran scatter plot.');
+    host.scatterDisplay(id,prior.version,style);
+    const view=await waitFor(()=>{
+      const w=windows().find(w=>w.id===id);
+      if(!w||w.version>prior.version+1)throw Error('Linked Moran scatter plot changed.');
+      return w.ready&&w.version===prior.version+1&&w;
+    });
+    return {epoch,view};
   }
   if(name==='geoda_view_update'&&prior?.kind==='mapOutput'&&prior.role==='referenceRate'){
     const {id,mapGraph,epoch:unused,...rest}=args;

@@ -1,5 +1,6 @@
-// Only window placement and optional reference graph settings travel in a project. Rendered data and callbacks
+// Only window placement, Moran display and reference graph settings travel in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
+const {scatterKinds,scatterStyle}=require('./moranViews.cjs');
 const {normalizeMapGraph}=require('./graph-display.cjs');
 const {cartClasses}=require('./cartogram.cjs');
 const {rateRows,saveRates}=require('./rates19.cjs');
@@ -24,6 +25,10 @@ function placements(kind,input){
     if([x,y,width,height].every(n=>Number.isFinite(n)&&Math.abs(n)<=32768)&&width>=280&&height>=180)
       out[role]={x,y,width,height,...(entry.closed===true?{closed:true}:{})};
     else if(entry.closed===true)out[role]={closed:true};
+    if(out[role]&&role==='localScatter'&&Object.hasOwn(scatterKinds,kind)){
+      const style=scatterStyle(entry.scatterStyle);
+      if(style)out[role].scatterStyle=style;
+    }
     const graph=role==='referenceRate'&&normalizeMapGraph(entry.mapGraph);
     if(out[role]&&graph)out[role].mapGraph=graph;
   }

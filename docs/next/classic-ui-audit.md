@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，PCA 分期、连选与报告另存见 19.1.3–4，MDS 分期、精度、单位、保存和三维图见 19.2.6–9，t-SNE 回放、日志和核心数值见 19.3.3–5，年度下限和聚类摘要见 19.4.2–3 / 19.5.2–3，质心加权与报告见 19.6.2–3 / 19.7.2–3 / 19.8.2–3，密度聚类年度、阈值与历史见 19.9.2–3 / 19.10.2–3，空间约束见 19.11.2–19.14.2，连通修复与树划分摘要见 19.11.3–19.14.3，百分比下限与摘要见 19.15.2–3 / 19.16.3–4，分期指标见 19.17.2–19.19.2，指标与独立报告见 19.17.3–19.19.3，自动加权停止条件见 19.4.4|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–7，含分期选择与 148,104 对实测，另核对滑块和整层半对角线|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，子窗设置见 22.1.22，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.9，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.6，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期、跨期标记与方向|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.4，已核对移除和重加协变量|
@@ -1390,7 +1390,7 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 旧版 Chicago370 对称权重与 TOT_POP，对照[第一卷图 16.2](https://lanselin.github.io/introbook_vol1/local-moran.html)的两张地图，在 What windows to open? 额外勾选 Moran Scatter Plot。Window 列出三个窗口，散点图右键有选区、精度、分组回归、线性及 LOWESS、随机化、颜色、状态栏和导出。Save Results 默认勾选 MORAN_STD、MORAN_LAG。
 - 单变量子图接入同一个 Rust Moran 计算和双语独立散点图组件。仅选散点图时打开普通 moran，和地图一起打开时保留来源。MCP/WebMCP 可通过子窗 geoda_moran_results 分页、解析推断和写表，geoda_plot_image 读取 PNG。
-- visit371 Desktop 和 Web 都得到 0.374064609，轴界 ±3.50，与旧版一致。77 行标准值乘滞后值与局部统计量逐行相符，解析推断一致。右键保存默认项、象限联选、三窗重开、仅开散点图和实际写两列通过。独立子窗的显示偏好尚未单独写入工程。
+- visit371 Desktop 和 Web 都得到 0.374064609，轴界 ±3.50，与旧版一致。77 行标准值乘滞后值与局部统计量逐行相符，解析推断一致。右键保存默认项、象限联选、三窗重开、仅开散点图和实际写两列通过。独立子窗显示选项的项目恢复见 22.1.22。
 
 ### 23.7　Save Space-Time Table 到 PostgreSQL · 阶段 372
 
@@ -2251,6 +2251,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 
 - 再次运行旧版 Tools → Weights Manager → Histogram，标题为 Connectivity Histogram - OaxacaOaxacaQ178。Options 有 Choose Intervals、Display Statistics、Background Color、Show Status Bar 等。参考[卷一图 10.21](https://lanselin.github.io/introbook_vol1/pics/pics10/10_21_rookvsqueen.png)并置 Rook 与 Queen。补齐 6.5 的重开验证。
 - visit511 中文 Electron 和英文 Chromium 用 MCP / WebMCP 打开 ChicagoCCA 的 Rook 直方图、地图、连接图及 Queen 直方图。DuckDB .gda 重开后四窗配置逐项一致，活动矩阵为 Queen。选中 Rook 四邻居的 20 区后，两张 SVG 分别显示 0/20/0/0 和 0/0/19/1/0/0，底色与组数各自保留。移除 Rook 仅关闭三个相关窗口。证据在 runs/phase481/src/runs/phase511。
+
+### 22.1.22　联动 Moran 散点图的显示设置与项目重开 · 阶段 512
+
+- 旧版 Oaxaca 用 Univariate Local Moran’s I 选 AREA100，输出默认仅 Cluster Map，加选 Moran Scatter Plot。独立窗口 Options 有颜色、原点、分组回归、两种精度及线性和 LOWESS 平滑。Edit LOWESS Parameters 默认 0.20、5、0.02。参考[卷一图 13.12](https://lanselin.github.io/introbook_vol1/pics/pics13/13_12_morscat_lowess.png)。
+- 修复子窗不独立选期时访问缺期列表导致渲染失败。Desktop 和 Web 将散点图样式随父图 outlets.localScatter 存储，表格数据和计算结果不写入子窗设置。MCP / WebMCP geoda_view_update 可按子窗 ID 调整显示，变量、时期、权重仍跟随局部统计。项目仅恢复显示选项，模拟推断须另行运行。
+- visit512 中文 Electron/Metal 和英文 Chromium 通过。ChicagoCCA 77 行的 Rook I=0.35084724645，两端右键关闭过原点轴线，重开保留颜色、精度、圆形笔刷和 LOWESS 0.31/3/0.04，父图仍 99 次、种子 512。单测丢弃非法子窗选项。受影响的差分 visit308 双端通过，含 570 行与更换权重。证据 runs/phase481/src/runs/phase512、phase308。
 
 ## 复核依据
 

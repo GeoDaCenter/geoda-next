@@ -219,7 +219,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
   const axis=useMemo(()=>mainLabels(kind,fields.map(f=>periodLabel(time,f)),t),[kind,fields,t,time]);
-  const periods=!linkedTitle&&moranPeriods(time,kind,fields,settings);
+  const periods=linkedTitle?null:moranPeriods(time,kind,fields,settings);
   const previousPeriod=useRef(time?.index);
   const replay=useRef(null);
   function follow(next){

@@ -20,6 +20,39 @@ const moranDefaults={linear:true,lowess:false,span:.2,iterations:5,delta:.02,ori
   regimes:false,dynamic:true,shape:'rectangle',digits:3,axisDigits:1,status:true,weights:''};
 const moranArgs=[...Object.keys(moranDefaults),'sync','syncSecond','point','line','background','permutations','seed','neighborCount','metric','epsg'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+function invalidDisplay(o){
+  return ['linear','lowess','origin','fixed','regimes','dynamic','status'].some(key=>typeof o[key]!=='boolean')||
+    ['line','point','background'].some(key=>key in o&&(typeof o[key]!=='string'||!/^#[a-f0-9]{6}$/i.test(o[key])))||
+    !['rectangle','circle','line'].includes(o.shape)||!integer(o.iterations,0,10)||!integer(o.digits,0,10)||
+    !integer(o.axisDigits,0,8)||[o.span,o.delta].some(v=>!Number.isFinite(v)||v<.01||v>1);
+}
+// A linked plot owns its presentation. Fields, period and weights come from the LISA source.
+const displayKeys=[...Object.keys(moranDefaults).filter(key=>key!=='weights'),'line','point','background'];
+function scatterStyle(options){
+  if(!options||typeof options!=='object'||Array.isArray(options)||
+     Object.keys(options).some(key=>!displayKeys.includes(key))||invalidDisplay({...moranDefaults,...options}))return null;
+  return {...options};
+}
+function linkedDisplay(peer){
+  if(!peer.output?.moran)return {};
+  const options=peer.plotOptions??peer.output.moran.options;
+  const scatterStyle=Object.fromEntries(displayKeys.filter(k=>options[k]!==undefined).map(k=>[k,options[k]]));
+  return {scatterStyle};
+}
+function scatterOutput(model,style){
+  if(!model.moran||!style)return model;
+  const moran=model.moran;
+  return {...model,moran:{...moran,options:{...moran.options,...style}}};
+}
+function updateScatter(peer,version,style){
+  if(!peer?.ready||peer.role!=='localScatter'||!peer.output?.moran||(peer.version??0)!==version)
+    throw Error('Choose a ready linked Moran scatter plot.');
+  const options={...peer.plotOptions,...style};
+  peer.output={...peer.output,moran:{...peer.output.moran,options}};
+  peer.version=version+1;
+  peer.ready=false;
+  peer.summary=peer.members=peer.plotOptions=undefined;
+}
 function moranOptions(kind,fields,options){
   if(fields.length!==(kind==='moran'?1:2)||new Set(fields).size!==fields.length)return null;
   const o={...moranDefaults};
@@ -31,10 +64,7 @@ function moranOptions(kind,fields,options){
   }else{
     delete o.neighborCount;delete o.metric;delete o.epsg;
   }
-  if(['linear','lowess','origin','fixed','regimes','dynamic','status'].some(key=>typeof o[key]!=='boolean')||
-    ['line','point','background'].some(key=>key in o&&(typeof o[key]!=='string'||!/^#[a-f0-9]{6}$/i.test(o[key])))||
-    !['rectangle','circle','line'].includes(o.shape)||!integer(o.iterations,0,10)||!integer(o.digits,0,10)||
-    !integer(o.axisDigits,0,8)||[o.span,o.delta].some(v=>!Number.isFinite(v)||v<.01||v>1)||
+  if(invalidDisplay(o)||
     typeof o.weights!=='string'||o.weights.length>1024||
     'seed' in o&&!integer(o.seed,0,Number.MAX_SAFE_INTEGER)||'permutations' in o&&!integer(o.permutations,9,99999))return null;
   return o;
@@ -68,4 +98,4 @@ function moranColumns({z,lag,derived},names,outputs,existing){
     return {field,values:columns[key]};
   });
 }
-module.exports={scatterKinds,scatterRecipe,scatterOnly,validGeography,moranRequest,moranOutputs,moranColumns,moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};
+module.exports={scatterStyle,linkedDisplay,scatterOutput,updateScatter,scatterKinds,scatterRecipe,scatterOnly,validGeography,moranRequest,moranOutputs,moranColumns,moranKinds,moranDefaults,moranArgs,moranOptions,moranSpec,validMoranTime};
