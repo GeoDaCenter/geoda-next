@@ -1,3 +1,4 @@
+import {HttpTimeout,readHttpTimeout,timeoutSeconds} from './DataPreferences.tsx';
 import {usePlotText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 
@@ -25,6 +26,8 @@ export function Web53({onWeb,onClose,entry}){
   const [kind,choose]=useState(entry?.source==='wfs'?'wfs':'geojson'),[address,edit]=useState(entry?.address??'');
   const [layers,list]=useState([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
   const [result,preview]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [http,setHttp]=useState(()=>String(entry?.timeoutSeconds??readHttpTimeout()));
+  const seconds=timeoutSeconds(http);
   const pending=useRef(null);
   const wfs=kind==='wfs';
   function cancel(){
@@ -40,20 +43,28 @@ export function Web53({onWeb,onClose,entry}){
   }
   function read(action){
     if(pending.current||busy)return;
+    if(seconds===null)return fail('Enter a whole number of seconds from 0 to 2147483.');
     invalidate();
     wait(true);
     try{
       const path=window.geo||window.geoTable?'../shared/request53.js':'./request53.js';
       const worker=new Worker(path,{name:'geoda-public-source'});
-      const timer=setTimeout(()=>stop('The request timed out. Try a smaller layer.'),30000);
-      pending.current=()=>{clearTimeout(timer);worker.terminate();};
+      const timer=seconds===0?null:setTimeout(()=>stop('The request timed out. Increase the timeout or try a smaller layer.'),seconds*1000);
+      const dispose=()=>{
+        if(timer!==null)clearTimeout(timer);
+        worker.onmessage=worker.onerror=worker.onmessageerror=null;
+        worker.terminate();
+      };
+      pending.current=dispose;
       function stop(message){
+        if(pending.current!==dispose)return;
         cancel();wait(false);
         if(message)fail(message);
       }
       worker.onerror=()=>stop('Cannot start the web data reader.');
       worker.onmessageerror=()=>stop('Unreadable response.');
       worker.onmessage=({data})=>{
+        if(pending.current!==dispose)return;
         stop(data.error);
         if(data.error)return;
         try{
@@ -104,8 +115,10 @@ export function Web53({onWeb,onClose,entry}){
           </select>:<input id="source53-layer" value={layer} placeholder="workspace:layer" style={{cursor:'text'}}
             onChange={e=>{invalidate();select(e.target.value);}}/>}
         </label>
-        <button type="button" id="source53-list" disabled={!address.trim()} onClick={()=>read('catalog')}>{t('List layers')}</button>
+        <button type="button" id="source53-list" disabled={seconds===null||!address.trim()} onClick={()=>read('catalog')}>{t('List layers')}</button>
       </div>}
+      <HttpTimeout id="source53-timeout" value={http} change={v=>{setHttp(v);fail('')}} t={t}/>
+      {seconds===null&&<small>{t('Enter a whole number of seconds from 0 to 2147483.')}</small>}
       <div style={{background:'color-mix(in srgb,currentColor 6%,transparent)',borderRadius:7,color:'inherit',padding:12}}>
         {t('Public HTTPS only. Use a direct URL with CORS enabled, without credentials or redirects. Up to 64 MiB.')}
         {wfs&&' '+t('The service must support GetFeature with GeoJSON output.')}
@@ -119,7 +132,7 @@ export function Web53({onWeb,onClose,entry}){
     </fieldset>
     <div style={{marginTop:14,display:'flex',justifyContent:'end',gap:10}}>
       {busy&&pending.current?<button type="button" onClick={()=>{cancel();wait(false);}}>{t('Stop')}</button>:
-        <button id="source53-read" disabled={busy}
+        <button id="source53-read" disabled={busy||seconds===null}
           onClick={()=>read(wfs?layer.trim()?'features':'catalog':'geojson')}>{t(result?'Read data':'Connect')}</button>}
       <button type="button" id="connect-open" disabled={!result||busy} onClick={open}>{t('Open')}</button>
     </div>

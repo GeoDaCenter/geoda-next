@@ -1,4 +1,10 @@
 {
+  "HTTP timeout (seconds)": "HTTP 超时（秒）",
+  "Use 0 for no timeout.": "0 表示不限时。",
+  "Applies to WFS and GeoJSON requests. Use 0 for no timeout.": "适用于 WFS 和 GeoJSON 请求。0 表示不限时。",
+  "Enter a whole number of seconds from 0 to 2147483.": "请输入 0 到 2147483 之间的整数秒数。",
+  "The request timed out. Increase the timeout or try a smaller layer.": "请求超时。请延长超时时间或尝试较小的图层。",
+  "Data Source": "数据源",
   "All samples": "全部示例",
   "Search sample data": "搜索示例数据",
   "Textbook volume": "教材卷册",

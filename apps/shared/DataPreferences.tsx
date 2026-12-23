@@ -1,3 +1,4 @@
+import policy from './http-timeout.json';
 import React, {useSyncExternalStore} from 'react';
 
 // This value belongs to the local profile, never to the project's field format.
@@ -57,7 +58,48 @@ export function saveCsvt(enabled: boolean) {
   }
 }
 
+const timeoutKey = 'geoda-next.http-timeout.v1';
+export const defaultHttpTimeout = policy.defaultSeconds;
+
+export function timeoutSeconds(input: string) {
+  const n = Number(input);
+  return /^\d+$/.test(input) && Number.isSafeInteger(n) && n <= policy.maxSeconds ? n : null;
+}
+
+export function readHttpTimeout() {
+  try { return timeoutSeconds(localStorage.getItem(timeoutKey) ?? '') ?? defaultHttpTimeout; }
+  catch { return defaultHttpTimeout; }
+}
+
+export function saveHttpTimeout(seconds: number) {
+  try {
+    if (seconds === defaultHttpTimeout) localStorage.removeItem(timeoutKey);
+    else if (timeoutSeconds(String(seconds)) !== null) localStorage.setItem(timeoutKey, String(seconds));
+    else throw Error();
+  } catch {
+    throw Error('Could not save this preference.');
+  }
+}
+
+type TimeoutProps = {
+  id: string;
+  value: string;
+  change: (value: string) => void;
+  t: (text: string) => string;
+};
+
+export function HttpTimeout({id,value,change,t}: TimeoutProps) {
+  return <label style={{display:'flex',alignItems:'center',gap:10,justifyContent:'space-between'}}>
+    {t('HTTP timeout (seconds)')}
+    <input id={id} type="number" required min={0} max={policy.maxSeconds} step={1} value={value}
+      style={{width:106}} title={t('Use 0 for no timeout.')} aria-invalid={timeoutSeconds(value)===null}
+      onChange={e=>change(e.target.value)}/>
+  </label>;
+}
+
 type Props = {
+  timeout: string;
+  changeTimeout: (value: string) => void;
   csvt: boolean;
   changeCsvt: (enabled: boolean) => void;
   digits: TableDigits;
@@ -65,9 +107,15 @@ type Props = {
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, csvt, changeCsvt, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, t}: Props) {
   const example = 123.456789123;
-  return <fieldset>
+  return <>
+    <fieldset>
+      <legend>{t('Data Source')}</legend>
+      <HttpTimeout id="pref-http-timeout" value={timeout} change={changeTimeout} t={t}/>
+      <small>{t('Applies to WFS and GeoJSON requests. Use 0 for no timeout.')}</small>
+    </fieldset>
+    <fieldset>
     <legend>{t('Table')}</legend>
     <label className="appearance-choice">
       {t('Default displayed decimal places in Table')}
@@ -86,5 +134,6 @@ export function DataPreferences({digits, change, csvt, changeCsvt, t}: Props) {
       <input type="checkbox" id="pref-csvt" checked={csvt} onChange={e => changeCsvt(e.target.checked)}/>
     </label>
     <small>{t('Save As bundles the CSV and its field types in one ZIP.')}</small>
-  </fieldset>;
+  </fieldset>
+  </>;
 }
