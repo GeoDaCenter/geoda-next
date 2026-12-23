@@ -1,3 +1,4 @@
+import {plotDimensions} from './ImageDimensions.jsx';
 import {periodLabel} from './time20.mjs';
 import {encodeImage,legendBox} from './image33.mjs';
 import {ink,legendLabel} from './Map33.jsx';
@@ -56,17 +57,30 @@ export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPr
   const brush=useMapBrush(centers,{onSelect,onPreview,onCancel,shape,circleSelection:true});
   useLayoutEffect(()=>{
     if(!exportPlot)return;
-    exportPlot.current=()=>{
+    function capture(){
       const node=ref.current.cloneNode(true);
       node.style.removeProperty('min-width');node.style.removeProperty('min-height');
       node.setAttribute('width',String(width));node.setAttribute('height',String(height));
-      const xml=new XMLSerializer().serializeToString(node);
-      const {theme,style}=spec;
+      node.querySelectorAll('title,[data-brush]').forEach(el=>el.remove());
+      return new XMLSerializer().serializeToString(node);
+    }
+    exportPlot.current=()=>{
+      const xml=capture(),{theme,style}=spec;
       const legend=legendBox({...theme,field:periodLabel(time,theme.field)},style,theme.legend.map(c=>legendLabel(theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
       const w=width+legend.width,h=Math.max(height,legend.height);
       const body='<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale(2)">'+legend.body+
         '<g transform="translate('+legend.width+' 0)">'+xml+'</g></g>';
       return encodeImage(body,legend,{width:w*2,height:h*2,dpi:144,show:false,x:0,y:0,scale:1},'png');
+    };
+    exportPlot.current.layout=field=>{
+      const xml=capture(),{theme,style}=spec;
+      const labels=theme.legend.map(c=>(c.label?legendLabel(theme,c.label,shortLabel,style)+' ':'')+'('+c.count+')');
+      const legend=transparent=>legendBox({...theme,field},
+        {...style,background:transparent?'none':style.background},labels,ink(transparent?paper:style.background));
+      const size=plotDimensions({width,height},{width:Math.min(1592,Math.floor(5000*width/height))});
+      const body=out=>'<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale('+
+        out.width/width+' '+out.height/height+')">'+xml+'</g>';
+      return {size,body,legend};
     };
     return ()=>{exportPlot.current=null};
   },[exportPlot,spec,width,height,paper]);

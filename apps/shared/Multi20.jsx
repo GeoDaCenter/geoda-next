@@ -2,6 +2,7 @@ import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './ti
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {canvasLayout} from './CanvasImage.jsx';
 import {plotDimensions} from './ImageDimensions.jsx';
+import {bitmap} from './image33.mjs';
 import {layoutImage} from './lisa-layout.mjs';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.jsx';
@@ -450,7 +451,10 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     const [moved]=next.splice(a,1);next.splice(b,0,moved);editAxes(next);
   }
   const [preview,previewImage]=useState(null);
+  const [format,chooseFormat]=useState('png');
+  const direct=conditional&&!micromap;
   function captureImage(){
+    if(micromap)return exportPlot.current.layout(legendTitle);
     return canvasLayout(exportPlot,display.background??background,legendTitle,spec.style,
       spec.theme.legend.map(c=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
   }
@@ -458,6 +462,13 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     const scene=captureImage();
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
+  }
+  function renderBmp(part,size,layout){
+    if(!direct)return renderLayout(size,layout,'bmp');
+    const canvas=exportPlot.current(display.background,true);
+    const {width,height}=canvas;
+    if(width*height>25000000)throw Error('Check image size and resolution.');
+    return bitmap(canvas.getContext('2d').getImageData(0,0,width,height),300);
   }
   async function act(action){
     warn('');
@@ -468,7 +479,9 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
         const values=categoryCodes(result.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
-      if(action==='image'&&(bubble||pc))return previewImage(captureImage());
+      if(action==='image'&&spec)return previewImage(captureImage());
+      if(action==='image'&&direct&&format==='bmp')
+        return await plotImage(false,renderBmp(),epoch,titles[kind],'bmp');
       const image=renderPng(action);
       await plotImage(action!=='image',image,epoch,titles[kind]);
     }catch(e){warn(e.message);}
@@ -490,8 +503,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     }
     return exportPlot.current(cube3?cube.background:display.background);
   }
-  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng,
-    (part,size,layout)=>renderLayout(size,layout,'bmp'));
+  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng,renderBmp);
   const Selector=pc?Variables68:Variables40;
   const pages=pc&&ready&&range.total>1&&<label className="pcp-pages">{t('Axes')}
     <select data-axis-page="" value={page} aria-label={t('Visible axes')} onChange={e=>{
@@ -597,7 +609,10 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {classes&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
       <button data-plot-selection="" onClick={()=>act('selection')}>{t('Save Selection')}</button>
       <button data-copy-plot="" disabled={!current||!result} onClick={()=>act('copy')}>{t('Copy Image to Clipboard')}</button>
-        <button data-save-plot="" disabled={!current||!result} onClick={()=>act('image')}>{t('Save Image As…')}</button>
+      {direct&&<label>{t('Format')}<select data-conditional-format="" value={format} onChange={e=>chooseFormat(e.target.value)}>
+        <option value="png">PNG</option><option value="bmp">BMP</option>
+      </select></label>}
+      <button data-save-plot="" disabled={!current||!result} onClick={()=>act('image')}>{t('Save Image As…')}</button>
       </>
     }}
     data-explore={kind} className="xp-root m20"

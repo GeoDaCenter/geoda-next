@@ -27,7 +27,7 @@
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4，导出版面见 15.5|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4，导出菜单见 16.5（15.5 合记）|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3，导出版面见 17.4（15.5 合记）|
-|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
+|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4，导出见 18.5|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3，分期指标见 19.17.2–19.19.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–5，含分期、缺期及固定纵轴|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–6，含分期选择与 148,104 对实测|
@@ -1870,6 +1870,12 @@ visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py
 - 旧版 Oaxaca 实开气泡图、3D Plot 和平行坐标图。对照[卷一 §8.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)、[图 8.11](https://lanselin.github.io/introbook_vol1/pics/pics08/08_11_3d.png)和[标准化 PCP](https://lanselin.github.io/introbook_vol1/pics/pics08/08_16_pcp_standard.png)。气泡图右键及 PCP Options → Save Image As 先开 Canvas Layout Preview，显示图例和透明背景均默认勾选。隐藏后透明选项禁用，Save 进入尺寸设置，默认宽 1592、300 dpi。3D Options 仅显示三项颜色，Next 保留原 PNG 扩展。
 - Next 在两种图中复用布局预览，拖动或方向键移动图例，以滑杆代替八个缩放柄，保留真实分类标题。按当前画布比例重新绘制当前页。MCP 和 WebMCP 的 geoda_plot_image 新增 layout（show、transparent、x、y、scale），可传宽或高及 dpi，支持 PNG、BMP。不带新选项沿用原图，part=legend 仍单独复制图例。
 - visit449 中文 Electron/Metal、英文 Chromium 均通过。分别在 800 px、150 dpi 的 BMP 上核对右上角图例开关，左半幅像素完全一致，右半幅有变化。校验越界、尺寸冲突、取消返回、图例开关、键盘位移、两种格式和 PNG 尺寸。桌面临时文件宽 1592，Web 下载解码 1592 × 1150。
+
+### 18.5　条件地图布局与另外三种条件图的直接保存 · 阶段 450
+
+- 先在旧版 Oaxaca 打开四个变量框，依次核对 Options → Copy Image / Save Image As。对照[卷一条件图](https://lanselin.github.io/introbook_vol1/conditionalplots.html)和[条件箱式地图截图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_24_condmap.png)。地图先显示布局与两个图例开关，Save 进入 1592 × 1332、300 dpi 尺寸框。直方图、散点图和箱线图直接选 BMP 或 PNG。
+- Next 条件地图按分面比例渲染，预览可调图例，常规复制保留侧栏。三种非地图直接选格式，默认 PNG（旧版 BMP）。geoda_plot_image 在四种图均支持 BMP，layout 和自定义尺寸仅适用于地图。
+- visit450 中英文双端核对四个图和 MCP / WebMCP 图像。Oaxaca 横向 peduc_20、纵向 pheal_20、ppov_20 箱式图四格 151/136/130/153，六类 17/124/144/143/142/0，地图 BMP 820 × 607，桌面 PNG 解码宽 1592。Web 第一次测试通过 fetch 读取下载链接失败，改在创建链接时截取 Blob，仅复测 Web，三种下载均解码到原始画布尺寸。
 
 ## 复核依据
 
