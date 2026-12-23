@@ -745,9 +745,10 @@ reduced-form expansion.
 
 ## Estimation and diagnostic controls
 
-- For TSLS and GM_Lag, `robust: "ogmm"` by default re-estimates the coefficients
-  with a second-stage weight built from first-stage IV residuals and
-  instruments. The tests cover individual and joint fits and separate TSLS.
+- For non-regime TSLS and GM_Lag, see phase 123 for the public OGMM
+  default. The explicit `ogmm_mode: "optimal"` estimator uses first-stage
+  IV residuals and instruments to construct second-stage weights.
+  Tests cover individual and joint fits and separate TSLS.
   The standalone oracle calls spreg.twosls_regimes._optimal_weight and
   recomputes reduced-form GM_Lag predictions using the updated coefficients.
 - For panel studies, `BSK_list` accepts "all", a test name or a list of
@@ -757,8 +758,8 @@ reduced-form expansion.
 - Single-decay NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
   requests the BFGS inverse SSE Hessian multiplied by SSE/n. The optional
   nested `options` object selects joint optimization with `gtol`, `maxiter`,
-  `c1`, `c2` and `xrtol`. Rust uses analytic gradients by default.
-  A positive `eps` selects a forward difference step, as in SciPy. Their last BFGS updates can differ. Limits
+  `c1`, `c2` and `xrtol`. See phases 118–119 for the gradient defaults
+  and the effect of `eps`. The last BFGS updates can differ. Limits
   for this path are 1e-6 absolute for covariance and 2e-5 for standard
   errors, each plus 1e-6 relative. Coefficients retain the phase 5 gate.
 - Lag models with impact reporting accept `spat_impacts: "all"` or a list
@@ -768,8 +769,8 @@ reduced-form expansion.
 - SKATER regression can use a precomputed symmetric `distances` matrix
   or `affinity` in (0,1], transformed by negative logarithm. Regression
   cuts still minimize residual sums of squares. The separate
-  `criterion: "attributes"` mode supports mean or median centers and sum,
-  mean or max reduction. It returns labels and cut scores. Singletons
+  `criterion: "attributes"` mode returns labels and cut scores. See phases
+  115 and 124 for the reduction options and stopping rule. Singletons
   require quorum 1 and an islands rule of ignore or increase in that mode.
   No regression coefficients are imputed for singleton regions.
 - The four directly verified retired names listed above are accepted as
