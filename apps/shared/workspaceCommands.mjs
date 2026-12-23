@@ -102,7 +102,7 @@ const perKind={...pairArgs,
   makespatial:['weights','indicator','transform','traceRepair','sourceClusters','shape','background'],
   scmeans:['spatialMode','clusterMethod','linkage','distance','weights','weight','indicator','k','epsg','starts','maxIterations','seed','neighborCount','transform','init','bound','boundField','traceRepair','sourceClusters','shape','background'],
   ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
-  dbscan30:['transform','distance','minPts','minSize','method','roles','radius','mapSpace','panel','shape','background'],
+  dbscan30:['transform','distance','minPts','minSize','method','roles','radius','autoRadius','mapSpace','panel','shape','background'],
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel','shape','background'],
   heat30:['radius','opacity','color','group','coreField']
 };
@@ -180,6 +180,7 @@ const plotArgs={
   treeOrientation:choice('right','top'),hierarchyPage:choice('tree','summary','map'),legacy_ward:bool,explain:bool,dissimilarity:bool,
   k:integer(2,20),linkage:choice('ward','single','complete','average','first'),order:choice('size','source'),
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
+  autoRadius:{...bool,description:'Use true to reset DBSCAN epsilon to the maximum nearest-neighbor distance. Omit radius.'},
   radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
   tieOrder:{...choice('current','classic'),description:'HDBSCAN equal-distance order. Classic reproduces older macOS GeoDa builds.'},
   mapSpace:choice('input','geography'),legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all','map','inspect'),
@@ -705,6 +706,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(analyses.includes(kind)&&(rows<2||rows>1000||names.length>32||o.k>rows||o.minPts>rows||o.minSize>rows))
     throw Error('Review the row count and cluster sizes');
   if(kind==='dbscan30'){
+    if(patch.autoRadius!==undefined){
+      if(!patch.autoRadius||patch.radius!==undefined)throw Error('Use autoRadius true without radius.');
+      o.radius='';
+    }
     if(patch.panel==='condensed'||patch.panel==='all'||patch.panel==='tree'&&o.method!=='star')throw Error('Choose a DBSCAN result panel');
     if(patch.method&&patch.method!==prior?.options.method&&!patch.panel)o.panel=o.method==='star'?'tree':'map';
     if(o.method==='star')o.roles=false;

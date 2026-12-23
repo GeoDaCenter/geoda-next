@@ -37,6 +37,7 @@ struct Options {
     min_pts: usize,
     min_size: usize,
     radius: Option<f64>,
+    threshold_only: bool,
     distance: String,
     transform: Transform,
     selection: String,
@@ -55,6 +56,7 @@ impl Default for Options {
             min_pts: 4,
             min_size: 4,
             radius: None,
+            threshold_only: false,
             distance: "euclidean".into(),
             transform: Transform::Raw,
             selection: "eom".into(),
@@ -445,6 +447,11 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     let o: Options = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
     let heat = o.method == Method::Heat;
+    if o.threshold_only
+        && (!matches!(o.method, Method::Dbscan | Method::Star) || o.radius.is_some())
+    {
+        return Err("Request automatic distance only for DBSCAN or DBSCAN*.".into());
+    }
     if o.tie_order == TieOrder::Classic && o.method != Method::Hdbscan {
         return Err("Classic edge ordering requires HDBSCAN.".into());
     }
@@ -504,12 +511,17 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
             if i != j {
                 min = min.min(v);
             }
-            dist.push(v);
+            if !o.threshold_only {
+                dist.push(v);
+            }
         }
         nearest = nearest.max(min);
-        if !heat {
+        if !heat && !o.threshold_only {
             core.push(*dist.select_nth_unstable_by(o.min_pts - 1, f64::total_cmp).1);
         }
+    }
+    if o.threshold_only {
+        return Ok(json!({"bandwidth":nearest}));
     }
     let radius = o.radius.unwrap_or(nearest);
     if o.method != Method::Heat && o.method != Method::Hdbscan && o.alpha != 1. {
@@ -599,6 +611,20 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
 #[cfg(test)]
 mod tests51 {
     use super::*;
+
+    #[test]
+    fn distance_preview_uses_the_fit_metric_without_assigning_clusters() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Prim49.geojson"))
+            .unwrap();
+        let fields = ["X".to_owned(), "Y".to_owned()];
+        for metric in ["euclidean", "manhattan"] {
+            let mut opts = json!({"method":"star","distance":metric,"thresholdOnly":true});
+            let preview = run(&ds, &fields, &opts).unwrap();
+            opts["thresholdOnly"] = json!(false);
+            let result = run(&ds, &fields, &opts).unwrap();
+            assert_eq!(preview, json!({"bandwidth": result["radius"]}));
+        }
+    }
 
     #[test]
     fn nine_points_directed_paths_and_provisional_noise() {

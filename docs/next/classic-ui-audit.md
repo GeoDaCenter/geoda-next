@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1676,6 +1676,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 对照卷二 [图 5.14](https://lanselin.github.io/introbook_vol2/pics/pics23/23_14_variable_settings.png) 和[图 6.13](https://lanselin.github.io/introbook_vol2/pics/pics24/24_13_kmeans_varsetting.png)。旧版 Oaxaca 启用几何质心时显示 1.00、Auto Weighting 与 OaxacaDR392。Ward 锁定欧氏距离，切换 Average 后距离可选，质心保持启用。四种连接分别为 Single、Ward、Complete、Average。关闭后原图保留。
 - 三个入口均保留原窗口，独立设置可重新选变量，带入聚类数、变换、连接与距离或搜索参数。加权 K Means 和 K Medians 说明固定初始化、距离及未继承的 PCA 和下限。共享 Rust spatial21 调用现有层次聚类，L1 按权重缩放各列，L2 按权重平方根缩放。MCP / WebMCP scmeans 的 clusterMethod=ward 接受 linkage 和 distance，Ward 拒绝曼哈顿。加权结果展示分区，尚无加权树拖拽切分。
 - 阶段 419 中文 Electron/Metal 和英文 Chromium/Wasm，ChicagoCCA 77 行。0.35 时两端组数逐项一致，均值 29/19/18/11，中位数 23/22/18/14，平均连接 49/20/4/4，单连接 71/4/1/1，全连接 37/18/18/4，Ward 30/22/18/7。权重 0 的平均连接曼哈顿与普通结果逐对同簇关系完全一致。验证切换 Ward 还原欧氏及非法更新拒绝。证据 runs/phase419/{desktop.json,web.json,average.png}。
+
+### 19.9.2 / 19.10.2　DBSCAN、DBSCAN* 与 HDBSCAN 年度变量和自动阈值 · 阶段 420
+
+- 旧版 GeoDa 两个设置窗列出 p_PHA (2000)、(2010)、(2020)。Oaxaca Shift 连选三期，切换 DBScan* 后最小簇大小可改，标准化 Z、欧氏、4/4，Run 后显示 2.48284 并启用 Save/Show Map。旧版 DBScanDlg::OnSelectVars 用 GetMinThreshold 计算最近邻距离的最大值，树切割还允许回写。HDBScan 默认 10/10，三个标签页。对照卷一 [DBSCAN 设置](https://lanselin.github.io/introbook_vol1/pics/pics19/19_07_dbscan_settings.png) 和 [HDBSCAN 凝聚树](https://lanselin.github.io/introbook_vol1/pics/pics19/19_21_condense_tree.png)。
+- Next 普通数据默认空选，保留 ItalyBanks 示例预设。选项与摘要显示组名和年份，summary.inputLabels 与原始字段一一对应。Rust thresholdOnly 在正式计算前只返回 max-min，界面显示建议值，手动值不随距离变更被覆盖，允许恢复自动。MCP / WebMCP geoda_view_update 的 autoRadius=true 与 radius 互斥。
+- 只跑新增 Rust 距离预览测试，欧氏和曼哈顿均匹配实际计算。阶段 420 中文 Electron/Metal 和英文 Chromium/Wasm 均为 570 行，欧氏 2.482836771528813（与旧版显示精度一致），曼哈顿 3.2973468808746165。DBSCAN* 自动、普通 0.5、普通曼哈顿自动、HDBSCAN 10/10 的噪声数分别为 3、61、0、395。未核对旧版逐行标签。证据 runs/phase420/{preview.log,star.png,desktop.json,web.json}。
 
 ## 复核依据
 

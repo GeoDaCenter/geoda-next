@@ -1,4 +1,12 @@
 {
+  "Projected points": "投影点",
+  "Distance in projected metres": "距离单位为投影米",
+  "Distance in transformed coordinate units": "使用变换后的坐标单位",
+  "Web Mercator uses projected metres. Distortion increases with latitude. Use local X/Y fields for ground distances.": "Web Mercator 以米为投影单位。纬度越高，变形越大。如需地面距离，请使用当地平面坐标 X、Y。",
+  "Standardize the attributes, then fit two dimensions. Transformation below applies to the scores.": "先将属性标准化，再拟合两个维度。下方的变换应用于拟合得分。",
+  "Restore automatic distance": "恢复自动距离",
+  "Distance suggestion unavailable. Run to check the inputs.": "无法预估距离，请运行并检查输入。",
+  "Review the restored fields and press Run to recompute.": "请核对恢复的字段，点击运行以重新计算。",
   "Search history": "搜索记录",
   "trials": "次试算",
   "Connected": "已连通",
