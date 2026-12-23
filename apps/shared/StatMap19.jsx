@@ -14,7 +14,9 @@ import {CoFields,CoDialog} from './CoFields.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
-import {inside} from './rectangle.mjs';
+import {containsCenter,inside} from './rectangle.mjs';
+import {StudySelection} from './ConnectivitySave.jsx';
+import {ShapeOptions} from './LisaOptions.jsx';
 import {useWindowBase} from './WindowBase.jsx';
 import {useSvgNavigation} from './CartogramNavigation.jsx';
 import {useLisaLayers} from './LisaLayers.jsx';
@@ -46,8 +48,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const localColors=useState({});
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
+  const hitTest=tools?.single?containsCenter:inside;
   const {bind,overlay}=useBrush(layout,
-    box=>radius?cartogramHits(layout,box,links.shape):locations.flatMap((p,i)=>inside(box,p,links.shape)?[i]:[]),
+    box=>radius?cartogramHits(layout,box,links.shape):locations.flatMap((p,i)=>hitTest(box,p,links.shape)?[i]:[]),
     radius?{...links,circleSelection:true}:links,
     radius?([x,y],slot,mode)=>{
       const hits=cartogramHits(layout,[x,y,x,y],'circle');
@@ -454,6 +457,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
+  const [shape,setShape]=useState(opts?.shape??'rectangle');
+  const [saveSelection,promptSelection]=useState(false);
   const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
   const [ratio,resizeMap]=useState(null);
   const [refresh,redraw]=useState(0);
@@ -467,12 +472,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{camera,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{camera,shape,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -494,6 +499,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     active.current=['start','preview'].includes(phase);
   }
   const links={
+    shape:single?shape:'rectangle',
     onPreview:(s,m)=>emit(active.current?'preview':'start',s,m),
     onSelect:(s,m)=>emit(active.current?'finish':'select',s,m),
     onCancel:()=>{if(active.current)emit('cancel');}
@@ -545,7 +551,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,single,...(single?{stack,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+    ...(single?{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
@@ -560,6 +567,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     </details>}
     {naturalBreaks&&<label><input type="checkbox" data-natural-classic="" checked={natural==='classic'}
       onChange={e=>classify(style,k,e.target.checked?'classic':'exact')}/>{t('Use classic natural breaks')}</label>}
+    {single&&<button data-map-selection="" onClick={()=>promptSelection(true)}>{t('Save Selection')}</button>}
     {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>{t('Save Categories…')}</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
     {match&&<>
@@ -586,6 +594,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {savingCodes&&coloc&&<SaveCodes match close={()=>saveCodes(false)} save={saveMatch}/>}
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
+    {saveSelection&&<StudySelection state={state} run={query} close={()=>promptSelection(false)}/>}
     {single&&backdrop.prompt}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
     <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>
