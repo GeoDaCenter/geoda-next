@@ -487,17 +487,17 @@ function viewState(kind,fields,options={},rect){
   if(kind==='colocation')view.options=coOptions(fields,options);
   if(kind==='averages'){
     const {meanGroups=['selected','unselected'],periods=[0,0],seriesName='',fixed=true,
-      valueRange=[],axisDigits=2,showSettings=true}=options;
+      valueRange=[],axisDigits=2,axisFixed=false,showSettings=true}=options;
     if(!fields.length||fields.length>4096||new Set(fields).size!==fields.length||
        typeof seriesName!=='string'||seriesName.length>1024||(fields.length>2&&!seriesName)||
        !Array.isArray(meanGroups)||meanGroups.length!==2||
        !meanGroups.every(g=>['selected','unselected','all'].includes(g))||
        (meanGroups.includes('all')&&!meanGroups.every(g=>g==='all'))||
        !Array.isArray(periods)||periods.length!==2||!periods.every(i=>Number.isInteger(i)&&i>=0&&i<fields.length)||
-       typeof fixed!=='boolean'||typeof showSettings!=='boolean'||!Number.isInteger(axisDigits)||axisDigits<0||axisDigits>6||
+       typeof fixed!=='boolean'||typeof axisFixed!=='boolean'||typeof showSettings!=='boolean'||!Number.isInteger(axisDigits)||axisDigits<0||axisDigits>6||
        !Array.isArray(valueRange)||valueRange.length!==0&&
           (valueRange.length!==2||!valueRange.every(Number.isFinite)||valueRange[0]>=valueRange[1]))return null;
-    view.options={meanGroups,periods,seriesName,fixed,valueRange,axisDigits,showSettings};
+    view.options={meanGroups,periods,seriesName,fixed,valueRange,axisDigits,axisFixed,showSettings};
   }
   if(kind==='movie'){
     if(fields.length!==1&&fields.length!==2)return null;

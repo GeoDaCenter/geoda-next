@@ -1,4 +1,7 @@
 {
+  "Min value of Y axis": "Y 轴最小值",
+  "Max value of Y axis": "Y 轴最大值",
+  "Adjust Value Range of Y Axis": "调整 Y 轴范围",
   "Not binary": "非二元变量",
   "Show Neighbors": "显示邻居",
   "Core + joins": "核心与匹配邻居",

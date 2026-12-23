@@ -1,3 +1,7 @@
+import {useDark} from './Appearance.jsx';
+import {plotScale} from './plot-number.mjs';
+import {PlotDialog,PrecisionDialog} from './PlotSettings.jsx';
+import {groupOf} from './time20.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {usePlotText} from './locale.jsx';
 import {registerLisaMap} from './lisa-image.mjs';
@@ -9,19 +13,39 @@ import {reportText} from './AverageReport.jsx';
 import {Save116} from './Save116.jsx';
 
 const groups={all:'All',selected:'Selected',unselected:'Unselected'};
-const color={all:'#1a2e46',selected:'#c53337',unselected:'#205bbb'};
+const day={all:'#1a2e46',selected:'#b12a32',unselected:'#184eab'};
+const night={all:'#e3edf9',selected:'#ff9393',unselected:'#80bfff'};
 const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
 const prob=p=>p==null?'—':p<.0001?'< 0.0001':fmt(p,4);
-function domain(values){
-  const valid=values.filter(Number.isFinite);
-  const lo=Math.min(...valid,0),hi=Math.max(...valid,0);
-  if(hi===lo)return [-1,1];
-  return [lo<0?lo-.08*(hi-lo):lo,hi>0?hi+.08*(hi-lo):hi];
+// LineChartCanvas pads the displayed means by 10%, then uses four
+// intervals. A missing group contributes a baseline, not a fitted mean.
+function meanRange(periods,all){
+  const values=periods.flatMap(p=>all?[p.all.mean]:[p.all.mean,p.selected.mean??0,p.unselected.mean??0]).filter(Number.isFinite);
+  if(!values.length)return [0,100];
+  const lo=Math.min(...values),hi=Math.max(...values),pad=(hi-lo)*.1;
+  return [lo>=0?Math.max(0,lo-pad):lo-pad,hi+pad];
 }
 
-function Chart({name,periods,labels,first,last,range,digits,all,choose,rows}){
+function RangeDialog({axis,limits:custom,apply,close}){
   const t=usePlotText();
-  const [lo,hi]=range,n=periods.length;
+  const [limits,set]=useState(custom.length?custom.map(String):[String(axis.minimum),String(axis.maximum)]);
+  const valid=limits.every(s=>s!==''&&Number.isFinite(+s))&&+limits[0]<+limits[1]&&Number.isFinite(+limits[1]-limits[0]);
+  const title=t('Adjust Value Range of Y Axis');
+  return <PlotDialog title={title} close={close}>
+    <form data-average-range="" onSubmit={e=>{e.preventDefault();if(valid)apply(limits.map(Number))}}>
+      <strong>{title}</strong>
+      {['Min value of Y axis','Max value of Y axis'].map((label,i)=><label key={label}>{t(label)}
+        <input type="number" step="any" required value={limits[i]} onChange={e=>set(limits.map((x,j)=>i===j?e.target.value:x))}/>
+      </label>)}
+      {!valid&&<span role="alert">{t('Enter a minimum below the maximum.')}</span>}
+      <footer><button type="button" onClick={close}>{t('Close')}</button><button type="submit" disabled={!valid}>{t('OK')}</button></footer>
+    </form>
+  </PlotDialog>;
+}
+
+function Chart({color,name,periods,labels,first,last,axis,all,choose,rows}){
+  const t=usePlotText();
+  const {minimum:lo,maximum:hi}=axis,n=periods.length;
   const x=i=>76+(i+.5)*372/n,y=v=>325-295*(v-lo)/(hi-lo);
   const stride=Math.max(1,Math.ceil(n/7));
   return <svg viewBox="0 0 474 368" aria-label={t('Averages for')+' '+name} role="img">
@@ -30,11 +54,11 @@ function Chart({name,periods,labels,first,last,range,digits,all,choose,rows}){
       {periods[i][g].mean!=null&&periods[i][g].mean>=lo&&periods[i][g].mean<=hi&&
         <circle cx={x(i)} cy={y(periods[i][g].mean)} r="7" opacity=".65"/>}
     </g>)}
-    {Array.from({length:6},(_,j)=>{
-      const v=lo+(hi-lo)*j/5;
-      return <g key={j}><line x1="76" x2="448" y1={y(v)} y2={y(v)} stroke="#dbe6ed"/>
-        <text x="67" y={y(v)+4} textAnchor="end">{fmt(v,digits)}</text></g>;
-    })}
+    <text transform="translate(15 178) rotate(-90)" textAnchor="middle">{name}</text>
+    {axis.ticks.map((v,j)=><g key={j}>
+      <line x1="71" x2="76" y1={y(v)} y2={y(v)} stroke="currentColor"/>
+      <text data-average-tick="" transform={'translate(62 '+y(v)+') rotate(-90)'} textAnchor="middle">{axis.labels[j]}</text>
+    </g>)}
     <path d="M76 24V325H448" stroke="#526c87" fill="none"/>
     {labels.map((label,i)=><g key={i}>
       {(i%stride===0||i===first||i===last)&&<text textAnchor="middle" y="346" x={x(i)}>{String(label).slice(0,12)}</text>}
@@ -58,6 +82,7 @@ function Chart({name,periods,labels,first,last,range,digits,all,choose,rows}){
 export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatistics,view,record,revision}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
+  const color=useDark()?night:day;
   const [inline,setInline]=useState(false),[confirm,ask]=useState(false);
   const saved=view?.options??{};
   const restoreSeries=saved.seriesName&&time?.groups.some(g=>g.name===saved.seriesName&&
@@ -71,8 +96,10 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const [left,group1]=useState(all?'selected':saved.meanGroups?.[0]??'selected');
   const [right,group2]=useState(all?'unselected':saved.meanGroups?.[1]??'unselected');
   const [output,show]=useState(false),[saveResults,include]=useState(false);
-  const [setup,config]=useState(saved.showSettings??true),[custom,define]=useState(!!saved.valueRange?.length),[fixed,lock]=useState(saved.fixed??true);
-  const [limits,range]=useState(saved.valueRange?.length?saved.valueRange.map(String):['0','100']),[precision,digits]=useState(saved.axisDigits??2);
+  const [setup,config]=useState(saved.showSettings??true),[fixed,lock]=useState(saved.fixed??true);
+  const [limits,range]=useState(saved.valueRange??[]),[precision,digits]=useState(saved.axisDigits??2);
+  const [axisFixed,setAxisFixed]=useState(saved.axisFixed??false),[panel,edit]=useState('');
+  const custom=limits.length===2;
   const [result,set]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()),submit=useRef(run);
   submit.current=run;
@@ -89,13 +116,14 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const current=result?.request===request;
   saving.current=current&&file?.request===request;
   const fit=result?.options===options?result.fit:null;
-  const initialRange=useMemo(()=>{
-    let lo=Infinity,hi=-Infinity;
-    for(const f of names)for(const value of data.columns[f]||[])if(Number.isFinite(value)){
-      lo=Math.min(lo,value);hi=Math.max(hi,value);
-    }
-    return domain([lo,hi]);
-  },[data.columns,JSON.stringify(names)]);
+  const automatic=meanRange(fit?.periods??[],all);
+  const scaleKey=JSON.stringify([names,all]);
+  const held=useRef(null);
+  React.useLayoutEffect(()=>{
+    if(fit&&(!fixed||held.current?.key!==scaleKey))held.current={key:scaleKey,limits:automatic};
+  },[fit,fixed,scaleKey]);
+  const bounds=custom?limits:fixed&&held.current?.key===scaleKey?held.current.limits:automatic;
+  const yAxis=plotScale(...bounds,precision,axisFixed,4);
   useEffect(()=>{
     let stale=false;
     show(false);ask(false);
@@ -112,7 +140,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     return ()=>{stale=true;};
   },[request]);
   function reset(value){
-    variable(value);second('');from(0);to(all&&value.startsWith('time:')?1:0);define(false);
+    variable(value);second('');from(0);to(all&&value.startsWith('time:')?1:0);range([]);
   }
   function grouping(isAll){
     setAll(isAll);group1('selected');group2('unselected');from(0);
@@ -133,14 +161,11 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       prepare({panel,results:withFit,request});
     }catch(e){warn(e.message);}
   }
-  const values=fit?.periods.flatMap(p=>Object.keys(groups).map(g=>p[g].mean))||[];
-  const valid=limits.every(s=>s!==''&&Number.isFinite(+s))&&+limits[0]<+limits[1];
-  const bounds=custom&&valid?limits.map(Number):fixed?initialRange:domain(values);
-  const recipe=JSON.stringify({periods:[a,b],meanGroups:[g1,g2],fixed,axisDigits:precision,
-    seriesName:series?.name||'',showSettings:setup,valueRange:custom&&valid?bounds:[]});
+  const recipe=JSON.stringify({periods:[a,b],meanGroups:[g1,g2],fixed,axisDigits:precision,axisFixed,
+    seriesName:series?.name||'',showSettings:setup,valueRange:limits});
   useEffect(()=>{
-    if(current&&fit)record?.(names,JSON.parse(recipe),{revision,...fit});
-  },[current,fit,recipe,revision]);
+    if(current&&fit)record?.(names,JSON.parse(recipe),{revision,...fit,yAxis,periodLabels:labels,omittedPeriods:gaps});
+  },[current,fit,recipe,revision,JSON.stringify([labels,gaps])]);
   const rows=[[g1,a],[g2,b]];
   const comparison=fit?.comparison, did=fit?.interaction;
   const report=did||fit?.dummy;
@@ -175,23 +200,25 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       return {...output,columns:panel.columns,total:panel.n,format,extension,base64:fileContent(bytes)};
     }});
   },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b],t]);
-  const fields=cols.map(c=><option key={c}>{c}</option>);
+  const fields=cols.filter(c=>c===field||c===extra||!groupOf(time,c)).map(c=><option key={c}>{c}</option>);
   const periods=labels.map((l,i)=><option key={i} value={i}>{l}</option>);
   const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{t(setup?'Hide Parameters':'Parameters…')}</button>;
-  return <WindowFrame className="avg20" aria-busy={!current} count={selected.length} onClose={onClose}
+  return <WindowFrame className="avg20" locked={!!panel} aria-busy={!current} count={selected.length} onClose={onClose}
     pageLabel={t} heading={t('Averages Chart')+' · '+title} shortcuts={parameters}
     actions={<>{parameters}
       <label><input type="checkbox" data-inline-report="" checked={inline} onChange={e=>{setInline(e.target.checked);show(false)}}/>{t('Inline report')}</label>
       <button disabled={!current||!report} onClick={()=>runReport()}>{t('Run Diff-in-Diff Test…')}</button></>}
     pages={{'Axis Options':<>
       <label><input type="checkbox" checked={fixed} onChange={e=>lock(e.target.checked)}/>{t('Fixed scale over time')}</label>
-      <label><input type="checkbox" checked={custom} onChange={e=>define(e.target.checked)}/>{t('Enable User Defined Value Range of Y-Axis')}</label>
-      {custom&&['Min','Max'].map((label,i)=><label key={i}>{label}<input type="number" step="any" value={limits[i]}
-        onChange={e=>range(limits.map((x,j)=>i===j?e.target.value:x))}/></label>)}
-      {custom&&!valid&&<span role="alert">{t('Enter a minimum below the maximum.')}</span>}
-      <label>{t('Set Display Precision of Y-Axis')}<select value={precision} onChange={e=>digits(+e.target.value)}>
-        {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
+      <label><input type="checkbox" data-enable-y="" checked={custom} onChange={e=>e.target.checked?edit('range'):range([])}/>{t('Enable User Defined Value Range of Y-Axis')}</label>
+      <button data-adjust-y="" disabled={!custom} onClick={()=>edit('range')}>{t('Adjust Value Range of Y-Axis')}</button>
+      <button data-precision-y="" onClick={()=>edit('precision')}>{t('Set Display Precision of Y-Axis')}</button>
     </>}}>
+    {panel&&<div className="xp-root" style={{display:'contents'}}>
+    {panel==='range'&&<RangeDialog axis={yAxis} limits={limits} close={()=>edit('')} apply={v=>{range(v);edit('')}}/>}
+    {panel==='precision'&&<PrecisionDialog digits={precision} fixed={axisFixed} max={6}
+      apply={(v,f)=>{digits(v);setAxisFixed(f)}} close={()=>edit('')}/>}
+    </div>}
     <style>{css}</style>
     {error&&<div role="alert">{error}</div>}
     <main inert={confirm} style={!setup?{gridTemplateColumns:'1fr'}:undefined}>
@@ -235,11 +262,13 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
         {!!fit?.omitted&&<small>{fit.omitted} {t('incomplete records omitted for all periods.')}</small>}
       </aside>
       <section className="av-graph">
-        <strong>{series?.name||field}</strong>
-        {fit&&<Chart name={series?.name||field} periods={fit.periods} labels={labels} first={a} last={b}
-          range={bounds} digits={precision} all={all} rows={rows} choose={i=>{from(i);to(i);}}/>}
+        {fit&&<Chart color={color} name={series?.name||field} periods={fit.periods} labels={labels} first={a} last={b}
+          axis={yAxis} all={all} rows={rows} choose={i=>{from(i);to(i);}}/>}
         <div>{Object.entries(groups).map(([g,label])=>(!all||g==='all')&&<span key={g} style={{color:color[g]}}>● {t(label)} </span>)}</div>
-        {custom&&values.some(x=>x!=null&&(x<bounds[0]||x>bounds[1]))&&<p>{t('Some means fall outside the chosen axis range.')}</p>}
+        {custom&&fit?.periods.some(p=>(all?['all']:Object.keys(groups)).some(g=>{
+          const x=p[g].mean;
+          return x!=null&&(x<yAxis.minimum||x>yAxis.maximum);
+        }))&&<p>{t('Some means fall outside the chosen axis range.')}</p>}
       </section>
     </main>
     {confirm&&current&&<section role="alertdialog" className="av-report av-confirm" aria-label={t('Save Test Results')}>

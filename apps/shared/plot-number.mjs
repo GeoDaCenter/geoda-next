@@ -24,15 +24,15 @@ export function scatterAxis(values,limits,digits,fixed){
 
 // Classic GenUtils::AxisScale. Data limits (including fences) come from
 // Rust. Rounding the drawing domain must never change outlier membership.
-export function plotScale(low,high,digits=2,fixed=false){
+export function plotScale(low,high,digits=2,fixed=false,intervals=5){
   const span=high-low;
   const unit=10**(Math.floor(Math.log10(span))-1);
   let minimum,maximum,ticks;
   if(span>0&&unit>0&&Number.isFinite(unit)){
     minimum=Math.floor(low/unit)*unit;
     maximum=Math.ceil(high/unit)*unit;
-    const step=Math.max(1,Math.floor((maximum-minimum)/unit/5))*unit;
-    ticks=Array.from({length:minimum+6*step<=maximum?7:6},(_,i)=>minimum+i*step);
+    const step=Math.max(1,Math.floor((maximum-minimum)/unit/intervals))*unit;
+    ticks=Array.from({length:minimum+(intervals+1)*step<=maximum?intervals+2:intervals+1},(_,i)=>minimum+i*step);
   }else{
     const pad=Math.max(.05,Math.abs(low)*Number.EPSILON);
     minimum=Math.floor((low-pad)*10)/10;
