@@ -19,6 +19,7 @@ import {pointPicker} from './pointPicker.ts';
 import {registerLisaMap} from './lisa-image.mjs';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
+import {MapColors,useLisaPerimeter} from './LisaAppearance.jsx';
 import {useMatchHeat} from './MatchHeat.jsx';
 import {mapHeatStyle,mapShapeStyle} from './view-state.cjs';
 import {useShapeLayers} from './ShapeLayers.jsx';
@@ -113,6 +114,16 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [imageError,reportImageError]=useState('');
   const surface=useRef(null);
   const stack=tools?.stack;
+  const mapAppearance={
+    summary:{outlines:visual?.outlines,boundary:visual?.boundary,background:visual?.map_background},
+    configure:({outlines,boundary,background})=>tools.changeAppearance(old=>({
+      ...old,
+      ...(outlines!=null?{outlines,boundary:false}:{}),
+      ...(boundary!=null?{boundary}:{}),
+      ...(background?{map_background:background}:{})
+    }))
+  };
+  const border=useLisaPerimeter(layout,mapAppearance,tools?.zoom??1,tools?.single&&!!areas&&!visual.outlines);
   React.useLayoutEffect(()=>{
     const svg=navigation?.ref?.current;
     if(!svg||!tools?.resizeMap)return;
@@ -179,7 +190,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {!tools?.single&&backdrop?.controls}{settingsButton}
     </>}
-    pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
+    pageLabel={tools?.t} pages={tools?.single?{...tools.pages,Color:<MapColors appearance={mapAppearance} areas={!!areas}/>} :tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
       {output&&<>
         <button data-cart-copy={style.cartogram?'':undefined} data-map-copy={tools.single?'':undefined} onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
@@ -192,7 +203,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     {preview&&<div className="xp-root" style={{display:'contents'}}>
       <LisaLayoutPreview vector mapTitle={tools.single} scene={preview} plotTitle={output} epoch={tools.epoch} close={()=>showPreview(null)}/>
     </div>}
-    {editing!=null&&legendTheme&&<LegendOptions independent cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
+    {editing!=null&&legendTheme&&<LegendOptions independent allowBoundary={tools?.single&&!!areas} cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
       apply={next=>{
         const {colors,order,...appearance}=next??{};
         paint(colors?{...colors}:{});
@@ -210,6 +221,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
+      {stack?.visible!==false&&!network?.graph?.hidden&&border?.artwork}
       {tools?.heat?.top&&tools.heat.circles}{tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>

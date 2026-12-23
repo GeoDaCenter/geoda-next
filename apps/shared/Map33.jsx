@@ -91,7 +91,7 @@ function Palettes106({theme,colors,change}){
   </div>;
 }
 
-export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,cartogram=false}){
+export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,allowBoundary=!independent,cartogram=false}){
   const t=usePlotText();
   const [style,set]=useState(()=>mapStyle(theme));
   const ownStroke=style.categoryOutlines?.[index];
@@ -173,7 +173,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
         <label>{t('Legend Background Color')}<input type="color" id="legend-bg" value={visual.background} onChange={e=>change({background:e.target.value})}/></label>
         <label>{t('Outlines Visible')}<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
         <label>{t('Map Background')}<input id="map-background" type="color" value={visual.map_background} onChange={e=>change({map_background:e.target.value})}/></label>
-        {!independent&&<label>{t('Show Map Boundary')}<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
+        {allowBoundary&&<label>{t('Show Map Boundary')}<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
           onChange={e=>change({boundary:e.target.checked})}/></label>}
         <label>{t('Display Precision')}<select id="legend-precision" value={style.precision??''}
             onChange={e=>change({precision:e.target.value===''?null:+e.target.value})}>

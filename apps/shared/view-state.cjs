@@ -642,6 +642,10 @@ function viewState(kind,fields,options={},rect){
       for(const key of ['outline','background','map_background'])
         if(/^#[0-9a-f]{6}$/i.test(a[key]))style[key]=a[key];
       for(const key of ['outlines','scientific'])if(typeof a[key]==='boolean')style[key]=a[key];
+      if(kind==='mapView'&&a.boundary!=null){
+        if(typeof a.boundary!=='boolean'||a.boundary&&style.outlines!==false)return null;
+        style.boundary=a.boundary;
+      }
       if(Number.isInteger(a.precision)&&a.precision>=0&&a.precision<=15)style.precision=a.precision;
       if(Object.keys(style).length)view.options.appearance=style;
     }

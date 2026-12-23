@@ -92,7 +92,7 @@ const perKind={...pairArgs,
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','axisFixed','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:[...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  mapView:['outlines','boundary','background',...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['syncFields','naturalBreaks','selectionAlpha','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['movieAction','frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
@@ -357,7 +357,7 @@ export const workspaceTools=[
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
   tool('time_seek','Move the Time Player to a zero-based period. Set showPlayer=true to open or raise the clock and grouping editor together. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
     {epoch,index:integer(0,4095),showPlayer:bool},['epoch','index']),
-  tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. On point maps (up to 10000 rows) set heatMap:true and choose heatAuto:true for degrees, heatRadius or a nonnegative coreField with heatUnit deg/m/km. Use heatSingle, heatColor, heatOpacity, heatTop, heatOutline and heatStroke. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
+  tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. On point maps (up to 10000 rows) set heatMap:true and choose heatAuto:true for degrees, heatRadius or a nonnegative coreField with heatUnit deg/m/km. Use heatSingle, heatColor, heatOpacity, heatTop, heatOutline and heatStroke. Set background for the map, legendBackground for its key. Use outlines or polygon boundary, mutually exclusive. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
@@ -792,6 +792,16 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     }
   }
   if(kind==='mapView'){
+    if(patch.outlines!=null||patch.boundary!=null||patch.background||patch.categoryOutlines?.some(Boolean)){
+      const stroke=patch.categoryOutlines?.some(Boolean);
+      if(patch.boundary&&(patch.outlines||stroke)||stroke&&patch.outlines===false)throw Error('Choose outlines or boundary.');
+      const a=o.appearance={...o.appearance};
+      if(patch.background)a.map_background=patch.background;
+      if(patch.outlines!=null)a.outlines=patch.outlines;
+      if(patch.boundary!=null)a.boundary=patch.boundary;
+      if(patch.boundary)a.outlines=false;
+      if(patch.outlines||stroke)a.boundary=false;
+    }
     if(o.style==='themeless'&&preset)throw Error('Choose a classified map to use a palette');
     if(patch.k!=null&&(!variableClasses.includes(o.style)||patch.k>10))throw Error('Choose 2–10 classes for Quantile, Natural Breaks or Equal Intervals');
     if(!variableClasses.includes(o.style))delete o.k;
@@ -2528,12 +2538,19 @@ export async function workspaceCommand(name,args,host){
     if(regionKinds.includes(kind)||partitions.includes(kind)||kind==='ward'||kind==='dbscan30'||kind==='hdbscan30')lisaRun={result:{fit}};
   }
   if(['mapView','neighborMatch'].includes(next.kind)&&next.options.heatMap&&initial.rows>10000)throw Error('Heat Map supports up to 10000 points.');
-  if(next.kind==='mapView'&&['meanCenters','centroids','spanningTree','thiessen','heatMap'].some(k=>next.options[k])){
-    if(initial.rows>50000||next.options.thiessen&&initial.rows>4096)throw Error('Too many records for this geometry overlay.');
-    if(next.options.thiessen||next.options.heatMap){
+  if(next.kind==='mapView'){
+    const {meanCenters,centroids,spanningTree,thiessen,heatMap,appearance,basemap}=next.options;
+    if(initial.rows>50000&&(meanCenters||centroids||spanningTree)||initial.rows>4096&&thiessen)
+      throw Error('Too many records for this geometry overlay.');
+    if(thiessen||heatMap||appearance?.boundary||basemap==='maplibre'){
       const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
       current();
-      if(outline.outlines)throw Error('Heat Map and Thiessen Polygons require points.');
+      if(!outline.outlines&&appearance?.boundary)throw Error('Show Map Boundary requires polygons.');
+      if(outline.outlines&&(thiessen||heatMap))throw Error('Heat Map and Thiessen Polygons require points.');
+      if(basemap==='maplibre'){
+        const [x,y,w,h]=mapLayout(outline,true).extent,t=Math.PI/8;
+        if(x< -t||x+w>t||y< -4*t||y+h> -t)throw Error('Invalid extent for the offline Western Europe tiles');
+      }
     }
   }
   if(['mapView','neighborMatch'].includes(next.kind)){
@@ -2543,12 +2560,6 @@ export async function workspaceCommand(name,args,host){
         if(rows.some(({values:[v]})=>!Number.isFinite(v)||v<0))throw Error('Select a complete, nonnegative core distance variable.');
       }
     }
-  }
-  if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
-    const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
-    current();
-    const [x,y,w,h]=mapLayout(outline,true).extent,t=Math.PI/8;
-    if(x< -t||x+w>t||y< -4*t||y+h> -t)throw Error('Invalid extent for the offline Western Europe tiles');
   }
   // Preflight the Rust calculation once. Send that result to the renderer,
   // never to a saved project. Display edits reuse the permutation sample.
