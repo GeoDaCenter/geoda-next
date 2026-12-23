@@ -239,7 +239,7 @@ export async function readLisaMap(args){
   let {page}=args;
   const panel=panels.get(key(id,map));
   if(!panel)throw Error(map==='plot'?'Closed or hidden plot.':'Closed or hidden Local Moran map.');
-  if(map==='averages'||map==='neighbors'||map==='plot'){
+  if(map==='averages'||map==='neighbors'||map==='plot'||map==='mapPick'){
     const result=await panel.read(args);
     if(panels.get(key(id,map))!==panel)throw Error('Analysis changed. Read again.');
     return result;

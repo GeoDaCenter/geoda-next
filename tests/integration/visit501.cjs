@@ -14,7 +14,7 @@ async function mapBrush({call,toolbar,drive,menu,capture}){
   const id=view.id;
   const brush=async(shape,bounds,revision)=>call('geoda_spatial_select',{epoch,id,shape,bounds,revision:revision??(await state()).revision});
   const start=await state();
-  if(await brush('line',[.5,.5,.5,.5]).then(()=>true,()=>false))throw Error('Ambiguous drag');
+  if(await brush('line',[-.5,.5,.5,.5]).then(()=>true,()=>false))throw Error('Outside layout');
   const counts={};
   for(const [shape,bounds] of [['circle',[.5,.5,.63,.54]],['line',[.35,.25,.66,.73]],['rectangle',[.62,.63,.41,.36]]]){
     const api=await brush(shape,bounds);

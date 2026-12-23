@@ -15,6 +15,8 @@ import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {containsCenter,inside} from './rectangle.mjs';
+import {pointPicker} from './pointPicker.ts';
+import {registerLisaMap} from './lisa-image.mjs';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
@@ -49,14 +51,48 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const localColors=useState({});
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
+  const [hovering,showHits]=useState([]);
+  const points=useMemo(()=>tools?.single&&!areas?pointPicker(locations):null,[tools?.single,locations,areas]);
+  function mapHits(point){
+    const svg=navigation.ref.current;
+    if(!svg||tools.stack.visible===false)return [];
+    if(points)return points(point,svg.getScreenCTM()?.a||1);
+    const p=new DOMPoint(...point);
+    return Array.from(svg.querySelectorAll('path[data-slot]')).filter(path=>path.isPointInFill(p))
+      .map(path=>Number(path.dataset.slot));
+  }
+  function mapHover(e){
+    if(!tools?.single||!tools.status||tools.mode!=='select'||e.buttons)return;
+    const svg=e.currentTarget,m=svg.getScreenCTM();
+    if(!m)return;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
+    const hits=points?points([p.x,p.y],m.a,true):document.elementsFromPoint(e.clientX,e.clientY)
+      .filter(el=>el.ownerSVGElement===svg&&el.hasAttribute('data-slot')).map(el=>Number(el.dataset.slot)).sort((a,b)=>a-b);
+    if(hits.length===hovering.length&&hits.every((s,i)=>s===hovering[i]))return;
+    showHits(hits);
+    inspect(hits[0]??null);
+    network?.inspect?.(hits.length===1?hits[0]:null);
+  }
+  function clickMap(point,slot,mode){
+    const hits=mapHits(point);
+    return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
+  }
+  React.useLayoutEffect(()=>{
+    if(!tools?.single)return;
+    return registerLisaMap(tools.epoch+'/'+tools.owner,'mapPick',{read({point,revision,shift}){
+      if(String(tools.revision)!==revision)throw Error('Selection changed. Read again.');
+      const hits=mapHits(point);
+      return {keys:(shift?hits:hits.filter(i=>!selected.has(i))).map(i=>keys[i]),matched:hits.length};
+    }});
+  });
   const hitTest=tools?.single?containsCenter:inside;
   const {bind,overlay}=useBrush(layout,
     box=>radius?cartogramHits(layout,box,links.shape):locations.flatMap((p,i)=>hitTest(box,p,links.shape)?[i]:[]),
-    radius?{...links,circleSelection:true}:links,
+    radius||tools?.single?{...links,circleSelection:true}:links,
     radius?([x,y],slot,mode)=>{
       const hits=cartogramHits(layout,[x,y,x,y],'circle');
       return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
-    }:(_,slot)=>slot==null?[]:[+slot]);
+    }:tools?.single?clickMap:(_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
   // Cartogram colors are shared by circles and polygons.
@@ -159,7 +195,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
       }} close={()=>setEditing(null)}/>}
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} onPointerMoveCapture={tools?.single?mapHover:undefined}
+      onPointerLeave={tools?.single?()=>{showHits([]);inspect(null);network?.inspect?.(null)}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {stack?.below.map(item=>item.artwork)}
       {stack?.visible!==false&&locations.map(([cx,cy],i)=>{
@@ -192,7 +229,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       </div>)}
     </div>
     </Dock>
-    {tools?.single&&tools.status&&<MapStatus {...{keys,selected,hover,t}}
+    {tools?.single&&tools.status&&<MapStatus {...{keys,selected,hover,hovering,t}}
       neighbors={network?.graph?.adjacency}
       value={hover==null||method==='themeless'?'':values?t(format(values[hover])):labelFor(classes[hover])}/>}
     {style.cartogram&&tools?.status&&<footer className="cart-status">
@@ -556,7 +593,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,status,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+  const tools={t,single,...(single?{stack,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
     ...(single?{'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>

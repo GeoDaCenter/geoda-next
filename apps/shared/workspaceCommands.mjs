@@ -310,7 +310,7 @@ export const workspaceTools=[
     {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),patterns:list(1,32,string(128)),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},stream:choice('classic','splitmix'),integer:bool,resultGroup:string(128),confirm:string(128),sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
   tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period. To include one hop of outgoing neighbors in the saved selection only, pass the active matrix name as neighborWeights or a ready connectivity window as connectivityId.',
     {epoch,revision:string(24),field:string(128),connectivityId:id,neighborWeights:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
-  tool('spatial_select','Select the current layer. With visible overlays the current layer still owns the selection even if hidden. Check mapSelectable in geoda_map_state. Bounds [x0,y0,x1,y1] use the full projected data extent from top left [0,0] to bottom right [1,1], independent of pan and zoom. The longer axis spans 1000 logical pixels. Rectangle, circle (center to edge) and line (3 pixel tolerance) test observation centers. Equal endpoints click geometry and toggle hits, clearing other rows unless shift is true. Shift-drag adds. With an independent mapView id, drag in its full 620 by 500 layout normalized to [0,1], independent of camera. For this mode use distinct endpoints. Set the UI brush separately with view_update shape.',
+  tool('spatial_select','Select the current layer. With visible overlays the current layer still owns the selection even if hidden. Check mapSelectable in geoda_map_state. Bounds [x0,y0,x1,y1] use the full projected data extent from top left [0,0] to bottom right [1,1], independent of pan and zoom. The longer axis spans 1000 logical pixels. Rectangle, circle (center to edge) and line (3 pixel tolerance) test observation centers. Equal endpoints click geometry and toggle hits, clearing other rows unless shift is true. Shift-drag adds. With an independent mapView id, drag in its full 620 by 500 layout normalized to [0,1], independent of camera. Equal endpoints toggle all geometries under the pointer in that view, including coincident points. Shift keeps other selections. Set the UI brush separately with view_update shape.',
     {epoch,id,revision:string(24),shape:choice('rectangle','circle','line'),bounds:list(4,4,number(0,1)),shift:bool},
     ['epoch','revision','shape','bounds']),
   tool('selection_tool','Apply a single Selection Tool edit using the current revision. For new, sub (intersect, or start from all if empty) and append, give field, min and max inclusive. Missing replaces the selection using only field. Neighbors expands one order using optional weights name. Clear and invert take no options. Returns counts and up to 200 selected keys.',
@@ -1284,7 +1284,13 @@ export async function workspaceCommand(name,args,host){
     const view=windows().find(w=>w.id===args.id);
     if(view?.kind!=='mapView'||!view.ready)throw Error('Choose a ready independent map.');
     const [x,y,u,v]=args.bounds;
-    if(x===u&&y===v)throw Error('Drag between two distinct points in the independent map.');
+    if(x===u&&y===v){
+      const {keys,matched}=await host.lisaMap({id:view.id,map:'mapPick',revision:args.revision,point:[x*620,y*500],shift:args.shift});
+      if(!windows().some(w=>w.id===view.id&&w.ready&&w.version===view.version))throw Error('Map changed. Read again.');
+      await host.select(epoch,{base:args.revision,mode:args.shift?'toggle':'replace',keys});
+      const {revision,selectedCount,selectedKeys}=await query({});
+      return {epoch,id:args.id,matched,revision,selectedCount,selectedKeys};
+    }
     const a=[x*620,y*500],b=[u*620,v*500];
     const region=args.shape==='rectangle'?orderedBounds(a,b):[...a,...b];
     const {keys}=await host.query(epoch,{model:'statmap',method:'metadata'});
