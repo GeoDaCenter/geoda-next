@@ -22,7 +22,7 @@ export function TableSource({source,epoch,upload,close}){
       aria-pressed={tab===key} onClick={()=>choose(key)}>{t(key)}</button>)}</nav>
     {tab==='Database'?<>
       <p>{t('PostgreSQL/PostGIS Database')}</p>
-      <Postgis query={query} onWeb={receive} onClose={close}/>
+      <Postgis query={query} onTable={bytes=>upload([new File([bytes],'PostGIS.csv',{type:'text/csv'})])} onWeb={receive} onClose={close}/>
     </>:<Web53 entry={{source}} onWeb={receive} onClose={close}/>}
   </dialog>;
 }

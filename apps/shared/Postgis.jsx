@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
+import {showPostgisMetadata} from './DataPreferences.tsx';
 import {validate} from './database-input.cjs';
 
 export const labels={host:'Database Host',port:'Database Port',database:'Database/Instance Name',user:'User name',password:'Password'};
@@ -12,10 +13,11 @@ export async function request(input,signal,write=false){
   return response.json();
 }
 
-export function Postgis({onWeb,onClose,query}){
+export function Postgis({onWeb,onTable,onClose,query,preferred}){
   const t=usePlotText(),active=useRef(null);
   const [enabled,enable]=useState(!!query),[busy,work]=useState(false),[error,warn]=useState('');
   const [form,set]=useState({host:'',port:'',database:'',user:'',password:''});
+  const [metadata,show]=useState(()=>!!preferred||showPostgisMetadata());
   const [layers,list]=useState(null),[layer,choose]=useState('');
   useEffect(()=>{
     const controller=new AbortController();
@@ -35,14 +37,18 @@ export function Postgis({onWeb,onClose,query}){
     const {signal}=active.current;
     work(true);warn('');
     try{
-      const input=layers?{...form,layer}:form;
+      const input={...form,showMetadata:!!onTable&&metadata,...(layers&&{layer})};
       const reply=await (query?query(input):request(input,signal));
       if(signal.aborted)return;
       if(reply.error)return warn(reply.error);
       if(!layers){
-        list(reply.layers);choose(reply.layers[0].name);
+        const match=metadata&&preferred&&reply.layers.find(l=>l.tableOnly&&l.name===preferred);
+        list(reply.layers);
+        choose(match?.name??reply.layers[0].name);
+        if(metadata&&preferred&&!match)warn('The requested metadata table is unavailable. Choose a layer.');
       }else{
-        await onWeb(new TextEncoder().encode(reply.geojson));
+        if(reply.csv)await onTable(new TextEncoder().encode(reply.csv));
+        else await onWeb(new TextEncoder().encode(reply.geojson));
         if(!signal.aborted)onClose();
       }
     }catch{if(!signal.aborted)warn('Could not read the database. Check connection settings, TLS and layer permissions.')}
@@ -60,13 +66,18 @@ export function Postgis({onWeb,onClose,query}){
           {layers.map(l=><option key={l.name} value={l.name}>{l.name}</option>)}
         </select>
       </label>
-      <span>{selected?.geometry} · {selected?.crs} → WGS 84</span>
+      {selected?.tableOnly?<span>{t('PostGIS metadata table')} · {t('Table only')}</span>:
+        <span>{selected?.geometry} · {selected?.crs} → WGS 84</span>}
     </>:<>
       {Object.entries(labels).map(([k,label])=><label key={k} style={{display:'grid',alignItems:'center',gridTemplateColumns:'minmax(100px, 42%) 1fr',gap:6}}>
         {t(label)}<input id={'postgis-'+k} style={{minWidth:0,width:'100%',cursor:'text'}} autoComplete="off" spellCheck={false}
           readOnly={!query&&['host','port'].includes(k)} value={form[k]} type={k==='password'?'password':'text'}
           onChange={e=>{set({...form,[k]:e.target.value});warn('')}}/>
       </label>)}
+      {onTable&&<label style={{display:'flex',alignItems:'center',gap:6}}>
+        <input id="postgis-metadata" type="checkbox" checked={metadata} onChange={e=>show(e.target.checked)}/>
+        {t('Show PostGIS metadata tables')}
+      </label>}
       <small>{t('Read-only snapshot. Use a trusted server. Remote connections require TLS.')}</small>
     </>}
     {error&&<div role="alert">{t(error)}</div>}

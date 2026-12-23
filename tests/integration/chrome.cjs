@@ -248,7 +248,7 @@ function complete(error) {
   server.close();
   if (child?.exitCode === null) child.kill('SIGTERM');
 }
-const dbBridge=[332,333,334,338,341,342,372,373,380].includes(book)?require('../../tools/database-bridge.cjs').bridge('127.0.0.1','49632',book===333||book===338||book===341||book===342||book===372||book===373||book===380):null;
+const dbBridge=[493,332,333,334,338,341,342,372,373,380].includes(book)?require('../../tools/database-bridge.cjs').bridge('127.0.0.1','49632',book===333||book===338||book===341||book===342||book===372||book===373||book===380):null;
 const server = http.createServer((req, res) => {
   if(dbBridge&&req.url==='/geoda-database')return dbBridge(req,res);
   if (req.method === 'POST' && req.url === route) {

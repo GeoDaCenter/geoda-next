@@ -622,8 +622,11 @@ ipcMain.handle('database-read',async(event,epoch,input)=>{
   return result;
 });
 // The renderer fetched bytes with ordinary browser CORS. No URLs or
-// renderer-selected paths are accepted here. Only parse as local GeoJSON.
-ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
+// renderer-selected paths are accepted. PostGIS metadata is a table, with no CRS.
+ipcMain.handle('web53',async(event,epoch,bytes,classic,format)=>{
+  const table=format==='postgisTable';
+  if(table&&(!fromPanel(event,'connect')||classic||sourceMode(event)==='overlay'))
+    throw Error('Open metadata as a table.');
   const add=sourceMode(event);
   if(add&&classic)throw Error('Open projects separately.');
   if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project settings and weights exceed 256 KiB.');
@@ -633,9 +636,9 @@ ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
     throw Error('Choose a GeoJSON file up to 64 MiB.');
   loading=true;
   try{
-    converted=await sql.webFile(bytes);
+    converted=table?await sql.stageTable('PostGIS.csv',bytes):await sql.webFile(bytes);
     if(closing||epoch!==latest?.epoch)return finishImport();
-    openFile(converted.target,undefined,add,undefined,undefined,classic);
+    openFile(converted.target,table?{delimiter:','}:undefined,add,undefined,undefined,classic);
   }catch(error){
     loading=false;
     finishImport();

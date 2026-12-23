@@ -11,7 +11,7 @@ import fileTypes from './formats82.cjs';
 import {datasetFiles} from './data32.mjs';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
-export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
+export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onTable, onPractice, onRecent}) {
   const t=usePlotText();
   const adding=entry?.overlay===true;
   const [error,warning]=useState('');
@@ -120,7 +120,8 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
           <option value="postgis">{t('PostgreSQL/PostGIS Database')}</option>
         </select>
       </label>
-      {driver==='postgis'?<Postgis query={queryDatabase} {...{onWeb,onClose}}/>:
+      {driver==='postgis'?<Postgis query={queryDatabase} preferred={entry?.driver==='postgis'?entry.layer:undefined}
+        onTable={adding?undefined:onTable} {...{onWeb,onClose}}/>:
         <Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>}
     </>:tab==='File' ? <div className="co-file">
       <div className="co-formats">

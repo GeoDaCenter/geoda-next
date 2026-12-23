@@ -97,6 +97,21 @@ export function HttpTimeout({id,value,change,t}: TimeoutProps) {
   </label>;
 }
 
+const postgresKey = 'geoda-next.show-postgis-metadata.v1';
+export function showPostgisMetadata() {
+  try { return localStorage.getItem(postgresKey) === '1'; }
+  catch { return false; }
+}
+
+export function savePostgisMetadata(show: boolean) {
+  try {
+    if (show) localStorage.setItem(postgresKey, '1');
+    else localStorage.removeItem(postgresKey);
+  } catch {
+    throw Error('Could not save this preference.');
+  }
+}
+
 const sqliteKey = 'geoda-next.show-sqlite-metadata.v1';
 export function showSqliteMetadata() {
   try { return localStorage.getItem(sqliteKey) === '1'; }
@@ -138,6 +153,8 @@ type Props = {
   changeStop: (value: string) => void;
   dateFormats: string;
   changeFormats: (value: string) => void;
+  showPostgis: boolean;
+  changePostgis: (show: boolean) => void;
   showMetadata: boolean;
   changeMetadata: (show: boolean) => void;
   timeout: string;
@@ -149,11 +166,16 @@ type Props = {
   t: (text: string) => string;
 };
 
-export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showMetadata, changeMetadata, dateFormats, changeFormats, stop, changeStop, t}: Props) {
+export function DataPreferences({digits, change, csvt, changeCsvt, timeout, changeTimeout, showPostgis, changePostgis, showMetadata, changeMetadata, dateFormats, changeFormats, stop, changeStop, t}: Props) {
   const example = 123.456789123;
   return <>
     <fieldset>
       <legend>{t('Data Source')}</legend>
+      <label>
+        {t('Hide PostGIS metadata tables')}
+        <input type="checkbox" id="pref-hide-postgis" checked={!showPostgis}
+          onChange={e=>changePostgis(!e.target.checked)}/>
+      </label>
       <label>
         {t('Hide system tables in SQLite connections')}
         <input type="checkbox" id="pref-hide-sqlite" checked={!showMetadata}

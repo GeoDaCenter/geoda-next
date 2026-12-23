@@ -14,6 +14,21 @@ function connection({host,port,database,user,password},readOnly){
       default_transaction_read_only:readOnly?'on':'off',search_path:'pg_catalog'}});
 }
 
+// Fixed PostGIS projections only. Never interpolate a supplied relation name.
+async function metadataCsv(columns, rows) {
+  const line=values=>values.map(v=>v==null?'':'"'+String(v).replaceAll('"','""')+'"').join(',');
+  const parts=[line(columns)];
+  let size=Buffer.byteLength(parts[0])+1;
+  for await(const row of rows){
+    const text=line(row);
+    size+=Buffer.byteLength(text)+1;
+    if(size>maxBytes||parts.length>maxRows)throw new DisplayError('Choose a table up to 100,000 rows and 32 MiB.');
+    parts.push(text);
+  }
+  if(parts.length===1)throw new DisplayError('This table is empty.');
+  return {csv:parts.join('\n')};
+}
+
 async function readDatabase(input,allowed){
   const issue=validate(input);
   if(issue)return {error:issue};
@@ -26,17 +41,37 @@ async function readDatabase(input,allowed){
       // on Open, so a client cannot supply an unlisted identifier.
       const layers=await tx`
         SELECT g.f_table_schema AS namespace, g.f_table_name AS relation,
-          g.f_geometry_column AS column, g.srid, g.type AS geometry
+          g.f_geometry_column AS column, g.srid, g.type AS geometry, g.coord_dimension AS dimension
         FROM public.geometry_columns g
         JOIN pg_namespace n ON n.nspname=g.f_table_schema
         JOIN pg_class c ON c.relnamespace=n.oid AND c.relname=g.f_table_name
         WHERE has_schema_privilege(n.oid,'USAGE') AND has_table_privilege(c.oid,'SELECT')
           AND g.srid>0 AND g.type IN ('POINT','MULTIPOINT','LINESTRING','MULTILINESTRING','POLYGON','MULTIPOLYGON','GEOMETRY')
         ORDER BY 1,2,3 LIMIT 4097`;
-      if(!layers.length)throw new DisplayError('No readable PostGIS layers with a known SRID.');
       if(layers.length>4096)throw new DisplayError('Too many layers. Limit access to 4,096 layers.');
       const list=layers.map(l=>({name:[l.namespace,l.relation,l.column].map(quote).join('.'),
         geometry:l.geometry,crs:'EPSG:'+l.srid,rows:-1}));
+      if(input.showMetadata===true){
+        if(layers.length)list.push({name:'geometry_columns',tableOnly:true,rows:layers.length});
+        const [ref]=await tx`
+          SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+          WHERE n.nspname='public' AND c.relname='spatial_ref_sys' AND c.relkind='r'
+            AND has_schema_privilege(n.oid,'USAGE') AND has_table_privilege(c.oid,'SELECT')`;
+        if(ref)list.push({name:'spatial_ref_sys',tableOnly:true,rows:-1});
+        if(layer==='geometry_columns'&&layers.length){
+          return metadataCsv(['f_table_schema','f_table_name','f_geometry_column','coord_dimension','srid','type'],
+            layers.map(l=>[l.namespace,l.relation,l.column,l.dimension,l.srid,l.geometry]));
+        }
+        if(layer==='spatial_ref_sys'&&ref){
+          const rows=tx`SELECT srid,auth_name,auth_srid,srtext,proj4text
+            FROM public.spatial_ref_sys ORDER BY srid LIMIT ${maxRows+1}`.values();
+          async function* records(){
+            for await(const batch of rows.cursor(64))yield* batch;
+          }
+          return metadataCsv(['srid','auth_name','auth_srid','srtext','proj4text'],records());
+        }
+      }
+      if(!list.length)throw new DisplayError('No readable PostGIS layers with a known SRID.');
       if(layer===undefined)return {layers:list};
       const item=layers[list.findIndex(l=>l.name===layer)];
       if(!item)throw new DisplayError('Layer unavailable. Connect again.');

@@ -208,7 +208,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           }}
         />
       )}
-      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={overlay?undefined:openPractice} onWeb={async(bytes,classic)=>{
+      {picker && <Connect key={picker} entry={picker} onTable={bytes=>load([new File([bytes],'PostGIS.csv')],{delimiter:','},overlay,null,undefined,[],true)} onRecent={recentAction} onPractice={overlay?undefined:openPractice} onWeb={async(bytes,classic)=>{
         const version=await load([new File([bytes],'Web Features.geojson')],undefined,overlay,null,classic,[],true);
         if(!version)throw Error('Could not open these features.');
         if(overlay)setSettingsEpoch(version);

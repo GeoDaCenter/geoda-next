@@ -200,7 +200,7 @@ import samples from './samples.json' with {type:'json'};
 const legendPlacement={show:bool,transparent:bool,x:number(0,1),y:number(0,1),scale:number(.2,2)};
 const layeredFiles=['gdb','kml','sqlite','gpkg'];
 export const workspaceTools=[
-  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder, multi-layer KML, GeoPackage or SQLite database) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. An explicit SQLite layer can preselect a nonempty spatial metadata table such as geometry_columns. Optional timeoutSeconds is specific to this Web connection (0 disables the timer). Only the user can enter credentials, start a request or choose local files.',
+  tool('connect_source','Show Connect to Data Source in an empty workspace. May select a file format (with optional layer for a gdb folder, multi-layer KML, GeoPackage or SQLite database) or prefill the GeoJSON or WFS page with a public HTTPS endpoint. Database accepts driver=postgis for the read-only PostGIS form. With this driver layer may preselect geometry_columns or spatial_ref_sys after the user connects. An explicit SQLite layer can preselect a nonempty spatial metadata table such as geometry_columns. Optional timeoutSeconds is specific to this Web connection (0 disables the timer). Only the user can enter credentials, start a request or choose local files.',
     {source:choice('file','database','geojson','wfs'),timeoutSeconds:integer(0,httpPolicy.maxSeconds),driver:choice('local','postgis'),format:choice(...fileTypes.formats.map(([id])=>id)),address:string(4096),version:choice('2.0.0','1.1.0','1.0.0'),layer:string(512)},['source']),
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
@@ -1040,9 +1040,10 @@ export async function workspaceCommand(name,args,host){
       const timeout=args.timeoutSeconds;
       if(timeout!==undefined&&(!['geojson','wfs'].includes(source)||!Number.isInteger(timeout)||timeout<0||timeout>httpPolicy.maxSeconds))
         throw Error('Invalid web source timeout');
+      const metadata=source==='database'&&args.driver==='postgis'&&['geometry_columns','spatial_ref_sys'].includes(layer);
       const folder=source==='file'&&layeredFiles.includes(args.format);
       if((args.driver&&source!=='database')||(args.format&&source!=='file')||(address&&!['wfs','geojson'].includes(source))||
-         (args.version&&source!=='wfs')||(layer&&!folder&&!(source==='wfs'&&address)))throw Error('Check data source parameters');
+         (args.version&&source!=='wfs')||(layer&&!folder&&!metadata&&!(source==='wfs'&&address)))throw Error('Check data source parameters');
       if(address)endpoint53({address,version,layer,action:source==='geojson'?'geojson':layer?'features':'catalog'});
       await host.connectSource({...args});
       return {source,...(timeout!==undefined&&{timeoutSeconds:timeout}),...(args.driver&&{driver:args.driver}),...(args.format&&{format:args.format}),opened:true,awaitingInput:true};

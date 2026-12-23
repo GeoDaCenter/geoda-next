@@ -1,5 +1,5 @@
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.jsx';
-import {defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
+import {showPostgisMetadata,savePostgisMetadata,defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './Calculator17.mjs';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
@@ -10,6 +10,7 @@ import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from '.
 
 export function Preferences128({state,onClose}){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState(undefined);
+  const [postgres,setPostgres]=useState(undefined);
   const [metadata,setMetadata]=useState(undefined);
   const [stop,setStop]=useState(undefined);
   const [patterns,setPatterns]=useState(undefined);
@@ -42,6 +43,7 @@ export function Preferences128({state,onClose}){
       if(criterion!==undefined){saveWeightStop(criterion);setStop(undefined)}
       if(formats){saveDateFormats(formats);setPatterns(undefined)}
       if(digits!==undefined){saveTableDigits(digits);setDigits(undefined)}
+      if(postgres!==undefined){savePostgisMetadata(postgres);setPostgres(undefined)}
       if(metadata!==undefined){saveSqliteMetadata(metadata);setMetadata(undefined)}
       if(seconds!==undefined){saveHttpTimeout(seconds);setHttp(undefined)}
       if(csvt!==undefined){saveCsvt(csvt);setCsvt(undefined)}
@@ -100,7 +102,8 @@ export function Preferences128({state,onClose}){
         <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
       <p>{t('Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.')}</p>
-      </>:<DataPreferences t={t} stop={stop??String(readWeightStop())}
+      </>:<DataPreferences t={t} showPostgis={postgres??showPostgisMetadata()}
+        changePostgis={v=>{setPostgres(v);status(false);warn('')}} stop={stop??String(readWeightStop())}
         changeStop={v=>{setStop(v);status(false);warn('')}} dateFormats={patterns??readDateFormats().join(', ')}
         changeFormats={v=>{setPatterns(v);status(false);warn('')}} showMetadata={metadata??showSqliteMetadata()}
         changeMetadata={v=>{setMetadata(v);status(false);warn('')}} timeout={http??String(readHttpTimeout())}
@@ -110,7 +113,7 @@ export function Preferences128({state,onClose}){
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>

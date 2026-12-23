@@ -1,4 +1,10 @@
 {
+  "Hide PostGIS metadata tables": "隐藏 PostGIS 元数据表",
+  "Show PostGIS metadata tables": "显示 PostGIS 元数据表",
+  "PostGIS metadata table": "PostGIS 元数据表",
+  "The requested metadata table is unavailable. Choose a layer.": "无法访问指定元数据表，请选择图层。",
+  "This table is empty.": "此表为空。",
+  "Choose a table up to 100,000 rows and 32 MiB.": "请选择不超过 10 万行且不超过 32 MiB 的表。",
   "Clustering": "聚类",
   "Stop criterion for auto-weighting": "自动加权停止条件",
   "Enter a number greater than 0 and less than 1.": "请输入大于 0 且小于 1 的数。",

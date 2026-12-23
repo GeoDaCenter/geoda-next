@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('geo',{
   recent:(epoch,action,id)=>ipc.invoke('recent-file',epoch,action,id),
   packageFile:(epoch,bytes,layer,kind)=>ipc.invoke('package45',epoch,bytes,layer,kind),
   readDatabase:(epoch,input)=>ipc.invoke('database-read',epoch,input),
+  postgisTable:(epoch,bytes)=>ipc.invoke('web53',epoch,bytes,undefined,'postgisTable'),
   webFile:(epoch,bytes,classic)=>ipc.invoke('web53',epoch,bytes,classic),
   readSheet:sheet=>ipc.invoke('csv-sheet',sheet),
   confirmCsv:options=>ipc.send('csv-confirm',options),
