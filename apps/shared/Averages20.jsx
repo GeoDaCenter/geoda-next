@@ -1,3 +1,4 @@
+import {AverageChart,periodColor} from './AverageChart.tsx';
 import {useDark} from './Appearance.jsx';
 import {plotScale} from './plot-number.mjs';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.jsx';
@@ -43,46 +44,10 @@ function RangeDialog({axis,limits:custom,apply,close}){
   </PlotDialog>;
 }
 
-function Chart({color,name,periods,labels,first,last,axis,all,choose,rows}){
-  const t=usePlotText();
-  const {minimum:lo,maximum:hi}=axis,n=periods.length;
-  const x=i=>76+(i+.5)*372/n,y=v=>325-295*(v-lo)/(hi-lo);
-  const stride=Math.max(1,Math.ceil(n/7));
-  return <svg viewBox="0 0 474 368" aria-label={t('Averages for')+' '+name} role="img">
-    {rows.map(([g,i],j)=><g key={j} data-period-marker={i} fill={j?'#9b784c':'#934cca'}>
-      <rect x={x(i)-Math.min(24,160/n)} width={Math.min(48,320/n)} y={327+j*4} height="4" rx="2"/>
-      {periods[i][g].mean!=null&&periods[i][g].mean>=lo&&periods[i][g].mean<=hi&&
-        <circle cx={x(i)} cy={y(periods[i][g].mean)} r="7" opacity=".65"/>}
-    </g>)}
-    <text transform="translate(15 178) rotate(-90)" textAnchor="middle">{name}</text>
-    {axis.ticks.map((v,j)=><g key={j}>
-      <line x1="71" x2="76" y1={y(v)} y2={y(v)} stroke="currentColor"/>
-      <text data-average-tick="" transform={'translate(62 '+y(v)+') rotate(-90)'} textAnchor="middle">{axis.labels[j]}</text>
-    </g>)}
-    <path d="M76 24V325H448" stroke="#526c87" fill="none"/>
-    {labels.map((label,i)=><g key={i}>
-      {(i%stride===0||i===first||i===last)&&<text textAnchor="middle" y="346" x={x(i)}>{String(label).slice(0,12)}</text>}
-      <rect x={x(i)-186/n} y="24" width={372/n} height="302" fill="transparent" onClick={()=>choose(i)}><title>{label}</title></rect>
-    </g>)}
-    <svg x="76" y="24" width="372" height="302" viewBox="76 24 372 302" overflow="hidden" pointerEvents="none">
-      {(all?['all']:Object.keys(groups)).map(g=>{
-        const values=periods.map(p=>p[g].mean);
-        return <g key={g} stroke={color[g]} strokeWidth="2" fill={color[g]} data-mean={g}>
-          {values.map((v,i)=>v!=null&&<g key={i}>
-            {values[i-1]!=null&&<line strokeDasharray={g==='all'&&!all?'7 5':undefined} x1={x(i-1)} y1={y(values[i-1])} x2={x(i)} y2={y(v)}/>}
-            {n===1&&<line x1={x(i)-23} x2={x(i)+23} y1={y(v)} y2={y(v)}/>}
-            <circle cx={x(i)} cy={y(v)} r="3.1"/>
-          </g>)}
-        </g>;
-      })}
-    </svg>
-  </svg>;
-}
-
 export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatistics,view,record,revision}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
-  const color=useDark()?night:day;
+  const dark=useDark(),color=dark?night:day;
   const [inline,setInline]=useState(false),[confirm,ask]=useState(false);
   const saved=view?.options??{};
   const restoreSeries=saved.seriesName&&time?.groups.some(g=>g.name===saved.seriesName&&
@@ -140,7 +105,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     return ()=>{stale=true;};
   },[request]);
   function reset(value){
-    variable(value);second('');from(0);to(all&&value.startsWith('time:')?1:0);range([]);
+    variable(value);second('');from(0);to(g1===g2&&available.find(g=>'time:'+g.name===value)?.fields.filter(Boolean).length>1?1:0);range([]);
   }
   function grouping(isAll){
     setAll(isAll);group1('selected');group2('unselected');from(0);
@@ -151,7 +116,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     const same=value===(i?left:right);
     if(names.length>1){
       if(!same)to(a);
-      else if(a===b)to((a+1)%names.length);
+      else if(a>=b){from(0);to(1);}
     }
   }
   function save(withFit){
@@ -201,7 +166,8 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     }});
   },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b],t]);
   const fields=cols.filter(c=>c===field||c===extra||!groupOf(time,c)).map(c=><option key={c}>{c}</option>);
-  const periods=labels.map((l,i)=><option key={i} value={i}>{l}</option>);
+  const periods=row=>labels.map((l,i)=><option key={i} value={i}
+    disabled={g1===g2&&names.length>1&&(row?i<=a:i>=b)}>{l}</option>);
   const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{t(setup?'Hide Parameters':'Parameters…')}</button>;
   return <WindowFrame className="avg20" locked={!!panel} aria-busy={!current} count={selected.length} onClose={onClose}
     pageLabel={t} heading={t('Averages Chart')+' · '+title} shortcuts={parameters}
@@ -240,7 +206,12 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
           <label>{t('Group')} {i+1}<select aria-label={'Group '+(i+1)} value={g} disabled={all} onChange={e=>setGroup(i,e.target.value)}>
             {Object.entries(groups).filter(([key])=>all||key!=='all').map(([key,label])=><option key={key} value={key}>{t(label)}</option>)}</select></label>
           <label>{t('Period')} {i+1}<select aria-label={'Period '+(i+1)} value={period} disabled={names.length===1}
-            onChange={e=>(i?to:from)(+e.target.value)}>{periods}</select></label>
+            onChange={e=>{
+              const next=+e.target.value;
+              if(g1===g2&&(i?next<=a:next>=b))return;
+              if(i)to(next);
+              else{from(next);if(g1!==g2)to(next);}
+            }}>{periods(i)}</select></label>
         </div>)}
         <div className="av-group">
           <button className="av-primary" disabled={!current||!report} onClick={()=>runReport()}>{t('Run Diff-in-Diff Test')}</button>
@@ -250,20 +221,21 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
         <table aria-label="Group statistics"><thead><tr><th>{t('Group')}</th><th>{t('Obs.')}</th><th>{t('Mean')}</th><th>{t('S.D.')}</th></tr></thead>
           <tbody>{rows.map(([g,period],i)=>{
             const v=fit?.periods[period][g];
-            return <tr key={i} style={{color:color[g]}}><th>{t(groups[g])}{a!==b?' / '+labels[period]:''}</th><td>{v?.n??'—'}</td><td>{fmt(v?.mean,precision)}</td><td>{fmt(v?.sd,precision)}</td></tr>;
+            return <tr key={i} style={{color:color[g]}}><th>{all?t('Period')+' '+(i+1):t(groups[g])}{a!==b?' / '+labels[period]:''}</th><td>{v?.n??'—'}</td>
+              <td data-average-mean={i} style={a===b?undefined:{backgroundColor:periodColor(i,dark)+'33',color:color.all}}>{fmt(v?.mean,precision)}</td><td>{fmt(v?.sd,precision)}</td></tr>;
           })}</tbody>
         </table>
         {comparison?<section className="av-anova">
           <b>{t('Do Means Differ? (ANOVA)')}</b>
           <div data-mean-test={comparison.f}>F(1, {comparison.df}) = {fmt(comparison.f)} · p {comparison.p<.0001?'':'= '}{prob(comparison.p)}</div>
-          <span>{t('Mean difference')} {fmt(comparison.difference)}</span>
+          <span data-mean-difference="">{t('Mean difference')} ({a!==b?labels[a]:t(groups[g1])} − {a!==b?labels[b]:t(groups[g2])}) = {fmt(comparison.difference)}</span>
         </section>:<p>{t(did?'Two groups and two periods. Run the interaction test to compare changes.':
           selected.length===0&&!all?'Brush the map or a plot to compare selected and unselected records.':'Choose two distinct groups or periods with sufficient variation.')}</p>}
         {!!fit?.omitted&&<small>{fit.omitted} {t('incomplete records omitted for all periods.')}</small>}
       </aside>
       <section className="av-graph">
-        {fit&&<Chart color={color} name={series?.name||field} periods={fit.periods} labels={labels} first={a} last={b}
-          axis={yAxis} all={all} rows={rows} choose={i=>{from(i);to(i);}}/>}
+        {fit&&<AverageChart dark={dark} title={t('Averages for')+' '+(series?.name||field)} color={color} name={series?.name||field} periods={fit.periods} labels={labels}
+          axis={yAxis} rows={rows} choose={i=>{from(i);to(i);}}/>}
         <div>{Object.entries(groups).map(([g,label])=>(!all||g==='all')&&<span key={g} style={{color:color[g]}}>● {t(label)} </span>)}</div>
         {custom&&fit?.periods.some(p=>(all?['all']:Object.keys(groups)).some(g=>{
           const x=p[g].mean;

@@ -554,6 +554,8 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }
   if(kind==='averages'){
     if(!patch.periods&&(fields||patch.meanGroups))o.periods=[0,o.meanGroups&&o.meanGroups[0]===o.meanGroups[1]&&names.length>1?1:0];
+    if(o.meanGroups&&o.meanGroups[0]===o.meanGroups[1]&&names.length>1&&o.periods[0]>=o.periods[1])
+      throw Error('Period 2 must follow Period 1 for the same group');
     if(fields&&!patch.seriesName)o.seriesName='';
     if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields.filter(Boolean))!==JSON.stringify(names))
       throw Error('Use all nonempty fields of the named time group in period order');
