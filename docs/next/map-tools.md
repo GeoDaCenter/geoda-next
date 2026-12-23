@@ -76,7 +76,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_table_type` | `{"epoch":"7","field":"Date","target":"datetime","pattern":"%m/%e/%Y %I:%M:%S %p","action":"preview"}` | 检查整列并列出失败行键、预览值、关联窗口及时间组。用 apply 提交，无效值会阻止写入 |
 | `geoda_table_history` | `{"epoch":"8","action":"undo"}` | 撤销或重做活动图层最近一次表格修改 |
 | `geoda_time_group` | `{"epoch":"7","name":"Cars","labels":["2000","2010","2020"],"fields":["p_CAR00","p_CAR10","p_CAR20"]}` | 按时期次序创建分组，更改已有组需 replace=true |
-| `geoda_time_seek` | `{"epoch":"7","index":2}` | 移动时间播放器，首期序号为 0 |
+| `geoda_time_seek` | `{"epoch":"7","index":2}` | 移动时间播放器，首期序号为 0。可加 `showPlayer: true` 打开或唤回播放器及分组编辑器，保留未提交的分组草稿 |
 | `geoda_view_open` | `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"sync":true,"reference":"p_CAR00","preset":"gold"}` | 新建独立地图，跟随播放器并固定分级断点 |
 | `geoda_view_update` | `{"epoch":"7","id":"7/3","fields":["p_CAR10"],"sync":false}` | 只更新指定窗口，保留其他设置 |
 | `geoda_neighbor_match` | `{"epoch":"7","id":"7/4","group":"matchOnly"}` | 读取只通过邻居匹配检验的地区和重合邻居 |

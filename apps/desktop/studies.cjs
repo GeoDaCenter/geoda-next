@@ -3,6 +3,7 @@ const path = require('node:path');
 const {centroidDraft,regionKinds}=require('../shared/regionalViews.cjs');
 const {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const {referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
+const {timeWindowBounds}=require('../shared/time20.mjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -96,13 +97,27 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return {...view,...(v.id===owner&&{resumeTarget:true}),rect:bounds(v),...(Object.keys(outlets).length?{outlets}:{})};
     });
   }
-  function open(kind, facet, savedView, allowTiles=false) {
+  function open(kind, facet, savedView, allowTiles=false, initialBounds) {
     if(kind==='conditional'&&savedView)facet=savedView.options.facet;
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if(kind==='timePlayer'&&!state()?.theme?.time?.groups?.length)return;
     if (!state() || state().empty || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
+    if(!savedView&&!facet&&(kind==='timePlayer'||kind==='timeEditor')){
+      if(kind==='timePlayer'){
+        const frames=timeWindowBounds(area.width,area.height,130);
+        open('timeEditor',undefined,undefined,false,frames.timeEditor);
+        initialBounds=frames.timePlayer;
+      }
+      const previous=[...views.values()].find(v=>v.kind===kind&&!v.facet&&v.epoch===state().epoch&&!v.win.isDestroyed());
+      if(previous){
+        if(previous.win.isMinimized())previous.win.restore();
+        previous.win.show();
+        previous.win.focus();
+        return previous;
+      }
+    }
     const animation=kind==='movie'&&savedView?.fields.length!==2;
     const player = kind === 'timePlayer' || kind === 'preferences';
     const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
@@ -122,6 +137,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         sandbox: true,
       },
     });
+    if(initialBounds)win.setBounds({...initialBounds,x:area.x+initialBounds.x,y:area.y+initialBounds.y});
     if(savedView?.rect){
       const r=fitWindow(savedView.rect,area,minWidth,minHeight);
       win.setBounds({...r,x:area.x+r.x,y:area.y+r.y});
@@ -523,6 +539,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     automation:{
       query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
       categories:(epoch,edit)=>requestWorkspace(epoch,{op:'categories',edit}),
+      showPlayer:()=>!!open('timePlayer'),
       timeExport:()=>!!open('timeEditor','postgis'),
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
       selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),

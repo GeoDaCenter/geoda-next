@@ -599,6 +599,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,selectedSlots:latest.current.selected};
           },
           windows:()=>automation.current?.windows()||[],
+          showPlayer:()=>automation.current.showPlayer(),
           timeExport:()=>automation.current.timeExport(),
           show:(...args)=>automation.current.show(...args),
           close:id=>automation.current.close(id),

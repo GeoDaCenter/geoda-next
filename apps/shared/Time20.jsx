@@ -196,7 +196,7 @@ function Editor({state,query,onSelect}){
       </div>
       <section>
         <details><summary>{t(editing?'Edit Group Details':'New Group Details')}</summary><p>{t('Group fields in chronological order. All groups share the same time labels.')}</p></details>
-        <label>{t('Group name')}<input type="text" aria-label={t('Group name')} value={name} onChange={e=>rename(e.target.value)}/></label>
+        <label>{t('Group name')}<input id="time-group-name" type="text" aria-label={t('Group name')} value={name} onChange={e=>rename(e.target.value)}/></label>
         <small data-included={filled}>{t('Numeric')} · {filled} / {labels.length} {t('variables to include')}</small>
         <div className="t20-list" onContextMenu={e=>{
           if(busy||dialog||editing||changed)return;
@@ -317,7 +317,12 @@ function Player({state,query}){
     return ()=>clearTimeout(timer);
   },[playing,busy,time?.index,length,reverse,loop,speed]);
   if(!time)return <section className="t20-playback">{t('Create a grouped variable in Time → Time Editor to start playback.')}</section>;
-  return <section className="t20-playback" data-playing={playing} data-delay={periodDelay(speed)}>
+  return <section className="t20-playback" tabIndex={-1} onKeyDown={event=>{
+    if(event.altKey||event.shiftKey||event.ctrlKey===event.metaKey||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(!busy)step(event.key==='ArrowLeft');
+  }} data-playing={playing} data-delay={periodDelay(speed)}>
     <label className="t20-current">{t('Current time')}
       <select id="time-current" aria-label={t('Current time')} disabled={busy} value={time.index} onChange={e=>manual(+e.target.value)}>
         {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
@@ -329,10 +334,10 @@ function Player({state,query}){
     <div className="t20-row">
       <label><input id="time-loop" type="checkbox" checked={loop} onChange={()=>repeat(!loop)}/> {t('Loop')}</label>
       <label><input id="time-reverse" type="checkbox" checked={reverse} onChange={()=>invert(!reverse)}/> {t('Reverse')}</label>
-      <button id="time-prev" aria-label={t('Previous period')} disabled={busy} onClick={()=>step(true)}>&lt;&lt;</button>
+      <button id="time-prev" aria-keyshortcuts="Meta+ArrowLeft Control+ArrowLeft" aria-label={t('Previous period')} disabled={busy} onClick={()=>step(true)}>&lt;&lt;</button>
       <button id="time-play" className="primary" aria-label={t(playing?'Pause':'Play')} disabled={busy&&!playing}
         onClick={()=>playing?play(false):step(reverse,true)}>{playing?'||':'>'}</button>
-      <button id="time-next" aria-label={t('Next period')} disabled={busy} onClick={()=>step(false)}>&gt;&gt;</button>
+      <button id="time-next" aria-keyshortcuts="Meta+ArrowRight Control+ArrowRight" aria-label={t('Next period')} disabled={busy} onClick={()=>step(false)}>&gt;&gt;</button>
       <label>{t('Speed')}<input className="t20-speed" type="range" min="0" max="100" value={speed}
         aria-valuetext={periodDelay(speed)+' ms'} title={periodDelay(speed)+' ms'} onChange={e=>pace(+e.target.value)}/></label>
     </div>

@@ -32,7 +32,7 @@
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–7，含分期选择与 148,104 对实测，另核对滑块和整层半对角线|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9|
-|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
+|23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.9，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.5，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.3，回到第 1 项复核数据入口|
 
@@ -2006,6 +2006,14 @@ visit465 中文 Electron / Metal、英文 Chromium / Wasm 均通过。0.05 → 0
 在旧版 Oaxaca 选择 ppov_20 和 ppovch，6 近邻，变量距离 Manhattan，地理 Euclidean Distance，变换 Standardize (MAD)。实查距离和变换列表、Save Results 的 card、cpval，另存 CARD470、CPV470。右键有 Save Local Match Weights、Connectivity、边和选中配色、保存选区及图像。对照卷一 [基数和匹配边](https://lanselin.github.io/introbook_vol1/pics/pics17/17_16_lnm_sig.png)。
 
 邻居匹配复用 TSX 结果字段和中英文错误提示。空名、重名、与已存在字段冲突或全不选时禁止确认，保留只显示地图选项。阶段 470 严格类型检查、Desktop 中文和 Web 英文通过，实选参数并写入新列。基数 0/1/2 的 492/73/5 与旧版完全一致。MCP / WebMCP 用 geoda_neighbor_match 和 geoda_table_read 对比 570 行 key、共同邻居数、基数及概率，零匹配概率留空。截图 runs/phase470/{outputs,cardinality}.png。
+
+### 23.9　时间播放器和分组编辑器一起打开并复用 · 阶段 471
+
+对照[第一卷播放器](https://lanselin.github.io/introbook_vol1/pics/pics09/09_05_timeplayer.png)。实开旧版 Oaxaca 的 Time → Time Player，同步显示 Time Editor。在编辑器填临时组名 Preview471，再开播放器保留内容。实查手动前后、取消循环和反向回绕。旧版 TimeChooserDlg::OnKeyEvent 有 Command 方向键分支，本机模拟按键未观察到换期，未将其记作实测一致。
+
+Desktop 和 Web 点击时复用当前项目的时钟及普通编辑器，初次打开紧凑播放器在上方，避免重复计时。保留当前编辑内容、播放方向与用户布局，数据库导出独立。播放器内支持 Command 或 Ctrl 加左右键手动步进。MCP 和 WebMCP 可在 geoda_time_seek 指定 showPlayer=true，未指定时只切换时期。
+
+阶段 471 实测 Electron 中文 / Chrome 英文，快捷键 2000 → 2020 → 2000、调用工具到 2010、保留反向开关、重复打开后两个窗口 ID 不变、单关播放器再打开并保留 Preview471。Web 另测最小化恢复与尺寸，首次驱动在分组后过早点击禁用按钮，改用可用状态后只补验 Web。见 runs/phase471/player.png。
 
 ## 复核依据
 

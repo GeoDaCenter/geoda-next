@@ -1,4 +1,5 @@
 import {details as projectDetails} from '../shared/project-files.cjs';
+import {timeWindowBounds} from '../shared/time20.mjs';
 import {usePlotText} from '../shared/locale.jsx';
 import {referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {centroidDraft} from '../shared/regionalViews.cjs';
@@ -34,10 +35,11 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const version=item.version??0;
   const map=item.kind==='mapView';
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
-  const minWidth=animation?385:item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
+  const player=item.kind==='timePlayer';
+  const minWidth=player?412:animation?385:item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
   const preset=item.initialRect??item.arranged??item.savedView?.rect;
   const rect=useMemo(()=>preset&&fitWindow(preset,
-    {width:innerWidth,height:innerHeight},minWidth,animation?335:440),[item,minWidth,preset,animation]);
+    {width:innerWidth,height:innerHeight},minWidth,player?210:animation?335:440),[item,minWidth,preset,animation,player]);
   React.useLayoutEffect(()=>{
     const el=pos.current;
     item.getBounds=()=>{
@@ -50,7 +52,8 @@ function FloatingView({ item, focus, close, z, ...props }) {
       const view=item.settings??item.savedView;
       return view?{...view,rect:item.getBounds()}:null;
     };
-    return ()=>{delete item.snapshot;delete item.getBounds};
+    item.reveal=()=>hide(false);
+    return ()=>{delete item.snapshot;delete item.getBounds;delete item.reveal};
   },[item,hidden,rect]);
   function down(e) {
     if (e.button!==0||e.target.closest('button,input,label,select,a,summary'))return;
@@ -75,6 +78,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       style={{
         zIndex: z,
         ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
+        ...(player&&!hidden?{minHeight:'min(210px,74vh)'}:{}),
         ...(animation&&!hidden?{width:'min(546px,96vw)',height:'min(396px,80vh)',minHeight:'min(335px,74vh)'}:{}),
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
@@ -200,6 +204,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       return found;
     }
     automation.current={
+      showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
       windows:()=>views.map(describe),
       close(id){
@@ -265,6 +270,20 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     }
     if (kind === 'spatial-open') {
       document.getElementById(kind)?.click();
+      return;
+    }
+    if(!savedView&&!facet&&(kind==='timePlayer'||kind==='timeEditor')){
+      const pair=kind==='timePlayer';
+      if(pair&&!state.theme?.time?.groups?.length)return;
+      const frames=timeWindowBounds(innerWidth,innerHeight);
+      const kinds=pair?['timeEditor','timePlayer']:['timeEditor'];
+      const targets=kinds.map(kind=>({kind,id:++serial.current,initialRect:pair?frames[kind]:undefined}));
+      const match=(all,kind)=>all.find(v=>v.kind===kind&&!v.facet);
+      for(const kind of kinds)match(views,kind)?.reveal?.();
+      update(all=>{
+        const front=targets.map(v=>match(all,v.kind)??v);
+        return [...all.filter(v=>!front.includes(v)),...front];
+      });
       return;
     }
     const item = { kind, facet, savedView, id: ++serial.current };

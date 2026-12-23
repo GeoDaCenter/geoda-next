@@ -95,6 +95,18 @@ export function groupGrid(columns,time,order){
 }
 
 // TimeChooserDlg uses an integer, quadratic 0–100 slider.
+// Open a compact clock above the grouping editor. On a short screen
+// keep both title bars in reach and leave the player in front.
+export function timeWindowBounds(width,height,top=88){
+  const clockWidth=Math.min(width-8,540),editorWidth=Math.min(width-8,960);
+  const playerY=Math.max(0,Math.min(top,height-684));
+  const editorY=Math.max(0,Math.min(playerY+236,height-444));
+  return {
+    timePlayer:{x:Math.round((width-clockWidth)/2),y:playerY,width:clockWidth,height:228},
+    timeEditor:{x:Math.round((width-editorWidth)/2),y:editorY,width:editorWidth,height:Math.min(680,height-editorY-4)}
+  };
+}
+
 export function periodDelay(speed){
   return 200+28*Math.floor((100-speed)**2/100);
 }

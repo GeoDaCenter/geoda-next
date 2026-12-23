@@ -348,8 +348,8 @@ export const workspaceTools=[
     {epoch,operation:choice('add','remove','rename','ungroup'),label:string(128),fields:list(1,128,string(1024,0)),index:integer(0,4095),labels:list(2,128,string(128)),name:string(128)},['epoch','operation']),
   tool('time_step','Step through the Time Player. The first step always wraps. Supply frames for bounded playback (1–20, up to 8 seconds of delay), reverse, loop and speed 0–100. Returns the visited period indices.',
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
-  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
-    {epoch,index:integer(0,4095)},['epoch','index']),
+  tool('time_seek','Move the Time Player to a zero-based period. Set showPlayer=true to open or raise the clock and grouping editor together. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
+    {epoch,index:integer(0,4095),showPlayer:bool},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
@@ -1698,6 +1698,13 @@ export async function workspaceCommand(name,args,host){
     }
     const result=await host.time(epoch,edit);
     const time=result.time;
+    if(name==='geoda_time_seek'&&args.showPlayer){
+      if(!host.showPlayer())throw Error('Open a grouped time table first.');
+      await waitFor(()=>{
+        const list=windows();
+        return ['timeEditor','timePlayer'].every(kind=>list.some(w=>w.kind===kind));
+      });
+    }
     // A same-period seek doesn't emit a time change. Respect any manually
     // chosen lagged pair until the next step, including after a group rename.
     if(time?.index===t?.index)return {epoch,time,windows:windows()};
