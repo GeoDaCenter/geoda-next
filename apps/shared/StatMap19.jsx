@@ -5,7 +5,7 @@ import {usePlotPng} from './PlotSettings.jsx';
 import {LegendOptions,legendLabel,ink,legendPng} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
 import {WindowFrame} from './WindowFrame.jsx';
-import {VariablePicker} from './VariablePicker.jsx';
+import {CoFields} from './CoFields.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
@@ -16,7 +16,7 @@ import {Cartogram60} from './Cartogram60.jsx';
 import {usePlotText} from './locale.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
 import {movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
-import {coLegend,schemes} from './colocation.cjs';
+import {coLegend} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -75,7 +75,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const source=method==='unique'&&tools?.clusterSource;
   const noise=source&&densityMaps.includes(source)&&legend[0]?.label==='0';
   const labelFor=i=>source==='match22'&&legend[i].label==='Unmatched'?t('Unmatched'):
-    noise&&i===0?t('Not Clustered'):legend[i].label;
+    noise&&i===0?t('Not Clustered'):style.editCo?t(legend[i].label):legend[i].label;
   const count=source&&legend.filter((l,i)=>l.count&&l.label!=='No data'&&!(noise&&i===0)).length;
   const clusterHeading=source==='match22'?t('Cluster Match Map')+' · '+title:source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source])+
     ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
@@ -480,10 +480,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>{t('Save Categories…')}</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
     {match&&<>
-      <button onClick={()=>edit('#co-scheme')}>Set up Co-locations…</button>
-      <button onClick={()=>edit('#colocation-name')}>Save Categories…</button>
+      <button onClick={()=>edit('#co-scheme')}>{t('Set up Co-locations…')}</button>
+      <button onClick={()=>edit('#colocation-name')}>{t('Save Results…')}</button>
       {openSource&&<details>
-        <summary>Open Unique Values Map</summary>
+        <summary>{t('Open Unique Values Map')}</summary>
         {x.map(f=><button key={f} data-co-source={f} onClick={()=>openSource(f)}>{f}</button>)}
       </details>}
     </>}
@@ -512,9 +512,9 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       legendOrder={single&&legendOrder?.length===p.legend.length?legendOrder:undefined}
       changeOrder={single?setLegendOrder:undefined}
       backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
-      <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
+      <span role="status">{t(match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…')}</span>}</section>
     <aside ref={sidebar} hidden={compact}>
-      <h2>{single?'Map settings':maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
+      <h2>{t(single?'Map settings':match?'Co-location Settings':maps[kind])}</h2><small>{state.name} · {selected.size} {t('selected')}</small>
       <fieldset disabled={busy}>
         {!match&&!choosing&&x.map((value,i)=><React.Fragment key={i}>
           <label>{fields[i]||'Variable '+(i+1)}
@@ -540,42 +540,9 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         </div>}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
-          <VariablePicker title="Select Variables" columns={columns} fields={x} min={2} max={16}
-            onChange={next=>{
-              display(null);
-              configureCo({...co,coOrder:[],coColors:[],excludeCodes:[]});
-              choose(next);
-            }}/>
-          <label>Color scheme<select id="co-scheme" value={co.coScheme}
-            onChange={e=>configureCo({...co,coScheme:e.target.value,coOrder:[],coColors:[]})}>
-            {Object.entries(schemes).map(([id,s])=><option key={id} value={id}>{s.title}</option>)}
-          </select></label>
-          {coloc&&<>
-            <div className="co-header"><b>Set up co-locations</b>
-              <button type="button" disabled={!co.excludeCodes.length&&!co.coOrder.length}
-                onClick={()=>configureCo({...co,coOrder:[],coColors:[],excludeCodes:[]})}>Reset</button>
-            </div>
-            <div className="co-list">
-              {data.matches.map((count,i)=>{
-                const item=coloc.legend[i],code=Number(item.key),checked=!item.hidden;
-                return <div className="co-row" key={code}>
-                  <label><input type="checkbox" data-co-code={code} checked={checked}
-                    disabled={checked&&data.matches.length-co.excludeCodes.length===1}
-                    onChange={()=>configureCo({...co,excludeCodes:checked?[...co.excludeCodes,code]:
-                      co.excludeCodes.filter(c=>c!==code)})}/>
-                    <span>{item.key===item.label?item.key:item.key+' · '+item.label}</span>
-                  </label>
-                  <small>{count}</small>
-                  <input type="color" aria-label={'Color for code '+code} value={item.color}
-                    onChange={e=>editCo(coloc.order,coloc.legend.map((v,j)=>i===j?e.target.value:v.color))}/>
-                </div>;
-              })}
-            </div>
-            <small>Unchecked matches and mismatches go to Others ({data.mismatch}). Missing values stay empty.</small>
-            {co.coScheme!=='unique'&&<small>This scheme labels existing codes. It does not run a new analysis.</small>}
-          </>}
-          <label>Result variable<input id="colocation-name" value={output} onChange={e=>rename(e.target.value)}/></label>
-          <button className="primary" disabled={!coloc||!output.trim()} id="colocation-save" onClick={save}>Save Categories</button>
+          <CoFields {...{columns,x,co,configureCo,data,coloc,editCo}} choose={next=>{display(null);choose(next)}}/>
+          <label>{t('Result variable')}<input id="colocation-name" value={output} onChange={e=>rename(e.target.value)}/></label>
+          <button className="primary" disabled={!coloc||!output.trim()} id="colocation-save" onClick={save}>{t('Save Categories')}</button>
         </>}
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
           <option value="asc">Ascending</option><option value="desc">Descending</option>
@@ -583,7 +550,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         <Movie result={data?.settings===settings?data:null} keys={meta.keys} fields={x} rev={state.rev} movieRevision={state.movieRevision}
           {...{links,descending,selected,opts,record,showSettings}}/></>}
         {error&&<div role="alert">{error}</div>}
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{t('Close')}</button>
       </fieldset>
     </aside>
   </div>;
@@ -720,15 +687,7 @@ export const css=`
 .stat-view[data-study=colocation] fieldset{gap:9px;margin-top:10px}
 .stat-view[data-study=colocation] .variable-picker{margin:0}
 .stat-view[data-study=colocation] .vp-list{max-height:clamp(110px,20vh,180px)}
-.co-header,.co-row,.co-row label{display:flex;align-items:center;gap:7px}
-.co-header{justify-content:space-between}
-.co-header button{font-size:11px;padding:3px 7px}
-.co-list{max-height:148px;overflow:auto;background:white;border:1px solid #ccd9e3;border-radius:6px}
-.co-row{padding:5px 8px;min-height:22px}
-.co-row+.co-row{border-top:1px solid #eef2f6}
-.co-row label{flex:1;cursor:pointer;overflow-wrap:anywhere}
-.stat-view .co-row input[type=color]{height:22px;width:26px;padding:0;border:0;margin:0;cursor:pointer;background:none}
-.co-row input:disabled{opacity:.8}
+
 .stat-view:is([data-study=mapView],[data-study=colocation],[data-study=cartogram]) .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
 @container singlemap (min-width: 900px) {
   .stat-panel{grid-template-columns:clamp(162px,21cqw,222px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}

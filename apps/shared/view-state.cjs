@@ -760,9 +760,15 @@ function connectivityDisplay(view,patch={}){
 }
 
 // Resolve one command from the same menu as the independent map.
-function rateVariableMap(kind,{field,id},theme){
+function rateVariableMap(kind,{field,id,fields,options},theme){
+  if(!require('./analysisViews.cjs').rateKinds.includes(kind))throw Error('Choose an active rate map.');
+  if(id==='colocation'){
+    const view=viewState('colocation',fields,options);
+    if(!view||!view.fields.every(f=>theme?.columns?.includes(f)))throw Error('Choose two or more integer fields.');
+    return view;
+  }
   const command=require('./classicMaps.cjs').types.flatMap(item=>item.children??[item]).find(c=>c.id===id);
-  if(!require('./analysisViews.cjs').rateKinds.includes(kind)||!command||!theme?.columns?.includes(field))
+  if(!command||!theme?.columns?.includes(field))
     throw Error('Choose an available map and numeric field.');
   const {method:style,k}=command.facet;
   return viewState('mapView',[field],{style,k,...(style==='geojenks'?{naturalBreaks:'classic'}:{})});

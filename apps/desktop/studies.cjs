@@ -251,7 +251,8 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     if(spec?.model==='open_rate_variable_map'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch){
       if([...views.values()].filter(item=>item.kind!=='mapOutput').length>=16)
         throw Error('A project can restore up to 16 windows');
-      return !!open('mapView',undefined,rateVariableMap(v.kind,spec,state().theme));
+      const view=rateVariableMap(v.kind,spec,state().theme);
+      return !!open(view.kind,undefined,view);
     }
     if(weights&&!v.busy&&spec?.model==='open_connectivity'){
       if([...views.values()].filter(item=>item.kind!=='mapOutput').length>=16)

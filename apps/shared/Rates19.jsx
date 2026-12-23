@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
+import {CoDialog} from './CoFields.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {types} from './classicMaps.cjs';
 import {RateWeights22} from './Lag22.jsx';
@@ -244,6 +245,7 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState(null);
+  const [coDialog,setCoDialog]=useState(false);
   const [variableMap,selectMap]=useState(null);
   const [editing,edit]=useState(false);
   const profiles=rateState?.theme?.profiles??[];
@@ -297,6 +299,8 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
     <style>{pairStyle64}
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
+    {coDialog&&<CoDialog run={run} close={()=>setCoDialog(false)}
+      open={(fields,options)=>run({model:'open_rate_variable_map',id:'colocation',fields,options})}/>}
     {editing&&<MapCategoryDialog field={rateField} method={rawOptions.classification}
       state={{...rateState,theme:{...rateState.theme,columns:[rateField,...Object.keys(data.columns)],time:undefined}}}
       data={{legend:result.map.legend,breaks:result.metrics['断点']}}
@@ -360,6 +364,8 @@ export function RateResult({legend,rateState,apply,referenceRate,setReferenceRat
             <summary>{t(item.label)}</summary>
             <div>{item.children.map(child=>choice(child,item.label))}</div>
           </details>:choice(item,item.label))}
+          <button type="button" role="menuitem" data-rate-change="colocation" disabled={busy}
+            onClick={()=>{setAt(null);setCoDialog(true)}}>{t('Co-location Map')}</button>
           {kind!=='risk'&&<details data-rate-custom="">
             <summary>{t('Custom Breaks')}</summary>
             <button type="button" role="menuitem" disabled={busy} data-rate-new-custom=""

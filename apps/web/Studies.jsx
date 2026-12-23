@@ -423,7 +423,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             query={async spec=>{
               if(spec.model==='open_rate_variable_map'){
                 if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
-                open('mapView',undefined,rateVariableMap(v.kind,spec,state.theme));
+                const view=rateVariableMap(v.kind,spec,state.theme);
+                open(view.kind,undefined,view);
                 return true;
               }
               if(v.kind==='weights22'&&spec.model==='open_connectivity'){
