@@ -36,10 +36,15 @@ pub struct MapStyle {
 
 impl Theme {
     pub fn selection_alpha(&self) -> [f32; 2] {
+        self.selection_alpha_or([255, 80])
+    }
+
+    /// Resolve the profile at draw time. Never persist it as a layer override.
+    pub fn selection_alpha_or(&self, fallback: [u8; 2]) -> [f32; 2] {
         self.style
             .as_ref()
             .and_then(|s| s.selection_alpha)
-            .unwrap_or([255, 80])
+            .unwrap_or(fallback)
             .map(|v| f32::from(v) / 255.)
     }
 
@@ -232,12 +237,14 @@ mod tests {
         d.set_theme("housing", "sanitation", "zika_d", "unique", 5)
             .unwrap();
         assert_eq!(d.theme.selection_alpha(), [1., 80. / 255.]);
+        assert_eq!(d.theme.selection_alpha_or([204, 51]), [0.8, 0.2]);
         let mut edit = json!({"field":"zika_d","method":"unique","k":5,"style":{
             "colors":["#227733","#990077"],"outline":"#abc123","outlines":true,
             "selectionAlpha":[128,0],"scientific":false}});
         d.theme.change_style(edit.clone()).unwrap();
         let copy = Data::from_project(&d.save().unwrap()).unwrap();
         assert_eq!(copy.theme.selection_alpha(), [128. / 255., 0.]);
+        assert_eq!(copy.theme.selection_alpha_or([204, 51]), [128. / 255., 0.]);
         for invalid in [json!([0]), json!([256, 1]), json!([1, -1]), json!([2, 1.5])] {
             edit["style"]["selectionAlpha"] = invalid;
             assert!(d.theme.change_style(edit.clone()).is_err());

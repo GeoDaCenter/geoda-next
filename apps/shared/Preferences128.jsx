@@ -5,13 +5,17 @@ import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {showMergeCsv,saveMergeCsv} from './MergeCsv.tsx';
 import {Appearance} from './Appearance.jsx';
 import {chooseAppearance} from './appearance.mjs';
-import React,{useEffect,useState} from 'react';
+import {mapAlphaProfile,defaultMapAlpha,observeMapAlpha,saveMapAlpha} from './palette106.mjs';
+import {SelectionTransparency} from './SelectionTransparency.tsx';
+import React,{useEffect,useState,useSyncExternalStore} from 'react';
 import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
 
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
 
 export function Preferences128({state,onClose}){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState(undefined);
+  const profileAlpha=useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
+  const [alpha,setAlpha]=useState(null);
   const [postgres,setPostgres]=useState(undefined);
   const [metadata,setMetadata]=useState(undefined);
   const [stop,setStop]=useState(undefined);
@@ -44,6 +48,7 @@ export function Preferences128({state,onClose}){
       if(criterion===null){setTab('Data');throw Error('Enter a number greater than 0 and less than 1.')}
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      if(alpha){saveMapAlpha(alpha);setAlpha(null)}
       if(criterion!==undefined){saveWeightStop(criterion);setStop(undefined)}
       if(formats){saveDateFormats(formats);setPatterns(undefined)}
       if(digits!==undefined){saveTableDigits(digits);setDigits(undefined)}
@@ -98,6 +103,8 @@ export function Preferences128({state,onClose}){
         <input type="checkbox" id="pref-merge-csv" checked={mergeCsv??showMergeCsv()}
           onChange={e=>{setMergeCsv(e.target.checked);status(false);warn('')}}/>
       </label>
+      <SelectionTransparency profile value={alpha??profileAlpha} t={t}
+        change={next=>{setAlpha(next);status(false);warn('')}}/>
       <fieldset>
         <legend>{t('Method')}</legend>
         <label htmlFor="pref-fixed">{t('Use specified seed')}
@@ -127,7 +134,7 @@ export function Preferences128({state,onClose}){
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);setShowSamples(true);setMergeCsv(true);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setAlpha(defaultMapAlpha);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);setShowSamples(true);setMergeCsv(true);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>
@@ -150,6 +157,9 @@ const css=`
 .pref128 label{flex:1}
 .pref128 input,.pref128 button{font:inherit;accent-color:#166f83}
 .pref128 input:not([type=checkbox],[type=radio]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
+.pref128 .profile-transparency{margin:8px 0}
+.pref128 .profile-transparency label{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,108px) 4ch;font-variant-numeric:tabular-nums}
+.pref128 .profile-transparency input[type=range]{width:100%;padding:0}
 .pref128 fieldset.toolbar-choices{display:flex;flex-wrap:wrap;padding:5px 8px 9px;margin-bottom:9px;gap:6px}
 .pref128 .toolbar-choices label{cursor:pointer;padding:6px;gap:5px;flex-wrap:wrap;border-radius:6px;border:1px solid #d9e3ec}
 .pref128 .toolbar-choices label:has(:checked){background:#edf8f7;border-color:#218582;color:#075f64}

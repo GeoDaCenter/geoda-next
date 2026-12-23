@@ -20,7 +20,8 @@ async function run(){
     async call(name,args){
       const reply=await registry.get(name).execute(args);
       if(reply.isError)throw Error(name+' '+reply.content[0].text+' '+document.body.innerText.slice(-300));
-      return reply.structuredContent;
+      const image=reply.content.find(c=>c.type==='image'&&['image/png','image/bmp','image/svg+xml'].includes(c.mimeType));
+      return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     }
   });
 }

@@ -1,5 +1,6 @@
 import {shapePreset} from '../shared/geometry-outputs.cjs';
 import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.mjs';
+import {observeMapAlpha} from '../shared/palette106.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -801,13 +802,14 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   }, [data, online, mapVisible]);
   useEffect(() => {
     const unwatch=observeAppearance(draw);
+    const unwatchAlpha=observeMapAlpha(draw);
     const watcher = new ResizeObserver(draw);
     for (const box of boxes.current) {
       watcher.observe(box.parentElement);
       // A resized sidebar changes the map projection inside a fixed-size panel.
       if(box.classList.contains('map'))watcher.observe(box);
     }
-    return () => {unwatch();watcher.disconnect()};
+    return () => {unwatchAlpha();unwatch();watcher.disconnect()};
   }, [hasSpatial]);
   useEffect(() => {
     let unmounted = false;

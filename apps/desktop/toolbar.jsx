@@ -22,11 +22,14 @@ import scatter from '../../assets/icons/32x32/15.png';
 import invert from '../../assets/icons/24x24/29.png';
 import save from '../../assets/icons/32x32/03.png';
 
+import {observeMapAlpha,mapAlphaProfile} from '../shared/palette106.mjs';
 import {useTableDigits} from '../shared/DataPreferences.tsx';
 import {useLanguage} from '../shared/locale.jsx';
 
 function Toolbar() {
   const language=useLanguage(),digits=useTableDigits();
+  const alpha=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
+  useLayoutEffect(()=>window.geo.mapAlpha(alpha),[alpha]);
   useLayoutEffect(()=>window.geo.tableDigits(digits),[digits]);
   useLayoutEffect(()=>window.geo.mapLanguage(language),[language]);
   const [s, set] = useState(null);

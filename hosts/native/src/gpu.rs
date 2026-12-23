@@ -867,6 +867,7 @@ impl Gpu {
         texture: &g::Texture,
         v: &View,
         data: &Data,
+        map_alpha: [u8; 2],
         dpi: f32,
         damage: Option<[u32; 4]>,
         overlay_brush: bool,
@@ -926,7 +927,7 @@ impl Gpu {
             params[16] = u8::from(data.theme.has_class_edges()) as f32;
             params[19] = crate::map_bar::status_height(v.kind,data);
             params[20..24].copy_from_slice(&v.legend.rect);
-            params[26..28].copy_from_slice(&data.theme.selection_alpha());
+            params[26..28].copy_from_slice(&data.theme.selection_alpha_or(map_alpha));
             params[28..32].copy_from_slice(&data.theme.outline_uniform());
             if let Some(style)=data.neighbor_style(){
                 params[24..26].copy_from_slice(&style.uniform());
@@ -1210,7 +1211,7 @@ impl Gpu {
                     });
                     v.stencil = Some(mask.create_view(&Default::default()));
                 }
-                self.draw_view(&mut encoder, &retained, v, data, dpi, damage, false, None);
+                self.draw_view(&mut encoder, &retained, v, data, base.map_alpha, dpi, damage, false, None);
                 blit.copy_texture_to_texture(
                     retained.as_image_copy(),
                     frame.texture.as_image_copy(),
@@ -1241,7 +1242,7 @@ impl Gpu {
                 }
                 v.retained = Some(retained);
             } else {
-                self.draw_view(&mut encoder, &frame.texture, v, data, dpi, None, true, association.as_ref());
+                self.draw_view(&mut encoder, &frame.texture, v, data, base.map_alpha, dpi, None, true, association.as_ref());
             }
             #[cfg(feature = "pixel-probe")]
             if dump.is_some()

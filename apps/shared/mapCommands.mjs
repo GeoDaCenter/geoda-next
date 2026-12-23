@@ -13,7 +13,7 @@ const point={type:'array',items:{type:'number'},minItems:2,maxItems:2};
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
   tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
-    selectionAlpha:selectionAlphaSchema,
+    selectionAlpha:selectionAlphaSchema,useProfileAlpha:boolean,
     categoryOutlines:{type:'array',minItems:0,items:{type:'string',pattern:'^(?:#[0-9a-fA-F]{6})?$'},maxItems:66,
       description:'Class outlines in original category order. Empty entries inherit outline. [] clears all overrides.'},
     position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},
@@ -53,12 +53,12 @@ export function clampCenter(project,axis,value){
   const [lo,hi]=project.cameraBounds?.[axis]??[0,1];
   return Math.max(lo,Math.min(hi,value));
 }
-export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
+export function mapState({project:p,theme:t,epoch,tiles,mapAlphaDefault,associationCounts=[]}){
   const ids=coloredClasses(t);
   const active=p.layers.find(l=>l.active);
   const mapOpacity=active?.visible?(p.mapOpacity??active.opacity):0;
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
-    legend:{...mapStyle(t),selectionAlpha:selectionAlpha(t.mapStyle),position:p.legendPosition??null,width:p.legendWidth??0},
+    legend:{...mapStyle(t),selectionAlpha:selectionAlpha(t.mapStyle,false,mapAlphaDefault),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
     mapOpacity,mapSelectable:p.mapSelectable??!!(active?.epsg&&mapOpacity),statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
@@ -76,17 +76,19 @@ export function mapCommand(name,args,state){
   switch(name){
     case 'geoda_map_state':return null;
     case 'geoda_map_legend':{
-      const {position,dock,width,...changes}=args;
+      const {position,dock,width,useProfileAlpha,...changes}=args;
+      if(useProfileAlpha!=null&&(!useProfileAlpha||changes.selectionAlpha))throw Error('Choose selectionAlpha or useProfileAlpha=true.');
       if(width && width<140)throw Error('Use width 140–480 or 0 for auto');
       if(dock!=null&&(!dock||position))throw Error('Use dock=true or position');
       const layout={};
       if(position||dock)layout.position=dock?null:position;
       if(width!=null)layout.width=width;
-      if(!Object.keys(changes).length){
+      if(!useProfileAlpha&&!Object.keys(changes).length){
         if(!Object.keys(layout).length)throw Error('Provide a legend position, width or style');
         return edit('legend',layout);
       }
       const style={...mapStyle(t),...changes};
+      if(useProfileAlpha)delete style.selectionAlpha;
       if(changes.categoryOutlines){
         if(changes.categoryOutlines.length>t.legend.length)throw Error('More outlines than map categories');
         if(changes.categoryOutlines.some(Boolean))style.outlines=changes.outlines??true;

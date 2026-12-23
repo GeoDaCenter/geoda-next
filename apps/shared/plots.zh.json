@@ -1,4 +1,7 @@
 {
+  "Map selection transparency": "地图选区透明度",
+  "Use profile defaults": "使用个人默认值",
+  "Maps without their own selection settings use these values.": "未单独设置选区透明度的地图使用这些值。",
   "Neighbor count": "邻居数",
   "Selection transparency": "选区透明度",
   "Selected features": "已选要素",

@@ -95,6 +95,13 @@ const send = (cmd) => {
 };
 // Only the main renderer owns native chrome. The other windows subscribe
 // to profile changes and use the same resolved color scheme.
+let profileAlpha;
+ipcMain.on('map-alpha',(event,value)=>{
+  if(!fullToolbar||event.sender!==win?.webContents||event.senderFrame!==event.sender.mainFrame||
+    !Array.isArray(value)||value.length!==2||!Array.from(value).every(n=>Number.isInteger(n)&&n>=0&&n<=255))return;
+  profileAlpha=value;
+  send({op:'mapalpha',value});
+});
 let profileDigits;
 ipcMain.on('table-digits',(event,value)=>{
   if(event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
@@ -1126,6 +1133,7 @@ function startNative(empty){
     }
   );
   const owner=child;
+  if(profileAlpha)send({op:'mapalpha',value:profileAlpha});
   child.on('error', fail);
   child.stdin.on('error', (err) => {
     if (err.code !== 'EPIPE') fail(err);

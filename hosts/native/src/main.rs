@@ -285,6 +285,7 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        stats["mapAlphaDefault"] = json!(self.base.map_alpha);
         if d.base_style.is_some_and(|s|s.source.online()) && d.basemap() {
             if let Some(view) = self.views.iter().find(|v| v.kind == Kind::Map) {
                 let [w,h] = view.layout.size;

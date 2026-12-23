@@ -92,7 +92,7 @@ const perKind={...pairArgs,
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','axisFixed','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['outlines','boundary','background',...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  mapView:['useProfileAlpha','outlines','boundary','background',...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['syncFields','naturalBreaks','selectionAlpha','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['movieAction','frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
@@ -118,6 +118,7 @@ export const selectionAlphaSchema={...list(2,2,integer(0,255)),
   description:'Selected and unselected opacity, 0 transparent to 255 opaque. Active during selection only. Maps default to [255,80], cartograms to [255,50].'};
 const plotArgs={
   selectionAlpha:selectionAlphaSchema,
+  useProfileAlpha:{...bool,description:'Set true to clear a map selection opacity override and follow local preferences.'},
   mapGraph:{...connectionStyle,description:'Overlay a named weights matrix on mapView, colocation or rate maps. Update individual settings. An empty object resets the overlay.',
     properties:{matrix:string(1024),...connectionStyle.properties}},
   naturalBreaks:{...choice('classic','exact'),description:'mapView, cartogram or rate map geojenks only. Classic GeoDa seed 123456789 (new maps) or exact Jenks.'},
@@ -772,6 +773,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(changed&&kind==='mapView'){
       delete o.legendOrder;
       delete o.colors;
+    }
+    if(patch.useProfileAlpha!=null){
+      if(!patch.useProfileAlpha||patch.selectionAlpha)throw Error('Choose selectionAlpha or useProfileAlpha=true.');
+      o.appearance={...o.appearance};
+      delete o.appearance.selectionAlpha;
     }
     if(patch.selectionAlpha)o.appearance={...o.appearance,selectionAlpha:patch.selectionAlpha};
     if(patch.categoryOutlines||changed){

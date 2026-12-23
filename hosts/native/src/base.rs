@@ -7,6 +7,7 @@ use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 pub struct Base {
     pub dark: bool,
+    pub map_alpha: [u8; 2],
     pub zh: bool,
     extent: [f64; 4],
     map: Basemap,
@@ -32,7 +33,7 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { zh: crate::enabled("GEODA_ZH"), dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
+        Self { map_alpha: [255, 80], zh: crate::enabled("GEODA_ZH"), dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
     }
 
     pub fn window_theme(&self) -> Option<winit::window::Theme> {

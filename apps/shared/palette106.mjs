@@ -60,7 +60,41 @@ export function palette(scheme,k) {
 
 // Classic selected and unselected opacity, in bytes (Theme::selection_alpha).
 // Cartogram uses the plot default (TemplateCanvas), its geographic companion the map default.
-export const selectionAlpha=(style,cartogram=false)=>style?.selectionAlpha??[255,cartogram?50:80];
+const profileKey='geoda-next.map-alpha.v1';
+export const defaultMapAlpha=Object.freeze([255,80]);
+const validAlpha=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
+function readAlpha(){
+  try{
+    const value=JSON.parse(window.localStorage.getItem(profileKey));
+    if(validAlpha(value))return Object.freeze(value);
+  }catch{}
+  return defaultMapAlpha;
+}
+let currentAlpha=readAlpha();
+export const mapAlphaProfile=()=>currentAlpha;
+const listeners=new Set();
+export function observeMapAlpha(update){
+  listeners.add(update);
+  return ()=>listeners.delete(update);
+}
+function refreshAlpha(){
+  const next=readAlpha();
+  if(next[0]===currentAlpha[0]&&next[1]===currentAlpha[1])return;
+  currentAlpha=next;
+  for(const update of listeners)update();
+}
+if(typeof window!=='undefined')window.addEventListener('storage',e=>{
+  if(e.key===profileKey||e.key===null)refreshAlpha();
+});
+export function saveMapAlpha(value){
+  if(!validAlpha(value))throw Error('Invalid map transparency');
+  try{
+    if(value.join()===defaultMapAlpha.join())window.localStorage.removeItem(profileKey);
+    else window.localStorage.setItem(profileKey,JSON.stringify(value));
+  }catch{throw Error('Could not save this preference.')}
+  refreshAlpha();
+}
+export const selectionAlpha=(style,cartogram=false,profile=currentAlpha)=>style?.selectionAlpha??(cartogram?[255,50]:profile);
 
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,

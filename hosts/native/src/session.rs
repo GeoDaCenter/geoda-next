@@ -8,6 +8,7 @@ use std::path::PathBuf;
 pub enum Command {
     Maplanguage { zh: bool },
     Appearance { dark: bool },
+    Mapalpha { value: [u8; 2] },
     Selectionshape {
         epoch: String,
         window: String,
@@ -165,6 +166,15 @@ impl App {
                         v.repaint_legend(&self.gpu, &self.data, &self.base);
                         v.window.request_redraw();
                     }
+                }
+            }
+            Command::Mapalpha { value } => {
+                if self.base.map_alpha != value {
+                    self.base.map_alpha = value;
+                    for v in self.views.iter_mut().filter(|v| v.kind.is_map()) {
+                        v.window.request_redraw();
+                    }
+                    self.notify();
                 }
             }
             Command::Appearance { dark } => {

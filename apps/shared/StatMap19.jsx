@@ -39,7 +39,7 @@ import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
 import {ClassBars} from './ClassBars73.jsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.jsx';
-import {palette,selectionAlpha} from './palette106.mjs';
+import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
 import {Choices,Compare34,types73} from './Compare34.jsx';
 
@@ -105,7 +105,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [editing,setEditing]=useState(null);
   const night=useDark();
   const visual=tools?.appearance&&displayMap(tools.appearance,night);
-  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram);
+  const profile=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
+  const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram,profile);
   const click=useLegendClick(visual&&title);
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,

@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15，KML 叠加见 1.16，GeoArrow 面见 1.17，语言切换见 1.18，教学项目见 1.19，双语手册见 1.20，地图整包检查见 1.21，示例与断网恢复见 1.22，试用包见 1.23，HTTP 超时见 1.24，SQLite 元数据见 1.25，PostGIS 元数据见 1.26，连接侧栏见 1.27，地图选区偏好见 1.28|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.10。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表。DBF 名称可预览和修改，CSV 类型见 3.11|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2、4.12.3。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.6。变量属性见 4.12–4.12.2。日期自动匹配见 4.12.4–5|
@@ -2228,6 +2228,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 实开旧版 Oaxaca ppov_10，Color 依次为 Outlines Visible、Show Map Boundary、Background Color。关闭内部轮廓后可单独绘制外边界，背景打开系统 Colors。另参照卷一[点图框选效果](https://lanselin.github.io/introbook_vol1/pics/pics02/02_30_rectangle_selection.png)。
 - mapView 复用 LISA 菜单与合并轮廓绘制，右键、图例配置和 .gda 使用同一窗口外观。MCP / WebMCP geoda_view_open、geoda_view_update 支持 outlines、boundary、background 和已有的 legendBackground。点图禁用外边界，同时传入互斥参数会报错。
 - visit506 桌面中文 Ceara 184 个面、Web 英文 Carjackings 点图，核实轮廓互斥、两种背景分别恢复、SVG 外边界与原图同步，再由工具恢复全轮廓。共用组件的 visit299 Oaxaca LISA 两端通过。截图 runs/phase481/src/runs/phase506/perimeter.png。
+
+### 1.28　System 中的地图选区透明度 · 阶段 507
+
+- 旧版 GeoDa Preference Setup → System 选中 255（0.00），未选中 80（0.69），经典黄色交叉线默认关，图表未选中 50（0.80）。参照卷一[点击图例后的点图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_31_map_select_nov.png)。
+- System 的地图选区滑块采用同一 8 位参数。Apply / OK 更新当前用户，Reset 后取消仍保留先前设置。主地图 Rust/Metal 和 WebGPU、独立地图与图像导出使用默认值，单图覆盖优先，继承值不写入 .gda。MCP / WebMCP geoda_map_state 返回生效值，geoda_map_legend 和 mapView 的 geoda_view_update 支持 useProfileAlpha=true 清除单图覆盖，不允许远程改个人偏好。
+- Rust 单测、原生和 Wasm 构建及 TS 检查通过。visit507 桌面中文和 Web 英文对 Ceara 7/184 选区检查 Apply、取消重置、主图状态和独立地图 SVG 的 204/51 → 153/102 → 204/51。Web 菜单驱动首次遗漏图片内容，补齐后仅复跑该端。截图 runs/phase481/src/runs/phase507/profile.png。原生 GPU 的新设置核对了实际进程回报和 uniform 代码，未独立取屏幕像素。
 
 ## 复核依据
 
