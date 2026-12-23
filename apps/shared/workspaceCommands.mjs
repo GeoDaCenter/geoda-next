@@ -690,6 +690,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(patch.maxIterations!==undefined)o.iterations=patch.maxIterations;
     if(prior?.options.fast&&Object.keys(patch).some(k=>!['k','seed'].includes(k)))delete o.fast;
     if(prior?.options.clusterOrder&&(fields||o.k!==prior.options.k))delete o.clusterOrder;
+    if(patch.boundField===''&&patch.bound===undefined)o.bound=0;
     if(o.boundField&&!theme.columns.includes(o.boundField))throw Error('Choose a numeric bound field');
     if(!automaticPartition({kind,fields:names,options:o},rows))throw Error('Review the cluster count, PCA components or search size');
   }else if(fields&&analyses.includes(kind))o.source='fields';

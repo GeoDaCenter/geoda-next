@@ -11,9 +11,11 @@ export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIME
 import {partitionDefaults} from './clusterViews.cjs';
 export {partitionDefaults};
 export const populationFloor=(values,pct=10)=>values.reduce((s,v)=>s+v,0)*pct/100;
-export function PartitionSettings({median,settings,change,names,data,fields,k}){
+export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}){
   const t=usePlotText();
   const opts=settings||partitionDefaults(false,median);
+  const [choosing,choose]=React.useState(false);
+  const enabled=!!opts.boundField||choosing;
   const total=opts.boundField?populationFloor(data.columns[opts.boundField],100):0;
   const share=total>0?+(opts.bound/total*100).toFixed(6):0;
   const update=patch=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
@@ -32,6 +34,7 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
   }
   const checkStyle={display:'inline',width:16,marginRight:6,verticalAlign:'middle'};
   function bound(name){
+    choose(false);
     update({boundField:name,bound:name?populationFloor(data.columns[name]):0,elbow:false});
   }
   return <section aria-label="Partition settings">
@@ -43,13 +46,18 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
     {numeric('iterations','Maximum Iterations',1,opts.explain?100:10000)}
     {select('distance','Distance Function',distances)}
     <div>
-      <input type="checkbox" aria-label="Minimum Bound" disabled={!!opts.explain} style={checkStyle} checked={!!opts.boundField}
-        onChange={e=>bound(e.target.checked?(names.includes('Pop2014')?'Pop2014':names[0]):'')}/>{t('Minimum Bound')}
+      <input type="checkbox" aria-label="Minimum Bound" disabled={!!opts.explain} style={checkStyle} checked={enabled}
+        onChange={e=>{
+          if(!e.target.checked)bound('');
+          else if(names.includes('Pop2014')&&sdohFields.every(f=>names.includes(f)))bound('Pop2014');
+          else {choose(true);update({elbow:false})}
+        }}/>{t('Minimum Bound')}
     </div>
+    {enabled&&<select required aria-label="Bound Variable" value={opts.boundField||''} onChange={e=>bound(e.target.value)}>
+      <option value="" disabled>{t('Choose a bound variable')}</option>
+      {names.map(v=><option key={v} value={v}>{labelFor(v)}</option>)}
+    </select>}
     {opts.boundField && <>
-      <select aria-label="Bound Variable" value={opts.boundField} onChange={e=>bound(e.target.value)}>
-        {names.map(v=><option key={v}>{v}</option>)}
-      </select>
       {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
       <label>{t('Share of total')}
         <input type="range" data-bound-slider="" min="0" max="100" step="1" value={share}
@@ -61,27 +69,27 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
     <details className="partition-extra" open={!!(opts.explain||opts.elbow||opts.inspectStarts)}>
       <summary>{t(median?'Diagnostics':'Elbow plot and diagnostics')}</summary>
     {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
-      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>{t('Elbow plot')} · k = 1–{Math.min(20,data.keys.length)}</div>}
+      disabled={!!opts.explain || enabled || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>{t('Elbow plot')} · k = 1–{Math.min(20,data.keys.length)}</div>}
     {!median&&data.keys.length<=32&&<RelocationSettings {...{opts,update,k}} keys={data.keys}/>}
     {!opts.explain&&<>
       {opts.init==='random'&&<details>
-        <summary>Random initialization · compatibility</summary>
-        <label>Sampling arithmetic
+        <summary>{t('Random initialization · compatibility')}</summary>
+        <label>{t('Sampling arithmetic')}
           <select data-random-arithmetic="" value={opts.randomArithmetic||'fused'}
             onChange={e=>update({randomArithmetic:e.target.value})}>
             <option value="fused">GeoDa · Apple Silicon</option>
-            <option value="split">Separate multiply and add</option>
+            <option value="split">{t('Separate multiply and add')}</option>
           </select>
         </label>
-        <p>Older results may use separate rounding when sampling group sizes. This can change the random allocation.</p>
+        <p>{t('Older results may use separate rounding when sampling group sizes. This can change the random allocation.')}</p>
       </details>}
       <div><input type="checkbox" aria-label="Inspect initialization re-runs" style={checkStyle}
         disabled={!!opts.elbow} checked={!!opts.inspectStarts&&!opts.elbow}
         onChange={e=>update({inspectStarts:e.target.checked})}/>{t('Inspect initialization re-runs')}</div>
-      {opts.inspectStarts&&<p>{(data.keys.length*opts.starts).toLocaleString()} of 200,000 row assignments. Each re-run can be compared with the fitted map.</p>}
+      {opts.inspectStarts&&<p>{(data.keys.length*opts.starts).toLocaleString()} {t('of 200,000 row assignments. Each re-run can be compared with the fitted map.')}</p>}
     </>}
-    {settings&&!opts.explain && <p>Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.</p>}
-    {!settings && <p>Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.</p>}
+    {settings&&!opts.explain && <p>{t('Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.')}</p>}
+    {!settings && <p>{t('Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.')}</p>}
     </details>
   </section>
 }
@@ -144,28 +152,35 @@ function Elbow({rows,metric,title,current,pick}){
     </svg>
   </div>;
 }
-export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
+export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,keys,onRefit}){
   const t=usePlotText();
   const x=r.x;
   const scale=x.map((_,i)=>{
     const v=r.centers.map(c=>c[i]);
     return [Math.min(...v),Math.max(...v)-Math.min(...v)||1];
   });
-  const pos=i=>35+430*i/Math.max(1,x.length-1);
+  const pos=i=>55+390*i/Math.max(1,x.length-1);
+  const caption=(name,i)=>{
+    const label=labelFor(name);
+    const limit=Math.max(5,Math.floor(66/(x.length-1)));
+    return <text x={pos(i)} y={165} fill="currentColor" textAnchor="middle" fontSize={10}>
+      <title>{label}</title>{label.length>Math.min(18,limit)?'…'+label.slice(1-Math.min(18,limit)):label}
+    </text>;
+  };
   return <>
     {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
     {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} / {r.starts} {t('re-runs accepted')} · {t('Best restart')} {r.bestSeed} · {r.iterations} {t('iterations')}</p>}
     {r.initializations&&<Restarts75 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,onSelect,selected}}/>}
-    {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
+    {!r.converged && <p className="md-notice">{t('Iteration limit reached. Increase the maximum to check convergence.')}</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
     {r.proportion?.length>0 && <p data-sdoh-variance="">{t('PCA variance explained')} · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}
-    {r.boundSums && <p data-bound-sums="">{r.options.boundField} · {r.boundSums.map((v,i)=>'C'+(i+1)+' '+v.toLocaleString()).join(' · ')}</p>}
+    {r.boundSums && <p data-bound-sums="">{labelFor(r.options.boundField)} · {r.boundSums.map((v,i)=>'C'+(i+1)+' '+v.toLocaleString()).join(' · ')}</p>}
     {x.length>=2 && x.length<=12 && <details open>
       <summary>{t('Parallel Coordinate Plot · cluster centers')}</summary>
       <svg viewBox="0 0 500 176" data-center-plot="" style={{width:'100%'}}>
         {x.map((name,i)=><g key={name}>
           <line x1={pos(i)} x2={pos(i)} y1={16} y2={146} stroke="#c8d9df"/>
-          <text x={pos(i)} y={165} textAnchor="middle" fontSize={10}>{name}</text>
+          {caption(name,i)}
         </g>)}
         {r.centers.map((c,g)=>{
           const slots=r.labels.flatMap((id,i)=>id===g+1?[i]:[]);
@@ -173,7 +188,7 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
             opacity={selected.size&&!slots.some(i=>selected.has(i)) ? .22 : 1}
             strokeWidth={2.6} style={{cursor:'pointer'}} onClick={()=>onSelect(slots,'replace')}
             points={c.map((v,j)=>pos(j)+','+(146-130*(v-scale[j][0])/scale[j][1])).join(' ')}>
-            <title>{'Cluster '+(g+1)+' · '+c.map(v=>v.toFixed(3)).join(' / ')}</title>
+            <title>{t('Cluster')+' '+(g+1)+' · '+c.map(v=>v.toFixed(3)).join(' / ')}</title>
           </polyline>
         })}
       </svg>

@@ -1,4 +1,13 @@
 {
+  "Move {field} earlier": "前移 {field}",
+  "Choose a bound variable": "选择约束变量",
+  "Random initialization · compatibility": "随机初始化 · 兼容性",
+  "Sampling arithmetic": "抽样计算方式",
+  "Separate multiply and add": "分别进行乘法和加法",
+  "Older results may use separate rounding when sampling group sizes. This can change the random allocation.": "旧版对抽取组大小时的乘法和加法可能分别舍入，因此随机分组可能不同。",
+  "of 200,000 row assignments. Each re-run can be compared with the fitted map.": "条记录分配，最多 200,000 条。可将每次运行与拟合地图比较。",
+  "Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.": "种子是首次运行的序号。要复现 GeoDa 固定种子的默认设置，请从 1 开始。",
+  "Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.": "当前使用快速 KMeans++。调整上方任意一项即可使用可配置的 GeoDa 搜索。",
   "Final 5-neighbor overlap": "最终 5 近邻重合率",
   "self-neighbors": "个自身邻居",
   "Select affected records": "选择受影响的记录",
