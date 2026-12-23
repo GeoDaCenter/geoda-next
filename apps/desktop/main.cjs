@@ -189,11 +189,11 @@ ipcMain.handle('classification-export',(event,options)=>{
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
 });
-const textReport=view=>['averagesReport','regressionReport'].includes(view?.role)||view?.kind==='regression';
+const textReport=view=>['averagesReport','regressionReport'].includes(view?.role)||['regression','pca'].includes(view?.kind);
 ipcMain.handle('study-report',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(!textReport(view)||options?.extension!=='txt')
-    throw Error('Save text from a regression report.');
+    throw Error('Save text from a report window.');
   return saveExport(event,options,false,view);
 });
 const timeExtensions=['csv','gal','dbf','ods','arrow','parquet','sqlite','zip'];

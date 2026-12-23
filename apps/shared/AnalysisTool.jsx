@@ -1248,7 +1248,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {result.pca && <>
-              <PcaResults reports={reports} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
+              <PcaResults epoch={epoch} reports={reports} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               {groupButtons}
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>

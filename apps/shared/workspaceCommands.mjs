@@ -1,5 +1,6 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {pcaReportFile} from './pca35.mjs';
 import {normalizeMapGraph} from './graph-display.cjs';
 import {details as projectDetails,projectName} from './project-files.cjs';
 import {parseCRS as parseExportCRS} from './export-crs17.cjs';
@@ -238,8 +239,8 @@ export const workspaceTools=[
     ['epoch','id','indices','fields']),
   tool('validation_report','Read the displayed Spatial Validation Summary. Run 1 is newest (default). Up to 10 reports in the current window and data epoch.',
     {epoch,id,run:integer(1,10)},['epoch','id']),
-  tool('pca_report','Read one localized PCA report in this window. Run 1 is newest (default). Up to 10 recent fits per window, including runs before a recipe change.',
-    {epoch,id,run:integer(1,10)},['epoch','id']),
+  tool('pca_report','Read one localized PCA report in this window. Run 1 is newest (default). Up to 10 recent fits per window, including runs before a recipe change. Use all=true without run to return the complete Save Summary text.',
+    {epoch,id,run:integer(1,10),all:bool},['epoch','id']),
   tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
     {epoch,id,indices:list(1,32,integer(1,32)),fields:list(1,32,string(128)),reverse:list(0,32,integer(1,32))},
     ['epoch','id','indices','fields']),
@@ -1982,6 +1983,10 @@ export async function workspaceCommand(name,args,host){
     const reports=host.analysisRows(prior.id)?.reports;
     const run=args.run??1;
     if(!reports?.[run-1])throw Error(validation?'This validation report is unavailable':'This PCA report is unavailable');
+    if(!validation&&args.all){
+      if(args.run!=null)throw Error('Specify either all or a single PCA run.');
+      return {epoch,id:prior.id,total:reports.length,all:true,text:pcaReportFile(reports)};
+    }
     return {epoch,id:prior.id,total:reports.length,run,text:reports[run-1]};
   }
   if(name==='geoda_pca_save'||name==='geoda_embedding_save'){

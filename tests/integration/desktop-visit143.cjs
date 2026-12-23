@@ -370,7 +370,7 @@ async function run(){
       await wait(()=>js(w,()=>{
         const msg=document.querySelector('.tool-error,[data-panel116] [role=alert]');
         if(msg)throw Error(msg.textContent);
-        return (!!document.querySelector('[data-study=averages]')&&!document.querySelector('[data-panel116]'))||document.querySelector('[data-averages-report] [role=status],[data-regression-report] [role=status]')?.textContent.endsWith('.txt')||!!document.querySelector('#export-result,#agg-saved')?.textContent||
+        return (!!document.querySelector('[data-study=averages]')&&!document.querySelector('[data-panel116]'))||document.querySelector('[data-averages-report] [role=status],[data-regression-report] [role=status],[data-pca-saved]')?.textContent.endsWith('.txt')||!!document.querySelector('#export-result,#agg-saved')?.textContent||
           /\.(csv|gal|parquet|arrow|zip|sqlite|dbf|ods)$/.test(document.querySelector('#time-status')?.textContent);
       }),'Save '+name);
       const bytes=fs.readFileSync(file);

@@ -30,6 +30,7 @@ export function rememberPca(log,fields,options,fit){
   log.length=Math.min(10,log.length);
 }
 
+export const pcaReportFile=reports=>reports.join('\n\n---\n\n');
 export function pcaReports(log,t){
   return log.map(({fields,options,fit,tables})=>reportText(fields,fit,options,tables,t));
 }

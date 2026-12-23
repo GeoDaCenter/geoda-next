@@ -1,5 +1,5 @@
 // Only the active PCA window owns these reports. A recipe change keeps the log.
-async function pcaLog({toolbar,call,drive,capture,menu}){
+async function pcaLog({toolbar,call,drive,capture,menu,exportFormat}){
   const epoch=await require('./visit145.cjs').sample(toolbar,call,'ChicagoCCA');
   if(menu)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
   const spec={epoch,kind:'pca',fields:['TOT_POP','WHITE','UNEMP'],solver:'SVD',standardization:'raw'};
@@ -28,18 +28,25 @@ async function pcaLog({toolbar,call,drive,capture,menu}){
     if(!area.readOnly)throw Error('Writable results');
     area.scrollTop=0;
     area.scrollIntoView({block:'center'});
-    const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;
-    let blob,url,download;
-    try{
-      URL.createObjectURL=function(value){blob=value;return url=create.call(URL,value)};
-      HTMLAnchorElement.prototype.click=function(){download=this.href===url&&this.download};
-      q('[data-pca-download]').click();
-      if(download!=='PCA-results.txt'||await blob.text()!==area.value)throw Error('Export differs');
-    }finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create}
+    area.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await wait(()=>q('[data-save-report]'));
+    area.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    await wait(()=>!q('[data-save-report]'));
+    area.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await wait(()=>q('[data-save-report]'));
     return area.value;
   },'pcaLog257');
   if(shown!==latest.text+'\n\n---\n\n'+initial.text)throw Error('Report order or language');
-  if(capture)await capture('pca-history');
+  const all=await call('geoda_pca_report',{epoch,id,all:true});
+  if(all.text!==shown||!all.all||all.total!==2)throw Error('History mismatch');
+  if(await call('geoda_pca_report',{epoch,id,all:true,run:1}).then(()=>true,()=>false))throw Error('Conflicting run');
+  const wait=async f=>{
+    for(let i=0;i<320;i++){if(await f())return;await new Promise(r=>setTimeout(r,20))}
+    throw Error(String(f));
+  };
+  const bytes=await exportFormat('PCA-results.txt',wait,'report');
+  if(new TextDecoder().decode(Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)))!==shown)throw Error('Export differs');
+  if(capture)await capture('pca-history','[data-pca-saved]');
   const other=await call('geoda_view_open',spec);
   if(other.view.summary.reportCount!==1||(await read()).total!==2)throw Error('Reports leaked across windows');
   return {reports:latest.total,secondWindow:other.view.summary.reportCount,characters:shown.length,first:latest.text.split('\n')[0]};

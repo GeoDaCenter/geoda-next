@@ -1,8 +1,9 @@
+import {saveReport} from './TextReport.jsx';
 import {Loadings107} from './Loadings107.jsx';
 import {Reconstruction62} from './Reconstruction62.jsx';
 import React, {useMemo,useState} from 'react';
 import {usePlotText} from './locale.jsx';
-import {transformLabels,pc,number,scoreSteps,summarizeInput,reportTables} from './pca35.mjs';
+import {pcaReportFile,transformLabels,pc,number,scoreSteps,summarizeInput,reportTables} from './pca35.mjs';
 
 const pct = n => (100*n).toFixed(2)+'%';
 
@@ -75,7 +76,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}){
 
 import {ScoreDialog} from './ScoreDialog.jsx';
 
-export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reversed,data,result,onSelect}){
+export function PcaResults({epoch,reports,fields,labelFor=f=>f,options,run,fit,reversed,data,result,onSelect}){
   const t=usePlotText();
   const report=React.useRef(null);
   const [omit,setOmit]=useState([]);
@@ -93,7 +94,8 @@ export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reverse
   const [worksheet,showSheet]=useState(false);
   const labels=fields.map(labelFor);
   const matrices=reportTables(labels,fit);
-  const text=reports.join('\n\n---\n\n');
+  const text=pcaReportFile(reports);
+  const [saving,setSaving]=useState(false),[notice,message]=useState('');
   const indices=(names??[]).map((_,i)=>i+1).filter(k=>!omit.includes(k));
   const chosen=indices.map(k=>names[k-1].trim());
   const valid=chosen.length>0&&chosen.every(Boolean)&&new Set(chosen.map(n=>n.toLowerCase())).size===chosen.length;
@@ -102,13 +104,12 @@ export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reverse
     showMenu(false);
     requestAnimationFrame(()=>{report.current?.focus();report.current?.select()});
   }
-  function download() {
-    const link=document.createElement('a');
-    link.download='PCA-results.txt';
-    link.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  async function download(){
     showMenu(false);
+    setSaving(true);message('');
+    try{message(await saveReport(text,epoch,'PCA-results',t))}
+    catch(e){message(t(e.message))}
+    finally{setSaving(false)}
   }
   async function save(){
     wait(true);
@@ -138,7 +139,8 @@ export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reverse
       <button data-pca-save="" disabled={!!names} onClick={()=>{setOmit([]);setOrient(false);setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>{t('Save')}</button>
       <button type="button" data-pca-log="" title={t('Up to 10 runs in this window, newest first.')}
         onClick={()=>showText(true)}>{t('Recent reports')} ({reports.length})</button>
-      <button type="button" data-pca-download="" onClick={download}>{t('Save Summary')}</button>
+      <button type="button" data-pca-download="" disabled={saving} onClick={download}>{t('Save Summary')}</button>
+      <span role="status" data-pca-saved="">{notice}</span>
     </div>
     {names && <ScoreDialog title="PCA" busy={busy} close={()=>{setNames(null);fail('')}}>
       <strong>{t('Save Results: PCA')}</strong><p>{t('Variable Name')}</p>
@@ -175,9 +177,9 @@ export function PcaResults({reports,fields,labelFor=f=>f,options,run,fit,reverse
       {worksheet&&<ScoreWorksheet labelFor={labelFor} key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
     </details>}
     {data&&<Reconstruction62 labelFor={labelFor} {...{data,fields,result,onSelect}} transform={options.transform}/>}
-    <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();e.stopPropagation();showMenu(true)}}>
+    <div data-pca-summary="" onKeyDown={e=>{if(menu&&e.key==='Escape'){e.stopPropagation();showMenu(false)}}} onContextMenu={e=>{e.preventDefault();e.stopPropagation();showMenu(true)}}>
       {menu && <div className="abar" role="group" aria-label={t('Report')}>
-        <button onClick={download}>{t('Save Results as Text')}</button>
+        <button data-save-report="" disabled={saving} onClick={download}>{t('Save Results as Text')}</button>
         <button data-pca-select-all="" onClick={previewReport}>{t('Select All')}</button>
         <button onClick={async()=>{try{await navigator.clipboard.writeText(report.current?.value.slice(report.current.selectionStart,report.current.selectionEnd)||text);showMenu(false)}catch{previewReport()}}}>{t('Copy')}</button>
         <button type="button" data-summary-preview="" onClick={()=>{showText(true);showMenu(false)}}>{t('Preview Text')}</button>
