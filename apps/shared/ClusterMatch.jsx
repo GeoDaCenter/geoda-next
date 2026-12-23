@@ -5,7 +5,8 @@ import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from '
 import {clusterPages} from './ClusterPages.jsx';
 import {Regions} from './Advanced.jsx';
 import {clusterSwatch} from './clusterViews.cjs';
-import {column,indicators,indicatorSpec} from './indicatorViews.cjs';
+import {expandedColumns,periodLabel} from './time20.mjs';
+import {indicatorIds,column,indicators,indicatorSpec} from './indicatorViews.cjs';
 import {autoRestore} from './view-state.cjs';
 import {match63} from './validity63.mjs';
 import {SaveMatch63} from './Validation63.jsx';
@@ -22,15 +23,14 @@ const css=regionStyle+`
 .region21 .match-choices{max-height:180px;overflow:auto;padding:0 6px}
 .region21 .match-choices label{margin:3px 0}`;
 
-export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}){
+export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}){
   const t=usePlotText(),report=useRef(null),demo=cearaExample(data);
-  const cols=Object.keys(data.columns),saved=view?.kind===kind?view:null;
+  const labelFor=f=>periodLabel(time,f);
+  const cols=expandedColumns(Object.keys(data.columns),time),saved=view?.kind===kind?view:null;
   const table=useMemo(()=>Object.fromEntries(cols.flatMap(name=>{
-    const values=data.columns[name];
-    if(!values.every(Number.isSafeInteger))return [];
-    const ids=[...new Set(values)].sort((a,b)=>a-b);
-    return ids.length>=2&&ids.length<=64?[[name,ids]]:[];
-  })),[data.columns]);
+    const ids=indicatorIds(data.columns[name]);
+    return ids?[[name,ids]]:[];
+  })),[data.columns,time]);
   const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'skater':'',targetIndicator:demo?'kmeans':'',
     k:demo?12:Math.min(3,data.keys.length),weights:'queen',originIds:demo?[2]:[]});
   const [fields,choose]=useState(()=>saved?.fields??(demo?cearaFields:[]));
@@ -39,7 +39,7 @@ export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,sele
   const pair=column(a)&&column(b),inputs=pair?[]:fields;
   const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
   const checked=ids.flatMap((id,i)=>originIds.includes(id)?[i]:[]);
-  const title=v=>column(v)||t(indicators[v]);
+  const title=v=>column(v)?labelFor(column(v)):t(indicators[v]);
   const match=r&&checked.length?match63(r,checked):null;
   const update=p=>set(prev=>({...prev,...p}));
   const clear=()=>{if(r)record(null,null);show(null);fail('')};
@@ -61,10 +61,11 @@ export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,sele
     if(!r)return;
     if(!match){record(null,null);return}
     const {sizes,masked,unmatched,values}=match;
-    record(inputs,o,{counts:sizes,targetIds:r.target.ids,originIds:r.origin.ids,unmatched,matched:data.keys.length-unmatched,
+    record(inputs,o,{...(time?{indicatorLabels:[a,b].map(title),inputLabels:inputs.map(labelFor)}:{}),
+      counts:sizes,targetIds:r.target.ids,originIds:r.origin.ids,unmatched,matched:data.keys.length-unmatched,
       ari:r.comparison.ari,nid:r.comparison.nid,overlap:r.comparison.counts,
       ...(data.keys.length<=1000?{members:{keys:data.keys,labels:masked,targetIds:values}}:{})});
-  },[r,o]);
+  },[r,o,time]);
   const chooseIndicator=origin=>{
     const key=origin?'originIndicator':'targetIndicator';
     return <label>{t(origin?'Select Origin Cluster Indicator':'Select Target Cluster Indicator')}
@@ -73,7 +74,7 @@ export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,sele
         change(origin?{[key]:value,originIds:[],targetIndicator:value===b?'':b}:{[key]:value});
       }}>
         <option value="">{t('Choose an indicator')}</option>
-        {Object.keys(table).map(name=><option key={name} value={'field:'+name} disabled={!origin&&a==='field:'+name}>{name}</option>)}
+        {Object.keys(table).map(name=><option key={name} value={'field:'+name} disabled={!origin&&a==='field:'+name}>{labelFor(name)}</option>)}
         <optgroup label={t('Compute from variables')}>{Object.entries(indicators).map(([v,name])=>
           <option key={v} value={v} disabled={!origin&&a===v}>{t(name)}</option>)}</optgroup>
       </select>
@@ -97,7 +98,7 @@ export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,sele
             max={Math.min(64,data.keys.length)} onChange={e=>change({k:+e.target.value,...(column(a)?{}:{originIds:[]})})}/></label>
           <label>{t('Spatial weights')}<select data-regional-setting="weights" value={o.weights} onChange={e=>change({weights:e.target.value})}>
             {Object.entries(weightsChoices(data)).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
-          <RegionFields max={30} fields={fields} columns={cols} change={v=>{clear();choose(v)}}/>
+          <RegionFields labelFor={labelFor} max={30} fields={fields} columns={cols} change={v=>{clear();choose(v)}}/>
         </>}
         {a&&<><h3>{t('Select Clusters to Compare')} · {title(a)}</h3>
           <div className="match-choices">{ids.map((id,i)=><label key={id}>

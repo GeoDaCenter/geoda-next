@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，分期 PCA 与 Shift 连选见 19.1.3，MDS 分期、精度、单位与保存见 19.2.6–8，t-SNE 回放见 19.3.3，年度下限见 19.4.2 / 19.5.2，质心加权见 19.6.2 / 19.7.2 / 19.8.2，密度聚类年度与阈值见 19.9.2 / 19.10.2，空间约束见 19.11.2–19.14.2，百分比下限见 19.15.2 / 19.16.3，分期指标见 19.17.2–19.19.2|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1，分位数见 22.8.1，邻居匹配见 22.9.1–7，下一项 Time|
@@ -1695,6 +1695,14 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版 Oaxaca 选下限 p_PJOB (2010)，10% 为 2352.44，AZP 拖到 5% 为 1176.22。max-p 的 (2020) 对应 2670.29 与 1335.15，默认 Greedy、99 次。对照卷二 [AZP 初始分区](https://lanselin.github.io/introbook_vol2/pics/pics28/28_14_azp_initial.png)、[max-p 人口下限](https://lanselin.github.io/introbook_vol2/pics/pics28/28_28_maxp_12.png)。
 - 用户选择的下限和百分比滑块保留小数，只有教材 Ceará 人口快捷预设保留书中整数。普通数据不预选分析列。下限、上限、初始分区与报告都标明年份，可从参数打开权重管理器。MCP/WebMCP 的 geoda_view_open/update 接受 boundPercent 加 boundField，拒绝同时传入绝对值或最小人数。逐页读取全部原始值，解析为实际 bound，项目保存实际下限。原有 Rust 分区算法不变。
 - 阶段 422 中文 Electron/Metal 与英文 Chromium/Wasm 均验证 Oaxaca 570 行，AZP 两区 320/250，max-p 三次构造后 14 区。5% 分别为 1176.2192886896507、1335.145080753501，核对界面与命令逐区总数。截图审阅后补译成员数，将约束标题改为六位有效数字，悬停显示原值，zoning-limit422 独立渲染断言验证 1176.219 仍未达标。证据 runs/phase422/{desktop.json,web.json,limits.log}。
+
+### 19.17.2–19.19.2　匹配、空间修复和验证中的分期指标 · 阶段 423
+
+复开旧版 Oaxaca。Co-location 设置仍开着时，在主地图或 t-SNE 窗口点 Cluster Match Map 都会唤回原对话框，GeoDa.cpp 的 OnOpenClusterMatchMap 实际检查 ColocationSelectDlg。Next 保持窗口独立，匹配沿用 184 的单图。Make Spatial 可见 p_PHA 三期，Validation 列表有整数和文本字段，另有权重和确认、关闭。对照卷二 [12.10](https://lanselin.github.io/introbook_vol2/pics/pics29/29_10_clustermatch.png)、[9.13](https://lanselin.github.io/introbook_vol2/pics/pics26/26_13_makespatial_chars.png)、[12.4](https://lanselin.github.io/introbook_vol2/pics/pics29/29_04_validation_hierarchical.png)。
+
+Next 在选择器、结果及 MCP / WebMCP 摘要中显示组名和期次，计算仍用实际字段名。数值指标提前按 Rust 的完整整数和 2–64 类限制筛选，比旧版 Make Spatial 更严格。验证保留文本候选，具体有效性由 Rust 判断。验证可直接打开权重管理器。
+
+visit423 中文 Electron / Metal 和英文 Chromium / Wasm 通过。Oaxaca CATMAX10、20 共 570 条，两期共位图保持打开，匹配第 1 类 23 条，未匹配 547 条，单图。空间修复后 12 组各一连通分量，验证报告标注 2020，含 9 类，关闭权重管理器后验证及共位图均保留。证据 runs/phase423。
 
 ## 复核依据
 

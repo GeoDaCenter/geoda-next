@@ -288,7 +288,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
       return saveConnectivity(epoch,weightsId(spec.field),{...spec.draft,owner:v.id});
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
-    if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti','azp','maxp',...regionKinds].includes(v?.kind) && !v.busy &&
+    if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti','azp','maxp','validity22',...regionKinds].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return !!open('weights22');
     if (spec?.model==='save_regression' && v?.kind==='regression' && v.settings?.options?.classic &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);

@@ -1,3 +1,4 @@
+import {indicatorIds} from './indicatorViews.cjs';
 import {ClassicIcon} from './ClassicIcon.jsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.jsx';
@@ -163,8 +164,8 @@ export function RegionFields({labelFor,columns,fields,change,min=1,max=32}){
   return <VariablePicker {...{labelFor,columns,fields,min,max}} onChange={change}/>;
 }
 export function regionInputs(settings,set,t=s=>s){
-  const select=(key,title,choices,disabled=false)=><label>{t(title)}
-    <select disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
+  const select=(key,title,choices,disabled=false,size)=><label>{t(title)}
+    <select size={size} disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
       {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
   </label>;
@@ -235,15 +236,13 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(named?{alreadyConnected}:{})});
+    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
   },[shown,o,time]);
   const style={shape:o.shape,background:o.background};
   const update=p=>set(prev=>({...prev,...p}));
   const modesXY=['auto','manual','include','only'];
-  const indicatorOpts=Object.fromEntries(cols.filter(c=>{
-    const col=data.columns[c],n=new Set(col).size;
-    return n>=2&&n<=64&&col.every(Number.isSafeInteger);
-  }).map(c=>[c,c]));
+  const indicatorOpts=React.useMemo(()=>o.mode==='repair'?Object.fromEntries(
+    cols.filter(c=>indicatorIds(data.columns[c])).map(c=>[c,labelFor(c)])):{},[data.columns,time,o.mode]);
   const checked=['auto','manual'].includes(o.mode);
   const title=named?'Make Spatial':kind==='scmeans'&&o.method==='kmeans'?'SC K Means':'Spatial Clustering';
   const pages=regionalPages({r:connected&&shown,article,style,update,epoch,fail,title,t});

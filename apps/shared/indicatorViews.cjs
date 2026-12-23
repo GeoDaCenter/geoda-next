@@ -32,4 +32,15 @@ function indicatorSpec({kind,fields,options:o}){
   const extras=kind==='validity22'?{epsg:o.epsg,additional:o.additional,inspectConnectivity:o.inspectConnectivity}:{originIds};
   return {model:'cluster_tool',method:kind,x:fields,options:{origin,target,k,weights,...extras}};
 }
-module.exports={indicators,indicatorKeys,indicatorFields,indicatorOptions,indicatorSpec,mapIndicator,column};
+// Mirror the stored integer indicator limits in validity22.rs. Stop on
+// excessively many distinct values before sorting large continuous fields.
+function indicatorIds(values){
+  const ids=new Set();
+  for(const v of values){
+    if(!Number.isSafeInteger(v))return null;
+    ids.add(v);
+    if(ids.size>64)return null;
+  }
+  return ids.size>=2?[...ids].sort((a,b)=>a-b):null;
+}
+module.exports={indicatorIds,indicators,indicatorKeys,indicatorFields,indicatorOptions,indicatorSpec,mapIndicator,column};
