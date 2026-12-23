@@ -376,6 +376,16 @@ const matchDisplay={background:'#ffffff',outlines:true,heatMap:false,heatAuto:tr
   meanCenters:false,centroids:false,spanningTree:false,thiessen:false,treeWidth:'normal',treeColor:'#276f98',
   connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
   highlight:'#162f45',selectedFill:'#ffc363',selectedOpacity:0,neighborColor:'#ffc363',shape:'rectangle',status:true};
+const heatKeys=Object.keys(matchDisplay).filter(k=>k.startsWith('heat')||k==='coreField');
+function mapHeatStyle(input={}){
+  const o=Object.fromEntries(heatKeys.map(k=>[k,Object.hasOwn(input,k)?input[k]:matchDisplay[k]]));
+  if(!['heatMap','heatAuto','heatTop','heatSingle','heatOutline'].every(k=>typeof o[k]==='boolean')||
+    !inRange(o.heatOpacity,0,1)||!Number.isFinite(o.heatRadius)||o.heatRadius<0||
+    typeof o.coreField!=='string'||o.coreField.length>1024||!['m','km','deg'].includes(o.heatUnit)||
+    o.heatAuto&&(o.heatUnit!=='deg'||o.coreField!=='')||
+    !['heatColor','heatStroke'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k])))return null;
+  return o;
+}
 function mapShapeStyle(o={}){
   const keys=['meanCenters','centroids','spanningTree','thiessen'];
   const settings=Object.fromEntries([...keys,'treeWidth','treeColor'].map(k=>[k,o[k]??matchDisplay[k]]));
@@ -390,12 +400,9 @@ const matchOperators={eq:'=',le:'≤',ge:'≥',lt:'<',gt:'>'};
 function matchOptions(fields,input){
   const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   // The first preview only had a Geary comparison.
-  if(!['outlines','connections','neighbors','hideMap','status','meanCenters','centroids','spanningTree','thiessen','heatMap','heatAuto','heatTop','heatSingle','heatOutline'].every(k=>typeof o[k]==='boolean')||
-     !inRange(o.heatOpacity,0,1)||!Number.isFinite(o.heatRadius)||o.heatRadius<0||
-     typeof o.coreField!=='string'||o.coreField.length>1024||!['m','km','deg'].includes(o.heatUnit)||
-     o.heatAuto&&(o.heatUnit!=='deg'||o.coreField!=='')||
+  if(!['outlines','connections','neighbors','hideMap','status','meanCenters','centroids','spanningTree','thiessen'].every(k=>typeof o[k]==='boolean')||!mapHeatStyle(o)||
      !Number.isInteger(o.selectedOpacity)||o.selectedOpacity<0||o.selectedOpacity>100||
-     !['background','heatColor','heatStroke','treeColor','lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
+     !['background','treeColor','lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
      !['light','normal','strong'].includes(o.treeWidth)||!['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
   if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
   if(o.matchPanel==='selection'){
@@ -641,8 +648,9 @@ function viewState(kind,fields,options={},rect){
   }
   if(kind==='mapView'){
     const shapes=mapShapeStyle(options);
-    if(!shapes)return null;
-    Object.assign(view.options,shapes);
+    const heat=mapHeatStyle(options);
+    if(!shapes||!heat)return null;
+    Object.assign(view.options,shapes,heat);
     if(options.shape!=null&&!['rectangle','circle','line'].includes(options.shape))return null;
     view.options.shape=options.shape??'rectangle';
     if(options.status!=null&&typeof options.status!=='boolean')return null;
@@ -849,4 +857,4 @@ function plotDraft(kind,views){
     if((plot?.kind==='bubble'||plot?.kind==='3d')&&plot.fields.length===3)return plot.fields.slice();
   }
 }
-module.exports={mapShapeStyle,cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={mapHeatStyle,heatKeys,mapShapeStyle,cubeFields,conditionalRoles,plotDraft,movieLimit,pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

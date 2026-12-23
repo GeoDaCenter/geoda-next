@@ -116,10 +116,11 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
 
 // The original HeatMapHelper draws circles by category with one common
 // coordinate scale. Larger radii retain their size even at the map boundary.
-export function HeatCircles51({xy,scale,widths,groups,color,palette,opacity,options}){
+export function HeatCircles51({xy,aspect,scale,widths,groups,color,palette,opacity,options}){
   const order=useMemo(()=>xy.map((_,i)=>i).sort((a,b)=>groups?groups[a]-groups[b]:0),[xy,groups]);
   return <g data-kernel-map="" data-scale={typeof scale==='number'?scale:'local'} pointerEvents="none">
     {order.map(i=><circle key={i} data-kernel={i} cx={xy[i][0]} cy={xy[i][1]}
+      transform={aspect?`translate(0 ${xy[i][1]*(1-aspect[i])}) scale(1 ${aspect[i]})`:undefined}
       data-group={groups?.[i]} data-radius={widths[i]} r={Math.min(1e6,widths[i]*(typeof scale==='number'?scale:scale[i]))}
       fill={groups&&!options.single?palette(groups[i]):color}
       stroke={options.stroke||'none'} strokeWidth=".45" fillOpacity={opacity}/>)}

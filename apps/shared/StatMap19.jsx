@@ -19,7 +19,8 @@ import {pointPicker} from './pointPicker.ts';
 import {registerLisaMap} from './lisa-image.mjs';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.jsx';
-import {mapShapeStyle} from './view-state.cjs';
+import {useMatchHeat} from './MatchHeat.jsx';
+import {mapHeatStyle,mapShapeStyle} from './view-state.cjs';
 import {useShapeLayers} from './ShapeLayers.jsx';
 import {ShapeOptions} from './LisaOptions.jsx';
 import {useWindowBase} from './WindowBase.jsx';
@@ -125,7 +126,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   },[navigation?.ref,tools?.resizeMap]);
   const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
-    if(tools.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
+    if(tools.heat?.pending||tools.heat?.error||tools.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
     const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
     const rows=order.map(i=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
@@ -201,6 +202,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       onPointerLeave={tools?.single?()=>{showHits([]);inspect(null);network?.inspect?.(null)}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {stack?.below.map(item=>item.artwork)}
+      {!tools?.heat?.top&&tools?.heat?.circles}
       {stack?.visible!==false&&locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
@@ -208,7 +210,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
-      {tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
+      {tools?.heat?.top&&tools.heat.circles}{tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map(item=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
@@ -513,6 +515,15 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const shapes=useShapeLayers({epoch:state.epoch,geo:backdrop.layout,enabled:single,zoom:camera[2],
     data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find(l=>l.active)?.name??'Map'},
     run:query,display:shapeStyle,setDisplay:setShapeStyle});
+  const [heatStyle,setHeatStyle]=useState(()=>mapHeatStyle(single?opts:undefined));
+  function readField(field){
+    const read=queue.current.then(()=>live.current.query({model:'statmap',method:'mapView',x:[field],options:{style:'geoequal',k:2}}));
+    queue.current=read.then(()=>{},()=>{});
+    return read.then(result=>result.values);
+  }
+  const heat=useMatchHeat({data:{keys:meta.keys,fields:columns,readField,points:outline.points,epoch:state.epoch},
+    geo:backdrop.layout,result:single&&data?{card:data.classes}:null,display:heatStyle,setDisplay:setHeatStyle,shapes,
+    swatch:i=>colors[i]||data.legend[i].color});
   const network=useMapGraph({saved:opts?.mapGraph,run:query,epoch:state.epoch,activeWeights:state.activeWeights,
     weightNames:state.weightNames,centers:backdrop.layout.locations,selected:state.selectedSlots||[]});
   const graphKey=JSON.stringify(network.summary);
@@ -520,12 +531,13 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{...shapeStyle,camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{...shapeStyle,...heatStyle,camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {...(single?{shapesReady:shapes.ready,shapeError:shapes.error}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+      {...(single?{shapesReady:shapes.ready&&!heat.pending&&!heat.error,shapeError:shapes.error||heat.error,
+        ...(heatStyle.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:heatStyle.heatUnit}:{})}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,shapeStyle,shapes.ready]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,shapeStyle,shapes.ready,heatStyle,heat.bandwidth,heat.pending,heat.error]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -599,8 +611,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,shapes,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
-    ...(single?{...shapes.pages,'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
+  const tools={t,single,...(single?{stack,shapes,heat,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+    ...(single?{...shapes.pages,'Heat Map':heat.menu,'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>type.children?<details key={type.id}><summary>{t(type.label)}</summary>
@@ -644,6 +656,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
     {single&&shapes.dialog}
+    {single&&heat.dialog}
+    {single&&heat.error&&<div className="map-shape-error" role="alert">{heat.error}</div>}
     {single&&shapes.error&&<div className="map-shape-error" role="alert">{shapes.error}</div>}
     {saveSelection&&<StudySelection state={state} run={query} close={()=>promptSelection(false)}/>}
     {single&&backdrop.prompt}

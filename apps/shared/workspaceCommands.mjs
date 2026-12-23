@@ -25,7 +25,7 @@ import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {shapePreset,shapeFields,outputFormats,tableFormats} from './geometry-outputs.cjs';
 import {gwt,mapLayout} from './geometry18.mjs';
-import {cubeFields,movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {heatKeys,cubeFields,movieLimit,pcpLimit,axisPages,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {categoryScene,svg as imageSvg} from './image33.mjs';
 import {categoryHistogram,request as categoryRequest,seed as seedCategory,fresh as categoryDraft,referencePeriods,equalRange} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
@@ -92,7 +92,7 @@ const perKind={...pairArgs,
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','axisFixed','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'syncFields','legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  mapView:[...heatKeys,'meanCenters','centroids','spanningTree','thiessen','treeWidth','treeColor','status','shape','camera','mapGraph','naturalBreaks','selectionAlpha','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['syncFields','naturalBreaks','selectionAlpha','categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['mapGraph','coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['movieAction','frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
@@ -357,7 +357,7 @@ export const workspaceTools=[
     {epoch,frames:integer(1,20),reverse:bool,loop:bool,speed:integer(0,100)},['epoch']),
   tool('time_seek','Move the Time Player to a zero-based period. Set showPlayer=true to open or raise the clock and grouping editor together. Only synced axes follow it. For a placeholder, histogram and box windows retain the last available field and report summary.missingPeriod alongside summary.period and availablePeriods. SCATTER holds the entire lagged pair and reports summary.missingPeriods with axis and period.',
     {epoch,index:integer(0,4095),showPlayer:bool},['epoch','index']),
-  tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
+  tool('view_open','Open one independent linked study. For mapView specify a field and style, optionally camera [x,y,zoom] and status for the observation and selection bar. Use geoda_weights inspect with includeNeighbors for IDs. Overlay meanCenters, centroids, spanningTree or point-only thiessen. On point maps (up to 10000 rows) set heatMap:true and choose heatAuto:true for degrees, heatRadius or a nonnegative coreField with heatUnit deg/m/km. Use heatSingle, heatColor, heatOpacity, heatTop, heatOutline and heatStroke. Read summary.shapesReady before image export and geoda_geometry for coordinates or files. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. A referenceRate window accepts only mapGraph and has its own weights and display. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Use map=matches for the neighborMatch map and its linked maps, with camera and basemap only. Set match connections and colors via geoda_view_update on the source. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance','matches'),camera:list(3,3,number(-1,24)),
@@ -574,6 +574,14 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }
   if(kind==='matrix'&&(o.intervals>rows||o.axisDigits>8))throw Error('Choose no more bins than observations and 0 to 8 axis digits');
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
+  if(kind==='neighborMatch'||kind==='mapView'){
+    if(patch.heatAuto&&('heatRadius' in patch||patch.coreField||patch.heatUnit&&patch.heatUnit!=='deg')||
+       'heatRadius' in patch&&patch.coreField)throw Error('Choose a default bandwidth, fixed radius or core distances.');
+    if(patch.heatAuto)Object.assign(o,{heatUnit:'deg',coreField:''});
+    if('heatRadius' in patch)Object.assign(o,{heatAuto:false,coreField:''});
+    if(patch.coreField)o.heatAuto=false;
+    if(o.coreField&&!theme.columns.includes(o.coreField))throw Error('Choose a numeric core distance field.');
+  }
   if(kind==='neighborMatch'){
     if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
     if(o.matchPanel!=='selection'&&'matchKeys' in patch)throw Error('Select the selection comparison before providing keys');
@@ -584,12 +592,6 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.matchPermutations||patch.bonferroni)throw Error('Permutation settings require a Geary comparison');
       o.matchPermutations=0;o.bonferroni=false;
     }
-    if(patch.heatAuto&&('heatRadius' in patch||patch.coreField||patch.heatUnit&&patch.heatUnit!=='deg')||
-       'heatRadius' in patch&&patch.coreField)throw Error('Choose a default bandwidth, fixed radius or core distances.');
-    if(patch.heatAuto)Object.assign(o,{heatUnit:'deg',coreField:''});
-    if('heatRadius' in patch)Object.assign(o,{heatAuto:false,coreField:''});
-    if(patch.coreField)o.heatAuto=false;
-    if(o.coreField&&!theme.columns.includes(o.coreField))throw Error('Choose a numeric core distance field.');
     if(!matchBudget(o,rows))throw Error('Use up to 4096 rows, 1000000 links and fewer neighbors than rows. Geary permutations support up to 1000 rows.');
   }
   if(localMaps.includes(kind)){
@@ -2525,12 +2527,21 @@ export async function workspaceCommand(name,args,host){
     current();
     if(regionKinds.includes(kind)||partitions.includes(kind)||kind==='ward'||kind==='dbscan30'||kind==='hdbscan30')lisaRun={result:{fit}};
   }
-  if(next.kind==='mapView'&&['meanCenters','centroids','spanningTree','thiessen'].some(k=>next.options[k])){
+  if(['mapView','neighborMatch'].includes(next.kind)&&next.options.heatMap&&initial.rows>10000)throw Error('Heat Map supports up to 10000 points.');
+  if(next.kind==='mapView'&&['meanCenters','centroids','spanningTree','thiessen','heatMap'].some(k=>next.options[k])){
     if(initial.rows>50000||next.options.thiessen&&initial.rows>4096)throw Error('Too many records for this geometry overlay.');
-    if(next.options.thiessen){
+    if(next.options.thiessen||next.options.heatMap){
       const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
       current();
       if(outline.outlines)throw Error('Heat Map and Thiessen Polygons require points.');
+    }
+  }
+  if(['mapView','neighborMatch'].includes(next.kind)){
+    if(next.options.heatMap&&next.options.coreField){
+      for(let offset=0;offset<initial.rows;offset+=200){
+        const {rows}=await query({fields:[next.options.coreField],offset,limit:200});
+        if(rows.some(({values:[v]})=>!Number.isFinite(v)||v<0))throw Error('Select a complete, nonnegative core distance variable.');
+      }
     }
   }
   if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
@@ -2561,12 +2572,6 @@ export async function workspaceCommand(name,args,host){
       tree=previous?.result.tree??await host.query(epoch,{model:'geometry',method:'tree',options:{epsg:4326,precise:true,trace:true}});
       current();
       if(tree.areas)throw Error('Heat Map and Thiessen Polygons require points.');
-      if(next.options.heatMap&&next.options.coreField){
-        for(let offset=0;offset<initial.rows;offset+=200){
-          const {rows}=await query({fields:[next.options.coreField],offset,limit:200});
-          if(rows.some(({values:[v]})=>!Number.isFinite(v)||v<0))throw Error('Select a complete, nonnegative core distance variable.');
-        }
-      }
     }
     lisaRun={signature,comparison,result:{match,geary,tree}};
   }
