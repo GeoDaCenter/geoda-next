@@ -1,3 +1,4 @@
+import {DistanceHint,distanceUnits} from './DistanceHint.tsx';
 import {ReportTextArea} from './TextReport.jsx';
 import {densityText} from './Partition18.jsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
@@ -304,7 +305,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
       radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
       ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:db?{panel,mapSpace:input?'input':'geography'}:{})},
       heat?{bandwidth:o.coreField?null:r.radius,automaticBandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
-        {...densityStatistics(data.keys,r,hdb),reportCount:reports.length,outputs:{densityReports:reports},
+        {...densityStatistics(data.keys,r,hdb),distanceUnits:distanceUnits(o),reportCount:reports.length,outputs:{densityReports:reports},
           ...(time&&o.source!=='points'?{inputLabels:fields.map(labelFor)}:{})});
   },[r,o,fields,time,color,show,opacity,graph,roles,settings,layer,panel,reports]);
   const roleView=o.method==='dbscan'&&roles;
@@ -398,6 +399,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
       <summary>{t('Summary · cluster centers and within-cluster sum of squares')}</summary>
       {hdb&&<p>HDBSCAN · {t('Min Cluster Size')} {o.minSize} · {t('Min Points')} {o.minPts} · {t(transforms[o.transform])} · {t(distances[o.distance])}</p>}
       {db&&<p>{methods[o.method]} · ε {fmt(r.radius)} · {t('Min Points')} {o.minPts} · {t(transforms[o.transform])} · {t(distances[o.distance])}</p>}
+      <DistanceHint t={t} input={o} zero={db&&r.radius===0}/>
       <p>{t('Noise excluded')} · {t('Within SS')} {fmt(r.metrics.withinSS)} · {t('Total SS')} {fmt(r.metrics.totalSS)} · BSS / TSS {fmt(r.metrics.fit)}</p>
       <strong>{t('Cluster centers · original units')}</strong>
       <div style={{overflow:'auto'}}><table><thead><tr><th>{t('Cluster')}</th><th>N</th>
@@ -569,9 +571,9 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
         {o.source==='points'&&<>
           {select('epsg','Projection',{...(projected!==3857?{[projected]:'WGS 84 / UTM · '+projected}:{}),3857:'Web Mercator · 3857'})}
           {o.epsg===3857&&<small>{t('Web Mercator uses projected metres. Distortion increases with latitude. Use local X/Y fields for ground distances.')}</small>}
-          <small>{t(o.transform==='raw'?'Distance in projected metres':'Distance in transformed coordinate units')}</small>
         </>}
         {o.source!=='points'&&<RegionFields labelFor={labelFor} key={o.source} min={o.source==='mds'?2:1} columns={cols} fields={fields} change={v=>{choose(v);patch({radius:''});}}/>}
+        {hdb&&<DistanceHint t={t} input={o} zero={false}/>}
         {o.source==='mds'&&<small>{t('Standardize the attributes, then fit two dimensions. Transformation below applies to the scores.')}</small>}
         {!heat&&<>
           {select('transform','Transformation',transforms)}{select('distance','Distance Function',distances)}
@@ -583,6 +585,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
         {!hdb&&!o.coreField&&<label>{t(heat?'Bandwidth':'Distance Threshold (epsilon)')}
           <input type="number" data-radius="" min="0" step="any" value={o.radius} placeholder={suggested!=null?fmt(suggested):t("Auto · max-min")} onChange={e=>patch({radius:e.target.value})}/>
           <small>{t('Leave empty for max-min distance')}{suggested!=null&&<> · <output data-suggestion={suggested}>{fmt(suggested)}</output></>}</small>
+          <DistanceHint t={t} input={o} zero={db&&(o.radius===''?suggested===0:Number(o.radius)===0)}/>
           {suggestion===null&&<small role="status">{t('Distance suggestion unavailable. Run to check the inputs.')}</small>}
         </label>}
         {db&&o.radius!==''&&<button type="button" data-auto-radius="" onClick={()=>patch({radius:''})}>{t('Restore automatic distance')}</button>}

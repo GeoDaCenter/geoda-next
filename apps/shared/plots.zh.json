@@ -1,4 +1,7 @@
 {
+  "Distance uses the input fields’ units. Use the same units for all fields.": "距离沿用输入字段的单位。请确保各字段单位一致。",
+  "Distance in MDS score units": "距离以 MDS 得分为单位",
+  "At ε = 0, only identical input positions count as neighbors.": "当 ε = 0 时，只有输入坐标完全相同的观测才算邻居。",
   "Groups with missing periods": "含缺失时期的变量组",
   "These periods will be blank for every observation.": "导出时，以下时期的所有观测值都将留空。",
   "unused import row": "未使用的导入记录",
