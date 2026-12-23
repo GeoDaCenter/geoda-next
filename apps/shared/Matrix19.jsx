@@ -2,6 +2,7 @@ import {StudySelection} from './ConnectivitySave.jsx';
 import {periodLabel,expandedColumns} from './time20.mjs';
 import {usePlotText} from './locale.jsx';
 import {useDark} from './Appearance.jsx';
+import {bitmap} from './image33.mjs';
 import {PrecisionDialog,LowessDialog,usePlotPng,plotImage} from './PlotSettings.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -124,7 +125,7 @@ function Variables({time,fields,include,update,limit,close,apply}) {
 }
 
 const labels={multicolor:'Color by bin',linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function matrixPages({v,set,save,rows,open,t}) {
+function matrixPages({v,set,save,rows,open,t,format,chooseFormat}) {
   const toggle=id=><label key={id}>
     <input type="checkbox" data-matrix-option={id} checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{t(labels[id])}
   </label>;
@@ -159,6 +160,9 @@ function matrixPages({v,set,save,rows,open,t}) {
     </>,
     'Save & Export':<>
       <button data-matrix-selection="" onClick={()=>open('selection')}>{t('Save Selection')}…</button>
+      <label>{t('Format')}<select data-matrix-format="" value={format} onChange={e=>chooseFormat(e.target.value)}>
+        <option value="png">PNG</option><option value="bmp">BMP</option>
+      </select></label>
       <button data-save-matrix="" onClick={save}>{t('Save Image As')}…</button>
     </>
   };
@@ -331,10 +335,17 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   });
   const choose=()=>{ update(names); show('variables'); };
   const close=()=>show('');
-  usePlotPng(epoch,owner,ready&&panel!=='variables'&&results&&(!v.lowess||curves),()=>exportPlot.current());
+  const [format,chooseFormat]=useState('png');
+  function bmp(){
+    const canvas=exportPlot.current(undefined,true);
+    const {width,height}=canvas;
+    if(width*height>25000000)throw Error('Check image size and resolution.');
+    return bitmap(canvas.getContext('2d').getImageData(0,0,width,height),300);
+  }
+  usePlotPng(epoch,owner,ready&&panel!=='variables'&&results&&(!v.lowess||curves),()=>exportPlot.current(),bmp);
   async function save(){
     try {
-      if(ready&&exportPlot.current)await plotImage(false,exportPlot.current(),epoch,'Scatter Plot Matrix');
+      if(ready&&exportPlot.current)await plotImage(false,format==='bmp'?bmp():exportPlot.current(),epoch,'Scatter Plot Matrix',format);
     }catch(e){warn(e.message)}
   }
   const display={...v,night,...colors};
@@ -346,7 +357,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     locked={!!panel||!ready} onClose={onClose} count={selected.length}
     shortcuts={<>{variables}
         <button disabled={!ready} data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>{t('Estimates')}</button>
-    </>} actions={variables} pages={matrixPages({v:display,set,save,t,open:show,rows:data.keys.length})}
+    </>} actions={variables} pages={matrixPages({v:display,set,save,t,format,chooseFormat,open:show,rows:data.keys.length})}
     className="xp-root mx19" data-explore="matrix" data-matrix-size={k} data-point={colors.point} data-line={colors.line}
     data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
     style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}

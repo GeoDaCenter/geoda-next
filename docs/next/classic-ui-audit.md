@@ -23,7 +23,7 @@
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2，轴与精度见 11.3，分期与时间缺口见 11.4，图片尺寸见 11.5|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1，刻度见 12.2，GPU 几何见 12.3，时间缺口见 12.4，图片尺寸见 12.5|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1，自动刻度见 13.2，双轴缺测联动见 13.3，图片尺寸见 13.4|
-|14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退，分期与保存选择见 14.2|
+|14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退，分期与保存选择见 14.2，位图格式见 14.3|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小，坐标与选取见 15.2–3，分期见 15.4|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，双键平移和右拖缩放见 16.3，分期见 16.4|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3|
@@ -1858,6 +1858,12 @@ visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py
 - 对照卷一[图 7.5](https://lanselin.github.io/introbook_vol1/pics/pics07/07_05_histogramstats.png)、[图 7.8](https://lanselin.github.io/introbook_vol1/pics/pics07/07_08_boxplot.png)、[图 7.10](https://lanselin.github.io/introbook_vol1/pics/pics07/07_10_defaultscatter.png)。旧版 Oaxaca ppov_20 及 ppov_10，三个右键 Save Image As 都先打开 Image Dimension Settings。此机窗口分别为 1200×880、380×880 和 1000×880，300 dpi。直方图切换 inches 为 4.00 × 2.93，另有 mm。
 - Next 按当前绘图区和显示中的统计表决定图幅，初始尺寸为逻辑尺寸两倍。按目标密度重绘图形、选择和拟合线，表格包含超出滚动区的单元格。MCP 和 WebMCP geoda_plot_image 支持 HISTOGRAM、box、SCATTER 的 PNG，给一条边和 dpi，最多 25 MP。保留单独的剪贴板操作。
 - visit447 中文桌面、英文 Web 验证三个窗口的统计输出和单位转换。150 dpi 为 5906 像素/米。初次断言误读 PNG 块名已更正。桌面首次保存被重复校验拦截，修正后只复测桌面散点图并补测 Web 下载。3 英寸即 76.2 mm，300 dpi 桌面临时文件宽 900，Web 为 900×535 且底部有统计像素。截图 runs/phase447/physical.png。
+
+### 14.3　散点图矩阵的 BMP 和 PNG 另存 · 阶段 448
+
+- 对照[卷一图 7.16](https://lanselin.github.io/introbook_vol1/pics/pics07/07_16_scatplotmatrix.png)。旧版 Oaxaca 双击加入 ppov_10、ppov_20、ALTID，关闭变量框。单元格右键 Save Image As 直接进入文件对话框，默认 Oaxaca.bmp，另可选 PNG。切至 PNG 后文件名框仍显示 .bmp。旧版 Options 出现多个同名菜单，Next 只保留一个，并按格式生成扩展名。
+- Next 在保存与导出中选择格式，默认保留 PNG。MCP 和 WebMCP geoda_plot_image 可传 format=bmp，按窗口实际尺寸导出。两种格式保留相同选区、单元格和回归叠加，沿用 16 MiB 工具返回上限。
+- visit448 中文桌面和英文 Web 均用教材中的四个变量。BMP 与 PNG 尺寸相同，桌面临时文件 2148×1140 共 7346214 字节，Web 下载解码 942×521 共 1473442 字节。检查 24 位 BMP 文件头和行填充并拒绝 SVG。截图 runs/phase448/format.png。
 
 ## 复核依据
 

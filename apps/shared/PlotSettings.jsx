@@ -83,40 +83,43 @@ export function LowessDialog({settings,apply,close}){
 
 // Use the same PNG encoder as Copy and Save. Tools return image data,
 // never write the system clipboard. Scope reads to a live study window.
-export function usePlotPng(epoch,owner,ready,render){
+export function usePlotPng(epoch,owner,ready,render,renderBmp){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{
-      async read({part,size}){
-        const blob=await render(part,size);
-        if(blob?.type!=='image/png'||blob.size<33||blob.size>16*1024*1024)
-          throw Error('Plot must be a PNG up to 16 MiB.');
-        const header=new DataView(await blob.slice(0,24).arrayBuffer());
-        const width=header.getUint32(16),height=header.getUint32(20);
-        if(header.getUint32(0)!==0x89504e47||!width||!height||width*height>25000000)
-          throw Error('Plot must be a PNG of at most 25 megapixels.');
+      async read({part,size,format}){
+        const bmp=format==='bmp'&&renderBmp;
+        const blob=await (bmp?renderBmp:render)(part,size);
+        if(blob?.type!==(bmp?'image/bmp':'image/png')||blob.size<(bmp?54:33)||blob.size>16*1024*1024)
+          throw Error('Plot must be an image up to 16 MiB.');
+        const header=new DataView(await blob.slice(0,26).arrayBuffer());
+        const width=bmp?header.getUint32(18,true):header.getUint32(16);
+        const height=bmp?header.getUint32(22,true):header.getUint32(20);
+        const valid=bmp?header.getUint16(0)===0x424d:header.getUint32(0)===0x89504e47;
+        if(!valid||!width||!height||width*height>25000000)
+          throw Error('Plot must be an image of at most 25 megapixels.');
         const base64=await new Promise((resolve,reject)=>{
           const reader=new FileReader();
           reader.onload=()=>resolve(reader.result.split(',')[1]);
           reader.onerror=()=>reject(reader.error);
           reader.readAsDataURL(blob);
         });
-        return {mimeType:'image/png',width,height,base64};
+        return {mimeType:blob.type,width,height,base64};
       }
     });
   });
 }
 
-export async function plotImage(copy,png,epoch,title){
+export async function plotImage(copy,file,epoch,title,extension='png'){
   if(window.study?.savePlot){
-    const bytes=new Uint8Array(await (await png).arrayBuffer());
+    const bytes=new Uint8Array(await (await file).arrayBuffer());
     if(copy)return window.study.copyImage(bytes);
-    return window.study.savePlot({bytes,name:title,extension:'png',epoch});
+    return window.study.savePlot({bytes,name:title,extension,epoch});
   }
-  if(copy)return copyPng(png);
+  if(copy)return copyPng(file);
   const a=document.createElement('a');
-  a.download=title+'.png';
-  a.href=URL.createObjectURL(await png);
+  a.download=title+'.'+extension;
+  a.href=URL.createObjectURL(await file);
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }

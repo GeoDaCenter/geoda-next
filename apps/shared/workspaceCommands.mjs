@@ -222,7 +222,7 @@ export const workspaceTools=[
       legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,status:bool,background:color,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Set resultGroup to preview an existing group, matching input group names by period or pinning physical names. Repeat resultGroup as confirm to assign all populated periods without paging. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),resultGroup:string(128),confirm:string(128),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), or a PNG from a ready HISTOGRAM, box, SCATTER (including visible statistics), matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a mapView, cartogram, bubble, parallel coordinate plot or conditional map. For HISTOGRAM, box, SCATTER, distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+  tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), a matrix (PNG or BMP), or a PNG from a ready HISTOGRAM, box, SCATTER (including visible statistics), bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a mapView, cartogram, bubble, parallel coordinate plot or conditional map. For HISTOGRAM, box, SCATTER, distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
     {epoch,id,part:choice('plot','legend'),format:choice('png','svg','bmp'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read fitted scatter matrix pages with physical fields and period axisLabels. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -1859,7 +1859,8 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
     const degrees=prior.kind==='weights22'&&prior.options.weightsName&&prior.options.connectivity==='histogram';
-    if(!degrees&&args.format&&args.format!=='png')throw Error('Choose a connectivity histogram for SVG or BMP.');
+    const matrixBmp=prior.kind==='matrix'&&args.format==='bmp';
+    if(!degrees&&!matrixBmp&&args.format&&args.format!=='png')throw Error('Choose a connectivity histogram for SVG or BMP, or a matrix for BMP.');
     const mapLegend=part==='legend'&&['mapView','cartogram'].includes(prior.kind);
     const canvasPlot=['HISTOGRAM','box','SCATTER'].includes(prior.kind);
     if(!prior.ready||!canvasPlot&&!degrees&&!mapLegend&&!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
@@ -1868,7 +1869,7 @@ export async function workspaceCommand(name,args,host){
     const resize=width!=null||height!=null||dpi!=null;
     if(resize&&(!canvasPlot&&!degrees&&!['mds','tsne',...pairKinds].includes(prior.kind)||width!=null&&height!=null))
       throw Error('Specify one side of a histogram, box, scatter, distance, MDS or t-SNE plot.');
-    const detail=await host.lisaMap({id:prior.id,map:'plot',part,...(degrees&&{format:args.format}),...(resize?{size:{width,height,dpi}}:{})});
+    const detail=await host.lisaMap({id:prior.id,map:'plot',part,...((degrees||matrixBmp)&&{format:args.format}),...(resize?{size:{width,height,dpi}}:{})});
     current();
     if(!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Plot changed. Read again.');
     return {epoch,id:prior.id,kind:prior.kind,part,...detail};
