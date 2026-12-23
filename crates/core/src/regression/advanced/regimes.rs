@@ -1406,7 +1406,7 @@ impl LinearOptions {
                 &f,
                 fit,
                 &mut tests,
-                true,
+                MoranMode::Symmetric,
             );
             out.extend(
                 tests

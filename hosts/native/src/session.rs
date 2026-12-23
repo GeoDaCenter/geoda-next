@@ -317,13 +317,11 @@ impl App {
                     && spec["options"]["steps"].as_array().is_some_and(|steps|
                         steps.iter().any(|step| step["model"] == "weights22"));
                 let manager=(spec["model"]=="weights22" || weighted_calculator).then(||self.data.weights22.clone());
-                let time_id=(spec["model"]=="time_table" && spec["weights"]=="active")
-                    .then(||self.data.weights22.current().map(|e|e.id.clone())).flatten();
-                let active = if spec["weights"] == "active"
-                    || geoda_plot_core::study::Spec::cluster_uses_active_weights(&spec)
-                {
-                    self.data.weights22.current().map(|e|e.topology(&ds))
-                        .or_else(||self.data.analysis.as_ref().map(|a| a.weights.clone()))
+                let needs_weights = spec["weights"] == "active"
+                    || geoda_plot_core::study::Spec::cluster_uses_active_weights(&spec);
+                let entry = needs_weights.then(|| self.data.weights22.current()).flatten().cloned();
+                let fallback = if needs_weights && entry.is_none() {
+                    self.data.analysis.as_ref().map(|a| a.weights.clone())
                 } else {
                     None
                 };
@@ -336,10 +334,11 @@ impl App {
                         } else {
                             manager.run(&ds,&spec["options"])
                         }
-                    }else if let Some(id)=time_id{
-                        geoda_plot_core::time20::export_with_id(&ds,active.as_ref(),&spec["options"],Some(&id))
-                    }else{
-                        geoda_plot_core::study::Spec::parse(spec).and_then(|q|q.run(&ds,active.as_ref()))
+                    } else {
+                        geoda_plot_core::study::Spec::parse(spec).and_then(|query| match entry {
+                            Some(matrix) => query.run_with_entry(&ds, &matrix),
+                            None => query.run(&ds, fallback.as_ref()),
+                        })
                     };
                     let msg = match answer {
                         Ok(result) => json!({"request":request,"result":result,"epoch":epoch}),

@@ -1,4 +1,12 @@
 {
+  "Isolates retained with zero spatial lag": "保留孤立点，空间滞后值按零处理",
+  "Moran’s I (error)": "残差 Moran’s I",
+  "Lagrange Multiplier (lag)": "拉格朗日乘数（滞后）",
+  "Lagrange Multiplier (error)": "拉格朗日乘数（误差）",
+  "Lagrange Multiplier (SARMA)": "拉格朗日乘数（SARMA）",
+  "Robust LM (lag)": "稳健 LM（滞后）",
+  "Robust LM (error)": "稳健 LM（误差）",
+  "Spatial diagnostics require at least one link": "空间诊断至少需要一条邻接关系。",
   "Weights graph is disconnected.": "空间权重图不连通。",
   "Choose connected spatial weights.": "请在权重管理器中选择连通的空间权重。",
   "Use symmetric weights for contiguity.": "请使用对称的空间权重。",

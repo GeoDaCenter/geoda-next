@@ -760,13 +760,20 @@ fn jarque_bera(u: &[f64], sigma: f64) -> Value {
     test("jb", "Jarque-Bera", 2, jb)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum MoranMode {
+    Auto,
+    Symmetric,
+    Classic,
+}
+
 fn dependence_moments(
     w: &Weights,
     y: &[f64],
     f: &Fit,
     fitted: &[f64],
     out: &mut Vec<Value>,
-    symmetric_moments: bool,
+    mode: MoranMode,
 ) {
     let n = y.len();
     let k = f.beta.len();
@@ -775,13 +782,29 @@ fn dependence_moments(
     let err = dot(&f.residual, &w.lag_vector(&f.residual)) / v;
     let sar = dot(&f.residual, &w.lag_vector(y)) / v;
     let t = advanced::diagnostics::trace(w, None);
+    let classic = mode == MoranMode::Classic;
+    let symmetric_moments = !classic && (mode == MoranMode::Symmetric || w.numeric.is_some());
+    // GeoDa's Compute_MoranI uses numeric links, but Compute_MoranZ
+    // constructs row-standardized binary adjacency for the null moments.
+    // Keep the original numeric operator for all five LM tests.
+    let binary;
+    let (null_w, null_trace) = if classic && w.numeric.is_some() {
+        binary = Weights {
+            keys: w.keys.clone(),
+            neighbors: w.neighbors.clone(),
+            numeric: None,
+        };
+        (&binary, advanced::diagnostics::trace(&binary, None))
+    } else {
+        (w, t)
+    };
     // Moran residual null moments in the QR basis. Traces of Q'WQ are
     // invariant to replacing the original predictors by orthogonal columns.
     let mut a = vec![];
     let mut b = 0.;
     for q in &f.basis {
-        let wx = w.lag_vector(q);
-        let wtx = w.transpose_lag(q);
+        let wx = null_w.lag_vector(q);
+        let wtx = null_w.transpose_lag(q);
         b += wx
             .iter()
             .zip(&wtx)
@@ -806,7 +829,7 @@ fn dependence_moments(
     let tr2: f64 = (0..k)
         .map(|i| (0..k).map(|j| a[i][j] * a[j][i]).sum::<f64>())
         .sum();
-    let variance = (t + 2. * tr2 - b - 2. * trace * trace / df) / (df * (df + 2.));
+    let variance = (null_trace + 2. * tr2 - b - 2. * trace * trace / df) / (df * (df + 2.));
     if variance > 1e-15 {
         // LM statistics and standardized moments below use e'We / e'e.
         // Only the reported I needs the additional n / S0 normalization.
@@ -814,7 +837,8 @@ fn dependence_moments(
             .numeric
             .as_ref()
             .map_or(n as f64, |m| m.entries().map(|(_, _, v)| v).sum::<f64>());
-        let value = err / s0;
+        // Classic reports e'We/e'e even if some rows of W are empty.
+        let value = err / if classic { n as f64 } else { s0 };
         let z = (err / n as f64 + trace / df) / variance.sqrt();
         out.push(json!({"id":"moran","name":"Moran’s I (error)","value":value,"df":null,"stat":z,"p":chi(z*z,1)}));
     }
@@ -1020,7 +1044,15 @@ fn estimate_design(
     x: &[String],
     columns: &[String],
 ) -> Result<Estimates, String> {
-    estimate_solver(prepared, model, y, x, columns, Controls::default(), false)
+    estimate_solver(
+        prepared,
+        model,
+        y,
+        x,
+        columns,
+        Controls::default(),
+        MoranMode::Auto,
+    )
 }
 fn estimate_solver(
     prepared: request::Prepared<'_>,
@@ -1029,7 +1061,7 @@ fn estimate_solver(
     x: &[String],
     columns: &[String],
     control: Controls,
-    symmetric_moran: bool,
+    moran_mode: MoranMode,
 ) -> Result<Estimates, String> {
     let request::Prepared {
         weights,
@@ -1126,14 +1158,7 @@ fn estimate_solver(
     heteroskedasticity(&design, &f, !ml, &mut diagnostics);
     if !ml {
         if let Some(w) = weights {
-            dependence_moments(
-                w,
-                &outcome,
-                &f,
-                &fitted,
-                &mut diagnostics,
-                symmetric_moran || w.numeric.is_some(),
-            );
+            dependence_moments(w, &outcome, &f, &fitted, &mut diagnostics, moran_mode);
         }
     }
     if !se.iter().all(|s| s.is_finite() && *s > 0.)
@@ -1283,6 +1308,40 @@ mod tests {
             close(&out["sigma2"], &expected["sigma2"]);
             close(&out["r2"], &expected["r_squared"]);
         }
+    }
+
+    #[test]
+    fn classic_ols_isolates_have_zero_lag_and_keep_their_residuals() {
+        let ds = csv::read(
+            b"y,x\n12,1\n4,2\n14,3\n10,4\n2,5\n6,6\n",
+            &Default::default(),
+        )
+        .unwrap();
+        let mut w = Weights {
+            keys: ds.keys.clone(),
+            numeric: None,
+            neighbors: vec![vec![1], vec![0], vec![3], vec![2], vec![], vec![]],
+        };
+        let x = ["x".into()];
+        let opts = json!({"classic_report":true,"covariance":true,"white":false});
+        let run = |w: &Weights, model| fit_with_options(&ds, Some(w), model, "y", &x, &opts);
+        let v = run(&w, "ols").unwrap();
+        assert_eq!(v["isolates"], 2);
+        assert_eq!(v["n"], 6);
+        assert_eq!(v["vm"].as_array().unwrap().len(), 2);
+        let e: Vec<f64> = serde_json::from_value(v["residuals"].clone()).unwrap();
+        let i = 2. * (e[0] * e[1] + e[2] * e[3]) / dot(&e, &e);
+        let m = v["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["id"] == "moran")
+            .unwrap();
+        assert!((m["value"].as_f64().unwrap() - i).abs() < 1e-12);
+        assert!(fit(&ds, Some(&w), "ols", "y", &x).is_err());
+        assert!(run(&w, "lag").is_err());
+        w.neighbors.iter_mut().for_each(Vec::clear);
+        assert!(run(&w, "ols").unwrap_err().contains("at least one link"));
     }
 
     #[test]

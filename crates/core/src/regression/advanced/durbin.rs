@@ -185,7 +185,7 @@ pub(super) fn fit_split(
             return Err("Insufficient spatial degrees of freedom".into());
         }
         let design = data.design.clone();
-        let fit = estimate_solver(data, kind, y, x, &names[1..], control, false)?;
+        let fit = estimate_solver(data, kind, y, x, &names[1..], control, MoranMode::Auto)?;
         let vm = ml_covariance(
             &design,
             w,

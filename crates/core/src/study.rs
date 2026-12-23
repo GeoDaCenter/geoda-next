@@ -67,7 +67,10 @@ fn regression_command(model: &str) -> bool {
 }
 
 impl Spec {
-    fn ml_zero_rows(&self) -> bool {
+    fn allows_zero_rows(&self) -> bool {
+        if self.model == "ols" && self.options["classic_report"] == true {
+            return self.weights_transform.as_deref().unwrap_or("row") == "row";
+        }
         matches!(self.model.as_str(), "lag" | "error")
             && self.options.get("regimes").is_none()
             && self.options["method"].as_str().is_some_and(|m| {
@@ -135,6 +138,36 @@ impl Spec {
     /// periods, including when the matrix is not the active one.
     pub fn calculate_with_weights(ds: &Dataset, options: &Value, manager: &crate::weights22::Manager) -> Result<Value, String> {
         calculator::calculate(ds, options, Some(manager))
+    }
+
+    /// Resolve a project's active matrix identically in WebAssembly and
+    /// native workers. Topology alone discards the values in a GWT file.
+    pub fn run_with_entry(
+        &self,
+        ds: &Dataset,
+        entry: &crate::weights22::Entry,
+    ) -> Result<Value, String> {
+        if self.raw_multipliers() {
+            let raw = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?;
+            return crate::regression::individual_multipliers(ds, &raw, &self.options);
+        }
+        // SKATER uses binary support, including isolated components.
+        if regression_command(&self.model)
+            && self.model != "skater_reg"
+            && entry.matrix.values.is_some()
+        {
+            let graph = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?.for_model(
+                ds,
+                self.weights_transform.as_deref().unwrap_or("row"),
+                self.allows_zero_rows(),
+            )?;
+            return self.run(ds, Some(&graph));
+        }
+        let graph = entry.topology(ds);
+        if self.model == "time_table" {
+            return crate::time20::export_with_id(ds, Some(&graph), &self.options, Some(&entry.id));
+        }
+        self.run(ds, Some(&graph))
     }
 
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
@@ -293,7 +326,7 @@ impl Spec {
                         w = if model == "skater_reg" {
                             csr.skater_graph(ds)?
                         } else {
-                            csr.for_model(ds, transform, self.ml_zero_rows())?
+                            csr.for_model(ds, transform, self.allows_zero_rows())?
                         };
                         Some(&w)
                     }
@@ -502,23 +535,7 @@ impl Data {
         let spec=Spec::parse(spec)?;
         if spec.weights.as_deref()==Some("active") {
             if let Some(entry)=self.weights22.current(){
-                if spec.raw_multipliers() {
-                    let raw = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?;
-                    return crate::regression::individual_multipliers(ds, &raw, &spec.options);
-                }
-                // SKATER uses binary support, including isolated components.
-                if regression_command(&spec.model) && spec.model != "skater_reg"
-                    && entry.matrix.values.is_some()
-                {
-                    let graph = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?
-                        .for_model(ds, spec.weights_transform.as_deref().unwrap_or("row"), spec.ml_zero_rows())?;
-                    return spec.run(ds, Some(&graph));
-                }
-                if spec.model=="time_table"{
-                    return crate::time20::export_with_id(ds,Some(&entry.topology(ds)),&spec.options,Some(&entry.id))
-                }
-                // Connectivity, GAL and the legacy binary statistics use the graph support.
-                return spec.run(ds,Some(&entry.topology(ds)));
+                return spec.run_with_entry(ds, entry);
             }
         }
         let active=if spec.weights.as_deref()==Some("active"){self.analysis.as_ref().map(|a|&a.weights)}else{None};

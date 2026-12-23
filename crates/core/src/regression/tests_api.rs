@@ -161,20 +161,29 @@ pub(super) fn classic_report(
     {
         return Err("Check classic regression model and White test".into());
     }
-    let fit = estimate(
-        ds,
-        Request {
-            model: Model::parse(model)?,
-            weights: w,
-            y,
-            x,
-        },
+    let request = Request {
+        model: Model::parse(model)?,
+        weights: w,
+        y,
+        x,
+    };
+    let fit = estimate_solver(
+        request::prepare_classic(ds, &request)?,
+        request.model,
+        y,
+        x,
+        x,
+        Controls::default(),
+        MoranMode::Classic,
     )?;
     let outcome = request::column(ds, y)?;
     let n = fit.n as f64;
     let mean = outcome.iter().sum::<f64>() / n;
     let ss = outcome.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
     let mut out = serde_json::to_value(&fit).map_err(|e| e.to_string())?;
+    if let Some(graph) = w.filter(|_| model == "ols") {
+        out["isolates"] = json!(graph.neighbors.iter().filter(|row| row.is_empty()).count());
+    }
     out["mean"] = json!(mean);
     out["sd"] = json!((ss / n).sqrt());
     if let Some(f) = fit.diagnostics.iter().find(|d| d["id"] == "f") {
@@ -187,7 +196,9 @@ pub(super) fn classic_report(
         }
     }
     if opts.covariance {
-        attach_covariance(ds, w, model, y, x, &Value::Null, &mut out)?;
+        // OLS covariance uses the design only, including all isolated rows.
+        let graph = if model == "ols" { None } else { w };
+        attach_covariance(ds, graph, model, y, x, &Value::Null, &mut out)?;
     }
     Ok(out)
 }

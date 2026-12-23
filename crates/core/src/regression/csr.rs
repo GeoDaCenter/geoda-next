@@ -59,6 +59,8 @@ impl SparseRows for Weights {
     fn row(&self, i: usize) -> Row<'_> {
         match &self.numeric {
             Some(csr) => csr.row(i),
+            // Classic OLS retains an isolate with a zero lag in both W and W'.
+            None if self.neighbors[i].is_empty() => Row::Numeric(&[], &[]),
             None => Row::BinaryMean(&self.neighbors[i]),
         }
     }

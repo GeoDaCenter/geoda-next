@@ -85,7 +85,11 @@ pub(crate) fn linear_fit(
         x,
         &names[1..],
         Controls::default(),
-        moran == Some(true),
+        if moran == Some(true) {
+            MoranMode::Symmetric
+        } else {
+            MoranMode::Auto
+        },
     )?;
     let mut out = json!(fit);
     out["diagnostics"]

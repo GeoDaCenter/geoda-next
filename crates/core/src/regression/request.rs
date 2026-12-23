@@ -79,6 +79,21 @@ pub(super) fn validate_graph(
 }
 
 pub(super) fn prepare<'a>(ds: &Dataset, request: &Request<'a>) -> Result<Prepared<'a>, String> {
+    prepare_inner(ds, request, false)
+}
+
+pub(super) fn prepare_classic<'a>(
+    ds: &Dataset,
+    request: &Request<'a>,
+) -> Result<Prepared<'a>, String> {
+    prepare_inner(ds, request, request.model == Model::Ols)
+}
+
+fn prepare_inner<'a>(
+    ds: &Dataset,
+    request: &Request<'a>,
+    allow_empty: bool,
+) -> Result<Prepared<'a>, String> {
     let Request {
         weights,
         model,
@@ -103,7 +118,10 @@ pub(super) fn prepare<'a>(ds: &Dataset, request: &Request<'a>) -> Result<Prepare
         return Err("Regression exceeds 2 million design cells".into());
     }
     if let Some(w) = weights {
-        validate(ds, w, ml)?;
+        validate_graph(ds, w, ml, allow_empty)?;
+        if allow_empty && w.neighbors.iter().all(Vec::is_empty) {
+            return Err("Spatial diagnostics require at least one link".into());
+        }
     } else if ml {
         return Err("Spatial ML requires weights".into());
     }

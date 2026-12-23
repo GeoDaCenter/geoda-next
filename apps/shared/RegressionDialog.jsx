@@ -94,7 +94,10 @@ export function RegressionDialog(props){
       const {fitted,residuals,pred_error,solver,...stats}=result;
       record?.(fields,o,{...stats,...(props.time?{inputLabels,coefficientLabels}:{}),outputs:{reports,keys:data.keys,model:result.model,fitted,residuals,pred_error}});
       if(open)show(text);
-    }catch(e){warn(e.message)}
+    }catch(e){
+      const noEdges='Spatial diagnostics require at least one link';
+      warn(e.message.includes(noEdges)?t(noEdges):e.message);
+    }
     finally{pending.current=false;working(false)}
   }
   useEffect(()=>{

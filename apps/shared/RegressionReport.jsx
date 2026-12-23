@@ -12,6 +12,7 @@ export function regressionText(dataset,view,r,t){
     if(b!=null||d!=null)lines.push(pad(item(a,b),43)+'  '+item(c,d));
   };
   pair('Dependent variable',y,'Number of observations',r.n);
+  if(r.isolates>0)lines.push(t('Isolates retained with zero spatial lag')+'   '+r.isolates);
   pair('Mean dependent variable',r.mean,'Number of variables',r.names.length);
   pair('S.D. dependent variable',r.sd,'Degrees of freedom',r.df);
   lines.push('');
@@ -27,7 +28,11 @@ export function regressionText(dataset,view,r,t){
   r.names.forEach((v,i)=>row([v,...[r.beta,r.se,r.stat,r.p].map(a=>fmt(a[i]))]));
   lines.push('-'.repeat(79),'',t('Regression diagnostics'));
   if(r.condition!=null)lines.push(pad(t('Condition number'),28)+'  '+fmt(r.condition));
-  for(const d of r.diagnostics)if(d.id!=='f')lines.push(pad(t(d.name),28)+'  df = '+(d.df??'—')+'   '+fmt(d.stat)+'   p = '+fmt(d.p));
+  for(const d of r.diagnostics){
+    if(d.id==='f')continue;
+    const stat=d.id==='moran'?'I = '+fmt(d.value)+'   z = ':'df = '+(d.df??'—')+'   ';
+    lines.push(pad(t(d.name),28)+'  '+stat+fmt(d.stat)+'   p = '+fmt(d.p));
+  }
   if(r.model==='ols'&&o.whiteTest&&!r.diagnostics.some(d=>d.id==='white'))lines.push(t('White test unavailable for this design.'));
   if(o.coefficientMatrix&&r.vm){
     lines.push('',t('Coefficients variance matrix'));

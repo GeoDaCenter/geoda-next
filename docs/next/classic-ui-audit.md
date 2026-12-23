@@ -34,7 +34,7 @@
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，子窗设置见 22.1.22，自定义阈值分色见 22.1.21，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2，推断对话框见 22.2.5 / 22.3.2 / 22.4.2，结果字段见 22.5.4 / 22.6.3，连接计数校正见 22.7.3 / 22.8.3，共址和零连接见 22.7.4 / 22.8.4，匹配结果字段见 22.9.9，无邻居时三窗与保存见 22.1.23|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.10，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步，播放器复用见 23.9，分组缺期导出见 23.10|
 |24|Averages Chart|旧版双重差分、全样本时期切换、Save Dummy、独立报告右键和另存|两端核对面板、反选、推断指标、重开、报告文本与工具输出|见 24.1–24.6，Save Dummy / Save Test Results 已测 SQLite 和 Parquet，PostgreSQL 本机实例已测，已核对纵轴和缺期、跨期标记与方向|
-|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.4，已核对移除和重加协变量|
+|25|Regression|操作，OLS、Spatial Lag、Spatial Error、连续运行、保存到表格、报告右键|两端核对系数、协方差、570 行预测误差与项目重开，分次读取和文本另存|见 25.1–25.4，已核对移除和重加协变量，孤立点及数值权重诊断见 25.5|
 
 ## 打开项目、连接数据和表格
 
@@ -2323,6 +2323,12 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 - 对照第二卷 [SCHC 设置](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html)、[SKATER](https://lanselin.github.io/introbook_vol2/skater.html)、[REDCAP](https://lanselin.github.io/introbook_vol2/redcap.html) 教材图。旧版 ItalyBanks 选 xkm 和 ykm，Standardize (Z)、Euclidean、ItalyBands520，三个对话框均提示连通性不完整。SCHC 留在设置页，SKATER 仍生成五类地图，220 条未分组，仅 15/11/5/5/5 条入组，右键有 Save Categories、Save Selection 和图片导出。REDCAP 默认 FullOrder-WardLinkage 确认后进程退出，macOS 诊断为 FullOrderWardRedCap::Clustering 中 EXC_BAD_ACCESS。
 - Next 统一在 Rust 构建树之前要求连通，不复制部分输出或崩溃行为。界面与 MCP / WebMCP 默认采用当前矩阵，未激活时回退到 Queen。提示连通分量与孤立点数，可用原有权重管理器切换后重试。
 - Rust 单测覆盖两块均有边且无孤立点、加桥连通、另加孤立点。visit523 桌面中文与 Web 英文均通过。旧版 GWT 独立遍历 14 个分量（6 个孤立点），三种命令均拒绝且无新窗口。SKATER 保留两列与 k=5、禁用保存，换成 155 km 后直接重试。两端 SCHC 194/67，SKATER 98/56/50/38/19，REDCAP 128/48/37/29/19，均覆盖 261 条。
+
+### 25.5　带孤立点的经典 OLS 与数值权重 · 阶段 524
+
+- 对照 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 和旧版 Recent → Italy Community Banks，加载阶段 520 的 GWT。双击 xkm、ykm，勾选 Weights File，Classic → Run。独立报告支持右键 Copy，保留 261 行，R² 0.531645，截距 3127.37、斜率 −0.483525。
+- Rust 仅为经典 OLS 允许矩阵空行，保留观测和残差，空间滞后按零处理，拒绝整图无边。按旧版 smile2.cpp 的 Compute_MoranI 采用实际行标准化数值，Compute_MoranZ 用二值邻接的行标准化矩阵求零假设矩。报告补出 I 与 z 及孤立点数，geoda_regression_rows 的报告与视图摘要均可读取。高级模型沿用原规则。
+- 首次对照 Web I=0.934417、Desktop 0.938268，定位原生线程只传递拓扑。原生线程与 Wasm 现在共用 Spec::run_with_entry。visit524 Desktop 中文与 Web 英文 I=0.9344174678061、z=28.6517849148，旧版 0.9344 和 28.6518。LM lag 222.4248、稳健 lag 2.3000、LM error 712.4215、稳健 error 492.2967、SARMA 714.7215。两端重开项目后核对 261 行预测和残差。Rust 二值空行、空图拒绝、Chicago、无效权重与高级模型边界通过。相关 visit203 双端与 visit515 原生权重 ID 导出通过。
 
 ## 复核依据
 
