@@ -1,4 +1,6 @@
 {
+  "Reference file · Shapefile, GeoJSON, KML, GeoPackage or SQLite": "参考文件 · Shapefile、GeoJSON、KML、GeoPackage 或 SQLite",
+  "KML layer": "KML 图层",
   "Open GeoPackage…": "打开 GeoPackage…",
   "Choose a GeoPackage database.": "请选择 GeoPackage 数据库。",
   "Choose a SQLite or GeoPackage source for a table name.": "指定表名时请选择 SQLite 或 GeoPackage 数据源。",

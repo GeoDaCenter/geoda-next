@@ -78,7 +78,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
     if(!files.length)return;
     setBusy(true);setReference(null);setDatabase(null);
     try{
-      if(files.length===1&&/\.(gpkg|sqlite)$/i.test(files[0].name)){
+      if(files.length===1&&/\.(gpkg|sqlite|kml)$/i.test(files[0].name)){
         const {layers}=await preview({op:'listLayers',files:await spatialFiles(files)});
         const layer=preset?.reference?.layer??initialLayer(layers);
         if(!layers.some(l=>l.name===layer&&l.crs)){
@@ -219,11 +219,11 @@ export function ShapeDialog({kind,stats,page,client,close,preset}) {
               <label className="check"><input type="radio" name="shape-source" value="file" checked={external}
                 onChange={()=>chooseSource('file')}/>{t('Use the bounding box of a shape datasource')}</label>
             {external&&<>
-              <label className="full">{t('Reference file · Shapefile, GeoJSON, GeoPackage or SQLite')}
-                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json,.gpkg,.sqlite" onChange={referenceFile}/>
+              <label className="full">{t('Reference file · Shapefile, GeoJSON, KML, GeoPackage or SQLite')}
+                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json,.kml,.gpkg,.sqlite" onChange={referenceFile}/>
               </label>
               <p>{t('Choose the .shp with its .prj, a ZIP, or specify the CRS below. Only the extent is used.')}</p>
-              {database&&<label className="full">{t('Feature table')}
+              {database&&<label className="full">{t(/\.kml$/i.test(database.file.name)?'KML layer':'Feature table')}
                 <select id="grid-reference-layer" value={database.layer}
                   onChange={e=>chooseExtent(database.file,database.layers,e.target.value)}>
                   {!database.layer&&<option disabled value="">{t('Choose a layer')}</option>}

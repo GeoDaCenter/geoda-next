@@ -373,9 +373,14 @@ function createTools(engine, stage) {
           throw Error('Choose a spatial layer up to 64 MiB.');
         if(request.op==='gridExtent'){
           if(typeof request.layer!=='string'||!request.layer)throw Error('Choose a layer');
+          if(files.length===1&&/\.kml$/i.test(files[0].name)){
+            const {geojson}=await engine.readSpatial(files,{layer:request.layer});
+            return {name:request.layer,...require('./geometry-bounds.cjs').geojson(geojson)};
+          }
           return engine.importFile('crs',files,'extent',request.layer);
         }
-        if(request.op==='listLayers'&&request.attributes===true&&files.length===1&&/\.(sqlite|gpkg)$/i.test(files[0].name))
+        if(request.op==='listLayers'&&files.length===1&&
+            (/\.kml$/i.test(files[0].name)||request.attributes===true&&/\.(sqlite|gpkg)$/i.test(files[0].name)))
           return engine.readSpatial(files,{list:true});
         return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);
       }
