@@ -7,7 +7,7 @@ import {neighborsOf} from './mds36.mjs';
 
 export {mdsDefaults} from './analysisViews.cjs';
 
-export function MdsSettings({options,onOptions,fields,columns,categoryName,setCategory,intFields}){
+export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryName,setCategory,intFields}){
   const t=usePlotText();
   const modify=patch=>onOptions({...options,...patch});
   const classic=options.algorithm==='classic';
@@ -36,7 +36,7 @@ export function MdsSettings({options,onOptions,fields,columns,categoryName,setCa
     <label>{t('Category Variable')}
       <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
         <option value="">{t('None')}</option>
-        {intFields.map(c=><option key={c}>{c}</option>)}
+        {intFields.map(c=><option key={c} value={c}>{labelFor(c)}</option>)}
       </select>
     </label>
     <label>{t('Transformation')}
@@ -52,13 +52,13 @@ export function MdsSettings({options,onOptions,fields,columns,categoryName,setCa
     <details><summary>{t('Diagnostics')}</summary>
       <label><input type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
         data-fit66="" checked={!!options.inspectFit} onChange={e=>modify({inspectFit:e.target.checked})}/> {t('Inspect fit and iterations')}</label>
-      <NeighborSettings {...{columns,options,modify}} label="MDS"/>
+      <NeighborSettings {...{labelFor,columns,options,modify}} label="MDS"/>
     </details>
     {!classic&&<p>{t('SMACOF supports up to 512 rows and 200 million pair updates.')}</p>}
   </>
 }
 
-export function NeighborSettings({columns,options,modify,label}){
+export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}){
   const t=usePlotText();
   return <>
     <label>
@@ -90,7 +90,7 @@ export function NeighborSettings({columns,options,modify,label}){
       </label>
       {options.compare?.map((name,i)=><label key={i}>{t('Saved')} {i?'Y':'X'}
         <select value={name} onChange={e=>modify({compare:options.compare.map((v,j)=>i===j?e.target.value:v)})}>
-          {columns.map(c=><option key={c}>{c}</option>)}
+          {columns.map(c=><option key={c} value={c}>{labelFor(c)}</option>)}
         </select>
       </label>)}
     </>}
@@ -153,7 +153,7 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   </section>
 }
 
-export function MdsResults({frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+export function MdsResults({labelFor,frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const t=usePlotText();
   const initialNames=()=>Array.from({length:result.mds?.dimensions??2},(_,i)=>'V'+(i+1));
   const [names,setNames]=useState(()=>prompt?initialNames():null);
@@ -190,7 +190,7 @@ export function MdsResults({frame,pause,prompt=false,result,fields,transform,coo
       <label>{t('Category Variable')}
         <select data-mds-category="" value={category?.name||''} onChange={e=>setCategory(e.target.value)}>
           <option value="">{t('None')}</option>
-          {intFields.map(c=><option key={c}>{c}</option>)}
+          {intFields.map(c=><option key={c} value={c}>{labelFor(c)}</option>)}
         </select>
       </label>
       <button data-mds-save="" disabled={!!names} onClick={()=>{pause?.();setOmit([]);setMirror(false);setNames(initialNames())}}>{t('Save Results')}</button>

@@ -4,6 +4,7 @@ import {paper,useDark,darkPaper} from './Appearance.jsx';
 import {plotDimensions} from './ImageDimensions.jsx';
 import {encodeImage} from './image33.mjs';
 import {plotImage,usePlotPng} from './PlotSettings.jsx';
+import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {useBrush} from './Brush.jsx';
 import {containsCenter} from './rectangle.mjs';
 
@@ -22,13 +23,11 @@ export function useEmbeddingPng(epoch,owner,ready,svg){
   usePlotPng(epoch,owner,ready,(_,size)=>embeddingPng(svg,size&&plotDimensions(svg.current.viewBox.baseVal,size)));
 }
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize}){
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}){
   const toggle=(key,label)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
     checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
-  const precision=(key,label)=><label key={key}>{t(label)}
-    <select value={style[key]??(key==='axisDigits'?2:3)} data-embedding-precision={key}
-      onChange={e=>update({[key]:+e.target.value})}>
-      {Array.from({length:10},(_,i)=><option key={i}>{i}</option>)}</select></label>;
+  const precision=(key,label)=><button type="button" key={key} data-embedding-precision={key}
+    onClick={()=>setPrecision(key)}>{t(label)}…</button>;
   async function exportImage(copy,size){
     try{
       await plotImage(copy,embeddingPng(svg,size),epoch,title);
@@ -56,10 +55,13 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
   };
 }
 
-function scale(points,j,start,end){
-  const xs=points.map(p=>p[j]),lo=Math.min(...xs),hi=Math.max(...xs),pad=(hi-lo||1)*.08;
-  const at=v=>start+(v-lo+pad)/(hi-lo+2*pad)*(end-start);
-  return {at,ticks:Array.from({length:6},(_,i)=>lo-pad+i*(hi-lo+2*pad)/5),zero:lo<=0&&hi>=0?at(0):null};
+export function embeddingAxes(coords,{axisDigits=2,axisFixed=false}){
+  return [0,1].map(j=>scatterAxis(coords.map(p=>p[j]),null,axisDigits,axisFixed));
+}
+
+function scale({minimum,maximum,ticks,labels},start,end){
+  const at=v=>start+(v-minimum)/(maximum-minimum)*(end-start);
+  return {at,ticks,labels,zero:minimum<=0&&maximum>=0?at(0):null};
 }
 
 // Keep screen coordinates and hit testing together. All fitted axes and
@@ -71,9 +73,10 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
   const labels=axes.map(k=>'V'+(k+1)+(sne?'tsne':''));
   const right=style.fixed===false?690:480;
   const {x,y,positions}=useMemo(()=>{
-    const x=scale(coords,0,60,right),y=scale(coords,1,438,18);
+    const [a,b]=embeddingAxes(coords,style);
+    const x=scale(a,60,right),y=scale(b,438,18);
     return {x,y,positions:coords.map(p=>[x.at(p[0]),y.at(p[1])])};
-  },[coords,right]);
+  },[coords,right,style.axisDigits,style.axisFixed]);
   const shape=style.shape??'rectangle';
   const brush=useBrush(positions,box=>positions.flatMap((p,i)=>containsCenter(box,p,shape)?[i]:[]),
     {onSelect,onPreview,onCancel,shape},([x,y],slot)=>{
@@ -93,8 +96,7 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
     if(line)lines.push(line);
   }
   const w=right+30,h=show?508+lines.length*14:486,mid=(right+60)/2;
-  const format=v=>v.toFixed(style.axisDigits??2);
-  const metric=v=>Number.isFinite(v)?v.toFixed(style.displayDigits??3):'—';
+  const metric=v=>classicNumber(v,style.displayDigits??3,style.displayFixed);
   return <><svg ref={svg} data-scatter="" data-embedding-plot="" data-point={point} data-background={bg}
     viewBox={'0 0 '+w+' '+h} {...brush.bind} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}
     fontFamily="system-ui, sans-serif" textAnchor="middle" aria-label={labels.join(' × ')}>
@@ -104,8 +106,8 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
       {x.zero!==null&&<path d={'M'+x.zero+' 18V438'}/>}
       {y.zero!==null&&<path d={'M60 '+y.zero+'H'+right}/>}
     </g>}
-    {x.ticks.map((v,i)=><text key={i} x={x.at(v)} y="455">{format(v)}</text>)}
-    {y.ticks.map((v,i)=><text key={i} transform={'translate(48 '+y.at(v)+') rotate(-90)'}>{format(v)}</text>)}
+    {x.ticks.map((v,i)=><text data-embedding-tick="x" key={i} x={x.at(v)} y="455">{x.labels[i]}</text>)}
+    {y.ticks.map((v,i)=><text data-embedding-tick="y" key={i} transform={'translate(48 '+y.at(v)+') rotate(-90)'}>{y.labels[i]}</text>)}
     <text x={mid} y="477">{labels[0]}</text><text transform="translate(16 228) rotate(-90)">{labels[1]}</text>
     {positions.map(([x,y],i)=><circle key={i} data-slot={i} data-coordinate={coords[i].join(',')}
       cx={x} cy={y} r={coords.length>1500?1.4:2.4}
