@@ -1,5 +1,9 @@
 // Only validated, data-only settings are replayed from projects or commands.
 const treeKinds=['schc','skater','redcap'];
+function treeDefaults(kind,n,activeWeights){
+  return {weights:activeWeights?'active':'queen',linkage:kind==='skater'?'first':'ward',
+    k:Math.min(kind==='schc'?2:5,n),transform:'zscore',distance:'euclidean'};
+}
 const regionKinds=['scmeans','makespatial',...treeKinds];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const text=v=>typeof v==='string'&&v.length<=1024;
@@ -99,4 +103,4 @@ function writeTree(keys,labels,{field,name,edges},complete){
   return lines.join('\n')+'\n';
 }
 const treeWeights=(data,r,complete)=>writeTree(data.keys,r.values,treePayload(data,r),complete);
-module.exports={centroidDraft,treeKinds,treePayload,treeWeights,writeTree,regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};
+module.exports={treeDefaults,centroidDraft,treeKinds,treePayload,treeWeights,writeTree,regionKinds,regionOptions,regionSpec,spatialDefaults,regionAuto};

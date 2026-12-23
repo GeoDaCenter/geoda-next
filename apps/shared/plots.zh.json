@@ -1,4 +1,7 @@
 {
+  "Weights graph is disconnected.": "空间权重图不连通。",
+  "Choose connected spatial weights.": "请在权重管理器中选择连通的空间权重。",
+  "Use symmetric weights for contiguity.": "请使用对称的空间权重。",
   "Continue without these observations?": "要排除这些观测后继续吗？",
   "The table and weights will stay unchanged.": "原表和权重矩阵保持不变。",
   "isolates excluded": "个孤立点已排除",

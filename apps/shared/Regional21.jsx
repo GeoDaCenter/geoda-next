@@ -1,7 +1,7 @@
 import {AnalysisFrame} from './WindowFrame.jsx';
 import {usePlotText} from './locale.jsx';
 import {autoRestore} from './view-state.cjs';
-import {regionSpec,regionKinds,treeWeights,treePayload} from './regionalViews.cjs';
+import {treeDefaults,regionSpec,regionKinds,treeWeights,treePayload} from './regionalViews.cjs';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
 import {TwinTrees123} from './TwinTrees123.jsx';
 import {edgeId123} from './cuts123.mjs';
@@ -19,9 +19,15 @@ const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
 const links={ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'};
 const fullOrder={first:'FirstOrder-SingleLinkage',ward:'FullOrder-WardLinkage',average:'FullOrder-AverageLinkage',
   complete:'FullOrder-CompleteLinkage',single:'FullOrder-SingleLinkage'};
-export function regionalDefaults(kind,data){
-  return {method:kind,k:cearaExample(data)?12:Math.min(kind==='schc'?2:5,data.keys.length),linkage:kind==='skater'?'first':'ward',
-    weights:'queen',distance:'euclidean',transform:'zscore',minSize:1,bound:0,boundField:''};
+export function regionalDefaults(kind,data,activeWeights){
+  return {method:kind,...treeDefaults(kind,data.keys.length,activeWeights),...(cearaExample(data)?{k:12}:{}),
+    minSize:1,bound:0,boundField:''};
+}
+function treeMessage(error,t){
+  const counts=error.match(/Weights graph is disconnected\. Components: (\d+)\. Isolates: (\d+)\./);
+  if(!counts)return error.includes('Use symmetric weights for contiguity.')?t('Use symmetric weights for contiguity.'):error;
+  return [t('Weights graph is disconnected.'),t('Connected parts'),counts[1],'·',t('Isolates'),counts[2],
+    t('Choose connected spatial weights.')].join(' ');
 }
 export function regionCut(result,k){
   const row=result.cuts?.find(r=>r.k===k);
@@ -113,12 +119,12 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
     </details>}
   </>;
 }
-export function Regional21({kind,time,data,run,onClose,selected,record,view,initialFit,epoch,...link}){
+export function Regional21({kind,time,data,activeWeights,run,onClose,selected,record,view,initialFit,epoch,...link}){
   const t=usePlotText(),article=useRef(null),output=useState('CL');
   const connected=regionKinds.includes(kind),restore=connected&&view?.kind===kind?view:null;
   const cols=expandedColumns(Object.keys(data.columns),time);
   const labelFor=f=>periodLabel(time,f);
-  const defaults=()=>({...regionalDefaults(kind,data),...(connected?{showTree:kind!=='schc',completeTree:false,
+  const defaults=()=>({...regionalDefaults(kind,data,activeWeights),...(connected?{showTree:kind!=='schc',completeTree:false,
     regionPage:kind==='schc'?'tree':'map',treeOrientation:'right'}:{})});
   const initial=()=>cearaExample(data)?cearaFields:cols.slice(0,3);
   const [pickerKey,resetPicker]=useState(0);
@@ -134,6 +140,7 @@ export function Regional21({kind,time,data,run,onClose,selected,record,view,init
     if(changes.explain===false&&o.regionPage==='steps')changes.regionPage=kind==='schc'?'tree':'map';
     set({...o,...changes});
   }
+  const message=treeMessage(error,t);
   const {select,numeric}=regionInputs(o,patch,t);
   async function compute(e){
     e?.preventDefault();if(busy)return;
@@ -173,13 +180,14 @@ export function Regional21({kind,time,data,run,onClose,selected,record,view,init
       <button onClick={()=>{try{saveTree(data,r,o.completeTree)}catch(e){fail(e.message)}}}>{t('Save Spanning Tree · GWT')}</button>
     </>}
     heading={titles[kind]} result={r} rows={data.keys.length}
-    {...{busy,error,onClose,selected}} onSelect={link.onSelect} className="region21" data-chapter="2.10">
+    error={message} {...{busy,onClose,selected}} onSelect={link.onSelect} className="region21" data-chapter="2.10">
     <style>{regionStyle}</style>
     <form onSubmit={compute}>
       <h2>{t(titles[kind]+' Settings')}</h2>
       <fieldset disabled={busy}>
         <RegionFields labelFor={labelFor} key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>
         <RegionWeights {...{select,data,run,fail}}/>
+        {o.weights==='active'&&activeWeights&&<small data-region-matrix="">{activeWeights}</small>}
         {kind!=='skater'&&select('linkage','Method',kind==='schc'?links:fullOrder)}
         {select('transform','Transformation',transforms)}
         {select('distance','Distance Function',{euclidean:'Euclidean',manhattan:'Manhattan'},o.linkage==='ward')}
@@ -210,7 +218,7 @@ export function Regional21({kind,time,data,run,onClose,selected,record,view,init
     <article ref={article}>
       <div className="top21"><strong>{data.name} · {data.keys.length} {t('observations')}</strong>
         <output>{selected.length} {t('selected')}</output><button onClick={onClose}>{t('Close')}</button></div>
-      {error&&<p role="alert">{error}</p>}
+      {message&&<p role="alert">{message}</p>}
       {text&&o.regionPage==='summary'&&<details data-region-text="">
         <summary>{t('Cluster summary')}</summary>
         <ReportTextArea title={t('Cluster summary')} name={kind+'-report'} text={text} epoch={epoch} height={310}/>

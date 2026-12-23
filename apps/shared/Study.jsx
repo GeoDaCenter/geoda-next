@@ -154,7 +154,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ) : kind==='validity22' ? (
         <Validity22 {...props} reportLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
-        <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <Regional21 {...props} activeWeights={state.activeWeights} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : analysis ? (

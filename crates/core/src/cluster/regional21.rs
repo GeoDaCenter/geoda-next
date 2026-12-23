@@ -359,6 +359,36 @@ fn prune(rows: &Rows, edges: &[Edge], controls: &[f64], o: &Options) -> (Vec<boo
     }
     (keep, trace)
 }
+// A single spanning tree must cover every observation. Check before
+// allocating linkage matrices. The adjacency builder enforces symmetry.
+fn require_connected(adj: &[Vec<usize>]) -> Result<(), String> {
+    let groups = super::spatial21::parts(adj, &vec![0; adj.len()], 1);
+    let components = groups[0].len();
+    if components > 1 {
+        let isolates = groups[0].iter().filter(|part| part.len() == 1).count();
+        return Err(format!(
+            "Weights graph is disconnected. Components: {components}. Isolates: {isolates}. Choose connected spatial weights."
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn tree_requires_one_component_even_without_isolates() {
+    let mut adj = vec![vec![1], vec![0], vec![3], vec![2]];
+    assert!(require_connected(&adj)
+        .unwrap_err()
+        .contains("Components: 2. Isolates: 0."));
+    adj[1].push(2);
+    adj[2].push(1);
+    assert!(require_connected(&adj).is_ok());
+    adj.push(vec![]);
+    assert!(require_connected(&adj)
+        .unwrap_err()
+        .contains("Components: 2. Isolates: 1."));
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],
@@ -405,6 +435,7 @@ pub(crate) fn run(
         vec![0.; n]
     };
     let adj = adjacency(ds, &o.weights, active)?;
+    require_connected(&adj)?;
     if adj.iter().map(Vec::len).sum::<usize>() > 100_000_000 / n {
         return Err("Reduce the number of links for tree clustering.".into());
     }
