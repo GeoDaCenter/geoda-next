@@ -1,4 +1,7 @@
 {
+  "Left tail": "左尾",
+  "Right tail": "右尾",
+  "Observed Moran’s I": "观测莫兰指数 I",
   "Input indicator": "输入分类指标",
   "Proposed output field": "拟用输出字段",
   "Local search": "局部搜索",

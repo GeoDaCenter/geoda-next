@@ -247,8 +247,46 @@ impl Sample<'_> {
         Ok(
             json!({"p":crate::lisa::pseudo_p(le,o.permutations),"seed":seed,"permutations":o.permutations,
             "expected":-1./(m-1.),"mean":mean,"sd":sd,"z":(sd>0.).then(||(fit.slope-mean)/sd),
-            "values":values,"le":le}),
+            "histogram":reference_histogram(&values,fit.slope,le),"values":values,"le":le}),
         )
+    }
+}
+
+// Classic RandomizationPanel has a fixed [-1, 1] display even for skewed
+// weights. Clamp only for drawing. The tail and pseudo-p use unbinned values.
+fn reference_histogram(values: &[f64], observed: f64, le: usize) -> Value {
+    let bins = match values.len() {
+        0..=10 => 10,
+        11..=100 => 20,
+        101..=1000 => (values.len() + 1) / 4,
+        _ => 300,
+    };
+    let width = 2.0 / bins as f64;
+    let index = |x: f64| (((x + 1.) / width).floor() as usize).min(bins - 1);
+    let mut counts = vec![0usize; bins];
+    for &value in values {
+        counts[index(value)] += 1;
+    }
+    let tail = if le < values.len() - le {
+        "left"
+    } else {
+        "right"
+    };
+    // Keep the observation separate so counts still sum to permutations.
+    json!({"min":-1,"max":1,"counts":counts,"observedBin":index(observed).max(1),"tail":tail})
+}
+
+#[test]
+fn reference_histogram_edges() {
+    let h = reference_histogram(&[-1.2, -1., 0., 1., 1.3], -1.1, 1);
+    assert_eq!(h["counts"], json!([2, 0, 0, 0, 0, 1, 0, 0, 0, 2]));
+    assert_eq!(h["observedBin"], 1);
+    assert_eq!(h["tail"], "left");
+    for (n, bins) in [(99, 20), (199, 50), (499, 125), (999, 250), (99999, 300)] {
+        let h = reference_histogram(&vec![0.; n], 1.1, n);
+        assert_eq!(h["counts"].as_array().unwrap().len(), bins);
+        assert_eq!(h["observedBin"], bins - 1);
+        assert_eq!(h["tail"], "right");
     }
 }
 

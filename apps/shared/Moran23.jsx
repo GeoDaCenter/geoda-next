@@ -92,45 +92,51 @@ function Panel({panel,fit,axis,sharedScale,settings,data,probe,exportPlot,select
   </div>;
 }
 
-function Reference({observed,random}){
-  const t=usePlotText();
-  const graph=useMemo(()=>{
-    const bins=random.permutations<=10?10:random.permutations<=100?20:random.permutations<=1000?
-      Math.floor((random.permutations+1)/4):300;
-    let lo=-1,hi=1;
-    for(const x of random.values){lo=Math.min(x,lo);hi=Math.max(x,hi)}
-    lo=Math.min(lo,observed);hi=Math.max(hi,observed);
-    const counts=Array(bins).fill(0);
-    const bucket=x=>Math.max(0,Math.min(bins-1,Math.floor((x-lo)/(hi-lo)*bins)));
-    for(const value of random.values)counts[bucket(value)]++;
-    const mark=bucket(observed);
-    const from=Math.max(0,Math.min(mark,counts.findIndex(n=>n))-1);
-    const last=Math.min(bins-1,Math.max(mark,counts.findLastIndex(n=>n))+1);
-    const edge=i=>lo+i*(hi-lo)/bins;
-    return {left:edge(from),right:edge(last+1),mark:mark-from,counts:counts.slice(from,last+1)};
-  },[observed,random]);
-  const {left,right,mark,counts}=graph;
-  const top=Math.max(...counts),step=600/counts.length;
-  return <>
+function Reference({observed,random,simulate,busy}){
+  const t=usePlotText(),dark=useDark(),[menu,place]=useState(null);
+  const {min,max,counts,observedBin:mark,tail}=random.histogram;
+  const step=600/counts.length,top=Math.max(...counts,counts[mark]+1);
+  const left=tail==='left',label=t(left?'Left tail':'Right tail');
+  const ink=dark?'#e4edf5':'#172e43',cherry=dark?'#ee88ab':'#80003b',blue=dark?'#76baff':'#0000ee';
+  const x=i=>12+i*step,edge=i=>min+i*(max-min)/counts.length;
+  function context(e){
+    e.preventDefault();e.stopPropagation();
+    const box=e.currentTarget.getBoundingClientRect();
+    place({left:Math.max(0,Math.min(box.width-90,e.clientX-box.left)),
+      top:Math.max(0,Math.min(box.height-42,e.clientY-box.top))});
+  }
+  return <div data-moran-reference="" style={{position:'relative'}} onContextMenu={context}>
     <div className="mor-summary">
-      <b data-moran-p={random.p}>{t('Pseudo p-value')} = {random.p.toFixed(Math.max(3,Math.ceil(Math.log10(random.permutations+1))))}</b>
+      <b data-moran-p={random.p}>{t('Pseudo p-value')} = {random.p.toFixed(6)}</b>
       <span>{random.permutations} {t('permutations')} · {t('Seed')} {random.seed}</span>
     </div>
-    <svg viewBox="0 0 624 150" aria-label={t('Permutation reference distribution')} role="img">
+    <svg viewBox="0 0 624 184" aria-label={t('Permutation reference distribution')} role="img">
       {counts.map((v,i)=>{
-        const height=112*v/top;
-        return <rect x={12+i*step} y={124-height} width={Math.max(1,step-.55)} height={height}
-          key={i} fill={i===mark?'#00856c':'#385f8c'}><title>{v} {t('permutations')}</title></rect>;
+        const inTail=left?i<mark:i>mark;
+        const height=i===mark?145:145*v/top;
+        return <rect x={x(i)} y={153-height} width={step} height={height}
+          key={i} data-bin={i} data-count={v} data-part={i===mark?'observed':inTail?'tail':'body'}
+          fill={i===mark?'#31a354':inTail?blue:cherry}>
+          <title>{i===mark?t('Observed Moran’s I')+' = '+format(observed):format(edge(i),3)+' … '+format(edge(i+1),3)} · {v} {t('permutations')}</title>
+        </rect>;
       })}
-      <path d={'M'+(12+step*(mark+.5))+' 6v118'} stroke="#00856c" strokeWidth={3}/>
-      <path d="M12 124H612" stroke="#60798e"/>
-      <text x={12} y={143}>{format(left,3)}</text>
-      <text x={612} y={143} textAnchor="end">{format(right,3)}</text>
-      <text x={312} y={143} textAnchor="middle">{t('Moran’s I · observed in green')}</text>
+      <path d="M12 153H612" stroke={ink}/>
+      <rect data-zero="" x={310.8} y={6} width={2.4} height={147} fill="white" stroke="#141414" strokeWidth={.8}/>
+      <g fill={ink}>
+        <text x={12} y={173}>{min}</text>
+        <text x={612} y={173} textAnchor="end">{max}</text>
+        <text x={312} y={173} textAnchor="middle">{t('Moran’s I · observed in green')} · {label}</text>
+      </g>
     </svg>
     <div className="mor-summary">{Object.entries({'I':observed,'E[I]':random.expected,Mean:random.mean,'Std. dev.':random.sd,z:random.z}).map(([k,v])=>
       <span key={k}>{t(k)} <b>{format(v)}</b></span>)}</div>
-  </>;
+    {menu&&<div role="menu" style={{position:'absolute',...menu}} onKeyDown={e=>{
+      if(e.key==='Escape'){e.stopPropagation();place(null)}
+    }}>
+      <button role="menuitem" type="button" autoFocus data-rerun-moran="" disabled={busy}
+        onBlur={()=>place(null)} onClick={()=>{place(null);simulate()}}>{t('Run')}</button>
+    </div>}
+  </div>;
 }
 
 export function Variable({data,time,field,onChange,id='moran23-variable'}){
@@ -191,7 +197,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const [random,setRandom]=useState(null);
   const [alpha,level]=useState(.05),[kept,keep]=useState([]);
   const [permutations,setPerm]=useState(initial?.permutations?[99,199,499,999].includes(initial.permutations)?String(initial.permutations):'other':'999');
-  const [custom,setCustom]=useState(String(initial?.permutations??9999));
+  const [custom,setCustom]=useState(String(initial?.permutations??999));
   const {fixed:fixedSeed,fix,seed,setSeed:inputSeed}=useSeed128();
   useEffect(()=>{if(initial?.seed!=null){fix(true);inputSeed(String(initial.seed))}},[]);
   const [periodSeed,periodValue]=useState(null);
@@ -486,7 +492,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
           <label>{t('Seed')}<input type="number" min={0} id="mor-seed" disabled={!fixedSeed} value={seed} onChange={e=>inputSeed(e.target.value)}/></label>
           <button id="moran23-permute" className="mor-primary" disabled={busy} onClick={simulate}>{t(busy?'Running…':'Run')}</button>
         </div>
-        {random&&<Reference observed={result.full.i} random={random}/>}
+        {random&&<Reference observed={result.full.i} {...{random,simulate,busy}}/>}
         {random&&uni&&<Interpret72 {...{result,random,alpha,level,kept}} update={keep}/>}
       </>}
     </div>}

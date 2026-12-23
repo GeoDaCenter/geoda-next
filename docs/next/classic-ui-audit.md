@@ -29,7 +29,7 @@
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1–2，512 轴分段显示，时间轴见 17.3，导出版面见 17.4（15.5 合记）|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，10×10 分面见 18.3，分期见 18.4，导出见 18.5|
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核，max-p 候选逐行核对见 19.16.2，PCA 分期、连选与报告另存见 19.1.3–4，MDS 分期、精度、单位、保存和三维图见 19.2.6–9，t-SNE 回放、日志和核心数值见 19.3.3–5，年度下限和聚类摘要见 19.4.2–3 / 19.5.2–3，质心加权与报告见 19.6.2–3 / 19.7.2–3 / 19.8.2–3，密度聚类年度、阈值与历史见 19.9.2–3 / 19.10.2–3，空间约束见 19.11.2–19.14.2，连通修复与树划分摘要见 19.11.3–19.14.3，百分比下限与摘要见 19.15.2–3 / 19.16.3–4，分期指标见 19.17.2–19.19.2，指标与独立报告见 19.17.3–19.19.3|
-|20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–5，含分期、缺期及固定纵轴|
+|20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–6，含分期、缺期及固定纵轴，另含置换分布及右键重算|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–6，含分期选择与 148,104 对实测|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–19，单变量散点图见 22.1.20，差分与 EB 见 22.2.1–4，Geary 见 22.3.1，G / G* 见 22.4.1，双变量见 22.5.1–2，多变量 Geary 见 22.6.1，连接计数见 22.7.1–2，分位数见 22.8.1–2，邻居匹配见 22.9.1–8，缺期和冲突见 22.5.3 / 22.6.2|
 |23|Time|旧版 Oaxaca 四组工程，实跑播放器与编辑器|双端播放、滞后轴、四组导入、增删时期、移动补位、解组、时空表预览及重开通过|见 23.1–23.8，七种时空表与 GAL 已测，PostgreSQL 本机实例已测，已核对相关图时间同步|
@@ -1950,6 +1950,14 @@ visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py
 旧版验证 Region 时同时打开 Cluster Map 和 Spatial Validation Summary。窗口菜单在本机无障碍接口中未响应，右键沿用阶段 281 实测和 GeneralWxUtils.cpp 的 SimpleReportTextCtrl 核对。参考[卷二验证表](https://lanselin.github.io/introbook_vol2/pics/pics29/29_04_validation_hierarchical.png)。Next 保留折叠摘要，工具栏按需另开独立报告。两处使用同一只读文本、全选、复制和另存。MCP / WebMCP geoda_validation_report 增加 all:true，和 run 互斥，限当前数据版本当前窗最近十次，最新在前。计算和精度仍来自共享核心及同一格式函数。
 
 visit462 中文 Electron / Metal 和英文 Chromium / Wasm 通过。570 行，修复后组大小 426 / 76 / 38 / 30，组内平方和 1255.28，比值 0.264628。修复前后同类邻接 1964 → 2984。两篇报告正文与工具、TXT 完全相同。visit282 在改用原生另存后验证 Ceara 22 组原编码、局部复制、全文复制、独立历史和落盘，两端通过。见 runs/phase462/validation.png。
+
+### 20.6　Moran 置换参考分布及右键 Run · 阶段 463
+
+旧版 OaxacaOaxacaQ178，单变量 peduc_20，Options 和主图右键提供 99 / 199 / 499 / 999、自定义及种子。Other 的初值 999。99 次置换另开直方图，右键仅有 Run，重算后 I 仍为 0.5166，伪 p 值 0.010000，均值从 −0.0024 变为 −0.0040。参考卷一[图 13.7](https://lanselin.github.io/introbook_vol1/pics/pics13/13_07_refdistMorani_pcap.png)及[图 13.8](https://lanselin.github.io/introbook_vol1/pics/pics13/13_08_refdistMorani_Rpcap.png)。
+
+Next 在原有 Randomization 面板中增加直方图右键 Run。固定范围 −1 到 1，最小尾部蓝、主体酒红、观测柱绿、零点单独标线，暗色下提亮，p 保留六位。Rust 按 RandomizationDlg.cpp 分箱，超界只在绘图时放入边缘，观测柱与模拟次数分开。MCP / WebMCP 的 summary.random.histogram 公开 counts、observedBin（从 0 起）、min、max 和 tail。保留按种子重现及显著性解释，尚未将面板改为旧版的独立系统窗口。
+
+reference_histogram_edges 覆盖两端超界及五档分箱。visit463 中文 Electron / Metal 与英文 Chromium / Wasm 通过，peduc_20 的 I=0.5166048306114221，99 次 p=0.01，右键切 499 次重算 125 箱。双变量 p_PHA20、p_PHA10 的 999 次左尾 p=0.363，250 箱。逐箱核对工具与界面及颜色区域。见 runs/phase463/distribution.png、left.png。
 
 ## 复核依据
 
