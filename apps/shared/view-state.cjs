@@ -187,8 +187,8 @@ const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
 function multiOptions(kind,fields,o){
   const settings={};
-  if((kind==='bubble'||kind==='3d')&&'syncFields' in o){
-    if(!Array.isArray(o.syncFields)||o.syncFields.length!==(kind==='bubble'?4:3)||o.syncFields.some(v=>typeof v!=='boolean'))return null;
+  if('syncFields' in o){
+    if(!Array.isArray(o.syncFields)||o.syncFields.length!==(kind==='bubble'?4:fields.length)||o.syncFields.some(v=>typeof v!=='boolean'))return null;
     settings.syncFields=o.syncFields.slice();
   }
   const flags=kind==='bubble'?['timeScaleX','timeScaleY','axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats','displayFixed','scientific']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];

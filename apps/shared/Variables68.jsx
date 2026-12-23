@@ -1,3 +1,4 @@
+import {periodLabel,expandedColumns} from './time20.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.jsx';
@@ -23,10 +24,10 @@ const css=`
 .m20 .pcp68 button[type=submit]{border-color:#077672;background:#077672;color:white}
 `;
 import {pcpLimit} from './view-state.cjs';
-export function Variables68({data,columns,initial,cancel,apply}){
+export function Variables68({time,data,columns,initial,cancel,apply}){
   const t=usePlotText();
   const modal=useRef(null);
-  const [sides,update]=useState(()=>[columns.filter(c=>!initial.includes(c)),initial]);
+  const [sides,update]=useState(()=>[expandedColumns(columns,time).filter(c=>!initial.includes(c)),initial]);
   const [marked,mark]=useState([[],[]]);
   const chosen=sides[1];
   const valid=useMemo(()=>{
@@ -62,7 +63,7 @@ export function Variables68({data,columns,initial,cancel,apply}){
             e.preventDefault();transfer(index);
           }
         }}>
-        {sides[index].map(f=><option key={f}>{f}</option>)}
+        {sides[index].map(f=><option key={f} value={f}>{periodLabel(time,f)}</option>)}
       </select>
     </label>;
   }

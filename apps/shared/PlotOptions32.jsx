@@ -19,7 +19,7 @@ export function Breaks32({label,cuts,change}){
   </>;
 }
 
-export function Outliers32({names,columns,onSelect,axes}){
+export function Outliers32({labels,names,columns,onSelect,axes}){
   const t=usePlotText();
   const outliers=useMemo(()=>outliers32(names.map(name=>columns[name]),axes),[names,columns,axes]);
   return <div className="m20-legend" aria-label={t('Values outside two standard deviations')}>
@@ -28,7 +28,7 @@ export function Outliers32({names,columns,onSelect,axes}){
         const slots=outliers[i][side];
         return <button key={side} data-pcp-outliers={field+'-'+side} data-count={slots.length} disabled={!slots.length}
           onClick={e=>onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>
-          {field} {j?'> +2':'< −2'}σ · {slots.length}
+          {labels?.[i]??field} {j?'> +2':'< −2'}σ · {slots.length}
         </button>;
       })}
     </React.Fragment>)}

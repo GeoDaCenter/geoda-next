@@ -167,6 +167,18 @@ export function plotPeriods(time,fields,syncFields){
   };
 }
 
+// PCP axes must remain unique, even when a moving axis reaches a
+// period already displayed by a pinned axis.
+export function parallelPeriods(time,fields,flags){
+  const result=plotPeriods(time,fields,flags);
+  const duplicates=result.fields.filter((f,i,a)=>a.indexOf(f)!==i);
+  if(duplicates.length){
+    result.fields=fields;
+    result.conflicts=duplicates;
+  }
+  return result;
+}
+
 export function periodLimits(ranges,columns,scale){
   return ranges.map((fields,i)=>{
     if(!scale[i]||!fields)return null;

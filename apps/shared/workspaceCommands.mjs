@@ -38,7 +38,7 @@ import {operations,dates,groupedCalculation} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
 import {mergePreview} from './Merge17.mjs';
 import {toolPreview} from './DataTools.mjs';
-import {availablePeriods,groupOf,periodDelay,playbackStep,plotPeriods,scatterPeriods,missingAxes} from './time20.mjs';
+import {availablePeriods,groupOf,periodDelay,playbackStep,parallelPeriods,plotPeriods,scatterPeriods,missingAxes} from './time20.mjs';
 
 const bool={type:'boolean'};
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
@@ -81,7 +81,7 @@ const perKind={...pairArgs,
   ...Object.fromEntries(timedLisaKinds.map(k=>[k,[...localArgs,'sync',...(k==='localBi'?['syncSecond']:[]),...(k==='getis'||k==='getisStar'?['rowStandardized']:[])]])),
   gearyMulti:[...localArgs,'syncFields'],
   medianLocal:[...localArgs,'separateMedians'],
-  pcp:[...classStyle,'axisPage','displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
+  pcp:[...classStyle,'syncFields','axisPage','displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'syncFields','timeScaleX','timeScaleY','scale','opacity','standard','axisDigits','axisFixed','origin','outlines','background','legendBackground','displayDigits','scientific'],
   '3d':[...plotStyle,'syncFields','highlight','background','dataPoints','angles','roll','zoom','pan','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
     'neighbors','connections','brushCenter','brushSize','clearBox'],
@@ -166,7 +166,7 @@ const plotArgs={
   starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,32,bool),description:'One time flag per input for multivariate Local Geary or 3D scatter (X, Y, Z). For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -610,7 +610,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     }
     // The two visibility preferences survive independently, even without weights.
   }
-  if(kind==='pcp'&&fields&&patch.axisPage===undefined)o.axisPage=1;
+  if(kind==='pcp'&&fields){
+    if(patch.axisPage===undefined)o.axisPage=1;
+    if(!patch.syncFields&&prior?.options.syncFields)
+      o.syncFields=fields.map(f=>prior.options.syncFields[prior.fields.indexOf(f)]??true);
+  }
   if(kind==='bubble'&&fields?.[2]&&fields[2]!==prior?.fields[2]&&!patch.colorField)o.colorField=fields[2];
   if(kind==='conditional'){
     const axes=conditionalAxes(o);
@@ -914,6 +918,12 @@ function synced(window,time){
   if(localMaps.includes(kind)){
     const next=lisaPeriods(time,kind,fields,options);
     return next.fields.every((f,i)=>f===fields[i])&&next.horizontalField===options.horizontalField&&next.verticalField===options.verticalField;
+  }
+  if(kind==='pcp'){
+    const next=parallelPeriods(time,fields,options.syncFields);
+    return next.fields.every((f,i)=>f===fields[i])&&
+      JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[])&&
+      JSON.stringify(next.conflicts??[])===JSON.stringify(window.summary?.conflicts??[]);
   }
   if(kind==='bubble'||kind==='3d'){
     const slots=kind==='3d'?fields:[fields[0],fields[1],fields[2]??'',options.colorField];
