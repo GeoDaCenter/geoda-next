@@ -565,13 +565,23 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   </div>;
 }
 
-function SaveCodes({save,close,match=false}){
+export function SaveCodes({save,close,match=false,output}){
+  const choice=match?'Coloc Indices':output?.label;
   const t=usePlotText(),[include,check]=useState(true);
-  const title=t(match?'Save Results: Co-locations':'Save Categories');
+  const title=output?.title??t(match?'Save Results: Co-locations':'Save Categories');
   const ref=useRef(null);
-  const [field,setField]=useState(match?coField:'CATEGORIES'),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [field,setField]=useState(output?.field??(match?coField:'CATEGORIES')),[error,fail]=useState(''),[busy,wait]=useState(false);
   useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
   return <dialog ref={ref} aria-label={title} data-save-codes="" onCancel={e=>busy?e.preventDefault():close()}>
+    <style>{`
+dialog[data-save-codes]{padding:18px;border:1px solid #b8cad8;border-radius:10px;width:min(330px,78vw);color:inherit}
+dialog[data-save-codes]::backdrop{background:#142f4938}
+dialog[data-save-codes] form{display:grid;gap:14px}
+dialog[data-save-codes] h3{margin:0}
+dialog[data-save-codes] footer{display:flex;justify-content:flex-end;gap:8px}
+dialog[data-save-codes] form{padding:0;border:0;background:transparent}
+dialog[data-save-codes] input[type=checkbox]{width:auto;min-height:0;margin:0}
+`}</style>
     <form onSubmit={async e=>{
       e.preventDefault();
       if(busy||!include||!field.trim())return;
@@ -579,15 +589,15 @@ function SaveCodes({save,close,match=false}){
       try{await save(field.trim());close()}catch(err){fail(t(err.message));wait(false)}
     }}>
       <h3>{title}</h3>
-      {match&&<label><input type="checkbox" checked={include} disabled={busy}
-        onChange={e=>check(e.target.checked)}/> {t('Coloc Indices')}</label>}
-      <label>{t(match?'Variable Name':'New variable name')}
+      {choice&&<label><input type="checkbox" checked={include} disabled={busy}
+        onChange={e=>check(e.target.checked)}/> {t(choice)}</label>}
+      <label>{t(choice?'Variable Name':'New variable name')}
         <input autoFocus disabled={busy||!include} value={field} onChange={e=>{setField(e.target.value);fail('')}}/>
       </label>
-      {!match&&<p>{t('Categories start at 1. Missing values stay empty.')}</p>}
+      {!choice&&<p>{t('Categories start at 1. Missing values stay empty.')}</p>}
       {error&&<p role="alert">{error}</p>}
       <footer>
-        <button type="button" disabled={busy} onClick={close}>{t(match?'Close':'Cancel')}</button>
+        <button type="button" disabled={busy} onClick={close}>{t(choice?'Close':'Cancel')}</button>
         <button className="primary" type="submit" disabled={busy||!include||!field.trim()}>{t('OK')}</button>
       </footer>
     </form>
@@ -618,11 +628,6 @@ export function StatMap(props){
 
 export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
-.stat-view [data-save-codes]{padding:18px;border:1px solid #b8cad8;border-radius:10px;width:min(330px,78vw);color:inherit}
-.stat-view [data-save-codes]::backdrop{background:#142f4938}
-.stat-view [data-save-codes] form{display:grid;gap:14px}
-.stat-view [data-save-codes] h3{margin:0}
-.stat-view [data-save-codes] footer{display:flex;justify-content:flex-end;gap:8px}
 .stat-view .map-period{margin-top:-4px;display:grid;gap:8px;padding:10px;background:#e7f0f5;border-radius:6px}
 .stat-view .map-period label{min-width:0;overflow-wrap:anywhere}
 .stat-view .map-fields{margin:auto;background:white;border-radius:10px;padding:18px;width:min(340px,90%)}

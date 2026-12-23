@@ -1,7 +1,7 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {rateVariableMap,connectivityWindow,fitWindow,studyWidth}=require('../shared/view-state.cjs');
-const {layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
+const {referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -303,6 +303,8 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     }
     if (spec?.model==='save_multivariate' && ['bubble','pcp','conditional'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
+    if(spec?.model==='save_reference_rate'&&v&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch)
+      return saveMds(epoch,referenceEdit(v,spec));
     if (spec?.model==='save_rates' && v && Object.hasOwn(rateTools,v.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_mds' && ['match22','validity22','heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&

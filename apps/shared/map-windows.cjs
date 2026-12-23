@@ -1,7 +1,7 @@
 // Only window placement travels in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
 const {cartClasses}=require('./cartogram.cjs');
-const {rateRows}=require('./rates19.cjs');
+const {rateRows,saveRates}=require('./rates19.cjs');
 const slots={
   regression:['regressionReport'],
   averages:['averagesReport'],
@@ -59,6 +59,16 @@ function validModel(kind,role,model,n){
   return permitted(kind,role)&&(!model||(model.renderer===renderer&&
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }
+// Read from the acknowledged child. An old dialog must never save the
+// replacement result or a different rate from its parent window.
+function referenceEdit(peer,{version,category,field}){
+  if(!peer?.ready||peer.role!=='referenceRate'||peer.output?.renderer!=='rate'||
+    version!==(peer.version??0)||typeof category!=='boolean'||typeof field!=='string')
+    throw Error('Map settings changed. Refresh geoda_workspace_state.');
+  const {keys,result}=peer.output;
+  const rows=rateRows(keys,result);
+  return saveRates(field,keys,category?rows.categories:rows.values);
+}
 function analysisRows({output,outputs}){
   if(output?.renderer==='stat'&&output.style.cartogram&&output.keys.length<=1000)
     return {keys:output.keys,...cartClasses(output.style)};
@@ -78,4 +88,4 @@ function overlayShapes({project,extent,layers}){
   });
   return {overlays,extent};
 }
-module.exports={layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};
+module.exports={referenceEdit,layerList,overlayShapes,analysisRows,permitted,placements,position,validModel};

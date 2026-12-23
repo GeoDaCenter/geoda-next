@@ -54,10 +54,10 @@ export function Band64({result,selected,onSelect,mode,label}){
 
 // Both windows share the layer selection. Only geometry, identifiers and
 // the reference result cross the renderer boundary.
-export function ReferenceRate({title,raw,children,spatial=false}){
+export function ReferenceRate({title,raw,children,spatial=false,method="rate"}){
   const {data,fields}=children.props;
-  return <MapWindow role="referenceRate" track={[title,raw,data.geometry]}
-    model={{renderer:'rate',keys:data.keys,geometry:data.geometry,fields,title,result:raw,spatial}}/>;
+  return <MapWindow role="referenceRate" track={[title,raw,data.geometry,method]}
+    model={{renderer:'rate',method,keys:data.keys,geometry:data.geometry,fields,title,result:raw,spatial}}/>;
 }
 export function rateHeading64(classification,t){
   return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification]||'Quantile (legacy)');

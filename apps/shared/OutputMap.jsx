@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,mode,style as rateStyle} from './AnalysisTool.jsx';
+import {rateFields} from './rates19.cjs';
 import {rateLabel} from './Rates19.jsx';
 import {Band64,pairStyle64} from './RatePair64.jsx';
 import {RegressionReport} from './RegressionReport.jsx';
@@ -7,7 +8,7 @@ import {AverageReport} from './AverageReport.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {CartogramOutline} from './Cartogram60.jsx';
-import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
+import {Panel as StatPanel,SaveCodes,css as statCss} from './StatMap19.jsx';
 import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
@@ -85,7 +86,7 @@ function SaveLinked({model,host,close}){
   </form>;
 }
 
-export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
+export function OutputMap({model:m,state,outputVersion,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
@@ -121,12 +122,21 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   </section>;
   if(m.renderer==='rate'){
     const active=new Set(selected);
-    return <WindowFrame heading={m.title} count={selected.length} className="atool"
+    const category=opened==='categories';
+    const output={field:category?'CATEGORIES':rateFields[m.method]??rateFields.rate,
+      title:t(category?'Save Categories':'Save Rates')+' · '+m.fields[0]+' '+t('over')+' '+m.fields[1],
+      label:category?'Category':'Rate'};
+    return <WindowFrame heading={m.title} pageLabel={t} count={selected.length} className="atool"
       style={{display:'block',overflow:'auto'}} actions={<>
-        <button disabled={!active.size} onClick={()=>onSelect([],'replace')}>Clear Selection</button>
-        <button onClick={()=>onSelect(m.keys.map((_,i)=>i).filter(i=>!active.has(i)),'replace')}>Invert Selection</button>
+        <button data-reference-save="values" onClick={()=>show({model:m,page:'values'})}>{t('Save Rates…')}</button>
+        <button data-reference-save="categories" onClick={()=>show({model:m,page:'categories'})}>{t('Save Categories…')}</button>
+        <hr/>
+        <button disabled={!active.size} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
+        <button onClick={()=>onSelect(m.keys.map((_,i)=>i).filter(i=>!active.has(i)),'replace')}>{t('Invert Selection')}</button>
       </>}>
       <style>{rateStyle+pairStyle64}</style>
+      {opened&&<SaveCodes {...{close,output}} save={field=>run({model:'save_reference_rate',
+        version:outputVersion??0,category,field})}/>}
       <section className="rate-host" style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
         <div className="rate-pane">
           <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>

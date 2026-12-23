@@ -40,7 +40,7 @@ export function Study({version,...props}) {
   // Refresh linked results in place without resetting this window's brush or colors.
   const output=props.state.output;
   const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
-  return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} {...props} reportLog={reportLog}/></MapHost.Provider>;
+  return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} outputVersion={version} {...props} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;
@@ -50,7 +50,7 @@ function Content(props) {
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
-function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, send, onClose, owner }) {
+function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, state, query, send, onClose, owner }) {
   const linked=kind==='mapOutput'&&state.output?.moran;
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
@@ -137,7 +137,7 @@ function StatisticalStudy({ reportLog, mapReady, record, kind, state, query, sen
         <Moran23 {...props} kind={linked.kind} view={linked} owner={owner} epoch={epoch} linkedTitle={state.output.title}
           weightNames={state.weightNames}/>
       ):kind==='mapOutput'?(
-        <OutputMap {...props} state={state} model={state.output} {...{owner,epoch,mapReady}}/>
+        <OutputMap {...props} outputVersion={outputVersion} state={state} model={state.output} {...{owner,epoch,mapReady}}/>
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='neighborMatch' ? (

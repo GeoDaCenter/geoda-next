@@ -112,7 +112,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 两个端都从 `geoda_workspace_state` 读取当前 `epoch` 和选区 `revision`。把以下示例的版本和窗口 ID 替换为返回值。
 
 - [图 6.9](https://lanselin.github.io/introbook_vol1/pics/pics05/05_09_smoothedmaps.png) 对应 Ceará 数据。用 `geoda_view_open` 传入 `{"epoch":"7","kind":"eb","fields":["acu_zik_3q","pop_zikv"],"classification":"geoquantile","classes":6,"rateScale":1,"referenceRate":"rate"}`。两个独立窗口的 `summary.legend` 分别保留自己的分类。原始率图是 `role=referenceRate` 的窗口。前三类为空，152 条零值仍属于第四类。
-- `geoda_rate_save` 接受 `{"epoch":"7","id":"7/2","field":"RAW_RATE","categoryField":"RAW_CAT"}`。至少给一个新列名。一次写入所选窗口的率和类别后，重新读取数据版本和窗口列表。
+- `geoda_rate_save` 接受 `{"epoch":"7","id":"7/2","field":"RAW_RATE","categoryField":"RAW_CAT"}`。至少给一个新列名。写入所选窗口的率和类别后，重新读取数据版本和窗口列表。用 `role=referenceRate` 的窗口 ID 时保存对照图本身的数据。对照图右键也可单独保存率值或类别，原始率图默认列名分别为 `R_RAW_RT` 和 `CATEGORIES`。
 - [图 7.5](https://lanselin.github.io/introbook_vol1/pics/pics07/07_05_histogramstats.png) 用 Oaxaca 数据打开 `{"epoch":"7","kind":"HISTOGRAM","fields":["ppov_20"],"intervals":7,"showStats":true,"binColumns":true,"displayDigits":3,"axisDigits":1}`。直方图还接受 `histogramMethod` 为 `unique`、`histogram` 或已有的 `custom:标题`，`multicolor` 控制按柱着色。项目保存显示选项，重新打开时用 Rust 重新计算成员。
 - [图 7.6](https://lanselin.github.io/introbook_vol1/pics/pics07/07_06_linkhistmap.png) 用 `CATMAX20` 的唯一值和 `ALTID` 的六分位地图。直方图窗口的 `summary.bins` 给出类别、边界和频数。用 `geoda_class_select` 传入 `{"epoch":"7","id":"7/1","revision":"0","categories":[1,2],"mode":"replace"}` 可选中 99 条。选区操作还支持 `add`、`subtract` 和 `toggle`。第二类的值为 2，按样本标准差得到 −1.224。教材截图的 −0.397 对应七等分的上界 3.28571。
 - 类别编号从 1 开始。率地图和直方图最多 1000 行时可按类选择，或通过 `geoda_analysis_rows` 按行键读取数值与类别，每页最多 100 行。直方图缺失值的类别为 null。普通的 `geoda_selection` 仍限制一次提交 100 个键。

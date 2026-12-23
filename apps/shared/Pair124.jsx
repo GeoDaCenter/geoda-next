@@ -43,7 +43,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         onClick={e=>onSelect(added,mode(e))}>{t('New upper outliers')} · {added.length}</button>}
     </div>
     <div className="pair64">
-      <ReferenceRate title={left+' · '+heading} raw={raw} spatial>{children}</ReferenceRate>
+      <ReferenceRate method={['rate','eb'].includes(source)?source:kind} title={left+' · '+heading} raw={raw} spatial>{children}</ReferenceRate>
       <section data-side124="1" aria-label={right}>
         <h3>{right} <small>· {heading}</small></h3>
         <div className="rate-pane">

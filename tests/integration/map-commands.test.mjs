@@ -1,5 +1,5 @@
 import {attachViews,detachViews} from '../../apps/shared/project-db.cjs';
-import {validModel,position} from '../../apps/shared/map-windows.cjs';
+import {referenceEdit,validModel,position} from '../../apps/shared/map-windows.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
@@ -100,6 +100,17 @@ test('Movie seek includes displayed ties, preserves zero and never serializes ac
   const saved=attachViews('{}',[{...view,movieRevision:'7',options:{...view.options,playing:true,revision:'7'}}]);
   assert.deepEqual(detachViews(saved).views,[view]);
   assert.ok(!/revision|playing/i.test(saved));
+});
+
+test('Reference rate edits are bound to the acknowledged output and never take supplied values',()=>{
+  const peer={role:'referenceRate',version:3,ready:true,output:{renderer:'rate',keys:['a','b'],
+    result:{map:{classes:[1,0]},groups:[{},{}],values:[.8,.3]}}};
+  const edit={field:'R_RAW_RT',version:3,category:false,values:[1,1]};
+  assert.deepEqual(referenceEdit(peer,edit).fields[0].values,[.8,.3]);
+  assert.deepEqual(referenceEdit(peer,{...edit,category:true}).fields[0].values,[2,1]);
+  for(const patch of [{ready:false},{version:4},{role:'outline'}])
+    assert.throws(()=>referenceEdit({...peer,...patch},edit));
+  assert.throws(()=>referenceEdit(peer,{...edit,category:'false'}));
 });
 
 test('Project stores linked map placements without result data or unsupported windows',()=>{

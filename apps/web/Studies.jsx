@@ -1,6 +1,6 @@
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {usePlotText} from '../shared/locale.jsx';
-import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
+import {referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
@@ -421,6 +421,10 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             mapReady={()=>{v.ready=true}}
             state={state}
             query={async spec=>{
+              if(spec.model==='save_reference_rate'){
+                if(!views.includes(v))throw Error('Window closed');
+                return query(referenceEdit(v,spec));
+              }
               if(spec.model==='open_rate_variable_map'){
                 if(views.filter(item=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 const view=rateVariableMap(v.kind,spec,state.theme);
