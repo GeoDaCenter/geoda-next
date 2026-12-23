@@ -63,7 +63,7 @@ const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','comp
 const perKind={...pairArgs,
   regression:['estimator','weights','whiteTest','predictions','coefficientMatrix'],
   ...Object.fromEntries(moranKinds.map(k=>[k,moranArgs])),
-  ...Object.fromEntries(rateKinds.map(k=>[k,['mapGraph','classification','rateScale','classes',...(k==='risk'?[]:['naturalBreaks']),...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
+  ...Object.fromEntries(rateKinds.map(k=>[k,['syncFields','mapGraph','classification','rateScale','classes',...(k==='risk'?[]:['naturalBreaks']),...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
   validity22:['originIndicator','targetIndicator','additional','inspectConnectivity','mapIndex','epsg','k','numberOfRegions','weights','shape','background'],
   match22:['originIndicator','targetIndicator','originIds','k','numberOfRegions','weights','shape','background'],
   pca:['solver','standardization','axes','reverse'],
@@ -167,7 +167,7 @@ const plotArgs={
   boundPercent:{...number(0,100),description:'AZP and max-p. Percent of the raw nonnegative boundField total, above 0 and at most 100. Omit bound and minRegionSize.'},
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,pcpLimit),axisPage:integer(1,axisPages(pcpLimit)),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncFields:{...list(2,pcpLimit,bool),description:'One time flag per input in axis order for rate maps (event, base), PCP, multivariate Local Geary or 3D scatter (X, Y, Z). For conditional plots follow fields order: active horizontal/vertical conditions, X or theme, then Y for scatter only. For bubble charts supply four flags in X, Y, size, color order, including constant size. Use timeScaleX and timeScaleY for fixed original units.'},syncX:bool,syncY:bool,timeScale:bool,timeScaleX:bool,timeScaleY:bool,
   diagonal:bool,variableDistance:choice('euclidean','rootL1','cityblock'),degree:integer(1,2),family:choice('gaussian','symmetric'),points:bool,
   coordinates:list(0,2),half:bool,sampleSize:integer(0,1000000),pairSampling:choice('distinct','legacy'),bandwidth:number(.000001,1),
   dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -952,6 +952,15 @@ function synced(window,time){
     if(!group||window.summary?.failedPeriod===time.index)return true;
     const next=group.fields[time.index];
     return !next?window.summary?.missingPeriod===time.index:fields[0]===next&&window.summary?.missingPeriod===undefined;
+  }
+  if(rateKinds.includes(kind)){
+    if(!fields.some(f=>groupOf(time,f)))return true;
+    if(window.summary?.failedPeriod===time.index)return true;
+    const next=parallelPeriods(time,fields,options.syncFields);
+    return next.fields.every((f,i)=>f===fields[i])&&
+      JSON.stringify(next.missingPeriods)===JSON.stringify(window.summary?.missingPeriods??[])&&
+      JSON.stringify(next.conflicts??[])===JSON.stringify(window.summary?.conflicts??[])&&
+      window.summary?.failedPeriod===undefined;
   }
   if(kind==='pcp'||moranKinds.includes(kind)){
     const next=kind==='pcp'?parallelPeriods(time,fields,options.syncFields):moranPeriods(time,kind,fields,options);

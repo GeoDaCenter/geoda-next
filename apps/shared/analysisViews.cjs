@@ -93,6 +93,11 @@ function analysisOptions(kind,fields,options){
     if(!one('classic','exact')(options.naturalBreaks??'exact'))return null;
     o.naturalBreaks=options.naturalBreaks??'exact';
   }
+  if(rateKinds.includes(kind)&&options.syncFields!==undefined){
+    const flags=options.syncFields;
+    if(!Array.isArray(flags)||flags.length!==2||flags.some(flag=>typeof flag!=='boolean'))return null;
+    o.syncFields=flags.slice();
+  }
   if(rateKinds.includes(kind)&&options.referenceRate){
     const id=options.referenceRate;
     const spatial=kind==='spatialrate'||kind==='spatialeb';
@@ -171,7 +176,7 @@ function analysisSpec({kind,fields:x,options:o}){
   if(kind==='azp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,
     initialSchc:o.initialSchc,serialSa:o.serialSa,searchTrace:o.searchTrace}};
   if(rateKinds.includes(kind)){
-    const {weightsName,referenceRate,mapGraph,...options}=o;
+    const {weightsName,referenceRate,mapGraph,syncFields,...options}=o;
     if(weightsName)return {model:'weights22',options:{action:'transform',name:weightsName,params:{...options,op:kind,x:x[0],y:x[1]}}};
     return {model:'spatial_tool',method:kind,x,options};
   }

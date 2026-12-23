@@ -1,4 +1,4 @@
-import {expandedColumns,periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel,groupOf,parallelPeriods} from './time20.mjs';
 import {useDark,paper} from './Appearance.jsx';
 import {useMapGraph,graphMark} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
@@ -563,7 +563,13 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   // Rates is a change of method within the current map. Keep the event,
   // base and classification, even while displaying the fixed SMR bands.
   const [revising,revise]=useState(false),[rateVersion,renew]=useState(0);
+  const [rateSync,setRateSync]=useState(()=>saved?.syncFields??rateSetup?.syncFields??[true,true]);
+  const timedRate=isRate&&fields.some(f=>groupOf(time,f));
+  const ratePeriods=timedRate?parallelPeriods(time,fields,rateSync):null;
+  const [failedPeriod,setFailedPeriod]=useState();
+  const lastRateTime=React.useRef(time?.index);
   function applyRate(next,options,fit){
+    setFailedPeriod(undefined);
     setFields(next);
     setClassification(options.classification);
     setScheme(options.definition);
@@ -577,7 +583,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(id===kind){revise(true);return}
     if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
-    switchRate({id,fields,mapGraph:network.settings,classification:definition?'geoquantile':classification,solver,
+    switchRate({id,fields,syncFields:rateSync,mapGraph:network.settings,classification:definition?'geoquantile':classification,solver,
       params:definition?{...params,classes:4}:params,weightsName:weightsName||activeWeights||''});
   }
   const rawOptions={classification,definition,naturalBreaks,scale:Number(params.scale??1),
@@ -588,6 +594,36 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     [error, fail] = useState('');
   const result=useMemo(()=>rateAppearance(answerData,naturalBreaks),[answerData,naturalBreaks]);
   const [page, go] = useState(0);
+  // A seek is a single new fit. Keep the prior field names, map and
+  // values together until Rust has returned every rate for this frame.
+  useEffect(()=>{
+    if(!isRate||lastRateTime.current===time?.index)return;
+    if(busy||revising)return;
+    const period=time?.index;
+    const next=ratePeriods?.fields;
+    if(!result?.map||!next||next.every((f,i)=>f===fields[i])){
+      lastRateTime.current=period;
+      setFailedPeriod(undefined);
+      return;
+    }
+    let live=true;
+    const options=analysisOptions(kind,next,{...rawOptions,weightsName});
+    async function refresh(){
+      try{
+        if(!options)throw Error('Check rate settings.');
+        const fit=await run(analysisSpec({kind,fields:next,options}));
+        if(!live)return;
+        if(fit.values.length!==data.keys.length)throw Error('Row count changed');
+        lastRateTime.current=period;
+        setFields(next);show(options.weightsName?{...fit,weightsName:options.weightsName}:fit);
+        setFailedPeriod(undefined);go(0);renew(n=>n+1);
+      }catch{
+        if(live){lastRateTime.current=period;setFailedPeriod(period)}
+      }
+    }
+    refresh();
+    return ()=>{live=false};
+  },[time?.index,rateSync,busy,revising,result,fields]);
   const [pcaOptions,setPcaOptions]=useState(pca&&restored?restored.settings:{solver:'SVD',transform:'z'});
   const [axes,chooseAxes]=useState(saved?.axes??[0,1]);
   const [angles,setAngles]=useState(saved?.angles??[0,0]);
@@ -647,7 +683,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   },[]);
   const clear = () => {
     if(result&&methods.includes(kind))record?.(null,null);
-    if(isRate)setReferenceRate('');
+    if(isRate){setReferenceRate('');setFailedPeriod(undefined)}
     mapDimension(-1);
     if (embedding) chooseAxes([0,1]);
     if (tsne) {seekFrame(null);setAxisNames(undefined)}
@@ -816,6 +852,12 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
+      if(timedRate){
+        recipe.syncFields=rateSync;
+        summary.missingPeriods=ratePeriods.missingPeriods;
+        summary.conflicts=ratePeriods.conflicts??[];
+        if(failedPeriod!==undefined)summary.failedPeriod=failedPeriod;
+      }
       if(network.settings)summary.mapGraph=network.summary;
       if(definition)summary.breaks=definition.breaks;
       if(naturalBreaks){
@@ -840,7 +882,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       summary.outputs={...summary.outputs,reports};
     }
     record(x,isRate?{...recipe,resultKind:kind,mapGraph:network.settings}:recipe,summary);
-  },[result,time,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
+  },[result,time,rateSync,failedPeriod,axes,angles,axisNames,reverse,referenceRate,plotStyle,categoryName,frame,reports,network.settings,graphKey]);
   // Record the fitted recipe first. Restore and display changes never queue writes.
   useEffect(()=>{
     const pending=publication.current;
@@ -1199,7 +1241,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {revising&&<RateRevision {...{time,kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
-            {isRate && result.map && <RateResult inputLabels={inputLabels} network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult {...{inputLabels,time,rateSync,setRateSync,ratePeriods,failedPeriod}} network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel,network,viewport}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

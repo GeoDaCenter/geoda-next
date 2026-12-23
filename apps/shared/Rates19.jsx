@@ -219,7 +219,7 @@ function SingleVariableMap({initial,columns,source,run,cancel}){
   </dialog>;
 }
 
-export function RateResult({inputLabels,network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,inputLabels,network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
   const [categories,setCategories]=useState(false);
@@ -306,7 +306,7 @@ export function RateResult({inputLabels,network,legend,rateState,apply,reference
   }
   return <>
     <style>{pairStyle64}
-      {'.atool .rate-selected-row{background:#ffe3cf}.atool [data-rate-popup]{background:white}.atool [data-rate-network] input[type=checkbox]{width:auto;min-height:0}.atool [data-rate-network] input[type=color]{width:30px;min-height:22px}.atool [data-rate-network] select{width:auto;min-height:24px}'}
+      {'.atool .rate-selected-row{background:#ffe3cf}.atool [data-rate-popup]{background:white}.atool [data-rate-popup] input[type=checkbox]{width:auto;min-height:0}.atool [data-rate-time] input[type=checkbox]{width:15px;height:15px;flex:none;margin:0;padding:0}.atool [data-rate-network] input[type=color]{width:30px;min-height:22px}.atool [data-rate-network] select{width:auto;min-height:24px}'}
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
     {coDialog&&<CoDialog run={run} close={()=>setCoDialog(false)}
@@ -357,6 +357,12 @@ export function RateResult({inputLabels,network,legend,rateState,apply,reference
       {network.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {message&&!dialog.current?.open&&<small role="alert">{message}</small>}
     </div>
+    {ratePeriods&&<div role="status" data-rate-period-status="">
+      {failedPeriod!==undefined&&<span>{t('Could not calculate this period. Keeping the previous rate.')} · {time.labels[failedPeriod]}</span>}
+      {!!ratePeriods.conflicts?.length&&<span>{t('The same variable would be used twice. Keeping the previous rate.')}</span>}
+      {!!ratePeriods.missingPeriods.length&&<span>{t('No variable for this period')} · {ratePeriods.missingPeriods.map(({slot,period})=>
+        groupOf(time,fields[slot]).name+' ('+time.labels[period]+')').join(', ')}</span>}
+    </div>}
     <div onContextMenu={context}>
       <div className="rate-host">
       {raw&&local?<Pair124 {...{raw,kind,result,source,...selection}} classification={rawOptions.classification}
@@ -388,6 +394,14 @@ export function RateResult({inputLabels,network,legend,rateState,apply,reference
         <button role="menuitem" type="button" autoFocus data-rate-context=""
           onClick={()=>saveMode(false)}>{t('Save Rates…')}</button>
         <button role="menuitem" type="button" onClick={()=>saveMode(true)}>{t('Save Categories…')}</button>
+        {ratePeriods&&<details data-rate-time="">
+          <summary style={{cursor:'pointer',padding:6}}>{t('Time Variable Options')}</summary>
+          {fields.map((field,i)=>groupOf(time,field)&&<label key={i} style={{display:'flex',alignItems:'center',gap:6,padding:6}}>
+            <input type="checkbox" data-rate-follow={i} checked={rateSync[i]}
+              onChange={e=>{const enabled=e.target.checked;setRateSync(flags=>flags.map((flag,j)=>j===i?enabled:flag))}}/>
+            {inputLabels[i]} · {t('Synchronize with Time Player')}
+          </label>)}
+        </details>}
         <details data-rate-network="">
           <summary style={{cursor:'pointer',padding:6}}>{t('Connectivity')}</summary>
           {network.page}

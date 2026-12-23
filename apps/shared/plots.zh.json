@@ -1,4 +1,6 @@
 {
+  "The same variable would be used twice. Keeping the previous rate.": "同一字段不能同时用作事件和基数，保留上一期的率。",
+  "Could not calculate this period. Keeping the previous rate.": "本期无法计算，保留上一期的率。",
   "Attribute variables": "属性变量",
   "Distance X period": "X 坐标时期",
   "Distance Y period": "Y 坐标时期",
