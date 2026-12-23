@@ -16,8 +16,8 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
   async function call(key,args={},stale=false){
     let response;
     requests++;
-    try{response=await invoke('geoda_'+key,key==='workspace_state'?{}:{epoch,...args})}
-    catch(e){if(stale&&/stale|closed/i.test(e.message))return;throw e}
+    try{response=await invoke('geoda_'+key,key==='workspace_state'?args:{epoch,...args})}
+    catch(e){if(stale&&/stale|closed/i.test(e.message))return;throw Error(key+' (epoch '+epoch+'): '+e.message)}
     check(!stale&&response.epoch,'Unexpected '+key+' success');
     epoch=response.epoch;
     return response;
@@ -30,7 +30,7 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
   async function display(layer,kinds){
     await delay(dwell);
     const expected=epoch;
-    let s=await state();
+    let s=await call('workspace_state',{epoch:expected});
     check(s.epoch===expected,'Unexpected layer version '+s.epoch+' after '+expected);
     const ready=()=>s.layers[layer]?.active&&s.windows.length===kinds.length&&
       kinds.every(kind=>s.windows.some(w=>w.kind===kind&&w.ready&&w.summary));
@@ -41,7 +41,7 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
         await delay(100);
         // Additional readiness probes are diagnostic, outside the fixed
         // cross-host command sequence. They must not hide an epoch change.
-        s=await invoke('geoda_workspace_state',{});
+        s=await invoke('geoda_workspace_state',{epoch:expected});
         check(s.epoch===epoch,'Layer changed while waiting for a display');
         polls++;
       }

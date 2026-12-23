@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12，混合 FileGDB 见 1.13，混合 GeoPackage 见 1.14，切层读取见 1.15|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.9。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2、4.5.1、4.8.1。编码见 4.9、4.9.1，数字格式见 4.9.2。Aggregate 见 4.10、4.10.1。Merge 见 4.11–4.11.5。变量属性见 4.12–4.12.2|
@@ -2026,6 +2026,12 @@ Desktop 和 Web 点击时复用当前项目的时钟及普通编辑器，初次�
 按 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与本机旧版 Regression 操作。Y 为 ppov_20，加入 ALTID，勾选权重、Spatial Lag，移除全部 X，再加入 ppov_10。旧版保留权重和模型，暂时禁用 Run、权重和模型控件，White 不可用。候选列表右键未出现额外命令，独立报告可右键 Copy。
 
 RegressionVariables.tsx 保留原列表位置，移除的变量排入候选末尾，Reset 恢复初始顺序。报告保留运行时的实际权重名称。严格类型检查、visit473.cjs 在 Electron 中文和 Chromium 英文通过，用 geoda_weights 创建 OaxacaQueen473，按当前表顺序检查后继变量（原版临时工程与 Next 样本列序不同），geoda_regression_rows 核对报告。570 行，截距 −16.1654，斜率 0.921326，ρ 0.233896，R² 0.819309，log L −1975.76，AIC 3957.53，Schwarz 3970.56，方差 59.4344 与原版显示一致。
+
+### 1.15　切层后按版本读取窗口、选区和表格 · 阶段 474
+
+对照[卷一初始地图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_4_initial_commpop.png)，旧版 Quantile → Map Layer Settings 显示 Oaxaca (current map) (38/570 selected)，右键有全图、缩放至选区、设置和清除高亮关联、连线颜色。Next 工作区的多层切换属于扩展。geoda_workspace_state 增加可选 epoch、各层 visible 和本层 selectedCount，geoda_layer_activate 的 snapshot 也限定目标版本。
+
+visit474.cjs 中文 Desktop MCP 和英文 WebMCP 各做一次受控交错。将实际 Guerry 读取结果在共享命令处暂存，切回 Oaxaca，再交付暂存结果，两个端都明确拒绝版本 3 → 4 的过期结果和旧版本新请求。新直方图、570 行、表格版本 4 和选中行键 20001、20002、20174 一致。该实验不能确定历史第 45 轮错误的原因，已为后续长程检查增加预期版本和操作名，脚本通过语法检查。
 
 ## 复核依据
 

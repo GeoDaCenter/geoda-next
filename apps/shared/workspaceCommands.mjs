@@ -218,7 +218,7 @@ export const workspaceTools=[
     {epoch,field:string(),name:string(128)},['epoch','field','name']),
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
     {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
-  tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
+  tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys. Each layer has visible and selectedCount. Supply epoch after a switch to reject a read of another version.',{epoch},[]),
   tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. Set camera [x,y,zoom] with zoom 1–24, legendWidth, legendPosition or dockLegend. Online basemaps require online=true. hideMap requires showGraph. Use status and background for the histogram. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
     {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,
       camera:list(3,3,number(-1,24)),basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
@@ -1013,7 +1013,10 @@ export async function workspaceCommand(name,args,host){
   checkInput(workspaceTools,name,args);
   const initial=host.state();
   if(initial?.empty){
-    if(name==='geoda_workspace_state')return {empty:true,epoch:'empty',windows:[],layers:[],samples:Object.keys(samples)};
+    if(name==='geoda_workspace_state'){
+      if(args.epoch!==undefined&&args.epoch!=='empty')throw Error('Stale workspace epoch. The project is closed.');
+      return {empty:true,epoch:'empty',windows:[],layers:[],samples:Object.keys(samples)};
+    }
     if(name==='geoda_create_grid'){
       const {epoch,bounds,epsg,rows=2,columns=2,name:filename,saveAs:format,createProject}=args;
       if(epoch==='empty'&&args.referenceLayer)return gridReference(args,host,true);
@@ -1058,8 +1061,8 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_workspace_state'){
     const {rows,fields,offset,...stats}=await query({});
     const s=current();
-    const layers=s.project?.layers?.map(({name,active,rows},index)=>({
-      index,name,active,rows,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
+    const layers=s.project?.layers?.map(({name,active,rows,visible,selected},index)=>({
+      index,name,active,rows,visible,selectedCount:active?stats.selectedCount:selected,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
     return {...stats,windows:windows().map(w=>w.summary?.revision!=null&&String(w.summary.revision)!==String(stats.revision)
       ?{...w,ready:false,summary:undefined}:w),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:['themeless',...mapStyles(s.theme)],
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
@@ -1309,7 +1312,7 @@ export async function workspaceCommand(name,args,host){
       if(!args.snapshot)return result;
       const s=host.state();
       if(s?.epoch!==version)throw Error('Target layer changed before snapshot');
-      const workspace=await workspaceCommand('geoda_workspace_state',{},host);
+      const workspace=await workspaceCommand('geoda_workspace_state',{epoch:version},host);
       if(workspace.epoch!==version||!workspace.layers?.[index]?.active||
          workspace.layers[index].name!==expected||host.state()?.epoch!==version)
         throw Error('Target layer changed during snapshot');

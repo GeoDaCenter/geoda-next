@@ -14,7 +14,7 @@
 | 4 · 制图与探索 | 测试 138 在 Guerry 图层恢复散点矩阵、条件地图、气泡图、平行坐标图和 3D 散点图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 核对多排窗口和多显示器之间的布局恢复 |
 | 5 · 空间统计与区域划分 | 单变量 Local Moran 增加图例颜色、状态栏、带图例 PNG、窗口恢复和 AI 分类读取。Oaxaca 对照第一卷图 16.2 | 先核对权重和孤立点，再验收 Moran、LISA、空间聚类、回归。比较随机种子、显著性、分类成员与导出字段 |
 
-Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 25 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图、独立窗口、邻居匹配、权重和分析结果。通过 `GEODA_LISA_MAP=flow`、`analyses` 或 `ratesNew` 分别运行 `npm run test:maps`，检查切层恢复、分析行键或独立率地图的联动。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
+Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用工作区和地图工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图、独立窗口、邻居匹配、权重和分析结果。通过 `GEODA_LISA_MAP=flow`、`analyses` 或 `ratesNew` 分别运行 `npm run test:maps`，检查切层恢复、分析行键或独立率地图的联动。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
 
 在本地构建 Desktop、Web 和原生 study 示例后，从 [GeoDa 纽约样本](https://geodacenter.github.io/data-and-lab/nyc/) 解压 `nyc.geojson`，运行 `node tests/integration/nyc-projects.cjs /path/to/nyc.geojson`。检查会校验原始文件、比较 Rust 与 Wasm 数值、核对教材分类，最后在新的 `runs/nyc-*/examples` 中生成并回读 6 个 DuckDB 项目。项目包含数据，重新打开无需配对源文件。生成含这组示例的试用包可用 `npm run package:teaching -- --occluded --nyc-geojson /path/to/nyc.geojson`。
 
@@ -22,7 +22,7 @@ Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 25
 
 ### 连续切层的待查问题
 
-桌面端一次长时间操作在第 45 轮第 1,244 个请求返回 `Workspace changed`。按当时的[操作顺序](../../tests/integration/lesson-session.cjs)，该请求在 Guerry 切回 Oaxaca 后读取工作区，原记录没有起止版本。原因仍待查。下次定位可只保留两个图层、一个未完成的读取和一次切换，对照发出请求、接收结果和表格绘制时的版本。切换前发出的读取要明确拒绝，切换成功后发出的读取应拿到目标图层的窗口和行键。现有[版本检查](../../tests/integration/map-commands.test.mjs)已覆盖读取中切层和进入忙碌状态。
+桌面端一次长时间操作在第 45 轮第 1,244 个请求返回 `Workspace changed`。原记录没有起止版本，无法据此认定根因。阶段 474 的[双端测试](../../tests/integration/visit474.cjs)实测 Guerry → Oaxaca，在共享命令边界延后交付 Guerry 的实际读取结果。两端都拒绝 3 → 4 的过期结果，随后按版本 4 读取的窗口、表格和三个选中行键一致。已验证这一交错顺序，未重跑 45 轮。后续[长程检查](../../tests/integration/lesson-session.cjs)把切层后的版本传给工作区查询，在错误中保留操作名和预期版本。
 
 ## 界面参照与本轮截图
 
