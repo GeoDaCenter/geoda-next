@@ -27,7 +27,7 @@
 
 * 第一批提交 588e1d2。仓库本地 SSH 提交签名需要口令，沿用本仓库历史的未签名本地提交（git commit --no-gpg-sign），未改 Git 配置，不推送。
 * 第一卷第 2 章新增 Unique Values 地图，支持数值型字段 64 类、图例选择、缺失值和项目恢复，已验 12 个月中的 11 月 207 条。三种形状运行 tests/integration/brush17-wasm.mjs、brush17.test.mjs、Rust brush17 和原生刷选单元测试。tests/sql/export17.cjs 以 GDAL 与 SQLite 核查 207 条 5 格式和 77 区 2 格式。tests/sql/assign18.cjs 验证空间分配和计数，1409 + 3 个未命中，原始社区字段不符另计 30 个。
-* 第一卷第 3 章 Geometry18 已接入 Map 菜单、地图右键和联动窗口。tests/integration/geometry18.mjs 在 Native/Wasm 及独立 PROJ、Shapely/GEOS 和 SciPy 中验证了 77 个均值中心、77 个面质心、77 个泰森多边形、76 条最小生成树边与 152 条 GWT 链接。UTM 16N 树长约 189111.599 米属于样例独立推算值。形状预览上限 5 万，树 1 万，泰森 4096。新 Web/桌面自动化 tests/integration/{web-visit18.js,desktop-visit18.cjs,visit18.cjs} 涵盖字段、形状、选择和导出、意大利银行 MDS 保存。Web 已通过，Desktop 会话 2093 待收结果。
+* 第一卷第 3 章 Geometry18 已接入 Map 菜单、地图右键和联动窗口。tests/integration/geometry18.mjs 在 Native/Wasm 及独立 PROJ、Shapely/GEOS 和 SciPy 中验证了 77 个均值中心、77 个面质心、77 个泰森多边形、76 条最小生成树边与 152 条 GWT 链接。UTM 16N 树长约 189111.599 米属于样例独立推算值。形状预览上限 5 万，树 1 万，泰森 4096。新 Web/桌面自动化 tests/integration/{web-visit18.ts,desktop-visit18.cjs,visit18.cjs} 涵盖字段、形状、选择和导出、意大利银行 MDS 保存。Web 已通过，Desktop 会话 2093 待收结果。
 * 第二卷第 4 章 t-SNE tests/integration/sne18.cjs 已有四套 5000 步的双端一致结果、独立 KL 与近邻核算。原版 C++ 两对重复数据的近邻包含自身，完整 261 行有差异；259 行去重诊断对照相同。未以删行作为正式结果。后续 pca17 负责第 5 章层级聚类，grid17 负责第 4 章专题分类和编辑器，tables17 负责 §3.8 跨层联动。
 * 正在进行第二批数值与 UI 归档，扩展 tools/book18_gate.py 和 npm 命令。运行 export17、assign18、sne18、geometry18、brush17-wasm 命令均传入 runs/book17.path 指向的目录，需先构建 npm run build:web、Rust study example；桌面用 GEODA_SQL13=1 GEODA_BOOK18=1 npm run test:link，浏览器 GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$d/web-visit18.json" --book18（均设 GEODA_RESULTS="$d"，普通功能测试，永不启用压力测试）。要区分存档与新运行、原版精确对照与教材可见数值。
 

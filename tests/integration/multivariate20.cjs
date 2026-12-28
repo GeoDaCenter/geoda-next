@@ -18,8 +18,8 @@ const all=rows.map((_,i)=>i),ascending=(a,b)=>a-b;
 const values=name=>rows.map(r=>r[name]);
 const ctx={beginPath(){},lineTo(){},stroke(){},fillText(){},strokeRect(){},fillRect(){},arc(){},fill(){}};
 const code=buildSync({stdin:{resolveDir:process.cwd(),contents:
-  "const {makeScene,hits}=require('./apps/shared/Explore.jsx');"+
-  "const {conditionalPaths}=require('./apps/shared/ConditionalMap20.jsx');"+
+  "const {makeScene,hits}=require('./apps/shared/Explore.tsx');"+
+  "const {conditionalPaths}=require('./apps/shared/ConditionalMap20.tsx');"+
   "const {cubeSelection,cubeBounds}=require('./apps/shared/multiview20.mjs');"+
   "const {describe,pack}=require('./apps/shared/plot-geometry.mjs');"+
   "module.exports={makeScene,hits,cubeBounds,cubeSelection,conditionalPaths,describe,pack};"},

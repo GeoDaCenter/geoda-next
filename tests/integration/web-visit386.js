@@ -1,3 +1,0 @@
-import {runProjectTest} from './web-project-driver.js';
-import {asianText} from './visit386.cjs';
-runProjectTest(asianText);

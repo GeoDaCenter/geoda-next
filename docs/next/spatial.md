@@ -30,7 +30,7 @@
 
 ## 联动与恢复
 
-[桌面测试](../../tests/integration/desktop-spatial.cjs)运行六个可见的 winit 窗口和 Electron 表格。[Web 测试](../../tests/integration/spatial.js)在 Chrome 的单个 WebGPU 画布中运行六个视口及 React 表格。两端分别从七个视图发起选择，通过 GPU 回读和表格核对高亮。地图、散点、直方图、表格、Moran、聚类图和显著性图的固定操作分别选中 1、19、12、1、31、1、1 行。验收比较具体行键。普通地图和两幅分析地图点击巴黎均返回 `75`。
+[桌面测试](../../tests/integration/desktop-spatial.cjs)运行六个可见的 winit 窗口和 Electron 表格。[Web 测试](../../tests/integration/spatial.ts)在 Chrome 的单个 WebGPU 画布中运行六个视口及 React 表格。两端分别从七个视图发起选择，通过 GPU 回读和表格核对高亮。地图、散点、直方图、表格、Moran、聚类图和显著性图的固定操作分别选中 1、19、12、1、31、1、1 行。验收比较具体行键。普通地图和两幅分析地图点击巴黎均返回 `75`。
 
 桌面与 Web 分别保存 Rook 分析项目，文件逐字节相同。Web 读取桌面文件后再次核对分析与选区。覆盖桌面图形设备重建、Web Worker 重启、长任务取消、结果列排序和导出回读。桌面在后台线程计算，可在置换时取消。Web 在有可恢复快照时允许中止并重建 Worker，保留上次提交的项目和选择，撤销历史会清空。测试使用程序驱动的输入，没有测量物理鼠标到显示器的延迟。
 

@@ -118,7 +118,7 @@ module.exports = async ({
     const hist = surface('Histogram', keys.length, frame.layouts);
     props.forEach((p, i) => {
       const expected = keys.includes(p.CODE_DE);
-      const rgb=map.rgb(places[i]),alpha = keys.length && !expected ? 0.28 : 1;
+      const rgb=map.rgb(places[i]),alpha = keys.length && !expected ? 80 / 255 : 1;
       assert(rgb.every((v,j)=>Math.abs(v-(frame.colors[i][j]*alpha+255*(1-alpha)))<=1.5),
         label+' polygon '+p.CODE_DE+' '+rgb+' '+frame.colors[i]);
       const xy = [(p.Litercy - 12) / 62, (37014 - p.Crm_prs) / 31131];
@@ -300,6 +300,14 @@ module.exports = async ({
       records,
     });
   if (process.env.GEODA_M3 === 'return') return m3();
+  // Match browser.ts. The alpha checks below composite against white paper.
+  async function usePlainPaper() {
+    const {epoch, project} = getState();
+    if (!project.background) return;
+    send({op:'layer', epoch, edit:{action:'background', index:0, value:false}});
+    await until(() => !getState().project.background, 'plain map background');
+  }
+  await usePlainPaper();
   await check('map Paris', ['75'], () => brush('MAP'));
   const paris = getState();
   await check('device recovery', ['75'], () => brush('DEVICE'));
@@ -353,11 +361,13 @@ module.exports = async ({
   assert.equal(errors.shift().error, 'StaleEpoch');
   await check('stale input ignored', []);
   await check('shp', [], () => openFile(demo('guerry/Guerry.shp')));
+  await usePlainPaper();
   await check('shp map', ['75'], () => brush('MAP'));
   await check('shp scatter', scatter, () => brush('SCATTER'));
   await check('shp histogram', hist, () => brush('BIN'));
   await check('shp table', ['01'], () => js('document.querySelector("tbody tr").click()'));
   await check('shp clear', [], () => click('CLEAR'));
+  let overview;
   for (const [item, value] of [
     ['field', 'Crm_prs'],
     ['k', 4],
@@ -367,12 +377,20 @@ module.exports = async ({
     ['y', 'Infants'],
   ]) {
     const seq = getState().seq;
-    await toolbar(
+    if (item === 'x') {
+      mapPanel('overviewVariables');
+      overview = await until(() => require('electron').BrowserWindow.getAllWindows().find(win =>
+        win.webContents.getURL().endsWith('?dialog=overview') && !win.webContents.isLoading()
+      ), 'overview window');
+      await until(() => overview.webContents.executeJavaScript("!!document.querySelector('dialog[open] #theme-x')"), 'overview axes');
+    }
+    await (overview ?? getToolbar()).webContents.executeJavaScript(
       `(()=>{const el=document.getElementById('theme-${item}');el.value='${value}';el.dispatchEvent(new Event('change',{bubbles:true}))})()`
     );
     await until(() => getState().seq > seq && getState().theme[item] === value, 'apply ' + value);
     await record('theme ' + value);
   }
+  overview.close();
   assert.deepEqual(getState().theme.breaks, [13945, 19602, 26747]);
   const seq = getState().seq;
   brush('SCATTER');

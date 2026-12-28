@@ -23,8 +23,8 @@ const ascending=(a,b)=>a-b;
 assert.equal(keys.length,570);
 
 const bundle=buildSync({stdin:{resolveDir:process.cwd(),contents:`
-  const {makeScene,hits} = require('./apps/shared/Explore.jsx');
-  const {Distribution19} = require('./apps/shared/Distribution19.jsx');
+  const {makeScene,hits} = require('./apps/shared/Explore.tsx');
+  const {Distribution19} = require('./apps/shared/Distribution19.tsx');
   const React=require('react');
   const {renderToStaticMarkup}=require('react-dom/server');
   function dialog(kind, data){

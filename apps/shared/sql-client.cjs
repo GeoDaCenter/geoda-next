@@ -13,6 +13,7 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
   function refresh() {
     if (session && session.version !== current().version) close('The dataset changed.');
   }
+  /** @param {{epoch: number|string, op: string, sql?: string, files?: {name:string, bytes:Uint8Array}[], request?: object}} input */
   async function invoke({ epoch, op, sql, files, request: tool }) {
     if (!epoch || epoch !== current().epoch) throw Error('This dataset has been replaced.');
     refresh();

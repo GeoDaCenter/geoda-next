@@ -112,8 +112,8 @@ const path=resolve(dir,'matrix-scene.cjs');
 buildSync({stdin:{resolveDir:process.cwd(),contents:`
   const React=require('react');
   const {renderToStaticMarkup}=require('react-dom/server');
-  const {Matrix19}=require('./apps/shared/Matrix19.jsx');
-  const {makeScene,hits}=require('./apps/shared/Explore.jsx');
+  const {Matrix19}=require('./apps/shared/Matrix19.tsx');
+  const {makeScene,hits}=require('./apps/shared/Explore.tsx');
   module.exports={makeScene,hits,render:data=>renderToStaticMarkup(React.createElement(Matrix19,{data}))};
 `},outfile:path,bundle:true,loader:{'.wgsl':'text','.png':'dataurl'},platform:'node',format:'cjs'});
 const {makeScene,hits,render}=createRequire(import.meta.url)(path);

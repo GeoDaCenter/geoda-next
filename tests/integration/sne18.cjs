@@ -154,7 +154,7 @@ const {renderToStaticMarkup}=require('react-dom/server');
 const {createElement:h}=require('react');
 const component={};
 const {outputFiles}=buildSync({
-  stdin:{contents:['AnalysisTool','Advanced','MDS17','SNE18'].map(f=>"export * from './apps/shared/"+f+".jsx';").join('\n'),resolveDir:process.cwd()},
+  stdin:{contents:['AnalysisTool','Advanced','MDS17','SNE18'].map(f=>"export * from './apps/shared/"+f+".tsx';").join('\n'),resolveDir:process.cwd()},
   platform:'node',bundle:true,format:'cjs',write:false,external:['react']
 });
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});

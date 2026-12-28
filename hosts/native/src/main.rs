@@ -661,9 +661,19 @@ impl ApplicationHandler<Event> for App {
                 if kind.is_map() && enabled("GEODA_LINK_TEST") {
                     // Exercise the current viewport including restored camera and shared extent.
                     let center = l.point([self.data.camera[0], self.data.camera[1]]);
+                    // Only the main map reserves space for the sidebar and toolbars.
+                    let [width, height] = l.size;
+                    let top = map_bar::height(kind);
+                    let viewport_center = if top > 0. {
+                        let left = map_legend::panel_width(width, self.data.legend_width);
+                        let bottom = map_bar::status_height(kind, &self.data);
+                        [(width + left) * 0.5, (height + top - bottom) * 0.5]
+                    } else {
+                        [width * 0.5, height * 0.5]
+                    };
                     for j in 0..2 {
                         assert!(
-                            (center[j] - 0.5 * l.size[j]).abs() < 0.01,
+                            (center[j] - viewport_center[j]).abs() < 0.01,
                             "stale map camera"
                         );
                     }

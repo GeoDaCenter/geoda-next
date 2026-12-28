@@ -40,8 +40,8 @@ test('Server-render the actual editor, menus, labels and Save Categories without
   const bundle=buildSync({stdin:{resolveDir:process.cwd(),contents:`
     const React=require('react');
     const {renderToStaticMarkup}=require('react-dom/server');
-    const {ThemeControls,Legend}=require('./apps/shared/Theme.jsx');
-    const {Categories}=require('./apps/shared/Category18.jsx');
+    const {ThemeControls,Legend}=require('./apps/shared/Theme.tsx');
+    const {Categories}=require('./apps/shared/Category18.tsx');
     const theme=${JSON.stringify(theme)};
     const show=(View,props)=>renderToStaticMarkup(React.createElement(View,props));
     const variants=['edit','new','save',{method:'unique',k:5},{method:'stddev',k:6}];

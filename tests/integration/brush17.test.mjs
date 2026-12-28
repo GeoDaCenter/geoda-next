@@ -70,8 +70,12 @@ test('Shared map and scatter context menus dispatch shape, selection and geometr
     const [group,...items]=popupTemplate({shape:'circle',map,background:true},id=>fired.push(id));
     assert.equal(group.label,'Selection Shape');
     assert.deepEqual(group.submenu.filter(b=>b.checked).map(b=>b.label),['Circle']);
-    for(const item of [...group.submenu,...items]) item.click?.();
+    for(const item of [...group.submenu,...items]){
+      if(item.label==='Custom Breaks'){
+        for(const action of item.submenu)action.click();
+      }else item.click?.();
+    }
     assert.deepEqual(fired,['rectangle','circle','line','undo','invert','clear','indicator',
-      ...(map?['mapType','statusBar','layers','legendOptions','saveCategories','editCategories','centers','thiessen','tree','baseOptions','copyImage','saveImage']:[])]);
+      ...(map?['mapType','statusBar','layers','legendOptions','saveCategories','newCategories','editCategories','centers','thiessen','tree','baseOptions','copyImage','saveImage']:[])]);
   }
 });

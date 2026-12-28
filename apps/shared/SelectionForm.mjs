@@ -31,6 +31,7 @@ export function saveRequest(kind, slots, label, yes, no) {
 
 // Selection Tool and both model-tool transports share this edit builder.
 // Omitted groups preserve old values. An explicitly blank string writes null.
+/** @param {{revision:string, field:string, selected?:string, unselected?:string, confirm?:string, kind?:string, before?:string, digits?:number, neighborWeights?:string}} options */
 export function selectionEdit({revision,field,selected,unselected,confirm,kind,before,digits,neighborWeights}) {
   const mask=neighborWeights===undefined?{}:{neighborWeights};
   const group=text=>({write:text!==undefined,value:text===undefined?null:numberOrNull(text)});

@@ -70,7 +70,7 @@ const frames = Number(process.env.GEODA_FRAMES ?? 3600);
 if (sustained && (!Number.isInteger(frames) || frames < 1 || frames > 3600))
   throw Error('GEODA_FRAMES must be an integer in [1,3600]');
 const bundle = esbuild.buildSync({
-  entryPoints: [`tests/integration/${entry}.js`],
+  entryPoints: [`tests/integration/${entry}.ts`],
   minify: sustained,
   define: {
     REGION_GUIDE: JSON.stringify(process.argv.includes('--m12-guide')),
@@ -120,7 +120,7 @@ files.set('/app.js', bundle);
 if([74,114,118].includes(book))for(const [name] of require('../../apps/shared/practice.json'))
   files.set('/practice/'+name,fs.readFileSync(build+'practice/'+name));
 if(book===138)files.set('/desktop138.gda',fs.readFileSync(path.join(path.dirname(output),'desktop138.gda')));
-if(book===53)files.set('/transport53.js',fs.readFileSync('tests/integration/transport53.js'));
+if(book===53)files.set('/transport53.js',esbuild.transformSync(fs.readFileSync('tests/integration/transport53.ts','utf8'),{loader:'ts'}).code);
 if (sql) {
   const add = (dir) => {
     for (const f of fs.readdirSync(build + dir, {withFileTypes:true})) {

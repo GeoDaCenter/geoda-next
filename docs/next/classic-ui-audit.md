@@ -2370,7 +2370,7 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 
 ## 复核依据
 
-- `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.js` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。
+- `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.ts` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。
 - `tests/integration/visit142.cjs` 与两端驱动记录类别、颜色及选中键。桌面像素检查需要启用 pixel-probe。自动化联动测试会主动打开表格作为观察窗口。
 - `tests/integration/visit143.cjs` 走空项目、Oaxaca、右键、改列、关闭和 Ceará 重开。均拒绝使用旧版本读取下一项目。桌面使用本机 MCP 套接字，Web 在 Chromium 内用测试注册器接收 WebMCP 回调。
 - `tests/integration/visit144.cjs` 验证 Guerry 的时间组、表格显示、保存和重开。两端 API 见 [AI 操作](map-tools.md)。执行 `bash tests/integration/project-controls.sh` 使用已有构建，结果写入独立目录。

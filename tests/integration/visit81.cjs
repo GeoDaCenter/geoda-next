@@ -9,7 +9,7 @@ async function drive81(step) {
     throw Error(step+' '+test+' '+q('.gda-layers')?.innerText.slice(-460));
   }
   async function click(s){
-    await wait(()=>q(s)?.matches(':enabled'));
+    await wait(()=>q(s)?.matches(':enabled,summary'));
     q(s).click();
     await tick();
   }

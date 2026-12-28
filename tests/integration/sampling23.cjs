@@ -9,7 +9,7 @@ const {createElement:h}=require('react');
 const {renderToStaticMarkup:html}=require('react-dom/server');
 const component={};
 const {outputFiles}=buildSync({
-  stdin:{contents:['Medians18','Hierarchy18'].map(n=>"export * from './apps/shared/"+n+".jsx';").join(''),resolveDir:process.cwd()},
+  stdin:{contents:['Medians18','Hierarchy18'].map(n=>"export * from './apps/shared/"+n+".tsx';").join(''),resolveDir:process.cwd()},
   platform:'node',bundle:true,format:'cjs',write:false,external:['react']
 });
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});

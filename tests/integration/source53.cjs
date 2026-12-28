@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
-const {request53,bytes53,endpoint53}=require('../../apps/shared/request53.js');
+const {request53,bytes53,endpoint53}=require('../../apps/shared/request53.ts');
 const out=process.argv[2];
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const website='https://textbook.example';

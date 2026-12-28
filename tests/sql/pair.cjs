@@ -161,7 +161,7 @@ assets[
 assets['/test.js'] = require('esbuild').buildSync({
   stdin: {
     contents: `
-import {createEngine} from './apps/sql/web.js';
+import {createEngine} from './apps/sql/web.ts';
 async function data(name){
  const bytes=async f=>new Uint8Array(await(await fetch('/'+f)).arrayBuffer());
  if(['ipc','Guerry','Points'].includes(name))return bytes(name);

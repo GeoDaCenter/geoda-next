@@ -44,7 +44,7 @@ const {epoch,rev}=init;
 const data=send({op:'study',epoch,spec:{model:'data',geometry:true}}).result;
 const component={};
 const {outputFiles}=buildSync({
-  stdin:{contents:"export * from './apps/shared/Models.jsx';export * from './apps/shared/Hierarchy18.jsx';export * from './apps/shared/ward-tree.mjs';",resolveDir:process.cwd()},
+  stdin:{contents:"export * from './apps/shared/Models.tsx';export * from './apps/shared/Hierarchy18.tsx';export * from './apps/shared/ward-tree.mjs';",resolveDir:process.cwd()},
   platform:'node',bundle:true,format:'cjs',write:false,external:['react']
 });
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});

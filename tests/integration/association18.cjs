@@ -53,9 +53,15 @@ async function driveAssociation18(step) {
   }
   await click('#layer-settings');
   await wait(()=>q('#layer-settings-dialog[open]'));
+  const section=q(step==='style'?'#overlay-opacity':'#associate-field')?.closest('details');
+  if(section&&!section.open){
+    section.querySelector('summary').click();
+    await wait(()=>section.open);
+  }
   if(step==='link'){
     set('#associate-field','area_num_1');
     set('#associate-source','Commu_Area');
+    if(!q('#associate-lines').checked)await click('#associate-lines');
     await click('#associate-set');
     await wait(()=>q('#layer-settings').innerText.includes('linked'));
     return;

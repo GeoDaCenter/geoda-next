@@ -35,6 +35,11 @@ function pairOptions(kind,fields,options){
 }
 // Both classic distance dialogs estimate work from the slider position,
 // not a spatial query. Only the applied result knows the actual pair count.
+/**
+ * @param {number} n
+ * @param {{minDistance:number, maxDistance:number, halfDiagonal:number, exact?:boolean}} bounds
+ * @param {{diagonal?:boolean, half?:boolean, cutoff?:number, position?:number}} options
+ */
 function pairSlider(n,bounds,{diagonal=false,half=false,cutoff,position}){
   const min=bounds.minDistance,max=diagonal?bounds.halfDiagonal:bounds.maxDistance;
   if(!Number.isFinite(max)||!Number.isFinite(min))return null;

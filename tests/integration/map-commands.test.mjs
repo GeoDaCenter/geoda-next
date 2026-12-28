@@ -344,8 +344,12 @@ test('Local Moran restores typed weights and rejects mismatched colors and inval
   assert.deepEqual(saved,original);
   const queen=buildView({weights:''},saved,workspace);
   assert.equal(queen.options.neighborCount,undefined);
+  for(const permutations of [10000,99999]){
+    const view=buildView({permutations},saved,workspace);
+    assert.equal(checkedViews([view])[0].options.permutations,permutations);
+  }
   for(const patch of [{cluster:false},{threshold:0},{neighborCount:20},{weights:'',metric:'km'},
-    {clusterColors:['#000000']},{significanceColors:Array(7).fill('red')},{seed:-1},{permutations:10000}]){
+    {clusterColors:['#000000']},{significanceColors:Array(7).fill('red')},{seed:-1},{permutations:100000}]){
     assert.throws(()=>buildView(patch,saved,workspace));
   }
   assert.throws(()=>checkedViews([{...saved,options:{...saved.options,correction:'bad'}}]));

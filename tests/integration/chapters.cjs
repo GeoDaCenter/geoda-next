@@ -393,6 +393,7 @@ async function inspect(kind, action, params) {
   throw Error('Unknown operation');
 }
 
+/** @param {Record<string, unknown> | null} [plan] */
 async function exercise(host, sensitivity = false, plan = null) {
   const results = [];
   const schedule = plan

@@ -108,6 +108,7 @@ function partitionSummary(keys,r){
   const {total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations}=r;
   return {...stats,k:r.k,total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations};
 }
+/** @param {object|null} [hierarchy] */
 function clusterSummary(keys,labels,counts,noise=0,hierarchy=null){
   if(keys.length>1000)return {counts,noise};
   const members={keys,labels};

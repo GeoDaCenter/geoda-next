@@ -42,6 +42,10 @@ async function action16(op, arg) {
     return wait(ready,'Selection Tool');
   }
   if (op==='button') {
+    if(q('.table-host')?.hidden){
+      await click('[data-tool=TABLE]');
+      await wait(()=>!q('.table-host').hidden,'visible table');
+    }
     await click('#selection-toggle');
     return wait(ready,'Selection Tool');
   }
