@@ -169,7 +169,11 @@ fn vertex(k:u32,j:u32)->Dot{
  if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
  var alpha=select(.94,.18,v.hasSelection>0. && !selected);
  if(isMap()){alpha=.94*selection_alpha(selected,neighbor);}
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*alpha),select(class_edge(id),vec4f(0.),neighbor));
+  var edge=class_edge(id);
+  if(v.kind==0. && edge.a==0. && v.counts[0].y>0.){
+    edge=unpack4x8unorm((u32(v.counts[0].y)-1u)|0xff000000u);
+  }
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*alpha),select(edge,vec4f(0.),neighbor));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
 fn shade(input:Dot)->vec4f{

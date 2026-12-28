@@ -174,6 +174,8 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
       {action('mean',true)}
       {action('centroid',true)}
       {toggle('mean',menu.centers.actions.mean)}
+      {display.meanCenters&&<label><input data-mean-border="" type="color" value={display.meanBorder}
+        onChange={e=>update({meanBorder:e.target.value})}/>{t('Mean Centers border')}</label>}
       {toggle('centroid',menu.centers.actions.centroid)}
       {action('mean',false)}
       {action('centroid',false)}
@@ -194,7 +196,8 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
   };
   const overlay=<g pointerEvents="none" fill="none" stroke="#172a34">
     {['thiessen','tree','mean','centroid'].map(method=>display[layers[method]]&&shapes[method]&&
-      <g key={method} data-geometry={method} stroke={method==='tree'?display.treeColor:undefined}
+      <g key={method} data-geometry={method} fill={method==='mean'?'#172a34':undefined}
+        stroke={method==='tree'?display.treeColor:method==='mean'?display.meanBorder:undefined}
         strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
   </g>;
   const dialog=fields==='tree'?<TreeFile request={request} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;

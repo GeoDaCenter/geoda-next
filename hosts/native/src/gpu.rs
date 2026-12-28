@@ -925,6 +925,10 @@ impl Gpu {
         // Map views share the unused final four histogram slots with WebGPU.
         if v.kind == Kind::Map {
             params[16] = u8::from(data.theme.has_class_edges()) as f32;
+            // Zero means no point stroke. All 24-bit colors plus one fit exactly in f32.
+            params[17] = data.point_border().map_or(0., |[r,g,b]| {
+                    (u32::from_le_bytes([r,g,b,0]) + 1) as f32
+                });
             params[19] = crate::map_bar::status_height(v.kind,data);
             params[20..24].copy_from_slice(&v.legend.rect);
             params[26..28].copy_from_slice(&data.theme.selection_alpha_or(map_alpha));

@@ -6,6 +6,44 @@ import {PrimControls,PrimLines,primSteps} from './Prim49.jsx';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {shapeFile93} from './shape93.mjs';
 
+const projections=[
+  [4326,'WGS 84 · degrees'],[3857,'Web Mercator · meters'],[3435,'NAD83 / Illinois East · US survey feet'],
+  ...['North','South'].flatMap((side,k)=>Array.from({length:60},(_,i)=>
+    [32601+100*k+i,'UTM '+(i+1)+side[0]+' · meters','WGS 84 UTM '+side]))
+];
+function Projection({value,select}){
+  const [query,search]=useState('');
+  const terms=query.trim().toLowerCase().split(/\s+/);
+  const matches=projections.filter(([code,label,group])=>{
+    const text=('EPSG:'+code+' '+label+' '+(group||'')).toLowerCase();
+    return terms.every(term=>text.includes(term));
+  });
+  function choose(code){
+    if(!code)return;
+    select(code);
+    search('');
+  }
+  const selected=matches.some(([code])=>code===value);
+  return <div className="projection-picker">
+    <label htmlFor="geometry-crs">Working projection</label>
+    <input type="search" id="geometry-search" aria-label="Search projections" placeholder="Search name or EPSG"
+      aria-controls="geometry-crs" value={query} onChange={e=>{e.stopPropagation();search(e.target.value)}}
+      onKeyDown={e=>{
+        if(e.key==='Enter'){e.preventDefault();if(query.trim())choose(matches[0]?.[0])}
+        if(e.key==='Escape'&&query){e.preventDefault();e.stopPropagation();search('')}
+      }}/>
+    <select id="geometry-crs" value={selected?value:''} disabled={!matches.length} onChange={e=>choose(+e.target.value)}>
+      {!selected&&<option disabled value="">{matches.length?'Choose projection':'No matching projections'}</option>}
+      {[undefined,'WGS 84 UTM North','WGS 84 UTM South'].map(group=>{
+        const options=matches.filter(row=>row[2]===group).map(([code,label])=>
+          <option key={code} value={code}>{label}</option>);
+        return group?options.length>0&&<optgroup key={group} label={group}>{options}</optgroup>:options;
+      })}
+    </select>
+    {query&&<small role="status">{matches.length} matches · Current EPSG:{value}</small>}
+  </div>;
+}
+
 function Scene({data,state,send,owner,color,width,highlight,trace}){
   const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
   const selected=new Set(state.selectedSlots||[]);
@@ -132,14 +170,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
         <legend>Map options</legend>
         {centers&&<label>Shape Centers<select value={method} id="geometry-method" onChange={e=>setMethod(e.target.value)}>
           <option value="mean">Mean Centers</option><option value="centroid">Centroids</option></select></label>}
-        <label>Working projection<select value={epsg} id="geometry-crs" onChange={e=>setEpsg(Number(e.target.value))}>
-          <option value={4326}>WGS 84 · degrees</option>
-          <option value={3857}>Web Mercator · meters</option>
-          <option value={3435}>NAD83 / Illinois East · US survey feet</option>
-          {[32600,32700].map(root=><optgroup key={root} label={'WGS 84 UTM '+(root===32600?'North':'South')}>
-            {Array.from({length:60},(_,i)=><option value={root+i+1} key={i}>UTM {i+1}{root===32600?'N':'S'} · meters</option>)}
-          </optgroup>)}
-        </select></label>
+        <Projection value={epsg} select={setEpsg}/>
         {epsg===4326&&<small>Planar calculations in degrees. Use a local UTM zone to measure distance in meters.</small>}
         {data&&<div className="shape-summary">{data.points.length} observations
           {tree?' · '+data.edges.length+' edges · '+display(data.edges.reduce((n,e)=>n+e[2],0)):
@@ -185,11 +216,13 @@ const css=`
 .geometry-view header,.geometry-view footer{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px 16px;color:#47708a}
 .geometry-view strong{color:#15395b;font-size:17px}
 .geometry-view .shape-map{width:100%;height:100%;cursor:crosshair}
+.geometry-view .projection-picker{display:grid;gap:5px;min-width:0}
 .geometry-view form{overflow:auto;padding:16px}
 .geometry-view fieldset{border:0;padding:0;min-width:0;display:grid;gap:14px}
 .geometry-view legend{font-size:16px;font-weight:650;margin-bottom:16px}
 .geometry-view label{display:grid;gap:5px;font-size:12px;font-weight:550;min-width:0}
 .geometry-view input,.geometry-view select,.geometry-view button{box-sizing:border-box;width:100%;min-width:0;border-radius:6px;background:white;border:1px solid #b8cad8;color:#15395b;height:32px;padding:4px 7px;font:13px system-ui}
+@media(max-width:500px){.geometry-view{grid-template-columns:100%;grid-template-rows:minmax(0,38%) minmax(0,1fr)}.geometry-view header,.geometry-view footer{padding:4px 8px;gap:4px}}
 .geometry-view .shape-actions{display:flex;gap:8px}
 .geometry-view button{cursor:pointer;font-weight:600}
 .geometry-view button[type=submit]{background:#056b6c;border-color:#056b6c;color:white}

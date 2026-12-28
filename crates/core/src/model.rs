@@ -70,6 +70,7 @@ pub struct Data {
     pub neighbors: Option<crate::neighbors32::NeighborStyle>,
     pub layers: Vec<Layer>,
     pub appearance: Option<crate::association18::Appearance>,
+    pub(crate) mean_centers: bool,
     /// Fraction of available travel in each axis. None docks the legend on the left.
     pub legend_position: Option<[f64; 2]>,
     pub legend_width: Option<u16>,
@@ -138,6 +139,7 @@ impl Data {
             neighbors: None,
             associations: Vec::new(),
             appearance: None,
+            mean_centers: false,
             legend_position: None,
             legend_width: None,
             layers: vec![Layer {
@@ -262,6 +264,7 @@ impl Data {
             self.replace_plot(Plot::from_dataset(ds, x, y, 8)?);
         }
         self.theme = theme;
+        self.restore_point_border();
         Ok(())
     }
     pub fn layout(&self, kind: Kind, size: [f32; 2], camera: [f32; 3]) -> Layout {

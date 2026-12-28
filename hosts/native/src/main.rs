@@ -1,6 +1,7 @@
 mod base;
 mod map_bar;
 mod map_legend;
+mod map_tree;
 mod brush;
 mod gpu;
 #[cfg(feature = "window-probe")]
@@ -124,7 +125,7 @@ impl App {
         v.window.set_cursor(if v.legend.on_edge(v.cursor) {
             winit::window::CursorIcon::EwResize
         } else if v.legend.contains(v.cursor) {
-            if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
+            if v.legend.tree.contains(v.cursor) || v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
         } else if map_bar::on_status(v.kind,v.cursor[1],v.layout.size[1],&self.data) {
             if map_bar::status_hit(v.cursor[0],v.layout.size[0],&self.data).is_some(){winit::window::CursorIcon::Pointer}
             else {winit::window::CursorIcon::Default}
@@ -587,6 +588,8 @@ impl ApplicationHandler<Event> for App {
         match msg.as_str() {
             #[cfg(feature = "window-probe")]
             "TEST_PAN" if self.start_empty => self.probe_pan(el),
+            #[cfg(feature = "window-probe")]
+            s if s.starts_with("TEST_LAYERS") => self.probe_layers(el,s),
             s if s.starts_with('{') => {
                 if let Err(error) = dispatch_command(s, |cmd| self.command(cmd)) {
                     println!("GEODA_ERROR {error}");
@@ -815,6 +818,31 @@ impl ApplicationHandler<Event> for App {
                         return;
                     }
                     if v.legend.contains(v.cursor) {
+                        if v.legend.tree.contains(v.cursor) {
+                            let (action,index) = v.legend.tree.hit(v.cursor);
+                            match action {
+                                "toggle" => {
+                                    v.legend.tree.collapsed = !v.legend.tree.collapsed;
+                                    v.legend.dirty = true;
+                                    v.window.request_redraw();
+                                }
+                                "layerOptions" | "layers" => {
+                                    println!("GEODA_MAP_TOOL {}", json!({
+                                        "epoch":self.epoch.to_string(),"id":action,"index":index
+                                    }));
+                                }
+                                "" => (),
+                                _ => {
+                                    let Some(layer) = self.data.layers.get(index) else {return};
+                                    let value = if action=="visible" {json!(!layer.visible)} else {json!(null)};
+                                    let edit = geoda_plot_core::project::Edit { action:action.into(), index, value };
+                                    if let Err(error) = self.command(session::Command::Layer {epoch:self.epoch.to_string(),edit}) {
+                                        println!("GEODA_ERROR {}",json!({"op":"layer","error":error}));
+                                    }
+                                }
+                            }
+                            return;
+                        }
                         let index=v.legend.item(v.cursor);
                         let double=v.legend.press(v.cursor);
                         if double || index.is_some() {
@@ -855,7 +883,14 @@ impl ApplicationHandler<Event> for App {
                 ..
             } => {
                 if v.legend.contains(v.cursor) {
-                    println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":"legendOptions","index":v.legend.item(v.cursor)}));
+                    if v.legend.tree.contains(v.cursor) {
+                        let tree = &v.legend.tree;
+                        let (_,index) = tree.hit(v.cursor);
+                        let id = if v.cursor[1] < tree.rect[1]+tree.head {"layers"} else {"layerOptions"};
+                        println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id,"index":index}));
+                    } else {
+                        println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":"legendOptions","index":v.legend.item(v.cursor)}));
+                    }
                     return;
                 }
                 self.selection_menu(i);
@@ -867,7 +902,16 @@ impl ApplicationHandler<Event> for App {
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
                 if map_bar::on_status(v.kind,v.cursor[1],v.layout.size[1],&self.data) {return;}
-                if v.legend.contains(v.cursor){v.legend.scroll(dy);v.window.request_redraw();return}
+                if v.legend.contains(v.cursor) {
+                    if v.legend.tree.contains(v.cursor) {
+                        v.legend.tree.scroll(dy);
+                        v.legend.dirty = true;
+                    } else {
+                        v.legend.scroll(dy);
+                    }
+                    v.window.request_redraw();
+                    return;
+                }
                 if self.data.table.store.is_active() {
                     return;
                 }

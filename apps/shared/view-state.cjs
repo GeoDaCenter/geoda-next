@@ -375,7 +375,7 @@ function lisaStyle(kind){
 }
 const matchDisplay={background:'#ffffff',outlines:true,heatMap:false,heatAuto:true,heatRadius:0,heatUnit:'deg',coreField:'',heatTop:false,
   heatColor:'#286fb9',heatSingle:false,heatOpacity:20/255,heatOutline:false,heatStroke:'#52718d',
-  meanCenters:false,centroids:false,spanningTree:false,thiessen:false,treeWidth:'normal',treeColor:'#276f98',
+  meanCenters:false,meanBorder:'#ffffff',centroids:false,spanningTree:false,thiessen:false,treeWidth:'normal',treeColor:'#276f98',
   connections:true,neighbors:false,hideMap:false,lineColor:'#e31a1c',edgeWidth:'normal',
   highlight:'#162f45',selectedFill:'#ffc363',selectedOpacity:0,neighborColor:'#ffc363',shape:'rectangle',status:true};
 const heatKeys=Object.keys(matchDisplay).filter(k=>k.startsWith('heat')||k==='coreField');
@@ -390,9 +390,9 @@ function mapHeatStyle(input={}){
 }
 function mapShapeStyle(o={}){
   const keys=['meanCenters','centroids','spanningTree','thiessen'];
-  const settings=Object.fromEntries([...keys,'treeWidth','treeColor'].map(k=>[k,o[k]??matchDisplay[k]]));
+  const settings=Object.fromEntries([...keys,'treeWidth','treeColor','meanBorder'].map(k=>[k,o[k]??matchDisplay[k]]));
   if(keys.some(k=>typeof settings[k]!=='boolean')||!['light','normal','strong'].includes(settings.treeWidth)||
-    typeof settings.treeColor!=='string'||!/^#[0-9a-f]{6}$/i.test(settings.treeColor))return null;
+    !['treeColor','meanBorder'].every(k=>typeof settings[k]==='string'&&/^#[0-9a-f]{6}$/i.test(settings[k])))return null;
   return settings;
 }
 const matchDefaults={...matchDisplay,neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
@@ -404,7 +404,7 @@ function matchOptions(fields,input){
   // The first preview only had a Geary comparison.
   if(!['outlines','connections','neighbors','hideMap','status','meanCenters','centroids','spanningTree','thiessen'].every(k=>typeof o[k]==='boolean')||!mapHeatStyle(o)||
      !Number.isInteger(o.selectedOpacity)||o.selectedOpacity<0||o.selectedOpacity>100||
-     !['background','treeColor','lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
+     !['background','treeColor','meanBorder','lineColor','highlight','selectedFill','neighborColor'].every(k=>typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))||
      !['light','normal','strong'].includes(o.treeWidth)||!['light','normal','strong'].includes(o.edgeWidth)||!['rectangle','circle','line'].includes(o.shape))return null;
   if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
   if(o.matchPanel==='selection'){

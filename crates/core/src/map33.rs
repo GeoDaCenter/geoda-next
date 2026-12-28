@@ -187,6 +187,48 @@ impl Theme {
 // Export snapshots are generated on demand. Keep project geometry in f32
 // normalized map space so both hosts use the same camera and polygon holes.
 impl crate::model::Data {
+    // The current map uses Legend Options. A background layer uses Appearance.
+    // Only Mean Centers share a border between these two editors.
+    pub(crate) fn set_appearance(&mut self, style: Option<crate::association18::Appearance>) {
+        self.appearance = style;
+        self.restore_point_border();
+    }
+
+    pub fn point_border(&self) -> Option<[u8; 3]> {
+        self.appearance.as_ref().filter(|s| self.mean_centers && s.visible).map(|s| s.outline)
+    }
+
+    pub(crate) fn restore_point_border(&mut self) {
+        if !self.mean_centers { return; }
+        let a = self.appearance.get_or_insert(crate::association18::Appearance {
+            fill: None, outline: [255; 3], visible: true, boundary: false, radius: None,
+        });
+        let theme = &mut self.theme;
+        let s = theme.style.get_or_insert_with(|| MapStyle {
+            colors: theme.default_colors.iter().copied().map(super::hex).collect(),
+            order: None, category_outlines: vec![], outline: String::new(), outlines: false,
+            boundary: false, map_background: None, hide_status: false, selection_alpha: None,
+            background: None, precision: None, scientific: false,
+        });
+        s.outline = super::hex(a.outline);
+        s.outlines = a.visible;
+        s.boundary = false;
+    }
+
+    pub(crate) fn sync_point_border(&mut self) {
+        if !self.mean_centers { return; }
+        if let Some(a) = &mut self.appearance {
+            if let Some(s) = &self.theme.style {
+                a.outline = rgb(&s.outline).expect("validated outline");
+                a.visible = s.outlines;
+            } else {
+                a.outline = [255; 3];
+                a.visible = true;
+                self.restore_point_border();
+            }
+        }
+    }
+
     pub fn image_snapshot(&self) -> Value {
         let project = self.metadata();
         let layers = self

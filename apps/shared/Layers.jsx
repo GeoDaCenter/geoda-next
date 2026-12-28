@@ -1,54 +1,8 @@
 import React, { useRef, useState } from 'react';
-import {LayerSettings} from './Association18.jsx';
+import {LayerSettings,Opacity} from './Association18.jsx';
 import {NeighborControls} from './Neighbors32.jsx';
 import {ThemeControls} from './Theme.jsx';
 import {MapTools} from './MapTools33.jsx';
-
-// A pointer drag previews a percentage locally. Publish one edit on release
-// rather than reprojecting all layers for every pixel the thumb travels.
-function Opacity({ value, disabled, commit }) {
-  const dragging = useRef(false);
-  const [draft, setDraft] = useState(null);
-  const chosen = draft ?? value;
-  const percent = Math.round(chosen * 1000) / 10 + '%';
-  const release = (event) => {
-    if (!dragging.current) return;
-    dragging.current = false;
-    setDraft(null);
-    const next = event.currentTarget.valueAsNumber;
-    if (next !== value) commit(next);
-  };
-  return (
-    <label>
-      Opacity
-      <input
-        id="layer-opacity"
-        type="range"
-        min="0"
-        max="1"
-        step="any"
-        value={chosen}
-        aria-valuetext={percent}
-        disabled={disabled}
-        onPointerDown={(e) => {
-          if (e.button === 0) dragging.current = true;
-        }}
-        onChange={(e) => {
-          const next = e.currentTarget.valueAsNumber;
-          if (dragging.current) setDraft(next);
-          else commit(next);
-        }}
-        onPointerUp={release}
-        onBlur={release}
-        onPointerCancel={() => {
-          dragging.current = false;
-          setDraft(null);
-        }}
-      />
-      <output>{percent}</output>
-    </label>
-  );
-}
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.

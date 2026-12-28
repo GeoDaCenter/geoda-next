@@ -51,6 +51,8 @@ struct Saved {
     analysis: Option<crate::analysis::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     appearance: Option<crate::association18::Appearance>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    mean_centers: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     map_style: Option<crate::theme::MapStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -375,8 +377,9 @@ impl Data {
                     layer["fields"]=json!(d.table.dataset().columns);
                     if l.data.is_some() {layer["selected"]=json!(d.table.store.count());}
                     layer["polygons"]=json!(!d.polygons.is_empty());
-                    if let Some(style)=&d.appearance {layer["appearance"]=json!(style);}
                 }
+                if d.mean_centers {layer["meanCenters"]=json!(true);}
+                if let Some(style)=&d.appearance {layer["appearance"]=json!(style);}
                 layer
             })
             .collect();
@@ -566,6 +569,7 @@ impl Data {
                 };
                 if action == "mapstyle" {
                     self.theme.change_style(value)?;
+                    self.sync_point_border();
                 }
                 self.legend_position = position;
                 self.legend_width = width;
@@ -576,7 +580,7 @@ impl Data {
                 let opacity=value.get("opacity").and_then(Value::as_f64).filter(|v|(0.0..=1.0).contains(v)).ok_or("Invalid opacity.")?;
                 let style:Option<crate::association18::Appearance>=serde_json::from_value(value["style"].clone()).map_err(|_|"Invalid layer style.")?;
                 if let Some(s)=&style {s.validate(source)?;}
-                source.appearance=style;
+                source.set_appearance(style);
                 self.layers[i].opacity=opacity as f32;
             }
             "move" => {
@@ -705,6 +709,7 @@ impl Data {
                 neighbors: d.neighbor_style(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
+                mean_centers: d.mean_centers,
                 map_style: d.theme.style.clone(),
                 legend_position: d.legend_position,
                 legend_width: d.legend_width,
@@ -778,6 +783,10 @@ impl Data {
             d.layers.clear();
             if let Some(s)=&l.appearance {s.validate(&d)?;}
             d.appearance=l.appearance;
+            d.mean_centers=l.mean_centers;
+            if d.mean_centers && !d.polygons.is_empty() {
+                return Err("Expected point geometry for Mean Centers.".into());
+            }
             d.weights22=l.weights22;
             d.weights22.validate(d.table.dataset())?;
             d.neighbors=l.neighbors;
@@ -797,6 +806,7 @@ impl Data {
             d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             d.theme.apply_style(l.map_style)?;
+            d.restore_point_border();
             d.legend_position = checked_position(l.legend_position)?;
             d.legend_width = checked_width(l.legend_width)?;
             if d.theme.breaks != l.breaks {

@@ -124,7 +124,7 @@ function Toolbar() {
     </>
   );
 }
-function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,project,view,neighbors,analysis:prior}){
+function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,state,project,view,neighbors,analysis:prior}){
   const [s,set]=useState(state);
   const [progress,setProgress]=useState(0);
   const [analysis,setAnalysis]=useState(prior);
@@ -172,7 +172,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,state,pro
             onViews={() => window.geo.spatial(s.epoch, 'views')}
           />;
   if(kind==='layerSettings')return <div className="gda-layers">
-    <LayerSettings project={s.project} counts={s.associationCounts} selectionCount={s.selected}
+    <LayerSettings layerId={layerId} theme={s.theme} project={s.project} counts={s.associationCounts} selectionCount={s.selected}
       onStyle={()=>api.action('LAYER_STYLE',epoch)} onChange={edit=>api.layer(epoch,edit)} close={close}/>
   </div>;
   if(kind==='layers')return <Layers standalone

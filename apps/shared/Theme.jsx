@@ -124,7 +124,7 @@ export function compactLegend() {
 
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 
-export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition, width, onWidth }) {
+export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition, width, onWidth, layerTree }) {
   const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
   const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
@@ -231,5 +231,5 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
     </div>
   );
   return dock?<LegendDock width={width} onWidth={onWidth} position={position} onPosition={onPosition} title={definition?definition.title+' · '+field:field}
-    configure={()=>{click.cancel();show(0)}}>{content}</LegendDock>:content;
+    configure={()=>{click.cancel();show(0)}}>{content}{layerTree}</LegendDock>:content;
 }

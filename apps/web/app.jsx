@@ -6,6 +6,7 @@ import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
 import {layerList,overlayShapes} from '../shared/map-windows.cjs';
 import {LayerSettings} from '../shared/Association18.jsx';
+import {LayerTree} from '../shared/LayerTree.jsx';
 import {layerViews} from '../shared/layer-views.cjs';
 import {resultViews,editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
@@ -684,6 +685,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     window.addEventListener('geoda-selection',revealTable);
     return ()=>window.removeEventListener('geoda-selection',revealTable);
   },[]);
+  const [layerOptions,setLayerOptions]=useState(null);
   const {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch}=useSources({
     core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen:demo
   });
@@ -1305,6 +1307,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         />
       </div>
       <div inert={loading || !!csv}>
+        {mapVisible&&layerOptions?.epoch===epoch&&<LayerSettings layerId={layerOptions.id} project={project}
+          theme={theme} counts={data.associationCounts} onChange={editLayer} close={()=>setLayerOptions(null)}
+          onStyle={()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'layers'}))}/>}
         {!mapVisible&&settingsEpoch===epoch&&<LayerSettings project={project} counts={data.associationCounts}
           selectionCount={selected.length} onChange={editLayer} close={()=>setSettingsEpoch(null)}/>}
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
@@ -1362,7 +1367,10 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               {i === 0 && mapVisible && !mapDisabled && (
-                <Legend dock position={project.legendPosition} width={project.legendWidth}
+                <Legend dock layerTree={<LayerTree project={project} counts={data.associationCounts}
+                  options={id=>setLayerOptions({id,epoch})} settings={()=>setSettingsEpoch(epoch)}
+                  selectionCount={selected.length} onChange={editLayer}/>}
+                  position={project.legendPosition} width={project.legendWidth}
                   onWidth={(width,position)=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{width,position}})}
                   onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{position}})}
                   theme={theme}

@@ -135,7 +135,11 @@ override pointLayer: u32 = 0u;
   }
   let neighbor=v.kind == 0. && (instance & 0x40000000u) != 0u;
   let alpha=select(1.,selection_alpha(chosen,neighbor),is_map());
-  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, alpha),select(class_edge(slot),vec4f(0.),neighbor));
+  var edge=class_edge(slot);
+  if(v.kind==0. && edge.a==0. && v.counts[0].z>0.){
+    edge=unpack4x8unorm((u32(v.counts[0].z)-1u)|0xff000000u);
+  }
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, vec4f(color, alpha),select(edge,vec4f(0.),neighbor));
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);

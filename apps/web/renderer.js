@@ -773,6 +773,10 @@ export async function createRenderer(canvas, onError = console.error) {
       }
       // As on Desktop, map outlines use the last four histogram slots.
       if(v.kind===0){
+        const active=scene.project?.layers.find(l=>l.active);
+        const border=active?.appearance;
+        const [r,g,b]=border?.outline||[0,0,0];
+        params[(i*stride)/4+14]=border?.visible&&active.meanCenters?1+r+256*g+65536*b:0;
         const neighbors=scene.project?.neighbors;
         if(neighbors){
           const packed=([r,g,b])=>r|(g<<8)|(b<<16);
