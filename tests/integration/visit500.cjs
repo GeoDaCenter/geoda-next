@@ -22,7 +22,9 @@ async function navMap({call,toolbar,source=toolbar,menu,drive,capture,save,reope
     };
     const button=k=>q('[data-cart-tool='+k+']');
     const mode=async k=>{button(k).click();await wait(()=>button(k).getAttribute('aria-pressed')==='true')};
-    const pointer=(event,x,y)=>svg().dispatchEvent(new PointerEvent(event,{pointerId:8,bubbles:true,clientX:x,clientY:y,button:0}));
+    const apple=/^Mac/i.test(navigator.userAgentData?.platform??navigator.platform);
+    const pointer=(event,x,y,modified=false)=>svg().dispatchEvent(new PointerEvent(event,{pointerId:8,bubbles:true,
+      clientX:x,clientY:y,button:0,[apple?'metaKey':'ctrlKey']:modified}));
     await wait(()=>button('invert')&&svg());
     const items=[...q('.cart-tools').querySelectorAll('button')].map(b=>b.dataset.cartTool||b.dataset.lisaTool||'basemap');
     if(items.join()!=='select,invert,add,settings,zoomIn,zoomOut,pan,fit,basemap,refresh')throw Error(items);
@@ -30,6 +32,20 @@ async function navMap({call,toolbar,source=toolbar,menu,drive,capture,save,reope
     button('invert').click();
     await wait(()=>root.querySelectorAll('[data-slot][data-selected=true]').length===77);
     const {x,y,width:w,height:h}=svg().getBoundingClientRect();
+    if(!q('[data-map-status] .pan-tip')?.textContent.includes(apple?'Command':'Ctrl'))throw Error('Missing shortcut');
+    for(const tool of ['select','zoomIn','zoomOut']){
+      await mode(tool);
+      const before=svg().viewBox.baseVal.x;
+      pointer('pointerdown',x+w/2,y+h/2,true);
+      pointer('pointermove',x+.54*w,y+h/2);
+      pointer('pointerup',x+.56*w,y+h/2);
+      await wait(()=>svg().viewBox.baseVal.x<before);
+      if(svg().viewBox.baseVal.width!==620||q('[data-zoom-box]')||q('[data-brush=active]')||
+         button(tool).getAttribute('aria-pressed')!=='true'||root.querySelectorAll('[data-slot][data-selected=true]').length!==77)
+        throw Error('Shortcut changed selection, scale or mode');
+    }
+    button('fit').click();
+    await wait(()=>svg().getAttribute('viewBox')==='0 0 620 500');
     await mode('zoomIn');
     pointer('pointerdown',x+.25*w,y+.25*h);
     pointer('pointermove',x+.7*w,y+.65*h);

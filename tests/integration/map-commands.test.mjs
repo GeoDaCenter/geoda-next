@@ -632,6 +632,9 @@ test('Map tools validate edits before submitting any mutation',()=>{
   const world={...state,project:{...state.project,cameraBounds:[[-2,3],[-1,4]]}};
   assert.deepEqual(mapCommand('geoda_map_view',{camera:[-1,.5,1]},world).value,[-1,.5,1]);
   assert.throws(()=>mapCommand('geoda_map_view',{camera:[-3,.5,1]},world));
+  const city={...world,project:{...world.project,minZoom:1/512}};
+  assert.deepEqual(mapCommand('geoda_map_view',{camera:[.5,.5,1/256]},city).value,[.5,.5,1/256]);
+  assert.throws(()=>mapCommand('geoda_map_view',{camera:[.5,.5,1/1024]},city));
   for(const pair of [
     ['view',{camera:[-0.1,0,1]}],['view',{camera:[.5,.5,25]}],['view',{tool:'pan',fit:true}],
     ['layer',{index:1,visible:true}],['layer',{index:0,opacity:-1}],

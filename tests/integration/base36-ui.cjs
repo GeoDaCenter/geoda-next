@@ -44,12 +44,13 @@ async function driveBase36(step){
     await click('#base-config');
     await wait(()=>q('#base36[open]'));
     if(!q('#base36-source [value=maplibre]').disabled)throw Error('Invalid coverage in Brazil');
-    if(q('#base36-source').value!=='earth')throw Error('Missing Natural Earth');
     if(step==='light'){
+      if(q('#base36-source').value!=='atlas')throw Error('Missing Roads and borders');
+      await set('#base36-source','earth');
       if(q('#base36-value').textContent!=='0.00')throw Error('Wrong initial transparency');
       await set('#base36-slider','31');
     }else{
-      if(q('#base36-value').textContent!=='0.69')throw Error('Lost selected transparency');
+      if(q('#base36-source').value!=='earth'||q('#base36-value').textContent!=='0.69')throw Error('Lost selected transparency');
       await click('#base36-monochrome');
       await set('#base36-slider','60');
     }

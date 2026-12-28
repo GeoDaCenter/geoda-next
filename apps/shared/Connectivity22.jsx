@@ -238,6 +238,15 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
     setFocus(+i);held.current=true;onPreview([+i],'replace');
   }
   useEffect(()=>{if(!showNeighbors)leave()},[showNeighbors]);
+  const interactions={
+    ...brush.bind,
+    onPointerMove(e){brush.bind.onPointerMove(e);over(e)},
+    onPointerDown(e){
+      // A click commits a hover through the existing preview transaction.
+      if(e.button===0){setFocus(null);held.current=false}else leave();
+      brush.bind.onPointerDown(e);
+    }
+  };
   if(!centers.some(Boolean))return <p role="alert">{t('This view requires point or polygon geometry.')}</p>;
   return <>
     {!display&&<div className="wm-tools">
@@ -262,14 +271,8 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
       <div className="wm-key"><i/>({ids.length})</div>
     </LegendDock>}
     <div className="wm-viewport" ref={base?.canvas}>
-      <svg key={redraw} {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
-        onPointerMove={e=>{brush.bind.onPointerMove(e);over(e)}} onPointerLeave={leave}
-        onPointerDown={e=>{
-          // Commit a hover through the existing preview transaction. Cancel
-          // followed by an immediate click would reuse the pre-cancel revision.
-          if(e.button===0){setFocus(null);held.current=false}else leave();
-          brush.bind.onPointerDown(e)
-        }} {...nav?.bind}>
+      <svg key={redraw} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
+        onPointerLeave={leave} {...interactions} {...nav?.bind(interactions)}>
         {base?.layer}
         {stack?.below.map(v=>v.artwork)}
         {stack?.visible!==false&&!hide&&paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"

@@ -176,7 +176,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
   return <div className="nm-side" data-match-graph={network}>
     {(overlay||view||network!=='matches')&&<h3>{t(overlay?'Geographic and attribute neighbors':view?view.title:network==='spatial'?'Geographic neighbors':'Attribute neighbors')}</h3>}
     <div className="nm-canvas" style={{background:display.background}} ref={base.canvas}>
-    <svg key={redraw} {...brush.bind} {...nav.bind} aria-label={t('Neighbor links')+' · '+t(network)}>
+    <svg key={redraw} {...brush.bind} {...nav.bind(brush.bind)} aria-label={t('Neighbor links')+' · '+t(network)}>
       {base.layer}
       {stack.below.map(v=>v.artwork)}
       {!display.heatTop&&heat}

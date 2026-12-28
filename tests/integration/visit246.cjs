@@ -9,7 +9,7 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   const open=mode=>call('geoda_basemap_settings',{epoch,mode});
   const check=async (percent)=>{
     const m=await map();
-    if(m.basemap.transparency!==percent||m.basemap.source!=='earth'||Math.abs(m.mapOpacity-(100-percent)/100)>1e-5||
+    if(m.basemap.transparency!==percent||m.basemap.source!=='atlas'||Math.abs(m.mapOpacity-(100-percent)/100)>1e-5||
       m.camera.join()!=='0.375,0.625,2')throw Error(JSON.stringify(m));
     return m.mapOpacity;
   };
@@ -26,26 +26,26 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   }else await toolbar(async()=>{
     const q=s=>document.querySelector(s);
     q('#layer-base-options').click();
-    if(!q('#base-choices:popover-open')||!q('#base-transparency:enabled')||!q('#base-earth[aria-pressed=true]')||!q('#base-maplibre:disabled'))throw Error('Base menu');
+    if(!q('#base-choices:popover-open')||!q('#base-transparency:enabled')||!q('#base-atlas[aria-pressed=true]')||!q('#base-maplibre:disabled'))throw Error('Base menu');
     q('#base-config').click();
   });
   const ui=await run(async()=>{
     const q=s=>document.querySelector(s);
     const title=q('#base36-title').textContent;
-    if(q('#base36-slider').value!=='100'||!q('#base36-slider:enabled')||q('#base36-source').value!=='earth'||q('#base36-value').textContent!=='0.00')throw Error('Default');
+    if(q('#base36-slider').value!=='100'||!q('#base36-slider:enabled')||q('#base36-source').value!=='atlas'||q('#base36-value').textContent!=='0.00')throw Error('Default');
     q('[data-tile-style=dark]').click();
     await new Promise(r=>requestAnimationFrame(r));
     if(q('#base36-source').value!=='dark')throw Error('Picker');
     q('#base36-reset').click();
     await new Promise(r=>requestAnimationFrame(r));
     const source=q('#base36-source');
-    if(source.value!=='earth'||q('#base36-value').textContent!=='0.00')throw Error('Reset');
+    if(source.value!=='atlas'||q('#base36-value').textContent!=='0.00')throw Error('Reset');
     return title;
   });
   if(ui!==(menu?'底图配置':'Basemap Configuration'))throw Error('Labels '+ui);
   if(menu)await capture('basemap','#base36[open]');
   await run(()=>{document.querySelector('#base36-apply').click();return true});
-  await wait(async()=> (await map()).basemap.source==='earth');
+  await wait(async()=> (await map()).basemap.source==='atlas');
   const opacity=[await check(0)];
   if(menu)await open('transparency');
   else await toolbar(()=>{document.querySelector('#layer-base-options').click();document.querySelector('#base-transparency').click()});

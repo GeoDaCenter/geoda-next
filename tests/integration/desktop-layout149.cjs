@@ -85,6 +85,13 @@ async function run(){
     await click(await open(),'[data-sample=Carjackings]');
     await wait(()=>stats?.rows===1412&&!page('connect'),'point sample');
     const epoch=stats.epoch;
+    const camera=stats.project.camera,revision=stats.selectionRev;
+    for(const id of ['pan','zoomIn','zoomOut','select']){
+      native.stdout.emit('data',Buffer.from('GEODA_MAP_TOOL '+JSON.stringify({id,epoch})+'\n'));
+      await wait(()=>(stats.project.mapTool??'select')===id,id);
+      assert.deepEqual(stats.project.camera,camera);
+      assert.equal(stats.selectionRev,revision);
+    }
     for(const [id,count] of [['invert',1412],['clear',0],['undo',1412]]){
       const base=stats.selectionRev;
       native.stdout.emit('data',Buffer.from('GEODA_MAP_TOOL '+JSON.stringify({id,epoch,base})+'\n'));

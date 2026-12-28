@@ -31,7 +31,7 @@ export const mapTools=[
   tool('transparency','Change transparency on the current basemap without changing the source or connecting to a provider.',{
     percent:{type:'integer',minimum:0,maximum:100}
   },['percent']),
-  tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom 0.0625..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
+  tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom minZoom..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
     tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,statusBar:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
   }),
@@ -61,7 +61,7 @@ export function mapState({project:p,theme:t,epoch,tiles,mapAlphaDefault,associat
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     legend:{...mapStyle(t),selectionAlpha:selectionAlpha(t.mapStyle,false,mapAlphaDefault),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
-    mapOpacity,mapSelectable:p.mapSelectable??!!(active?.epsg&&mapOpacity),statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
+    mapOpacity,mapSelectable:p.mapSelectable??!!(active?.epsg&&mapOpacity),statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,minZoom:p.minZoom??MIN_ZOOM,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
     associations:(p.associations||[]).map(a=>{
       const i=a.layers.indexOf(p.layers.findIndex(l=>l.active));
@@ -125,7 +125,7 @@ export function mapCommand(name,args,state){
       if(tool)return edit('maptool',tool);
       if(fit)return edit('camera',[.5,.5,1]);
       const [x,y,z]=camera;
-      if(z<MIN_ZOOM||z>MAX_ZOOM||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
+      if(z<(p.minZoom??MIN_ZOOM)||z>MAX_ZOOM||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
       return edit('camera',camera);
     }
     case 'geoda_map_navigate':{

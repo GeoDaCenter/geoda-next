@@ -27,10 +27,20 @@ pub struct Gesture {
     pub reverse: bool,
 }
 
-pub const MIN_ZOOM: f32 = 1. / 16.;
+const REGIONAL_MIN_ZOOM: f32 = 1. / 16.;
 pub const MAX_ZOOM: f32 = 24.;
 
 impl Data {
+    /// Let a local layer zoom out to the Mercator world. Preserve the
+    /// previous range on large datasets and non-geographic tables.
+    pub fn min_zoom(&self) -> f32 {
+        if self.table.dataset().epsg == 0 {
+            return REGIONAL_MIN_ZOOM;
+        }
+        let span = self.extent[2].max(self.extent[3]);
+        ((span / std::f64::consts::TAU) as f32).min(REGIONAL_MIN_ZOOM)
+    }
+
     /// Express Web Mercator's world edges in the project's normalized coordinates.
     /// Share the same limits with both renderers, project loading and automation.
     pub fn camera_bounds(&self) -> [[f32; 2]; 2] {
@@ -49,7 +59,7 @@ impl Data {
 
     pub fn valid_camera(&self, [x, y, z]: [f32; 3]) -> bool {
         let [[l, r], [t, b]] = self.camera_bounds();
-        (l..=r).contains(&x) && (t..=b).contains(&y) && (MIN_ZOOM..=MAX_ZOOM).contains(&z)
+        (l..=r).contains(&x) && (t..=b).contains(&y) && (self.min_zoom()..=MAX_ZOOM).contains(&z)
     }
 
     pub fn navigate(&mut self, g: Gesture) -> Result<(), String> {
@@ -84,7 +94,7 @@ impl Data {
         self.camera = [
             cx.clamp(l, r),
             cy.clamp(t, b),
-            next.clamp(MIN_ZOOM, MAX_ZOOM),
+            next.clamp(self.min_zoom(), MAX_ZOOM),
         ];
         Ok(())
     }
@@ -141,10 +151,10 @@ mod tests {
         d.navigate(g).unwrap();
         assert_eq!(d.camera, [-0.25, 0.75, 1.]);
         g.reverse = true;
-        for _ in 0..8 {
+        for _ in 0..24 {
             d.navigate(g).unwrap();
         }
-        assert_eq!(d.camera, [-0.25, 0.75, MIN_ZOOM]);
+        assert_eq!(d.camera, [-0.25, 0.75, d.min_zoom()]);
         assert_eq!(
             Data::from_project(&d.save().unwrap()).unwrap().camera,
             d.camera

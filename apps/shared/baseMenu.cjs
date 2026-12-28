@@ -2,7 +2,7 @@
 // from the map's context menu and independent analysis windows.
 const styles=require('./baseStyles.json');
 // Matches BaseStyle::default for the main map. An existing project can override any setting.
-const defaultBase=Object.freeze({source:'earth',labels:true,rivers:true,monochrome:false,transparency:0});
+const defaultBase=Object.freeze({source:'atlas',labels:true,rivers:true,monochrome:false,transparency:0});
 function baseMenu(p,choose,t=x=>x){
   const current=p.background&&p.coverage?p.baseMap?.source??'maplibre':'none';
   const item=(id,label,enabled=true)=>({id:'base-'+id,label:t(label),enabled,click:()=>choose(id)});

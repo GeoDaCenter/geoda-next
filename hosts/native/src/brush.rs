@@ -7,6 +7,16 @@ use geoda_plot_core::{brush17::BrushShape, selection::SelectionStore};
 
 use geoda_plot_core::navigate33::{Gesture, MapTool};
 
+use winit::keyboard::ModifiersState;
+
+pub(super) fn pan_key(mac: bool) -> ModifiersState {
+    if mac { ModifiersState::SUPER } else { ModifiersState::CONTROL }
+}
+
+pub(super) fn pan_shortcut(mods: ModifiersState) -> bool {
+    mods == pan_key(cfg!(target_os = "macos"))
+}
+
 type Point = [f32; 2];
 type Rect = [Point; 2];
 
@@ -29,6 +39,8 @@ pub struct Brush {
     pub(super) navigation: Option<Rect>,
     pub(super) pan: Option<[f32; 3]>,
     pub(super) space: bool,
+    // Defer a modified click until the pointer crosses the drag threshold.
+    pending_pan: bool,
     drag: Option<Drag>,
 }
 
@@ -42,7 +54,7 @@ struct Drag {
 impl Brush {
     pub fn pixels(&self, layout: Layout) -> Option<Rect> {
         if self.pan.is_some() { return None; }
-        if let Some(rect)=self.navigation { return Some(rect); }
+        if !self.pending_pan && self.navigation.is_some() { return self.navigation; }
         if let Some(drag) = &self.drag {
             return drag.preview.or(drag.moving);
         }
@@ -53,6 +65,7 @@ impl Brush {
         self.navigation = None;
         self.pan = None;
         self.space = false;
+        self.pending_pan = false;
         self.drag = None;
         self
     }
@@ -108,6 +121,7 @@ impl Brush {
     }
 
     fn cancel(&mut self, store: &mut SelectionStore) -> bool {
+        self.pending_pan = false;
         if self.navigation.take().is_some(){ return true; }
         if self.drag.take().is_none() {
             return false;
@@ -148,6 +162,7 @@ impl App {
         debug_assert!(!self.data.table.store.is_active());
         for v in &mut self.views {
             v.brush.navigation = None;
+            v.brush.pending_pan = false;
             v.brush.pan = None;
             v.brush.retained = None;
         }
@@ -163,6 +178,12 @@ impl App {
                 return false;
             }
             let pan = v.brush.space || self.data.map_tool == MapTool::Pan;
+            if !pan && pan_shortcut(self.mods) {
+                if self.data.table.store.is_active() { return false; }
+                v.brush.pending_pan = true;
+                v.brush.navigation = Some([v.cursor, v.cursor]);
+                return true;
+            }
             if pan || self.data.map_tool != MapTool::Select {
                 if self.data.table.store.is_active() {return false;}
                 if pan {
@@ -186,6 +207,22 @@ impl App {
 
     pub(super) fn pointer(&mut self, i: usize, released: bool) {
         let v = &mut self.views[i];
+        // Pointer-down owns the gesture, even if the key is released first.
+        let shortcut_click = v.brush.pending_pan;
+        if let Some([press, _]) = v.brush.navigation.filter(|_| shortcut_click) {
+            let distance = (v.cursor[0] - press[0]).abs() + (v.cursor[1] - press[1]).abs();
+            if distance <= 2. && !released { return; }
+            v.brush.pending_pan = false;
+            if distance > 2. {
+                v.brush.pan = Some(self.data.camera);
+                v.window.set_cursor(winit::window::CursorIcon::Grabbing);
+            } else if self.data.map_tool == MapTool::Select {
+                v.brush.navigation = None;
+                if !v.brush.begin(&mut self.data.table.store, v.layout, press, Mode::Toggle) {
+                    return;
+                }
+            }
+        }
         if let Some([press,_])=v.brush.navigation {
             if v.brush.pan.is_some() {
                 let mut camera = self.data.camera;
@@ -194,12 +231,10 @@ impl App {
                     camera[j] = (camera[j] - (v.cursor[j] - press[j]) / v.layout.scale[j]).clamp(bounds[j][0], bounds[j][1]);
                 }
                 if released {
-                    v.window.set_cursor(if v.brush.space || self.data.map_tool == MapTool::Pan {
-                        winit::window::CursorIcon::Grab
-                    } else { winit::window::CursorIcon::Default });
                     self.data.camera = camera;
                     self.reset_brushes();
                     self.refresh_maps();
+                    self.update_cursor(i);
                 } else {
                     v.brush.pan = Some(camera);
                     v.window.request_redraw();
@@ -216,7 +251,7 @@ impl App {
             let [a,b]=normalized(v.layout,[press,v.cursor]);
             let size = crate::gpu::map_frame(&self.data, v.kind, v.layout.size);
             let frame = Some(std::array::from_fn(|i| size[i] * self.data.camera[2] / v.layout.scale[i]));
-            let reverse = self.mods.shift_key() || self.mods.super_key() || self.mods.control_key();
+            let reverse = shortcut_click || self.mods.shift_key() || self.mods.super_key() || self.mods.control_key();
             if self.data.navigate(Gesture {tool:self.data.map_tool,a,b,click,frame,reverse}).is_ok(){
                 self.reset_brushes();
                 self.refresh_maps();
@@ -251,6 +286,7 @@ impl App {
     pub(super) fn cancel(&mut self, i: usize) {
         if self.views[i].brush.pan.take().is_some() {
             self.views[i].brush.navigation = None;
+            self.update_cursor(i);
             self.views[i].preview_pan(&self.gpu, &self.data, &self.base);
             self.views[i].window.request_redraw();
             return;
@@ -428,7 +464,20 @@ mod tests {
             navigation: None,
             pan: None,
             space: false,
+            pending_pan: false,
             drag: None,
+        }
+    }
+
+    #[test]
+    fn temporary_pan_only_claims_the_platform_modifier_alone() {
+        use ModifiersState as M;
+        assert_eq!(pan_key(true), M::SUPER);
+        assert_eq!(pan_key(false), M::CONTROL);
+        let key = pan_key(cfg!(target_os = "macos"));
+        assert!(pan_shortcut(key));
+        for modifiers in [M::empty(), M::SHIFT, M::ALT, key | M::ALT, key | M::SHIFT, M::SUPER | M::CONTROL] {
+            assert!(!pan_shortcut(modifiers));
         }
     }
 

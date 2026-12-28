@@ -1,5 +1,6 @@
 // Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
 import React,{useEffect,useState} from 'react';
+import {mapPan} from './panShortcut.ts';
 import {baseMenu,baseChoice} from './baseMenu.cjs';
 import {BaseMap36} from './BaseMap36.jsx';
 import {usePlotText} from './locale.jsx';
@@ -48,7 +49,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
   },[spatial]);
   function tool(id,icon,title,action,blocked,pressed,text){
     return <button type="button" id={'layer-'+id}
-      aria-label={t(title)} title={t(id==='pan'?'Pan · Drag, or hold Space and drag from Select':
+      aria-label={t(title)} title={id==='pan'?t('Pan')+' · '+t(mapPan.tip):t(
         id==='zoomIn'?'Zoom In · Drag a rectangle, or hold Shift to zoom out':
         id==='zoomOut'?'Zoom Out · Click to halve the scale around the view center':title)} disabled={!!blocked} aria-pressed={pressed}
       onClick={action}><img alt="" src={icon}/>{text}</button>

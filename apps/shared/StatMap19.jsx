@@ -46,7 +46,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
-export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation,navigationOverlay}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation:bindNavigation,navigationOverlay}){
   const t=tools?.t??(name=>name),network=tools?.network;
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
@@ -98,6 +98,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       const hits=cartogramHits(layout,[x,y,x,y],'circle');
       return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
     }:tools?.single?clickMap:(_,slot)=>slot==null?[]:[+slot]);
+  const navigation=bindNavigation?.(bind);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
   // Cartogram colors are shared by circles and polygons.
@@ -810,6 +811,9 @@ export const css=`
 .stat-view[data-study=mapView] .stat-panel:has(>.map-status){grid-template-rows:auto minmax(0,1fr) auto}
 .stat-view[data-study=mapView] .map-status{grid-column:1/-1;grid-row:3;display:flex;align-items:center;gap:14px;padding:5px 10px;border-top:1px solid #889aaa55;font-size:12px;white-space:nowrap;overflow:hidden}
 .map-status>span{flex:none}
+.map-status .pan-tip{margin-left:auto;font-size:11px}
+.stat-view[data-study=mapView] .map-status{container-type:inline-size}
+@container (max-width:390px){.map-status .pan-tip{display:none}}
 .map-status>[data-map-hover]{flex:1;overflow:hidden;text-overflow:ellipsis}
 .stat-panel .map-hover{overflow:hidden;text-overflow:ellipsis;max-width:30%}
 .stat-panel svg{width:100%;height:100%;cursor:crosshair}

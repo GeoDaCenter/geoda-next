@@ -1,4 +1,5 @@
 import React from 'react';
+import {mapPan} from './panShortcut.ts';
 
 type Props = {
   keys: readonly (string | number)[];
@@ -25,6 +26,7 @@ export function MapStatus({keys, selected, hover, hovering, value, neighbors, t}
   return <footer className="map-status" data-map-status="">
     <span>{t('Observations')} {keys.length.toLocaleString()}</span>
     {selected.size > 0 && <span>{t('Selected')} {selected.size.toLocaleString()}</span>}
-    {text && <span data-map-hover="" title={text}>{text}</span>}
+    {text ? <span data-map-hover="" title={text}>{text}</span>
+      : <span className="pan-tip">{t(mapPan.tip)}</span>}
   </footer>;
 }

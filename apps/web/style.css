@@ -99,6 +99,11 @@ body {
 }
 .map-selection button:hover:enabled {background:#e6f3f3;border-color:#b6d7d9}
 .map-selection button:disabled {opacity:.45;cursor:default}
+.map-selection .pan-tip {font-size:11px;white-space:nowrap}
+.map-selection {container-type:inline-size}
+@container (max-width: 535px) {
+  .map-selection .pan-tip {display:none}
+}
 .map-selection .metrics {margin-left:auto;font-size:11px;white-space:nowrap}
 .map-selection strong {font-weight:600}
 .tools .gda-controls {

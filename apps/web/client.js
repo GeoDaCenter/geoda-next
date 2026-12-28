@@ -108,7 +108,7 @@ export async function connect(initialEpoch=0) {
       epoch++;
     }
     // Settings replies reuse the existing geometry buffers.
-    if (result.project) result.scene = { ...scene, project: result.project };
+    if (result.project) result.scene = { ...scene, project: result.project, tiles: result.tiles ?? scene.tiles };
     if (result.scene) scene = result.scene;
     if (result.selected && message.op !== 'preview' && !['preview', 'start'].includes(message.brush?.phase))
       committed = result.selected;
@@ -131,6 +131,7 @@ export async function connect(initialEpoch=0) {
       async function apply(action, value, index = 0) {
         const result = await next.command({ op: 'layer', edit: { action, index, value } });
         themed.scene.project = result.project;
+        if (result.tiles) themed.scene.tiles = result.tiles;
       }
       for (const [i, layer] of layers.entries()) {
         for (const key of ['visible', 'opacity']) {
