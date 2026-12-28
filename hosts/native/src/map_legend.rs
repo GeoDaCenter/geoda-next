@@ -454,6 +454,51 @@ fn automatic_precision_only_rounds_displayed_intervals() {
 }
 
 #[test]
+fn chicago_map_starts_with_tools_and_uses_compact_intervals() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+    let data = crate::model::load(&root.join("ChicagoCCA.geojson")).unwrap();
+    let theme = data.theme.metadata();
+    assert_eq!(data.theme.field, "2000_ASIAN");
+    let rows = theme["legend"].as_array().unwrap();
+    let labels: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            label(
+                row["label"].as_str().unwrap(),
+                &theme["mapStyle"],
+                &data.theme.method,
+            )
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "< 26.9",
+            "[26.9, 125.5)",
+            "[125.5, 742.1]",
+            "(742.1, 2339.2]",
+            "> 2339.2"
+        ]
+    );
+    let counts: Vec<_> = rows
+        .iter()
+        .map(|row| row["count"].as_u64().unwrap())
+        .collect();
+    assert_eq!(counts, [15, 16, 15, 16, 15]);
+
+    let base = Base::load(&data);
+    let mut image = Pixmap::new(2296, 520).unwrap();
+    let mut legend = Legend::default();
+    crate::map_bar::paint(&mut image, 2., &data, &base);
+    legend.paint(&mut image, 2., &data, &base);
+    assert_eq!(legend.rect[1], 34.);
+    assert_eq!(data.theme.metadata(), theme);
+    if let Some(path) = std::env::var_os("GEODA_LEGEND_CAPTURE") {
+        image.save_png(path).unwrap();
+    }
+}
+
+#[test]
 fn chicago_ties_remain_in_metadata_only() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
     let data = crate::model::load(&root.join("Carjackings.geojson")).unwrap();
