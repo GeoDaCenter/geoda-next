@@ -1,0 +1,40 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "react"
+    ],
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "allowJs": false,
+    "skipLibCheck": false
+  },
+  "include": [
+    "apps/shared/AverageChart.tsx",
+    "apps/shared/DataPreferences.tsx",
+    "apps/shared/DistanceHint.tsx",
+    "apps/shared/ExportFieldNames.tsx",
+    "apps/shared/InferenceSettings.tsx",
+    "apps/shared/LisaSaveFields.tsx",
+    "apps/shared/MapStatus.tsx",
+    "apps/shared/MergeCsv.tsx",
+    "apps/shared/MoranIsolates.tsx",
+    "apps/shared/PlotTransparency.tsx",
+    "apps/shared/RegressionVariables.tsx",
+    "apps/shared/SampleBrowser.tsx",
+    "apps/shared/SelectionTransparency.tsx",
+    "apps/shared/TimeExportGaps.tsx",
+    "apps/shared/connectDefaults.ts",
+    "apps/shared/pointPicker.ts",
+    "apps/web/WindowList.tsx",
+    "apps/shared/png.d.ts",
+    "apps/shared/request53.ts",
+    "apps/web/client.ts",
+    "apps/sql/vector-reader.ts"
+  ]
+}

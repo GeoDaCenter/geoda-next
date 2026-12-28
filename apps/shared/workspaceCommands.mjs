@@ -7,7 +7,7 @@ import {parseCRS as parseExportCRS} from './export-crs17.cjs';
 import {dbfRange,validSeparators,displayValue} from './Variable17.mjs';
 import fileTypes from './formats82.cjs';
 import httpPolicy from './http-timeout.json' with {type:'json'};
-import {endpoint53} from './request53.js';
+import {endpoint53} from './request53.ts';
 import {classicSpec,saveColumns} from './classicRegression.cjs';
 import {randomSeed128} from './preferences128.mjs';
 import {snePerplexity,methods,samplingDefaults,defaults as studyDefaults,rateKinds,analysisSpec,autoAnalysis} from './analysisViews.cjs';

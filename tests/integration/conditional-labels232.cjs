@@ -1,7 +1,7 @@
 // Only built-in box theme labels are localized. User-authored text is data.
 const assert=require('node:assert/strict');
 const {buildSync}=require('esbuild');
-const output=buildSync({entryPoints:['apps/shared/BubbleSettings.jsx'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text;
+const output=buildSync({entryPoints:['apps/shared/BubbleSettings.tsx'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text;
 const entry={exports:{}};
 new Function('module','exports','require',output)(entry,entry.exports,require);
 const {legendSpec,formattedLabel}=entry.exports;

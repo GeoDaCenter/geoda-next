@@ -5,10 +5,10 @@
   "license": "GPL-3.0-or-later",
   "main": "apps/desktop/main.cjs",
   "scripts": {
-    "typecheck": "node tools/sample-index.cjs && tsc -p tsconfig.json --noEmit && node tools/check-jsx-names.cjs",
+    "typecheck": "node tools/sample-index.cjs && node tools/check-typescript.cjs && tsc -p tsconfig.strict.json && tsc -p tsconfig.workers.json && tsc -p tsconfig.json",
     "pretest": "npm run typecheck",
     "prepare:data": "python3 tools/prepare.py",
-    "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx apps/desktop/study.jsx --bundle --minify --loader:.wgsl=text --loader:.png=dataurl --outdir=dist && node tools/classroom.cjs dist/classroom.html && node tools/maplibre.cjs dist",
+    "build:ui": "esbuild apps/desktop/toolbar.tsx apps/desktop/table.tsx apps/desktop/study.tsx --bundle --minify --loader:.wgsl=text --loader:.png=dataurl --outdir=dist && esbuild apps/shared/request53-worker.ts --bundle --outfile=dist/request53.js && esbuild tests/integration/transport53.ts --outfile=dist/transport53.js && node tools/classroom.cjs dist/classroom.html && node tools/maplibre.cjs dist",
     "build": "npm run prepare:data && node apps/sql/build.cjs --native && npm run build:ui && bash tools/cargo.sh build --release --locked",
     "prestart": "bash tools/refresh-native.sh",
     "start": "electron .",
@@ -19,7 +19,7 @@
     "test:bindings": "bash bindings/tests/check.sh",
     "test:maps": "bash tests/integration/map141.sh",
     "smoke": "electron . --smoke",
-    "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --all-targets --release --locked && python3 tools/test_sustained.py && node --test tests/integration/workbook65.test.cjs tests/integration/linked-views.test.mjs tests/integration/rectangle.test.mjs tests/integration/brush136.test.mjs tests/integration/preferences128.test.mjs tests/integration/rates124.test.mjs tests/integration/sql-ui.test.mjs tests/integration/data-ui14.test.mjs tests/integration/data-ui15.test.mjs tests/integration/stage15.test.mjs tests/integration/selection-form16.test.mjs tests/integration/Grid17.test.mjs tests/integration/calculator17.test.mjs tests/integration/shape17.test.mjs tests/integration/merge17.test.mjs tests/integration/variable17.test.mjs tests/integration/brush17.test.mjs tests/integration/export17.test.mjs tests/integration/category18.test.mjs tests/integration/calculation96.test.mjs tests/integration/selection104.test.mjs tests/integration/conditional112.test.mjs tests/integration/palette106.test.mjs tests/integration/map-commands.test.mjs tests/integration/distance120.test.mjs tests/integration/panel116.test.mjs && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
+    "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --all-targets --release --locked && python3 tools/test_sustained.py && node --test tests/integration/typescript.test.cjs tests/integration/pan-shortcut.test.mjs tests/integration/workbook65.test.cjs tests/integration/linked-views.test.mjs tests/integration/rectangle.test.mjs tests/integration/brush136.test.mjs tests/integration/preferences128.test.mjs tests/integration/rates124.test.mjs tests/integration/sql-ui.test.mjs tests/integration/data-ui14.test.mjs tests/integration/data-ui15.test.mjs tests/integration/stage15.test.mjs tests/integration/selection-form16.test.mjs tests/integration/Grid17.test.mjs tests/integration/calculator17.test.mjs tests/integration/shape17.test.mjs tests/integration/merge17.test.mjs tests/integration/variable17.test.mjs tests/integration/brush17.test.mjs tests/integration/export17.test.mjs tests/integration/category18.test.mjs tests/integration/calculation96.test.mjs tests/integration/selection104.test.mjs tests/integration/conditional112.test.mjs tests/integration/palette106.test.mjs tests/integration/map-commands.test.mjs tests/integration/distance120.test.mjs tests/integration/panel116.test.mjs && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
     "bench": "python3 tools/benchmark.py",
     "test:link": "bash tools/link.sh",
     "test:wasm": "bash tools/cargo.sh build -p geoda-plot-core --example guerry --example regression_wasm --target wasm32-unknown-unknown --release --locked && node tools/wasm.cjs && node tools/regression-wasm.cjs",
@@ -70,6 +70,9 @@
   },
   "devDependencies": {
     "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@types/sql.js": "1.16.1",
+    "@webgpu/types": "0.1.74",
     "electron": "42.9.0",
     "esbuild": "0.27.7",
     "typescript": "5.9.3"

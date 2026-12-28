@@ -108,7 +108,7 @@ fs.writeFileSync(path.join(dir,'fixture.js'),'window.fixture='+JSON.stringify(fi
 const contents=`
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Models} from './apps/shared/Models.jsx';
+import {Models} from './apps/shared/Models.tsx';
 import {sameRecipe} from './apps/shared/regression-view.cjs';
 async function verify(){
 const {views,keys,specs,betas,data,wasm}=window.fixture;

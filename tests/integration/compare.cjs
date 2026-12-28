@@ -53,8 +53,11 @@ for (const label of labels) {
   assert.deepEqual(bins(props), d.total);
   assert.deepEqual(bins(selected), d.bins);
   const counts = legend.map(() => 0);
+  // GeoDa quantiles assign ties to the middle classes. Equal and Jenks
+  // in this workflow use inclusive upper bounds throughout.
+  const split = d.theme.method === 'geoquantile' ? Math.ceil(breaks.length / 2) : 0;
   props.forEach((p, i) => {
-    const index = breaks.filter((b) => p[field] > b).length;
+    const index = breaks.filter((b, j) => j < split ? p[field] >= b : p[field] > b).length;
     counts[index]++;
     assert.equal('#' + Buffer.from(d.colors[i]).toString('hex'), legend[index].color);
   });
@@ -79,7 +82,10 @@ for (const label of labels) {
   const expected = [...fit(props), ...fit(selected), ...fit(props.filter((p) => !chosen(p)))];
   expected.forEach((v, i) => assert(within(d.statistics[i + 4], v), label + ' OLS ' + i));
 }
-assert.deepEqual(desktop.initial.theme.breaks, [23, 31, 43, 54]);
+assert.equal(desktop.initial.theme.method, 'geoquantile');
+assert.equal(desktop.initial.theme.breaks.length, 4);
+[23, 31, 43, 55].forEach((cut, i) => assert(within(desktop.initial.theme.breaks[i], cut)));
+assert.deepEqual(desktop.initial.theme.legend.map(l => l.count), [15, 17, 20, 16, 17]);
 assert.deepEqual(desktop['theme jenks'].theme.breaks, [13945, 19602, 26747]);
 assert.deepEqual(desktop['new axes'].keys, ['29', '30', '42', '56', '79', '81', '82']);
 for (const [a, b] of [

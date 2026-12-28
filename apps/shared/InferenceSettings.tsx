@@ -34,7 +34,7 @@ export function InferenceSettings(props: Props) {
   const manual = method === 'alpha';
   const threshold = manual ? Number(input) : inference.alpha;
   const valid = threshold > 0 && threshold <= 1;
-  const busy = !linked && props.busy;
+  const busy = linked === false && props.busy;
   const title = t('Inference Settings');
 
   return (
@@ -51,7 +51,7 @@ export function InferenceSettings(props: Props) {
         if (event.key === 'Escape' && !busy) close();
       }}>
       <div className="xp-row"><h3>{title} ({permutations} {t('permutations')})</h3></div>
-      {!linked && props.error && <div role="alert">{props.error}</div>}
+      {linked === false && props.error && <div role="alert">{props.error}</div>}
       {(Object.keys(methods) as Correction[]).map(key => (
         <div className="xp-row" key={key}>
           <label style={{flex:1}}>
@@ -79,7 +79,7 @@ export function InferenceSettings(props: Props) {
         ? <small role="status" data-no-joins="">{t('No neighboring pairs. There are no pseudo p-values to rank.')}</small>
         : <small>{inference.tested} {t('valid local tests')} · {t('Minimum possible pseudo p-value')} {Number((1 / (permutations + 1)).toPrecision(6))}</small>}
       <div className="xp-row">
-        {!linked && <button type="button" id="lisa46-ranked" disabled={busy || !inference.tested}
+        {linked === false && <button type="button" id="lisa46-ranked" disabled={busy || !inference.tested}
           onClick={props.ranked}>{t('Ranked Tests…')}</button>}
         <button className="lisa-main" type="submit" id={linked ? undefined : 'lisa26-apply'}
           disabled={busy || !valid}>{t('OK')}</button>

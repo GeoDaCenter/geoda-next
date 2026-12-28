@@ -57,7 +57,7 @@ def assemble(folder):
     samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())
     demo = [f"assets/demo/{name}.geojson" for name in
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
-    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
+    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.ts", "dist/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
                     "apps/shared/*.mjs",
                     "tools/map-mcp.cjs","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",

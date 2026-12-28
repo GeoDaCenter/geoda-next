@@ -9,7 +9,7 @@ const {buildSync}=require('esbuild');
 const {createElement:h}=require('react');
 const {renderToStaticMarkup:html}=require('react-dom/server');
 const component={};
-const {outputFiles}=buildSync({entryPoints:['apps/shared/Density30.jsx'],platform:'node',
+const {outputFiles}=buildSync({entryPoints:['apps/shared/Density30.tsx'],platform:'node',
   bundle:true,format:'cjs',write:false,external:['react']});
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
 const {Density30,DensityResults,densityValues,densitySpec,densitySettings}=component.exports;

@@ -19,7 +19,7 @@
 
 ## 8　多变量图
 
-[8.1](https://lanselin.github.io/introbook_vol1/topics-covered-6.html) 主题提要。[多变量图](../../apps/shared/Multi20.jsx)和 [3D 控件](../../apps/shared/Cube20.jsx) 支持变量窗口、旋转、投影和体选择。
+[8.1](https://lanselin.github.io/introbook_vol1/topics-covered-6.html) 主题提要。[多变量图](../../apps/shared/Multi20.tsx)和 [3D 控件](../../apps/shared/Cube20.tsx) 支持变量窗口、旋转、投影和体选择。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -30,7 +30,7 @@
 
 ## 9　时间与组间比较
 
-[9.1](https://lanselin.github.io/introbook_vol1/topics-covered-7.html) 主题提要。[Time Editor](../../apps/shared/Time20.jsx) 和 [分布图](../../apps/shared/Distribution19.jsx) 共用时间组。
+[9.1](https://lanselin.github.io/introbook_vol1/topics-covered-7.html) 主题提要。[Time Editor](../../apps/shared/Time20.tsx) 和 [分布图](../../apps/shared/Distribution19.tsx) 共用时间组。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -40,7 +40,7 @@
 
 ## 10　邻接与权重管理
 
-[10.1](https://lanselin.github.io/introbook_vol1/topics-covered-8.html) 主题提要。[Weights Manager](../../apps/shared/Weights22.jsx) 支持 GAL、GWT、KWT，单文件读取上限 64 MiB。
+[10.1](https://lanselin.github.io/introbook_vol1/topics-covered-8.html) 主题提要。[Weights Manager](../../apps/shared/Weights22.tsx) 支持 GAL、GWT、KWT，单文件读取上限 64 MiB。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -50,7 +50,7 @@
 
 ## 11　距离与复合权重
 
-[11.1](https://lanselin.github.io/introbook_vol1/topics-covered-9.html) 主题提要。距离阈值的界面和连通分量另见 [Threshold120](../../apps/shared/Threshold120.jsx) 及[原版距离参考](../../tests/reference/distance120.py)。
+[11.1](https://lanselin.github.io/introbook_vol1/topics-covered-9.html) 主题提要。距离阈值的界面和连通分量另见 [Threshold120](../../apps/shared/Threshold120.tsx) 及[原版距离参考](../../tests/reference/distance120.py)。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -60,7 +60,7 @@
 
 ## 12　连续权重与空间平滑
 
-[12.1](https://lanselin.github.io/introbook_vol1/topics-covered-10.html) 主题提要。[Lag22](../../apps/shared/Lag22.jsx) 显式锁定核权重的对角线和行标准化。
+[12.1](https://lanselin.github.io/introbook_vol1/topics-covered-10.html) 主题提要。[Lag22](../../apps/shared/Lag22.tsx) 显式锁定核权重的对角线和行标准化。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -70,7 +70,7 @@
 
 ## 13　全局 Moran 与随机化
 
-[13.1](https://lanselin.github.io/introbook_vol1/topics-covered-11.html) 主题提要。[Moran23](../../apps/shared/Moran23.jsx) 的 Randomization 窗口、[System 偏好](../../apps/shared/Preferences128.jsx) 与全图 OLS 检验用途不同。
+[13.1](https://lanselin.github.io/introbook_vol1/topics-covered-11.html) 主题提要。[Moran23](../../apps/shared/Moran23.tsx) 的 Randomization 窗口、[System 偏好](../../apps/shared/Preferences128.tsx) 与全图 OLS 检验用途不同。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -81,17 +81,17 @@
 
 ## 14　差值、率与时空关系
 
-[14.1](https://lanselin.github.io/introbook_vol1/topics-covered-12.html) 主题提要。时间顺序在 [Moran24](../../apps/shared/Moran24.jsx) 和 [Periods76](../../apps/shared/Periods76.jsx) 中需要分别核对。
+[14.1](https://lanselin.github.io/introbook_vol1/topics-covered-12.html) 主题提要。时间顺序在 [Moran24](../../apps/shared/Moran24.tsx) 和 [Periods76](../../apps/shared/Periods76.tsx) 中需要分别核对。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
 | [14.2](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html) · [14.2.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#differentialmorani) · [14.2.1.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#implementation-9) | 书 · 原<br>[23](results/book23/book23.json) [76](results/book76/book76.json) | Oaxaca 的 p_PHA20 − p_PHA10，I≈0.278891。2010 年原版 z≈8.37193，正文 8.371。保留未截断数值。 | 互换两期，差值和两轴反号但 I 不变。单独验证原地图与差值图的主键链接。 |
-| [14.2.2](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#EBmoranscatter) · [14.2.2.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#ebmoranimplementation) | 书 · 原另验<br>[23](results/book23/book23.json) | 图 14.5 的 DIS20 / PTOT20，粗率和 EB 标准化率的 I 为 0.2649、0.2680，z 为 10.354、10.452。[原版对照](../../tests/reference/rates132.py)中两图高高键数 152、156，14 个市镇改变象限。PHH20 / PTOT20 的 α 小于零时原版将 α 置零再计算标准误，正文说回退到原率。 | [并列两图](../../apps/shared/Rates132.jsx)须按未舍入的比率计算。核查 570 行的 MORAN_STD、MORAN_LAG、MORAN_EB，避免把最后一列当成第 6 章的 EB 平滑率。 |
+| [14.2.2](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#EBmoranscatter) · [14.2.2.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#ebmoranimplementation) | 书 · 原另验<br>[23](results/book23/book23.json) | 图 14.5 的 DIS20 / PTOT20，粗率和 EB 标准化率的 I 为 0.2649、0.2680，z 为 10.354、10.452。[原版对照](../../tests/reference/rates132.py)中两图高高键数 152、156，14 个市镇改变象限。PHH20 / PTOT20 的 α 小于零时原版将 α 置零再计算标准误，正文说回退到原率。 | [并列两图](../../apps/shared/Rates132.tsx)须按未舍入的比率计算。核查 570 行的 MORAN_STD、MORAN_LAG、MORAN_EB，避免把最后一列当成第 6 章的 EB 平滑率。 |
 | [14.3](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html) · [14.3.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#bivariatemorscat) · [14.3.1.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#creating-a-bivariate-moran-scatter-plot) · [14.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html) · [14.4.1](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation) · [14.4.2](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation-between-spatial-lags) · [14.4.3](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#space-time-regression) · [14.4.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-and-space-time-regression) | 原 · 算<br>[23](results/book23/book23.json) [100](results/book100/book100.json) | p_PHA20 和邻居 p_PHA10 的双变量 I≈−0.008251。时空相关约 −0.027918。四列保存 2,280 格，交换 X、Y 后需分别核对斜率与相关。 | 对照 OLS 的实际因变量、X 与 WX 顺序，分别核对缺一个时期和缺邻居时的完整观测集。 |
 
 ## 15　距离相关图与平滑距离散点
 
-[15.1](https://lanselin.github.io/introbook_vol1/topics-covered-13.html) 主题提要。[Pairs23](../../apps/shared/Pairs23.jsx) 的全扫描和随机抽样使用不同分母。[Rust 计算](../../crates/core/src/pairs23.rs)限制全扫描 4,000 万对、散点 20 万个。
+[15.1](https://lanselin.github.io/introbook_vol1/topics-covered-13.html) 主题提要。[Pairs23](../../apps/shared/Pairs23.tsx) 的全扫描和随机抽样使用不同分母。[Rust 计算](../../crates/core/src/pairs23.rs)限制全扫描 4,000 万对、散点 20 万个。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -101,7 +101,7 @@
 
 ## 16　Local Moran 与显著性
 
-[16.1](https://lanselin.github.io/introbook_vol1/topics-covered-14.html) 主题提要。[Lisa26](../../apps/shared/Lisa26.jsx) 被第 17–19 章复用。这里的界面缺口会影响多个课堂练习。
+[16.1](https://lanselin.github.io/introbook_vol1/topics-covered-14.html) 主题提要。[Lisa26](../../apps/shared/Lisa26.tsx) 被第 17–19 章复用。这里的界面缺口会影响多个课堂练习。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -132,7 +132,7 @@
 
 ## 19　局部连接数与分位数
 
-[19.1](https://lanselin.github.io/introbook_vol1/topics-covered-17.html) 主题提要。[Lisa29](../../apps/shared/Lisa29.jsx) 的焦点记录和检验记录是不同集合。
+[19.1](https://lanselin.github.io/introbook_vol1/topics-covered-17.html) 主题提要。[Lisa29](../../apps/shared/Lisa29.tsx) 的焦点记录和检验记录是不同集合。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|
@@ -142,7 +142,7 @@
 
 ## 20　密度聚类、核心距离与稳定性
 
-[20.1](https://lanselin.github.io/introbook_vol1/topics-covered-18.html) 主题提要。[Density30](../../apps/shared/Density30.jsx) 提供聚类分析。小样本的逐步重放不可视为任意规模已验证。
+[20.1](https://lanselin.github.io/introbook_vol1/topics-covered-18.html) 主题提要。[Density30](../../apps/shared/Density30.tsx) 提供聚类分析。小样本的逐步重放不可视为任意规模已验证。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|

@@ -1,6 +1,10 @@
 import {kernelOptions} from './kernel22.mjs';
 
 // Only the fitted window supplies coordinates. Raw axes are never public tool inputs.
+/**
+ * @param {{keys:string[], points:number[][], source:string}} embedding
+ * @param {{kind:string, threshold?:number, k?:number, power?:number, ties?:string, tieSeed?:number, kernel?:string, bandwidth?:string, diagonal?:boolean, idField?:string, name?:string}} options
+ */
 export function embeddingRequest({keys,points,source},{kind,threshold,k,power,ties,tieSeed,kernel,bandwidth,diagonal,idField,name}){
   const fixed=kind==='band'||kind==='kernel'&&bandwidth==='manual';
   if(!['band','knn','kernel'].includes(kind)||fixed&&k!=null||!fixed&&threshold!=null||

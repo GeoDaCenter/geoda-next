@@ -1,0 +1,547 @@
+import type {ModelResult, RunModel} from '../shared/types.ts';
+import {details as projectDetails} from '../shared/project-files.cjs';
+import {timeWindowBounds} from '../shared/time20.mjs';
+import {usePlotText} from '../shared/locale.tsx';
+import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.cjs';
+import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
+import {centroidDraft} from '../shared/regionalViews.cjs';
+import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,restoreLayout,studyWidth} from '../shared/view-state.cjs';
+import {geometry as windowGeometry} from '../shared/screen-rect.cjs';
+import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
+import {FloatingControls} from '../shared/WindowFrame.tsx';
+import {ProjectInfo} from '../shared/ProjectInfo.tsx';
+import {ClassicTools} from '../shared/ClassicTools.tsx';
+import menus from '../shared/toolbarMenus.json';
+import lisaExample from '../shared/lisa-example.cjs';
+import lisaKinds from '../shared/lisa26.json';
+import maps from '../shared/statmaps19.json';
+import geometry from '../shared/geometry18.json';
+import classicMaps from '../shared/classicMaps.cjs';
+
+import {WindowList} from './WindowList.tsx';
+import {menuText,studyTitle} from '../shared/translations.cjs';
+function mapItem(open: (...args: any[]) => any,t: (label: string) => string,{id,label,children,kind,facet}: ModelResult){
+  const caption=menuText(t,id,label);
+  return children?<details key={id}><summary data-command={id}>{caption}</summary>
+    {children.map((item: ModelResult)=>mapItem(open,t,item))}</details>:
+    <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{caption}</button>;
+}
+import samples from '../shared/samples.json';
+import { createPortal } from 'react-dom';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import conditional from '../shared/conditional.json';
+import groups from '../shared/commands.json';
+import { Study, labels } from '../shared/Study.tsx';
+
+function FloatingView({ item, focus, close, z, ...props }: {
+  item: ModelResult;
+  focus: any;
+  close: () => void;
+  z: any;
+  [attribute: string]: any;
+}) {
+  const t=usePlotText();
+  const drag = useRef<any>(undefined);
+  const [hidden, hide] = useState(false);
+  const pos = useRef<HTMLDivElement>(null);
+  const [caption,describe]=useState(item.savedView?.fields.join(' × '));
+  const version=item.version??0;
+  const map=item.kind==='mapView';
+  const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
+  const player=item.kind==='timePlayer';
+  const minWidth=player?412:animation?385:item.output?350:(item.restoredRect??item.savedView?.rect)?studyWidth(item.kind,660):map?360:660;
+  const preset=item.initialRect??item.arranged??item.restoredRect??item.savedView?.rect;
+  const rect=useMemo(()=>preset&&fitWindow(preset,
+    {width:innerWidth,height:innerHeight},minWidth,player?210:animation?335:440),[item,minWidth,preset,animation,player]);
+  React.useLayoutEffect(()=>{
+    const el=pos.current!;
+    item.getBounds=()=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      if(!hidden)item.bounds={x,y,width,height};
+      const bounds=item.bounds??rect;
+      if(item.outline)return {...bounds,outline:item.outline};
+      if(item.output?.moran)return {...bounds,...linkedDisplay(item)};
+      return item.role==='referenceRate'?{...bounds,mapGraph:item.mapGraph}:bounds;
+    };
+    item.snapshot=()=>{
+      const view=item.settings??item.savedView;
+      return view?{...view,rect:item.getBounds()}:null;
+    };
+    item.minimized=hidden;
+    item.minimize=()=>{item.getBounds();hide(true)};
+    item.reveal=()=>hide(false);
+    return ()=>{delete item.snapshot;delete item.getBounds;delete item.minimize;delete item.reveal};
+  },[item,hidden,rect]);
+  function down(e: React.PointerEvent<HTMLElement | SVGElement>) {
+    if (e.button!==0||(e.target as HTMLElement).closest('button,input,label,select,a,summary'))return;
+    const el = pos.current!;
+    drag.current = [e.clientX - el.offsetLeft, e.clientY - el.offsetTop];
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e: React.MouseEvent<HTMLElement | SVGElement>) {
+    if (!drag.current) return;
+    const el = pos.current!;
+    el.style.left = Math.max(0, Math.min(innerWidth - 180, e.clientX - drag.current[0])) + 'px';
+    el.style.top = Math.max(0, Math.min(innerHeight - 42, e.clientY - drag.current[1])) + 'px';
+  }
+  return (
+    <div
+      className="floating"
+      role="region"
+      aria-label={studyTitle(item,labels,t)}
+      ref={pos}
+      data-minimized={hidden}
+      onPointerDownCapture={focus}
+      style={{
+        zIndex: z,
+        ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
+        ...(player&&!hidden?{minHeight:'min(210px,74vh)'}:{}),
+        ...(animation&&!hidden?{width:'min(546px,96vw)',height:'min(396px,80vh)',minHeight:'min(335px,74vh)'}:{}),
+        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(584px,78vh)',minWidth:'min(395px,94vw)'}:{}),
+        top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
+        left: rect?rect.x:Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
+        ...(rect?{width:rect.width,height:rect.height}:{}),
+      }}
+    >
+      <div
+        className="handle"
+        onPointerDown={down}
+        onPointerMove={move}
+        onLostPointerCapture={() => (drag.current = null)}
+      >
+        <strong>{animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
+        <span>
+          {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
+        </span>
+        <button type="button" title={t(hidden?'Restore':'Minimize')} aria-label={t(hidden?'Restore':'Minimize')} onClick={()=>hidden?item.reveal():item.minimize()}>
+          {hidden ? '□' : '−'}
+        </button>
+        <button type="button" title={t('Close window')} aria-label={t('Close window')} onClick={close}>
+          ×
+        </button>
+      </div>
+      <div className="study-body">
+        <FloatingControls.Provider value={{close,minimize:()=>item.minimize(),
+          drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
+        <Study
+          {...props}
+          version={version}
+          state={{ ...props.state, output:item.output, facet: item.facet,draftFields:item.draftFields,savedView:item.savedView,movieRevision:item.movieRevision,moviePlay:item.moviePlay,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
+          record={(...[fields,options,summary])=>{
+            // A pending calculation can invalidate savedView before its child opens.
+            // Keep the independent window positions and display settings through that gap.
+            if(item.savedView?.rect)item.restoredRect??=item.savedView.rect;
+            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets);
+            if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
+          }}
+          onClose={close}
+          owner={item.id}
+          kind={item.kind}
+        />
+        </FloatingControls.Provider>
+      </div>
+    </div>
+  );
+}
+
+const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Selected As…'};
+import tableMenu from '../shared/tableMenu.json';
+const tableTools = {
+  ...Object.fromEntries(Object.entries(tableMenu).filter(([id])=>id!=='rename').map(([id,label])=>['table-'+id,label])),
+  'table-format':'Format Variable…', 'table-data':'Data Manager', 'table-columns':'Columns…',
+  'table-subset':'Save Selected As Layer…', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
+  'table-sql':'SQL Editor',
+};
+const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
+const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
+export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
+  files: (...args: any[]) => any;
+  snapshot: ModelResult;
+  automation: ModelResult;
+  restored?: ModelResult;
+  state: ModelResult;
+  query: RunModel;
+  send: (...args: any[]) => any;
+  disabled: boolean;
+  onSample: (...args: any[]) => any;
+  onOpen: (entry?: string) => void;
+  onTable: (...args: any[]) => any;
+  onShowMap: (() => void) | null;
+  onSave: () => void;
+  onSaveProject: (...args: any[]) => any;
+  saving: any;
+  onEncode: (...args: any[]) => any;
+  onCloseProject: (...args: any[]) => any;
+  demo: any;
+}) {
+  const t=usePlotText();
+  const [info,information]=useState(false);
+  const serial = useRef(restored.length),
+    bar = useRef<HTMLElement>(null);
+  const [menu, setMenu] = useState<string | null>(null),
+    [views, update] = useState<ModelResult[]>(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView: ModelResult,i: number)=>({kind:savedView.kind,id:i+1,savedView})));
+  function activate(item?: ModelResult){
+    if(!item)return;
+    item.reveal?.();
+    update((all: ModelResult[])=>all.includes(item)?[...all.filter((v: ModelResult)=>v!==item),item]:all);
+  }
+  function snapshotView(item: ModelResult){
+    const view=item.snapshot?.();
+    if(!view)return null;
+    const outlets: ModelResult=placements(item.kind,item.outlets??view.outlets);
+    for(const peer of views)if(peer.sourceId===item.id)outlets[peer.role as keyof typeof outlets]=peer.getBounds?.();
+    return {...view,...(Object.keys(outlets).length?{outlets}:{})};
+  }
+  function closeItem(item: ModelResult){
+    const source=views.find((v: ModelResult)=>v.id===item.sourceId);
+    if(source)source.outlets[item.role]={...item.getBounds?.(),closed:true};
+    for(const peer of views)if(peer.sourceId===item.id)peer.sourceId=null;
+    update((all: ModelResult[])=>all.filter((v: ModelResult)=>v!==item));
+  }
+  function publish(source: ModelResult,role: string,model: ModelResult,reopen: boolean){
+    if(!validModel(source.kind,role,model,state.rows))return;
+    update((all: ModelResult[])=>{
+      if(!all.includes(source))return all;
+      const peer=all.find((v: ModelResult)=>v.sourceId===source.id&&v.role===role);
+      source.outlets??=placements(source.kind,source.savedView?.outlets);
+      if(!model){
+        if(!peer)return all;
+        source.outlets[role]=peer.getBounds?.();
+        return all.filter((v: ModelResult)=>v!==peer);
+      }
+      if(peer){
+        peer.output=role==='outline'?{...model,outline:peer.outline}:role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
+        peer.version=(peer.version??0)+1;
+        peer.ready=false;
+        return all.slice();
+      }
+      const saved=source.outlets[role];
+      if(saved?.closed&&!reopen)return all;
+      const plan=position({width:innerWidth,height:innerHeight},source.getBounds?.()??
+        source.savedView?.rect??{y:95,height:innerHeight-116},role);
+      if(!saved?.width&&!source.arranged)source.arranged=plan.source;
+      const initialRect=saved?.width?saved:plan.map;
+      source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
+      return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,initialRect,
+        outline:saved?.outline,
+        output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
+    });
+  }
+  function infer(peer: ModelResult,version: ModelResult,action: ModelResult){
+    const source=views.find((v: ModelResult)=>v.id===peer.sourceId);
+    return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
+      (peer.version??0)===version&&(source?.onInference?.(action)??false);
+  }
+  React.useLayoutEffect(()=>{
+    snapshot.current=(owner: ModelResult)=>views.map((item: ModelResult)=>{
+      const saved=snapshotView(item);
+      if(!saved)return null;
+      const {resumeWeights,...view}=saved;
+      return item.id===owner?{...view,resumeTarget:true}:view;
+    }).filter(Boolean);
+    return ()=>{snapshot.current=null};
+  },[views,snapshot]);
+  React.useLayoutEffect(()=>{
+    if(!automation)return;
+    const describe=(item: ModelResult)=>describeWindow(item,state.epoch);
+    function lookup(id: string){
+      const found=views.find((v: ModelResult)=>describe(v).id===id);
+      if(!found)throw Error('Window closed');
+      return found;
+    }
+    automation.current={
+      showPlayer(){open('timePlayer');return true},
+      timeExport(){open('timeEditor','postgis');return true},
+      windows:(layout: ModelResult)=>views.map((item: ModelResult)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
+      windowAction(id: string,action: string){
+        const item=lookup(id);
+        if(action==='minimize')item.minimize();
+        else activate(item);
+      },
+      close(id: string){
+        closeItem(lookup(id));
+      },
+      outlineDisplay(id: string,version: ModelResult,outline: ModelResult){
+        updateOutline(lookup(id),version,outline);
+        update((all: ModelResult)=>all.slice());
+      },
+      scatterDisplay(id: string,version: ModelResult,style: ModelResult){
+        updateScatter(lookup(id),version,style);
+        update((all: ModelResult)=>all.slice());
+      },
+      referenceGraph(id: string,version: ModelResult,graph: ModelResult){
+        referenceGraph(lookup(id),version,graph);
+        update((all: ModelResult)=>all.slice());
+      },
+      analysisRows:(id: string)=>analysisRows(lookup(id) as Parameters<typeof analysisRows>[0]),
+      clusterMembers:(id: string)=>lookup(id).members,
+      lisaRun:(id: string)=>lookup(id).lisaRun,
+      infer:(id: string,version: ModelResult,action: ModelResult)=>infer(lookup(id),version,action),
+      show(view: ModelResult,id: string,allowTiles: ModelResult,lisaRun: ModelResult,movieRevision: ModelResult,moviePlay: ModelResult){
+        const prior=id?lookup(id):null;
+        const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,moviePlay,allowTiles,id:prior?.id??++serial.current,
+          version:prior?(prior.version??0)+1:0,
+          savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
+        update((all: ModelResult[])=>prior?all.filter((v: ModelResult)=>v.sourceId!==prior.id).map((v: ModelResult)=>v===prior?item:v):[...all,item]);
+        return describe(item);
+      }
+    };
+    return ()=>{automation.current=null};
+  },[automation,views,state.epoch,t]);
+  useEffect(() => {
+    const cancel = (e: KeyboardEvent | PointerEvent) => {
+      if((e.target as HTMLElement)?.closest?.('[data-classic]') && ('key' in e && e.key)!=='Escape')return;
+      if ('key' in e && e.key === 'Escape' || !bar.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const hide=()=>setMenu(null);
+    window.addEventListener('resize',hide);
+    window.addEventListener('pointerdown', cancel);
+    window.addEventListener('keydown', cancel);
+    return () => {
+      window.removeEventListener('resize',hide);
+      window.removeEventListener('pointerdown', cancel);
+      window.removeEventListener('keydown', cancel);
+    };
+  }, []);
+  useEffect(()=>{
+    const launch=(e: ModelResult)=>{
+      if(!disabled && e.detail==='heat30')open('heat30');
+      if(!disabled && e.detail==='weights22')open('weights22');
+      if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
+      if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
+      if(!disabled && e.detail==='newCategories')open('categories','newHere');
+      if(!disabled && typeof e.detail==='string'&&e.detail.startsWith('custom:'))open('categories',e.detail);
+      if(!disabled && ['editCategories','saveCategories'].includes(e.detail)) open('categories',e.detail==='saveCategories'?'save':'edit');
+      if(!disabled && Object.hasOwn(groups.Rates,e.detail)) open(e.detail);
+      if(!disabled && Object.hasOwn(geometry,e.detail)) open(e.detail,e.detail==='centers'?'mean':'display');
+    };
+    window.addEventListener('geoda-map-options',launch);
+    return ()=>window.removeEventListener('geoda-map-options',launch);
+  },[disabled]);
+  function open(kind: string, facet?: any, savedView?: any) {
+    setMenu(null);
+    if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
+    if(kind==='table-encode')return onEncode();
+    if (Object.hasOwn(tableTools,kind) || Object.hasOwn(fileTools,kind) || ['table-points','table-grid'].includes(kind)) {
+      document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
+      window.dispatchEvent(new CustomEvent('geoda-selection',{detail:kind.slice(6)}));
+      return;
+    }
+    if (kind === 'spatial-open') {
+      document.getElementById(kind)?.click();
+      return;
+    }
+    if(!savedView&&!facet&&(kind==='timePlayer'||kind==='timeEditor')){
+      const pair=kind==='timePlayer';
+      if(pair&&!state.theme?.time?.groups?.length)return;
+      const frames=timeWindowBounds(innerWidth,innerHeight);
+      const kinds=pair?['timeEditor','timePlayer']:['timeEditor'];
+      const targets=kinds.map(kind=>({kind,id:++serial.current,initialRect:pair?frames[kind as keyof typeof frames]:undefined}));
+      const match=(all: ModelResult[],kind: string)=>all.find((v: ModelResult)=>v.kind===kind&&!v.facet);
+      for(const kind of kinds)match(views,kind)?.reveal?.();
+      update((all: ModelResult[])=>{
+        const front=targets.map(v=>match(all,v.kind)??v);
+        return [...all.filter((v: ModelResult)=>!front.includes(v)),...front];
+      });
+      return;
+    }
+    const item = { kind, facet, savedView, id: ++serial.current };
+    update((prev: ModelResult[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
+  }
+  // Use the same command definitions as the main menus. The icon may
+  // narrow the list (e.g. local statistics), but never creates a second view.
+  const [popup,place]=useState<ModelResult | null>(null);
+  function shortcut(id: string,button: ModelResult){
+    const key=id==='MAP'?'map-menu':id;
+    const section=Object.hasOwn(menus.section,key)&&menus.section[key as keyof typeof menus.section];
+    const subset=key==='lisa-menu'?lisaKinds:Object.hasOwn(menus.space,key)&&menus.space[key as keyof typeof menus.space];
+    if(section||subset||id==='conditional'){
+      const title=section||(subset?'Space':'Explore');
+      if(popup?.id===id&&menu===title){setMenu(null);return;}
+      const b=button.getBoundingClientRect();
+      place({id,button,only:subset||(id==='conditional'?['conditional']:null),
+        position:{position:'fixed',left:Math.max(4,Math.min(innerWidth-270,b.left)),
+          width:Math.min(innerWidth-8,260),top:b.bottom+4,maxHeight:Math.max(88,innerHeight-b.bottom-18)}});
+      setMenu(title);
+      if(button.matches(':focus-visible'))requestAnimationFrame(()=>{
+        bar.current?.querySelector<HTMLElement>('.gda-dropdown [data-command]')?.focus();
+      });
+      return;
+    }
+    setMenu(null);
+    if(id==='OPEN')return onOpen();
+    if(id==='SAVE')return onSave();
+    if(id==='TABLE')return onTable();
+    if(id==='categories')return open('categories','edit');
+    open(id);
+  }
+  useEffect(()=>{
+    if(!menu)place(null);
+  },[menu]);
+  function navigation(e: React.KeyboardEvent) {
+    const target = e.target;
+    const toggle = (target as HTMLElement).closest('.gda-menu')?.querySelector<HTMLElement>('[data-menu]');
+    if (!toggle) return;
+    const active = toggle.dataset.menu;
+    const next = (selector: string, step: number) => {
+      const controls = [...bar.current!.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length);
+      if (!controls.length) return;
+      const i = controls.indexOf(target as HTMLElement);
+      controls[
+        i < 0 ? (step > 0 ? 0 : controls.length - 1) : (i + step + controls.length) % controls.length
+      ].focus();
+    };
+    if ('key' in e && e.key === 'Escape') {
+      setMenu(null);
+      (popup?.button||toggle).focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      next('[data-menu]', e.key === 'ArrowLeft' ? -1 : 1);
+      place(null);
+      if (menu) setMenu((document.activeElement as HTMLElement).dataset.menu ?? null);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      setMenu(active??null);
+      requestAnimationFrame(() => next('[data-command]', e.key === 'ArrowDown' ? 1 : -1));
+    } else return;
+    e.preventDefault();
+  }
+  return (
+    <>
+      <nav onKeyDown={navigation} ref={bar} className="gda-menubar" aria-label={t('Analysis tools')}>
+        {Object.entries(commands).map(([title, items]) => (
+          <div className="gda-menu" key={title}>
+            <button
+              type="button"
+              disabled={disabled||(!demo&&title==='Sample Data')||(title==='Window'&&!views.length)}
+              data-menu={title}
+              aria-expanded={menu === title}
+              onClick={() => {place(null);setMenu(menu === title && !popup ? null : title);}}
+            >
+              {t(title)} <span>▾</span>
+            </button>
+            {menu === title && (
+              <div className="gda-dropdown" style={popup?.position}>
+                {title==='Window'&&<WindowList t={t}
+                  entries={views.map((v: ModelResult)=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
+                  activate={id=>{setMenu(null);activate(views.find((v: ModelResult)=>v.id===id))}}/>}
+                {title!=='Map'&&menus.legacy[title as keyof typeof menus.legacy]?.map(({id,label,kind,facet,entry}: ModelResult)=>
+                  <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
+                    if(entry){setMenu(null);onOpen(entry)}
+                    else open(kind,facet);
+                  }}>{menuText(t,id,label)}</button>)}
+                {title==='File' && <>
+                  <button disabled={!demo} data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>{t('Open…')}</button>
+                  {demo&&<details><summary data-command="file-samples">{t('Sample Data')}</summary>
+                    {Object.entries(menuSamples).map(([id,label])=>
+                      <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
+                  </details>}
+                  <button data-command="preferences" onClick={()=>open('preferences')}>{t('Preferences…')}</button>
+                  <button disabled={saving} data-command="file-quick-save" onClick={()=>{setMenu(null);onSave()}}>{t('Save')}</button>
+                  <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSaveProject()}}>{t('Save Project')}…</button>
+                  <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>{t('Project Information')}</button>
+                  <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector<HTMLElement>('[data-tool=CLOSE]')?.click()}}>{t('Close')}</button>
+                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>{t('Export Legacy GeoDa XML (.gda)…')}</button>
+                </>}
+                {title==='Tools' && <>
+                  <button data-command="weights22" onClick={()=>open('weights22')}>{t('Weights Manager')}</button>
+                  <details><summary data-command="shape">{t('Shape')}</summary>
+                    <button data-command="table-points" onClick={()=>open('table-points')}>{t('Points from Table')}</button>
+                    <button data-command="table-grid" onClick={()=>open('table-grid')}>{t('Create Grid')}</button>
+                  </details>
+                  <button data-command="tools-join" onClick={()=>open('table-join')}>{t('Spatial Join')}</button>
+                  <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>{t('Dissolve')}</button>
+                </>}
+                {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>{t('Show Map')}</button>}
+                {title==='Map' && classicMaps.menuFor(state.theme?.profiles).map(item=>mapItem(open,t,item))}
+                {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{t(maps.mapView)}</button>}
+                {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
+                  <details key={kind}>
+                    <summary data-command={'map-'+kind}>{t(label)}</summary>
+                    {Object.entries(actions).map(([action,text])=>(
+                      <button type="button" key={action} data-command={'map-'+kind+'-'+action}
+                        onClick={()=>open(kind,action)}>{t(text)}</button>
+                    ))}
+                  </details>
+                ))}
+                {title === 'Sample Data' && (
+                  <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
+                    onClick={() => setMenu(null)}>{t('Classroom Exercises')} ↗</a>
+                )}
+                {(popup?.only?popup.only.map((id: string)=>[id,items[id as keyof typeof items]]):Object.entries(items)).map(([kind, label]: [string, string]) =>
+                  kind === 'conditional' ? (
+                    <details key={kind} open={popup?.id==='conditional'||undefined}>
+                      <summary data-command={kind}>{t(label)}</summary>
+                      {Object.entries(conditional).map(([facet, title]) => (
+                        <button
+                          key={facet}
+                          type="button"
+                          data-command={'conditional-' + facet}
+                          onClick={() => open(kind, facet)}
+                        >
+                          {t(title)}
+                        </button>
+                      ))}
+                    </details>
+                  ) : (
+                    <button type="button" key={kind} disabled={kind==='timePlayer'&&!state.theme?.time?.groups?.length} data-command={kind} onClick={()=>open(kind)}>
+                      {title==='Sample Data'?label:t(label)}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </nav>
+      {info&&<ProjectInfo read={async()=>projectDetails(await query({model:'project_info',sourceBounds:true}),files())} close={()=>information(false)}/>}
+      <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
+      {views.map((v: ModelResult, i: number) =>
+        createPortal(
+          <FloatingView
+            key={v.id}
+            item={v}
+            mapHost={{onInference:(fn: () => unknown)=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
+              infer:(action: ModelResult)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+              publish:(role: string,model: ModelResult,reopen: boolean)=>publish(v,role,model,reopen)}}
+            openSource={(field: string)=>{
+              if(v.kind==='colocation'&&v.settings?.fields.includes(field))
+                open('mapView',undefined,{kind:'mapView',fields:[field],options:{style:'unique'}});
+            }}
+            mapReady={()=>{v.ready=true}}
+            state={state}
+            query={async (spec: ModelResult)=>{
+              if(spec.model==='save_reference_rate'){
+                if(!views.includes(v))throw Error('Window closed');
+                return query(referenceEdit(v,spec as Parameters<typeof referenceEdit>[1]));
+              }
+              if(spec.model==='open_centroids'){
+                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                open('scmeans',centroidDraft(v.kind,spec,state as Parameters<typeof centroidDraft>[2]));
+                return true;
+              }
+              if(spec.model==='open_rate_variable_map'){
+                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                const view=rateVariableMap(v.kind,spec as Parameters<typeof rateVariableMap>[1],state.theme);
+                if(view)open(view.kind,undefined,view);
+                return true;
+              }
+              if(v.kind==='weights22'&&spec.model==='open_connectivity'){
+                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                open('weights22',undefined,connectivityWindow(spec,state.weightNames));
+                return true;
+              }
+              return spec.model==='weights_removal'?query({...spec,owner:state.epoch+'/'+v.id}):query(spec);
+            }}
+            send={send}
+            z={20 + i}
+            focus={() => {
+              if (i !== views.length - 1) update((a: ModelResult[]) => [...a.filter((o) => o !== v), v]);
+            }}
+            close={() => closeItem(v)}
+          />,
+          document.body,
+          v.id
+        )
+      )}
+    </>
+  );
+}

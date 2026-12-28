@@ -5,7 +5,7 @@ export PATH="$HOME/.volta/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 if [[ ! -f node_modules/maplibre-gl/dist/maplibre-gl-csp.js || ! -f node_modules/electron/index.js || ! -f node_modules/@duckdb/node-api/package.json || ! -f node_modules/@duckdb/duckdb-wasm/package.json ]]; then
     npm ci --no-fund --no-audit
 fi
-if [[ ! -f dist/maplibre-gl-csp-worker.js || ! -x target/release/geoda-winit || ! -f dist/toolbar.js || ! -f dist/table.js || ! -f dist/study.js || ! -f dist/classroom.html || ! -f assets/demo/Points.geojson || ! -f dist/sql-native/spatial.duckdb_extension || ! -f dist/sql-native/nanoarrow.duckdb_extension ]]; then
+if [[ ! -f dist/maplibre-gl-csp-worker.js || ! -x target/release/geoda-winit || ! -f dist/request53.js || ! -f dist/toolbar.js || ! -f dist/table.js || ! -f dist/study.js || ! -f dist/classroom.html || ! -f assets/demo/Points.geojson || ! -f dist/sql-native/spatial.duckdb_extension || ! -f dist/sql-native/nanoarrow.duckdb_extension ]]; then
     npm run build
 elif [[ $# == 0 ]]; then
     bash tools/refresh-native.sh

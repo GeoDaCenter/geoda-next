@@ -42,7 +42,7 @@ flowchart TB
 | [main.rs](../../hosts/native/src/main.rs) 的窗口、命令、试跑和调度在一起 | 拆为 runtime、desktop-host、web-host、独立 benchmark runner | 普通包无法从 IPC 触发测试命令、截图或无人值守退出 |
 | [gpu.rs](../../hosts/native/src/gpu.rs) 使用 AppKit、Metal、BGRA、阻塞等待，[Cargo](../../hosts/native/Cargo.toml) 只启用 Metal 与 WGSL | 将 AppKit 窗口号检查移入 macOS 测试层；按 target 选 backend，按 Surface 协商纹理格式和颜色空间。GPU 等待仅在仪器模式 | 共享 crate 在 native 和 wasm32 构建，无 AppKit、winit、文件系统或同步等待依赖 |
 | [base.rs](../../hosts/native/src/base.rs) 仅读固定国家 MVT 和本地河流、城市，使用 macOS 字体 | 资产由平台注入；解码、样式、裁剪和标签独立；使用有分发授权的字体与后备字形 | 离线可用，平移无瓦片接缝，中文、重音、DPI 切换有图像用例 |
-| [工具栏](../../apps/desktop/toolbar.jsx) 写死总数，宿主使用行文本管道 | React 组件仅依赖通用客户端，按能力和列类型启用命令。总数和统计来自带版本的摘要 | 同一组件运行在 Electron 与网页。焦点切换到另一张图时工具栏同步切换作用对象 |
+| [工具栏](../../apps/desktop/toolbar.tsx) 写死总数，宿主使用行文本管道 | React 组件仅依赖通用客户端，按能力和列类型启用命令。总数和统计来自带版本的摘要 | 同一组件运行在 Electron 与网页。焦点切换到另一张图时工具栏同步切换作用对象 |
 
 ## 3　目录和依赖方向
 

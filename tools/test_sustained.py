@@ -187,7 +187,7 @@ class Measurement(unittest.TestCase):
     def test_cost_policy(self):
         from perf_policy import choose
         self.assertEqual(choose(["docs/next/m8.md"]), "functional")
-        self.assertEqual(choose(["apps/shared/Theme.jsx"]), "quick")
+        self.assertEqual(choose(["apps/shared/Theme.tsx"]), "quick")
         self.assertEqual(choose(["hosts/native/src/gpu.rs", "README.md"]), "full")
         self.assertEqual(choose(["crates/core/src/selection.rs"]), "full")
         self.assertEqual(choose(["apps/web/renderer.wgsl"]), "full")
@@ -201,7 +201,7 @@ class Measurement(unittest.TestCase):
         self.assertEqual(decide(old, {gpu: "v1"}, ["other"]), "full")
         self.assertEqual(decide(old, {gpu: "v2"}, ["mac"]), "full")
         self.assertEqual(decide(old, {}, ["mac"]), "full")
-        self.assertEqual(decide(old, {gpu: "v1", "apps/shared/Advanced.jsx": "x"}, ["mac"]), "quick")
+        self.assertEqual(decide(old, {gpu: "v1", "apps/shared/Advanced.tsx": "x"}, ["mac"]), "quick")
         self.assertEqual(choose(["crates/core/src/dataset.rs"]), "full")
         self.assertEqual(choose(["hosts/native/src/future.rs"]), "full")
 

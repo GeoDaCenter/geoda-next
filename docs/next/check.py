@@ -380,7 +380,7 @@ def main():
     links = 0
     for md in HERE.glob("*.md"):
         for url in re.findall(r"\]\(([^)]+)\)", read(md.name)):
-            if url.startswith("https://"):
+            if url.startswith(("https://", "http://")):
                 continue
             require((HERE / url.split("#")[0]).exists(), f"{md.name} broken link {url}")
             links += 1

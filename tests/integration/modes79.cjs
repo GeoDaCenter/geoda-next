@@ -15,7 +15,7 @@ const expected={
 };
 const close=(a,b,eps=1e-10)=>assert(Number.isFinite(a)&&Math.abs(a-b)<eps,a+' vs '+b);
 const {modeFields79}=(()=>{
-  const bundle=require('esbuild').buildSync({entryPoints:['apps/shared/Modes79.jsx'],platform:'node',external:['react'],bundle:true,format:'cjs',write:false});
+  const bundle=require('esbuild').buildSync({entryPoints:['apps/shared/Modes79.tsx'],platform:'node',external:['react'],bundle:true,format:'cjs',write:false});
   const component={};
   require('node:vm').runInNewContext(bundle.outputFiles[0].text,{module:component,require});
   return component.exports;

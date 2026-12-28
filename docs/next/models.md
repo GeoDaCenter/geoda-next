@@ -68,7 +68,7 @@ GEODA_REFRESH_REFERENCE=1 npm run test:m5
 ```
 
 - [数据提取](../../tests/reference/chicago_geo.py)使用原版 BuildTools/CommonDistFiles/web_plugins/samples.sqlite。原版哈希和样例 SHA-256 记录在验收文件中。原版参照通过[独立驱动](../../tests/reference/models.py)调用 GeoDa 4052f761 的 C++ 邻接、回归、聚类、箱线和 LOWESS 代码，原版应用的 GUI 没有参与逐项回放。空间回归另对照[独立的剖面似然计算](../../tests/reference/chicago-ml.json)，OLS 另对照 M4 入口的有理数计算。
-- [桌面](../../tests/integration/desktop-models.cjs)与[浏览器](../../tests/integration/models.js)打开内置样例、操作下拉框并运行模型。依次验证九类独立分析窗口和 11 个选择来源。每次核对三幅 GPU 地图的 77 个区域、表格、结果视图及反向选区。另验三维旋转复位和条件图切换。这组教学检查依次打开桌面分析窗口，24 窗口吞吐量另测。
+- [桌面](../../tests/integration/desktop-models.cjs)与[浏览器](../../tests/integration/models.ts)打开内置样例、操作下拉框并运行模型。依次验证九类独立分析窗口和 11 个选择来源。每次核对三幅 GPU 地图的 77 个区域、表格、结果视图及反向选区。另验三维旋转复位和条件图切换。这组教学检查依次打开桌面分析窗口，24 窗口吞吐量另测。
 - [数值验收](../../tests/integration/verify-models.py)核对 Desktop 与 Web 的 979 个数值，最大差异为 0。原版空间参数最大差异 8.32 × 10⁻⁸，拟合值及残差逐行最大差异小于 0.00244 美元，门限为 0.01 美元。箱线五数完全一致，LOWESS 的 77 个拟合值最大差异小于 6.2 × 10⁻¹¹。其余可视化核对选择与控件行为。10 个数值反例和 5 个联动反例均被拦截。
 - 回归限完整数值列、1 到 16 个解释变量，含截距的设计矩阵最多 200 万个单元。空间极大似然需要无孤岛的对称二元邻接。512 行以内使用稠密算法，更大样本采用稀疏近似。**Sparse ML (approx.)** 报告列出对数行列式估计标准误、迭代数和相对残差。估计不稳定时会报错。Chicago 数值误差仅针对小样本路径。
 - Ward 和 K Means 支持 1 到 32 个完整数值变量、2 到 20 组，行数乘变量数不超过 100 万。超过 160 行时，树状图展示最上层 159 次合并，点击分支仍选中该分支下的全部记录。超过 3000 个点或区域时聚类地图和模型点图使用 Canvas 缓存底层，保留源行索引。LOWESS 重现 macOS 原版的鲁棒权重约定，未核对其他标准库实现。

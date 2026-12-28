@@ -6,7 +6,7 @@ esbuild.buildSync({entryPoints:['tools/web-database.cjs'],platform:'node',bundle
 fs.copyFileSync('node_modules/postgres/package.json','dist/postgres-package.json');
 fs.mkdirSync(out + 'guerry', { recursive: true });
 esbuild.buildSync({
-  entryPoints: { app: 'apps/web/main.js', worker: 'apps/web/worker.js', 'sql-worker': 'apps/web/sql-worker.js' },
+  entryPoints: { app: 'apps/web/main.ts', worker: 'apps/web/worker.ts', 'sql-worker': 'apps/web/sql-worker.ts' },
   bundle: true,
   minify: true,
   format: 'esm',
@@ -15,7 +15,7 @@ esbuild.buildSync({
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');
-fs.copyFileSync('apps/shared/request53.js',out+'request53.js');
+esbuild.buildSync({entryPoints:['apps/shared/request53-worker.ts'], bundle:true, outfile:out+'request53.js'});
 fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
 const samples = Object.keys(require('../apps/shared/samples.json'));
 for (const name of samples)
@@ -56,7 +56,7 @@ const assets = [
     .map((name) => 'guerry/' + name),
 ];
 const manifest = Object.fromEntries(assets.map((name) => [name, digest(fs.readFileSync(out + name))]));
-const template = fs.readFileSync('apps/web/offline.js', 'utf8');
+const template = esbuild.transformSync(fs.readFileSync('apps/web/offline.ts', 'utf8'), {loader:'ts'}).code;
 const version = digest(JSON.stringify(manifest) + template);
 fs.writeFileSync(
   out + 'offline.js',

@@ -75,6 +75,8 @@ npm test
 npm start
 ```
 
+桌面和 Web 界面及浏览器集成测试使用 `.ts` 和 `.tsx`。运行 `npm run typecheck` 可检查 `apps/`、`tests/`、`tools/` 下的 TypeScript 源文件，并阻止新增 `.js` 或 `.jsx` 文件。所有迁移文件均启用 `strict`，包括隐式 `any` 和空值检查。检查脚本会拒绝关闭严格选项、跳过文件检查或遗漏源文件。`tsconfig.strict.json` 和 `tsconfig.workers.json` 对原有核心模块和 Worker 额外检查索引访问和可选属性（`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`）。Node 脚本保留 `.cjs` 和 `.mjs` 扩展名，TypeScript 从导入的 JavaScript 模块推断接口，但不检查这些模块的实现。浏览器加载的 JavaScript 由 esbuild 生成。
+
 Desktop 当前打包 macOS arm64 的 DuckDB Native。首次构建若没有通过校验的扩展缓存，需联网下载固定版本的 DuckDB 扩展。构建后可离线使用 SQL 和 Spatial。
 
 `npm run build` 生成并验证示例、打包 React、编译 release Rust 应用。修改源码后重新执行。构建脚本优先使用可选的本机 `.local/rust/bin` 与 `.local/cargo`，不存在时使用系统 Rust 和默认 Cargo 缓存。工具链、生成的 Points、编译输出和用户配置都不进入 Git。

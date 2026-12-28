@@ -13,7 +13,7 @@ const specs={
 };
 const {native:{pca,mds,data}}=exercise(specs);
 const {outputFiles}=buildSync({
-  stdin:{contents:"export * from './apps/shared/PCA17.jsx'; export * from './apps/shared/MDS17.jsx';",
+  stdin:{contents:"export * from './apps/shared/PCA17.tsx'; export * from './apps/shared/MDS17.tsx';",
     resolveDir:process.cwd()},
   platform:'node',bundle:true,format:'cjs',write:false,external:['react']
 });

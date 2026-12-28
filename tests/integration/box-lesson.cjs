@@ -39,7 +39,7 @@ async function boxAction(action, argument) {
   const upper=q3+argument*(q3-q1);
   const lo=Math.min(min,q1-argument*(q3-q1)), hi=Math.max(max,upper);
   const canvas=chart(), rect=canvas.getBoundingClientRect();
-  // Box Plot graph bounds in Explore.jsx. Brush from above the maximum
+  // Box Plot graph bounds in Explore.tsx. Brush from above the maximum
   // to the computed fence, never inject row numbers or selection state.
   const bottom=27+(hi-upper)/(hi-lo)*(canvas.clientHeight-67);
   for(const [type,x,y] of [['down',1,1],['up',canvas.clientWidth-1,bottom]]) {

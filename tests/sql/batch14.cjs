@@ -90,8 +90,8 @@ async function browser(connect, database, samples, sql) {
 
 async function web(paths, temp) {
   const contents = `
-    import {connect} from './apps/web/client.js';
-    import {database} from './apps/web/database.js';
+    import {connect} from './apps/web/client.ts';
+    import {database} from './apps/web/database.ts';
     const done = x => fetch('/out', {method:'POST', body:JSON.stringify(x)});
     (${browser})(connect,database,${JSON.stringify(samples)},${JSON.stringify(sql)})
       .then(done,e=>done({error:e.message, stack:e.stack}));`;

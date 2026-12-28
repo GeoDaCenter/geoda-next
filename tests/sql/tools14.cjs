@@ -149,7 +149,7 @@ async function web(run = exercise, payload = ipc) {
     assets.set('/sql/'+name,fs.readFileSync('dist/web/sql/'+name));
   assets.set('/test.js',require('esbuild').buildSync({
     stdin:{resolveDir:process.cwd(),contents:`
-      import {createEngine} from './apps/sql/web.js';
+      import {createEngine} from './apps/sql/web.ts';
       import {createTools} from './apps/shared/data-tools.cjs';
       fetch('/data').then(r=>r.arrayBuffer()).then(data=>(${run})(createEngine,createTools,new Uint8Array(data)))
         .then(result=>postMessage(result),e=>postMessage({error:e.message+' '+e.stack}));`},

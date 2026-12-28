@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.strict.json",
+  "compilerOptions": {
+    "types": [],
+    "lib": [
+      "ES2022",
+      "WebWorker",
+      "WebWorker.Iterable"
+    ]
+  },
+  "include": [
+    "apps/web/offline.ts",
+    "apps/web/worker.ts",
+    "apps/shared/request53-worker.ts",
+    "tests/integration/transport53.ts"
+  ]
+}

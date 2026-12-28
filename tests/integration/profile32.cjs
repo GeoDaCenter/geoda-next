@@ -12,7 +12,7 @@ const out=process.argv[2];
 assert(out,'Supply an output directory');
 fs.mkdirSync(out,{recursive:true});
 const bundle=buildSync({stdin:{resolveDir:process.cwd(),contents:
-  "export {makeScene} from './apps/shared/Explore.jsx'; export {partitionDefaults,moveCluster} from './apps/shared/Partition18.jsx';"},
+  "export {makeScene} from './apps/shared/Explore.tsx'; export {partitionDefaults,moveCluster} from './apps/shared/Partition18.tsx';"},
   bundle:true,write:false,loader:{'.wgsl':'text'},platform:'node',format:'cjs'});
 const mod={};
 new Function('module','require',bundle.outputFiles[0].text)(mod,require);

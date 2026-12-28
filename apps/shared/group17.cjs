@@ -5,6 +5,11 @@ const {ident} = require('../sql/common.cjs');
 const functions = new Map([['count','count'],['avg','avg'],['max','max'],['min','min'],
   ['sum','sum'],['stddev','stddev_pop'],['median','median']]);
 
+/**
+ * @param {{group?:string, aggregate?:string, column?:string, additional?:string[], original?:boolean}} options
+ * @param {{name:string, type?:string, numeric?:boolean}[]} fields
+ * @param {number[][]} [members]
+ */
 function groups({group,aggregate='count',column,additional=[],original=false},fields,members) {
   const dissolve = members !== undefined;
   const fn = functions.get(aggregate);

@@ -46,7 +46,7 @@ async function drive53(step,text){
         if(opts?.name!=='geoda-public-source'){
           super(url,opts);return;
         }
-        super(location.protocol==='file:'?'../../tests/integration/transport53.js':'./transport53.js',opts);
+        super(location.protocol==='file:'?'../../dist/transport53.js':'./transport53.js',opts);
         workers++;
         super.postMessage({fixture:text});
       }
