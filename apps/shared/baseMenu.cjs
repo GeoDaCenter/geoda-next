@@ -1,6 +1,8 @@
 // The map toolbar owns the quick choices. The dialog is also available
 // from the map's context menu and independent analysis windows.
 const styles=require('./baseStyles.json');
+// Matches BaseStyle::default for the main map. An existing project can override any setting.
+const defaultBase=Object.freeze({source:'earth',labels:true,rivers:true,monochrome:false,transparency:0});
 function baseMenu(p,choose,t=x=>x){
   const current=p.background&&p.coverage?p.baseMap?.source??'maplibre':'none';
   const item=(id,label,enabled=true)=>({id:'base-'+id,label:t(label),enabled,click:()=>choose(id)});
@@ -22,7 +24,7 @@ function baseChoice(p,id){
   if(id==='none')return {action:'background',index,value:false};
   if(!['atlas','earth','maplibre'].includes(id)&&!Object.hasOwn(styles,id))throw Error('Unknown basemap');
   return {action:'basemap',index,value:{
-    labels:true,rivers:true,monochrome:false,transparency:69,...p.baseMap,source:id
+    ...defaultBase,...p.baseMap,source:id
   }};
 }
-module.exports={baseMenu,baseChoice};
+module.exports={baseMenu,baseChoice,defaultBase};

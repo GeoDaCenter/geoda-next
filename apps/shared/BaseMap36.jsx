@@ -2,6 +2,7 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {onlineThemes} from './mapCommands.mjs';
+import {defaultBase} from './baseMenu.cjs';
 import {createPortal} from 'react-dom';
 
 // Schematic previews keep the picker usable without contacting a tile server.
@@ -24,14 +25,13 @@ function Preview({id}){
   </svg>;
 }
 
-export function BaseMap36({project,change,close,live=false}) {
+export function BaseMap36({project,change,close,live=false,local=false}) {
   const t=usePlotText();
   const dialog=useRef(null);
   const supported=project.mapLibreCoverage??project.coverage;
-  const initial={
-    source:supported?'maplibre':'earth',labels:true,rivers:true,monochrome:false,transparency:69
-  };
-  const [base,update]=useState(()=>project.baseMap??initial);
+  // Independent analysis windows keep their own transparency preset.
+  const initial=local?{...defaultBase,transparency:69}:defaultBase;
+  const [base,update]=useState(()=>project.baseMap??(supported?{...initial,source:'maplibre'}:initial));
   const [visible,show]=useState(project.background&&project.coverage);
   const patch=value=>update(previous=>({...previous,...value}));
   const source=visible?base.source:'none';
@@ -132,7 +132,7 @@ export function BaseMap36({project,change,close,live=false}) {
       <footer>
         {!live&&<>
           <button type="button" onClick={close}>{t('Cancel')}</button>
-          <button type="button" id="base36-reset" onClick={()=>{update(initial);show(false)}}>{t('Reset')}</button>
+          <button type="button" id="base36-reset" onClick={()=>{update(initial);show(!local)}}>{t('Reset')}</button>
         </>}
         <button type="submit" id="base36-apply">{t(live?'Close':'Apply')}</button>
       </footer>

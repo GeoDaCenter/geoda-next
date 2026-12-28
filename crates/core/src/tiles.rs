@@ -38,6 +38,17 @@ pub struct BaseStyle {
     pub labels: bool,
     transparency: u8,
 }
+impl Default for BaseStyle {
+    fn default() -> Self {
+        Self {
+            source: Source::Earth,
+            monochrome: false,
+            rivers: true,
+            labels: true,
+            transparency: 0,
+        }
+    }
+}
 impl BaseStyle {
     pub fn validate(self) -> Result<Self, String> {
         if self.transparency > 100 {
@@ -56,11 +67,9 @@ impl crate::model::Data {
             return Err("Choose a basemap first.".into());
         }
         let mut style = self.base_style.unwrap_or(BaseStyle {
+            // Legacy projects without an explicit style used the regional tiles.
             source: Source::MapLibre,
-            monochrome: false,
-            rivers: true,
-            labels: true,
-            transparency: 0,
+            ..BaseStyle::default()
         });
         style.transparency = transparency;
         self.base_style = Some(style.validate()?);
@@ -423,7 +432,15 @@ mod tests {
         )
         .unwrap();
         let original = data.save().unwrap();
-        assert!(!data.coverage());
+        assert!(!covers(data.extent));
+        assert!(data.basemap());
+        assert_eq!(data.metadata()["baseMap"]["source"], "earth");
+        assert_eq!(data.metadata()["baseMap"]["transparency"], 0);
+        assert_eq!(data.map_opacity(), 1.);
+        let mut legacy: Value = serde_json::from_slice(&original).unwrap();
+        legacy.as_object_mut().unwrap().remove("base_style");
+        let restored = Data::from_project(&serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert!(restored.base_style.is_none() && !restored.basemap());
         assert_eq!(
             Data::from_project(&original).unwrap().save().unwrap(),
             original

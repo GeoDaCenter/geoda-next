@@ -118,6 +118,7 @@ impl Data {
                 }
             }
         }
+        let spatial = dataset.epsg != 0 && lo[0].is_finite();
         if !lo[0].is_finite() {
             lo = [-1., -1.];
             hi = [1., 1.];
@@ -146,7 +147,7 @@ impl Data {
                 opacity: 1.,
             }],
             background: true,
-            base_style: None,
+            base_style: spatial.then(crate::tiles::BaseStyle::default),
             camera: [0.5, 0.5, 1.],
             map_tool: Default::default(),
             bounds: extent,

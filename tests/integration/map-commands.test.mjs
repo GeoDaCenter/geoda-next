@@ -640,7 +640,9 @@ test('Map tools validate edits before submitting any mutation',()=>{
     ['palette',{colors:['#nope','#ffffff']}],['palette',{colors:['#123456','#111111','#dddddd']}],
     ['palette',{preset:'lagoon',colors:['#112233','#445566']}],['state',{script:'x'}]
   ])assert.throws(()=>cmd(...pair));
-  assert.equal(cmd('basemap',{source:'dark',online:true}).value.transparency,69);
+  assert.equal(cmd('basemap',{source:'dark',online:true}).value.transparency,0);
+  const saved={...state,project:{...state.project,baseMap:{source:'earth',transparency:37}}};
+  assert.equal(mapCommand('geoda_map_basemap',{source:'atlas'},saved).value.transparency,37);
   assert.equal(cmd('layer',{index:0,visible:false}).value,false);
 });
 test('legend placement and appearance share one edit and reject invalid coordinates',()=>{
