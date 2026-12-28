@@ -2,7 +2,8 @@
 // are rebuilt on changes to the scene or viewport, never on a brush.
 use crate::model::{Data, Kind, Layout, Scene};
 use fontdue::Font;
-use geoda_plot_core::tiles::{Basemap, BaseStyle, Line};
+use geoda_plot_core::tiles::{Basemap, BaseStyle, Line, TileView};
+use std::cell::RefCell;
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 pub struct Base {
@@ -10,7 +11,7 @@ pub struct Base {
     pub map_alpha: [u8; 2],
     pub zh: bool,
     extent: [f64; 4],
-    map: Basemap,
+    map: RefCell<(TileView, Basemap)>,
     style: Option<BaseStyle>,
     font: Font,
     online: Option<([f32;3], [f32;4], Pixmap)>,
@@ -18,7 +19,7 @@ pub struct Base {
 
 impl Base {
     pub fn load(data: &Data) -> Self {
-        let map = data.tiles();
+        let map = RefCell::new((data.tile_view(), data.tiles()));
         let font = std::env::var_os("GEODA_FONT")
             .into_iter()
             .chain(
@@ -47,7 +48,8 @@ impl Base {
         let tiles = |s: BaseStyle| (s.source, s.labels, s.rivers, s.monochrome);
         if self.extent != extent || self.style.map(tiles) != style.map(tiles) {
             self.online=None;
-            self.map = Basemap::styled(extent, style);
+            let view = TileView::new(extent, [0.5, 0.5, 1.], 0.);
+            *self.map.get_mut() = (view, Basemap::in_view(extent, style, view));
             self.extent = extent;
         }
         self.style = style;
@@ -107,8 +109,21 @@ impl Base {
         };
         let [w, h] = l.size;
         let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32).unwrap();
+        // Preview pans, resize and committed cameras all paint through here.
+        // Keep the projected paths in dataset coordinates for every window.
+        if k.is_map() && layer {
+            let span = (f64::from(w / l.scale[0]) * self.extent[2])
+                .max(f64::from(h / l.scale[1]) * self.extent[3]);
+            let view = TileView::new(self.extent, data.camera, span);
+            let mut cache = self.map.borrow_mut();
+            if cache.0 != view {
+                *cache = (view, Basemap::in_view(self.extent, self.style, view));
+            }
+        }
+        let cache = self.map.borrow();
+        let map = &cache.1;
         pix.fill(if k.is_map() && layer {
-            let [r, g, b] = self.map.palette.water;
+            let [r, g, b] = map.palette.water;
             Color::from_rgba8(r, g, b, 255)
         } else if k==Kind::Map {
             let [r,g,b]=data.theme.map_background_or(if self.dark { [20, 29, 39] } else { [255; 3] });
@@ -160,15 +175,15 @@ impl Base {
         };
         if k.is_map() {
             if layer {
-                for paths in &self.map.land {
+                for paths in &map.land {
                     // Tile clipping edges do not represent national borders.
-                    draw(paths, true, self.map.palette.land);
+                    draw(paths, true, map.palette.land);
                 }
-                if let Some([roads,borders])=self.map.transport {
-                    draw(&self.map.roads,false,roads);
-                    draw(&self.map.borders,false,borders);
+                if let Some([roads,borders])=map.transport {
+                    draw(&map.roads,false,roads);
+                    draw(&map.borders,false,borders);
                 }
-                draw(&self.map.rivers, false, self.map.palette.river);
+                draw(&map.rivers, false, map.palette.river);
                 let mut used: Vec<[f32; 3]> = vec![];
                 let margin = Self::map_margin(k, l.size, data);
                 let normalized = |x: f32, y: f32| {
@@ -177,7 +192,7 @@ impl Base {
                         (y - l.origin[1]) / l.scale[1],
                     ]
                 };
-                for (p, name) in &self.map.cities {
+                for (p, name) in &map.cities {
                     let [x, y] = l.point(*p);
                     let right = x + name
                         .chars()
@@ -512,13 +527,37 @@ mod tests {
     }
 
     #[test]
+    fn pan_reloads_local_atlas_features_without_changing_the_dataset() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let mut d = crate::model::load(&dir.join("ChicagoCCA.geojson")).unwrap();
+        let [ox, oy, dx, dy] = d.extent;
+        let base = Base::load(&d);
+        let has_city = |name| base.map.borrow().1.cities.iter().any(|(_, city)| city == name);
+        for (name, lon, lat) in [("Seattle", -122.33, 47.61), ("Boston", -71.06, 42.36)] {
+            assert!(!has_city(name));
+            let [x, y] = crate::model::project([lon, lat]);
+            d.camera = [((x - ox) / dx) as f32, ((y - oy) / dy) as f32, 1.];
+            let layout = crate::gpu::project_layout(&d, Kind::Map, [1146., 893.]);
+            base.image(Kind::Map, layout, 1., true, &d);
+            assert!(has_city(name));
+        }
+        assert_eq!(d.extent, [ox, oy, dx, dy]);
+    }
+
+    #[test]
     fn offline_layers_and_frequency_labels() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
         let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
         let mut b = Base::load(&d);
-        assert!(!b.map.cities.is_empty() && !b.map.land.is_empty() && !b.map.rivers.is_empty());
+        {
+            let map = &b.map.borrow().1;
+            assert!(!map.cities.is_empty() && !map.land.is_empty() && !map.rivers.is_empty());
+        }
         b.set_map([-1., -1., 0.1, 0.1], None);
-        assert!(b.map.land.is_empty() && b.map.rivers.is_empty() && b.map.cities.is_empty());
+        {
+            let map = &b.map.borrow().1;
+            assert!(map.land.is_empty() && map.rivers.is_empty() && map.cities.is_empty());
+        }
         b.set_map(d.extent, None);
         for size in [[285., 199.], [858., 430.]] {
             let layout = |kind| d.layout(kind, size, [0., 0., 1.]);

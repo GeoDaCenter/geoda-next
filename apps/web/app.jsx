@@ -14,6 +14,7 @@ import {readTablePreview} from '../shared/DataTools.mjs';
 import {SaveProject} from '../shared/SaveProject.jsx';
 import {projectFiles,projectName} from '../shared/project-files.cjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
+import {mapPan} from '../shared/panShortcut.ts';
 import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
 import mapInfo from '../shared/mapinfo208.cjs';
 import fileTypes from '../shared/formats82.cjs';
@@ -993,7 +994,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       draw();
     }
     showBox(g.el, g.prior);
-    if(!g.tool)command({ op: 'cancel' });
+    if(!g.tool&&!g.shortcut)command({ op: 'cancel' });
   }
   function dismiss(el) {
     if (gesture.current?.el === el) cancel();
@@ -1045,7 +1046,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       const r = e.currentTarget.getBoundingClientRect();
       const [x, y, z] = pending ?? project.camera;
       const unit = e.deltaMode === 1 ? 10 : e.deltaMode === 2 ? r.height : 1;
-      const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z * Math.exp(-0.006 * e.deltaY * unit)));
+      const scale = Math.max(project.minZoom??MIN_ZOOM, Math.min(MAX_ZOOM, z * Math.exp(-0.006 * e.deltaY * unit)));
       if (scale === z) return;
       const [fw,fh] = e.currentTarget.fit ?? [r.width,r.height];
       const delta = 1 / z - 1 / scale;
@@ -1075,13 +1076,18 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const r = el.getBoundingClientRect();
     const tool=isMap(view)?(space.current?'pan':project.mapTool):undefined;
-    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], tool?undefined:retained.current.get(el)?.box,
+    const shortcut=isMap(view)&&tool!=='pan'&&mapPan.matches(e);
+    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], tool||shortcut?undefined:retained.current.get(el)?.box,
       tool?(tool==='pan'?'line':'rectangle'):el.dataset.selectionShape);
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
     el.dataset.brushing = 'true';
-    gesture.current = { ...g, el, view, r, tool, size: el.fit ?? [r.width, r.height],
+    gesture.current = { ...g, el, view, r, tool, shortcut, size: el.fit ?? [r.width, r.height],
       camera: panCamera.current ?? project.camera };
     if (tool==='pan') el.dataset.panning='true';
+    if(shortcut){
+      gesture.current.prior=retained.current.get(el)?.box;
+      return;
+    }
     if (!g.moving) showBox(el, null);
     if(!tool)command({ op: 'begin', mode: g.mode });
   }
@@ -1102,6 +1108,18 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     const { view, r, size } = g;
     const p = [e.clientX - r.left, e.clientY - r.top],
       box = advance(g, p);
+    // A modifier release cannot turn an active pan into a selection or zoom.
+    if(g.shortcut){
+      if(g.moved){
+        g.tool='pan';
+        g.shortcut=false;
+        showBox(el,null);
+        el.dataset.panning='true';
+      }else if(final&&!g.tool){
+        showBox(el,null);
+        command({op:'begin',mode:g.mode});
+      }
+    }
     if (!g.moved && g.moving) {
       if (final) cancel();
       return;
@@ -1139,7 +1157,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         const [x,y,z]=project.camera;
         const world=([a,b])=>[x+(a-r.width/2)/size[0]/z,y+(b-r.height/2)/size[1]/z];
         const frame=[Math.max(1,r.width-34)/size[0],Math.max(1,r.height-24)/size[1]];
-        const reverse=e.shiftKey||e.metaKey||e.ctrlKey;
+        const reverse=g.shortcut||e.shiftKey||e.metaKey||e.ctrlKey;
         editLayer({action:'navigate',value:{tool:g.tool,a:world(g.anchor),b:world(p),click:!g.moved,frame,reverse}});
       } else if(g.tool!=='zoomOut')showBox(el,box);
       return;
@@ -1410,6 +1428,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
                       disabled={loading||(label==='Undo'&&!data.undo)}
                       onClick={()=>changeSelection(label.toLowerCase())}>{mapText(label)}</button>)}
                 </div>
+                <span className="pan-tip">{mapText(mapPan.tip)}</span>
                 <div className="metrics" role="status">
                   <strong>{selected.length.toLocaleString()} / {rowCount.toLocaleString()} {mapText('selected')}</strong>
                 </div>
@@ -1436,7 +1455,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       {brushMenu && <BrushMenu menu={brushMenu} close={()=>setBrushMenu(null)} choose={chooseBrush}/>}
       <div className="hintbar">
         {noPlots?<span>Map → Show Map</span>:<span>
-          {mapText('Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift-click to toggle on maps · Shift-drag to add · ⌥ subtract · ⌘ toggle · Esc clear')}
+          {mapText('Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift-click to toggle on maps · Shift-drag to add · Alt/Option to subtract · Esc clear')}
         </span>}
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>
       </div>

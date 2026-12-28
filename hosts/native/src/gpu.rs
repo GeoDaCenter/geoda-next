@@ -262,10 +262,10 @@ pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout 
 
 // Keep the map position under the cursor fixed unless it would pan beyond
 // the limits of the common extent.
-pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32, bounds: [[f32;2];2]) -> [f32; 3] {
+pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32, bounds: [[f32;2];2], min_zoom: f32) -> [f32; 3] {
     let old = camera[2];
-    use geoda_plot_core::navigate33::{MIN_ZOOM, MAX_ZOOM};
-    let z = (old * (dy * 0.006).exp()).clamp(MIN_ZOOM, MAX_ZOOM);
+    use geoda_plot_core::navigate33::MAX_ZOOM;
+    let z = (old * (dy * 0.006).exp()).clamp(min_zoom, MAX_ZOOM);
     for j in 0..2 {
         let p = (cursor[j] - layout.origin[j]) / layout.scale[j] - camera[j];
         camera[j] = (camera[j] + p * (1. - old / z)).clamp(bounds[j][0], bounds[j][1]);
@@ -1392,9 +1392,117 @@ mod tests {
             scale: [80., 80.],
         };
         let fit = [0.5, 0.5, 1.];
-        let c = zoom_camera(fit, layout, [0., 100.], 100., [[0.,1.];2]);
+        let c = zoom_camera(fit, layout, [0., 100.], 100., [[0.,1.];2], 1./16.);
         let offset = 0.625 * (1. - 1. / c[2]);
         assert_eq!([c[0], c[1]], [0.5 - offset, 0.5 + offset]);
+    }
+
+    #[test]
+    fn chicago_wheel_and_gestures_reach_national_extent() {
+        use geoda_plot_core::navigate33::{Gesture, MapTool};
+        use geoda_plot_core::tiles::Source;
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/demo/ChicagoCCA.geojson");
+        let mut d = crate::model::load(&file).unwrap();
+        let size = [1146., 893.];
+        let layout = |d: &Data| project_layout(d, Kind::Map, size);
+        let key = d.table.dataset().keys[0].clone();
+        d.table.rows("0", "replace", &[key]).unwrap();
+        let mask = d.table.store.bits().to_vec();
+        let mut base = Base::load(&d);
+        let [ox, oy, dx, dy] = d.extent;
+        let point = |lon, lat| {
+            let [x, y] = crate::model::project([lon, lat]);
+            [((x - ox) / dx) as f32, ((y - oy) / dy) as f32]
+        };
+        let local = d.tiles();
+        assert!(!local.roads.is_empty());
+        assert!(!local.cities.iter().any(|(_, name)| name == "Seattle"));
+        let gesture = |tool, a, b| Gesture {
+            tool,
+            a,
+            b,
+            frame: None,
+            click: a == b,
+            reverse: false,
+        };
+        d.map_tool = MapTool::ZoomOut;
+        for _ in 0..8 {
+            d.navigate(gesture(d.map_tool, [0.5; 2], [0.5; 2])).unwrap();
+        }
+        assert_eq!(d.camera[2], 1. / 256.);
+        let center = point(-115., 48.);
+        d.map_tool = MapTool::Pan;
+        d.navigate(gesture(d.map_tool, center, [0.5; 2])).unwrap();
+        let l = layout(&d);
+        for [lon, lat] in [
+            [-124., 48.],
+            [-67., 45.],
+            [-81., 25.],
+            [-157., 21.],
+            [-165., 65.],
+        ] {
+            let [x, y] = l.point(point(lon, lat));
+            assert!(
+                x > 230. && x < size[0] && y > 34. && y < size[1] - 32.,
+                "{lon} {lat} {x} {y}"
+            );
+        }
+        for source in [Source::Atlas, Source::Earth, Source::Bright] {
+            d.base_style.as_mut().unwrap().source = source;
+            base.set_map(d.extent, d.base_style);
+            let map = base.image(Kind::Map, l, 1., true, &d);
+            let t = d.tiles();
+            assert!(t
+                .cities
+                .iter()
+                .any(|(_, name)| name == "Seattle" || name == "Los Angeles"));
+            assert!(!t.rivers.is_empty());
+            assert_eq!(!t.borders.is_empty(), source != Source::Earth);
+            // A Pacific pixel and an inland pixel should have different fills.
+            let pixel = |p| {
+                let [x, y] = l.point(p);
+                map.pixel(x as u32, y as u32).unwrap()
+            };
+            assert_ne!(pixel(point(-142., 34.)), pixel(point(-101., 37.)));
+            let restored = crate::model::Data::from_project(&d.save().unwrap()).unwrap();
+            assert_eq!(restored.camera, d.camera);
+            assert_eq!(restored.base_style, d.base_style);
+            assert_eq!(restored.table.store.bits(), mask);
+        }
+        d.background = false;
+        let restored = Data::from_project(&d.save().unwrap()).unwrap();
+        assert!(!restored.basemap());
+        assert_eq!(restored.base_style, d.base_style);
+        let blank = base.image(Kind::Map, l, 1., true, &d);
+        assert!(blank.pixels().iter().all(|p| p == &blank.pixels()[0]));
+        let cursor = l.point(center);
+        let wide = zoom_camera(d.camera, l, cursor, -5000., d.camera_bounds(), d.min_zoom());
+        assert_eq!(wide[2], d.min_zoom());
+        d.camera = wide;
+        assert_eq!(
+            zoom_camera(
+                wide,
+                layout(&d),
+                cursor,
+                -100.,
+                d.camera_bounds(),
+                d.min_zoom()
+            ),
+            wide
+        );
+        d.camera = zoom_camera(
+            wide,
+            layout(&d),
+            cursor,
+            200.,
+            d.camera_bounds(),
+            d.min_zoom(),
+        );
+        assert!(d.camera[2] > wide[2]);
+        let target = layout(&d).point(center);
+        assert!((0..2).all(|j| (target[j] - cursor[j]).abs() < 0.01));
+        assert_eq!(d.table.store.bits(), mask);
     }
 
     #[test]
@@ -1418,7 +1526,7 @@ mod tests {
             let anchor = [0.31, 0.66];
             let cursor = l.point(anchor);
             let scatter = project_layout(&d, Kind::Scatter, size);
-            d.camera = zoom_camera(d.camera, l, cursor, 42., d.camera_bounds());
+            d.camera = zoom_camera(d.camera, l, cursor, 42., d.camera_bounds(), d.min_zoom());
             let zoomed = project_layout(&d, Kind::Map, size);
             for i in 0..2 {
                 let top = crate::map_bar::height(Kind::Map);

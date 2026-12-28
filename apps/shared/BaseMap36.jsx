@@ -30,7 +30,7 @@ export function BaseMap36({project,change,close,live=false,local=false}) {
   const dialog=useRef(null);
   const supported=project.mapLibreCoverage??project.coverage;
   // Independent analysis windows keep their own transparency preset.
-  const initial=local?{...defaultBase,transparency:69}:defaultBase;
+  const initial=local?{...defaultBase,source:'earth',transparency:69}:defaultBase;
   const [base,update]=useState(()=>project.baseMap??(supported?{...initial,source:'maplibre'}:initial));
   const [visible,show]=useState(project.background&&project.coverage);
   const patch=value=>update(previous=>({...previous,...value}));

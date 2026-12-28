@@ -204,7 +204,7 @@ function GeoMap({type,navigation,base,stack,graph,appearance,border,boxValues,ge
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
-  return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} {...navigation?.bind} aria-label={titles[type]}>
+  return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} {...navigation?.bind(brush.bind)} aria-label={titles[type]}>
     {base?.layer}
     {stack?.below.map(v=>v.artwork)}
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}

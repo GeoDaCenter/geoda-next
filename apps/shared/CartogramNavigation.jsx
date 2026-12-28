@@ -1,3 +1,4 @@
+import {mapPan} from './panShortcut.ts';
 import {useMapText} from './locale.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import select from '../../assets/icons/24x24/28.png';
@@ -34,7 +35,7 @@ export function useSvgNavigation(initial,setCamera,identity,invertSelection,redr
     drag.current=null;
     if(g.zoom){draw(null);return}
     g.el.setAttribute('viewBox',project(g.camera));
-    g.el.style.cursor='grab';
+    g.el.style.cursor=g.cursor;
   }
   useLayoutEffect(()=>{
     window.addEventListener('blur',cancel);
@@ -53,19 +54,41 @@ export function useSvgNavigation(initial,setCamera,identity,invertSelection,redr
     svg.addEventListener('wheel',wheel,{passive:false});
     return ()=>svg.removeEventListener('wheel',wheel);
   });
-  function start(e){
+  function start(e,brush){
     if(e.button!==0||drag.current)return;
+    const shortcut=mode!=='pan'&&mapPan.matches(e);
+    if(mode==='select'){
+      brush.onPointerDown(e);
+      if(!shortcut)return;
+    }
     const el=e.currentTarget,m=el.getScreenCTM().inverse(),p=local(e,m);
-    el.focus({preventScroll:true});
-    const zooming=mode!=='pan';
+    if(mode!=='select')el.focus({preventScroll:true});
+    const zooming=mode!=='pan'&&!shortcut;
     if(zooming&&!rectZoom)return setCamera(zoom(initial,p,mode==='zoomIn'?2:.5,width,height));
-    drag.current={id:e.pointerId,el,m,p,camera:initial,zoom:zooming,out:(mode==='zoomOut')!==e.shiftKey};
-    if(e.isTrusted)el.setPointerCapture(e.pointerId);
-    if(!zooming)el.style.cursor='grabbing';
+    drag.current={id:e.pointerId,el,m,p,camera:initial,zoom:zooming,
+      cursor:el.style.cursor,press:shortcut?[e.clientX,e.clientY]:null,out:(mode==='zoomOut')!==e.shiftKey};
+    if(mode!=='select'&&e.isTrusted)el.setPointerCapture(e.pointerId);
+    if(!zooming&&!shortcut)el.style.cursor='grabbing';
   }
-  function move(e,end){
+  function move(e,end,brush){
     const g=drag.current;
-    if(!g||g.id!==e.pointerId)return;
+    if(!g){
+      if(mode==='select')return end?brush.onPointerUp(e):brush.onPointerMove(e);
+      return;
+    }
+    if(g.id!==e.pointerId)return;
+    if(g.press){
+      if(Math.abs(e.clientX-g.press[0])+Math.abs(e.clientY-g.press[1])<=2){
+        if(!end)return;
+        drag.current=null;
+        if(mode==='select')return brush.onPointerUp(e);
+        return setCamera(zoom(g.camera,g.p,g.out ? .5 : 2,width,height));
+      }
+      // The brush has seen only a press. Disarm it before the first pan frame.
+      if(mode==='select')brush.onPointerCancel(e);
+      g.press=null;
+      g.el.style.cursor='grabbing';
+    }
     const p=local(e,g.m),[x,y,z]=g.camera;
     if(g.zoom){
       const w=Math.abs(p.x-g.p.x),h=Math.abs(p.y-g.p.y);
@@ -88,17 +111,34 @@ export function useSvgNavigation(initial,setCamera,identity,invertSelection,redr
     g.el.setAttribute('viewBox',project(next));
     if(end){
       drag.current=null;
-      g.el.style.cursor='grab';
+      g.el.style.cursor=g.cursor;
       setCamera(next);
     }
   }
-  const bind={ref:surface,viewBox:project(initial)};
-  if(mode!=='select')Object.assign(bind,{
-    style:{touchAction:'none',userSelect:'none',cursor:mode==='pan'?'grab':mode==='zoomIn'?'zoom-in':'zoom-out'},
-    onPointerDown:start,onPointerMove:e=>move(e,false),onPointerUp:e=>move(e,true),
-    onPointerCancel:cancel,onLostPointerCapture:cancel,
-    onKeyDown:e=>{if(e.key==='Escape'){e.stopPropagation();if(drag.current)cancel();else tool('select')}}
-  });
+  function bind(brush){
+    const abort=e=>{
+      if(drag.current&&e.pointerId!=null&&e.pointerId!==drag.current.id)return;
+      cancel();
+      brush.onPointerCancel(e);
+    };
+    return {
+      ref:surface,viewBox:project(initial),
+      ...(mode==='select'?{}:{style:{touchAction:'none',userSelect:'none',cursor:mode==='pan'?'grab':mode==='zoomIn'?'zoom-in':'zoom-out'}}),
+      onPointerDown:e=>{
+        if(mode==='select'&&e.button!==0)return brush.onPointerDown(e);
+        start(e,brush);
+      },
+      onPointerMove:e=>move(e,false,brush),onPointerUp:e=>move(e,true,brush),
+      onPointerCancel:abort,onLostPointerCapture:abort,
+      onKeyDown:e=>{
+        if(e.key!=='Escape')return;
+        e.stopPropagation();
+        if(drag.current)abort(e);
+        else if(mode==='select')brush.onKeyDown(e);
+        else tool('select');
+      }
+    };
+  }
   const toolbar=<div className="cart-tools" role="toolbar" aria-label={t(label)}>
     {[[select,'Select','select'],[invert,'Invert Selection',null,invertSelection],
       [zoomIn,'Zoom In','zoomIn'],[zoomOut,'Zoom Out','zoomOut'],[pan,'Pan','pan'],

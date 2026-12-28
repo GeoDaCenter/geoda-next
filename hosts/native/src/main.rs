@@ -5,6 +5,8 @@ mod brush;
 mod gpu;
 #[cfg(feature = "window-probe")]
 mod lifecycle;
+#[cfg(feature = "window-probe")]
+mod pan_probe;
 mod model;
 mod polygon;
 mod session;
@@ -116,6 +118,38 @@ struct App {
     replay: Option<sustained::Replay>,
 }
 impl App {
+    fn update_cursor(&self, i: usize) {
+        use geoda_plot_core::navigate33::MapTool;
+        let v = &self.views[i];
+        v.window.set_cursor(if v.legend.on_edge(v.cursor) {
+            winit::window::CursorIcon::EwResize
+        } else if v.legend.contains(v.cursor) {
+            if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
+        } else if map_bar::on_status(v.kind,v.cursor[1],v.layout.size[1],&self.data) {
+            if map_bar::status_hit(v.cursor[0],v.layout.size[0],&self.data).is_some(){winit::window::CursorIcon::Pointer}
+            else {winit::window::CursorIcon::Default}
+        } else if v.cursor[1]<map_bar::height(v.kind) {
+            if map_bar::hit(v.cursor,v.layout.size[0],&self.data).is_some() {winit::window::CursorIcon::Pointer}
+            else {winit::window::CursorIcon::Default}
+        } else if v.brush.pan.is_some() {
+            winit::window::CursorIcon::Grabbing
+        } else if v.kind.is_map() && (v.brush.space || brush::pan_shortcut(self.mods)) {
+            winit::window::CursorIcon::Grab
+        } else if v.kind.is_map() && self.data.map_tool != MapTool::Select {
+            use winit::window::CursorIcon;
+            match self.data.map_tool {
+                MapTool::Pan if v.brush.navigation.is_some()=>CursorIcon::Grabbing,
+                MapTool::Pan=>CursorIcon::Grab,
+                MapTool::ZoomOut=>CursorIcon::ZoomOut,
+                _=>CursorIcon::ZoomIn,
+            }
+        } else if v.brush.movable(v.layout, v.cursor) {
+            winit::window::CursorIcon::Move
+        } else {
+            winit::window::CursorIcon::Default
+        });
+    }
+
     // Three maps and the original scatter on top, two plots below.
     // Leave the lower-right half to the existing Electron table.
     fn spatial_bounds(&self, k: Kind) -> (i32, i32, i32, i32) {
@@ -551,6 +585,8 @@ impl ApplicationHandler<Event> for App {
             return;
         }
         match msg.as_str() {
+            #[cfg(feature = "window-probe")]
+            "TEST_PAN" if self.start_empty => self.probe_pan(el),
             s if s.starts_with('{') => {
                 if let Err(error) = dispatch_command(s, |cmd| self.command(cmd)) {
                     println!("GEODA_ERROR {error}");
@@ -714,27 +750,27 @@ impl ApplicationHandler<Event> for App {
                 if v.kind == Kind::Map && self.data.basemap() { self.notify(); }
             }
             WindowEvent::Focused(false) => {
+                self.mods = ModifiersState::empty();
                 v.brush.space = false;
                 if v.legend.end_resize() || v.legend.dragging.take().is_some() {
                     v.legend.dirty = true;
                     v.window.request_redraw();
                 }
+                if v.kind.is_map() { self.update_cursor(i); }
             }
             WindowEvent::KeyboardInput { event, .. }
                 if v.kind.is_map() && event.logical_key == Key::Named(NamedKey::Space) =>
             {
                 v.brush.space = event.state == ElementState::Pressed;
-                if v.brush.pan.is_none() {
-                    v.window.set_cursor(if v.brush.space || self.data.map_tool == geoda_plot_core::navigate33::MapTool::Pan {
-                        winit::window::CursorIcon::Grab
-                    } else { winit::window::CursorIcon::Default });
-                }
+                self.update_cursor(i);
             }
-            WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::ModifiersChanged(m) => {
+                self.mods = m.state();
+                if v.kind.is_map() { self.update_cursor(i); }
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
-                use geoda_plot_core::navigate33::MapTool;
                 if v.legend.resizing() {
                     v.legend.resize_to(p.x,v.layout.size);
                     v.window.request_redraw();
@@ -746,33 +782,7 @@ impl ApplicationHandler<Event> for App {
                     v.window.request_redraw();
                     return;
                 }
-                v.window.set_cursor(if v.legend.on_edge(v.cursor) {
-                    winit::window::CursorIcon::EwResize
-                } else if v.legend.contains(v.cursor) {
-                    if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
-                } else if map_bar::on_status(v.kind,p.y,v.layout.size[1],&self.data) {
-                    if map_bar::status_hit(p.x,v.layout.size[0],&self.data).is_some(){winit::window::CursorIcon::Pointer}
-                    else {winit::window::CursorIcon::Default}
-                } else if p.y<map_bar::height(v.kind) {
-                    if map_bar::hit(v.cursor,v.layout.size[0],&self.data).is_some() {winit::window::CursorIcon::Pointer}
-                    else {winit::window::CursorIcon::Default}
-                } else if v.brush.pan.is_some() {
-                    winit::window::CursorIcon::Grabbing
-                } else if v.brush.space {
-                    winit::window::CursorIcon::Grab
-                } else if v.kind.is_map() && self.data.map_tool != MapTool::Select {
-                    use winit::window::CursorIcon;
-                    match self.data.map_tool {
-                        MapTool::Pan if v.brush.navigation.is_some()=>CursorIcon::Grabbing,
-                        MapTool::Pan=>CursorIcon::Grab,
-                        MapTool::ZoomOut=>CursorIcon::ZoomOut,
-                        _=>CursorIcon::ZoomIn,
-                    }
-                } else if v.brush.movable(v.layout, v.cursor) {
-                    winit::window::CursorIcon::Move
-                } else {
-                    winit::window::CursorIcon::Default
-                });
+                self.update_cursor(i);
                 self.pointer(i, false)
             }
             WindowEvent::MouseInput {
@@ -861,7 +871,7 @@ impl ApplicationHandler<Event> for App {
                 if self.data.table.store.is_active() {
                     return;
                 }
-                let camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy, self.data.camera_bounds());
+                let camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy, self.data.camera_bounds(), self.data.min_zoom());
                 if camera != self.data.camera {
                     self.reset_brushes();
                     self.data.camera = camera;

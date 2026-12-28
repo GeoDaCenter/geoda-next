@@ -380,7 +380,7 @@ impl Data {
                 layer
             })
             .collect();
-        let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera,"cameraBounds":self.camera_bounds()});
+        let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera,"cameraBounds":self.camera_bounds(),"minZoom":self.min_zoom()});
         info["legendPosition"] = json!(self.legend_position);
         info["legendWidth"] = json!(self.legend_width);
         if self.layers.len() > 1 || self.layers[0].view_id != 0 {

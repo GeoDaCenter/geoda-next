@@ -62,6 +62,23 @@ pub fn status_hit(x: f32, w: f32, data: &Data) -> Option<&'static str> {
     })
 }
 
+#[test]
+fn pan_tip_names_the_platform_key() {
+    for zh in [false, true] {
+        assert!(pan_tip(true, zh).contains("Command"));
+        assert!(pan_tip(false, zh).contains("Ctrl"));
+    }
+}
+
+fn pan_tip(mac: bool, zh: bool) -> &'static str {
+    match (mac, zh) {
+        (true, false) => "Command + drag to pan",
+        (false, false) => "Ctrl + drag to pan",
+        (true, true) => "按住 Command 拖动平移",
+        (false, true) => "按住 Ctrl 拖动平移",
+    }
+}
+
 // The status bar shares the legend overlay, so a selection changes neither
 // the projection nor the cached basemap.
 pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
@@ -100,6 +117,13 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
         summary = format!("{selected} / {total}");
     }
     let x = w - 10. - base.measure(&summary, dpi, 11., true);
+    let tip = pan_tip(cfg!(target_os = "macos"), zh);
+    let left = buttons[2].2 + 57.;
+    let width = base.measure(tip, dpi, 11., false);
+    if left + width + 12. <= x {
+        base.draw_label(pix, [left, y + 20.], tip, dpi, 11., false,
+            if base.dark { [174, 198, 218] } else { [75, 103, 126] });
+    }
     base.draw_label(pix, [x, y + 20.], &summary, dpi, 11., true, if base.dark { [193, 212, 229] } else { [56, 86, 110] });
 }
 

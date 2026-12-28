@@ -41,7 +41,7 @@ pub struct BaseStyle {
 impl Default for BaseStyle {
     fn default() -> Self {
         Self {
-            source: Source::Earth,
+            source: Source::Atlas,
             monochrome: false,
             rivers: true,
             labels: true,
@@ -75,8 +75,11 @@ impl crate::model::Data {
         self.base_style = Some(style.validate()?);
         Ok(())
     }
+    pub fn tile_view(&self) -> TileView {
+        TileView::new(self.extent, self.camera, 0.)
+    }
     pub fn tiles(&self) -> Basemap {
-        Basemap::styled(self.extent, self.base_style)
+        Basemap::in_view(self.extent, self.base_style, self.tile_view())
     }
     pub fn map_opacity(&self) -> f32 {
         let layer = &self.layers[self.active()];
@@ -227,12 +230,46 @@ pub fn covers([ox, oy, dx, dy]: [f64; 4]) -> bool {
     dx > 0. && dy > 0. && ox >= -t && ox + dx <= t && oy >= -4. * t && oy + dy <= -t
 }
 
+/// Projected bounds for choosing background features, independent of the
+/// dataset coordinates used to draw them. Snap to half-span cells and load
+/// a border so small wheel and drag events reuse the decoded vectors.
+#[derive(Clone, Copy, PartialEq)]
+pub struct TileView {
+    lo: [f64; 2],
+    hi: [f64; 2],
+    span: f64,
+}
+impl TileView {
+    pub fn new(extent: [f64; 4], camera: [f32; 3], frame_span: f64) -> Self {
+        let [x, y, z] = camera.map(f64::from);
+        let [ox, oy, w, h] = extent;
+        let level = (-z.log2()).ceil();
+        let span = w.max(h) * level.exp2();
+        let step = span * 0.5;
+        let center = [ox + x * w, oy + y * h].map(|p| (p / step).round() * step);
+        let radius = (frame_span / span).ceil().max(3.) * step + step;
+        Self {
+            lo: center.map(|p| p - radius),
+            hi: center.map(|p| p + radius),
+            span,
+        }
+    }
+
+    fn intersects(&self, lo: [f64; 2], hi: [f64; 2]) -> bool {
+        (0..2).all(|j| lo[j] <= self.hi[j] && hi[j] >= self.lo[j])
+    }
+}
+
 impl Basemap {
     pub fn for_extent(extent: [f64; 4]) -> Self {
         Self::styled(extent, None)
     }
 
-    pub fn styled([ox, oy, dx, dy]: [f64; 4], style: Option<BaseStyle>) -> Self {
+    pub fn styled(extent: [f64; 4], style: Option<BaseStyle>) -> Self {
+        Self::in_view(extent, style, TileView::new(extent, [0.5, 0.5, 1.], 0.))
+    }
+
+    pub fn in_view([ox, oy, dx, dy]: [f64; 4], style: Option<BaseStyle>, view: TileView) -> Self {
         let mut out = Self::default();
         let extent = [ox, oy, dx, dy];
         if dx <= 0. || dy <= 0. || !style.map_or_else(|| covers(extent), |s| s.covers(extent)) {
@@ -248,7 +285,7 @@ impl Basemap {
         let norm = |[x, y]: [f64; 2]| [((x - ox) / dx) as f32, ((y - oy) / dy) as f32];
         let atlas = style.is_some_and(|s| s.source == Source::Atlas || s.source.online());
         if atlas {
-            out.atlas(extent, style.unwrap());
+            out.atlas(extent, style.unwrap(), view);
         } else if style.is_some_and(|s| s.source == Source::Earth) {
             let land: Vec<Vec<Vec<[f64; 2]>>> =
                 serde_json::from_slice(include_bytes!("../../../assets/demo/ne_110m_land.json"))
@@ -256,24 +293,24 @@ impl Basemap {
             for polygon in land {
                 // A small viewport can be completely inside a large landmass.
                 // Test the bounding box, not just individual vertex inclusion.
-                let mut lo = [f32::INFINITY; 2];
-                let mut hi = [f32::NEG_INFINITY; 2];
+                let mut lo = [f64::INFINITY; 2];
+                let mut hi = [f64::NEG_INFINITY; 2];
                 let rings = polygon
                     .into_iter()
                     .map(|ring| {
                         ring.into_iter()
                             .map(|[lon, lat]| {
-                                let p = norm(project([lon, lat.clamp(-85.05112878, 85.05112878)]));
+                                let p = project([lon, lat.clamp(-85.05112878, 85.05112878)]);
                                 for j in 0..2 {
                                     lo[j] = lo[j].min(p[j]);
                                     hi[j] = hi[j].max(p[j]);
                                 }
-                                p
+                                norm(p)
                             })
                             .collect()
                     })
                     .collect();
-                if (0..2).all(|j| hi[j] >= -2. && lo[j] <= 3.) {
+                if view.intersects(lo, hi) {
                     out.land.push(rings);
                 }
             }
@@ -284,8 +321,7 @@ impl Basemap {
                 }
             }
         }
-        let coord = |p: &Value| norm(project([p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]));
-        let near = |p: &[f32; 2]| p.iter().all(|x| (-2.0..=3.).contains(x));
+        let coord = |p: &Value| project([p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]);
         for (enabled, bytes) in [
             (
                 style.map_or(true, |s| s.rivers),
@@ -304,8 +340,16 @@ impl Basemap {
                 let g = &f["geometry"];
                 let c = &g["coordinates"];
                 let mut line = |a: &Value| {
-                    let points: Line = a.as_array().unwrap().iter().map(coord).collect();
-                    if points.iter().any(near) {
+                    let mut lo = [f64::INFINITY; 2];
+                    let mut hi = [f64::NEG_INFINITY; 2];
+                    let points: Line = a.as_array().unwrap().iter().map(coord).map(|p| {
+                        for j in 0..2 {
+                            lo[j] = lo[j].min(p[j]);
+                            hi[j] = hi[j].max(p[j]);
+                        }
+                        norm(p)
+                    }).collect();
+                    if view.intersects(lo, hi) {
                         out.rivers.push(points)
                     }
                 };
@@ -318,9 +362,9 @@ impl Basemap {
                     }
                     "Point" => {
                         let p = coord(c);
-                        if near(&p) {
+                        if view.intersects(p, p) {
                             out.cities.push((
-                                p,
+                                norm(p),
                                 f["properties"]["name"].as_str().unwrap_or("").to_string(),
                             ))
                         }
@@ -336,7 +380,7 @@ impl Basemap {
 // Trusted, compiled-in Natural Earth records generated by tools/natural_earth.py.
 // Skip coordinates outside the shared scene before allocating any projected paths.
 impl Basemap {
-    fn atlas(&mut self, [x, y, w, h]: [f64; 4], style: BaseStyle) {
+    fn atlas(&mut self, [x, y, w, h]: [f64; 4], style: BaseStyle, view: TileView) {
         self.transport = Some(if style.monochrome {
             [[187; 3], [115; 3]]
         } else {
@@ -347,14 +391,14 @@ impl Basemap {
         let mut bytes = &include_bytes!("../../../assets/demo/atlas.ne")[..];
         let coord = |b: &[u8]| i32::from_le_bytes(b[..4].try_into().unwrap()) as f64 / 1e6;
         let mut shell = false;
-        let span = w.max(h);
+        let span = view.span;
         while !bytes.is_empty() {
             let (tag, rank) = (bytes[0], bytes[1]);
             let count = u32::from_le_bytes(bytes[2..6].try_into().unwrap()) as usize;
-            let visible = coord(&bytes[6..]) <= x + 2. * w
-                && coord(&bytes[10..]) <= y + 2. * h
-                && coord(&bytes[14..]) >= x - w
-                && coord(&bytes[18..]) >= y - h;
+            let visible = view.intersects(
+                [coord(&bytes[6..]), coord(&bytes[10..])],
+                [coord(&bytes[14..]), coord(&bytes[18..])],
+            );
             let (points, rest) = bytes[22..].split_at(count * 8);
             bytes = rest;
             let name = if tag == 4 {
@@ -369,7 +413,7 @@ impl Basemap {
                 shell = visible;
             }
             if !visible
-                || (tag == 3 && (span > 1.1 || (span > 0.25 && rank > 5)))
+                || (tag == 3 && (span > 3. || (span > 1.1 && rank > 3) || (span > 0.25 && rank > 5)))
                 || (tag == 4 && (!style.labels || (span > 0.45 && rank > 3)))
             {
                 continue;
@@ -434,7 +478,7 @@ mod tests {
         let original = data.save().unwrap();
         assert!(!covers(data.extent));
         assert!(data.basemap());
-        assert_eq!(data.metadata()["baseMap"]["source"], "earth");
+        assert_eq!(data.metadata()["baseMap"]["source"], "atlas");
         assert_eq!(data.metadata()["baseMap"]["transparency"], 0);
         assert_eq!(data.map_opacity(), 1.);
         let mut legacy: Value = serde_json::from_slice(&original).unwrap();

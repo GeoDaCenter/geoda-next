@@ -187,6 +187,7 @@ impl Workspace {
         }
         let mut changed_scene = false;
         let mut settings = false;
+        let mut update_tiles = false;
         let mut selection_summary = None;
         if let Request::Open {
             name,
@@ -273,9 +274,11 @@ impl Workspace {
                         edit.action.as_str(),
                         "camera" | "background" | "transparency" | "refresh" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
                     );
+                    let before = d.tile_view();
                     if d.edit(edit)? {
                         self.epoch += 1;
                     }
+                    update_tiles = settings && before != d.tile_view();
                     changed_scene = !settings;
                 }
                 Request::Recover { slots } => {
@@ -456,6 +459,9 @@ impl Workspace {
         }
         if settings {
             reply["project"] = d.metadata();
+            if update_tiles {
+                reply["tiles"] = json!(d.tiles());
+            }
         }
         if changed_scene {
             let polygons = |data: &Data| {
