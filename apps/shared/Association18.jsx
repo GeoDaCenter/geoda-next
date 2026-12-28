@@ -1,9 +1,76 @@
 import {usePlotText} from './locale.jsx';
+import {mapEdit,mapStyle} from './palette106.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 
 const hex=color=>'#'+color.map(v=>v.toString(16).padStart(2,'0')).join('');
 const rgb=value=>value.slice(1).match(/../g).map(pair=>parseInt(pair,16));
 const format=n=>n.toLocaleString('en-US');
+
+// A pointer drag previews a percentage locally. Publish one edit on release
+// rather than reprojecting all layers for every pixel the thumb travels.
+export function Opacity({ value, disabled, commit, id="layer-opacity" }) {
+  const t=usePlotText();
+  const dragging = useRef(false);
+  const [draft, setDraft] = useState(null);
+  const chosen = draft ?? value;
+  const percent = Math.round(chosen * 1000) / 10 + '%';
+  const release = (event) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setDraft(null);
+    const next = event.currentTarget.valueAsNumber;
+    if (next !== value) commit(next);
+  };
+  return (
+    <label>
+      {t('Opacity')}
+      <input
+        id={id}
+        type="range"
+        min="0"
+        max="1"
+        step="any"
+        value={chosen}
+        aria-valuetext={percent}
+        disabled={disabled}
+        onPointerDown={(e) => {
+          if (e.button === 0) dragging.current = true;
+        }}
+        onChange={(e) => {
+          const next = e.currentTarget.valueAsNumber;
+          if (dragging.current) setDraft(next);
+          else commit(next);
+        }}
+        onPointerUp={release}
+        onBlur={release}
+        onPointerCancel={() => {
+          dragging.current = false;
+          setDraft(null);
+        }}
+      />
+      <output>{percent}</output>
+    </label>
+  );
+}
+
+function CurrentAppearance({project,theme,onChange,close}){
+  const t=usePlotText();
+  const index=project.layers.findIndex(l=>l.active);
+  const [style,setStyle]=useState(()=>mapStyle(theme));
+  return <div className="layer-properties">
+    <Opacity id="current-opacity" value={project.layers[index].opacity}
+      commit={value=>onChange({action:'opacity',index,value})}/>
+    <label>{t('Default Outline')}
+      <input id="current-outline" type="color" value={style.outline} disabled={!style.outlines}
+        onChange={e=>setStyle({...style,outline:e.target.value})}/>
+    </label>
+    <label><input id="current-outlines" type="checkbox" checked={style.outlines}
+      onChange={e=>setStyle({...style,outlines:e.target.checked,boundary:false})}/>{t('Outlines Visible')}</label>
+    <button id="current-apply" type="button" onClick={()=>{onChange(mapEdit(project,theme,style));close()}}>
+      {t('Apply style')}
+    </button>
+  </div>;
+}
 
 function Appearance({layer,edit}) {
   const t=usePlotText();
@@ -203,9 +270,9 @@ function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,d
   </div>;
 }
 
-// The active domain is independent of paint order. Only inactive layer
-// styles are exposed here. The active layer keeps its own thematic legend.
-export function LayerSettings({project,counts,selectionCount,onChange,close,onStyle}) {
+// The active domain is independent of paint order. The active layer keeps
+// its thematic legend. A row dialog follows the layer ID across reorderings.
+export function LayerSettings({project,counts,selectionCount,onChange,close,onStyle,layerId,theme}) {
   const t=usePlotText();
   const [menu,setMenu]=useState(null);
   const [radiusTarget,promptRadius]=useState(null);
@@ -215,8 +282,12 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
   const active=layers.findIndex(l=>l.active), source=layers[active];
   const order=layers.map((_,i)=>i).reverse();
   const other=order.filter(i=>i!==active);
-  const [selected,setSelected]=useState(other.find(i=>layers[i].epsg)??other[0]);
-  const target=other.includes(selected)?selected:other[0];
+  const focused=layerId!=null;
+  const id=i=>project.viewIds?.[i]??i;
+  const row=focused?order.find(i=>id(i)===layerId):undefined;
+  const current=focused&&row===active;
+  const [selected,setSelected]=useState(()=>id(other.find(i=>layers[i].epsg)??other[0]));
+  const target=focused&&!current?row:other.find(i=>id(i)===selected)??other[0];
   const layer=layers[target];
   const link=associations.find(a=>a.layers.includes(active) && a.layers.includes(target));
   const count=counts?.find(c=>c.target===target);
@@ -228,8 +299,11 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
   useLayoutEffect(()=>{
     const el=dialog.current;
     el.showModal();
-    return ()=>{el.close();;};
+    return ()=>el.close();
   },[]);
+  useLayoutEffect(()=>{
+    if(focused&&row===undefined)close();
+  },[focused,row]);
   function context(e,i) {
     e.preventDefault();
     choose(i);
@@ -238,7 +312,7 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
   }
   function choose(i) {
     setMenu(null);
-    if(i!==active) {setSelected(i);setRemove(false);}
+    if(i!==active) {setSelected(id(i));setRemove(false);}
   }
   return <dialog ref={dialog} id="layer-settings-dialog" aria-labelledby="map-settings-title" onCancel={close}>
     <style>{`
@@ -300,12 +374,12 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
     `}</style>
     <div className="layer-head">
       <h2 id="map-settings-title">{t('Map Layer Settings')}</h2>
-      <small>{t('Current map')} · {source.name}</small>
+      <small>{focused?layers[row]?.name:t('Current map')+' · '+source.name}</small>
       {onStyle&&<button type="button" id="layer-styles" onClick={()=>{dialog.current.close();close();onStyle()}}>{t('Layers & style…')}</button>}
       <button type="button" id="layer-settings-close" onClick={close}>{t('Close')}</button>
     </div>
     <div className="layer-grid">
-      <div className="layer-properties">
+      {!focused&&<div className="layer-properties">
         <h3>{t('Map order')}</h3>
         <div className="layer-stack">
           {order.map(i=>{
@@ -356,9 +430,25 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
             <button type="button" id="layer-confirm-remove" onClick={()=>remove?edit('remove'):setRemove(true)}>{t(remove?'Confirm removal':'Remove')}</button>
           </div>
         </>}
-      </div>
-      {layer?.epsg>0 && <details><summary>{t('Map appearance')} · {layer.name}</summary><Appearance key={'appearance'+target+JSON.stringify([layer.opacity,layer.appearance])} {...{layer,edit}}/></details>}
-      {layer?.epsg>0 && source.epsg>0 && <details><summary>{t('Highlight Association')} · {layer.name}</summary><Association key={'links'+target} {...{source,active,layer,link,count,edit}}/></details>}
+      </div>}
+      {current&&source.epsg>0&&<details open>
+        <summary>{t('Map appearance')} · {source.name}</summary>
+        <CurrentAppearance {...{project,theme,onChange,close}}/>
+      </details>}
+      {!current&&layer?.epsg>0&&<details open={focused}>
+        <summary>{t('Map appearance')} · {layer.name}</summary>
+        <Appearance key={'appearance'+target+JSON.stringify([layer.opacity,layer.appearance])} {...{layer,edit}}/>
+      </details>}
+      {source.epsg>0&&(layer?.epsg>0||current)&&<details open={focused}>
+        <summary>{t('Highlight Association')}{layer?' · '+layer.name:''}</summary>
+        {current&&other.length>1&&<label>{t('Select layer')}
+          <select id="associate-layer" value={target} onChange={e=>choose(+e.target.value)}>
+            {other.map(i=><option key={id(i)} value={i}>{layers[i].name}</option>)}
+          </select>
+        </label>}
+        {layer?.epsg>0?<Association key={'links'+id(target)} {...{source,active,layer,link,count,edit}}/>:
+          <small>{t('Add another map layer to link highlights.')}</small>}
+      </details>}
     </div>
   </dialog>;
 }

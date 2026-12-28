@@ -459,7 +459,8 @@ function dismissPanel(kind){
 function panel(kind,args={}){
   if(closing||bench||!latest||!win||win.isDestroyed())return;
   const previous=panels.get(kind);
-  if(previous&&!['legend','image'].includes(kind)){previous.window.focus();return}
+  const retarget=kind==='layerSettings'&&previous?.args.layerId!==args.layerId;
+  if(previous&&!retarget&&!['legend','image'].includes(kind)){previous.window.focus();return}
   if(previous)dismissPanel(kind);
   const [title,w,h]={
     layerSettings:[menuLanguage==='zh'?'地图图层设置':'Map Layer Settings',884,560],
@@ -1178,6 +1179,8 @@ function startNative(empty){
         },430);
         return;
       }
+      if(id==='layerOptions'&&latest.project.layers[index])
+        return panel('layerSettings',{state:latest,layerId:latest.project.viewIds?.[index]??index});
       if(id==='layers')return mapPanel('layerSettings');
       if(id==='baseOptions')return showBaseMenu(epoch);
       if(['select','pan','zoomIn','zoomOut','fit','refresh'].includes(id)){

@@ -39,6 +39,11 @@ async function mapShapes({call,toolbar,menu,drive,capture,exportFormat}){
     q('[data-shape-layer=mean]').click();
     q('[data-shape-layer=centroid]').click();
     await wait(()=>q('[data-geometry=centroid]')&&q('[data-geometry=mean]'));
+    const mean=q('[data-geometry=mean]'),picker=q('[data-mean-border]');
+    if(mean.getAttribute('stroke')!=='#ffffff'||!picker)throw Error('Missing default mean border');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(picker,'#ed4571');
+    picker.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>q('[data-geometry=mean]').getAttribute('stroke')==='#ed4571');
     const circles=k=>Array.from(root.querySelectorAll('[data-geometry='+k+'] circle'));
     const a=circles('mean'),b=circles('centroid');
     const offsets=a.filter((c,i)=>Math.hypot(c.cx.baseVal.value-b[i].cx.baseVal.value,c.cy.baseVal.value-b[i].cy.baseVal.value)>.01).length;

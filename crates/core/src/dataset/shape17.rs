@@ -97,6 +97,11 @@ impl Shape {
                 let ds = source.table.dataset();
                 let geometries = super::geometry18::derive(ds, &method, epsg)?;
                 let mut data = Data::new(name, ds.replace_geometry(epsg, geometries)?)?;
+                if method == "mean" {
+                    // Keep thematic fills. Only initialize the outline on creation.
+                    data.mean_centers = true;
+                    data.restore_point_border();
+                }
                 let selected: Vec<_> = source
                     .table
                     .store

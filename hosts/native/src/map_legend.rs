@@ -24,6 +24,7 @@ type Point = [f32; 2];
 
 #[derive(Default)]
 pub struct Legend {
+    pub tree: crate::map_tree::Tree,
     pub position: Option<[f64; 2]>,
     pub rect: [f32; 4],
     pub dragging: Option<Point>,
@@ -111,12 +112,13 @@ impl Legend {
     }
     fn measure(&mut self, [w, h]: Point) -> (Point, Point) {
         let available = (h - TOP - self.bottom).max(1.);
+        let tree = self.tree.measure(available);
         let width = self.inset(w);
         let row = row_height(width);
         self.rows =
-            (((available - HEADER - 6.) / row).floor().max(1.) as usize).min(self.order.len());
+            (((available - tree - HEADER) / row).floor().max(0.) as usize).min(self.order.len());
         self.start = self.start.min(self.order.len() - self.rows);
-        let height = (HEADER + row * self.rows as f32 + 6.).min(available);
+        let height = (HEADER + row * self.rows as f32 + 6. + tree).min(available);
         (
             [width, height],
             [(w - width).max(0.), (available - height).max(0.)],
@@ -128,6 +130,9 @@ impl Legend {
             Some([x, y]) => [x as f32 * dx, TOP + y as f32 * dy, width, height],
             None => [0., TOP, width, (size[1] - TOP - self.bottom).max(1.)],
         };
+        let [x,y,w,h] = self.rect;
+        let tree = self.tree.height();
+        self.tree.rect = [x, y+h-tree, w, tree];
     }
     pub fn contains(&self, [x, y]: Point) -> bool {
         let [l, t, w, h] = self.rect;
@@ -196,6 +201,7 @@ impl Legend {
             self.position = data.legend_position;
         }
         self.bottom = crate::map_bar::status_height(crate::model::Kind::Map, data);
+        self.tree.count = data.layers.len();
         self.revision = data.table.store.revision();
         let selected = data.theme.box_counts(data.table.store.bits());
         let theme = data.theme.metadata();
@@ -252,7 +258,7 @@ impl Legend {
             if self.resizing() { 0x007a78 } else { 0x9db5c6 },
         );
         if self.rows < entries.len() {
-            let scale = (h - HEADER) / entries.len() as f32;
+            let scale = (h - self.tree.rect[3] - HEADER).max(0.) / entries.len() as f32;
             rect(
                 x + w - 8.,
                 y + HEADER + scale * self.start as f32,
@@ -261,6 +267,7 @@ impl Legend {
                 0x7895ac,
             );
         }
+        self.tree.paint(pix, dpi, data, base);
         let title = base.fit_text(&data.theme.field, w - 54., dpi, 13., true);
         base.draw_label(
             pix,
@@ -514,10 +521,18 @@ fn chicago_ties_remain_in_metadata_only() {
     let mut render = |zh| {
         base.zh = zh;
         let mut pix = Pixmap::new(1300, 800).unwrap();
-        Legend::default().paint(&mut pix, 2., &data, &base);
-        pix
+        let mut panel = Legend::default();
+        panel.paint(&mut pix, 2., &data, &base);
+        assert_eq!(panel.rows, rows.len());
+        let split = (panel.tree.rect[1] * 2.) as usize * pix.width() as usize * 4;
+        (pix, split)
     };
-    assert!(render(false).data() == render(true).data());
+    // The class intervals stay identical. The separate layer tree is localized.
+    let (en, split) = render(false);
+    let (zh, other_split) = render(true);
+    assert_eq!(split, other_split);
+    assert!(en.data()[..split] == zh.data()[..split]);
+    assert!(en.data()[split..] != zh.data()[split..]);
     assert_eq!(data.theme.metadata(), theme);
 }
 
@@ -588,4 +603,29 @@ fn legend_moves_and_preserves_class_ids() {
         ),
         "≤ 2.7"
     );
+}
+
+#[test]
+fn sidebar_resizes_and_scrolls_independently_of_legend() {
+    for size in [[342.,185.],[465.,280.],[800.,500.],[1200.,950.]] {
+        let mut panel = Legend { order:(0..20).collect(), bottom:32., ..Default::default() };
+        panel.tree.count = 20;
+        panel.fit(size);
+        let [x,y,w,h]=panel.tree.rect;
+        assert!(h >= 49. && y >= TOP + HEADER + row_height(w));
+        assert_eq!(y+h, size[1]-32.);
+        let first = [x+19.,y+panel.tree.head+12.];
+        assert_eq!(panel.tree.hit(first),("visible",19));
+        assert_eq!(panel.tree.hit([x+w-20.,first[1]+22.]),("down",19));
+        assert!(panel.item(first).is_none());
+        panel.tree.scroll(-1.);
+        assert_eq!(panel.tree.hit(first),("visible",18));
+        assert_eq!(panel.item([20.,TOP+HEADER+10.]),Some(0));
+        panel.scroll(-1.);
+        assert_eq!(panel.item([20.,TOP+HEADER+10.]),Some(1));
+        assert_eq!(panel.tree.hit(first),("visible",18));
+        panel.tree.collapsed=true;
+        panel.fit(size);
+        assert_eq!(panel.tree.rect[3],30.);
+    }
 }

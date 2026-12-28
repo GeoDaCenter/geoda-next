@@ -119,7 +119,7 @@ export function sceneImage(snapshot,width,height){
     const radius=unit*(a?.radius??(points.length<1000?3.8:1.6));
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
-      const symbol='<circle'+attrs+' stroke="'+(category(slot)||(a?.visible?stroke:'none'))+'" fill="'+fill(slot)+'" stroke-opacity="'+(l.active?alpha(slot):1)+'" fill-opacity="'+alpha(slot)+'"/>';
+      const symbol='<circle'+attrs+' stroke="'+(category(slot)||(l.appearance?.visible&&(!l.active||l.meanCenters)?rgb(l.appearance.outline):'none'))+'" fill="'+fill(slot)+'" stroke-opacity="'+(l.active?alpha(slot):1)+'" fill-opacity="'+alpha(slot)+'"/>';
       if(l.active&&opacity&&chosen.has(slot))selectedShapes.push(symbol);
       else out.push(symbol);
     }
