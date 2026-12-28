@@ -17,7 +17,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked -p geoda-plot-core --lib -- regression:: ols::
+      - run: "cargo test --locked -p geoda-plot-core --lib -- regression:: ols::"
       - run: cargo run --locked --release -p geoda-plot-core --example regression_baseline -- --lu
       - run: cargo build --locked --release -p geoda-plot-core --example study
       - uses: actions/setup-node@v4

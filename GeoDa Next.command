@@ -7,6 +7,8 @@ if [[ ! -f node_modules/maplibre-gl/dist/maplibre-gl-csp.js || ! -f node_modules
 fi
 if [[ ! -f dist/maplibre-gl-csp-worker.js || ! -x target/release/geoda-winit || ! -f dist/toolbar.js || ! -f dist/table.js || ! -f dist/study.js || ! -f dist/classroom.html || ! -f assets/demo/Points.geojson || ! -f dist/sql-native/spatial.duckdb_extension || ! -f dist/sql-native/nanoarrow.duckdb_extension ]]; then
     npm run build
+elif [[ $# == 0 ]]; then
+    bash tools/refresh-native.sh
 fi
 bin=node_modules/electron/dist/Electron.app/Contents/MacOS/Electron
 if [[ ! -x "$bin" ]]; then
