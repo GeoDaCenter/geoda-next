@@ -16,9 +16,7 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   const run=fn=>drive('basemap',fn,'baseOptions246');
   await call('geoda_map_view',{camera:[.375,.625,2]});
   const {revision}=await state();
-  let rejected=false;
-  try{await open('transparency')}catch{rejected=true}
-  if(!rejected)throw Error('Transparency available without base');
+  await check(0);
   if(menu){
     await toolbar(()=>{localStorage.setItem('geoda-next.language','zh');window.dispatchEvent(new Event('geoda-next.language'))});
     const {baseMenu}=require('../../apps/shared/baseMenu.cjs');
@@ -28,34 +26,32 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   }else await toolbar(async()=>{
     const q=s=>document.querySelector(s);
     q('#layer-base-options').click();
-    if(!q('#base-choices:popover-open')||!q('#base-transparency:disabled')||!q('#base-maplibre:disabled'))throw Error('Base menu');
+    if(!q('#base-choices:popover-open')||!q('#base-transparency:enabled')||!q('#base-earth[aria-pressed=true]')||!q('#base-maplibre:disabled'))throw Error('Base menu');
     q('#base-config').click();
   });
   const ui=await run(async()=>{
     const q=s=>document.querySelector(s);
     const title=q('#base36-title').textContent;
-    if(q('#base36-slider').value!=='31'||!q('#base36-slider:disabled')||q('#base36-source').value!=='none')throw Error('Default');
+    if(q('#base36-slider').value!=='100'||!q('#base36-slider:enabled')||q('#base36-source').value!=='earth'||q('#base36-value').textContent!=='0.00')throw Error('Default');
     q('[data-tile-style=dark]').click();
     await new Promise(r=>requestAnimationFrame(r));
     if(q('#base36-source').value!=='dark')throw Error('Picker');
     q('#base36-reset').click();
     await new Promise(r=>requestAnimationFrame(r));
     const source=q('#base36-source');
-    if(source.value!=='none')throw Error('Reset');
-    source.value='earth';source.dispatchEvent(new Event('change',{bubbles:true}));
-    await new Promise(r=>requestAnimationFrame(r));
+    if(source.value!=='earth'||q('#base36-value').textContent!=='0.00')throw Error('Reset');
     return title;
   });
   if(ui!==(menu?'底图配置':'Basemap Configuration'))throw Error('Labels '+ui);
   if(menu)await capture('basemap','#base36[open]');
   await run(()=>{document.querySelector('#base36-apply').click();return true});
   await wait(async()=> (await map()).basemap.source==='earth');
-  const opacity=[await check(69)];
+  const opacity=[await check(0)];
   if(menu)await open('transparency');
   else await toolbar(()=>{document.querySelector('#layer-base-options').click();document.querySelector('#base-transparency').click()});
   const live=await run(async()=>{
     const q=s=>document.querySelector(s), el=q('#base36-slider');
-    if(q('#base36-source')||el.value!=='31')throw Error('Unexpected dialog');
+    if(q('#base36-source')||el.value!=='100')throw Error('Unexpected dialog');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'60');
     el.dispatchEvent(new Event('input',{bubbles:true}));
     await new Promise(r=>requestAnimationFrame(r));
@@ -83,6 +79,9 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   opacity.push(await check(40));
   await call('geoda_map_basemap',{source:'none'});
   if((await map()).mapOpacity!==1)throw Error('Hidden');
+  let rejected=false;
+  try{await call('geoda_basemap_settings',{epoch:(await state()).epoch,mode:'transparency'})}catch{rejected=true}
+  if(!rejected)throw Error('Transparency available without base');
   return {ui,live,opacity};
 }
 module.exports={baseOptions};

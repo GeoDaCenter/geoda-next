@@ -1,6 +1,7 @@
 import {checkInput,workspaceTools,selectionAlphaSchema} from './workspaceCommands.mjs';
 import {selectionAlpha,coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
 
+import {baseChoice} from './baseMenu.cjs';
 import {onlineThemes,baseSources as sources} from './view-state.cjs';
 export {onlineThemes};
 const boolean={type:'boolean'},color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
@@ -111,7 +112,7 @@ export function mapCommand(name,args,state){
       if(source==='none')return edit('background',false);
       if(!p.layers.some(l=>l.epsg)||!mapState(state).sources.includes(source))throw Error('No coverage for this source');
       if(Object.hasOwn(onlineThemes,source)&&!online)throw Error('Online tiles need explicit opt-in');
-      return edit('basemap',{labels:true,rivers:true,monochrome:false,transparency:69,...p.baseMap,source,...opts});
+      return edit('basemap',{...baseChoice(p,source).value,...opts});
     }
     case 'geoda_map_refresh':return edit('refresh',null);
     case 'geoda_map_transparency':
