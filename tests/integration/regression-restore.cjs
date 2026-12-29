@@ -85,6 +85,11 @@ for(const key of ['labels_0','labels_1','public_masked','public_one','public_cas
   'public_all','ogmm_tsls_True_0','cuts_cityblock_4','jac_power_8_2_0']){
   specs['contracts_'+key]=contracts[key].spec;
 }
+const boundaries=require('../reference/spreg-boundaries.json').cases;
+for(const key of ['ols_wx2','ols_latex','tsls_latex','error_vm','tsls_white','probit_name',
+                  'regimes_ols_all','nslx_eps','nslx_coords','stop_5_2']){
+  specs['boundaries_'+key]=boundaries[key].spec;
+}
 specs.standaloneLM=require('../reference/spreg-extended.json').cases['grid/olshac'].spec;
 const keys=Object.keys(specs);
 const views=[];
@@ -94,7 +99,7 @@ for(let i=0;i<keys.length;i+=16){
 }
 const file=path.join(dir,'study.json');
 fs.writeFileSync(file,JSON.stringify(specs));
-const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
+const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file],{maxBuffer:4*1024*1024}));
 const fixture={views,keys,specs,
   reports:Object.fromEntries(keys.filter(k=>k.startsWith('reporting_')||k==='standaloneLM').map(k=>[k,{
     ids:native[k].diagnostics.map(d=>d.id),warnings:native[k].warnings,converged:native[k].solver.converged
@@ -160,7 +165,7 @@ const timer=setInterval(()=>{
     const effects=[...document.querySelectorAll('[data-probit-table]')].map(t=>
       t.closest('#model-output').querySelector('[data-marginal-effects]').rows.length).sort();
     if(effects.join(',')!=='3,4')throw Error('Missing lagged marginal effects');
-    if(document.querySelectorAll('#model-tex').length!==2)throw Error('Missing Probit LaTeX export');
+    if(document.querySelectorAll('#model-tex').length!==4)throw Error('Missing LaTeX export');
     if(!document.body.textContent.includes('spreg OGMM'))throw Error('Missing OGMM covariance note');
     const tools=document.querySelector('#model-tools');
     tools.open=true;

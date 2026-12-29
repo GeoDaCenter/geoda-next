@@ -15,7 +15,7 @@
 |---|---|
 | GeoDa Next DuckDB `.gda` | Open the single database. It contains the loaded data, geometry, edits, keys and settings. |
 | Earlier Next `.gdan` | Open directly and save a new database. Historical reports use this extension. |
-| Classic GeoDa XML `.gda` | Choose **Open → File → Legacy XML**. Supply the single GeoJSON and referenced GAL or GWT files together or when prompted. Paths in XML alone do not authorize reads. The importer supports custom classifications and numeric time groups with fields for every period. It starts at the first period. Settings and weights together are limited to 256 KiB. |
+| Classic GeoDa XML `.gda` | Drop or browse for the project under **Open → File**. Supply the single GeoJSON and referenced GAL or GWT files together or when prompted. Paths in XML alone do not authorize reads. The importer supports custom classifications and numeric time groups with fields for every period. It starts at the first period. Settings and weights together are limited to 256 KiB. |
 | Export for classic GeoDa | Use **File → Export Legacy GeoDa XML** for one layer’s classifications and time groups. Save the matching GeoJSON separately. XML omits selections, data and weights. Classic GeoDa cannot open the Next database directly. |
 
 ## Retained state and limits

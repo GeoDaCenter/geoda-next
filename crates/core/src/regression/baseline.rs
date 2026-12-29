@@ -1159,6 +1159,7 @@ pub fn completion() {
         (fixture!("spreg-reporting.json"), 168, 10600),
         (fixture!("spreg-optimization.json"), 90, 17023),
         (fixture!("spreg-contracts.json"), 73, 8709),
+        (fixture!("spreg-boundaries.json"), 70, 1772),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1880,7 +1881,7 @@ fn public_option_guards_and_replay() {
         ("labels_0", "name_x", json!(["wrong"])),
         ("labels_0", "maxiter", json!(10001)),
         ("labels_0", "bstart", json!(true)),
-        ("labels_0", "slx_vars", json!([true, false])),
+        ("labels_0", "slx_vars", json!([true])),
         (
             "prediction_tests",
             "tests",
@@ -1944,4 +1945,72 @@ fn public_option_guards_and_replay() {
     }
     s["options"]["legacy_spectrum"]["eigenvalues"][0] = json!(0.4);
     assert!(refit(s).is_err());
+}
+
+#[test]
+fn boundary_reports_and_stopping_rules() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-boundaries.json")).unwrap();
+    let recipe = |key: &str| suite["cases"][key]["spec"].clone();
+    let fit = |spec| Spec::parse(spec)?.run(&grid, None);
+    for (key, k, val) in [
+        ("ols_wx0", "slx_vars", json!([true])),
+        ("regimes_ols_all", "cols2regi", json!("allx")),
+        ("regimes_ols_all", "cores", json!(true)),
+        ("regimes_error_lagsep", "regime_lag_sep", json!(true)),
+        ("ols_latex", "name_x", json!(["too short"])),
+        ("ols_latex", "name_ds", json!("bad\nname")),
+        ("nslx_coords", "name_coords", json!(["only"])),
+        ("nslx_eps", "return_last", json!(1)),
+    ] {
+        let mut s = recipe(key);
+        s["options"][k] = val;
+        assert!(fit(s).is_err(), "{key}/{k}");
+    }
+    let mut s = recipe("ols_wx2");
+    let raw = fit(s.clone()).unwrap();
+    s["options"]["latex"] = json!(true);
+    s["options"]["name_x"] = json!(["A & B", "x_2"]);
+    let out = fit(s).unwrap();
+    assert_eq!(out["names"], raw["names"]);
+    assert_eq!(out["beta"], raw["beta"]);
+    let tex = out["report"]["latex"].as_str().unwrap();
+    assert!(tex.contains(r"A \& B") && tex.contains(r"x\_2"));
+    assert_eq!(out["report"]["name_x"][3], "W_x_2");
+    let mut s = recipe("stop_5_2");
+    let last = fit(s.clone()).unwrap();
+    assert_eq!(last["solver"]["status"], 1);
+    assert_eq!(last["solver"]["converged"], false);
+    assert!(last["solver"]["gradient_inf"].as_f64().unwrap().is_finite());
+    assert!(last["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_str().unwrap().contains("provisional")));
+    s["options"]["return_last"] = json!(false);
+    assert!(fit(s).is_err());
+}
+
+#[test]
+fn legacy_replay_checks_ordered_panel_inputs() {
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-boundaries.json")).unwrap();
+    let mut spec = suite["cases"]["panel_canonical"]["spec"].clone();
+    let fit = |s| Spec::parse(s)?.run(&panel, None);
+    let original = fit(spec.clone()).unwrap();
+    let o = spec["options"].as_object_mut().unwrap();
+    o.remove("legacy_spectrum");
+    o.remove("legacy_portable");
+    o.insert("legacy_state".into(), original["legacy_state"].clone());
+    let replay = fit(spec.clone()).unwrap();
+    assert_eq!(replay["solver"]["source_checked"], true);
+    assert_eq!(original["beta"], replay["beta"]);
+    let mut changed = spec.clone();
+    changed["x"] = json!(["a", "b"]);
+    assert!(fit(changed).unwrap_err().contains("inputs changed"));
+    spec["options"]["legacy_state"]
+        .as_object_mut()
+        .unwrap()
+        .remove("source");
+    assert_eq!(fit(spec).unwrap()["solver"]["source_checked"], false);
 }

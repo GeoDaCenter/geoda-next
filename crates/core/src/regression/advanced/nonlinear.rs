@@ -13,67 +13,10 @@ struct Probit {
     bstart: Option<Vec<f64>>,
     return_last: bool,
     predflag: bool,
-    vm: Option<bool>,
-    latex: Option<bool>,
-    name_y: Option<String>,
-    name_x: Option<Vec<String>>,
     legacy_optimizer: bool,
     optim: Option<String>,
     spat_diag: bool,
     scalem: Option<String>,
-}
-fn probit_tex(y: &str, labels: &[String], beta: &[f64], vm: &Matrix, show_vm: bool) -> String {
-    use std::fmt::Write;
-    let escape = |s: &str| {
-        let mut out = String::new();
-        for c in s.chars() {
-            match c {
-                '\\' => out.push_str(r"\textbackslash{}"),
-                '~' => out.push_str(r"\textasciitilde{}"),
-                '^' => out.push_str(r"\textasciicircum{}"),
-                '&' | '%' | '$' | '#' | '_' | '{' | '}' => {
-                    out.push('\\');
-                    out.push(c);
-                }
-                _ => out.push(c),
-            }
-        }
-        out
-    };
-    let mut text = format!("Probit ({})\n", escape(y));
-    text.push_str(
-        r"\begin{tabular}{lrr}
-Variable & Coefficient & Std. Error \\
-",
-    );
-    for (i, name) in labels.iter().enumerate() {
-        writeln!(
-            text,
-            r"{} & {:.7} & {:.7} \\",
-            escape(name),
-            beta[i],
-            vm[i][i].sqrt()
-        )
-        .unwrap();
-    }
-    text.push_str(r"\end{tabular}");
-    if show_vm {
-        writeln!(
-            text,
-            "\nVariance-covariance matrix\n\\begin{{tabular}}{{l{}}}",
-            "r".repeat(labels.len())
-        )
-        .unwrap();
-        for (name, row) in labels.iter().zip(vm) {
-            text.push_str(&escape(name));
-            for v in row {
-                write!(text, " & {v:.7}").unwrap();
-            }
-            text.push_str("\\\\\n");
-        }
-        text.push_str(r"\end{tabular}");
-    }
-    text
 }
 pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, String> {
     let opts: Probit = serde_json::from_value(options).map_err(|e| e.to_string())?;
@@ -256,40 +199,6 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
             result["marginal"] = inference_result(&slopes, &sv, None)?;
             result["marginal"]["scale_factor"] = json!(scale);
             result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
-            if opts.vm.is_some()
-                || opts.latex.is_some()
-                || opts.name_y.is_some()
-                || opts.name_x.is_some()
-            {
-                let mut labels = vec!["CONSTANT".to_string()];
-                let defaults: Vec<_> = (1..k).map(|i| format!("var_{i}")).collect();
-                let xs = opts.name_x.as_ref().unwrap_or(&defaults);
-                let response = opts.name_y.as_deref().unwrap_or("dep_var");
-                if xs.len() != k - 1
-                    || xs
-                        .iter()
-                        .map(String::as_str)
-                        .chain([response])
-                        .any(|s| s.trim().is_empty() || s.chars().any(char::is_control))
-                {
-                    return Err("Probit needs one nonempty label per predictor and response".into());
-                }
-                labels.extend_from_slice(xs);
-                let mut report = json!({"name_y":response,"name_x":labels});
-                if opts.vm == Some(true) {
-                    report["vm"] = json!(vm);
-                }
-                if opts.latex == Some(true) {
-                    report["latex"] = json!(probit_tex(
-                        response,
-                        &labels,
-                        &beta,
-                        &vm,
-                        opts.vm == Some(true)
-                    ));
-                }
-                result["report"] = report;
-            }
             if opts.predflag {
                 let mut table = [[0usize; 2]; 2];
                 for (&obs, &pred) in y.iter().zip(&classes) {
@@ -339,6 +248,8 @@ struct Nslx {
     var_flag: Option<u8>,
     conv_flag: Option<Value>,
     gradient: Option<String>,
+    #[serde(default)]
+    return_last: bool,
     #[serde(default)]
     verbose: bool,
     #[serde(default)]
@@ -442,13 +353,16 @@ pub(super) fn nslx(
         .as_ref()
         .is_some_and(|s| s.disp.unwrap_or(false));
     let supplied_eps = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
-    let gradient = opts.gradient.as_deref().unwrap_or(if supplied_eps {
-        "forward"
-    } else if opts.legacy_optimizer {
-        "analytic"
-    } else {
-        "stable_forward"
-    });
+    let gradient = opts
+        .gradient
+        .as_deref()
+        .unwrap_or(if supplied_eps && opts.legacy_optimizer {
+            "forward"
+        } else if opts.legacy_optimizer {
+            "analytic"
+        } else {
+            "stable_forward"
+        });
     if !matches!(gradient, "analytic" | "forward" | "stable_forward")
         || (supplied_eps && gradient == "analytic")
     {
@@ -459,7 +373,8 @@ pub(super) fn nslx(
     let joint = (!legacy && h > 1)
         || opts.var_flag == Some(0)
         || opts.options.is_some()
-        || opts.gradient.is_some();
+        || opts.gradient.is_some()
+        || opts.return_last;
     let portable = joint && (forward || !legacy);
     let settings = opts.options.unwrap_or_default();
     let steps = settings.steps(p + h, forward)?;
@@ -691,6 +606,7 @@ pub(super) fn nslx(
             &steps,
             gradient,
             legacy,
+            opts.return_last,
             trace,
             |v| {
                 let mut f = profile(&v[p..], Some(&v[..p]))?;
@@ -700,18 +616,60 @@ pub(super) fn nslx(
             &data.design,
         )?;
         let alpha = fit.beta.split_off(p);
-        let inverse = ((trace.points.is_some() || opts.verbose) && flag == 0).then(|| json!(hess));
+        let inverse = ((details || trace.points.is_some() || opts.verbose || opts.return_last)
+            && flag == 0)
+            .then(|| json!(hess));
+        // Compare decay estimates to their local uncertainty after partialling
+        // out X and the other decays. This diagnostic uses the prediction
+        // Jacobian, independently of spreg's reporting derivative or BFGS H.
+        let local = if details || opts.return_last {
+            let design: Matrix = data.design.iter().chain(&fit.derivative).cloned().collect();
+            least_squares(&design, &fit.u)
+                .ok()
+                .map(|ls| {
+                    let sigma = fit.sse / n as f64;
+                    (p..p + h)
+                        .map(|j| (ls.inverse[j][j] * sigma).sqrt())
+                        .collect::<Vec<_>>()
+                })
+                .filter(|v| v.iter().all(|s| s.is_finite() && *s > 0.))
+        } else {
+            None
+        };
         let mut out = finish(fit, &alpha, it, (flag == 0).then_some(hess))?;
         if let Some(m) = inverse {
             out["solver"]["inverse_hessian"] = m;
         }
-        out["solver"]["converged"] = json!(true);
+        out["solver"]["converged"] = json!(trace.status == 0);
+        if details || opts.return_last {
+            out["solver"]["status"] = json!(trace.status);
+            out["solver"]["termination"] = json!(trace.stop);
+            out["solver"]["gradient_inf"] = json!(trace.gradient_inf);
+            out["solver"]["decay_se"] = json!(local);
+            if let Some(se) = &local {
+                out["solver"]["decay_signal"] =
+                    json!(alpha.iter().zip(se).map(|(a, b)| a / b).collect::<Vec<_>>());
+            }
+        }
         out["solver"]["gradient"] = json!(gradient);
         if let Some(values) = trace.objectives {
             out["solver"]["sse_path"] = json!(values);
         }
         if flag == 0 {
             out["warnings"]=json!(["The BFGS inverse Hessian depends on the gradient and accepted steps. Standard errors can differ from finite-difference fits."]);
+        }
+        if trace.status != 0 {
+            out["solver"]["message"] = json!(if trace.status == 1 {
+                "Maximum number of iterations has been exceeded."
+            } else {
+                "Desired error not necessarily achieved due to precision loss."
+            });
+            let warnings = out
+                .as_object_mut()
+                .unwrap()
+                .entry("warnings")
+                .or_insert(json!([]));
+            warnings.as_array_mut().unwrap().push(json!("NSLX did not converge. The last accepted iterate is provisional. Do not interpret inference."));
         }
         if let Some(path) = trace.points {
             out["solver"]["allvecs"] = json!(path);

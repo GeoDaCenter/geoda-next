@@ -10,10 +10,13 @@ interface Command {
 interface Scene {
   tiles?: unknown;
   rowCount: number;
+  polygons: unknown[];
+  hasMapPoints: boolean;
+  extent: [number,number,number,number];
   keys: (string | number)[];
   theme: {x:string; y:string; field:string; method:string; k:number; breaks:number[]};
   project: {
-    layers: {visible:boolean; opacity:number}[];
+    layers: {active:boolean; name:string; visible:boolean; opacity:number}[];
     camera: number[];
     background: boolean;
   };

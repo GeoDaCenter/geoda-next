@@ -88,6 +88,9 @@ pub(super) fn interval(x: f64, eps: f64) -> Result<f64, String> {
 pub(super) struct Trace {
     pub(super) points: Option<Matrix>,
     pub(super) objectives: Option<Vec<f64>>,
+    pub(super) gradient_inf: f64,
+    pub(super) stop: &'static str,
+    pub(super) status: u8,
 }
 
 impl Trace {
@@ -95,9 +98,11 @@ impl Trace {
         Self {
             points: points.then(Vec::new),
             objectives: objectives.then(Vec::new),
+            ..Self::default()
         }
     }
-    fn record(&mut self, x: &[f64], sse: f64) {
+    fn record(&mut self, x: &[f64], sse: f64, g: &[f64]) {
+        self.gradient_inf = g.iter().fold(0f64, |p, v| p.max(v.abs()));
         if let Some(path) = &mut self.points {
             path.push(x.to_vec());
         }
@@ -113,6 +118,7 @@ pub(super) fn solve(
     eps: &[f64],
     mode: &str,
     legacy: bool,
+    return_last: bool,
     mut trace: Trace,
     evaluate: impl Fn(&[f64]) -> Result<Profile, String>,
     design: &Matrix,
@@ -180,18 +186,24 @@ pub(super) fn solve(
     let mut f = evaluate(&x)?;
     let mut g = gradient(&f, &x)?;
     let mut h = initial(k, settings.hess_inv0)?;
-    trace.record(&x, f.sse);
+    trace.record(&x, f.sse, &g);
     let mut decrease = norm(&g) / 2.;
+    let mut accepted = 0;
     for iter in 0..=max {
         if converged(&g) {
+            trace.stop = "gradient";
             return Ok((f, h, iter, trace));
         }
         if iter == max {
+            trace.stop = "iteration_limit";
+            trace.status = 1;
             break;
         }
         let dir: Vec<_> = h.iter().map(|v| -dot(v, &g)).collect();
         let slope = dot(&dir, &g);
         if slope >= 0. || !slope.is_finite() {
+            trace.stop = "descent";
+            trace.status = 2;
             break;
         }
         let evaluate_step = |a: f64| {
@@ -200,12 +212,21 @@ pub(super) fn solve(
             let grad = gradient(&next, &trial)?;
             Ok((next.sse, dot(&grad, &dir), (trial, next, grad)))
         };
-        let (a, (trial, next, grad)) = if legacy {
-            wolfe::project_v7(f.sse, slope, decrease, c1, c2, evaluate_step)?
+        let search = if legacy {
+            wolfe::project_v7(f.sse, slope, decrease, c1, c2, evaluate_step)
         } else {
-            wolfe::search(f.sse, slope, decrease, c1, c2, evaluate_step)?
+            wolfe::search(f.sse, slope, decrease, c1, c2, evaluate_step)
         };
-        trace.record(&trial, next.sse);
+        let (a, (trial, next, grad)) = match search {
+            Ok(step) => step,
+            Err(e) if !return_last => return Err(e),
+            Err(_) => {
+                trace.stop = "line_search";
+                trace.status = 2;
+                break;
+            }
+        };
+        trace.record(&trial, next.sse, &grad);
         let dx: Vec<_> = if legacy {
             minus(&trial, 1., &x)
         } else {
@@ -213,11 +234,21 @@ pub(super) fn solve(
         };
         // SciPy exits before the rank-two update on the terminal step.
         if (!legacy && converged(&grad)) || norm(&dx) <= xt * (xt + norm(&trial)) {
+            trace.stop = if !legacy && converged(&grad) {
+                "gradient"
+            } else {
+                "step"
+            };
             return Ok((next, h, iter + 1, trace));
         }
         let dg = minus(&grad, 1., &g);
         let denom = dot(&dx, &dg);
-        if denom <= 0. {
+        if denom <= 0. || !denom.is_finite() {
+            trace.stop = "curvature";
+            trace.status = 2;
+            if return_last {
+                return Ok((next, h, iter + 1, trace));
+            }
             break;
         }
         let u: Vec<_> = h.iter().map(|row| dot(row, &dg)).collect();
@@ -227,8 +258,13 @@ pub(super) fn solve(
                 h[i][j] += (scale * dx[i] * dx[j] - dx[i] * u[j] - dx[j] * u[i]) / denom;
             }
         }
+        accepted = iter + 1;
         decrease = f.sse - next.sse;
         (x, f, g) = (trial, next, grad);
     }
-    Err("NSLX BFGS did not converge".into())
+    if return_last && trace.status != 0 {
+        Ok((f, h, accepted, trace))
+    } else {
+        Err("NSLX BFGS did not converge".into())
+    }
 }

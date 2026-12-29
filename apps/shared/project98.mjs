@@ -1,7 +1,8 @@
 // Read classifications, time groups and selected matrix metadata. Never resolve a project
 // path, network resource, layer credentials or data source from XML.
 import palettes from './GeoDaPalettes98.json' with {type:'json'};
-export const maxXmlBytes=2*1024*1024;
+import limits from './legacy-files.cjs';
+export const {maxXmlBytes}=limits;
 const reject=message=>{throw Error(message)};
 const children=(node,name)=>Array.from(node.children).filter(el=>el.tagName===name);
 function one(node,key,required=true){
@@ -160,15 +161,15 @@ export function project118(layer,items,time=null,columns=[]){
   return xml;
 }
 
-// Read a companion only from files explicitly chosen together. Ignore the
+// Read companions only from files explicitly selected for this import. Ignore the
 // directory recorded by GeoDa and never resolve paths or open remote URLs.
 export async function pair102(selectedFiles){
   const list=Array.from(selectedFiles);
   const project=list.find(f=>/\.gda$/i.test(f.name));
   const file=list.find(f=>/\.geojson$/i.test(f.name));
   const matrices=list.filter(f=>/\.(gal|gwt)$/i.test(f.name));
-  if(!project||!file||list.length!==2+matrices.length)reject('Select one .gda file together with its .geojson layer.');
-  if(project.size>maxXmlBytes||file.size>64*1024*1024)reject('Select project XML up to 2 MiB and GeoJSON up to 64 MiB.');
+  if(!project||list.length!==(file?2:1)+matrices.length)reject('Select one .gda file together with its .geojson layer.');
+  if(project.size>maxXmlBytes||file?.size>limits.maxGeoBytes)reject('Select project XML up to 2 MiB and GeoJSON up to 64 MiB.');
   const xml=new TextDecoder('utf-8',{fatal:true}).decode(await project.arrayBuffer());
   const doc=document98(xml);
   const layers=children(one(doc.documentElement,'layers'),'layer');
@@ -176,19 +177,22 @@ export async function pair102(selectedFiles){
   const layer=layers[0],source=one(layer,'datasource');
   if(read(source,'type')!=='GeoJSON')reject('Use a GeoJSON data source for this import.');
   const path=read(source,'path'),name=read(layer,'layername');
-  if(/:\/\//.test(path)||path.split(/[\\/]/).pop()!==file.name)
+  const geoName=path.split(/[\\/]/).pop();
+  if(/:\/\//.test(path)||!/\.geojson$/i.test(geoName)||file&&geoName!==file.name)
     reject('The GeoJSON filename does not match the project.');
   const time=timeGroups(layer);
   const entries=one(layer,'weights_entries',false);
   const files=new Map(matrices.map(f=>[f.name,f]));
-  if(files.size!==matrices.length||matrices.reduce((n,f)=>n+f.size,0)>256*1024)
+  if(files.size!==matrices.length||matrices.reduce((n,f)=>n+f.size,0)>limits.maxWeightsBytes)
     reject('Choose distinct weights files up to 256 KiB combined.');
-  const weights=[];
+  const weights=[],missing=file?[]:[geoName],seen=new Set();
   for(const item of entries?children(entries,'weights'):[]){
     const meta=one(item,'meta_info');
     const filename=read(meta,'path').split(/[\\/]/).pop();
+    if(!/\.(gal|gwt)$/i.test(filename)||seen.has(filename))reject('Choose distinct GAL or GWT weights files.');
+    seen.add(filename);
     const companion=files.get(filename);
-    if(!companion)reject('Select the referenced weights file with this project: '+filename);
+    if(!companion){missing.push(filename);continue}
     const text=new TextDecoder('utf-8',{fatal:true}).decode(await companion.arrayBuffer());
     const id=read(meta,'id_variable','');
     const header=text.trimStart().split(/[\r\n]/,1)[0].trim().split(/\s+/);
@@ -201,5 +205,6 @@ export async function pair102(selectedFiles){
   if(weights.filter(w=>w.primary).length>1)reject('Choose a project with one default weights file.');
   const items=definitions98(doc,false);
   if(items.length>32)reject('Choose up to 32 named classifications.');
+  if(missing.length)return {missing,files:list};
   return {file,name,items,time,weights};
 }

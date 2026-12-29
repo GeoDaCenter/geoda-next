@@ -203,7 +203,7 @@ pub(super) fn classic_report(
     Ok(out)
 }
 
-fn attach_covariance(
+pub(super) fn attach_covariance(
     ds: &Dataset,
     w: Option<&Weights>,
     model: &str,
@@ -521,14 +521,41 @@ pub fn post_estimation(
                     options["predflag"] = json!(true);
                 }
             }
-            let mut fit = if method == "ols" && options.get("regimes").is_none() {
-                advanced::diagnostics::linear_fit(ds, w, "ols", y, x, &options)?
-            } else {
-                fit_with_options(ds, w, method, y, x, &options)?
-            };
+            if method == "ols"
+                && options.get("regimes").is_none()
+                && options.get("nonspat_diag").is_none()
+            {
+                options["nonspat_diag"] = json!(true);
+            }
+            let mut fit = fit_with_options(ds, w, method, y, x, &options)?;
             let mut output = fit["diagnostics"].take();
             if !output.is_array() {
                 return Err("No diagnostics for this estimator".into());
+            }
+            if matches!(method, "ols" | "slx") && options.get("regimes").is_none() {
+                let rows = output.as_array_mut().unwrap();
+                for (id, key) in [
+                    ("r2", "r2"),
+                    ("ar2", "adjusted_r2"),
+                    ("akaike", "aic"),
+                    ("schwarz", "bic"),
+                    ("log_likelihood", "loglik"),
+                    ("condition_index", "condition"),
+                    ("se_betas", "se"),
+                ] {
+                    if requested(id) && !fit[key].is_null() {
+                        rows.push(json!({"id":id,"values":fit[key]}));
+                    }
+                }
+                if requested("t_stat") {
+                    let stat = fit["stat"].as_array().ok_or("Missing t statistics")?;
+                    let pairs: Vec<_> = stat
+                        .iter()
+                        .enumerate()
+                        .map(|(i, t)| json!([t, fit["p"][i]]))
+                        .collect();
+                    rows.push(json!({"id":"t_stat","values":pairs}));
+                }
             }
             if method == "probit" {
                 // Reuse the fitted model's scores and covariance. Selecting

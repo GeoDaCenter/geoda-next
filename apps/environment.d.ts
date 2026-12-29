@@ -43,6 +43,7 @@ interface Window {
     imageDialog(epoch: unknown, view: DesktopMessage): void;
     sample(name: string, epoch: unknown): void;
     drop?(file: File, epoch: unknown): void;
+    browse(epoch: unknown, type: string, pending: boolean): Promise<{name: string; bytes: Uint8Array<ArrayBuffer>}[] | undefined>;
     file(epoch: unknown, type: unknown, layer?: string): void;
     practice(name: string, epoch: unknown): Promise<DesktopMessage | ArrayBuffer> | void;
     recent(epoch: unknown, action: string, id?: string): Promise<DesktopMessage[]>;

@@ -63,8 +63,70 @@ def run(sp, study):
     return dict(counts=dict(Counter(c['status'] for c in cases.values())), cases=cases)
 
 
+def step_sweep(sp, study):
+    """Track explicit absolute steps separately from the 32 public defaults."""
+    data = HERE/'phase5-grid.geojson'
+    d = columns(data)
+    x = np.column_stack([d['a'], d['b']])
+    coords = np.column_stack([d['east'], d['north']])
+    limit = json.loads((HERE/'regression-tolerances.json').read_text())['phase5']
+    rows = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)/'step.json'
+        for k in (5, 10):
+            for width in (1, 2):
+                for eps in (1e-6, 1e-7, 1e-8, 1e-9):
+                    key = f'{k}/{width}/{eps}'
+                    opts = dict(slx_vars=[True, width == 2], options=dict(eps=eps), var_flag=1)
+                    fit = sp.NSLX(d['ne'][:, None], x, coords, params=[(k, np.inf, 'exponential')], **opts)
+                    spec = model('nslx', 'none', 'ne', coords=['east','north'], neighbors=k, **opts)
+                    path.write_text(json.dumps(dict(test=spec)))
+                    if not fit.success:
+                        strict = subprocess.run([study, data, path], capture_output=True, text=True)
+                        if strict.returncode <= 0 or 'did not converge' not in strict.stderr:
+                            raise ValueError(f'Unexpected strict NSLX result at {key}')
+                        spec['options']['return_last'] = True
+                        path.write_text(json.dumps(dict(test=spec)))
+                    result = json.loads(subprocess.check_output([study, data, path]))['test']
+                    solver = result['solver']
+                    if fit.success != solver['converged']:
+                        raise ValueError(f'Different convergence status at {key}')
+                    if not fit.success:
+                        if solver['status'] != fit.status or not any('provisional' in w for w in result['warnings']):
+                            raise ValueError(f'Unexpected provisional NSLX result at {key}')
+                        rows[key] = dict(status='unconverged', code=int(fit.status), reason=solver['termination'])
+                        continue
+                    failed = []
+                    errors = {}
+                    for field, target in [('beta',fit.betas.ravel()), ('se',np.sqrt(np.diag(fit.vm)))]:
+                        actual = np.array(result[field])
+                        if actual.shape != target.shape or not np.isfinite(actual).all() or not np.isfinite(target).all():
+                            raise ValueError((key, field))
+                        errors[field] = float(np.abs(actual-target).max())
+                        if not np.allclose(actual, target, **limit):
+                            failed.append(field)
+                    rows[key] = dict(status='outside' if failed else 'pass', failed=failed, max_abs=errors)
+    return rows
+
+
+def verify_steps(rows):
+    expected = {f'{k}/{width}/{eps}' for k in (5,10) for width in (1,2) for eps in (1e-6,1e-7,1e-8,1e-9)}
+    if set(rows) != expected:
+        raise ValueError('Incomplete NSLX absolute-step comparison')
+    for key, row in rows.items():
+        if row['status'] == 'pass' and row['failed'] == []:
+            continue
+        if key == '10/2/1e-06' and row['status'] == 'unconverged' and row['code'] == 2:
+            continue
+        if key in ('5/2/1e-09', '10/2/1e-09') and row['status'] == 'outside' and row['failed'] == ['se']:
+            continue
+        raise ValueError(f'NSLX absolute-step regression at {key}')
+    return dict(Counter(r['status'] for r in rows.values()))
+
+
 def verify(report, source):
     """Keep all previously passing direct comparisons under the original gates."""
+    verify_steps(report['steps'])
     cases = report['cases']
     if report['source'] != source or len(cases) != 32:
         raise ValueError('Incomplete public NSLX comparison')
@@ -104,8 +166,10 @@ if __name__ == '__main__':
     sp, source = load_spreg(args.spreg_source)
     if source['dirty']:
         raise RuntimeError('Use a clean reference checkout')
-    report = dict(source=source, **run(sp, args.study))
+    report = dict(source=source, steps=step_sweep(sp, args.study), **run(sp, args.study))
     args.report.write_text(json.dumps(report, allow_nan=False, indent=2)+'\n')
     print('Public NSLX defaults', verify(report, source))
-    if args.strict and report['counts'].get('pass') != 32:
+    steps = verify_steps(report['steps'])
+    print('Explicit NSLX steps', steps)
+    if args.strict and (report['counts'].get('pass') != 32 or steps.get('pass') != 16):
         raise SystemExit('NSLX default parity incomplete')

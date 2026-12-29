@@ -392,7 +392,7 @@ def check_docs():
     anchors = {}
     links = 0
     for md in [*HERE.glob("*.md"), root / "README.md", root / "bindings/README.md",
-               root / "crates/core/README.md"]:
+               root / "crates/core/README.md", root / "assets/samples/README.md"]:
         source = md.read_text(encoding="utf-8")
         for script in re.findall(r"\bnpm run ([\w:-]+)", source):
             require(script in scripts, f"{md.name} unknown npm script {script}")

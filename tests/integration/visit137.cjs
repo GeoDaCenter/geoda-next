@@ -10,7 +10,7 @@ async function project(){
   }
   await wait(()=>q('[data-source=File]'));
   q('[data-source=File]').click();
-  await wait(()=>q('#classic-files'));
+  await wait(()=>q('.co-drop'));
   const data={type:'FeatureCollection',features:[3,1,4,2].map(id=>({type:'Feature',id,
     properties:{id,a:id+1,b:10-id},geometry:{type:'Point',coordinates:[id,id%2]}}))};
   const meta=(name,ext,primary)=>'<weights><title>'+name+'</title>'+(primary?'<default/>':'')+
@@ -24,11 +24,10 @@ async function project(){
     const transfer=new DataTransfer();
     for(const [name,body] of [['Panel.gda',content],['Panel.geojson',JSON.stringify(data)],['Chain.gal',gal],...extra])
       transfer.items.add(new File([body],name));
-    const field=q('#classic-files');
-    field.files=transfer.files;
-    field.dispatchEvent(new Event('change',{bubbles:true}));
+    q('.co-drop').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
     await new Promise(r=>setTimeout(r,40));
-    await wait(()=>q(ok?'#classic-open:enabled':'#classic-error'));
+    await wait(()=>q(ok?'#classic-open:enabled':extra.length?'#connect-source [role=alert]':'#project-missing'));
+    if(!extra.length&&!q('#project-missing').textContent.includes('Flow.gwt'))throw Error('Missing weights');
     if(!ok&&q('#classic-open'))throw Error('Invalid preview still enabled');
   }
   const files=[['Flow.gwt',gwt]];
@@ -38,7 +37,7 @@ async function project(){
   await upload(xml,files,true);
   const periods=q('#classic-periods').textContent;
   q('#classic-open').click();
-  if(!window.geo?.action)await wait(()=>!q('#classic-files')&&q('#theme-field option[value=a]')?.textContent.includes('Rate'));
+  if(!window.geo?.action)await wait(()=>!q('#connect-source')&&q('#theme-field option[value=a]')?.textContent.includes('Rate'));
   return {periods,rejected:3};
 }
 async function inspect(kind){

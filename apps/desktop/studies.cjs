@@ -1,3 +1,4 @@
+const {classicSamples,practiceSamples}=require('../shared/sample-menu.cjs');
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {localRect,resolveScreen,geometry:windowGeometry}=require('../shared/screen-rect.cjs');
@@ -465,11 +466,14 @@ module.exports = function studies({ language, layerTool, openProject, send, samp
           {
             label: 'Sample Data',
             submenu: [
-              ...lisaExample.examples.map(item=>({id:'sample-'+item.id,label:item.label,
-                click:()=>sample(lisaExample.sample(item),lisaExample.views(item))})),
-              ...Object.entries(require('../shared/samples.json')).map(([name, label]) => ({
+              ...Object.entries(classicSamples).map(([name, label]) => ({
                 id: 'sample-' + name.toLowerCase(), label, click: () => sample(name),
               })),
+              sep(),
+              ...Object.entries(practiceSamples)
+                .map(([name,label])=>({id:'sample-'+name.toLowerCase(),label,click:()=>sample(name)})),
+              ...lisaExample.examples.map(item=>({id:'sample-'+item.id,label:item.label,
+                click:()=>sample(lisaExample.sample(item),lisaExample.views(item))})),
             ],
           },
           { label:'Save',id:'file-quick-save',accelerator:'CmdOrCtrl+S',click:()=>click('SAVE') },

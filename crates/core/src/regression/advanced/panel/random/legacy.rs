@@ -104,6 +104,39 @@ fn canonical_spectrum(a: &Matrix) -> Result<Spectrum, String> {
     })
 }
 
+// A change detector for archived optimizer parameters, not an integrity
+// check. Use fixed-width units and canonical row order on every host.
+// Reusable spectra are graph-only and intentionally have no data binding.
+fn source_id(s: &Sample) -> String {
+    let mut id = 0xcbf29ce484222325u64;
+    let mut add = |value: u64| {
+        for byte in value.to_le_bytes() {
+            id = (id ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+        }
+    };
+    add(s.panel.rows.len() as u64);
+    add(s.panel.periods as u64);
+    add(s.x.len() as u64);
+    for (unit, rows) in s.panel.rows.iter().enumerate() {
+        let mut neighbors = s.units.neighbors[unit].clone();
+        neighbors.sort_unstable();
+        add(neighbors.len() as u64);
+        for j in neighbors {
+            add(j as u64);
+        }
+        let mut sorted = rows.clone();
+        sorted.sort_unstable_by_key(|&i| s.panel.time[i]);
+        for i in sorted {
+            add(s.panel.time[i] as u64);
+            for column in s.x.iter().map(Vec::as_slice).chain([s.y]) {
+                let v = column[i];
+                add(if v == 0. { 0 } else { v.to_bits() });
+            }
+        }
+    }
+    format!("v1-{id:016x}")
+}
+
 pub(super) fn estimate(
     s: &Sample,
     state: Option<&LegacyState>,
@@ -119,6 +152,13 @@ pub(super) fn estimate(
         return Err(
             "Legacy RE requires binary support, at most 128 units and a small design".into(),
         );
+    }
+    let source = source_id(s);
+    if state
+        .and_then(|s| s.source.as_ref())
+        .is_some_and(|key| *key != source)
+    {
+        return Err("Archived Panel_RE_Error inputs changed. Refit without legacy_state".into());
     }
     let a = symmetric(s.units);
     // A graph-only decomposition has no information about Y, X or the fit.
@@ -147,6 +187,7 @@ pub(super) fn estimate(
     };
     let (eig, basis) = if let Some(spec) = spectral.or(portable_basis) {
         let check = LegacyState {
+            source: None,
             lambda: 0.,
             phi: 0.,
             eigenvectors: spec.eigenvectors.clone(),
@@ -305,7 +346,7 @@ pub(super) fn estimate(
         vm.push(v);
     }
     let mut extra = json!({"solver":{"method":"Panel_RE_Error","archived":state.is_some(),"spectral_search":spectral.is_some(),"phi":p},
-    "legacy_state":{"lambda":l,"phi":p,"eigenvectors":basis},
+    "legacy_state":{"source":source,"lambda":l,"phi":p,"eigenvectors":basis},
     "loglik":ll,"e_filtered":u,"warnings":[if state.is_some(){
         "Replayed archived optimizer and spectral basis. Refit without legacy_state after changing the data."
     }else if spectral.is_some(){
@@ -317,6 +358,9 @@ pub(super) fn estimate(
     }else{
         "Portable profile fit. Historical SciPy stopping points and eigenvector orientations can differ."
     }]});
+    if let Some(state) = state {
+        extra["solver"]["source_checked"] = json!(state.source.is_some());
+    }
     if portable {
         extra["solver"]["canonical_basis"] = json!(canonical.is_some());
         extra["solver"]["reused_basis"] = json!(supplied.is_some());

@@ -116,7 +116,7 @@ def options(sp):
             residuals=f.u.ravel(), fitted=f.predy_e.ravel(), pred_error=f.e_pred.ravel())
 
 
-def portable(sp, archive=False):
+def portable(sp, archive=False, predictors=("a","b")):
     # The new portable mode targets a canonical basis and the likelihood
     # optimum. Use NumPy to build the basis independently and request a
     # precise gradient from SciPy on spreg's own likelihood. The historical
@@ -157,14 +157,16 @@ def portable(sp, archive=False):
 
     d = columns(HERE/'phase5-panel.geojson')
     order = np.lexsort((d['unit'],d['year']))
-    x = np.column_stack([d['a'],d['b']])[order]
+    x = np.column_stack([d[k] for k in predictors])[order]
     with patch.object(panel_re.la,'eigh',side_effect=canonical) as decomposition, patch.object(panel_re,'minimize',precise):
         f = sp.Panel_RE_Error(d['y'][order,None],x,graph(6))
         assert decomposition.call_count==1
     opts = dict(time='year', unit='unit', legacy_portable=True)
     if archive:
         opts.update(legacy_spectrum=basis)
-    yield 'panel_canonical', model('panel_error_re_legacy', **opts), stats(f)
+    spec = model('panel_error_re_legacy', **opts)
+    spec['x'] = list(predictors)
+    yield 'panel_canonical', spec, stats(f)
 
 
 def cases(sp):

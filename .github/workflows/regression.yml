@@ -24,6 +24,12 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/integration/regression-project.test.cjs
+      - if: runner.os != 'Linux'
+        run: rustup target add wasm32-unknown-unknown
+      - if: runner.os != 'Linux'
+        run: cargo build --release --locked -p geoda-plot-core --target wasm32-unknown-unknown
+      - if: runner.os != 'Linux'
+        run: node tools/regression-hosts.cjs --frozen-only
   wasm:
     runs-on: ubuntu-latest
     steps:

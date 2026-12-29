@@ -22,6 +22,16 @@ async function sampleCatalog({call,toolbar,source=toolbar,menu,capture}){
       return names();
     };
     const all=names(),label=q('[data-volume] option:checked').innerText;
+    const previews={};
+    for(const id of all){
+      const button=q('[data-sample="'+id+'"]'),img=button.querySelector('img');
+      if(!img||button.querySelector('svg'))throw Error('Missing GeoDa Next thumbnail '+id);
+      await img.decode();
+      if(!img.clientWidth||img.naturalWidth!==220||img.naturalHeight!==161)throw Error('Image dimensions '+id);
+      const bytes=Uint8Array.from(atob(img.src.split(',')[1]),c=>c.charCodeAt(0));
+      const sum=await crypto.subtle.digest('SHA-256',bytes);
+      previews[id]={geometry:img.dataset.geometry,sha256:Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')};
+    }
     const one=await change('1'),two=await change('2'),both=await change('0');
     if(one.length!==7||two.length!==5||one.join()!==both.join()||two.some(id=>!one.includes(id)))
       throw Error('Volume filter '+JSON.stringify({one,two,both}));
@@ -31,12 +41,24 @@ async function sampleCatalog({call,toolbar,source=toolbar,menu,capture}){
     search.dispatchEvent(new Event('input',{bubbles:true}));
     await new Promise(requestAnimationFrame);
     if(names().join()!=='Guerry'||!q('.co-detail').innerText.includes('Litercy')||
-       !q('[data-sample=Guerry] small').innerText.includes('85')||!q('[data-sample=Guerry] path').getTotalLength())
+       !q('[data-sample=Guerry] small').innerText.includes('85')||!q('[data-sample=Guerry] img'))
       throw Error('Field search '+names());
-    return {all,one,two,label};
+    return {all,one,two,label,previews};
   });
-  if(result.label!==(menu?'全部示例':'All samples')||result.all.length!==17||
-    result.all.slice().sort().join()!==samples.slice().sort().join())throw Error(JSON.stringify(result));
+  const expected=['ChicagoCCA','Carjackings','ChicagoSDOH','Ceara','Oaxaca','ItalyBanks',
+    'Spirals','Guerry','Counties','Baltimore','Boston','NYC'];
+  if(result.label!==(menu?'全部示例':'All samples')||result.all.join()!==expected.join()||
+    samples.join()!==expected.join())throw Error(JSON.stringify(result));
+  const captures=require('../../assets/samples/previews.json');
+  for(const id of expected){
+    const preview=result.previews[id],capture=captures[id];
+    if(preview.geometry!==capture.geometry||preview.sha256!==capture.sha256)
+      throw Error('Wrong map displayed for '+id);
+  }
+  const {Counties,Carjackings}=result.previews;
+  if(Counties.geometry!=='Polygons'||Carjackings.geometry!=='Points'||
+     new Set(expected.map(id=>result.previews[id].sha256)).size!==expected.length)
+    throw Error('Expected distinct polygon and point maps');
   if(menu)await capture('connect');
   await source(()=>document.querySelector('[data-sample=Guerry]').click());
   await wait(()=>toolbar(()=>!!document.querySelector('[data-tool=TABLE]:enabled')));
