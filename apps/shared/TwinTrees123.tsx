@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {StudyData, ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
@@ -8,8 +8,8 @@ import {counterpart123,cuts123,edgeId123} from './cuts123.mjs';
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,selected,onSelect,onPreview,onCancel}: {
-  result: ModelResult;
-  options: ModelResult;
+  result: LegacyRecord;
+  options: LegacyRecord;
   onCompare: (enabled: boolean) => void;
   Overlay: typeof import('./Regional21.tsx').TreeOverlay;
   data: StudyData;
@@ -20,7 +20,7 @@ export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,sele
   onCancel?: () => void;
 }){
   const t=usePlotText(),[alternate,switchMap]=useState(false);
-  const [pair,view]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [pair,view]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   if(!o||o.method!=='redcap'||o.bound>0||o.minSize>1||o.k>20||r.n>512||r.k!==o.k)return null;
   const name=o.linkage==='first'?'SKATER':'SCHC';
   async function compare(){
@@ -33,7 +33,7 @@ export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,sele
       view({other,cuts,common});onCompare(true);
     }catch(e){fail(errorMessage(e))}finally{wait(false)}
   }
-  function panel(title: string,fit: ModelResult){
+  function panel(title: string,fit: LegacyRecord){
     return <section key={title} hidden={alternate!==(fit!==r)} data-counts={fit.metrics.sizes.join(',')} data-tree123={title} data-fit={fit.metrics.betweenRatio}>
       <strong>{title}</strong> · {fit.metrics.betweenRatio.toFixed(6)}
       <Regions mapStyle={o} {...{data,values:fit.values,selected:new Set(selected),onSelect,onPreview,onCancel,mode}}>

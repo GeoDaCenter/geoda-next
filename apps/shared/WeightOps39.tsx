@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {matrixOperation} from './matrixOps.mjs';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
@@ -8,10 +8,10 @@ const names={intersection:'Intersection',union:'Union',inclusive:'Make Symmetric
 // Mirror Weights Manager's selected-row operations without changing the
 // active weights when a second (or subsequent) matrix is checked.
 export function WeightOperations({entry,entries,busy,create,selected}: {
-  entry: ModelResult;
-  entries: ModelResult[];
+  entry: LegacyRecord;
+  entries: LegacyRecord[];
   busy: boolean;
-  create: (value: ModelResult) => void;
+  create: (value: LegacyRecord) => void;
   selected: string[];
 }){
   const t=usePlotText();
@@ -51,7 +51,7 @@ export function WeightOperations({entry,entries,busy,create,selected}: {
   </fieldset>;
 }
 
-export function TieSettings({params,edit}: { params: ModelResult; edit: (value: ModelResult) => void }){
+export function TieSettings({params,edit}: { params: LegacyRecord; edit: (value: LegacyRecord) => void }){
   const t=usePlotText();
   return <>
     <label>{t('Ties at k')}<select id="ties39" value={params.ties||'source'} onChange={e=>edit({ties:e.target.value})}>

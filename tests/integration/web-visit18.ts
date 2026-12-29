@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 import {exerciseVariables17} from './variable17.cjs';
 import {driveExport17} from './export17.cjs';
@@ -20,7 +20,7 @@ async function click(title: string,cmd: string,parent?: string | null){
   if(parent)q('[data-command="'+parent+'"]').click();
   q(sel).click();
 }
-async function run(ctx: ModelResult){
+async function run(ctx: LegacyRecord){
   const r=await visit18({
     async load(name: string,n: number){
       await click('Sample Data',name);
@@ -44,7 +44,7 @@ async function run(ctx: ModelResult){
       return ids.map(String);
     },
     drive:drive18,
-    table:(arg: ModelResult)=>drive18('table',arg),
+    table:(arg: LegacyRecord)=>drive18('table',arg),
     async capture(){},
     async selected(n: number){
       await ctx.settled();

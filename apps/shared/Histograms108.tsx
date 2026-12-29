@@ -1,14 +1,14 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState} from 'react';
 
 const label=(k: string)=>k.slice(0,1).toUpperCase()+k.slice(1);
 const fmt=(n: number)=>n.toLocaleString('en-US',{maximumFractionDigits:2});
 
-function summary(matrix: ModelResult){
+function summary(matrix: LegacyRecord){
   const frequency=new Map(),sparse: number[]=[];
-  matrix.neighbors.forEach((row: ModelResult,i: number)=>{
+  matrix.neighbors.forEach((row: LegacyRecord,i: number)=>{
     const k=row.length;
     frequency.set(k,(frequency.get(k)||0)+1);
     if(k<=1)sparse.push(i);
@@ -19,7 +19,7 @@ function summary(matrix: ModelResult){
   return {sparse,modes};
 }
 
-function Stats({result,onSelect}: { result: ModelResult; onSelect: SelectSlots }){
+function Stats({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
   const t=usePlotText();
   const {matrix,entry}=result;
   const s=entry.summary;
@@ -33,10 +33,10 @@ function Stats({result,onSelect}: { result: ModelResult; onSelect: SelectSlots }
   </div>;
 }
 
-function Difference({pair,selected,onSelect}: { pair: ModelResult[]; selected: number[]; onSelect: SelectSlots }){
+function Difference({pair,selected,onSelect}: { pair: LegacyRecord[]; selected: number[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const [rook,queen]=pair.map(p=>p.matrix.neighbors);
-  const changed=useMemo(()=>rook.flatMap((row: ModelResult,i: number)=>row.length===queen[i].length?[]:[i]),[rook,queen]);
+  const changed=useMemo(()=>rook.flatMap((row: LegacyRecord,i: number)=>row.length===queen[i].length?[]:[i]),[rook,queen]);
   const cells=new Map();
   for(const i of selected){
     const key=rook[i].length+' / '+queen[i].length;
@@ -62,25 +62,25 @@ function Difference({pair,selected,onSelect}: { pair: ModelResult[]; selected: n
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
 export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context,paper}: {
-  Chart: React.ComponentType<ModelResult>;
+  Chart: React.ComponentType<LegacyRecord>;
   query: RunModel;
   canPreview: boolean;
   standalone: boolean;
-  result: ModelResult;
+  result: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
   stats: boolean;
   show: (enabled: boolean) => void;
-  axes: ModelResult;
+  axes: LegacyRecord;
   barColor: string;
-  intervals: ModelResult;
-  context: ModelResult;
-  paper: ModelResult;
+  intervals: LegacyRecord;
+  context: LegacyRecord;
+  paper: LegacyRecord;
 }){
   const t=usePlotText();
-  const [compare,set]=useState<ModelResult | null>(null);
+  const [compare,set]=useState<LegacyRecord | null>(null);
   const {entry}=result;
   const paired=compare?.base===result;
   const other=paired?compare.other:null;

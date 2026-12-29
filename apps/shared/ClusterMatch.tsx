@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
@@ -26,10 +26,10 @@ const css=regionStyle+`
 .region21 .match-choices label{margin:3px 0}`;
 
 export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}: {
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
-  view: ModelResult;
-  initialFit: ModelResult;
+  view: LegacyRecord;
+  initialFit: LegacyRecord;
   record: RecordView;
   epoch: number;
   onClose: () => void;
@@ -49,16 +49,16 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
   const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'skater':'',targetIndicator:demo?'kmeans':'',
     k:demo?12:Math.min(3,data.keys.length),weights:'queen',originIds:demo?[2]:[]});
   const [fields,choose]=useState(()=>saved?.fields??(demo?cearaFields:[]));
-  const [r,show]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const {originIndicator:a,targetIndicator:b,originIds}=o;
   const pair=column(a)&&column(b),inputs=pair?[]:fields;
   const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
   const checked=ids.flatMap((id: string,i: number)=>originIds.includes(id)?[i]:[]);
   const title=(v: string)=>column(v)?labelFor(column(v)):t(indicators[v as keyof typeof indicators]);
   const match=r&&checked.length?match63(r,checked):null;
-  const update=(p: ModelResult)=>set((prev: ModelResult)=>({...prev,...p}));
+  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
   const clear=()=>{if(r)record(null,null);show(null);fail('')};
-  function change(p: ModelResult){clear();update(p)}
+  function change(p: LegacyRecord){clear();update(p)}
   async function compute(e?: React.FormEvent){
     e?.preventDefault();
     if(busy)return;

@@ -1,4 +1,4 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import {selectionAlpha} from '../shared/palette106.mjs';
 import {isDark} from '../shared/appearance.mjs';
 import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
@@ -125,7 +125,7 @@ function paintLayer(ctx: OffscreenCanvasRenderingContext2D, { rows, polygons, co
 
 // Keep an outline visible when the polygon fill is transparent. Edges
 // between two nonempty cells disappear in Only Map Boundary mode.
-function paintStyled(ctx: OffscreenCanvasRenderingContext2D, layer: ModelResult, overlay: ModelResult, projection: ReturnType<typeof transform>, dpi: number) {
+function paintStyled(ctx: OffscreenCanvasRenderingContext2D, layer: LegacyRecord, overlay: LegacyRecord, projection: ReturnType<typeof transform>, dpi: number) {
   const {width,height}=ctx.canvas;
   const {appearance:style,opacity}=layer;
   const {polygons,rows,colors}=overlay;
@@ -154,11 +154,11 @@ function paintStyled(ctx: OffscreenCanvasRenderingContext2D, layer: ModelResult,
   ctx.drawImage(scratch.canvas,0,0);
 }
 
-function staticMap(scene: ModelResult, width: number, height: number, projection: ReturnType<typeof transform>, dpi: number) {
+function staticMap(scene: LegacyRecord, width: number, height: number, projection: ReturnType<typeof transform>, dpi: number) {
   const { project, tiles, overlays } = scene;
   if (!project) return {};
   const { layers, background, coverage } = project;
-  const active = layers.findIndex((layer: ModelResult) => layer.active);
+  const active = layers.findIndex((layer: LegacyRecord) => layer.active);
   const surface = () => {
     const ctx = new OffscreenCanvas(width, height).getContext('2d');
     if (!ctx) throw Error('Cannot create a 2D map surface.');
@@ -390,9 +390,9 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const params = new Float32Array((stride * 24) / 4);
-  let current: ModelResult,
+  let current: LegacyRecord,
     buffers: GPUBuffer[] = [],
-    linked: ModelResult | undefined,
+    linked: LegacyRecord | undefined,
     ids: GPUTexture,
     below: GPUTexture,
     above: GPUTexture,
@@ -406,7 +406,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     frame: GPUTexture,
     hasMapPoints: boolean;
 
-  let windows: ModelResult[] | undefined, independent: number[] | null, copied = 0;
+  let windows: LegacyRecord[] | undefined, independent: number[] | null, copied = 0;
   // Distinct views render independently. Identical views get the first
   // matching window's pixels from this submission on their own swap chain.
   function attachWindows(targets: WindowTarget[], { capture = false } = {}) {
@@ -455,7 +455,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     return texture;
   }
 
-  function upload(scene: ModelResult, map: ModelResult, camera: number[]) {
+  function upload(scene: LegacyRecord, map: LegacyRecord, camera: number[]) {
     // Settings updates retain buffer identities and only change project metadata.
     const storage = (data: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>) => {
       const buffer = device.createBuffer({
@@ -508,7 +508,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
       map.fit, scene.project?.background, currentFrame(scene.project,true)?.id,
       JSON.stringify(scene.project?.baseMap),
       isDark(),scene.theme?.mapStyle?.map_background,
-      ...(scene.project?.layers.map((layer: ModelResult) =>
+      ...(scene.project?.layers.map((layer: LegacyRecord) =>
         layer.active ? 'active' : layer.visible ? JSON.stringify([layer.opacity,layer.appearance]) : 'hidden'
       ) ?? []),
     ].join(',');
@@ -567,7 +567,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
       // Thematic diagnostics use the active layer only. All maps share the ID raster,
       // camera and selection mask. Other layers cannot hide a statistically significant row.
       if (scene.project.layers.length > 1) {
-        const project = { ...scene.project, layers: scene.project.layers.filter((l: ModelResult) => l.active) };
+        const project = { ...scene.project, layers: scene.project.layers.filter((l: LegacyRecord) => l.active) };
         diagnosticBase = layerTexture(
           staticMap({ ...scene, project }, map.width, map.height, projection, dpi).below
         );
@@ -605,7 +605,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
   // At DPR >= 2 a highlight grows by >= 2.5 physical pixels. This covers the
   // entire old glyph with alpha 1 even at a 2 px derivative bound. The
   // top layer still draws all selected glyphs in stable source order.
-  function layered(target: ModelResult, texture: GPUTexture, encoder: GPUCommandEncoder, begin: (texture: GPUTexture, index: number, load?: GPULoadOp) => GPURenderPassEncoder, binding: GPUBindGroup, i: number, rect: number[], n: number, count: number, dirty: number[] | null | undefined) {
+  function layered(target: LegacyRecord, texture: GPUTexture, encoder: GPUCommandEncoder, begin: (texture: GPUTexture, index: number, load?: GPULoadOp) => GPURenderPassEncoder, binding: GPUBindGroup, i: number, rect: number[], n: number, count: number, dirty: number[] | null | undefined) {
     const [x, y, w, h] = rect;
     const { width, height } = texture;
     const key = [width, height, x, y, w, h, devicePixelRatio, params[(i*stride)/4+13]].join(',');
@@ -662,10 +662,10 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
   }
 
   let layers = 0, revision = 0, associationBuffer: GPUBuffer | null = null;
-  function draw(scene: ModelResult, state: ModelResult, rects: Viewport[], fullRedraw = false) {
+  function draw(scene: LegacyRecord, state: LegacyRecord, rects: Viewport[], fullRedraw = false) {
     if (stopped) return;
     let { width, height } = canvas!;
-    if (windows) rects = windows.map((w: ModelResult) => w.rect);
+    if (windows) rects = windows.map((w: LegacyRecord) => w.rect);
     if (!width || !height) return;
     if (!rects.length || rects.length > 24) throw Error('Expected 1–24 viewports.');
     const views = rects.map(({ x, y, width, height, kind, fit, clip }, i) => ({
@@ -690,10 +690,10 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
       });
     }
     const isMap = (kind: number) => kind === 0 || kind === 4 || kind === 5;
-    const maps = views.filter((v: ModelResult) => isMap(v.kind));
-    if (maps.some((m: ModelResult) => m.width !== maps[0].width || m.height !== maps[0].height))
+    const maps = views.filter((v: LegacyRecord) => isMap(v.kind));
+    if (maps.some((m: LegacyRecord) => m.width !== maps[0].width || m.height !== maps[0].height))
       throw Error('Shared maps require identical projected dimensions.');
-    const active = scene.project?.layers.find((layer: ModelResult) => layer.active);
+    const active = scene.project?.layers.find((layer: LegacyRecord) => layer.active);
     const opacity = scene.project?.mapOpacity ?? (active ? (active.visible ? active.opacity : 0) : 1);
     const camera = scene.project?.camera ?? [0.5, 0.5, 1];
     const map = maps[0];
@@ -806,7 +806,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
       }
       // As on Desktop, map outlines use the last four histogram slots.
       if(v.kind===0){
-        const active=scene.project?.layers.find((l: ModelResult)=>l.active);
+        const active=scene.project?.layers.find((l: LegacyRecord)=>l.active);
         const border=active?.appearance;
         const [r,g,b]=border?.outline||[0,0,0];
         params[(i*stride)/4+14]=border?.visible&&active.meanCenters?1+r+256*g+65536*b:0;
@@ -879,10 +879,10 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
 
   // Re-render synchronously so each read starts before its swap chain expires.
   // Enabled only by the optional pixel audit outside timed interaction.
-  function readWindows(state: ModelResult, fullRedraw = false) {
-    if (stopped || !windows?.every((w: ModelResult) => w.capture)) throw Error('Detached capture is disabled.');
+  function readWindows(state: LegacyRecord, fullRedraw = false) {
+    if (stopped || !windows?.every((w: LegacyRecord) => w.capture)) throw Error('Detached capture is disabled.');
     draw(state.scene, state, [], fullRedraw);
-    return Promise.all(windows.map((w: ModelResult) => readTexture(w.surface.getCurrentTexture())));
+    return Promise.all(windows.map((w: LegacyRecord) => readTexture(w.surface.getCurrentTexture())));
   }
 
   async function readTexture(frame: GPUTexture) {
@@ -924,8 +924,8 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     layers: () => layers,
     gpuTiming: () => timing?.report(),
     detachedStats: () => ({
-      views: windows?.map((w: ModelResult) => w.view),
-      histograms: linked?.histograms.map((hist: ModelResult) => Array.from(hist.selected)),
+      views: windows?.map((w: LegacyRecord) => w.view),
+      histograms: linked?.histograms.map((hist: LegacyRecord) => Array.from(hist.selected)),
     }),
     loseDevice: () => device.destroy(),
     completed: () => queue.onSubmittedWorkDone(),

@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {onlineThemes} from './mapCommands.mjs';
@@ -6,19 +6,19 @@ import {onlineThemes} from './mapCommands.mjs';
 // One offline-by-default renderer per workspace. Only the style and tile
 // requests leave the browser. Project paths, features and field values stay local.
 const origin='https://tiles.openfreemap.org';
-let engine: Promise<typeof import("maplibre-gl")> | null,frame: ModelResult | null,granted: number;
+let engine: Promise<typeof import("maplibre-gl")> | null,frame: LegacyRecord | null,granted: number;
 export function enableTiles(epoch: number){
   granted=epoch;
   window.dispatchEvent(new Event('geoda-tiles-enable'));
 }
 let frameId=0;
 // Opacity affects the overlay only. Keep the existing tiles during live edits.
-function tileStyle({transparency,...style}: { transparency: ModelResult; [attribute: string]: unknown }){return style}
-const sourceFor=(p: ModelResult)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap)]):'';
-export function currentFrame(project: ModelResult,preview=false){
+function tileStyle({transparency,...style}: { transparency: LegacyRecord; [attribute: string]: unknown }){return style}
+const sourceFor=(p: LegacyRecord)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap)]):'';
+export function currentFrame(project: LegacyRecord,preview=false){
   return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
 }
-export const keyFor=(p: ModelResult)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
+export const keyFor=(p: LegacyRecord)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
 function load(){
   if(!engine)engine=new Promise((resolve,reject)=>{
     const path=window.geo||window.study?'../../dist/':'./';
@@ -37,10 +37,10 @@ function load(){
 }
 
 export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=false}: {
-  project: ModelResult;
+  project: LegacyRecord;
   epoch: number;
   redraw?: () => void;
-  local?: ModelResult;
+  local?: LegacyRecord;
   viewport?: number[] | null;
   producerOnly?: boolean;
 }){
@@ -49,12 +49,12 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
   const isolated=!!local;
-  const receive=useRef<(value: ModelResult | null) => void>(undefined);
+  const receive=useRef<(value: LegacyRecord | null) => void>(undefined);
   receive.current=local?.receive;
   const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source));
   const [attempt,retry]=useState(0),[state,status]=useState('offline');
   const [problem,describe]=useState('');
-  const ref=useRef<HTMLDivElement>(null),camera=useRef<ModelResult | null>(undefined),render=useRef<() => void>(undefined);
+  const ref=useRef<HTMLDivElement>(null),camera=useRef<LegacyRecord | null>(undefined),render=useRef<() => void>(undefined);
   const key=keyFor(project);
   const [width,height,fitWidth]=viewport||[];
   // Include a border for dragging. Respect the native PNG bridge's 3072px
@@ -69,7 +69,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     if(!isolated)window.addEventListener('geoda-tiles-enable',request);
     window.addEventListener('online',request);
     if(!isolated)window.addEventListener('geoda-refresh-map',request);
-    const refresh=(e: ModelResult)=>{if(!isolated&&e.detail==='refresh')request()};
+    const refresh=(e: LegacyRecord)=>{if(!isolated&&e.detail==='refresh')request()};
     window.addEventListener('geoda-map-options',refresh);
     return ()=>{
       window.removeEventListener('geoda-tiles-enable',request);
@@ -84,7 +84,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
       frame=null;render.current?.();
     }
     if(!active || !allowed){status('offline');return;}
-    let canceled=false,map: ModelResult,timer: ReturnType<typeof setTimeout>;
+    let canceled=false,map: LegacyRecord,timer: ReturnType<typeof setTimeout>;
     const [ox,oy,w,h]=project.mapExtent;
     const [u,v,z]=project.camera;
     const tau=2*Math.PI;
@@ -105,7 +105,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
           if(!style.ok)throw Error('Style '+style.status);
           const spec=await style.json();
           if(canceled)return;
-          spec.layers=spec.layers.filter((l: ModelResult)=>(project.baseMap.labels||l.type!=='symbol')&&
+          spec.layers=spec.layers.filter((l: LegacyRecord)=>(project.baseMap.labels||l.type!=='symbol')&&
             (project.baseMap.rivers||l['source-layer']!=='waterway'));
           map=new gl.Map({container:ref.current!,style:spec,center,zoom,interactive:false,attributionControl:false,
             pixelRatio:2,fadeDuration:0,canvasContextAttributes:{preserveDrawingBuffer:true},
@@ -127,8 +127,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
         map.triggerRepaint();
       }catch(e){fallback(e)}
     }
-    let error: ModelResult;
-    const failed=(e: ModelResult)=>{error=e.error};
+    let error: LegacyRecord;
+    const failed=(e: LegacyRecord)=>{error=e.error};
     async function finish(){
       if(canceled)return;
       clearTimeout(timer);

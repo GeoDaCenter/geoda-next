@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import type {useBrush} from './Brush.tsx';
 type Bindings = ReturnType<typeof useBrush>['bind'];
 type Pointer = React.PointerEvent<SVGSVGElement>;
@@ -16,7 +16,7 @@ import refresh from '../../assets/icons/24x24/36.png';
 const full=[.5,.5,1];
 const center=(v: number)=>Math.max(-1,Math.min(2,v));
 const local=(e: Pick<MouseEvent, 'clientX' | 'clientY'>,m: DOMMatrix)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(m);
-function zoom([x,y,z]: number[],point: ModelResult,factor: number,width: number,height: number){
+function zoom([x,y,z]: number[],point: LegacyRecord,factor: number,width: number,height: number){
   const scale=Math.min(24,Math.max(1,z*factor));
   return [center(x+(point.x/width-x)*(1-z/scale)),center(y+(point.y/height-y)*(1-z/scale)),scale];
 }
@@ -31,8 +31,8 @@ export function useSvgNavigation(initial: number[],setCamera: React.Dispatch<Rea
   const project=([x,y,z]:number[])=>[width*(x-.5/z),height*(y-.5/z),width/z,height/z].join(' ');
   const t=useMapText();
   const [mode,tool]=useState('select');
-  const drag=useRef<ModelResult | null>(undefined),surface=useRef<SVGSVGElement | null>(null);
-  const [box,draw]=useState<ModelResult | null>(null);
+  const drag=useRef<LegacyRecord | null>(undefined),surface=useRef<SVGSVGElement | null>(null);
+  const [box,draw]=useState<LegacyRecord | null>(null);
   function cancel(){
     const g=drag.current;
     if(!g)return;

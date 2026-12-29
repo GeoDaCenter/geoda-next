@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { mount } from '../../apps/web/app.tsx';
 import { inspect, exercise } from './chapters.cjs';
 const post = (result: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(result) });
@@ -34,10 +34,10 @@ async function click(menu: string, kind: string) {
   await frame();
   return title;
 }
-async function run(ctx: ModelResult) {
+async function run(ctx: LegacyRecord) {
   const result = await exercise(
     {
-      async load(name: string, rows: ModelResult) {
+      async load(name: string, rows: LegacyRecord) {
         if (name !== 'Guerry') await click('Sample Data', name);
         await until(() => ctx.state().scene.rowCount === rows, name);
         await ctx.settled();

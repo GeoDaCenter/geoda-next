@@ -82,6 +82,10 @@ module.exports = async ({
         .digest('hex'),
     ]);
   teaching.popups = tools.filter((row) => row[4] === 'menu').map((row) => row[0]);
+  if(getState().project.background){
+    send({op:'layer',epoch:getState().epoch,edit:{action:'background',index:0,value:false}});
+    await until(()=>!getState().project.background,'plain map background');
+  }
   send({
     op: 'analyze',
     epoch: getState().epoch,
@@ -90,6 +94,8 @@ module.exports = async ({
   await until(() => evidence.at(-1).drawn === 6, 'linked LISA');
   await until(spatialVisible, 'six linked windows');
   report.existingViews = 7;
+  const maps=['Map','Cluster','Significance'];
+  const baseline=new Map(maps.map(view=>[view,surface(view,0,evidence.at(-1).layouts)]));
   async function verify(slots, kind, win) {
     const keys = slots.map(key).sort();
     const before = () => getState();
@@ -106,10 +112,15 @@ module.exports = async ({
     const frame = evidence.at(-1);
     assert.deepEqual([...frame.keys].sort(), keys);
     assert.equal(frame.drawn, 6);
-    for (const view of ['Map', 'Cluster', 'Significance']) {
+    for (const view of maps) {
       const map = surface(view, slots.length, frame.layouts);
-      for (let i = 0; i < 77; i++)
-        assert.equal(map(places[i]), slots.includes(i), kind + ' ' + view + ' key ' + key(i));
+      for (const [i,point] of places.entries()) {
+        const color=baseline.get(view).rgb(point);
+        const alpha=!slots.length||slots.includes(i)?1:view==='Map'?80/255:0.28;
+        const rgb=map.rgb(point);
+        assert(color.some(c=>c!==255) && rgb.every((c,j)=>Math.abs(c-(color[j]*alpha+255*(1-alpha)))<=2),
+          kind+' '+view+' key '+key(i)+' '+rgb+' base '+color+' alpha '+alpha);
+      }
     }
     return keys;
   }
@@ -159,12 +170,14 @@ module.exports = async ({
         await verify([], kind, win);
       }
     }
-    const answer = await inspect(win, kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:null);
+    const labels = kind==='kmeans'||kind==='ward' ? report[kind].labels : null;
+    const answer = await inspect(win, kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:
+      labels?{label:labels[0]}:null);
     const slots =
       kind === 'regression'
         ? [0]
-        : models.length
-        ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
+        : labels
+        ? labels.flatMap((v, i) => (v === labels[0] ? [i] : []))
         : [answer.slot];
     if (!models.length) report.plots[kind] = { initial: answer.gpu };
     if (answer?.teaching) teaching.lessons[kind] = answer.teaching;

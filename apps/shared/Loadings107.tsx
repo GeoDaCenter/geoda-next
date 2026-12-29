@@ -1,13 +1,14 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {PcaResult} from './modelResults.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 
 const pc=(j: number)=>'PC'+(j+1);
 import {usePlotText} from "./locale.tsx";
 export function Loadings107({result:r,fields,count,setCount,signs,setSigns,locked,onSelect,standard}: {
-  result: ModelResult;
+  result: PcaResult;
   fields: string[];
   count: number;
-  setCount: (value: ModelResult) => void;
+  setCount: (value: number) => void;
   signs: number[];
   setSigns: (slots: number[]) => void;
   locked: boolean;

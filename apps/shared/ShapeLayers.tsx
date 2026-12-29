@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {gwt,layoutPoint} from './geometry18.mjs';
 import {shapeFields} from './geometry-outputs.cjs';
@@ -11,7 +11,7 @@ const widths={light:.5,normal:1,strong:2};
 
 // Output from the Rust geometry model is in degrees. Use the exact Mercator
 // transform of the owning map. Refitting an overlay would shift its features.
-function artwork(result: ModelResult,{projection,extent}: ModelResult,zoom: number){
+function artwork(result: LegacyRecord,{projection,extent}: LegacyRecord,zoom: number){
   const [left,top,w,h]=extent??[],rad=Math.PI/180;
   const project=projection?(point: number[])=>layoutPoint(projection,point):([x,y]: number[])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
   const points=result.points.map(project);
@@ -23,19 +23,19 @@ function artwork(result: ModelResult,{projection,extent}: ModelResult,zoom: numb
 }
 
 function TreeFile({request,run,close,layer}: {
-  request: (name: string) => Promise<ModelResult>;
+  request: (name: string) => Promise<LegacyRecord>;
   run: RunModel;
   close: () => void;
   layer: string;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
-  const [tree,set]=useState<ModelResult | null>(null),[field,select]=useState(''),[adding,add]=useState(false);
+  const [tree,set]=useState<LegacyRecord | null>(null),[field,select]=useState(''),[adding,add]=useState(false);
   const [error,warn]=useState(''),[busy,wait]=useState(false),[name,rename]=useState('POLY_ID');
   useEffect(()=>{
     const el=dialog.current!;
     let live=true;
     el.showModal();
-    request('tree').then((data: ModelResult)=>{if(live)set(data)},(e: Error)=>{if(live)warn(e.message)});
+    request('tree').then((data: LegacyRecord)=>{if(live)set(data)},(e: Error)=>{if(live)warn(e.message)});
     return ()=>{live=false;el.close()};
   },[]);
   async function submit(e: React.SubmitEvent<HTMLFormElement>){
@@ -84,7 +84,7 @@ function TreeFile({request,run,close,layer}: {
 
 function ShapeFields({method,request,close,run}: {
   method: string;
-  request: (name: string) => Promise<ModelResult>;
+  request: (name: string) => Promise<LegacyRecord>;
   close: () => void;
   run: RunModel;
 }){
@@ -130,16 +130,16 @@ function ShapeFields({method,request,close,run}: {
 
 export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}: {
   epoch: string | number;
-  data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: ModelResult[]};
-  geo: ModelResult;
+  data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: LegacyRecord[]};
+  geo: LegacyRecord;
   run: RunModel;
-  display: ModelResult;
-  setDisplay: React.Dispatch<React.SetStateAction<ModelResult>>;
-  enabled:boolean; treeResult?:ModelResult; zoom?:number;
+  display: LegacyRecord;
+  setDisplay: React.Dispatch<React.SetStateAction<LegacyRecord>>;
+  enabled:boolean; treeResult?:LegacyRecord; zoom?:number;
 }){
   const t=usePlotText();
-  const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g: ModelResult)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
-  const [ready,setReady]=useState<ModelResult>({});
+  const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g: LegacyRecord)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
+  const [ready,setReady]=useState<LegacyRecord>({});
   const [error,report]=useState('');
   const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);
   query.current=run;
@@ -174,7 +174,7 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
   },[active,epoch,supported,points]);
   const shapes=useMemo(()=>geo.extent||geo.projection?Object.fromEntries(Object.entries(ready).map(([method,result])=>
     [method,artwork(result,geo,zoom)])):{},[ready,geo,zoom]);
-  const update=(patch: ModelResult)=>setDisplay((prev: ModelResult)=>({...prev,...patch}));
+  const update=(patch: LegacyRecord)=>setDisplay((prev: LegacyRecord)=>({...prev,...patch}));
   function toggle(method: string,label: string){
     const key=layers[method as keyof typeof layers];
     return <label><input type="checkbox" data-shape-layer={method} checked={display[key]}

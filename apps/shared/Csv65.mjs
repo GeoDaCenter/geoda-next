@@ -12,7 +12,7 @@ function fits(value,kind){
   const [calendar,time,period,extra]=s.split(/\s+/);
   const us=kind.startsWith('us');
   if(extra||!(us?/^\d{1,2}\/\d{1,2}\/\d{4}$/:/^\d{4}-\d{1,2}-\d{1,2}$/).test(calendar))return false;
-  const parts=calendar.split(/[\/-]/).map(Number);
+  const parts=calendar.split(/[/-]/).map(Number);
   const [y,m,d]=us?[parts[2],parts[0],parts[1]]:parts;
   const stamp=new Date(0);
   stamp.setUTCFullYear(y,m-1,d);

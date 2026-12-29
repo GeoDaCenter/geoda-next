@@ -1,9 +1,9 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 
 // Vol. II §4.2. All weights come from the Rust run before symmetrization.
 const number=(x: number)=>x.toFixed(4);
-function Divergence({examples}: { examples: ModelResult[] }){
+function Divergence({examples}: { examples: LegacyRecord[] }){
   const [p,source]=useState(0),[q,target]=useState(2);
   const list=examples.map((_,i)=><option key={i} value={i}>P{i+1}</option>);
   return <>
@@ -32,7 +32,7 @@ function Divergence({examples}: { examples: ModelResult[] }){
 }
 
 export function Information90({inspection:{conditional:d,slot},data,selected,onSelect}: {
-  inspection: ModelResult;
+  inspection: LegacyRecord;
   data: StudyData;
   selected: Set<number>;
   onSelect: SelectSlots;

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {AverageChart,periodColor} from './AverageChart.tsx';
 import {useDark} from './Appearance.tsx';
 import {plotScale} from './plot-number.mjs';
@@ -22,16 +22,16 @@ const fmt=(v: number,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
 const prob=(p: number)=>p==null?'—':p<.0001?'< 0.0001':fmt(p,4);
 // LineChartCanvas pads the displayed means by 10%, then uses four
 // intervals. A missing group contributes a baseline, not a fitted mean.
-function meanRange(periods: ModelResult[],all: boolean){
-  const values=periods.flatMap((p: ModelResult)=>all?[p.all.mean]:[p.all.mean,p.selected.mean??0,p.unselected.mean??0]).filter(Number.isFinite);
+function meanRange(periods: LegacyRecord[],all: boolean){
+  const values=periods.flatMap((p: LegacyRecord)=>all?[p.all.mean]:[p.all.mean,p.selected.mean??0,p.unselected.mean??0]).filter(Number.isFinite);
   if(!values.length)return [0,100];
   const lo=Math.min(...values),hi=Math.max(...values),pad=(hi-lo)*.1;
   return [lo>=0?Math.max(0,lo-pad):lo-pad,hi+pad];
 }
 
 function RangeDialog({axis,limits:custom,apply,close}: {
-  axis: ModelResult;
-  limits: ModelResult[];
+  axis: LegacyRecord;
+  limits: LegacyRecord[];
   apply: (slots: number[]) => void;
   close: () => void;
 }){
@@ -55,12 +55,12 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   epoch: number;
   owner: string;
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   selected: number[];
   run: RunModel;
   onClose: () => void;
-  onStatistics?: (statistics: ModelResult | null) => void;
-  view: ModelResult;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
+  view: LegacyRecord;
   record: RecordView;
   revision: number;
 }){
@@ -69,10 +69,10 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const dark=useDark(),color=dark?night:day;
   const [inline,setInline]=useState(false),[confirm,ask]=useState(false);
   const saved=view?.options??{};
-  const restoreSeries=saved.seriesName&&time?.groups.some((g: ModelResult)=>g.name===saved.seriesName&&
+  const restoreSeries=saved.seriesName&&time?.groups.some((g: LegacyRecord)=>g.name===saved.seriesName&&
     JSON.stringify(g.fields.filter(Boolean))===JSON.stringify(view.fields));
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const [file,prepare]=useState<ModelResult | null>(null);
+  const [file,prepare]=useState<LegacyRecord | null>(null);
   const saving=useRef(false);
   const [field,variable]=useState(restoreSeries?'time:'+saved.seriesName:view?.fields[0]||data.x||cols[0]);
   const [extra,second]=useState(!restoreSeries&&view?.fields[1]||''), [all,setAll]=useState(saved.meanGroups?.[0]==='all');
@@ -84,11 +84,11 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const [limits,range]=useState(saved.valueRange??[]),[precision,digits]=useState(saved.axisDigits??2);
   const [axisFixed,setAxisFixed]=useState(saved.axisFixed??false),[panel,edit]=useState('');
   const custom=limits.length===2;
-  const [result,set]=useState<ModelResult | null>(null),[error,warn]=useState('');
+  const [result,set]=useState<LegacyRecord | null>(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()),submit=useRef(run);
   submit.current=run;
   const available=time?.groups||[];
-  const series=available.find((g: ModelResult)=>field==='time:'+g.name);
+  const series=available.find((g: LegacyRecord)=>field==='time:'+g.name);
   const names=series?.fields.filter(Boolean)||(extra?[field,extra]:[field]);
   const labels=series?time.labels.filter((_: unknown,i: number)=>series.fields[i]):names;
   const gaps=series?time.labels.filter((_: unknown,i: number)=>!series.fields[i]):[];
@@ -102,7 +102,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const fit=result?.options===options?result.fit:null;
   const automatic=meanRange(fit?.periods??[],all);
   const scaleKey=JSON.stringify([names,all]);
-  const held=useRef<ModelResult>(null);
+  const held=useRef<LegacyRecord>(null);
   React.useLayoutEffect(()=>{
     if(fit&&(!fixed||held.current?.key!==scaleKey))held.current={key:scaleKey,limits:automatic};
   },[fit,fixed,scaleKey]);
@@ -124,7 +124,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     return ()=>{stale=true;};
   },[request]);
   function reset(value: string){
-    variable(value);second('');from(0);to(g1===g2&&available.find((g: ModelResult)=>'time:'+g.name===value)?.fields.filter(Boolean).length>1?1:0);range([]);
+    variable(value);second('');from(0);to(g1===g2&&available.find((g: LegacyRecord)=>'time:'+g.name===value)?.fields.filter(Boolean).length>1?1:0);range([]);
   }
   function grouping(isAll: boolean){
     setAll(isAll);group1('selected');group2('unselected');from(0);
@@ -156,7 +156,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   const mode=did?'Difference-in-Differences':a===b?'Compare Regimes':'Compare Time Periods';
   const makePanel=(results: boolean)=>export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
     variable:series?.name||field,report,results});
-  const write=(params: ModelResult)=>window.study?.encodeTime?window.study.encodeTime({epoch,params}):submit.current({model:'time_file',params});
+  const write=(params: LegacyRecord)=>window.study?.encodeTime?window.study.encodeTime({epoch,params}):submit.current({model:'time_file',params});
   const title=series?series.name+' ('+labels[0]+'–'+labels.at(-1)+')':names.join(' × ');
   const snapshot=()=>({report,mode,dataset:data.name,variable:series?.name||field,periods:[labels[a],labels[b]] as [string,string]});
   function runReport(automatic=false){
@@ -169,7 +169,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   }
   React.useLayoutEffect(()=>{
     if(!current||!report)return;
-    return registerLisaMap(epoch+'/'+owner,'averages',{async read({offset=0,limit=50,results=false,showReport,revision:expected,format}: { offset?: number; limit?: number; results?: boolean; showReport: ModelResult; revision: string; format: string }){
+    return registerLisaMap(epoch+'/'+owner,'averages',{async read({offset=0,limit=50,results=false,showReport,revision:expected,format}: { offset?: number; limit?: number; results?: boolean; showReport: LegacyRecord; revision: string; format: string }){
       if(String(revision)!==expected)throw Error('Selection changed');
       const panel=makePanel(results);
       const output={revision,report,reportText:reportText(snapshot(),t)};
@@ -209,7 +209,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     <main inert={confirm} style={!setup?{gridTemplateColumns:'1fr'}:undefined}>
       <aside hidden={!setup}>
         <label>{t('Variable')}<select aria-label="Averages variable" value={field} onChange={e=>reset(e.target.value)}>
-          {available.map((g: ModelResult)=><option key={g.name} value={'time:'+g.name}>{g.name} ({time.labels[0]}–{time.labels.at(-1)})</option>)}
+          {available.map((g: LegacyRecord)=><option key={g.name} value={'time:'+g.name}>{g.name} ({time.labels[0]}–{time.labels.at(-1)})</option>)}
           {fields}
         </select></label>
         {!!gaps.length&&<small data-omitted-periods="">{t('No variable for this period')} · {gaps.join(', ')}</small>}
@@ -256,7 +256,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
         {fit&&<AverageChart dark={dark} title={t('Averages for')+' '+(series?.name||field)} color={color} name={series?.name||field} periods={fit.periods} labels={labels}
           axis={yAxis} rows={rows} choose={i=>{from(i);to(i);}}/>}
         <div>{Object.entries(groups).map(([g,label])=>(!all||g==='all')&&<span key={g} style={{color:color[g as keyof typeof color]}}>● {t(label)} </span>)}</div>
-        {custom&&fit?.periods.some((p: ModelResult)=>(all?['all']:Object.keys(groups)).some(g=>{
+        {custom&&fit?.periods.some((p: LegacyRecord)=>(all?['all']:Object.keys(groups)).some(g=>{
           const x=p[g].mean;
           return x!=null&&(x<yAxis.minimum||x>yAxis.maximum);
         }))&&<p>{t('Some means fall outside the chosen axis range.')}</p>}
@@ -272,7 +272,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
       <header><b>{t(mode)} · OLS</b><button onClick={()=>save(true)}>{t('Save Test Results…')}</button><button onClick={()=>show(false)}>{t('Close Report')}</button></header>
       <p>{labels[a]}{a!==b&&' → '+labels[b]} · {report.n} {t('observations')} · R² {fmt(report.r2,5)} · {t('Adjusted R²')} {fmt(report.adjusted,5)}</p>
       <table><thead><tr>{['Variable','Coefficient','Std. error','t statistic','Probability'].map(h=><th key={h}>{t(h)}</th>)}</tr></thead>
-        <tbody>{report.coefficients.map((c: ModelResult)=><tr key={c.term} data-term={c.term}><th>{c.term==='TIME'?'T'+labels[a]+'_'+labels[b]:c.term}</th>
+        <tbody>{report.coefficients.map((c: LegacyRecord)=><tr key={c.term} data-term={c.term}><th>{c.term==='TIME'?'T'+labels[a]+'_'+labels[b]:c.term}</th>
           <td>{fmt(c.estimate,5)}</td><td>{fmt(c.se,5)}</td><td>{fmt(c.t,4)}</td><td>{prob(c.p)}</td></tr>)}</tbody></table>
       <p>F({report.coefficients.length-1}, {report.df}) = {fmt(report.f,4)} · p {prob(report.p)} · {t('Residual standard error')} {fmt(report.sigma,4)}</p>
       <small>{t(did?'SPACE = selected · TIME = second period · INTERACT = SPACE × TIME.':a===b?

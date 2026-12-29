@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {registerLisaMap} from './lisa-image.mjs';
@@ -68,7 +68,7 @@ export function PrecisionDialog({axes,digits,fixed,max=9,apply,close}: {
   </PlotDialog>;
 }
 
-export function LowessDialog({settings,apply,close}: { settings: ModelResult; apply: (patch: typeof smoothDefaults) => void; close: () => void }){
+export function LowessDialog({settings,apply,close}: { settings: LegacyRecord; apply: (patch: typeof smoothDefaults) => void; close: () => void }){
   const t=usePlotText(),[help,show]=useState(false);
   const title=t('LOWESS Smoother Parameters');
   const [draft,edit]=useState(settings);
@@ -97,13 +97,13 @@ export function LowessDialog({settings,apply,close}: { settings: ModelResult; ap
 
 // Use the same PNG encoder as Copy and Save. Tools return image data,
 // never write the system clipboard. Scope reads to a live study window.
-type RenderPlot = (part: string, size: {width: number; height: number; dpi: number}, layout?: ModelResult) => Blob | Promise<Blob> | undefined;
+type RenderPlot = (part: string, size: {width: number; height: number; dpi: number}, layout?: LegacyRecord) => Blob | Promise<Blob> | undefined;
 
 export function usePlotPng(epoch: number,owner: string,ready: boolean,render: RenderPlot,renderBmp?: RenderPlot,renderSvg?: RenderPlot){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{
-      async read({part,size,format,layout}: { part: string; size: {width: number; height: number; dpi: number}; format: string; layout: ModelResult }){
+      async read({part,size,format,layout}: { part: string; size: {width: number; height: number; dpi: number}; format: string; layout: LegacyRecord }){
         const bmp=format==='bmp',svg=format==='svg';
         const draw=svg?renderSvg:bmp?renderBmp:render;
         const blob=await draw?.(part,size,layout);

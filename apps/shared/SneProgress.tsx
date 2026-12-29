@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {EmbeddingPlot} from './EmbeddingPlot.tsx';
 import {usePlotText} from './locale.tsx';
@@ -6,15 +6,15 @@ import {usePlotText} from './locale.tsx';
 // Request a bounded slice at a time. Only the final reply is a savable fit.
 // Closing the view discards its job while Stop evaluates the last complete step.
 export function useSneRun(run: RunModel,id: string){
-  const pending=useRef<ModelResult>(null);
-  const [progress,update]=useState<ModelResult | null>(null);
+  const pending=useRef<LegacyRecord>(null);
+  const [progress,update]=useState<LegacyRecord | null>(null);
   useEffect(()=>()=>{if(pending.current)pending.current.closed=true},[id]);
   function stop(){
     if(!pending.current)return;
     pending.current.stop=true;
     update(prev=>prev&&{...prev,stopping:true});
   }
-  async function fit(spec: ModelResult){
+  async function fit(spec: LegacyRecord){
     const job={id,token:crypto.randomUUID()};
     const session: {closed?:boolean; stop?:boolean}=pending.current={};
     const request=(action: string)=>run({model:spec.model,method:spec.method,job:{...job,action}});
@@ -45,11 +45,11 @@ export function useSneRun(run: RunModel,id: string){
 }
 
 export function SneProgress({task,data,fields,selected,style,pointColors}: {
-  task: ModelResult;
+  task: LegacyRecord;
   data: StudyData;
   fields: string[];
   selected: Set<number>;
-  style: ModelResult;
+  style: LegacyRecord;
   pointColors: string[] | undefined;
 }){
   const t=usePlotText();

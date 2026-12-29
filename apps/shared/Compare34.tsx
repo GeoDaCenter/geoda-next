@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React from 'react';
 
 // Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
@@ -22,7 +22,7 @@ export function Choices({profiles=[],single=false}: {profiles?: {title:string}[]
 export function Compare34({x,profiles,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}: {
   x: number[];
   profiles: {title: string}[];
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   style: string;
@@ -65,11 +65,11 @@ export function Compare34({x,profiles,result,selected,onSelect,style,shade,secon
     {result&&<div className="compare-box">
       <p>Class intersections</p>
       {x[0]===x[1]&&left.legend.length===right.legend.length&&<output data-same73="" style={{display:'block',margin:'5px 0'}}>
-        Same class · {cells.reduce((n: number,row: ModelResult,i: number)=>n+row[i].length,0)}
+        Same class · {cells.reduce((n: number,row: LegacyRecord,i: number)=>n+row[i].length,0)}
       </output>}
       {style==='octiles'&&other===style&&<output id="compare-preserved" style={{display:'block',padding:'7px 9px',background:'#e7f3f3',borderRadius:5}}>
-        Same class · {cells.reduce((n: number,row: ModelResult,i: number)=>n+(i<8?row[i].length:0),0)}
-        <br/>{left.legend.length===right.legend.length&&left.legend.every((a: ModelResult,i: number)=>a.count===right.legend[i].count)
+        Same class · {cells.reduce((n: number,row: LegacyRecord,i: number)=>n+(i<8?row[i].length:0),0)}
+        <br/>{left.legend.length===right.legend.length&&left.legend.every((a: LegacyRecord,i: number)=>a.count===right.legend[i].count)
           ?'Class counts match':'Class counts differ'}
       </output>}
       <small>Rows · {x[0]}<br/>Columns · {x[1]}</small>

@@ -1,9 +1,9 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Exercise the actual React workspace under adapter unavailability, followed
 // by a real device retry. Fault injection is confined to this test bundle.
 import { mount } from '../../apps/web/app.tsx';
 
-const send = (result: ModelResult) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(result) });
+const send = (result: LegacyRecord) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(result) });
 const find = (q: string) => document.querySelector<HTMLElement>(q)!;
 async function until(predicate: () => unknown, label: string) {
   for (let i = 0; i < 300; i++) {
@@ -14,7 +14,7 @@ async function until(predicate: () => unknown, label: string) {
 }
 async function run() {
   Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
-  let ctx!: ModelResult;
+  let ctx!: LegacyRecord;
   await mount((session) => { ctx = session; });
   await until(() => find('.alert')?.textContent.includes('Table and statistics') &&
     (find('tbody') as HTMLTableElement)?.rows.length === 85, 'table mode');

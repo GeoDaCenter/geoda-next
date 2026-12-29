@@ -1,5 +1,5 @@
 import {errorMessage} from '../shared/errorMessage.ts';
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 // Classic worker. WORKERFS exposes only the in-memory files provided below.
 // Use one isolated instance per conversion, with no user-supplied GDAL flags.
 interface Dataset {
@@ -8,7 +8,7 @@ interface Dataset {
 }
 interface LayerInfo {
   driverShortName: string;
-  layers: ModelResult[];
+  layers: LegacyRecord[];
 }
 interface VectorReader {
   open(files: File[]): Promise<{datasets: Dataset[]}>;
@@ -35,16 +35,16 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
     const info=dataset.info||await g.ogrinfo(dataset);
     if(gdb){
       if(info.driverShortName!=='OpenFileGDB')throw Error('Expected a File Geodatabase.');
-      const layers=info.layers.filter((l: ModelResult)=>l.geometryFields?.length<=1).map((l: ModelResult)=>{
+      const layers=info.layers.filter((l: LegacyRecord)=>l.geometryFields?.length<=1).map((l: LegacyRecord)=>{
         if(!l.geometryFields.length)return {name:l.name,rows:l.featureCount??-1,tableOnly:true};
         const field=l.geometryFields[0],id=field.coordinateSystem?.projjson?.id;
         const crs=id?.authority==='EPSG'&&/^\d+$/.test(id.code)?'EPSG:'+id.code:null;
         return {name:l.name,rows:l.featureCount??-1,geometry:field.type,crs};
       });
-      if(!layers.length||layers.length>1024||layers.some((l: ModelResult)=>!l.name||/^-|[\x00-\x1f]/.test(l.name))||
-        new Set(layers.map((l: ModelResult)=>l.name.toLowerCase())).size!==layers.length)throw Error('Expected 1–1,024 unique vector layer names.');
+      if(!layers.length||layers.length>1024||layers.some((l: LegacyRecord)=>!l.name||/^-|[\x00-\x1f]/.test(l.name))||
+        new Set(layers.map((l: LegacyRecord)=>l.name.toLowerCase())).size!==layers.length)throw Error('Expected 1–1,024 unique vector layer names.');
       if(layer===null)return self.postMessage({layers});
-      const selected=layers.find((l: ModelResult)=>l.name===layer);
+      const selected=layers.find((l: LegacyRecord)=>l.name===layer);
       if(selected?.tableOnly){
         const fields=info.layers.find(l=>l.name===layer)!.fields;
         if(!fields?.length||fields.length>512)throw Error('Choose a table with 1–512 columns.');
@@ -70,8 +70,8 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
     let epsg=p?.id?.authority==='EPSG'?p.id.code:undefined;
     // Native TAB can encode EPSG:3857 via the conversion rather than a CRS ID.
     if(!epsg&&p?.base_crs?.id?.code===4326&&p.conversion?.method?.id?.code===1024&&
-       p.conversion.parameters?.length===4&&p.conversion.parameters.every((v: ModelResult)=>v.value===0)&&
-       p.coordinate_system?.axis?.every((v: ModelResult)=>v.unit==='metre'))epsg=3857;
+       p.conversion.parameters?.length===4&&p.conversion.parameters.every((v: LegacyRecord)=>v.value===0)&&
+       p.coordinate_system?.axis?.every((v: LegacyRecord)=>v.unit==='metre'))epsg=3857;
     const crs=epsg?'EPSG:'+epsg:fallback;
     if(!crs)throw Error('Missing or unsupported MapInfo CRS.');
     const args=['-f','GeoJSON','-dim','XY'];

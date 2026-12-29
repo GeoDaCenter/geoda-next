@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots, SelectionMode} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, SelectionMode} from './types.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {ClassicIcon} from './ClassicIcon.tsx';
 import {SeedControl} from './SeedControl.tsx';
@@ -56,7 +56,7 @@ const labels = {
   boundField: 'Bound Variable',
   initialField: 'Initial Regions',
 };
-export function optionsForRun(params: ModelResult) {
+export function optionsForRun(params: LegacyRecord) {
   return Object.fromEntries(
     Object.entries<number>(params).map(([k, v]) => [
       k,
@@ -67,13 +67,13 @@ export function optionsForRun(params: ModelResult) {
 
 export function Parameters({ kind, params, change, columns, search59, data, labelFor=f=>f, manageWeights }: {
   kind: string;
-  params: ModelResult;
+  params: LegacyRecord;
   change: (k: string, value: number | string) => void;
   columns: string[];
-  search59?: ModelResult | false | null;
+  search59?: LegacyRecord | false | null;
   data: StudyData | null;
   labelFor?: (field: string) => string;
-  manageWeights: (() => Promise<void | ModelResult>) | undefined;
+  manageWeights: (() => Promise<void | LegacyRecord>) | undefined;
 }) {
   const t=usePlotText();
   const weights=data?.hasWeights?{...choices.weights,active:'Active spatial weights'}:choices.weights;
@@ -177,7 +177,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
   children?: React.ReactNode;
   pointColors?: string[] | undefined;
   fit?: boolean;
-  mapStyle?: ModelResult;
+  mapStyle?: LegacyRecord;
 }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const viewBox=useMemo(()=>{
@@ -233,8 +233,8 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
 
 export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect, mode }: {
   labelFor?: (field: string) => string;
-  result: ModelResult;
-  params: ModelResult;
+  result: LegacyRecord;
+  params: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;
@@ -300,12 +300,12 @@ export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect,
 export function Playback({ epoch, iterationLog, result, children, comparison, index, set, pauseRef, exact }: {
   epoch: number;
   iterationLog: string | null;
-  result: ModelResult;
+  result: LegacyRecord;
   children: (points: number[][], iteration: number, pause: () => void) => React.ReactNode;
   comparison?: ((points: number[][]) => React.ReactNode) | null;
   index: number;
   set: (index: number) => void;
-  pauseRef: ModelResult;
+  pauseRef: LegacyRecord;
   exact: (step: number) => void;
 }) {
   const t=usePlotText();
@@ -384,7 +384,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
           placeholder={String(frames[index].iteration)} value={step} onChange={e=>setStep(e.target.value)} style={{width:86}}/>
         <button type="button" data-go-iteration="" disabled={!Number.isInteger(+step)||+step<1||+step>frames[limit].iteration}
           onClick={()=>{
-            const at=frames.findIndex((f: ModelResult)=>f.iteration===+step);
+            const at=frames.findIndex((f: LegacyRecord)=>f.iteration===+step);
             if(at<0||at!==last&&frames[at].rank==null)exact(+step);
             else seek(at);
             setStep('');
@@ -410,7 +410,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
           <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
             <thead><tr><th>{t('Iteration')}</th><th>{t('Error')}</th></tr></thead>
             <tbody>{result.trace.map(({iteration,error}: { iteration: number; error: number })=>{
-              const at=frames.findIndex((f: ModelResult)=>f.iteration===iteration);
+              const at=frames.findIndex((f: LegacyRecord)=>f.iteration===iteration);
               return <tr key={iteration} data-error-step={iteration}>
                 <td>{at<0 ? iteration : <button disabled={at>limit} aria-pressed={index===at}
                   onClick={()=>{play(false);set(at)}}>{iteration}</button>}</td>

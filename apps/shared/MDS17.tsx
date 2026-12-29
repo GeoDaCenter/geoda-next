@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React, {useMemo,useState} from 'react';
 import {ScoreDialog} from './ScoreDialog.tsx';
 import {transformLabels} from './pca35.mjs';
@@ -11,8 +11,8 @@ export {mdsDefaults} from './analysisViews.cjs';
 
 export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryName,setCategory,intFields}: {
   labelFor: (field: string) => string;
-  options: ModelResult;
-  onOptions: (value: ModelResult) => void;
+  options: LegacyRecord;
+  onOptions: (value: LegacyRecord) => void;
   fields: string[];
   columns: string[];
   categoryName: string;
@@ -20,7 +20,7 @@ export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryN
   intFields: string[];
 }){
   const t=usePlotText();
-  const modify=(patch: ModelResult)=>onOptions({...options,...patch});
+  const modify=(patch: LegacyRecord)=>onOptions({...options,...patch});
   const classic=options.algorithm==='classic';
   return <>
     <label>{t('Method')}
@@ -72,8 +72,8 @@ export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryN
 export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}: {
   labelFor?: (field: string) => string;
   columns: string[];
-  options: ModelResult;
-  modify: (value: ModelResult) => void;
+  options: LegacyRecord;
+  modify: (value: LegacyRecord) => void;
   label: string;
 }){
   const t=usePlotText();
@@ -138,7 +138,7 @@ export function LocalFit({rows,n}: { rows: {k:number;links:number;density:number
 }
 
 function InspectNeighborhood({result,data,coords,onSelect,selected}: {
-  result: ModelResult;
+  result: LegacyRecord;
   data: StudyData;
   coords: number[][];
   onSelect: SelectSlots;
@@ -179,19 +179,19 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}: {
 export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}: {
   owner: string;
   labelFor: (field: string) => string;
-  frame: ModelResult;
+  frame: LegacyRecord;
   pause: () => void;
   prompt?: boolean;
-  result: ModelResult;
+  result: LegacyRecord;
   fields: string[];
   transform: string;
   coords: number[][];
   selected: Set<number>;
   run: RunModel;
   data: StudyData;
-  category: ModelResult | null;
+  category: LegacyRecord | null;
   setCategory: (name: string) => void;
-  axes: ModelResult;
+  axes: LegacyRecord;
   chooseAxes: (slots: number[]) => void;
   onSelect: SelectSlots;
   showMap: () => void;
@@ -310,7 +310,7 @@ function saveGal(filename: string,body: string) {
 }
 
 function NeighborResults({fit,data,run,onSelect,showMap}: {
-  fit: ModelResult;
+  fit: LegacyRecord;
   data: StudyData;
   run: RunModel;
   onSelect: SelectSlots;
@@ -362,7 +362,7 @@ function NeighborResults({fit,data,run,onSelect,showMap}: {
   </>;
 }
 
-export function project3D(result: ModelResult,angles: number[]) {
+export function project3D(result: LegacyRecord,angles: number[]) {
   const [yaw,pitch]=angles.map((v: number)=>v*Math.PI/180);
   return result.coordinates.map(([x,y]: number[],i: number)=>{
     const z=result.mds.third[i];

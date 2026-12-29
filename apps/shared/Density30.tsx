@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {DistanceHint,distanceUnits} from './DistanceHint.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {densityText} from './Partition18.tsx';
@@ -25,14 +25,14 @@ const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'}
 const palette=(i: number)=>i?swatch(i-1):'#93a6b7';
 // GeoDa unique values, starting with the noise class (GdaConst.cpp).
 import {clusterSwatch as classicPalette} from './clusterViews.cjs';
-const clusterPalette=(r: ModelResult)=>r.tieOrder==='classic'?classicPalette:palette;
+const clusterPalette=(r: LegacyRecord)=>r.tieOrder==='classic'?classicPalette:palette;
 const dbColor=(i: number)=>['#afd3e5','#2085b7','#a7cf75'][i]||swatch(i-1);
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
 const hi='#ff6313';
 const labels={CL:'Cluster ID',HDB_CORE:'Core distance',HDB_PVAL:'Membership probability',HDB_OUT:'GLOSH outlier score',
   V1s:'MDS dimension 1',V2s:'MDS dimension 2',HEAT_N:'Neighbors including self'};
 const fmt=(v: number)=>v==null?'—':v.toFixed(6);
-const pointMap=(data: ModelResult)=>data.geometry?.every((g: ModelResult)=>g?.type==='Point');
+const pointMap=(data: LegacyRecord)=>data.geometry?.every((g: LegacyRecord)=>g?.type==='Point');
 const isBanks=(data: StudyData)=>['XKM','YKM','COORD_X','COORD_Y'].every(f=>Object.hasOwn(data.columns,f));
 const isMds=(data: StudyData)=>bankFields.every(f=>Object.hasOwn(data.columns,f));
 const style=regionStyle+`
@@ -70,7 +70,7 @@ function pair(data: StudyData){
   if(isBanks(data))return ['XKM','YKM'];
   return names.includes('x')&&names.includes('y')?['x','y']:names.slice(0,2);
 }
-function zone(data: ModelResult){
+function zone(data: LegacyRecord){
   if(!pointMap(data))return null;
   // Use a single UTM zone only when the whole layer fits. A wide extent
   // must not depend on which observation happens to come first.
@@ -91,7 +91,7 @@ export function densitySettings(kind: string,data: StudyData){
     minSize:Math.min(hdb||heat?10:4,n),minPts:Math.min(hdb?10:4,n),selection:'eom',allowSingle:false,
     alpha:1,legacyScores:false,...(hdb?{tieOrder:'current',mapSpace:'input'}:{}),coreField:''};
 }
-export function densitySpec(o: ModelResult,fields: string[],data: ModelResult){
+export function densitySpec(o: LegacyRecord,fields: string[],data: LegacyRecord){
   const {method,minPts,minSize,distance,transform,selection,alpha,allowSingle,legacyScores,coreField}=o;
   const options: Record<string, unknown>={method,distance,transform};
   if(method!=='heat')options.minPts=minPts;
@@ -108,7 +108,7 @@ export function densitySpec(o: ModelResult,fields: string[],data: ModelResult){
   return {model:'cluster_tool',method:'density30',x,options};
 }
 
-export function densityValues(r: ModelResult,mds: boolean){
+export function densityValues(r: LegacyRecord,mds: boolean){
   if(r.counts)return {HEAT_N:r.counts};
   const fields={CL:r.values};
   if(r.hierarchy)Object.assign(fields,{HDB_CORE:r.core,HDB_PVAL:r.hierarchy.membership,HDB_OUT:r.hierarchy.outlier});
@@ -116,11 +116,11 @@ export function densityValues(r: ModelResult,mds: boolean){
   return fields;
 }
 function Save({result:r,mds,data,run,output,onSaved,method}: {
-  result: ModelResult;
+  result: LegacyRecord;
   mds: boolean;
   data: StudyData;
   run: RunModel;
-  output: ModelResult | undefined;
+  output: LegacyRecord | undefined;
   onSaved?: () => void;
   method: string;
 }){
@@ -166,18 +166,18 @@ function layout(points: number[][]){
   return {xy:points.map(([a,b]: number[])=>[175+(a-(right+left)/2)*scale,175-(b-(top+bottom)/2)*scale]),scale};
 }
 function Points({mapStyle,data,result:r,pointColors,selected,layer,color,opacity,graph,show,settings,score,...link}: {
-  mapStyle?: ModelResult | null;
+  mapStyle?: LegacyRecord | null;
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   pointColors: string[];
   selected: Set<number>;
   layer: string;
   color: string;
   opacity: number;
-  graph: ModelResult;
+  graph: LegacyRecord;
   show: boolean;
-  settings: ModelResult;
-  score: ModelResult | null;
+  settings: LegacyRecord;
+  score: LegacyRecord | null;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
@@ -212,7 +212,7 @@ function Points({mapStyle,data,result:r,pointColors,selected,layer,color,opacity
 function Parallel({data,fields,result:r,selected,onSelect}: {
   data: StudyData;
   fields: string[];
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
 }){
@@ -232,10 +232,10 @@ function Parallel({data,fields,result:r,selected,onSelect}: {
 }
 // Rust emits a breadth-first tree with per-point exit densities. Keep child
 // spans disjoint and shrink each branch only when a point actually leaves it.
-function Condensed({result:r,selected,onSelect}: { result: ModelResult; selected: Set<unknown>; onSelect: SelectSlots }){
+function Condensed({result:r,selected,onSelect}: { result: LegacyRecord; selected: Set<unknown>; onSelect: SelectSlots }){
   const t=usePlotText();
   const {branches,parent,exit}=r.hierarchy;
-  const n=parent.length,depth=Math.max(...branches.map((b: ModelResult)=>b.death))||1;
+  const n=parent.length,depth=Math.max(...branches.map((b: LegacyRecord)=>b.death))||1;
   const width=Math.max(370,Math.min(900,branches.length*17+85));
   const span=width-114;
   const y=(v: number)=>12+213*(v/depth);
@@ -268,13 +268,13 @@ function Condensed({result:r,selected,onSelect}: { result: ModelResult; selected
           <rect width={9} height={30} fill={c}/><text x={12} y={17}>{Math.round(j*n/(colors.length-1))}</text>
         </g>)}
       </g>
-      {branches.map((b: ModelResult,i: number)=>i?<path key={i} d={'M'+x[b.parent]+' '+y(b.birth)+'H'+x[i]}
+      {branches.map((b: LegacyRecord,i: number)=>i?<path key={i} d={'M'+x[b.parent]+' '+y(b.birth)+'H'+x[i]}
         stroke="currentColor" fill="none" strokeWidth=".7"/>:null)}
-      {branches.map((b: ModelResult,i: number)=>{
+      {branches.map((b: LegacyRecord,i: number)=>{
         const count=hits[i].reduce((sum,id)=>sum+Number(selected.has(id)),0);
         const active=count>0&&count===hits[i].length;
         const scale=Math.min(36/b.size,room[i]*.76/b.size);
-        const bands: ModelResult[]=[],w=scale*b.size;
+        const bands: LegacyRecord[]=[],w=scale*b.size;
         let size=b.size,start=b.birth;
         function band(end: number){
           const width=Math.max(.85,scale*size);
@@ -301,19 +301,19 @@ function Condensed({result:r,selected,onSelect}: { result: ModelResult; selected
 }
 
 export function DensityResults({time,epoch,reports=[],output,update,menu,popup,switchLayer,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}: {
-  time: ModelResult;
+  time: LegacyRecord;
   epoch: number;
-  reports?: ModelResult;
-  output: ModelResult | undefined;
-  update: (value: ModelResult) => void;
+  reports?: LegacyRecord;
+  output: LegacyRecord | undefined;
+  update: (value: LegacyRecord) => void;
   menu: boolean;
   popup: (value: boolean) => void;
   switchLayer: (name: string) => void;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
   data: StudyData;
-  result: ModelResult;
-  o: ModelResult & Parameters<typeof distanceUnits>[0];
+  result: LegacyRecord;
+  o: LegacyRecord & Parameters<typeof distanceUnits>[0];
   fields: string[];
   run: RunModel;
   selected: number[];
@@ -321,7 +321,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
   onPreview?: SelectSlots;
   onCancel?: () => void;
   recut: (radius: number) => Promise<void>;
-  recompute: (patch: ModelResult) => Promise<void>;
+  recompute: (patch: LegacyRecord) => Promise<void>;
 }){
   const t=usePlotText();
 
@@ -331,7 +331,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
   const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set<number>(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
-  const [settings,configure]=useState<ModelResult>({single:view?.options.single??false,top:view?.options.top??false,
+  const [settings,configure]=useState<LegacyRecord>({single:view?.options.single??false,top:view?.options.top??false,
     stroke:view?.options.stroke??null,core:hdb?view?.options.coreField??'':'',
     group:view?.options.group??'',radius:view?.options.heatRadius??null});
   const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
@@ -468,16 +468,16 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
   </>;
 }
 
-function dbPanel(o: ModelResult,r: ModelResult | null,data: ModelResult){
+function dbPanel(o: LegacyRecord,r: LegacyRecord | null,data: LegacyRecord){
   if(o.panel==='summary'||o.panel==='inspect'&&(r?.inspection||r?.borders||r?.pruning))return o.panel;
   if(o.method==='star'&&o.panel!=='map'&&r?.tree?.length)return 'tree';
   return data.geometry?.length||r?.points[0].length===2?'map':'summary';
 }
-function densityStatistics(keys: string[],r: ModelResult,hdb: boolean){
+function densityStatistics(keys: string[],r: LegacyRecord,hdb: boolean){
   const stats={...clusterSummary(keys,r.values,r.groups.map((ids: number[])=>ids.length),r.noise.length,hdb?r:null),
     originalCenters:r.originalCenters,groupSS:r.within,withinSS:r.metrics.withinSS,totalSS:r.metrics.totalSS};
-  if(hdb)return {...stats,retained:r.hierarchy.branches.filter((b: ModelResult)=>b.selected).map((b: ModelResult)=>b.id),
-    branches:keys.length<=1000?r.hierarchy.branches.map(({id,parent,birth,death,stability,size,selected}: { id: string; parent: ModelResult; birth: ModelResult; death: ModelResult; stability: ModelResult; size: number; selected: number[] })=>({id,parent,birth,death,stability,size,selected})):undefined,
+  if(hdb)return {...stats,retained:r.hierarchy.branches.filter((b: LegacyRecord)=>b.selected).map((b: LegacyRecord)=>b.id),
+    branches:keys.length<=1000?r.hierarchy.branches.map(({id,parent,birth,death,stability,size,selected}: { id: string; parent: LegacyRecord; birth: LegacyRecord; death: LegacyRecord; stability: LegacyRecord; size: number; selected: number[] })=>({id,parent,birth,death,stability,size,selected})):undefined,
     scoreBreaks:r.hierarchy.scoreBreaks,tieOrder:r.tieOrder,tiedEdges:r.tiedEdges,fit:r.metrics.fit};
   const roles=r.values.map((_: unknown,i: number)=>densityRole(r,i));
   if(stats.members)Object.assign(stats.members,{roles,core:r.core});
@@ -486,9 +486,9 @@ function densityStatistics(keys: string[],r: ModelResult,hdb: boolean){
 }
 
 // Only preview a draft. Serialize requests with Run on the same desktop study.
-function useThreshold(db: boolean,o: ModelResult,fields: string[],data: ModelResult,run: RunModel,editing: boolean){
-  const [preview,setPreview]=useState<ModelResult | null>(null);
-  const pending=useRef<ModelResult>(null);
+function useThreshold(db: boolean,o: LegacyRecord,fields: string[],data: LegacyRecord,run: RunModel,editing: boolean){
+  const [preview,setPreview]=useState<LegacyRecord | null>(null);
+  const pending=useRef<LegacyRecord>(null);
   const automatic=db&&editing&&o.radius===''&&(o.source==='points'||fields.length);
   const key=automatic?JSON.stringify([o.source,o.epsg,o.transform,o.distance,fields]):null;
   useEffect(()=>{
@@ -512,11 +512,11 @@ function useThreshold(db: boolean,o: ModelResult,fields: string[],data: ModelRes
 }
 
 export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClose,selected,...link}: {
-  time: ModelResult;
+  time: LegacyRecord;
   epoch: number;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
-  initialFit: ModelResult;
+  initialFit: LegacyRecord;
   kind: string;
   data: StudyData;
   run: RunModel;
@@ -535,7 +535,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
   const [fields,choose]=useState(()=>view?.fields.length?view.fields:heat&&bank?['COORD_X','COORD_Y']:heat||bank?pair(data):[]);
   // Retain only the ten newest text snapshots, never the pairwise graphs.
   const [reports,setReports]=useState<string[]>([]);
-  function accept(r: ModelResult,next: ModelResult){
+  function accept(r: LegacyRecord,next: LegacyRecord){
     if(!heat){
       const labels=next.source==='mds'?['V1s','V2s']:next.source==='points'?['X','Y']:fields.map(labelFor);
       const text=densityText(data.name,methods[next.method as keyof typeof methods],next,labels,r,t);
@@ -544,17 +544,17 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
     set(next);
     show(r);
   }
-  const [result,show]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [result,show]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [suggestion,pending]=useThreshold(db,o,fields,data,run,!busy&&!result);
   const suggested=result?.bandwidth??suggestion;
-  const switchLayer=(layer: string)=>set((previous: ModelResult)=>({...previous,layer,panel:'map',...(layer==='core'?{mapSpace:'input'}:{})}));
-  const patch=(p: ModelResult)=>{if(result&&!heat)record?.(null,null);show(null);fail('');set({...o,...p});};
-  const {select,numeric}=regionInputs(o,(p: ModelResult)=>{
+  const switchLayer=(layer: string)=>set((previous: LegacyRecord)=>({...previous,layer,panel:'map',...(layer==='core'?{mapSpace:'input'}:{})}));
+  const patch=(p: LegacyRecord)=>{if(result&&!heat)record?.(null,null);show(null);fail('');set({...o,...p});};
+  const {select,numeric}=regionInputs(o,(p: LegacyRecord)=>{
     if(db&&p.minPts!=null&&o.method==='dbscan')p.minSize=Math.max(2,p.minPts);
     patch(p.source?{...p,radius:''}:p);if(p.source==='mds'&&isMds(data))choose(bankFields);
   },t);
-  function preset(p: ModelResult,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),epsg:projected,...p});}
-  async function submit(next: ModelResult){
+  function preset(p: LegacyRecord,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),epsg:projected,...p});}
+  async function submit(next: LegacyRecord){
     if(busy)return;
     wait(true);fail('');
     try{
@@ -570,7 +570,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
   },[]);
   const check=(key: string,text: string)=><label><input type="checkbox" checked={o[key]} onChange={e=>patch({[key]:e.target.checked})}/> {t(text)}</label>;
   const panel=hdb?o.panel??'map':dbPanel(o,result,data);
-  const update=(p: ModelResult)=>set((prev: ModelResult)=>({...prev,...p}));
+  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
   const hasMap=result&&(data.geometry?.length||result.points[0].length===2);
   const switchPanel=(panel: string)=>{update({panel});article.current!.scrollTop=0};
   const tabs=hdb?{tree:'Dendrogram',condensed:'Condensed Tree',summary:'Summary',map:'Cluster Map',inspect:'Inspect'}:{...(o.method==='star'&&result?.tree?.length?{tree:'Dendrogram'}:{}),summary:'Summary',...(hasMap?{map:'Cluster Map'}:{}),
@@ -693,7 +693,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
     </form>
     <article ref={article}>{!result&&<div className="top21"><strong>{n} {t('observations')} · {selected.length} {t('selected')}</strong>
       <button onClick={()=>link.onSelect([],'replace')}>{t('Clear Selection')}</button></div>}
-      {result?<DensityResults {...{time,epoch,reports,output,update,menu,popup,switchLayer,view,record,data,o,fields,result,selected,run,...link}} onSelect={link.onSelect} recut={(radius: number)=>submit({...o,radius})} recompute={(patch: ModelResult)=>submit({...o,...patch})}/>:
+      {result?<DensityResults {...{time,epoch,reports,output,update,menu,popup,switchLayer,view,record,data,o,fields,result,selected,run,...link}} onSelect={link.onSelect} recut={(radius: number)=>submit({...o,radius})} recompute={(patch: LegacyRecord)=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           t('Run to inspect the clusters. Select a legend class or brush the points to update linked views.')}</p>}
     </article>

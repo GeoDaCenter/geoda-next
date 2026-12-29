@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import {useDark,displayMap} from './Appearance.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
@@ -11,8 +11,8 @@ import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
 // and exact labels in both hosts even when displayed precision is reduced.
-export function legendLabel(theme: ModelResult,label: string,auto: ((value: string) => string) | undefined,style=theme.mapStyle){
-  const custom=theme.profiles?.find((d: ModelResult)=>'custom:'+d.title===theme.method);
+export function legendLabel(theme: LegacyRecord,label: string,auto: ((value: string) => string) | undefined,style=theme.mapStyle){
+  const custom=theme.profiles?.find((d: LegacyRecord)=>'custom:'+d.title===theme.method);
   if(custom?.labels || theme.method==='unique')return label;
   const at=label.lastIndexOf(' · ')+3;
   const start=at===2?0:at;
@@ -29,12 +29,12 @@ export function legendLabel(theme: ModelResult,label: string,auto: ((value: stri
 
 export {mapEdit,mapStyle} from './palette106.mjs';
 
-export function legendImage(theme: ModelResult,style=mapStyle(theme),compact?: (value: string) => string){
+export function legendImage(theme: LegacyRecord,style=mapStyle(theme),compact?: (value: string) => string){
   style=displayMap(style,false);
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d')!;
   const order=legendOrder(theme);
-  const rows=order.map((i: number)=>theme.legend[i]).map((c: ModelResult)=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
+  const rows=order.map((i: number)=>theme.legend[i]).map((c: LegacyRecord)=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
   ctx.font='bold 15px system-ui';
   const width=Math.max(215,Math.ceil(Math.max(...[theme.field,...rows].map(text=>ctx.measureText(text).width)))+51);
   canvas.width=width*2;
@@ -56,12 +56,12 @@ export function legendImage(theme: ModelResult,style=mapStyle(theme),compact?: (
   });
   return canvas;
 }
-export function ink(hex: ModelResult){
+export function ink(hex: LegacyRecord){
   const [r,g,b]=hex.slice(1).match(/../g).map((n: string)=>parseInt(n,16));
   return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
 }
 
-export function legendPng(theme: ModelResult,style: ModelResult,compact: (value: string) => string){
+export function legendPng(theme: LegacyRecord,style: LegacyRecord,compact: (value: string) => string){
   const canvas=legendImage(theme,style,compact);
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
@@ -75,10 +75,10 @@ export async function copyPng(png: Blob | Promise<Blob>){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
-function Palettes106({theme,colors,change}: { theme: ModelResult; colors: string[]; change: (patch: ModelResult) => void }){
+function Palettes106({theme,colors,change}: { theme: LegacyRecord; colors: string[]; change: (patch: LegacyRecord) => void }){
   const t=usePlotText(),ids=coloredClasses(theme);
   if(!ids.length)return null;
-  function set(ramp: ModelResult){change({colors:recolor(theme,colors,ramp)})}
+  function set(ramp: LegacyRecord){change({colors:recolor(theme,colors,ramp)})}
   return <div aria-label="GeoDa palettes" style={{marginTop:12}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
       <strong>{t('Color scheme')}</strong>
@@ -95,11 +95,11 @@ function Palettes106({theme,colors,change}: { theme: ModelResult; colors: string
 }
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,allowBoundary=!independent,cartogram=false}: {
-  theme: ModelResult;
+  theme: LegacyRecord;
   index: number;
   compact: (value: string) => string;
   edit?: (name: string) => void;
-  apply: (value: ModelResult | null) => void;
+  apply: (value: LegacyRecord | null) => void;
   close: () => void;
   inspect?: (value: number) => void;
   independent?: boolean;
@@ -119,14 +119,14 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
   const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
-  const change=(patch: ModelResult)=>{set((old: ModelResult)=>({...old,...patch}));notify('')};
+  const change=(patch: LegacyRecord)=>{set((old: LegacyRecord)=>({...old,...patch}));notify('')};
   const fill=(color: string)=>change({colors:style.colors.map((c: number,i: number)=>i===index?color:c)});
   useLayoutEffect(()=>{
     const el=dialog.current!;
     el.showModal();
     return ()=>{el.close();};
   },[]);
-  const save=(next: ModelResult | null)=>{apply(next);close()};
+  const save=(next: LegacyRecord | null)=>{apply(next);close()};
   const copy=async()=>{
     try{
       const png=legendPng(theme,visual,compact);

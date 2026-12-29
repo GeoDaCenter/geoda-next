@@ -1,5 +1,6 @@
+import {runModel, type PartitionRequest} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {clusterColors,clusterPages} from './ClusterPages.tsx';
 import {usePlotText} from './locale.tsx';
@@ -22,6 +23,10 @@ import {Dissimilarity103} from './Dissimilarity103.tsx';
 import { TreeSteps33 } from './TreeSteps33.tsx';
 import { Dendrogram, HierarchySettings, SaveHierarchy, saveMembership, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.tsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+
+function partitionRequest(config: LegacyRecord): config is PartitionRequest {
+  return ['kmeans','kmedians','ward'].includes(config.model) && Array.isArray(config.x) && typeof config.k==='number';
+}
 
 const models = {
   ...gmmModels,
@@ -101,8 +106,8 @@ function download(name: string, body: string) {
 
 const advancedKeys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter',
   'return_last','gradient','verbose','name_y','name_x','latex','bstart','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
-const cutsOnly = (r: ModelResult) => !!r.regionalization && !r.beta;
-function tableData(keys: string[], r: ModelResult) {
+const cutsOnly = (r: LegacyRecord) => !!r.regionalization && !r.beta;
+function tableData(keys: string[], r: LegacyRecord) {
   if(cutsOnly(r))return {headings:['Key','Regression region'],row:(i: number)=>[keys[i],r.regionalization.labels[i]]};
   if (r.wide) return {
     headings:['Key',...r.wide.periods.flatMap((t: number)=>['Prediction '+t,'Residual '+t])],
@@ -116,7 +121,7 @@ function tableData(keys: string[], r: ModelResult) {
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
   const extra = [
     ['Regression region',r.regionalization?.labels],
-    ...(r.equations?.slice(1).flatMap((v: ModelResult)=>[[v.y+' prediction',v.fitted],[v.y+' residual',v.residuals]])||[]),
+    ...(r.equations?.slice(1).flatMap((v: LegacyRecord)=>[[v.y+' prediction',v.fitted],[v.y+' residual',v.residuals]])||[]),
     ['Filtered error', r.e_filtered], ['Class', r.classification], ['Generalized residual', r.generalized],
     ['Linear predictor', r.xb], ['Within prediction', r.within_predy],
     ['Transformed prediction', r.transformed_predy], ['Transformed residual', r.transformed_residuals],
@@ -130,7 +135,7 @@ function tableData(keys: string[], r: ModelResult) {
   headings.push(...extra.map(([label]) => label));
   return { headings, row };
 }
-export function exportCSV(keys: string[], r: ModelResult) {
+export function exportCSV(keys: string[], r: LegacyRecord) {
   const { headings, row } = r.points
     ? { headings: ['Key', 'TSNE1', 'TSNE2'], row: (i: number) => [keys[i], ...r.points[i]] }
     : tableData(keys, r);
@@ -145,7 +150,7 @@ export function exportCSV(keys: string[], r: ModelResult) {
     [headings.map(s=>/^[=+@-]|[",\r\n]/.test(s)?quote(s):s).join(','), ...keys.map((_: unknown, i) => row(i).map(quote).join(','))].join('\r\n') + '\r\n'
   );
 }
-function methodNote(result: ModelResult) {
+function methodNote(result: LegacyRecord) {
   if(cutsOnly(result))return 'Regionalization · '+(result.regionalization.scorer??result.regionalization.model_family??'attributes')+
     ' · '+result.regionalization.selected+' regions';
   const solver = result.solver;
@@ -154,7 +159,7 @@ function methodNote(result: ModelResult) {
     ' · '+result.panel.units+' units × '+result.panel.periods+' periods · Shared λ and variance components · '+
     (solver.full_weights?'Full':'Simplified')+' moment weights';
   if (result.regimes) return (solver.method==='Joint regimes'?'Joint regimes by ':'Separate regimes by ') + result.regimes + ' · ' +
-    result.groups.map((g: ModelResult) => g.label + ' (n = ' + g.n + ')' +
+    result.groups.map((g: LegacyRecord) => g.label + ' (n = ' + g.n + ')' +
       (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
     (result.e_filtered && solver.method==='Joint regimes' ? ' · Full graph · Shared λ'+
       ((solver.estimator??result.model).startsWith('gm_combo')?' and ρ':'')+
@@ -201,11 +206,11 @@ function methodNote(result: ModelResult) {
   );
 }
 const heading=(model: string,options?: Parameters<typeof describe>[0],t=(s: string)=>s)=>model==='ward' && options ? t(models.ward)+' · '+t(describe(options)[0]) : t(titles[model as keyof typeof titles]);
-function predictionRows(t: ModelResult) {
+function predictionRows(t: LegacyRecord) {
   return [['Observed', t.actpos, t.actneg], ['Predicted', t.predpos, t.predneg],
     ['Correctly predicted', t.truepos, t.trueneg], ['Wrongly predicted', t.falseneg, t.falsepos]];
 }
-function report(name: string, config: ModelResult, r: ModelResult, textOnly=false,labelFor=(v: string)=>v) {
+function report(name: string, config: LegacyRecord, r: LegacyRecord, textOnly=false,labelFor=(v: string)=>v) {
   const { model, y, x, weights } = config;
   const lines = [
     'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
@@ -251,12 +256,12 @@ function report(name: string, config: ModelResult, r: ModelResult, textOnly=fals
     );
     r.names.forEach((v: string, i: number) => lines.push([v, r.beta[i], r.se[i], r.stat[i], r.p[i]].join('\t')));
     if (r.equations) {
-      lines.push('ERROR CORRELATIONS', ['Outcome','Variance','Lambda',...r.equations.map((e: ModelResult)=>e.y)].join('\t'));
-      r.equations.forEach((e: ModelResult,i: number)=>lines.push([e.y,e.sigma2,r.lambda?.[i],...r.corr[i]].join('\t')));
+      lines.push('ERROR CORRELATIONS', ['Outcome','Variance','Lambda',...r.equations.map((e: LegacyRecord)=>e.y)].join('\t'));
+      r.equations.forEach((e: LegacyRecord,i: number)=>lines.push([e.y,e.sigma2,r.lambda?.[i],...r.corr[i]].join('\t')));
     }
     for(const impact of impactTables(r)) {
       lines.push('SPATIAL IMPACTS · '+impact.method,'Variable\tDirect\tIndirect\tTotal');
-      impact.rows.forEach((v: ModelResult)=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
+      impact.rows.forEach((v: LegacyRecord)=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
     }
     if (r.vif) r.vif.forEach(([v,t]: number[],i: number)=>lines.push(['VIF',r.names[i+1],v,t].join('\t')));
     if (r.wide) lines.push('Wide panel columns  '+JSON.stringify(config.options.wide));
@@ -266,15 +271,15 @@ function report(name: string, config: ModelResult, r: ModelResult, textOnly=fals
       ...predictionRows(r.predtable).map(row=>row.join('\t')));
     if (r.marginal) lines.push('Marginal effects  '+JSON.stringify(r.marginal));
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
-    r.diagnostics.forEach((d: ModelResult) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
+    r.diagnostics.forEach((d: LegacyRecord) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
   if(r.report)lines.push('Response  '+r.report.name_y,'Coefficient labels  '+r.report.name_x.join(', '));
-  if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map((row: ModelResult[])=>row.join('\t')));
+  if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map((row: LegacyRecord[])=>row.join('\t')));
   if(textOnly)return lines.join('\n')+'\n';
   download(model + '-report.txt', lines.join('\n') + '\n');
 }
 
-function summary(r: ModelResult) {
+function summary(r: LegacyRecord) {
   return (
     r.labels
       ? [
@@ -307,7 +312,7 @@ function summary(r: ModelResult) {
         ]
   ).filter(([, v]) => Number.isFinite(v));
 }
-function Numbers({ result: r }: { result: ModelResult }) {
+function Numbers({ result: r }: { result: LegacyRecord }) {
   const t=usePlotText();
   return (
     <dl className="md-metrics">
@@ -327,26 +332,26 @@ function Probability({ value }: { value: number }) {
     </td>
   );
 }
-function impactTables(r: ModelResult) {
+function impactTables(r: LegacyRecord) {
   if (!r.impacts) return [];
   const others=Object.values<{method:string}>(r.impacts_by_method??{}).filter(v=>v.method!==r.impacts.method);
   return [r.impacts,...others];
 }
 
-function RegressionTables({ result: r }: { result: ModelResult }) {
+function RegressionTables({ result: r }: { result: LegacyRecord }) {
   return (
     <>
       {r.search && <>
         <h3>Selected model · {r.search.selected} · p = {r.search.p_value}</h3>
         <section className="md-scroll"><table id="model-search">
           <thead><tr><th>Candidate</th><th>Residual SS</th><th>Coefficient probabilities</th></tr></thead>
-          <tbody>{r.search.steps.map((s: ModelResult)=><tr key={s.model}><td>{s.model}</td><td>{fmt(s.sse)}</td>
+          <tbody>{r.search.steps.map((s: LegacyRecord)=><tr key={s.model}><td>{s.model}</td><td>{fmt(s.sse)}</td>
             <td>{s.parameters.map((v: number,i: number)=>v+' '+fmt(s.p[i])).join(' · ')}</td></tr>)}</tbody></table>
-          {r.search.steps.map((s: ModelResult)=><details key={s.model}><summary>{s.model} diagnostics</summary>
-            {s.diagnostics.map((d: ModelResult)=><p key={d.id}>{d.name} · {fmt(d.stat)} · p = {fmt(d.p)}</p>)}
+          {r.search.steps.map((s: LegacyRecord)=><details key={s.model}><summary>{s.model} diagnostics</summary>
+            {s.diagnostics.map((d: LegacyRecord)=><p key={d.id}>{d.name} · {fmt(d.stat)} · p = {fmt(d.p)}</p>)}
             {s.warnings?.map((v: number)=><p key={v}>{v}</p>)}</details>)}
         </section></>}
-      {r.regionalization && <><h3>Regional cuts</h3>{r.regionalization.cuts.map((c: ModelResult,i: number)=>
+      {r.regionalization && <><h3>Regional cuts</h3>{r.regionalization.cuts.map((c: LegacyRecord,i: number)=>
         <p key={i}>{i+2} regions · Residual SS {fmt(c.sse)}{r.regionalization.selected===i+2?' · Selected':''}</p>)}</>}
       <section className="md-scroll">
         <table id="model-coefficients">
@@ -386,7 +391,7 @@ function RegressionTables({ result: r }: { result: ModelResult }) {
       {impactTables(r).map((impact,index)=><React.Fragment key={impact.method}><h3>Spatial impacts · {impact.method}</h3>
         <section className="md-scroll"><table id={index?'model-impacts-'+impact.method:'model-impacts-table'}>
           <thead><tr><th>Variable</th><th>Direct</th><th>Indirect</th><th>Total</th></tr></thead>
-          <tbody>{impact.rows.map((v: ModelResult)=><tr key={v.name}><td>{v.name}</td><td>{fmt(v.direct)}</td>
+          <tbody>{impact.rows.map((v: LegacyRecord)=><tr key={v.name}><td>{v.name}</td><td>{fmt(v.direct)}</td>
             <td>{fmt(v.indirect)}</td><td>{fmt(v.total)}</td></tr>)}</tbody>
         </table></section></React.Fragment>)}
       <h3>Regression diagnostics</h3>
@@ -402,7 +407,7 @@ function RegressionTables({ result: r }: { result: ModelResult }) {
             </tr>
           </thead>
           <tbody>
-            {r.diagnostics.map((d: ModelResult, i: number) => (
+            {r.diagnostics.map((d: LegacyRecord, i: number) => (
               <tr key={i}>
                 <td>{d.name}</td>
                 <td>{fmt(d.value)}</td>
@@ -453,8 +458,8 @@ function Raster({ shapes, points, labels, selected, onSelect, onPreview, onCance
     base.height = h * 3;
     const ctx = base.getContext('2d')!;
     ctx.scale(3, 3);
-    const rows: ModelResult[] = [];
-    function draw(c: ModelResult, i: number, active: boolean) {
+    const rows: LegacyRecord[] = [];
+    function draw(c: LegacyRecord, i: number, active: boolean) {
       const item = rows[i];
       if (!item) return;
       c.fillStyle = active ? highlight : labels ? dot(labels[i]) : '#176ca3';
@@ -555,7 +560,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
   }, [x, y, keys]);
   const brush = useBrush(
     points,
-    ([l, t, r, b]: number[]) => points.filter((p: ModelResult) => p.a >= l && p.a <= r && p.b >= t && p.b <= b).map((p: ModelResult) => p.i),
+    ([l, t, r, b]: number[]) => points.filter((p: LegacyRecord) => p.a >= l && p.a <= r && p.b >= t && p.b <= b).map((p: LegacyRecord) => p.i),
     { onSelect, onPreview, onCancel },
     ([x, y]: number[], slot: number) => {
       if (slot != null) return [Number(slot)];
@@ -638,7 +643,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
 
 function ResultsTable({ keys, result: r, selected, onSelect }: {
   keys: string[];
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
 }) {
@@ -715,8 +720,8 @@ function ResultsTable({ keys, result: r, selected, onSelect }: {
   );
 }
 
-export function buildGeometry(geometry: ModelResult) {
-  const rows = (geometry || []).map((g: ModelResult) =>
+export function buildGeometry(geometry: LegacyRecord) {
+  const rows = (geometry || []).map((g: LegacyRecord) =>
     g?.type === 'Polygon'
       ? g.coordinates
       : g?.type === 'MultiPolygon'
@@ -758,10 +763,10 @@ export function buildGeometry(geometry: ModelResult) {
 }
 export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, result: r, selected, onSelect, onPreview, onCancel, onCut, onReorder }: {
   labelFor?: (field: string) => string;
-  tree?: ModelResult | false | null;
-  mapStyle?: ModelResult;
-  data: ModelResult;
-  result: ModelResult;
+  tree?: LegacyRecord | false | null;
+  mapStyle?: LegacyRecord;
+  data: LegacyRecord;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
@@ -896,7 +901,7 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
   );
 }
 
-function ReportSections({result,report,tree}: { result: ModelResult; report: ModelResult; tree: ModelResult | false | null }){
+function ReportSections({result,report,tree}: { result: LegacyRecord; report: LegacyRecord; tree: LegacyRecord | false | null }){
   const t=usePlotText();
   const links=cutsOnly(result)?[['#model-cuts','Cuts']]:result.labels
     ? [['#model-chart','Cluster Map'],...(result.merges?.length?[['.md-tree','Dendrogram'],['.md-metrics','Summary']]:[])]
@@ -918,12 +923,12 @@ function ReportSections({result,report,tree}: { result: ModelResult; report: Mod
 function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }: {
   epoch: number;
   labelFor: (field: string) => string;
-  tree: ModelResult | false | null;
-  mapStyle: ModelResult;
+  tree: LegacyRecord | false | null;
+  mapStyle: LegacyRecord;
   output: [string, (value: string) => void];
   data: StudyData;
-  reportData: ModelResult;
-  onRefit?: (point: ModelResult) => void;
+  reportData: LegacyRecord;
+  onRefit?: (point: LegacyRecord) => void;
   selected: Set<number>;
   onSelect: SelectSlots;
   changed: boolean | null;
@@ -965,7 +970,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
         {r.labels
           ? config.x.map(labelFor).join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).map(t).join(' · ') : t('Standardize (Z)'))
           : r.equations
-          ? r.equations.map((e: ModelResult)=>e.y+' ~ 1 + '+e.names.slice(1).join(' + ')).join(' · ')+' · '+choices[config.weights as keyof typeof choices]
+          ? r.equations.map((e: LegacyRecord)=>e.y+' ~ 1 + '+e.names.slice(1).join(' + ')).join(' · ')+' · '+choices[config.weights as keyof typeof choices]
           : cutsOnly(r) || r.regimes || r.panel || r.model === 'nslx'
           ? config.y + ' · Predictors ' + config.x.join(', ') + ' · ' +
             (r.model === 'nslx' ? config.options.transform + ' · ' + config.options.coords.join(', ') : choices[config.weights as keyof typeof choices])
@@ -988,7 +993,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary labelFor={labelFor} keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
       {cutsOnly(r)?<section id="model-cuts">
         <h3>Regional cuts</h3>
-        {r.regionalization.cuts.map((cut: ModelResult,i: number)=><p key={i}>Rows {cut.edge.join(' and ')} · {cut.sse==null?'Score':'Residual SS'} {fmt(cut.sse??cut.score)}</p>)}
+        {r.regionalization.cuts.map((cut: LegacyRecord,i: number)=><p key={i}>Rows {cut.edge.join(' and ')} · {cut.sse==null?'Score':'Residual SS'} {fmt(cut.sse??cut.score)}</p>)}
       </section>:r.labels ? (
         <ClusterView
           {...{ labelFor,onPreview, onCancel, onCut, onReorder, mapStyle, tree }}
@@ -1003,13 +1008,13 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
           {r.equations && <>
             <h3>Cross-equation error correlations</h3>
             <section className="md-scroll"><table id="model-system"><thead><tr><th>Outcome</th><th>Variance</th>{r.lambda&&<th>λ</th>}
-              {r.equations.map((eq: ModelResult)=><th key={eq.y}>{eq.y}</th>)}</tr></thead><tbody>
-              {r.equations.map((eq: ModelResult,i: number)=><tr key={eq.y}><td>{eq.y}</td><td>{fmt(eq.sigma2)}</td>{r.lambda&&<td>{fmt(r.lambda[i])}</td>}
+              {r.equations.map((eq: LegacyRecord)=><th key={eq.y}>{eq.y}</th>)}</tr></thead><tbody>
+              {r.equations.map((eq: LegacyRecord,i: number)=><tr key={eq.y}><td>{eq.y}</td><td>{fmt(eq.sigma2)}</td>{r.lambda&&<td>{fmt(r.lambda[i])}</td>}
                 {r.corr[i].map((v: number,j: number)=><td key={j}>{fmt(v)}</td>)}</tr>)}</tbody></table></section>
             {r.lambda_inference && <section className="md-scroll"><table><thead><tr><th>Outcome</th><th>λ</th><th>Std. error</th><th>z</th><th>p</th></tr></thead>
-              <tbody>{r.equations.map((eq: ModelResult,i: number)=><tr key={eq.y}><td>{eq.y}</td>{['beta','se','stat','p'].map(k=><td key={k}>{fmt(r.lambda_inference[k][i])}</td>)}</tr>)}</tbody></table></section>}
+              <tbody>{r.equations.map((eq: LegacyRecord,i: number)=><tr key={eq.y}><td>{eq.y}</td>{['beta','se','stat','p'].map(k=><td key={k}>{fmt(r.lambda_inference[k][i])}</td>)}</tr>)}</tbody></table></section>}
             <label>Plot equation <select value={r.equations[eqIndex]?eqIndex:0} onChange={e=>setEqIndex(Number(e.target.value))}>
-              {r.equations.map((eq: ModelResult,i: number)=><option key={eq.y} value={i}>{eq.y}</option>)}</select></label>
+              {r.equations.map((eq: LegacyRecord,i: number)=><option key={eq.y} value={i}>{eq.y}</option>)}</select></label>
           </>}
           {r.wide && <label>Plot period <select value={activePeriod} onChange={e=>setPeriod(Number(e.target.value))}>
             {r.wide.periods.map((v: number,i: number)=><option key={v} value={i}>{v}</option>)}</select></label>}
@@ -1034,11 +1039,11 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
 }
 
 export function Models({ time:periods,epoch, view, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
-  time: ModelResult;
+  time: LegacyRecord;
   epoch: number;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
-  initialFit: ModelResult;
+  initialFit: LegacyRecord;
   kind: string;
   data: StudyData;
   selected: number[];
@@ -1056,10 +1061,10 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
   const saved=kind==='ward'||partitions.includes(kind)?view:null;
   const fitted=partitions.includes(saved?.kind)?partitionSpec(saved as Parameters<typeof partitionSpec>[0]):null;
-  const restored=useMemo<ModelResult | null>(()=>reg && view?.kind==='regression'?restoreRegression(view as Parameters<typeof restoreRegression>[0]):null,[reg,view]);
+  const restored=useMemo<LegacyRecord | null>(()=>reg && view?.kind==='regression'?restoreRegression(view as Parameters<typeof restoreRegression>[0]):null,[reg,view]);
   const opts=restored?.options??{};
   const mask=(key: string)=>restored?.x.filter((_: unknown,i: number)=>opts[key]?.[i]===false)??[];
-  const restoredPeriods=()=>opts.wide?.y.slice(1).map((outcome: ModelResult,t: number)=>({
+  const restoredPeriods=()=>opts.wide?.y.slice(1).map((outcome: LegacyRecord,t: number)=>({
     outcome,inputs:Object.fromEntries(restored!.x.map((field: string,i: number)=>[field,opts.wide.x[i][t+1]]))
   }))??[];
   const [hierarchy,setHierarchy]=useState(()=>{
@@ -1098,7 +1103,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [instrumentOrder, setInstrumentOrder] = useState(opts.w_lags??1);
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
-  const spatialDefault=(m: string,o: ModelResult)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
+  const spatialDefault=(m: string,o: LegacyRecord)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
   const [robust, setRobust] = useState(opts.robust==='ogmm'&&!opts.regimes&&opts.ogmm_mode!=='optimal'?'spreg_ogmm':opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
   const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
   const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
@@ -1124,9 +1129,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const system = model==='three_sls' || model==='sur' || model.startsWith('sur_');
   const systemIV = ['three_sls','sur_lag_iv'].includes(model);
   const newEquation=()=>({y:'',x:[],yend:[],q:[]});
-  const [equations,setEquations]=useState(()=>opts.equations?.map((e: ModelResult)=>({...newEquation(),...e}))??[newEquation()]);
+  const [equations,setEquations]=useState(()=>opts.equations?.map((e: LegacyRecord)=>({...newEquation(),...e}))??[newEquation()]);
   const [iterate,setIterate]=useState(opts.iter??false);
-  const updateEquation=(index: number,patch: ModelResult)=>setEquations((list: ModelResult[])=>list.map((v,i)=>index===i?{...v,...patch}:v));
+  const updateEquation=(index: number,patch: LegacyRecord)=>setEquations((list: LegacyRecord[])=>list.map((v,i)=>index===i?{...v,...patch}:v));
   const [timeEffects,setTimeEffects]=useState(opts.time_effects??false);
   const [panelWX,setPanelWX]=useState(!!opts.slx_lags);
   const [hausman,setHausman]=useState(opts.hausman??false);
@@ -1198,8 +1203,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const wide = panel && wideRows.length>0;
   const layout=wide ? {wide:{
     periods:Array.from({length:wideRows.length+1},(_,i)=>i+1),
-    y:[y,...wideRows.map((r: ModelResult)=>r.outcome)],
-    x:x.map((v: number)=>[v,...wideRows.map((r: ModelResult)=>r.inputs[v]||'')]),
+    y:[y,...wideRows.map((r: LegacyRecord)=>r.outcome)],
+    x:x.map((v: number)=>[v,...wideRows.map((r: LegacyRecord)=>r.inputs[v]||'')]),
   }} : {time,...(suffix ? {key_time_suffix:true} : {unit})};
   const [mlMethod,setMLMethod]=useState(opts.method??'');
   const [epsilon,setEpsilon]=useState(opts.epsilon??'');
@@ -1286,7 +1291,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   );
   const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
     [seed, setSeed] = useState(fitted?.seed??1);
-  const [latest, setLatest] = useState<ModelResult | null>(null),
+  const [latest, setLatest] = useState<LegacyRecord | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
@@ -1336,7 +1341,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     }catch{optionError='Check the advanced settings JSON and allowed keys.'}
   }
   const graphChoice=needsGraph || (replay && restored!.weights===weights)?weights:'none';
-  const config: ModelResult = reg ? { model, y, x, weights:graphChoice,
+  const config: LegacyRecord = reg ? { model, y, x, weights:graphChoice,
     ...(graphChoice==='csr'&&{csr:restored?.csr}),
     ...(scaleAllowed&&graphChoice!=='none'&&weightScale&&{weights_transform:weightScale}),
     ...(Object.keys(activeOptions).length||replay&&restored!.options?{options:activeOptions}:{}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
@@ -1353,7 +1358,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     else if(autoRestore(saved,data))execute(undefined,saved.options.clusterOrder);
     else setError('Review the restored settings and press Run to rebuild the clusters.');
   },[]);
-  function recordClusters(fit: ModelResult | null){
+  function recordClusters(fit: LegacyRecord | null){
     if(!fit||reg||!record)return;
     const {config:c,result:r}=fit;
     const settings=c.model==='ward'?{...c.options,k:c.k}:
@@ -1425,7 +1430,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     setError('');
     setLatest(null);
   }
-  async function applyElbow(point: ModelResult) {
+  async function applyElbow(point: LegacyRecord) {
     if (busy || changed || !latest?.result.elbow) return;
     setBusy(true);
     setError('');
@@ -1453,7 +1458,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       let snapshot=reg?saveRegression(config):null;
       const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed128()%2147480000}:config;
       if(current!==config && 'seed' in current)setSeed(current.seed);
-      const result = orderClusters(await run(current),order);
+      const result = partitionRequest(current)
+        ? orderClusters(await runModel(run,current),order)
+        : await run(current);
       const fit={result,config:current};
       setLatest(fit);
       if(publish){
@@ -1636,8 +1643,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                       onChange={e=>setWideRows(e.target.checked?[{outcome:'',inputs:{}}]:[])}/>Wide table · one row per unit</label>
                     {wide ? <>
                       <p>Use the selected outcome and covariates for period 1. Choose matching fields for each later period in chronological order.</p>
-                      {wideRows.map((row: ModelResult,i: number)=>{
-                        const update=(patch: ModelResult)=>setWideRows((rows: ModelResult[])=>rows.map((r,j)=>j===i?{...r,...patch}:r));
+                      {wideRows.map((row: LegacyRecord,i: number)=>{
+                        const update=(patch: LegacyRecord)=>setWideRows((rows: LegacyRecord[])=>rows.map((r,j)=>j===i?{...r,...patch}:r));
                         return <fieldset key={i}><legend>Period {i+2}</legend>
                           <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
                           {x.map((v: number,j: number)=><label key={v}>{v}{fieldSelect('wide-x-'+i+'-'+j,v+' '+(i+2),row.inputs[v]||'',
@@ -1777,7 +1784,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                       onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>}
                   </>}
                   {system && <>
-                    {equations.map((eq: ModelResult,i: number)=><fieldset key={i}>
+                    {equations.map((eq: LegacyRecord,i: number)=><fieldset key={i}>
                       <legend>Equation {i+2}</legend>
                       <label>Dependent variable{fieldSelect('eq-'+i,'Dependent variable '+(i+2),eq.y,(v)=>updateEquation(i,{y:v}),names)}</label>
                       {['x',...(systemIV?['yend','q']:[])].map(k=><VariablePicker key={k} id={'model-eq-'+i+'-'+k}

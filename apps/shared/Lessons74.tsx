@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import samples from './samples.json';
 import textbook from './textbook.json';
@@ -52,7 +52,7 @@ const css=`
 
 // Remember the exercise only inside this toolbar session. Do not persist
 // data filenames, search terms, active projects or inferred completion.
-let lastOpened: ModelResult | null=null;
+let lastOpened: LegacyRecord | null=null;
 export function Lessons74({onSample,onPractice,onClose}: { onSample: (name: string) => void; onPractice: (name: string) => Promise<void>; onClose: () => void }){
   const language=useLanguage(),zh=language==='zh';
   const exercises=useMemo(()=>catalog(language),[language]);

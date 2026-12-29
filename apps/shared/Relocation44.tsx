@@ -1,12 +1,12 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 const num=(v: number)=>v.toFixed(3);
 const pct=(v: number)=>(100*v).toFixed(2)+'%';
 const pair=(v: number[])=>'('+v.map(num).join(', ')+')';
 
 export function RelocationSettings({opts,update,keys,k}: {
-  opts: ModelResult;
-  update: (value: ModelResult) => void;
+  opts: LegacyRecord;
+  update: (value: LegacyRecord) => void;
   keys: string[];
   k: number;
 }){
@@ -33,8 +33,8 @@ export function RelocationSettings({opts,update,keys,k}: {
 }
 
 function Allocation({r,step,keys,colors,selected,onSelect}: {
-  r: ModelResult;
-  step: ModelResult;
+  r: LegacyRecord;
+  step: LegacyRecord;
   keys: string[];
   colors: string[];
   selected: Set<number>;
@@ -72,7 +72,7 @@ function Allocation({r,step,keys,colors,selected,onSelect}: {
 }
 
 export function Relocation44({r,keys,onSelect,selected,dot}: {
-  r: ModelResult;
+  r: LegacyRecord;
   keys: string[];
   onSelect: SelectSlots;
   selected: Set<number>;

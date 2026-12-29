@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {showPostgisMetadata} from './DataPreferences.tsx';
@@ -6,7 +6,7 @@ import {validate} from './database-input.cjs';
 
 export const labels={host:'Database Host',port:'Database Port',database:'Database/Instance Name',user:'User name',password:'Password'};
 const endpoint='/geoda-database';
-export async function request(input: ModelResult | null,signal: AbortSignal | undefined,write=false){
+export async function request(input: LegacyRecord | null,signal: AbortSignal | undefined,write=false){
   const response=await fetch(endpoint,{method:input?'POST':'GET',signal,redirect:'error',cache:'no-store',
     credentials:'omit',headers:{...(write&&{'X-GeoDa-Create':'1'}),'X-GeoDa-Source':'1','Content-Type':'application/json'},
     body:input&&JSON.stringify(input)});
@@ -18,14 +18,14 @@ export function Postgis({onWeb,onTable,onClose,query,preferred}: {
   onWeb: (bytes: BlobPart) => void;
   onTable?: (value: BlobPart) => void;
   onClose: () => void;
-  query: (input: ModelResult) => Promise<ModelResult>;
-  preferred?: ModelResult;
+  query: (input: LegacyRecord) => Promise<LegacyRecord>;
+  preferred?: LegacyRecord;
 }){
   const t=usePlotText(),active=useRef<AbortController>(null);
   const [enabled,enable]=useState(!!query),[busy,work]=useState(false),[error,warn]=useState('');
   const [form,set]=useState({host:'',port:'',database:'',user:'',password:''});
   const [metadata,show]=useState(()=>!!preferred||showPostgisMetadata());
-  const [layers,list]=useState<ModelResult | null>(null),[layer,choose]=useState('');
+  const [layers,list]=useState<LegacyRecord | null>(null),[layer,choose]=useState('');
   useEffect(()=>{
     const controller=new AbortController();
     active.current=controller;
@@ -49,7 +49,7 @@ export function Postgis({onWeb,onTable,onClose,query,preferred}: {
       if(signal.aborted)return;
       if(reply.error)return warn(reply.error);
       if(!layers){
-        const match=metadata&&preferred&&reply.layers.find((l: ModelResult)=>l.tableOnly&&l.name===preferred);
+        const match=metadata&&preferred&&reply.layers.find((l: LegacyRecord)=>l.tableOnly&&l.name===preferred);
         list(reply.layers);
         choose(match?.name??reply.layers[0].name);
         if(metadata&&preferred&&!match)warn('The requested metadata table is unavailable. Choose a layer.');
@@ -63,14 +63,14 @@ export function Postgis({onWeb,onTable,onClose,query,preferred}: {
   }
   if(!enabled)return <div style={{padding:18}}>{t('PostGIS needs the local database launcher.')}<br/>
     <code>node dist/web-database.cjs 127.0.0.1 5432</code></div>;
-  const selected=layers?.find((l: ModelResult)=>l.name===layer);
+  const selected=layers?.find((l: LegacyRecord)=>l.name===layer);
   return <fieldset disabled={busy} style={{minWidth:0,margin:0,padding:'2px 18px 16px',border:0,display:'grid',gap:10}}
     onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&(e.target as HTMLElement).tagName!=='BUTTON'){e.preventDefault();run()}}}>
     {layers?<><strong>{t('Layer names')}</strong>
       <label style={{display:'grid',gap:6,minWidth:0}}>{t('Please select the layer name to connect')}
         <select autoFocus size={6} style={{width:'100%'}} id="postgis-layer" value={layer}
           onDoubleClick={e=>{if((e.target as HTMLElement).tagName==='OPTION')run()}} onChange={e=>{choose(e.currentTarget.value);warn('')}}>
-          {layers.map((l: ModelResult)=><option key={l.name} value={l.name}>{l.name}</option>)}
+          {layers.map((l: LegacyRecord)=><option key={l.name} value={l.name}>{l.name}</option>)}
         </select>
       </label>
       {selected?.tableOnly?<span>{t('PostGIS metadata table')} · {t('Table only')}</span>:

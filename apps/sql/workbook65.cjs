@@ -19,7 +19,8 @@ function xml(source,{begin,end,text}){
 
 function workbook(sheet,limit){
   const sheets=[],seen=new Set(),csv=[];
-  let size=0,headers=[],hints=[],cells=0;
+  const hints=[];
+  let size=0,headers=[],cells=0;
   function write(values,repeat){
     const line=values.map(v=>v==null?'':'"'+v.replaceAll('"','""')+'"').join(',')+'\r\n';
     if((size+=encoder.encode(line).length*repeat)>limit)throw Error('Converted table exceeds 64 MiB.');

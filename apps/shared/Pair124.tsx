@@ -1,4 +1,4 @@
-import type {SelectionMode, ModelResult, SelectSlots} from './types.ts';
+import type {SelectionMode, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {Band64,ReferenceRate,rateHeading64} from './RatePair64.tsx';
 import {compare124} from './rates124.mjs';
@@ -34,10 +34,10 @@ export function PairControls124({weightNames=[],kind,source,choose,current,busy,
 }
 
 export function Pair124({raw,kind,source,result,classification,selected,onSelect,mode,children,label}: {
-  raw: ModelResult;
+  raw: LegacyRecord;
   kind: string;
   source: string;
-  result: ModelResult;
+  result: LegacyRecord;
   classification: string;
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -52,7 +52,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
   const right=result.weightsName||queen;
   const box=['box15','box30'].includes(classification);
   const names=['Lower outlier','Q1','Q2','Q3','Q4','Upper outlier'];
-  const band=(m: ModelResult,k: number)=>box?t(names[k]):label(m.map.legend[k].label);
+  const band=(m: LegacyRecord,k: number)=>box?t(names[k]):label(m.map.legend[k].label);
   const added=box?transitions.filter(t=>t.to===5).flatMap(t=>t.slots):[];
   return <div data-pair124="" data-source={source}>
     <div className="match64">

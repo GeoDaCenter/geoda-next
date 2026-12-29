@@ -1,4 +1,4 @@
-import type {ModelResult, RunModel} from '../shared/types.ts';
+import type {LegacyRecord, RunModel} from '../shared/types.ts';
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {timeWindowBounds} from '../shared/time20.mjs';
 import {usePlotText} from '../shared/locale.tsx';
@@ -20,10 +20,10 @@ import classicMaps from '../shared/classicMaps.cjs';
 
 import {WindowList} from './WindowList.tsx';
 import {menuText,studyTitle} from '../shared/translations.cjs';
-function mapItem(open: (name: string, value: ModelResult) => void,t: (label: string) => string,{id,label,children,kind,facet}: ModelResult){
+function mapItem(open: (name: string, value: LegacyRecord) => void,t: (label: string) => string,{id,label,children,kind,facet}: LegacyRecord){
   const caption=menuText(t,id,label);
   return children?<details key={id}><summary data-command={id}>{caption}</summary>
-    {children.map((item: ModelResult)=>mapItem(open,t,item))}</details>:
+    {children.map((item: LegacyRecord)=>mapItem(open,t,item))}</details>:
     <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{caption}</button>;
 }
 import samples from '../shared/samples.json';
@@ -34,11 +34,11 @@ import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.tsx';
 
 function FloatingView({ item, focus, close, z, ...props }: {
-  item: ModelResult;
+  item: LegacyRecord;
   focus: () => void;
   close: () => void;
   z: number;
-  state: ModelResult; [attribute: string]: unknown;
+  state: LegacyRecord; [attribute: string]: unknown;
 }) {
   const t=usePlotText();
   const drag = useRef<[number, number] | null>(undefined);
@@ -156,12 +156,12 @@ const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
   files: () => ReturnType<ReturnType<typeof import('../shared/project-files.cjs').projectFiles>['describe']>;
-  snapshot: ModelResult;
-  automation: ModelResult;
-  restored?: ModelResult[];
-  state: ModelResult;
+  snapshot: LegacyRecord;
+  automation: LegacyRecord;
+  restored?: LegacyRecord[];
+  state: LegacyRecord;
   query: RunModel;
-  send: (brush: ModelResult) => void;
+  send: (brush: LegacyRecord) => void;
   disabled: boolean;
   onSample: (name: string) => void;
   onOpen: (entry?: string) => void;
@@ -179,35 +179,35 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   const serial = useRef(restored.length),
     bar = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<string | null>(null),
-    [views, update] = useState<ModelResult[]>(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView: ModelResult,i: number)=>({kind:savedView.kind,id:i+1,savedView})));
-  function activate(item?: ModelResult){
+    [views, update] = useState<LegacyRecord[]>(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView: LegacyRecord,i: number)=>({kind:savedView.kind,id:i+1,savedView})));
+  function activate(item?: LegacyRecord){
     if(!item)return;
     item.reveal?.();
-    update((all: ModelResult[])=>all.includes(item)?[...all.filter((v: ModelResult)=>v!==item),item]:all);
+    update((all: LegacyRecord[])=>all.includes(item)?[...all.filter((v: LegacyRecord)=>v!==item),item]:all);
   }
-  function snapshotView(item: ModelResult){
+  function snapshotView(item: LegacyRecord){
     const view=item.snapshot?.();
     if(!view)return null;
-    const outlets: ModelResult=placements(item.kind,item.outlets??view.outlets);
+    const outlets: LegacyRecord=placements(item.kind,item.outlets??view.outlets);
     for(const peer of views)if(peer.sourceId===item.id)outlets[peer.role as keyof typeof outlets]=peer.getBounds?.();
     return {...view,...(Object.keys(outlets).length?{outlets}:{})};
   }
-  function closeItem(item: ModelResult){
-    const source=views.find((v: ModelResult)=>v.id===item.sourceId);
+  function closeItem(item: LegacyRecord){
+    const source=views.find((v: LegacyRecord)=>v.id===item.sourceId);
     if(source)source.outlets[item.role]={...item.getBounds?.(),closed:true};
     for(const peer of views)if(peer.sourceId===item.id)peer.sourceId=null;
-    update((all: ModelResult[])=>all.filter((v: ModelResult)=>v!==item));
+    update((all: LegacyRecord[])=>all.filter((v: LegacyRecord)=>v!==item));
   }
-  function publish(source: ModelResult,role: string,model: ModelResult,reopen: boolean){
+  function publish(source: LegacyRecord,role: string,model: LegacyRecord,reopen: boolean){
     if(!validModel(source.kind,role,model,state.rows))return;
-    update((all: ModelResult[])=>{
+    update((all: LegacyRecord[])=>{
       if(!all.includes(source))return all;
-      const peer=all.find((v: ModelResult)=>v.sourceId===source.id&&v.role===role);
+      const peer=all.find((v: LegacyRecord)=>v.sourceId===source.id&&v.role===role);
       source.outlets??=placements(source.kind,source.savedView?.outlets);
       if(!model){
         if(!peer)return all;
         source.outlets[role]=peer.getBounds?.();
-        return all.filter((v: ModelResult)=>v!==peer);
+        return all.filter((v: LegacyRecord)=>v!==peer);
       }
       if(peer){
         peer.output=role==='outline'?{...model,outline:peer.outline}:role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
@@ -227,13 +227,13 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
     });
   }
-  function infer(peer: ModelResult,version: ModelResult,action: ModelResult){
-    const source=views.find((v: ModelResult)=>v.id===peer.sourceId);
+  function infer(peer: LegacyRecord,version: LegacyRecord,action: LegacyRecord){
+    const source=views.find((v: LegacyRecord)=>v.id===peer.sourceId);
     return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{
-    snapshot.current=(owner?: number | string)=>views.map((item: ModelResult)=>{
+    snapshot.current=(owner?: number | string)=>views.map((item: LegacyRecord)=>{
       const saved=snapshotView(item);
       if(!saved)return null;
       const {resumeWeights,...view}=saved;
@@ -243,16 +243,16 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   },[views,snapshot]);
   React.useLayoutEffect(()=>{
     if(!automation)return;
-    const describe=(item: ModelResult)=>describeWindow(item,state.epoch);
+    const describe=(item: LegacyRecord)=>describeWindow(item,state.epoch);
     function lookup(id: string){
-      const found=views.find((v: ModelResult)=>describe(v).id===id);
+      const found=views.find((v: LegacyRecord)=>describe(v).id===id);
       if(!found)throw Error('Window closed');
       return found;
     }
     automation.current={
       showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
-      windows:(layout: ModelResult)=>views.map((item: ModelResult)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
+      windows:(layout: LegacyRecord)=>views.map((item: LegacyRecord)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
       windowAction(id: string,action: string){
         const item=lookup(id);
         if(action==='minimize')item.minimize();
@@ -261,28 +261,28 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       close(id: string){
         closeItem(lookup(id));
       },
-      outlineDisplay(id: string,version: ModelResult,outline: ModelResult){
+      outlineDisplay(id: string,version: LegacyRecord,outline: LegacyRecord){
         updateOutline(lookup(id),version,outline);
-        update((all: ModelResult)=>all.slice());
+        update((all: LegacyRecord)=>all.slice());
       },
-      scatterDisplay(id: string,version: ModelResult,style: ModelResult){
+      scatterDisplay(id: string,version: LegacyRecord,style: LegacyRecord){
         updateScatter(lookup(id),version,style);
-        update((all: ModelResult)=>all.slice());
+        update((all: LegacyRecord)=>all.slice());
       },
-      referenceGraph(id: string,version: ModelResult,graph: ModelResult){
+      referenceGraph(id: string,version: LegacyRecord,graph: LegacyRecord){
         referenceGraph(lookup(id),version,graph);
-        update((all: ModelResult)=>all.slice());
+        update((all: LegacyRecord)=>all.slice());
       },
       analysisRows:(id: string)=>analysisRows(lookup(id) as Parameters<typeof analysisRows>[0]),
       clusterMembers:(id: string)=>lookup(id).members,
       lisaRun:(id: string)=>lookup(id).lisaRun,
-      infer:(id: string,version: ModelResult,action: ModelResult)=>infer(lookup(id),version,action),
-      show(view: ModelResult,id: string,allowTiles: ModelResult,lisaRun: ModelResult,movieRevision: ModelResult,moviePlay: ModelResult){
+      infer:(id: string,version: LegacyRecord,action: LegacyRecord)=>infer(lookup(id),version,action),
+      show(view: LegacyRecord,id: string,allowTiles: LegacyRecord,lisaRun: LegacyRecord,movieRevision: LegacyRecord,moviePlay: LegacyRecord){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,moviePlay,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
-        update((all: ModelResult[])=>prior?all.filter((v: ModelResult)=>v.sourceId!==prior.id).map((v: ModelResult)=>v===prior?item:v):[...all,item]);
+        update((all: LegacyRecord[])=>prior?all.filter((v: LegacyRecord)=>v.sourceId!==prior.id).map((v: LegacyRecord)=>v===prior?item:v):[...all,item]);
         return describe(item);
       }
     };
@@ -304,7 +304,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     };
   }, []);
   useEffect(()=>{
-    const launch=(e: ModelResult)=>{
+    const launch=(e: LegacyRecord)=>{
       if(!disabled && e.detail==='heat30')open('heat30');
       if(!disabled && e.detail==='weights22')open('weights22');
       if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
@@ -337,21 +337,21 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       const frames=timeWindowBounds(innerWidth,innerHeight);
       const kinds=pair?['timeEditor','timePlayer']:['timeEditor'];
       const targets=kinds.map(kind=>({kind,id:++serial.current,initialRect:pair?frames[kind as keyof typeof frames]:undefined}));
-      const match=(all: ModelResult[],kind: string)=>all.find((v: ModelResult)=>v.kind===kind&&!v.facet);
+      const match=(all: LegacyRecord[],kind: string)=>all.find((v: LegacyRecord)=>v.kind===kind&&!v.facet);
       for(const kind of kinds)match(views,kind)?.reveal?.();
-      update((all: ModelResult[])=>{
+      update((all: LegacyRecord[])=>{
         const front=targets.map(v=>match(all,v.kind)??v);
-        return [...all.filter((v: ModelResult)=>!front.includes(v)),...front];
+        return [...all.filter((v: LegacyRecord)=>!front.includes(v)),...front];
       });
       return;
     }
     const item = { kind, facet, savedView, id: ++serial.current };
-    update((prev: ModelResult[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
+    update((prev: LegacyRecord[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
   }
   // Use the same command definitions as the main menus. The icon may
   // narrow the list (e.g. local statistics), but never creates a second view.
-  const [popup,place]=useState<ModelResult | null>(null);
-  function shortcut(id: string,button: ModelResult){
+  const [popup,place]=useState<LegacyRecord | null>(null);
+  function shortcut(id: string,button: LegacyRecord){
     const key=id==='MAP'?'map-menu':id;
     const section=Object.hasOwn(menus.section,key)&&menus.section[key as keyof typeof menus.section];
     const subset=key==='lisa-menu'?lisaKinds:Object.hasOwn(menus.space,key)&&menus.space[key as keyof typeof menus.space];
@@ -421,9 +421,9 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
                 {title==='Window'&&<WindowList t={t}
-                  entries={views.map((v: ModelResult)=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
-                  activate={id=>{setMenu(null);activate(views.find((v: ModelResult)=>v.id===id))}}/>}
-                {title!=='Map'&&menus.legacy[title as keyof typeof menus.legacy]?.map(({id,label,kind,facet,entry}: ModelResult)=>
+                  entries={views.map((v: LegacyRecord)=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
+                  activate={id=>{setMenu(null);activate(views.find((v: LegacyRecord)=>v.id===id))}}/>}
+                {title!=='Map'&&menus.legacy[title as keyof typeof menus.legacy]?.map(({id,label,kind,facet,entry}: LegacyRecord)=>
                   <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}
                     else open(kind,facet);
@@ -494,38 +494,38 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       </nav>
       {info&&<ProjectInfo read={async()=>projectDetails(await query({model:'project_info',sourceBounds:true}),files())} close={()=>information(false)}/>}
       <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
-      {views.map((v: ModelResult, i: number) =>
+      {views.map((v: LegacyRecord, i: number) =>
         createPortal(
           <FloatingView
             key={v.id}
             item={v}
             mapHost={{onInference:(fn: () => unknown)=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
-              infer:(action: ModelResult)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
-              publish:(role: string,model: ModelResult,reopen: boolean)=>publish(v,role,model,reopen)}}
+              infer:(action: LegacyRecord)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+              publish:(role: string,model: LegacyRecord,reopen: boolean)=>publish(v,role,model,reopen)}}
             openSource={(field: string)=>{
               if(v.kind==='colocation'&&v.settings?.fields.includes(field))
                 open('mapView',undefined,{kind:'mapView',fields:[field],options:{style:'unique'}});
             }}
             mapReady={()=>{v.ready=true}}
             state={state}
-            query={async (spec: ModelResult)=>{
+            query={async (spec: LegacyRecord)=>{
               if(spec.model==='save_reference_rate'){
                 if(!views.includes(v))throw Error('Window closed');
                 return query(referenceEdit(v,spec as Parameters<typeof referenceEdit>[1]));
               }
               if(spec.model==='open_centroids'){
-                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 open('scmeans',centroidDraft(v.kind,spec,state as Parameters<typeof centroidDraft>[2]));
                 return true;
               }
               if(spec.model==='open_rate_variable_map'){
-                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 const view=rateVariableMap(v.kind,spec as Parameters<typeof rateVariableMap>[1],state.theme);
                 if(view)open(view.kind,undefined,view);
                 return true;
               }
               if(v.kind==='weights22'&&spec.model==='open_connectivity'){
-                if(views.filter((item: ModelResult)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 open('weights22',undefined,connectivityWindow(spec,state.weightNames));
                 return true;
               }
@@ -534,7 +534,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             send={send}
             z={20 + i}
             focus={() => {
-              if (i !== views.length - 1) update((a: ModelResult[]) => [...a.filter((o) => o !== v), v]);
+              if (i !== views.length - 1) update((a: LegacyRecord[]) => [...a.filter((o) => o !== v), v]);
             }}
             close={() => closeItem(v)}
           />,

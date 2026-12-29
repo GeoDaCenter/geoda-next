@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots, SelectionMode} from './types.ts';
+import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
 import React from 'react';
 import {usePlotText} from './locale.tsx';
 
@@ -13,18 +13,18 @@ function conclusion({i,p,expected,z,permutations}: { i: number; p: number; expec
 }
 
 export function Interpret72({result,random,alpha,level,kept,update}: {
-  result: ModelResult;
-  random: ModelResult;
+  result: LegacyRecord;
+  random: LegacyRecord;
   alpha: number;
   level: (index: number) => void;
-  kept: ModelResult[];
-  update: (value: ModelResult[]) => void;
+  kept: LegacyRecord[];
+  update: (value: LegacyRecord[]) => void;
 }){
   const t=usePlotText();
   const {p,expected,z,permutations,seed}=random;
   const record={field:result.fields[0],weights:result.name||'Queen · first order',n:result.full.n,
     i:result.full.i,p,expected,z,permutations,seed};
-  const id=(v: ModelResult)=>JSON.stringify([v.field,v.weights,v.permutations,v.seed]);
+  const id=(v: LegacyRecord)=>JSON.stringify([v.field,v.weights,v.permutations,v.seed]);
   const previous=kept.findIndex(v=>id(v)===id(record));
   const [decision,message]=conclusion(record,alpha);
   return <section className="interpret72">
@@ -69,8 +69,8 @@ export function Interpret72({result,random,alpha,level,kept,update}: {
 }
 
 export function Boundary72({boundary,dynamic,onSelect,mode}: {
-  boundary: ModelResult;
-  dynamic: ModelResult;
+  boundary: LegacyRecord;
+  dynamic: LegacyRecord;
   onSelect: SelectSlots;
   mode: SelectionMode;
 }){
@@ -86,7 +86,7 @@ export function Boundary72({boundary,dynamic,onSelect,mode}: {
         onClick={e=>onSelect(endpoints[j],mode(e))}>
         {t(j?'Unselected edge':'Selected edge')} · {endpoints[j].length}
       </button>)}
-    {dynamic&&isolated.some((side: ModelResult)=>side.length>0)&&
+    {dynamic&&isolated.some((side: LegacyRecord)=>side.length>0)&&
       <button type="button" onClick={e=>onSelect(isolated.flat(),mode(e))}>{t('No within-group neighbors')} · {isolated.flat().length}</button>}
   </div>
 }

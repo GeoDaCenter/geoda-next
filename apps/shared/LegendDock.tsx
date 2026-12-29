@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
@@ -10,7 +10,7 @@ export function useLegendClick(scope: string | false){
   useLayoutEffect(()=>cancel,[scope]);
   return {
     cancel,
-    select(event: ModelResult,action: () => void){
+    select(event: LegacyRecord,action: () => void){
       cancel();
       if(!scope||!event.detail)action();
       else if(event.detail===1)timer.current=window.setTimeout(action,420);
@@ -25,7 +25,7 @@ export function LegendDock({title,configure,children,position,onPosition,width,o
   onWidth?:(width:number, position?:number[])=>Promise<void> | void;
 }){
   const t=usePlotText();
-  const ref=useRef<HTMLDivElement>(null),drag=useRef<ModelResult>(null);
+  const ref=useRef<HTMLDivElement>(null),drag=useRef<LegacyRecord>(null);
   const [preview,setPreview]=useState<number[] | null>();
   const [travel,measure]=useState({top:0,x:0,y:0,width:0});
   const [pending,setPending]=useState<{task:Promise<unknown>; next:number[] | null}>();
@@ -39,8 +39,8 @@ export function LegendDock({title,configure,children,position,onPosition,width,o
     task.then(finish,finish);
   }
   const floating=!!anchor;
-  const resize=useRef<ModelResult>(null);
-  const [sizing,setSizing]=useState<ModelResult | null>(null);
+  const resize=useRef<LegacyRecord>(null);
+  const [sizing,setSizing]=useState<LegacyRecord | null>(null);
   const left=sizing?.left??(floating&&anchor[0]>.5);
   const preferred=sizing?.width??width;
   useLayoutEffect(()=>{

@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useRef, useState } from 'react';
 import {LayerSettings,Opacity} from './Association18.tsx';
 import {NeighborControls} from './Neighbors32.tsx';
@@ -12,13 +12,13 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
   settingsShown?: () => void;
   standalone?: boolean;
   children?: React.ReactNode;
-  project: ModelResult;
-  theme: ModelResult;
-  onTheme: (settings: ModelResult) => void;
+  project: LegacyRecord;
+  theme: LegacyRecord;
+  onTheme: (settings: LegacyRecord) => void;
   onEdit: (facet: string) => void;
-  counts: ModelResult[];
+  counts: LegacyRecord[];
   neighborCount: number;
-  onChange: (edit: ModelResult) => void;
+  onChange: (edit: LegacyRecord) => void;
   onAdd: () => void;
   onInvert: () => void;
   mapStatus: number | null;
@@ -34,16 +34,16 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
   React.useEffect(()=>{
     const node=drawer.current;
     if(!node)return;
-    const show=(e: ModelResult)=>{if(e.detail==='layers')open()};
+    const show=(e: LegacyRecord)=>{if(e.detail==='layers')open()};
     window.addEventListener('geoda-map-options',show);
     return ()=>window.removeEventListener('geoda-map-options',show);
   },[standalone]);
   if (!project?.layers.length) return null;
   const { layers, coverage, background, camera } = project;
-  const index = layers.findIndex((l: ModelResult) => l.active);
+  const index = layers.findIndex((l: LegacyRecord) => l.active);
   const current = layers[index];
   if (!current) return null;
-  const spatial = layers.some((l: ModelResult) => l.epsg);
+  const spatial = layers.some((l: LegacyRecord) => l.epsg);
   const change = (action: string, value: unknown = null, at = index) => onChange({ action, index: at, value });
   const [cx, cy, z] = camera;
   const zoom = (factor: number) => {
@@ -113,7 +113,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
         onChange={(e) => change('activate', null, Number(e.target.value))}
       >
         {layers
-          .map((layer: ModelResult, i: number) => (
+          .map((layer: LegacyRecord, i: number) => (
             <option key={i} value={i} data-radius={layer.appearance?.radius} data-boundary={layer.appearance?.boundary}>
               {i + 1} · {layer.name} {layer.epsg ? '(EPSG:' + layer.epsg + ')' : '(table)'}
               {layer.visible ? '' : ' · hidden'}

@@ -1,28 +1,28 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 
 export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
-  columns: ModelResult[];
+  columns: LegacyRecord[];
   value: string;
   onChange: (name: string) => void;
   undo: string;
   restore: () => void;
-  time: ModelResult;
+  time: LegacyRecord;
 }){
   const t=usePlotText();
-  const groups=time?.groups.filter((g: ModelResult)=>g.fields.every((f: string)=>!f||columns.some((c: ModelResult)=>c.name===f&&c.numeric)))||[];
-  const group=groups.find((g: ModelResult)=>g.name===value||g.fields.includes(value)&&value);
-  const label=(g: ModelResult)=>g.name+' ('+(g.name===value||group!==g?t('All Times'):time.labels[g.fields.indexOf(value)])+')';
+  const groups=time?.groups.filter((g: LegacyRecord)=>g.fields.every((f: string)=>!f||columns.some((c: LegacyRecord)=>c.name===f&&c.numeric)))||[];
+  const group=groups.find((g: LegacyRecord)=>g.name===value||g.fields.includes(value)&&value);
+  const label=(g: LegacyRecord)=>g.name+' ('+(g.name===value||group!==g?t('All Times'):time.labels[g.fields.indexOf(value)])+')';
   return <div className="tool-wide" style={{display:'flex',gap:8,alignItems:'flex-end',flexWrap:'wrap'}}>
     <label style={{flex:1}}>{t('Result')}
       <select id="calc-target" value={group?.name??value} onChange={e=>onChange(e.target.value)}>
         <option value="">{t('New variable')}</option>
         {!!groups.length&&<optgroup label={t('Time groups')}>
-          {groups.map((g: ModelResult)=><option key={g.name} value={g.name}>{label(g)}</option>)}
+          {groups.map((g: LegacyRecord)=><option key={g.name} value={g.name}>{label(g)}</option>)}
         </optgroup>}
         <optgroup label={t('Existing numeric variables')}>
-          {columns.filter((c: ModelResult)=>c.numeric&&!groups.some((g: ModelResult)=>g.fields.includes(c.name))).map((c: ModelResult)=><option key={c.name}>{c.name}</option>)}
+          {columns.filter((c: LegacyRecord)=>c.numeric&&!groups.some((g: LegacyRecord)=>g.fields.includes(c.name))).map((c: LegacyRecord)=><option key={c.name}>{c.name}</option>)}
         </optgroup>
       </select>
     </label>
@@ -38,7 +38,7 @@ export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
 }
 
 export function Confirm121({review,confirm,setConfirm,busy}: {
-  review: ModelResult;
+  review: LegacyRecord;
   confirm: string;
   setConfirm: (name: string) => void;
   busy: boolean;

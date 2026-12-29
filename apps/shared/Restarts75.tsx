@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React, {useState} from 'react';
 
 // Restart IDs reflect construction order. Map labels follow the size
@@ -14,20 +14,20 @@ export function overlap75(labels: number[],map: number[],k: number) {
   return {cells,split,joined};
 }
 
-export function Restarts75({r,onSelect,selected}: { r: ModelResult; onSelect: SelectSlots; selected: Set<number> }) {
+export function Restarts75({r,onSelect,selected}: { r: LegacyRecord; onSelect: SelectSlots; selected: Set<number> }) {
   const [index,set]=useState(0);
   const trials=r.initializations, t=trials[index];
   const {cells,split,joined}=overlap75(t.labels,r.labels,r.k);
-  const scores=trials.map((s: ModelResult)=>s.cost);
+  const scores=trials.map((s: LegacyRecord)=>s.cost);
   const lo=Math.min(...scores), hi=Math.max(...scores);
   const x=(i: number)=>74+424*i/Math.max(1,scores.length-1);
   const y=(c: number)=>111-97*(c-lo)/(hi-lo||1);
   let best=Infinity;
-  const points=trials.map((s: ModelResult,i: number)=>{
+  const points=trials.map((s: LegacyRecord,i: number)=>{
     if(s.feasible)best=Math.min(s.cost,best);
     return isFinite(best)?x(i)+','+y(best):'';
   });
-  const winner=trials.findIndex((s: ModelResult)=>s.seed===r.bestSeed);
+  const winner=trials.findIndex((s: LegacyRecord)=>s.seed===r.bestSeed);
   const digits=(v: number)=>Number(v.toPrecision(5)).toLocaleString('en-US',{maximumSignificantDigits:5});
   const random=r.options.init==='random';
   const variant=random?r.options.randomArithmetic||'fused':'plus';
@@ -44,7 +44,7 @@ export function Restarts75({r,onSelect,selected}: { r: ModelResult; onSelect: Se
       <text x="74" y="131" fontSize="11">{trials[0].seed}</text>
       <text x="500" y="131" fontSize="11" textAnchor="end">Restart {trials.at(-1).seed}</text>
       <line x1={x(index)} x2={x(index)} y1="6" y2="117" stroke="#196aa5" strokeDasharray="3 2"/>
-      {trials.map((s: ModelResult,i: number)=><circle key={i} data-restart-point={s.seed} cx={x(i)} cy={y(s.cost)} r={index===i?4.8:2.7}
+      {trials.map((s: LegacyRecord,i: number)=><circle key={i} data-restart-point={s.seed} cx={x(i)} cy={y(s.cost)} r={index===i?4.8:2.7}
         style={{cursor:'pointer'}} fill={s.feasible?'#167082':'#aeb9c1'} onClick={()=>set(i)}>
         <title>Restart {s.seed} · {s.cost.toFixed(6)} · {s.feasible?'Accepted':'Below minimum'}</title>
       </circle>)}

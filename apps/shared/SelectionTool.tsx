@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {usePlotText} from './locale.tsx';
@@ -27,7 +27,7 @@ const format = (n: number) => n.toLocaleString('en-US');
 
 function FieldPeriod({variables,time,value,change,target=false}: {
   variables: string[];
-  time: ModelResult;
+  time: LegacyRecord;
   value: string;
   change: (name: string) => void;
   target?: boolean;
@@ -52,19 +52,19 @@ function FieldPeriod({variables,time,value,change,target=false}: {
 }
 
 function SelectionDialog({stats, client, close, initial, tableAction}: {
-  stats: ModelResult;
-  client: ModelResult;
+  stats: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
   initial: string;
   tableAction: (name: string) => void;
 }) {
   const t=usePlotText();
-  const [recent,remember]=useState<ModelResult[]>([]);
+  const [recent,remember]=useState<LegacyRecord[]>([]);
   const { epoch, selected, rows, rev, selectedSlots } = stats;
   const [weights,setWeights]=useState('');
   const [variables, setVariables] = useState<string[]>([]);
   const [column, setColumn] = useState('');
-  const [bounds, setBounds] = useState<ModelResult | null>(null);
+  const [bounds, setBounds] = useState<LegacyRecord | null>(null);
   const [low, setLow] = useState('0');
   const [high, setHigh] = useState('1');
   const [mode, setMode] = useState('new');
@@ -82,7 +82,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   const undo = stats.project?.undoAssignment;
   const active=stats.project?.activeWeights;
   const [withNeighbors,setWithNeighbors]=useState(false);
-  const [preview,setPreview]=useState<ModelResult | null>(null);
+  const [preview,setPreview]=useState<LegacyRecord | null>(null);
   const neighborWeights=withNeighbors && active && selected ? active : undefined;
   const included=neighborWeights ? preview?.included : selected;
   const affected = included==null ? 0 : (writeYes?included:0)+(writeNo?rows-included:0);
@@ -99,7 +99,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   const dialog = useRef<HTMLElement>(null);
   const ready = loaded && !busy && selectedSlots?.length === selected;
   useLayoutEffect(() => { latest.current = stats; }, [stats]);
-  const request = (payload: ModelResult) => client.sql({epoch, op:'tools', request:payload});
+  const request = (payload: LegacyRecord) => client.sql({epoch, op:'tools', request:payload});
   async function run(task: () => void) {
     setError('');
     setBusy(true);
@@ -122,9 +122,9 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   async function load() {
     const {tables} = await request({op:'catalog'});
     if (!alive.current) return;
-    const columns=sourceFields(tables.find((t: ModelResult)=>t.name==='geoda'));
-    setFields(columns.map((c: ModelResult)=>c.name));
-    setVariables(columns.filter((c: ModelResult)=>c.numeric).map((c: ModelResult)=>c.name));
+    const columns=sourceFields(tables.find((t: LegacyRecord)=>t.name==='geoda'));
+    setFields(columns.map((c: LegacyRecord)=>c.name));
+    setVariables(columns.filter((c: LegacyRecord)=>c.numeric).map((c: LegacyRecord)=>c.name));
     setLoaded(true);
   }
   useLayoutEffect(() => {
@@ -164,7 +164,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
       if (dismiss && alive.current) close();
     });
   }
-  function restore(item: ModelResult) {
+  function restore(item: LegacyRecord) {
     run(async()=>{
       await choose(item.column);
       if(!alive.current)return;
@@ -190,7 +190,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
     if(!neighborWeights||panel!=='indicator')return;
     let current=true;
     client.weights22({epoch,options:{action:'selectionCount',name:neighborWeights,base:String(rev)}})
-      .then((result: ModelResult)=>{if(current)setPreview(result)})
+      .then((result: LegacyRecord)=>{if(current)setPreview(result)})
       .catch((e: Error)=>{if(current)setError(e.message)});
     return ()=>{current=false};
   },[epoch,rev,neighborWeights,panel]);
@@ -406,11 +406,11 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
 // Keep the table mounted: sorting, scroll position and brush feedback survive
 // the dialog. The menu is clamped to the visible window on either host.
 export function SelectionButton({stats, client, viewport, signal, consume, tableAction}: {
-  stats: ModelResult;
-  client: ModelResult;
-  viewport: ModelResult;
-  signal: ModelResult | null;
-  consume: (value: ModelResult | null) => void;
+  stats: LegacyRecord;
+  client: LegacyRecord;
+  viewport: LegacyRecord;
+  signal: LegacyRecord | null;
+  consume: (value: LegacyRecord | null) => void;
   tableAction: (name: string, index?: number) => void;
 }) {
   const t=usePlotText();

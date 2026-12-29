@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
 import {useCanvasImage} from './CanvasImage.tsx';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
@@ -63,9 +63,9 @@ function mode(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>
   return e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
 }
 
-function LinkedMap130({theme,counts}: { theme: ModelResult; counts: number[] }){
+function LinkedMap130({theme,counts}: { theme: LegacyRecord; counts: number[] }){
   const t=usePlotText();
-  const total=theme.legend.reduce((sum: ModelResult,r: ModelResult)=>sum+r.count,0);
+  const total=theme.legend.reduce((sum: LegacyRecord,r: LegacyRecord)=>sum+r.count,0);
   const n=counts.reduce((a,b)=>a+b,0);
   const pct=(a: number,b: number)=>b?(100*a/b).toFixed(1)+'%':'—';
   return <div className="d19-data" data-summary130={n} style={{maxHeight:175}}>
@@ -92,8 +92,8 @@ function LinkedMap130({theme,counts}: { theme: ModelResult; counts: number[] }){
 }
 
 function ClassificationComparison({result,base,selected,onSelect}: {
-  result: ModelResult;
-  base: ModelResult;
+  result: LegacyRecord;
+  base: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
 }){
@@ -122,7 +122,7 @@ function ClassificationComparison({result,base,selected,onSelect}: {
     </div>
     <table aria-label="Compare custom classes">
       <thead><tr><th scope="col">Map / Histogram</th>
-        {result.bins.map((bin: ModelResult,j: number)=><th scope="col" key={j}>{bin.label||j+1}</th>)}
+        {result.bins.map((bin: LegacyRecord,j: number)=><th scope="col" key={j}>{bin.label||j+1}</th>)}
       </tr></thead>
       <tbody>{pair.cells.map((row: number[][],i: number)=><tr key={i}>
         <th scope="row">{base.bins[i].label||i+1}</th>
@@ -144,20 +144,20 @@ function ClassificationComparison({result,base,selected,onSelect}: {
 // Vol. I Fig. 7.5. Keep each column directly below its bar when space
 // permits. In narrow views the row labels stay pinned while scrolling.
 function BinColumns({bins,format,t,digits,selected,onSelect,axes,unique}: {
-  bins: ModelResult[];
+  bins: LegacyRecord[];
   format: (value: number) => string;
   t: (label: string) => string;
   digits: number;
   selected: number[];
   onSelect: SelectSlots;
-  axes: ModelResult;
+  axes: LegacyRecord;
   unique: boolean;
 }){
   const set=new Set(selected);
   const linked=bins.map(b=>b.slots.reduce((n: number,s: number)=>n+Number(set.has(s)),0));
-  const rows: ReadonlyArray<readonly [string,(bin:ModelResult,index:number)=>React.ReactNode]>=[
+  const rows: ReadonlyArray<readonly [string,(bin:LegacyRecord,index:number)=>React.ReactNode]>=[
     [unique?'Value':'From',b=>b.label??format(b.lo)],
-    ...(!unique&&!bins.some(b=>b.label)?[['To',(b: ModelResult)=>format(b.hi)] as const]:[]),
+    ...(!unique&&!bins.some(b=>b.label)?[['To',(b: LegacyRecord)=>format(b.hi)] as const]:[]),
     ['# Obs.',b=>b.count],['% total',b=>format(b.percent)],
     ['SD from μ',b=>format(b.sdDistance)],['Selected',(_,i)=>linked[i]]
   ];
@@ -177,13 +177,13 @@ function BinColumns({bins,format,t,digits,selected,onSelect,axes,unique}: {
 }
 
 function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, unique}: {
-  bins: (ModelResult & {slots:number[]})[];
+  bins: (LegacyRecord & {slots:number[]})[];
   format: (value: number) => string;
   t: (label: string) => string;
   digits: number;
   selected: number[];
   onSelect: SelectSlots;
-  markColor: ModelResult;
+  markColor: LegacyRecord;
   unique: boolean;
 }) {
   const set = new Set(selected);
@@ -195,7 +195,7 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
         <th title="Selected in this bin divided by the total number selected">{t('% of selected')}</th>
         <th title="Expected count if the selection followed the overall distribution">{t('Expected')}</th>
       </tr></thead>
-      <tbody>{bins.map(({count, slots, lo, hi, label, color, percent, sdDistance}: ModelResult & {slots:number[]}, i) => {
+      <tbody>{bins.map(({count, slots, lo, hi, label, color, percent, sdDistance}: LegacyRecord & {slots:number[]}, i) => {
         const linked = slots.reduce((sum,j) => sum + Number(set.has(j)), 0);
         const text = label || (unique ? String(lo) : '[' + format(lo) + ', ' + format(hi) + (i === bins.length - 1 ? ']' : ')'));
         return <tr key={i} data-bin={i} data-linked={linked > 0} data-active={linked} data-count={count}>
@@ -212,10 +212,10 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
 }
 
 export function Distribution19({ state,owner,send,view, record, kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }: {
-  state: ModelResult;
+  state: LegacyRecord;
   owner: string;
-  send: (message: ModelResult) => void;
-  view: ModelResult;
+  send: (message: LegacyRecord) => void;
+  view: LegacyRecord;
   record: RecordView;
   kind: string;
   data: StudyData;
@@ -224,12 +224,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   onPreview: SelectSlots;
   onCancel: () => void;
   onClose: () => void;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
   run: RunModel;
-  time: ModelResult;
-  mapTheme: ModelResult;
+  time: LegacyRecord;
+  mapTheme: LegacyRecord;
   mapCounts: number[];
-  profiles?: ModelResult[];
+  profiles?: LegacyRecord[];
 }) {
   const t=usePlotText();
   const dark=useDark();
@@ -257,7 +257,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const picking=panel==='initial'||panel==='variable';
   const [pickerField,pickField]=useState(group?.name||field);
   const [pickerIndex,pickIndex]=useState(index);
-  const pickingGroup=time?.groups.find((g: ModelResult)=>g.name===pickerField);
+  const pickingGroup=time?.groups.find((g: LegacyRecord)=>g.name===pickerField);
   const periodIds=dynamic?boxPeriods(availableIds.length,availableIds.indexOf(index),count).map(i=>availableIds[i]):[];
   const periodTitle=dynamic?group.name+' ('+time.labels[periodIds[0]]+
     (periodIds.length>1?'–'+time.labels[periodIds.at(-1)]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
@@ -275,11 +275,11 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [binColumns, arrange] = useState(saved.binColumns??true);
   const [multicolor, colorBins] = useState(saved.multicolor??true);
   const [error, warn] = useState('');
-  const [response, setResponse] = useState<{request:typeof request; result?:ModelResult; base?:ModelResult | null; error?:string}>();
+  const [response, setResponse] = useState<{request:typeof request; result?:LegacyRecord; base?:LegacyRecord | null; error?:string}>();
   const exportPlot = useRef<{
     (background?: string): Promise<Blob>;
     (background: string | undefined, canvas: true): HTMLCanvasElement;
-    layout(title: string): ModelResult;
+    layout(title: string): LegacyRecord;
   }>(undefined);
   const queue = useRef(Promise.resolve()), submit = useRef(run);
   submit.current = run;
@@ -334,7 +334,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     if(dynamic||!r||!histogram)return dynamic?null:r;
     const colors=histogramColors;
     const scale=axes?histogramAxes(r.bins,axisDigits,axisFixed,response.request!.options.method==='unique'):undefined;
-    return {...r,scale,bins:r.bins.map((b: ModelResult,i: number)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
+    return {...r,scale,bins:r.bins.map((b: LegacyRecord,i: number)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
   },[dynamic,response,histogram,multicolor,markColor,axes,axisDigits,axisFixed]);
   const boxAxis=useMemo(()=>{
     if(histogram||!axes)return;
@@ -342,8 +342,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     if(!series)return;
     const variant=hinge===1.5?'box15':'box30';
     const visible=dynamic&&!fixed?periodIds.map(i=>series[i]):series.filter(Boolean);
-    const lo=Math.min(...visible.map((r: ModelResult)=>Math.min(r.summary.min,r[variant].lower)));
-    const hi=Math.max(...visible.map((r: ModelResult)=>Math.max(r.summary.max,r[variant].upper)));
+    const lo=Math.min(...visible.map((r: LegacyRecord)=>Math.min(r.summary.min,r[variant].lower)));
+    const hi=Math.max(...visible.map((r: LegacyRecord)=>Math.max(r.summary.max,r[variant].upper)));
     return plotScale(lo,hi,axisDigits,axisFixed);
   },[histogram,axes,dynamic,temporal,result,hinge,fixed,index,count,axisDigits,axisFixed]);
   useEffect(()=>{
@@ -383,7 +383,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     if(data.keys.length<=1000){
       // Use the exact Rust membership, including custom boundaries and gaps.
       const categories=Array(data.keys.length).fill(null);
-      result!.bins.forEach((b: ModelResult,i: number)=>b.slots.forEach((j: number)=>{categories[j]=i+1;}));
+      result!.bins.forEach((b: LegacyRecord,i: number)=>b.slots.forEach((j: number)=>{categories[j]=i+1;}));
       const values=text?categories.map(n=>n===null?null:bins[n-1].label):data.columns[field];
       summary.outputs={keys:data.keys,values,categories,categoryCount:bins.length};
     }
@@ -399,12 +399,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
     const {min,q1,median,q3,max} = result!.summary;
-    const values = histogram ? result!.bins.map((b: ModelResult)=>b.count) : [min,q1,median,q3,max];
+    const values = histogram ? result!.bins.map((b: LegacyRecord)=>b.count) : [min,q1,median,q3,max];
     onStatistics({kind, names:options.names, values, hinge, method:active, summary:result!.summary});
   }, [options,current,onStatistics]);
 
   function changeField(value: string,period?: unknown) {
-    const chosen=time?.groups.find((g: ModelResult)=>g.name===value);
+    const chosen=time?.groups.find((g: LegacyRecord)=>g.name===value);
     const associated=chosen||groupOf(time,value);
     const start=associated?(period??(chosen?time.index:associated.fields.indexOf(value))):0;
     const actual=associated&&!associated.fields[start]?availablePeriods(associated)[0]:start;
@@ -433,7 +433,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     const owner=groupOf(time,key);
     return <option key={key} value={owner?.name||key}>{label}</option>;
   });
-  const periodOptions=(g: ModelResult)=>time.labels.map((label: string,i: number)=><option key={i} value={i} disabled={!!g&&!g.fields[i]}>
+  const periodOptions=(g: LegacyRecord)=>time.labels.map((label: string,i: number)=><option key={i} value={i} disabled={!!g&&!g.fields[i]}>
     {g&&!g.fields[i]?label+' · '+t('<placeholder>'):label}
   </option>);
   const timeOptions=group && <>
@@ -454,7 +454,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   </select>;
 
   const canSeed=histogram&&current&&!unique&&result?.bins.length>=2&&result!.bins.length<=10&&
-    result!.bins.every((bin: ModelResult,i: number,list: ModelResult)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
+    result!.bins.every((bin: LegacyRecord,i: number,list: LegacyRecord)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
   const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
   const intervalsAction=histogram&&(<button disabled={text} data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
   return <WindowFrame heading={caption+' · '+periodTitle} pageLabel={t}
@@ -572,8 +572,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     </>}
     {panel==='categories'&&current&&result&&<MapCategoryDialog inlineTitle {...{state,owner,send}} query={run}
       method={profile?active:canSeed?'geoequal':'histogram'} field={field}
-      data={{legend:result.bins,breaks:canSeed?result.bins.slice(1).map((b: ModelResult)=>b.lo):[]}}
-      target="Histogram" close={closePanel} onStore={async(definition: ModelResult,nextField: string)=>{
+      data={{legend:result.bins,breaks:canSeed?result.bins.slice(1).map((b: LegacyRecord)=>b.lo):[]}}
+      target="Histogram" close={closePanel} onStore={async(definition: LegacyRecord,nextField: string)=>{
         changeField(nextField);classify('custom:'+definition.title);
       }}/>}
     {['axis','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axis'}
@@ -592,7 +592,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
           <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
           <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
             defaultValue={group?.name||field} onChange={e=>{
-              const value=e.target.value,chosen=time?.groups.find((g: ModelResult)=>g.name===value);
+              const value=e.target.value,chosen=time?.groups.find((g: LegacyRecord)=>g.name===value);
               if(chosen&&!chosen.fields[pickerIndex])pickIndex(availablePeriods(chosen)[0]);
               pickField(value);
             }}

@@ -1,4 +1,4 @@
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -17,9 +17,9 @@ const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:
 const round=(x: number)=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximumSignificantDigits:9});
 export function BlockFields({columns,params,onChange,time}: {
   columns: Record<string, number[]>;
-  params: ModelResult;
-  onChange: (value: ModelResult) => void;
-  time?: ModelResult;
+  params: LegacyRecord;
+  onChange: (value: LegacyRecord) => void;
+  time?: LegacyRecord;
 }){
   const t=usePlotText();
   const fields=params.block?[params.block,...(params.blockFields||[])]:[];
@@ -38,14 +38,14 @@ export function distanceProblem({source,fields=[]}: { source?: string; fields?: 
 }
 
 export function Distance22({data,time,entries=[],params={},onChange,run,advanced=false,embedding}: {
-  data: ModelResult & {keys: string[]};
-  time?: ModelResult;
-  entries?: ModelResult;
-  params?: ModelResult;
-  onChange: (value: ModelResult) => void;
+  data: LegacyRecord & {keys: string[]};
+  time?: LegacyRecord;
+  entries?: LegacyRecord;
+  params?: LegacyRecord;
+  onChange: (value: LegacyRecord) => void;
   run?: RunModel;
   advanced?: boolean;
-  embedding?: ModelResult;
+  embedding?: LegacyRecord;
 }){
   const t=usePlotText();
   const options=(map: Record<string, string>)=>Object.entries<string>(map).map(([key,label])=><option key={key} value={key}>{t(label)}</option>);
@@ -57,7 +57,7 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
   const geo=!['variables','xy'].includes(params.source)&&fields.length===0;
   const problem=distanceProblem(params);
   const planar=['euclidean','manhattan'].includes(metric);
-  const [stat,update]=useState<ModelResult | null>(null),[message,note]=useState('');
+  const [stat,update]=useState<LegacyRecord | null>(null),[message,note]=useState('');
   const queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
   const sample=JSON.stringify({metric,fields,transform,epsg:params.epsg,center:params.center,embedding});
@@ -75,8 +75,8 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
     return ()=>{stale=true;clearTimeout(t);};
   },[sample,distance,problem]);
   const info=stat?.sample===sample?stat:null;
-  const edit=(patch: ModelResult)=>onChange({...params,...patch});
-  const variables=(patch: ModelResult)=>edit({threshold:undefined,xyUnits:undefined,...patch});
+  const edit=(patch: LegacyRecord)=>onChange({...params,...patch});
+  const variables=(patch: LegacyRecord)=>edit({threshold:undefined,xyUnits:undefined,...patch});
   function coordinate(axis: string,i: number){
     const field=fields[i],group=groupOf(time,field);
     const period=group?group.fields.indexOf(field):time?.index??0;
@@ -95,7 +95,7 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
       </select>}
     </label>;
   }
-  const matrixNames=entries.map((e: ModelResult)=><option key={e.name}>{e.name}</option>);
+  const matrixNames=entries.map((e: LegacyRecord)=><option key={e.name}>{e.name}</option>);
   const pick=(k: string,label: string,list: React.ReactNode,value: number)=><label>{label}
     <select aria-label={label} value={value||''} onChange={e=>edit({[k]:e.target.value})}>
       <option disabled value="">{t('Choose…')}</option>{list}

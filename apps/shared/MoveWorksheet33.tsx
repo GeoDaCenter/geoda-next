@@ -1,10 +1,10 @@
-import type {StudyData, ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
 
 const decision={bound:'Region size or sum limit',disconnect:'Disconnects donor',
   improve:'Improves fit',noGain:'No improvement'};
-export function growthStatus(w: ModelResult,slots: number[]){
+export function growthStatus(w: LegacyRecord,slots: number[]){
   const connected=new Set<number>();
   if(slots.length)connected.add(slots[0]);
   for(const i of connected)for(const j of w.graph[i])if(slots.includes(j))connected.add(j);
@@ -18,7 +18,7 @@ export function growthStatus(w: ModelResult,slots: number[]){
 }
 
 function Growth33({w,keys,selected,onSelect}: {
-  w: ModelResult;
+  w: LegacyRecord;
   keys: string[];
   selected: Set<number>;
   onSelect?: SelectSlots;
@@ -41,7 +41,7 @@ function Growth33({w,keys,selected,onSelect}: {
 }
 
 function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
-  w: ModelResult;
+  w: LegacyRecord;
   data: StudyData;
   selected: Set<number>;
   onSelect?: SelectSlots;
@@ -51,8 +51,8 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
 }){
   const groups=[...new Set<number>(w.initial)].sort((a,b)=>a-b);
   const [target,change]=useState(groups[0]);
-  const [trial,pick]=useState<ModelResult | null>(null);
-  const options=w.moves.filter((m: ModelResult)=>m.to===target);
+  const [trial,pick]=useState<LegacyRecord | null>(null);
+  const options=w.moves.filter((m: LegacyRecord)=>m.to===target);
   const proposed=w.initial.map((label: string,i: number)=>trial?.slot===i?target:label);
   return <>
     <p>Initial within SS · <strong data-first-ss={w.within}>{w.within.toFixed(6)}</strong>.
@@ -63,7 +63,7 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
       </select>
     </label>
     <table><thead><tr><th>ID</th><th>From</th><th>To</th><th>Proposed SS</th><th>Local search</th></tr></thead>
-      <tbody>{options.map((m: ModelResult)=><tr key={m.slot}>
+      <tbody>{options.map((m: LegacyRecord)=><tr key={m.slot}>
         <td><button type="button" data-move-id={data.keys[m.slot]} aria-pressed={trial===m}
           onClick={()=>{pick(m);onSelect?.([m.slot],'replace')}}>{data.keys[m.slot]}</button></td>
         <td>{m.from}</td><td>{target}</td><td data-swap-cost={m.within}>{m.within?.toFixed(6)??'—'}</td>
@@ -81,7 +81,7 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
   </>;
 }
 
-export function MoveWorksheet33({w,...props}: { w: ModelResult } & React.ComponentProps<typeof Boundary33> & { [attribute: string]: unknown }){
+export function MoveWorksheet33({w,...props}: { w: LegacyRecord } & React.ComponentProps<typeof Boundary33> & { [attribute: string]: unknown }){
   const [opened,setOpen]=useState(false);
   return <details className="region-audit" data-worksheet="" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{w.graph?'Test a region against the bounds':'Compare boundary moves from the initial regions'}</summary>

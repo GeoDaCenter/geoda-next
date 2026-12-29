@@ -1,5 +1,6 @@
+import type {PcaResult} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {saveReport} from './TextReport.tsx';
 import {Loadings107} from './Loadings107.tsx';
 import {Reconstruction62} from './Reconstruction62.tsx';
@@ -41,7 +42,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
   data: StudyData;
   fields: string[];
   labelFor: (field: string) => string;
-  result: ModelResult;
+  result: PcaResult;
   transform: string;
   onSelect: SelectSlots;
 }){
@@ -52,7 +53,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
   const [rank,sort]=useState(false);
   const stats=useMemo(()=>summarizeInput(data.columns,fields),[data.columns,fields]);
   const {rows,sum,score}=scoreSteps(data.columns,stats,result,transform,component,row,reverse);
-  if(rank)rows.sort((a: ModelResult,b: ModelResult)=>b.r2-a.r2);
+  if(rank)rows.sort((a: {r2:number},b: {r2:number})=>b.r2-a.r2);
   return <div data-score-worksheet="">
     <div className="abar">
       <label>{t('Component')}<select data-score-pc="" value={component} onChange={e=>pick(+e.target.value)}>
@@ -72,7 +73,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
     <div style={{overflow:'auto'}}><table aria-label={t('Score calculation')}>
       <thead><tr><th>{t('Variable')}</th><th>{t('Value')}</th><th>{t(result.pca.solver==='Eigen'?'RMS-scaled input':transformLabels[transform as keyof typeof transformLabels])}</th>
         <th>{t('Loading')}</th><th>{t('Product')}</th><th>r²</th></tr></thead>
-      <tbody>{rows.map(({field,value,input,loading,product,r2}: { field: string; value: string; input: ModelResult; loading: boolean; product: ModelResult; r2: number })=>
+      <tbody>{rows.map(({field,value,input,loading,product,r2}: { field: string; value: number; input: number; loading: number; product: number; r2: number })=>
         <tr key={field} data-score-name={field} data-score-r2={r2} data-score-product={product}>
           <th scope="row">{labelFor(field)}</th>
           {[value,input,loading,product].map((v,i)=><td key={i} title={String(v)}>{number(v)}</td>)}
@@ -87,15 +88,15 @@ import {ScoreDialog} from './ScoreDialog.tsx';
 
 export function PcaResults({epoch,reports,fields,labelFor=f=>f,options,run,fit,reversed,data,result,onSelect}: {
   epoch: number;
-  reports: ModelResult;
+  reports: string[];
   fields: string[];
   labelFor?: (field: string) => string;
-  options: ModelResult;
+  options: {solver:string; transform:string};
   run: RunModel;
-  fit: ModelResult;
+  fit: PcaResult['pca'];
   reversed: number;
   data: StudyData;
-  result: ModelResult;
+  result: PcaResult;
   onSelect: SelectSlots;
 }){
   const t=usePlotText();
@@ -228,10 +229,10 @@ export function reverseVertical(coords: number[][]){
   return coords && coords.map(([a,b]: number[])=>[a,-b]);
 }
 
-export function contributors(data: StudyData,fields: string[],result: ModelResult,index=0) {
+export function contributors(data: StudyData,fields: string[],result: PcaResult,index=0) {
   const top=fields.map((name,i)=>({name,squared:result.pca.squared[index][i]}))
-    .sort((a: ModelResult,b: ModelResult)=>b.squared-a.squared).slice(0,3);
-  const scores=index<2 ? result.coordinates.map((pair: ModelResult)=>pair[index]) : result.pca.remaining[index-2];
+    .sort((a,b)=>b.squared-a.squared).slice(0,3);
+  const scores=index<2 ? result.coordinates.map(pair=>pair[index]) : result.pca.remaining[index-2];
   const sorted=scores.map((_: unknown,i: number)=>i).sort((a: number,b: number)=>scores[a]-scores[b] || a-b);
   const bottom=sorted.slice(0,Math.max(1,Math.floor(sorted.length/10)));
   const columns=top.map(({name}: { name: string })=>{
@@ -248,7 +249,7 @@ export function ContributionPlot({fields,data,labelFor=f=>f,result,selected,inde
   fields: string[];
   data: StudyData;
   labelFor?: (field: string) => string;
-  result: ModelResult;
+  result: PcaResult;
   selected: Set<number>;
   index: number;
   onSelect: SelectSlots;

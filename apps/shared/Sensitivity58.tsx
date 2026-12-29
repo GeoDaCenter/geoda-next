@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {levels} from './lisa26.mjs';
 const fmt=(n: number)=>String(Number(n.toPrecision(6)));
@@ -25,7 +25,7 @@ const css=`
 .sensitivity58 header button{margin-left:auto}
 .sensitivity58 p{margin:6px 0 0}
 `;
-function sets(a: ModelResult,b: ModelResult | null){
+function sets(a: LegacyRecord,b: LegacyRecord | null){
   const thresholds:{key:string;method:string;label:string;t?:number}[]=levels.map(t=>({key:String(t),method:'alpha',label:'p ≤ '+t,t}));
   if(!levels.includes(a.inference.alpha))
     thresholds.push({key:'custom',method:'alpha',label:'Custom',t:a.inference.alpha});
@@ -49,8 +49,8 @@ function sets(a: ModelResult,b: ModelResult | null){
 }
 
 export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disabled,extend}: {
-  a: ModelResult;
-  b: ModelResult | null;
+  a: LegacyRecord;
+  b: LegacyRecord | null;
   selected: number[];
   onSelect: SelectSlots;
   filter: (value: number | string, name: string) => void;
@@ -64,7 +64,7 @@ export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disable
   const n=a.permutations;
   const floor=1/(n+1);
   const unresolved=rows.some(r=>r.cutoff<floor||b&&r.right<floor);
-  const cell=(row: ModelResult,key: string)=>{
+  const cell=(row: LegacyRecord,key: string)=>{
     const ids=row[key],count=ids.reduce((n: number,i: number)=>n+Number(marked.has(i)),0);
     return <td><button disabled={!ids.length} title={count+' of '+ids.length+' selected'}
       data-select={key} data-active={count>0} data-count={ids.length}

@@ -1,4 +1,4 @@
-import type {SelectSlots, ModelResult} from './types.ts';
+import type {SelectSlots, LegacyRecord} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useMemo,useState} from 'react';
 
@@ -27,14 +27,14 @@ const style=`
 // whereas a quadrant uses the sign of the standardized value and lag.
 export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}: {
   Panel: typeof import('./Lisa26.tsx').Panel;
-  box: ModelResult;
+  box: LegacyRecord;
   raw: number[];
-  request: (name: string, options: ModelResult) => Promise<ModelResult>;
+  request: (name: string, options: LegacyRecord) => Promise<LegacyRecord>;
   execute: (callback: () => void) => void;
   busy: boolean;
   change: (method: string) => void;
   close: () => void;
-  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
+  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
 }){
   const {result,view,keys,onSelect,selected}=props;
   const [group,filter]=useState(1);

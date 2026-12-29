@@ -1,7 +1,7 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit142} from './visit142.cjs';
-exercise(async (h: ModelResult)=>{
+exercise(async (h: LegacyRecord)=>{
   const result=await visit142(h);
   const {img,box,r}=await h.mapFrame(), dpi=devicePixelRatio;
   const counts=new Map();

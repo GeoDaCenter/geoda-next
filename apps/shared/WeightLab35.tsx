@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots, SelectionMode} from './types.ts';
+import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {rowWeights,secondOrder,longLinks} from './weightlab35.mjs';
@@ -8,9 +8,9 @@ const fmt=(v: number)=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
 // The preview is deliberately separate from the saved file. Looking at
 // standardized entries must never change the weights used by the project.
 export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
-  entry: ModelResult;
+  entry: LegacyRecord;
   slot: number;
-  matrix: ModelResult;
+  matrix: LegacyRecord;
   ids: number[];
   onSelect: SelectSlots;
 }){
@@ -61,7 +61,7 @@ export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
 }
 
 export function LinkRange({result,minimum,setMinimum,onSelect}: {
-  result: ModelResult;
+  result: LegacyRecord;
   minimum: string;
   setMinimum: (name: string) => void;
   onSelect: SelectSlots;
@@ -88,8 +88,8 @@ export function LinkRange({result,minimum,setMinimum,onSelect}: {
 }
 
 export function RateExtrema({comparison,rows,onSelect,mode,risk}: {
-  comparison: ModelResult;
-  rows: ModelResult[];
+  comparison: LegacyRecord;
+  rows: LegacyRecord[];
   onSelect: SelectSlots;
   mode: SelectionMode;
   risk: boolean;

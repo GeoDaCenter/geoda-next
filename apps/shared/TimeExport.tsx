@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
@@ -8,7 +8,7 @@ import {TimeExportGaps} from './TimeExportGaps.tsx';
 import {changed,timeGaps,prepareTime,outputTypes as formats} from './time-export.mjs';
 
 export function TimeExport({state,query,close,initial}: {
-  state: ModelResult;
+  state: LegacyRecord;
   query: RunModel;
   close: () => void;
   initial: string | boolean;
@@ -19,7 +19,7 @@ export function TimeExport({state,query,close,initial}: {
   const [database,toggle]=useState(initial==='postgis');
   const create=window.study?.createTimeTable;
   const [target,setTarget]=useDatabaseTarget(database,create);
-  const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState<ModelResult | null>(null);
+  const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState<LegacyRecord | null>(null);
   const [error,warn]=useState(''),[status,notify]=useState('');
   const current=useRef<string | number | null>(undefined);
   const version=JSON.stringify([epoch,String(rev),time,activeWeights,state.hasAnalysis]);
@@ -35,7 +35,7 @@ export function TimeExport({state,query,close,initial}: {
     try{
       if(toTable)checkTarget(target,base);
       const {extension,bytes,gal,batch}=matrix?{extension:'gal',bytes:weights!.bytes}:
-        await prepareTime(query,(params: ModelResult)=>window.study?.encodeTime?
+        await prepareTime(query,(params: LegacyRecord)=>window.study?.encodeTime?
           window.study.encodeTime({epoch,params}):query({model:'time_file',params}),toTable?'postgis':format,time,String(rev),activeWeights);
       if(current.current!==version)throw Error(changed);
       if(toTable){

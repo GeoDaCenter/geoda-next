@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {Appearance} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -15,24 +15,24 @@ import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
 export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onTable, onPractice, onRecent}: {
-  entry: ModelResult | string;
-  queryDatabase?: (input: ModelResult) => Promise<ModelResult>;
+  entry: LegacyRecord | string;
+  queryDatabase?: (input: LegacyRecord) => Promise<LegacyRecord>;
   onFile: (name: string) => void;
   onSample: (name: string) => void;
   onClose: () => void;
   onFiles: (files: File[]) => void;
-  onPackage?: (bytes: BlobPart, layer: string | null, kind: string) => Promise<ModelResult | void>;
-  onWeb?: (bytes: BlobPart, classic?: ModelResult) => Promise<unknown>;
+  onPackage?: (bytes: BlobPart, layer: string | null, kind: string) => Promise<LegacyRecord | void>;
+  onWeb?: (bytes: BlobPart, classic?: LegacyRecord) => Promise<unknown>;
   onTable: (bytes: BlobPart) => void;
-  onPractice?: (name: string) => Promise<ModelResult | ArrayBuffer | undefined> | void;
-  onRecent?: (action: string, id?: string) => Promise<ModelResult[]>;
+  onPractice?: (name: string) => Promise<LegacyRecord | ArrayBuffer | undefined> | void;
+  onRecent?: (action: string, id?: string) => Promise<LegacyRecord[]>;
 }) {
   const t=usePlotText();
   const options=typeof entry === 'string' ? undefined : entry;
   const adding=options?.overlay===true;
   const [error,warning]=useState('');
   const folderInput=useRef<HTMLInputElement>(null);
-  const [folder,setFolder]=useState<ModelResult | null>(null),[reading,setReading]=useState(false);
+  const [folder,setFolder]=useState<LegacyRecord | null>(null),[reading,setReading]=useState(false);
   const activeDb=options?.database||folder;
   async function selectFolder(event: React.ChangeEvent<HTMLInputElement>){
     const files=Array.from(event.target.files??[]);

@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots, SelectionMode} from './types.ts';
+import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
 import React from 'react';
 import {MapWindow} from './MapWindow.tsx';
 import {usePlotText} from './locale.tsx';
@@ -38,7 +38,7 @@ export const pairStyle64=`
 .atool .match64 small{font-weight:500;letter-spacing:0;margin-right:auto}
 `;
 export function Band64({result,selected,onSelect,mode,label}: {
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;
@@ -63,8 +63,8 @@ export function Band64({result,selected,onSelect,mode,label}: {
 // the reference result cross the renderer boundary.
 export function ReferenceRate({title,raw,children,spatial=false,method="rate"}: {
   title: string;
-  raw: ModelResult;
-  children: React.ReactElement<{data:ModelResult; fields:string[]}>;
+  raw: LegacyRecord;
+  children: React.ReactElement<{data:LegacyRecord; fields:string[]}>;
   spatial?: boolean;
   method?: string;
 }){
@@ -76,10 +76,10 @@ export function rateHeading64(classification: string,t: (text: string) => string
   return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification as keyof typeof methods]||'Quantile (legacy)');
 }
 export function RatePair64({raw,kind,classification,result,selected,onSelect,mode,children,label}: {
-  raw: ModelResult;
+  raw: LegacyRecord;
   kind: string;
   classification: string;
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;

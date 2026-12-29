@@ -5,7 +5,7 @@ async function mdsScale({menu,call,toolbar,drive,capture,save,reopen}){
   };
   const state=()=>call('geoda_workspace_state',{});
   const current=async()=> (await state()).windows.find(w=>w.kind==='mds'&&w.ready);
-  let epoch=await require('./visit145.cjs').sample(toolbar,call,'Oaxaca');
+  const epoch=await require('./visit145.cjs').sample(toolbar,call,'Oaxaca');
   const fields=['p_PJOB00','p_PJOB10','p_PJOB20'];
   await call('geoda_time_group',{epoch,name:'Jobs',fields,labels:['2000','2010','2020']});
   if(menu)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));

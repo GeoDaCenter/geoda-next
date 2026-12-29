@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {LinkageFormula55} from './Compare55.tsx';
@@ -21,7 +21,7 @@ const style=`
 .steps33 .top21 select{width:auto}
 .steps33 .plain33{background:#eaf1f6;border:0;padding:2px 4px}
 `;
-export function TreeSteps33({result:r,keys,onSelect}: { result: ModelResult; keys: string[]; onSelect: SelectSlots }){
+export function TreeSteps33({result:r,keys,onSelect}: { result: LegacyRecord; keys: string[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const {merges,adjacency,transformed,fields}=r.steps;
   const [stage,change]=useState(merges.length?'merge':'cut');
@@ -33,7 +33,7 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: ModelResult; key
   const cost=join&&round?round.costs[round.pair[0]][round.pair[1]]:null;
   const eligible=(i: number,j: number)=>!spatial||round.available[i][j];
   const minimum=(i: number,j: number)=>eligible(i,j)&&Math.abs(round.costs[i][j]-cost)<=1e-12*Math.max(1,cost);
-  const ties=join&&round?round.costs.reduce((n: number,row: ModelResult[],i: number)=>n+row.filter((_: unknown,j)=>j<i&&minimum(i,j)).length,0):0;
+  const ties=join&&round?round.costs.reduce((n: number,row: LegacyRecord[],i: number)=>n+row.filter((_: unknown,j)=>j<i&&minimum(i,j)).length,0):0;
   const label=(slots: number[])=>slots.map((i)=>keys[i]).join(', ');
   const select=(slots: number[])=>onSelect(slots,'replace');
   const edge=(id: string)=>r.edges[id].slice(0,2);
@@ -85,7 +85,7 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: ModelResult; key
           </td>)}
         </tr>)}</tbody></table>:<table aria-label="Candidate cuts">
           <thead><tr><th>{t("Edge")}</th><th>{t("Side A")}</th><th>SS(A)</th><th>{t("Side B")}</th><th>SS(B)</th><th>{t("Reduction")}</th></tr></thead>
-          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: string; a: number[]; b: number[]; sa: number; sb: number; reduction: number; eligible: ModelResult })=>
+          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: string; a: number[]; b: number[]; sa: number; sb: number; reduction: number; eligible: LegacyRecord })=>
             <tr key={id} data-picked={round.edge===id} data-eligible={eligible}>
               <th><button type="button" className="plain33" onClick={()=>select(edge(id))}>{edge(id).map((i: number)=>keys[i]).join(' – ')}</button></th>
               <td>{side(a,'A')}</td><td>{number(sa)}</td>

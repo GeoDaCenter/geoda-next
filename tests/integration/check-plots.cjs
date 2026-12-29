@@ -1,3 +1,4 @@
+const {selectionPixels} = require('./plot-pixels.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -10,8 +11,8 @@ function validate(plots) {
   for (const kind of kinds) {
     const { initial, selected, reverse, clear } = plots[kind];
     assert(initial.device && initial.ink > 0 && initial.submissions > 0 && initial.uploads > 0);
-    assert.equal(initial.orange, 0, kind);
-    assert.equal(clear.orange, 0, kind);
+    assert.equal(selectionPixels(kind, initial), 0, kind);
+    assert.equal(selectionPixels(kind, clear), 0, kind);
     assert.equal(clear.hash, initial.hash, kind + ' clear changed the geometry');
     let prev = initial;
     for (const state of [selected, reverse, clear]) {
@@ -19,7 +20,7 @@ function validate(plots) {
       assert(state.submissions > prev.submissions, kind + ' stale GPU submission');
       assert(state.ink > 0, kind + ' missing GPU layer');
       assert.notEqual(prev.hash, state.hash, kind + ' stale pixels');
-      if (state !== clear) assert(state.orange > 0, kind + ' missing selected mark');
+      if (state !== clear) assert(selectionPixels(kind, state) > 0, kind + ' missing selected mark');
       // Only web controls for 3D and conditional change layout between the two brushes.
       if (state !== reverse || !['3d', 'conditional'].includes(kind))
         assert.equal(state.uploads, prev.uploads, kind + ' re-uploaded geometry');
@@ -46,7 +47,7 @@ assert.deepEqual(concurrent.fallback, { views: 6, slot: 6 });
 assert.deepEqual(Object.keys(concurrent.plots).sort(), [...kinds].sort());
 const mutants = [
   (x) => delete x.box,
-  (x) => (x.pcp.selected.orange = 0),
+  (x) => (x.pcp.selected.opaque = 0),
   (x) => x.matrix.selected.uploads++,
   (x) => (x.lowess.reverse.hash = x.lowess.selected.hash),
   (x) => (x.conditional.clear.hash = 0),
@@ -67,7 +68,7 @@ for (const [host, plots] of Object.entries(data)) {
         {
           primitives: initial.primitives,
           hashes: [initial.hash, selected.hash, reverse.hash, clear.hash],
-          selectedPixels: [selected.orange, reverse.orange],
+          selectedPixels: [selectionPixels(kind, selected), selectionPixels(kind, reverse)],
           uploads: [initial.uploads, selected.uploads, reverse.uploads, clear.uploads],
         },
       ];

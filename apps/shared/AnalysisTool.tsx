@@ -1,5 +1,7 @@
+import {runModel, type PcaResult} from './modelResults.ts';
+
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {expandedColumns,periodLabel,groupOf,parallelPeriods} from './time20.mjs';
 import {useDark,paper} from './Appearance.tsx';
 import {useMapGraph,graphMark} from './LisaConnectivity.tsx';
@@ -22,6 +24,11 @@ import {PairedMap} from './PairedMap70.tsx';
 import tools from './analysis-tools.json';
 import profiles from './advanced.json';
 import extensions from './extensions.json';
+// Restored analyses share the view with live results.
+function hasPca(result: LegacyRecord): result is PcaResult {
+  return !!result.pca && Array.isArray(result.coordinates) && Array.isArray(result.pca.loadings);
+}
+
 const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.tsx';
@@ -255,7 +262,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   selected: Set<number>;
   onSelect: SelectSlots;
   axis: string;
-  categories?: ModelResult;
+  categories?: LegacyRecord;
   pointColors: string[] | undefined;
   onPreview: SelectSlots;
   onCancel: () => void;
@@ -320,9 +327,9 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
-export function rateShapes(geometry: ModelResult[]){
-  const rings = geometry.map((g: ModelResult) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
-  const points = rings.flat(2).concat(geometry.filter((g: ModelResult)=>g?.type==='Point').map((g: ModelResult)=>g.coordinates));
+export function rateShapes(geometry: LegacyRecord[]){
+  const rings = geometry.map((g: LegacyRecord) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
+  const points = rings.flat(2).concat(geometry.filter((g: LegacyRecord)=>g?.type==='Point').map((g: LegacyRecord)=>g.coordinates));
   const [w, e] = range(points.map((p: number[]) => p[0])),
     [s, n] = range(points.map((p: number[]) => p[1]));
   const ratio = Math.cos(((n + s) * Math.PI) / 360);
@@ -332,7 +339,7 @@ export function rateShapes(geometry: ModelResult[]){
   const project=([x,y]: number[])=>[e===w?240:(x-w)/width*480,s===n?h/2:(n-y)/height*h];
   return {
     h,project,
-    paths: rings.map((parts: ModelResult,i) => {
+    paths: rings.map((parts: LegacyRecord,i) => {
       const g=geometry[i];
       if (g?.type==='Point') {
         const [x,y]=project(g.coordinates);
@@ -355,15 +362,15 @@ export function rateShapes(geometry: ModelResult[]){
 }
 
 export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel, network, viewport }: {
-  data: ModelResult;
-  result: ModelResult;
+  data: LegacyRecord;
+  result: LegacyRecord;
   fields: string[];
   selected: Set<number>;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  network?: ModelResult;
-  viewport?: ModelResult | null;
+  network?: LegacyRecord;
+  viewport?: LegacyRecord | null;
 }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
@@ -419,7 +426,7 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
         </div>
       )}
       <svg {...brush.bind} data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
-        {!network?.graph && result.neighbors && data.geometry.every((g: ModelResult)=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
+        {!network?.graph && result.neighbors && data.geometry.every((g: LegacyRecord)=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
           {result.neighbors.map((row: number[],i: number)=>row.map((j: number)=>{
             const from=shapes.paths[i].split('L')[0], to=shapes.paths[j].split('L')[0];
             return <path transform="translate(0 4)" key={i+'-'+j} d={from+'L'+to.slice(1)}/>;
@@ -483,8 +490,8 @@ function NoWeights({close}: { close: () => void }){
   </dialog>;
 }
 
-export function AnalysisTool(props: ModelResult) {
-  const [method,setMethod]=useState<ModelResult | null>(null);
+export function AnalysisTool(props: LegacyRecord) {
+  const [method,setMethod]=useState<LegacyRecord | null>(null);
   const kind=method?.id ?? props.kind;
   // Existing project views and explicit automation recipes may use implicit Queen.
   if(!method&&!props.view&&needsWeights(kind)&&!props.activeWeights)
@@ -494,14 +501,14 @@ export function AnalysisTool(props: ModelResult) {
 }
 
 function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }: {
-  time: ModelResult;
+  time: LegacyRecord;
   owner: string;
-  rateState: ModelResult;
-  pcaLog: ModelResult;
+  rateState: LegacyRecord;
+  pcaLog: LegacyRecord;
   epoch: number;
   kind: string;
-  view: ModelResult;
-  initialFit: ModelResult;
+  view: LegacyRecord;
+  initialFit: LegacyRecord;
   record: RecordView;
   title: string;
   activeWeights: string;
@@ -513,8 +520,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   onClose: () => void;
   onPreview: SelectSlots;
   onCancel: () => void;
-  switchRate: (value: ModelResult) => void;
-  rateSetup: ModelResult | null;
+  switchRate: (value: LegacyRecord) => void;
+  rateSetup: LegacyRecord | null;
 }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
@@ -552,10 +559,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const medoid=kind==='pam';
   const classicMap=medoid||spectral||zoning;
   const clusterReport=React.useRef<HTMLElement>(null);
-  const publication=React.useRef<ModelResult>(null);
+  const publication=React.useRef<LegacyRecord>(null);
   const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
-  const [pam,setPam]=useState<ModelResult>(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
+  const [pam,setPam]=useState<LegacyRecord>(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
   const multiple=embedding || (extra && kind!=='inference' && !centroids);
   const minimum=embedding||tsne?2:1;
@@ -612,10 +619,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [revising,revise]=useState(false),[rateVersion,renew]=useState(0);
   const [rateSync,setRateSync]=useState(()=>saved?.syncFields??rateSetup?.syncFields??[true,true]);
   const timedRate=isRate&&fields.some((f: string)=>groupOf(time,f));
-  const ratePeriods: ModelResult | null=timedRate?parallelPeriods(time,fields,rateSync):null;
+  const ratePeriods: LegacyRecord | null=timedRate?parallelPeriods(time,fields,rateSync):null;
   const [failedPeriod,setFailedPeriod]=useState<number>();
   const lastRateTime=React.useRef(time?.index);
-  function applyRate(next: ModelResult,options: ModelResult,fit: ModelResult){
+  function applyRate(next: LegacyRecord,options: LegacyRecord,fit: LegacyRecord){
     setFailedPeriod(undefined);
     setFields(next);
     setClassification(options.classification);
@@ -636,7 +643,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const rawOptions={classification,definition,naturalBreaks,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
       classification==='unique'?5:Number(params.classes??6)};
-  const [answerData, show] = useState<ModelResult | null>(null),
+  const [answerData, show] = useState<LegacyRecord | null>(null),
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const result=useMemo(()=>rateAppearance(answerData,naturalBreaks),[answerData,naturalBreaks]);
@@ -678,7 +685,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [mdsOptions,setMdsOptions]=useState(()=>mds&&restored?
     analysisSpec(view as Parameters<typeof analysisSpec>[0]).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
-  const [sne,setSne]=useState<ModelResult>(tsne&&restored?restored.settings:initialSne);
+  const [sne,setSne]=useState<LegacyRecord>(tsne&&restored?restored.settings:initialSne);
   const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
   const [frameIndex,seekFrame]=useState<number | null>(null);
   const pauseReplay=React.useRef<() => void>(null);
@@ -687,8 +694,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const index=frameIndex??(frames?.length??0)-1;
   const frame=frames?.[index];
   const rank=frame&&index===frames.length-1?result!.metrics.rank:frame?.rank;
-  function openFrame(fit: ModelResult,iteration?: number){
-    const at=fit.frames.findIndex((f: ModelResult)=>f.iteration===iteration);
+  function openFrame(fit: LegacyRecord,iteration?: number){
+    const at=fit.frames.findIndex((f: LegacyRecord)=>f.iteration===iteration);
     seekFrame(at>=0?at:null);
   }
   const [categoryName,setCategory]=useState(saved?.colorField??'');
@@ -714,7 +721,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       fail('Review the saved fields, weights and settings, then press Run.');return;
     }
     let live=true;
-    function accept(fit: ModelResult){
+    function accept(fit: LegacyRecord){
       if(!live)return;
       if(pca)rememberPca(pcaLog,inputLabels,pcaOptions,fit.pca);
       if(tsne)openFrame(fit,saved.captureIteration);
@@ -749,7 +756,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {neighbors:+params.neighbors,seed:+params.seed,starts:+params.starts,iterations:+params.iterations})});
     }catch(e){fail(t(errorMessage(e)))}
   }
-  function selectFields(next: ModelResult){
+  function selectFields(next: LegacyRecord){
     clear();
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
     if(spectral&&+params.sigma===spectralDefaults(data.keys.length,fields.length).sigma)
@@ -790,11 +797,11 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         }
         else if(!searchSettings.seeded){
           options.seed=randomSeed128();
-          setParams((p: ModelResult)=>({...p,seed:options.seed}));
+          setParams((p: LegacyRecord)=>({...p,seed:options.seed}));
         }
       }
       if(spectral&&!searchSettings.seeded){
-        options.seed=randomSeed128();setParams((p: ModelResult)=>({...p,seed:options.seed}));
+        options.seed=randomSeed128();setParams((p: LegacyRecord)=>({...p,seed:options.seed}));
       }
       let medoidOptions=pam;
       if(medoid&&!searchSettings.seeded){
@@ -805,15 +812,17 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       const zoneOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):
         kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed128(),
           inspectGrowth:!!searchSettings.growth,serialSa:!!searchSettings.serial&&params.search==='sa'}:null;
-      if(zoneOptions&&!searchSettings.seeded)setParams((p: ModelResult)=>({...p,seed:zoneOptions.seed}));
-      const answer = await (tsne?task.fit:run)(useSaved ? {
+      if(zoneOptions&&!searchSettings.seeded)setParams((p: LegacyRecord)=>({...p,seed:zoneOptions.seed}));
+      const answer: LegacyRecord = pca
+        ? await runModel(run,{model:'cluster_tool',method:'pca',x:fields,options:pcaOptions})
+        : await (tsne?task.fit:run)(useSaved ? {
         model:'weights22',options:{action:'transform',name:weightsName,
           params:{...options,op:kind,x:fields[0],y:fields[1]}}
       } : {
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? zoneOptions : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds
+        options: zoning ? zoneOptions : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : mds
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -835,7 +844,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     () =>
       (result?.mds?.third && angles.some(Boolean) ? project3D(result,angles) :
         result?.mds?.third ? result.coordinates.map((p: number[],i: number)=>axes.map((j: number)=>j===2?result.mds.third[i]:p[j])) : result?.pca && (axes[0]!==0 || axes[1]!==1)
-        ? result.coordinates.map((pair: ModelResult,i: number)=>axes.map((axis: number)=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
+        ? result.coordinates.map((pair: LegacyRecord,i: number)=>axes.map((axis: number)=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
         : tsne ? frame?.points : result?.coordinates) ||
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f: string) => data.columns[f][i])) : null),
     [result, kind, fields, data, axes, angles, frame]
@@ -868,7 +877,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,definition,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
-    const summary: ModelResult=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
+    const summary: LegacyRecord=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
       {n:data.keys.length,...(pca?{divisor:result.pca.divisor,offsets:result.pca.offsets,scales:result.pca.scales,
         eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
@@ -901,7 +910,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         coordinates:result.coordinatesOfMedoids?.[i]??fields.map((f: string)=>data.columns[f][slot])}))});
     if((mds||tsne)&&coords?.length<=5000)summary.plotAxes=embeddingAxes(displayCoords,plotStyle);
     if(tsne)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),kl:result.metrics.kl,iterations:result.metrics.iterations,
-      captureIteration:frame.iteration,rank:rank??null,finalRank:result.metrics.rank??null,finalOverlap:result.metrics.overlap,frames:frames.map((f: ModelResult)=>f.iteration),
+      captureIteration:frame.iteration,rank:rank??null,finalRank:result.metrics.rank??null,finalOverlap:result.metrics.overlap,frames:frames.map((f: LegacyRecord)=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(mds)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),...result.metrics,converged:result.mds.converged,
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
@@ -949,7 +958,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       .catch(error=>fail(error.message)).finally(()=>wait(false));
   },[result]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
-    data.geometry?.some((g: ModelResult)=>g?.type==='MultiPolygon' || g?.type==='Point');
+    data.geometry?.some((g: LegacyRecord)=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
     if (!spatialScores || dimension < 0) return null;
     const fit=result?.mds?.intersection || result?.intersection;
@@ -994,7 +1003,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 ))}
               </div>
             );
-  const [imageSize,resize]=useState<ModelResult | null>(null);
+  const [imageSize,resize]=useState<LegacyRecord | null>(null);
   const plotReady=(mds||tsne)&&!mapped&&!!coords&&coords.length<=5000;
   useEmbeddingPng(epoch,owner,plotReady,svg);
   const menu=hasMap&&data.keys.length<=3000?{pages:clusterPages({t,report:clusterReport,style:plotStyle,
@@ -1070,7 +1079,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification} definition={definition}
             naturalBreaks={naturalBreaks} setSolver={v=>{clear();setSolver(v)}}
-            preset={(c: ModelResult)=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
+            preset={(c: LegacyRecord)=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
             change={v=>{clear();if(definition)setParams({...params,classes:4});setSolver("classic");setClassification(v)}}/>}
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
@@ -1103,7 +1112,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               <Parameters
                 search59={tsne||spectral||zoning?{
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
-                  change:(setting: ModelResult)=>{clear();updateSearch({...searchSettings,...setting})}
+                  change:(setting: LegacyRecord)=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
                 columns={zoning?expandedColumns(columns,time):columns} data={zoning?data:null}
                 labelFor={labelFor} manageWeights={zoning?()=>run({model:'open_weights'}).catch(e=>fail(t(e.message))):undefined}
@@ -1308,7 +1317,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             {kind==='change' && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
-            {result.pca && <>
+            {hasPca(result) && <>
               <PcaResults epoch={epoch} reports={reports} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               {groupButtons}

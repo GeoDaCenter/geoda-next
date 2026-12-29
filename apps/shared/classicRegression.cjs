@@ -1,5 +1,6 @@
 // Classic regression recipes deliberately store only fields and settings.
 const estimators={ols:'Classic',lag:'Spatial Lag',error:'Spatial Error'};
+/** @type {import('./modelResults.ts').ClassicOptions & {classic:true}} */
 const defaults={classic:true,estimator:'ols',weights:'none',whiteTest:false,coefficientMatrix:false,predictions:false};
 function classicOptions(fields,options){
   if(fields.length<2||fields.length>17||new Set(fields).size!==fields.length||
@@ -10,9 +11,10 @@ function classicOptions(fields,options){
     (o.estimator!=='ols'&&o.weights==='none'))return null;
   return o;
 }
+/** @param {{fields: string[], options: import('./modelResults.ts').ClassicOptions}} view */
 function classicSpec({fields:[y,...x],options:o}){
   return {model:o.estimator,y,x,weights:o.weights,
-    options:{classic_report:true,white:o.whiteTest&&o.estimator==='ols',covariance:o.coefficientMatrix}};
+    options:{classic_report:/** @type {const} */ (true),white:o.whiteTest&&o.estimator==='ols',covariance:o.coefficientMatrix}};
 }
 function outputs(model){
   const prefix={ols:'OLS_',lag:'LAG_',error:'ERR_'}[model];

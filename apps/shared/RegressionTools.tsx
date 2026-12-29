@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React, {useState} from 'react';
 
 const tools = {
@@ -21,13 +21,13 @@ function defaults(tool: string, x: number[]) {
   }
 }
 
-export function RegressionTools({config,run,hasWeights}: { config: ModelResult; run: RunModel; hasWeights: boolean }) {
+export function RegressionTools({config,run,hasWeights}: { config: LegacyRecord; run: RunModel; hasWeights: boolean }) {
   const {x,y}=config;
   const [tool,choose]=useState('dgp');
   const [input,setInput]=useState<string | null>(null);
   const [graph,setGraph]=useState(config.weights==='none'?'rook':config.weights);
   const [busy,setBusy]=useState(false);
-  const [last,setLast]=useState<ModelResult | null>(null);
+  const [last,setLast]=useState<LegacyRecord | null>(null);
   const body=input??JSON.stringify(defaults(tool,x),null,2);
   const key=JSON.stringify([tool,body,graph,config]);
   const result=last?.key===key?last:null;

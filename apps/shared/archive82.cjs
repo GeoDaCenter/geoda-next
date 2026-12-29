@@ -25,7 +25,7 @@ function directory(bytes,label){
     if(offset+compressed>root)invalid();
     intervals.push([start,offset+compressed]);
     const entry=decoder.decode(bytes.subarray(at+46,at+46+length));
-    if(!entry||entries.has(entry)||/^[\/]|[\\:\x00-\x1F]|(?:^|\/)\.{1,2}(?:\/|$)/.test(entry)||
+    if(!entry||entries.has(entry)||/^\/|[\\:\x00-\x1F]|(?:^|\/)\.{1,2}(?:\/|$)/.test(entry)||
        entry!==decoder.decode(bytes.subarray(start+30,start+30+length)))invalid();
     entries.set(entry,{offset,size,compressed,method,checksum:u32(at+16)});
     at+=46+length+u16(at+30)+u16(at+32);

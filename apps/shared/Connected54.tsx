@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {standardAxes} from './plots32.mjs';
 
@@ -18,9 +18,9 @@ const css=`
 
 // Keep the original observation slots for both directions of brushing.
 export function Connected54({summary,view,result,data,selected,onSelect,change,close,busy}: {
-  summary: ModelResult;
-  view: ModelResult;
-  result: ModelResult;
+  summary: LegacyRecord;
+  view: LegacyRecord;
+  result: LegacyRecord;
   data: StudyData;
   selected: number[];
   onSelect: SelectSlots;
@@ -32,7 +32,7 @@ export function Connected54({summary,view,result,data,selected,onSelect,change,c
   const [index,jump]=useState(0),[start,page]=useState(0);
   const [standard,scale]=useState(result.kind==='gearyMulti');
   const slots=groups[index]||[];
-  const labels=new Map<number,string>(view.legends.cluster.map((d: ModelResult)=>[d.i,d.label]));
+  const labels=new Map<number,string>(view.legends.cluster.map((d: LegacyRecord)=>[d.i,d.label]));
   const transforms=useMemo(()=>{
     if(!standard)return [];
     const vars=result.fields.map((k: string)=>data.columns[k]);

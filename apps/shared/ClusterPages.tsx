@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {encodeImage} from './image33.mjs';
 import {plotImage} from './PlotSettings.tsx';
@@ -8,7 +8,7 @@ export {clusterColors} from './clusterViews.cjs';
 
 // Export a copy of the visible SVG and the labels in their current order.
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}: {
-  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:ModelResult; update:(patch:ModelResult)=>void;
+  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:LegacyRecord; update:(patch:LegacyRecord)=>void;
   epoch:string | number; fail:(message:string)=>void; title:string; fit?:{sizes:number[]};
   colors?:(i:number)=>string; legend?:{label:string; color:string; count:number}[];
 }){
@@ -18,7 +18,7 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,
       const map=[...(comparison||report.current).querySelectorAll('svg#model-chart,svg[data-cluster-map]')].find(svg=>!svg.closest('[hidden]'));
       if(!map)throw Error(t('Choose a geographic result with up to 3000 rows.'));
       const doc=map.ownerDocument,ns=map.namespaceURI;
-      const create=(name: string,attrs: ModelResult)=>{
+      const create=(name: string,attrs: LegacyRecord)=>{
         const el=doc.createElementNS(ns,name);
         for(const [key,v] of Object.entries(attrs))el.setAttribute(key,String(v));
         return el;

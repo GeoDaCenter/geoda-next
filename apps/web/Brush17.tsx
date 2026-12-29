@@ -1,11 +1,11 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import React,{useLayoutEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {popupTemplate} from '../shared/Brush17.cjs';
 
 import {useLanguage,usePlotText} from '../shared/locale.tsx';
 
-export function BrushMenu({menu,close,choose}: { menu: ModelResult; close: () => void; choose: (id: string) => void }) {
+export function BrushMenu({menu,close,choose}: { menu: LegacyRecord; close: () => void; choose: (id: string) => void }) {
   const ref=useRef<HTMLDivElement>(null);
   type MenuItem={id?:string;type?:string;label?:string;enabled?:boolean;checked?:boolean;click?:()=>void;submenu?:MenuItem[]};
   const [shape,...commands]:MenuItem[]=popupTemplate(menu as Parameters<typeof popupTemplate>[0],choose,useLanguage());

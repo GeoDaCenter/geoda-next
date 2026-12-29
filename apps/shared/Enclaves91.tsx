@@ -1,9 +1,9 @@
 import {errorMessage} from './errorMessage.ts';
-import type {SelectSlots, ModelResult, StudyData, RunModel} from './types.ts';
+import type {SelectSlots, LegacyRecord, StudyData, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {Regions,swatch,optionsForRun} from './Advanced.tsx';
 
-function exercise(data: StudyData,azExample: boolean,values: ModelResult){
+function exercise(data: StudyData,azExample: boolean,values: LegacyRecord){
   if(!azExample||!data.columns.county_id)return values;
   const cores=[[6,2,11],[8],[3,14,7],[12,4,10]];
   return data.columns.county_id.map((v)=>1+cores.findIndex(group=>group.includes(v)));
@@ -16,21 +16,21 @@ export function Enclaves91({data,fields,params,run,result,azExample,...map}: {
   fields: string[];
   selected: Set<number>;
   mode: import('./types.ts').SelectionMode;
-  params: ModelResult;
+  params: LegacyRecord;
   run: RunModel;
-  result: ModelResult;
+  result: LegacyRecord;
   azExample: boolean;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const start=()=>exercise(data,azExample,result.values);
   const [core,setCore]=useState(start);
-  const [r,show]=useState<ModelResult | null>(null),[pos,pick]=useState(-1);
+  const [r,show]=useState<LegacyRecord | null>(null),[pos,pick]=useState(-1);
   const [field,name]=useState('CLinit'),[busy,wait]=useState(false),[error,fail]=useState('');
   const plan=pos<0?r?.base:r!.plans[pos];
   const labels=plan?.labels||core;
   const ids=(slots: number[])=>slots.map((i)=>data.keys[i]).join(', ');
   const slots=(region: number)=>labels.flatMap((v: string | number,i: number)=>v===region?[i]:[]);
-  function edit(next: ModelResult){setCore(next);show(null);pick(-1);fail('');}
+  function edit(next: LegacyRecord){setCore(next);show(null);pick(-1);fail('');}
   async function submit(save: boolean){
     wait(true);fail('');
     try{
@@ -72,14 +72,14 @@ export function Enclaves91({data,fields,params,run,result,azExample,...map}: {
             <td><button type="button" aria-pressed={pos===j-1} onClick={()=>pick(j-1)}>{j?j===r.best+1&&r.best!==null?'Best · '+j:j:'Start'}</button></td>
             {r.free.map((i: number)=><td key={i}>{item.labels[i]?'R'+item.labels[i]:'—'}</td>)}
             <td>{item.affected.toFixed(4)}</td><td>{item.within.toFixed(4)}</td>
-            <td>{j===0?'Initial':item.valid?'Feasible':item.regions.flatMap((g: ModelResult,k: number)=>g.reason?['R'+(k+1)+' · '+g.reason]:[]).join(', ')}</td>
+            <td>{j===0?'Initial':item.valid?'Feasible':item.regions.flatMap((g: LegacyRecord,k: number)=>g.reason?['R'+(k+1)+' · '+g.reason]:[]).join(', ')}</td>
           </tr>)}</tbody>
         </table>
       </div>
       <section data-current-plan={pos} data-assigned={labels.join(',')}>
         <Regions {...{data,values:labels,...map}}/>
         <p>Check each region against {params.boundField} ≥ {Number(params.bound).toLocaleString('en-US')}.</p>
-        <div className="abar">{plan.regions.map((g: ModelResult,i: number)=><button type="button" key={i} data-target={i+1} data-sum={g.lower}
+        <div className="abar">{plan.regions.map((g: LegacyRecord,i: number)=><button type="button" key={i} data-target={i+1} data-sum={g.lower}
           title={ids(slots(i+1))} onClick={()=>map.onSelect(slots(i+1),'replace')}
           style={{borderLeft:'5px solid '+swatch(i)}}>R{i+1} · {g.lower.toLocaleString('en-US')} {g.reason}</button>)}</div>
         {azExample&&params.boundField==='PO90'&&<p>Check the input table against Fig. 11.25. County 10 has 77,658 residents. The printed 120,739 belongs to county 7.</p>}

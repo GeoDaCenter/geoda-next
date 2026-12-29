@@ -1,13 +1,13 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{createContext,useContext,useLayoutEffect} from 'react';
 
 import {usePlotText} from './locale.tsx';
 
-export const MapHost=createContext<ModelResult | null>(null);
+export const MapHost=createContext<LegacyRecord | null>(null);
 
 // Publish only on a change in map content. The window receives brushes
 // directly from the layer, so pointer motion never republishes geometry.
-export function MapWindow({role,model,track}: { role: string; model: ModelResult; track: unknown[] }){
+export function MapWindow({role,model,track}: { role: string; model: LegacyRecord; track: unknown[] }){
   const host=useContext(MapHost),t=usePlotText();
   const closed=host?.closed?.includes(role);
   useLayoutEffect(()=>{
@@ -23,8 +23,8 @@ export function LinkedStat({role,title,keys,layout,style,method,colors}: {
   role: string;
   title: string;
   keys: string[];
-  layout: ModelResult;
-  style: ModelResult;
+  layout: LegacyRecord;
+  style: LegacyRecord;
   method?: string;
   colors?: string[];
 }){
@@ -35,22 +35,22 @@ export function LinkedStat({role,title,keys,layout,style,method,colors}: {
 export function LinkedLisa({role,type,sync,syncSecond,syncFields,correction,saveInfo,variables,caption,geo,keys,result,view,shape,boxValues,paired,display,split}: {
   role: string;
   type: string;
-  sync?: ModelResult;
-  syncSecond?: ModelResult;
-  syncFields?: ModelResult;
-  correction?: ModelResult;
-  saveInfo?: ModelResult | null;
-  variables?: ModelResult;
+  sync?: LegacyRecord;
+  syncSecond?: LegacyRecord;
+  syncFields?: LegacyRecord;
+  correction?: LegacyRecord;
+  saveInfo?: LegacyRecord | null;
+  variables?: LegacyRecord;
   caption: string;
-  geo?: ModelResult;
+  geo?: LegacyRecord;
   keys?: string[];
-  result?: ModelResult | null;
-  view: ModelResult;
+  result?: LegacyRecord | null;
+  view: LegacyRecord;
   shape?: string;
-  boxValues?: ModelResult;
+  boxValues?: LegacyRecord;
   paired?: boolean;
-  display?: ModelResult | null;
-  split?: ModelResult;
+  display?: LegacyRecord | null;
+  split?: LegacyRecord;
 }){
   return <MapWindow role={role} model={{renderer:'lisa',periodIssue:display?.periodIssue,type,sync,syncSecond,syncFields,correction,saveInfo,variables,title:caption,keys,geo,result,view,shape,boxValues,paired,split,
       colors:display?.colors,status:display?.status,graphSpec:display?.graphSpec,weightsLabel:display?.weightsLabel}}

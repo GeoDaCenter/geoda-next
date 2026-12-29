@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData} from './types.ts';
+import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
 const style=`
@@ -21,7 +21,7 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
                             setColor,color,recompute,coreField,layer,activate,clustered,uniform}: {
   data: StudyData;
   heat: boolean;
-  style: ModelResult;
+  style: LegacyRecord;
   update: (value: Partial<typeof settings>) => void;
   onClose: () => void;
   show: boolean;
@@ -30,7 +30,7 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
   alpha: (value: number | null) => void;
   setColor: (name: string) => void;
   color: string;
-  recompute: (value: ModelResult) => void;
+  recompute: (value: LegacyRecord) => void;
   coreField: string;
   layer: string;
   activate: () => void;
@@ -136,15 +136,15 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
 // The original HeatMapHelper draws circles by category with one common
 // coordinate scale. Larger radii retain their size even at the map boundary.
 export function HeatCircles51({xy,aspect,scale,widths,groups,color,palette,opacity,options}: {
-  xy: ModelResult;
+  xy: LegacyRecord;
   aspect?: number[];
   scale: number | number[];
-  widths: ModelResult;
-  groups: ModelResult;
+  widths: LegacyRecord;
+  groups: LegacyRecord;
   color: string;
   palette: (group: number) => string;
   opacity: number;
-  options: ModelResult;
+  options: LegacyRecord;
 }){
   const order=useMemo(()=>xy.map((_: unknown,i: number)=>i).sort((a: number,b: number)=>groups?groups[a]-groups[b]:0),[xy,groups]);
   return <g data-kernel-map="" data-scale={typeof scale==='number'?scale:'local'} pointerEvents="none">

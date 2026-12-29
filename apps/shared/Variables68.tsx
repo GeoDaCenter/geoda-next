@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData} from './types.ts';
+import type {LegacyRecord, StudyData} from './types.ts';
 import {periodLabel,expandedColumns} from './time20.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
@@ -26,7 +26,7 @@ const css=`
 `;
 import {pcpLimit} from './view-state.cjs';
 export function Variables68({time,data,columns,initial,cancel,apply}: {
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
   columns: string[];
   initial: string[];

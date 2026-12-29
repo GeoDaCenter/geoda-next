@@ -1,8 +1,8 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 export function runProjectTest(visit: (actions: Awaited<ReturnType<typeof driver>>) => unknown){
 const registry=new Map();
-const host={registerTool:(t: ModelResult)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
+const host={registerTool:(t: LegacyRecord)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
 Object.defineProperty(document,'modelContext',{value:host,configurable:true});
 async function driver(){
   await mount();
@@ -14,10 +14,10 @@ async function driver(){
     menu: undefined, pairFile: undefined, info: undefined, capture: undefined, fileChoice: undefined, mergeDatabase: undefined, gridDatabase: undefined, folderFiles: undefined, fixture: undefined, clipboardProbe: undefined, rightClickLayer: undefined, captureOnly: undefined,
     drive:(_: unknown,fn: (step: number) => unknown,step: number)=>fn(step),
     toolbar:(fn: () => unknown)=>fn(),
-    async call(name: string,args: ModelResult){
+    async call(name: string,args: LegacyRecord){
       const reply=await registry.get(name).execute(args);
       if(reply.isError)throw Error(reply.content[0].text);
-      const image=reply.content.find((c: ModelResult)=>c.type==='image'&&['image/png','image/bmp','image/svg+xml'].includes(c.mimeType));
+      const image=reply.content.find((c: LegacyRecord)=>c.type==='image'&&['image/png','image/bmp','image/svg+xml'].includes(c.mimeType));
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
     async exportFormat(name: string,wait: (ready: () => boolean, label: string) => Promise<void>,aggregate: boolean | 'dummy' | 'validation' | 'report' | 'time'=false){

@@ -157,6 +157,8 @@ export async function plotGPU(canvas, probe, onLoss) {
       const bytes = new Uint8Array(buffer.getMappedRange());
       let hash = 2166136261,
         orange = 0,
+        opaque = 0,
+        yellow = 0,
         ink = 0;
       const red = format === 'bgra8unorm' ? 2 : 0;
       for (let y = 0; y < height; y++) {
@@ -169,11 +171,13 @@ export async function plotGPU(canvas, probe, onLoss) {
             Math.imul(Math.imul(Math.imul(hash ^ r, 16777619) ^ g, 16777619) ^ b, 16777619) ^ a,
             16777619
           );
+          if (a===255) opaque++;
+          if (r>=245 && g>=245 && b<30) yellow++;
           if (r >= 245 && Math.abs(g - 104) <= 8 && b < 30) orange++;
           else if (a) ink++;
         }
       }
-      return { ...stats, hash: hash >>> 0, orange, ink };
+      return { ...stats, hash: hash >>> 0, orange, opaque, yellow, ink };
     } finally {
       buffer.destroy();
     }

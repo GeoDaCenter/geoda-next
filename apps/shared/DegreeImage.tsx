@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {plotDimensions,ImageDimensions} from './ImageDimensions.tsx';
 import {encodeImage} from './image33.mjs';
@@ -9,7 +9,7 @@ import {registerLisaMap} from './lisa-image.mjs';
 
 // The statistics below the plot are HTML. Lay them out as vector text in
 // blocks so that wide, horizontally scrolled tables export every interval.
-function snapshot(chart: ModelResult){
+function snapshot(chart: LegacyRecord){
   const source=chart.current;
   if(!source)throw Error('Wait for the plot to finish drawing.');
   const root=source.cloneNode(true);
@@ -43,11 +43,11 @@ function snapshot(chart: ModelResult){
   root.setAttribute('viewBox','0 0 '+width+' '+y);
   root.setAttribute('width','100%');root.setAttribute('height','100%');
   const body=new XMLSerializer().serializeToString(root);
-  return {width,height:y,encode:(size: ModelResult,format: string)=>encodeImage(body,{width:1,height:1},
+  return {width,height:y,encode:(size: LegacyRecord,format: string)=>encodeImage(body,{width:1,height:1},
     {...size,show:false,x:0,y:0,scale:1},format)};
 }
 
-export function useHistogramExport(chart: ModelResult,epoch: number,owner: ModelResult,active: boolean){
+export function useHistogramExport(chart: LegacyRecord,epoch: number,owner: LegacyRecord,active: boolean){
   React.useLayoutEffect(()=>{
     if(!active||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{async read({size,format='png'}: { size: {width: number; height: number; dpi: number}; format?: string }){
@@ -67,7 +67,7 @@ export function useHistogramExport(chart: ModelResult,epoch: number,owner: Model
 }
 
 export function useDegreeImage(epoch: number,warn: (message: string) => void){
-  const t=usePlotText(),chart=React.useRef<ModelResult>(null);
+  const t=usePlotText(),chart=React.useRef<LegacyRecord>(null);
   const [scene,edit]=useState<ReturnType<typeof snapshot> | null>(null),[format,choose]=useState('png');
   const title=t('Connectivity Histogram');
   async function output(copy: boolean,size?: {width: number; height: number; dpi: number}){

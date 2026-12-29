@@ -1,18 +1,18 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.tsx';
 import {outputTypes} from './time-export.mjs';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
 export function Save116({preset,panel,results,close,epoch,revision,write}: {
-  preset: ModelResult;
-  panel: ModelResult;
-  results: ModelResult;
+  preset: LegacyRecord;
+  panel: LegacyRecord;
+  results: LegacyRecord;
   close: () => void;
   epoch: number;
   revision: number;
-  write: (value: ModelResult) => void;
+  write: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);

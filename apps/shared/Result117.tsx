@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {typeNames} from './Variable17.mjs';
@@ -31,7 +31,7 @@ export function Result117({fields,field,setField,group,target,choose,random}: {
 }){
   const t=usePlotText();
   const current=group?null:target;
-  const change=(patch: ModelResult)=>choose({...target!,...patch});
+  const change=(patch: LegacyRecord)=>choose({...target!,...patch});
   return <>
     <div className="tool-wide" style={{display:'flex',gap:9,alignItems:'flex-end'}}>
       <label style={{flex:1,minWidth:0}}>{group?t('Target · New time group'):t('Result · New field')}

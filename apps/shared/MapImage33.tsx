@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {dimensions,sceneImage,svg,uri,placeLegend,legendBox,encodeImage} from './image33.mjs';
 import {ink,mapStyle,legendLabel,copyPng} from './Map33.tsx';
@@ -8,27 +8,27 @@ import {currentFrame} from './onlineMap.tsx';
 import {legendOrder} from './legend34.mjs';
 
 const defaults={width:1800,height:1200,dpi:300,x:.035,y:.04,show:true,opacity:.92,scale:1};
-function legendFor(theme: ModelResult){
+function legendFor(theme: LegacyRecord){
   const style={background:"#ffffff",...mapStyle(theme)},auto=compactLegend(theme.legend);
   const order=legendOrder(theme);
-  const labels=order.map((i: number)=>theme.legend[i]).map((c: ModelResult)=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
+  const labels=order.map((i: number)=>theme.legend[i]).map((c: LegacyRecord)=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
   return legendBox(theme,{...style,colors:order.map((i: number)=>style.colors[i]),categoryOutlines:order.map((i: number)=>style.categoryOutlines?.[i])},labels,ink(style.background));
 }
-export function MapImage33({request,epoch}: { request: () => Promise<ModelResult>; epoch: number }){
-  const [view,setView]=useState<ModelResult | null>(null);
-  const present=(view: ModelResult)=>window.geo?.imageDialog?window.geo.imageDialog(epoch,view):setView(view);
+export function MapImage33({request,epoch}: { request: () => Promise<LegacyRecord>; epoch: number }){
+  const [view,setView]=useState<LegacyRecord | null>(null);
+  const present=(view: LegacyRecord)=>window.geo?.imageDialog?window.geo.imageDialog(epoch,view):setView(view);
   useEffect(()=>{
     let closed=false;
-    const launch=async (e: ModelResult)=>{
+    const launch=async (e: LegacyRecord)=>{
       if(!['saveImage','copyImage'].includes(e.detail))return;
       try{
-        const pending=request().then((scene: ModelResult)=>{
+        const pending=request().then((scene: LegacyRecord)=>{
           const frame=currentFrame(scene.project);
           if(frame)scene.online={bounds:frame.bounds,png:frame.image.toDataURL()};
           return scene;
         });
         if(e.detail==='copyImage'){
-          await copyPng(pending.then((scene: ModelResult)=>encodeImage(sceneImage(scene,defaults.width,defaults.height),
+          await copyPng(pending.then((scene: LegacyRecord)=>encodeImage(sceneImage(scene,defaults.width,defaults.height),
             legendFor(scene.theme),defaults,'png')));
         }else{
           const scene=await pending;
@@ -43,15 +43,15 @@ export function MapImage33({request,epoch}: { request: () => Promise<ModelResult
 }
 
 export function ImageDialog({scene,error,epoch,close}: {
-  scene?: ModelResult;
+  scene?: LegacyRecord;
   error?: string;
   epoch: number;
   close: () => void;
 }){
-  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<ModelResult | null>(undefined);
+  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<LegacyRecord | null>(undefined);
   const [o,edit]=useState(defaults),[format,choose]=useState('png');
   const [busy,wait]=useState(false),[message,notify]=useState(error);
-  const update=(next: ModelResult)=>{edit(prev=>({...prev,...next}));notify('')};
+  const update=(next: LegacyRecord)=>{edit(prev=>({...prev,...next}));notify('')};
   const valid=!!scene&&dimensions(o);
   const body=useMemo(()=>valid&&sceneImage(scene,o.width,o.height),[scene,valid,o.width,o.height]);
   const legend=useMemo(()=>scene&&legendFor(scene.theme),[scene]);

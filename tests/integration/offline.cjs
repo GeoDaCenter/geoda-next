@@ -36,7 +36,7 @@ async function exercise(token, sql, teaching) {
     const sample=teaching?await (await fetch(token+'/Chicago.gda')).blob():null;
     const versions = async () => (await caches.keys()).filter((k) => k.startsWith('geoda-next:'));
     const service = navigator.serviceWorker;
-    let reg = await service.register('/app/offline.js', { updateViaCache: 'none' });
+    const reg = await service.register('/app/offline.js', { updateViaCache: 'none' });
     await waitFor(() => reg.active?.state === 'activated', 'first install failed');
     const initial = await versions();
     check(initial.length === 1, 'expected one active build');

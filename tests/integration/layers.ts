@@ -1,10 +1,10 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Run via node tests/integration/chrome.cjs <report.json> --layers after build:web.
 // Pin the compositing contract independently of the Rust thematic palettes.
 import { createRenderer } from '../../apps/web/renderer.ts';
 import { mount } from '../../apps/web/app.tsx';
 
-const send = (data: ModelResult) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(data) });
+const send = (data: LegacyRecord) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(data) });
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 const check = (ok: unknown, label: string) => {
   if (!ok) throw Error(label);
@@ -37,12 +37,12 @@ export async function pixels() {
   };
   const project = { camera: [0.5, 0.5, 1], background: true, coverage: true };
   const results: Record<string, number[]> = {};
-  async function test(id: string, expected: number[], layers: ModelResult[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
+  async function test(id: string, expected: number[], layers: LegacyRecord[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
     renderer.draw(
       {
         ...scene,
         project: { ...project, ...options, layers },
-        overlays: layers.map((l: ModelResult) => (l.active ? null : blue)),
+        overlays: layers.map((l: LegacyRecord) => (l.active ? null : blue)),
         ...extra,
       },
       { selected, bins: Array(8).fill(0) },
@@ -104,7 +104,7 @@ async function until(condition: () => unknown, label: string) {
 }
 
 async function controls() {
-  let ctx!: ModelResult;
+  let ctx!: LegacyRecord;
   await mount((value) => {
     ctx = value;
   });

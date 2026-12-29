@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
@@ -13,8 +13,8 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
   choose: (names: string[]) => void;
   co: CoSettings;
   configureCo: (value: CoSettings) => void;
-  data: ModelResult | null;
-  coloc: ModelResult | null;
+  data: LegacyRecord | null;
+  coloc: LegacyRecord | null;
   editCo: (order: number[], colors: string[]) => void;
 }){
   const t=usePlotText();
@@ -56,7 +56,7 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
             </label>
             <small>{count}</small>
             <input type="color" aria-label={t('Color for code')+' '+code} value={item.color}
-              onChange={e=>editCo(coloc.order,coloc.legend.map((v: ModelResult,j: number)=>i===j?e.target.value:v.color))}/>
+              onChange={e=>editCo(coloc.order,coloc.legend.map((v: LegacyRecord,j: number)=>i===j?e.target.value:v.color))}/>
           </div>;
         })}
       </div>
@@ -71,19 +71,19 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
 export function CoDialog({run,close,open,integer}: {
   run: RunModel;
   close: (enabled: boolean) => void;
-  open: (fields: string[], options: ModelResult) => void;
+  open: (fields: string[], options: LegacyRecord) => void;
   integer?: string[];
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null),query=useRef(run),queue=useRef(Promise.resolve());
   query.current=run;
   const [columns,setColumns]=useState(integer??[]),[x,choose]=useState<string[]>([]);
   const [co,configureCo]=useState({coScheme:'unique',coOrder:[] as string[],coColors:[] as string[],excludeCodes:[] as number[]});
-  const [data,display]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,lock]=useState(false);
+  const [data,display]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,lock]=useState(false);
   useEffect(()=>{
     let live=true;
     const el=ref.current!;
     el.showModal();
-    if(!integer)queue.current=query.current({model:'statmap',method:'metadata'}).then((meta: ModelResult)=>{
+    if(!integer)queue.current=query.current({model:'statmap',method:'metadata'}).then((meta: LegacyRecord)=>{
       if(live)setColumns(meta.integer);
     }).catch((e: Error)=>{if(live)fail(e.message)});
     return ()=>{live=false;el.close()};
@@ -103,7 +103,7 @@ export function CoDialog({run,close,open,integer}: {
     return ()=>{live=false};
   },[x]);
   const coloc=data&&coLegend(data,co);
-  function editCo(order: number[],colors: ModelResult){
+  function editCo(order: number[],colors: LegacyRecord){
     configureCo({...co,coOrder:order.map((i: number)=>coloc!.legend[i].key),coColors:order.map((i: number)=>colors[i])});
   }
   async function submit(){

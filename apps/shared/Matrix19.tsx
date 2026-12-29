@@ -1,5 +1,6 @@
+import {runModel, type MatrixFit, type MatrixSmooth} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {periodLabel,expandedColumns} from './time20.mjs';
 import {usePlotText} from './locale.tsx';
@@ -67,7 +68,7 @@ const matrixStyle=`
 `;
 
 function Variables({time,fields,include,update,limit,close,apply}: {
-  time: ModelResult;
+  time: LegacyRecord;
   fields: string[];
   include: string[];
   update: (value: string[]) => void;
@@ -135,7 +136,7 @@ function Variables({time,fields,include,update,limit,close,apply}: {
 }
 
 const labels={multicolor:'Color by bin',linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: ModelResult; set: (action: string, value: unknown) => void; save: () => void; rows: number; open: (name: string) => void; t: (label: string) => string; format: string; chooseFormat: (name: string) => void }) {
+function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: LegacyRecord; set: (action: string, value: unknown) => void; save: () => void; rows: number; open: (name: string) => void; t: (label: string) => string; format: string; chooseFormat: (name: string) => void }) {
   const toggle=(id: string)=><label key={id}>
     <input type="checkbox" data-matrix-option={id} checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{t(labels[id as keyof typeof labels])}
   </label>;
@@ -179,9 +180,9 @@ function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: ModelRes
 }
 
 function PairDetails({results,data,regimes,set,onSelect}: {
-  results: ModelResult;
+  results: MatrixFit & {axisLabels: string[]};
   data: StudyData;
-  regimes: ModelResult;
+  regimes: LegacyRecord;
   set: (action: string, value: unknown) => void;
   onSelect: SelectSlots;
 }) {
@@ -189,8 +190,8 @@ function PairDetails({results,data,regimes,set,onSelect}: {
   const [pair,inspect]=useState([1,0]);
   const [row,col]=pair;
   const {names,axisLabels,cells,standard}=results;
-  const {fit,error}=cells.find((c: ModelResult)=>c.row===row&&c.col===col)||{};
-  const back=cells.find((c: ModelResult)=>c.row===col&&c.col===row)?.fit;
+  const {fit,error}=cells.find(c=>c.row===row&&c.col===col)||{};
+  const back=cells.find(c=>c.row===col&&c.col===row)?.fit;
   const x=names[col],y=names[row];
   const [lo,lower]=useState(''),[hi,upper]=useState('');
   const slots=useMemo(()=>{
@@ -204,14 +205,14 @@ function PairDetails({results,data,regimes,set,onSelect}: {
     if(c!==col){lower('');upper('');}
     inspect([r,c]);
   };
-  const fmt=(n: number)=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():'—';
+  const fmt=(n: number | null | undefined)=>n!=null&&Number.isFinite(n)?Number(n.toPrecision(5)).toString():'—';
   return <div className="mx-compare">
     <div className="mx-grid"><table aria-label={t("Choose matrix pair")} data-matrix-control="Choose matrix pair">
       <thead><tr><th scope="col">Y ↓ / X →</th>{names.map((n: string,i: number)=><th key={n}>{axisLabels[i]}</th>)}</tr></thead>
       <tbody>{names.map((name: string,r: number)=><tr key={name}>
         <th scope="row">{axisLabels[r]}</th>
         {names.map((field: string,c: number)=>{
-          const f=cells.find((item: ModelResult)=>item.row===r&&item.col===c)?.fit?.full;
+          const f=cells.find(item=>item.row===r&&item.col===c)?.fit?.full;
           return <td key={field}>{r===c?'·':<button data-cell110={r+'-'+c}
             aria-label={axisLabels[r]+' '+t('on')+' '+axisLabels[c]} aria-pressed={row===r&&col===c}
             title={axisLabels[r]+' '+t('on')+' '+axisLabels[c]+' · p = '+fmt(f?.slope.p)}
@@ -245,8 +246,8 @@ function PairDetails({results,data,regimes,set,onSelect}: {
 }
 
 function Estimates({results,regimes,data,set,onSelect}: {
-  results: ModelResult;
-  regimes: ModelResult;
+  results: MatrixFit & {axisLabels: string[]};
+  regimes: LegacyRecord;
   data: StudyData;
   set: (action: string, value: unknown) => void;
   onSelect: SelectSlots;
@@ -265,7 +266,7 @@ function Estimates({results,regimes,data,set,onSelect}: {
         <th>Y</th><th>X</th><th>n</th><th>{t(results.standard?'Correlation':'Slope')}</th><th>p</th>
         {regimes&&<><th>{t('Selected n')}</th><th>{t('Selected slope')}</th><th>{t('Other slope')}</th></>}
       </tr></thead>
-      <tbody>{results.cells.map(({row,col,fit,error}: { row: number; col: number; fit: ModelResult; error: string })=><tr key={row+'-'+col} title={error}>
+      <tbody>{results.cells.map(({row,col,fit,error})=><tr key={row+'-'+col} title={error}>
         <td>{results.axisLabels[row]}</td><td>{results.axisLabels[col]}</td>
         <td>{fit?.n??'—'}</td><td>{coefficient(fit?.full)}</td>
         <td>{fit?.full?.slope.p?.toPrecision(4)??'—'}</td>
@@ -277,11 +278,11 @@ function Estimates({results,regimes,data,set,onSelect}: {
 }
 
 export function Matrix19({time,state,epoch,owner,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}: {
-  time: ModelResult;
-  state: ModelResult;
+  time: LegacyRecord;
+  state: LegacyRecord;
   epoch: number;
   owner: string;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
   revision: number;
   data: StudyData;
@@ -290,7 +291,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   onPreview: SelectSlots;
   onCancel: () => void;
   onClose: () => void;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
   run: RunModel;
 }) {
   const t=usePlotText(),night=useDark();
@@ -302,7 +303,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   const [panel,show]=useState(restored?'':'variables');
   const [v,configure]=useState(()=>({...defaults,...(restored?view.options:{}),intervals:Math.min(data.keys.length,restored&&view.options.intervals||matrixIntervals(data.keys.length))}));
   const [details,expand]=useState(restored&&!!view.options.details);
-  const [fit,showFit]=useState<{key:string; values:ModelResult}>(),[lines,showLines]=useState<{key:string; values:ModelResult}>(),[error,warn]=useState('');
+  const [fit,showFit]=useState<{key:string; values:MatrixFit}>(),[lines,showLines]=useState<{key:string; values:MatrixSmooth}>(),[error,warn]=useState('');
   const names=panel==='variables'?draft:committed;
   const labelKey=JSON.stringify(names.map((field: string)=>periodLabel(time,field)));
   const axisLabels=useMemo(()=>JSON.parse(labelKey),[labelKey]);
@@ -310,7 +311,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef<{
     (background?: string): Promise<Blob>;
     (background: string | undefined, canvas: true): HTMLCanvasElement;
-    layout(title: string): ModelResult;
+    layout(title: string): LegacyRecord;
   }>(undefined);
   submit.current=run;
   const group=v.regimes?selected:null;
@@ -328,7 +329,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     let obsolete=false;
     queue.current=queue.current.then(async()=>{
       if(obsolete)return;
-      const values=await submit.current({model:'matrix',x:names,
+      const values=await runModel(submit.current,{model:'matrix',x:names,
         options:{operation:'fit',standard:v.standard,selected:group?Array.from(group):[]}});
       if(!obsolete) {
         showFit({key,values});
@@ -342,16 +343,16 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     let obsolete=false;
     queue.current=queue.current.then(async()=>{
       if(obsolete)return;
-      const values=await submit.current({model:'matrix',x:names,
+      const values=await runModel(submit.current,{model:'matrix',x:names,
         options:{operation:'smooth',span:v.span,iterations:v.iterations,delta:v.delta}});
       if(!obsolete) {
         showLines({key:smoothKey,values});
         warn('');
       }
-    }).catch(e=>{if(!obsolete){configure((old: ModelResult)=>({...old,lowess:false}));warn(e.message);}});
+    }).catch(e=>{if(!obsolete){configure((old: LegacyRecord)=>({...old,lowess:false}));warn(e.message);}});
     return ()=>{obsolete=true;};
   },[smoothKey,ready,v.lowess,curves]);
-  const pairs=useMemo(()=>results?.cells.map(({row,col,fit,error}: { row: number; col: number; fit: ModelResult; error: ModelResult })=>({
+  const pairs=useMemo(()=>results?.cells.map(({row,col,fit,error})=>({
       ...(error?{error}:{}),
       row,col,n:fit?.n,value:fit?.full?.slope.value,p:fit?.full?.slope.p,marked:fit?.marked,
       selected:fit?.selected?.slope.value,other:fit?.other?.slope.value,
@@ -359,7 +360,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   useEffect(()=>{
     if(!results || !onStatistics)return;
     onStatistics({names,standard:v.standard,regimes:v.regimes,pairs,
-      curves:v.lowess?curves?.cells.map((c: ModelResult)=>c.points?.length||0):[],span:curves?.span});
+      curves:v.lowess?curves?.cells.map(c=>c.points?.length||0):[],span:curves?.span});
   },[results,curves,v.lowess,onStatistics]);
 
   useEffect(()=>{
@@ -367,10 +368,10 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     if(panel!=='variables'&&results&&(!v.lowess||curves)){
       record?.(committed,{...v,details},{axisLabels,cells:results.cells.length,intervals:v.intervals,outputs:{pairs},
         ...(v.regimes?{revision}:{}),
-        fitted:results.cells.filter((c: ModelResult)=>c.fit).length,curves:v.lowess?curves!.cells.filter((c: ModelResult)=>c.points?.length).length:0});
+        fitted:results.cells.filter(c=>c.fit).length,curves:v.lowess?curves!.cells.filter(c=>c.points?.length).length:0});
     }
   },[panel,results,curves,committed,v,details,axisLabels]);
-  const set=(id: string,value: unknown)=>configure((prev: ModelResult)=>{
+  const set=(id: string,value: unknown)=>configure((prev: LegacyRecord)=>{
     if(id!=='resetColors')return {...prev,[id]:value};
     const {point,line,...rest}=prev;
     return rest;
@@ -391,8 +392,8 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     }catch(e){warn(errorMessage(e))}
   }
   const display={...v,night,...colors};
-  const count=v.lowess&&curves ? curves.cells.filter((c: ModelResult)=>c.points?.length).length : 0;
-  const issue=results?.cells.find((c: ModelResult)=>c.error) || (v.lowess && curves?.cells.find((c: ModelResult)=>c.error));
+  const count=v.lowess&&curves ? curves.cells.filter(c=>c.points?.length).length : 0;
+  const issue=results?.cells.find(c=>c.error) || (v.lowess && curves?.cells.find(c=>c.error));
   const k=names.length;
   const variables=<button data-matrix-variables="" onClick={choose}>{t('Add/Remove Variables')}…</button>;
   return <WindowFrame as="section" pageLabel={t} heading={t('Scatter Plot Matrix')+' · '+k+' '+t('variables')}
@@ -409,9 +410,9 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     {panel==='selection'&&<StudySelection state={state} run={run} close={close}/>}
     {panel==='variables'&&<Variables time={time} fields={fields} include={draft} update={update}
       {...{limit,close}} apply={()=>{commit(draft);close()}}/>}
-    {panel==='lowess'&&<LowessDialog settings={v} close={close} apply={patch=>configure((prev: ModelResult)=>({...prev,...patch}))}/>}
+    {panel==='lowess'&&<LowessDialog settings={v} close={close} apply={patch=>configure((prev: LegacyRecord)=>({...prev,...patch}))}/>}
     {panel==='precision'&&<PrecisionDialog axes digits={v.axisDigits} fixed={v.axisFixed} max={8}
-      close={close} apply={(axisDigits,axisFixed)=>configure((prev: ModelResult)=>({...prev,axisDigits,axisFixed}))}/>}
+      close={close} apply={(axisDigits,axisFixed)=>configure((prev: LegacyRecord)=>({...prev,axisDigits,axisFixed}))}/>}
     {!ready?<div className="xp-empty" style={{paddingRight:panel?'min(365px,50%)':0}} role="status">
       {k===1?<span><b>{axisLabels[0]}</b> · {t('Please add at least one additional variable.')}</span>:
        t(limit<2?'Choose a layer with at least two numeric variables.':'Select at least two variables.')}

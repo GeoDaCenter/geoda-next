@@ -66,10 +66,10 @@ function verify(t, report, native) {
     equal(plot.controls, controls, id);
     equal(
       plot.heading,
-      id === 'lowess'
+      id === 'box' ? legacy.menu.box[1]+' (Hinge=1.5)' : id === 'lowess'
         ? 'Scatter Plot · LOWESS'
         : id === 'conditional'
-        ? legacy.menu['conditional-box'][1]
+        ? 'Conditional Scatter Plot'
         : legacy.menu[id][1]
     );
     equal(plot.marks, 77);
@@ -89,25 +89,30 @@ function verify(t, report, native) {
         'Method',
         'Select Cluster Variables',
         'Number of Clusters',
-        ...(ward ? ['Compare pairwise dissimilarity by cut','Original GeoDa Ward tie order'] : ['Seed']),
+        ...(ward ? ['Compare pairwise dissimilarity by cut','Original GeoDa Ward tie order'] : ['Seed','Use Specified Seed','Save Cluster in Field']),
       ]);
       equal(
         a.membership,
         r.sizes.map((n, i) => 'Cluster ' + (i + 1) + ' · ' + n)
       );
+      if(ward) equal(a.tree,'Dendrogram');
       equal(a.sections, [
         'Cluster Map',
-        ...(ward ? ['Dendrogram'] : []),
         'Cluster centers · original units',
         'Cluster membership',
       ]);
       assert(Math.abs(a.metrics['Between / Total'] - r.ratio) < 1e-6);
       continue;
     }
-    equal(a.controls, ['Models', 'Dependent Variable', 'Covariates', 'Weights File']);
-    for (const label of [...a.controls, ...a.buttons, name.replace(' (OLS)', '')])
+    const classic = ['Models', 'Dependent Variable', 'Covariates', 'Weights File'];
+    equal(a.controls, [
+      ...classic.slice(0,3),
+      ...(model==='ols'?[]:['Method','Absolute tolerance']),
+      'Weights File','Weight scale','JSON options including','Analysis','Weights','Options (JSON)',
+    ]);
+    for (const label of [...classic, ...a.buttons, name.replace(' (OLS)', '')])
       assert(legacy.regression.includes(label), label);
-    equal(a.sections, ['Regression diagnostics', 'Residual plot', 'Pred. Val. and Res.']);
+    equal(a.sections, [...(model==='lag'?['Spatial impacts · simple']:[]),'Regression diagnostics', 'Residual plot', 'Pred. Val. and Res.']);
     equal(a.weights, 'Queen contiguity');
     equal(
       a.diagnostics,

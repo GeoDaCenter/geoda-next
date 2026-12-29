@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {readCsvt} from './DataPreferences.tsx';
 import {ExportFieldNames} from './ExportFieldNames.tsx';
 import {suggestedNames,outputNames} from './dbf105.cjs';
@@ -52,9 +52,9 @@ export async function writeFile({bytes,extension}: { bytes: BlobPart; extension:
 }
 
 export function Export17({initial,stats,client,close}: {
-  initial: string | ModelResult;
-  stats: ModelResult;
-  client: ModelResult;
+  initial: string | LegacyRecord;
+  stats: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
 }) {
   const t=usePlotText();
@@ -64,7 +64,7 @@ export function Export17({initial,stats,client,close}: {
   const shape=preset.shape;
   const {dissolve,groupTable,stackPlan,stackRows}=preset;
   const grouped=dissolve||groupTable;
-  const source=shape?.epsg??layers.find((l: ModelResult)=>l.active)?.epsg;
+  const source=shape?.epsg??layers.find((l: LegacyRecord)=>l.active)?.epsg;
   const spatial=!groupTable&&!!source;
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
   const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
@@ -76,7 +76,7 @@ export function Export17({initial,stats,client,close}: {
   const create=window.geoTable?.createTable;
   const [target,setTarget]=useDatabaseTarget(database,create);
   const [companion,toggle]=useState(!!preset.createProject);
-  const [ready,offer]=useState<ModelResult | null>(null);
+  const [ready,offer]=useState<LegacyRecord | null>(null);
   const [csvt,setCsvt]=useState(()=>preset.csvt??readCsvt());
   const [coordinates,setCoordinates]=useState(!!preset.coordinates);
   const [version,setVersion]=useState('2');
@@ -95,12 +95,12 @@ export function Export17({initial,stats,client,close}: {
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
   const file=useRef<HTMLInputElement>(null);
-  const latest=useRef<ModelResult | null>(undefined);
+  const latest=useRef<LegacyRecord | null>(undefined);
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=stackPlan?stackRows:shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
   const enabled=!busy && (!database||target) && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
   const projected=spatial && (['postgis','gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
-  const request=(payload: ModelResult)=>client.sql({epoch,op:'tools',request:payload});
+  const request=(payload: LegacyRecord)=>client.sql({epoch,op:'tools',request:payload});
   // The desktop host only publishes selected slots while SQL is subscribed.
   // Prime its snapshot for File > Save Selected As opened from a fresh table.
   useLayoutEffect(()=>{
@@ -113,13 +113,13 @@ export function Export17({initial,stats,client,close}: {
     catch(e){setError(t(errorMessage(e) || String(e)));}
     finally {setBusy(false);}
   }
-  function inspect(input: ModelResult[]){
+  function inspect(input: LegacyRecord[]){
     run(async()=>{
       let epsg;
-      const prj=input.find((f: ModelResult)=>/\.prj$/i.test(f.name));
+      const prj=input.find((f: LegacyRecord)=>/\.prj$/i.test(f.name));
       if(input.length===1 && /\.zip$/i.test(input[0].name)){
         if(input[0].size>64*1024*1024)throw Error('Choose a ZIP up to 64 MiB.');
-        const archive: ModelResult=await readShapeZip(new Uint8Array(await input[0].arrayBuffer()));
+        const archive: LegacyRecord=await readShapeZip(new Uint8Array(await input[0].arrayBuffer()));
         if(!archive.prj)throw Error('Copy CRS requires a .prj in the Shapefile ZIP.');
         epsg=parseCRS(new TextDecoder().decode(archive.prj));
       } else if(input.length===1 && prj){
@@ -137,9 +137,9 @@ export function Export17({initial,stats,client,close}: {
   function reviewNames(){
     run(async()=>{
       const {tables}=await request({op:'catalog'});
-      const main=tables.find((t: ModelResult)=>t.name==='geoda');
+      const main=tables.find((t: LegacyRecord)=>t.name==='geoda');
       if(latest.current?.epoch===epoch)
-        setReview(main.columns.map((c: ModelResult)=>c.name).filter((n: string)=>!['geometry','__geoda_id'].includes(n)));
+        setReview(main.columns.map((c: LegacyRecord)=>c.name).filter((n: string)=>!['geometry','__geoda_id'].includes(n)));
     });
   }
   function submit(e: React.SubmitEvent<HTMLFormElement>){
@@ -267,7 +267,7 @@ export function Export17({initial,stats,client,close}: {
             <button type="button" id="export-copy" onClick={()=>file.current?.click()}>{t("Copy CRS from file…")}</button>
             <input type="file" hidden multiple ref={file} accept={vectorFiles+',.zip'} id="export-source"
               onChange={e=>{const files=[...(e.target.files ?? [])];e.target.value='';if(files.length) inspect(files);}} />
-            {layers.filter((l: ModelResult)=>!l.active && l.epsg).map((l: ModelResult,i: number)=>
+            {layers.filter((l: LegacyRecord)=>!l.active && l.epsg).map((l: LegacyRecord,i: number)=>
               <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>{t('Copy from')} {l.name}</button>)}
           </div>
           <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>

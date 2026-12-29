@@ -4,7 +4,7 @@ declare module '*.wgsl' {
 }
 
 declare const GEODA_GPU_TIMING: boolean;
-type DesktopMessage = import('./shared/types.ts').ModelResult;
+type DesktopMessage = import('./shared/types.ts').LegacyRecord;
 type ReceiveMessage = (message: DesktopMessage) => void;
 type Unsubscribe = () => void;
 
@@ -90,7 +90,7 @@ interface Window {
 }
 interface HTMLCanvasElement {
   geodaPixels?: () => Promise<{
-    hash: number; orange: number; ink: number; width: number; height: number;
+    hash: number; orange: number; opaque: number; yellow: number; ink: number; width: number; height: number;
     device: number; primitives: number; uploads: number; submissions: number;
   }>;
   geodaLoseDevice?: () => void;

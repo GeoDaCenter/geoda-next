@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {SelectSlots, ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import {usePlotText} from './locale.tsx';
 import {autoRestore} from './view-state.cjs';
@@ -31,12 +31,12 @@ function treeMessage(error: string,t: (label: string) => string){
   return [t('Weights graph is disconnected.'),t('Connected parts'),counts[1],'·',t('Isolates'),counts[2],
     t('Choose connected spatial weights.')].join(' ');
 }
-export function regionCut(result: ModelResult,k: number){
-  const row=result.cuts?.find((r: ModelResult)=>r.k===k);
+export function regionCut(result: LegacyRecord,k: number){
+  const row=result.cuts?.find((r: LegacyRecord)=>r.k===k);
   return row?{...result,...row,requested:k}:null;
 }
 export {treeWeights};
-function saveTree(data: ModelResult,r: ModelResult,complete: ModelResult){
+function saveTree(data: LegacyRecord,r: LegacyRecord,complete: LegacyRecord){
   const url=URL.createObjectURL(new Blob([treeWeights(data,r,complete)],{type:'text/plain'}));
   const a=document.createElement('a');
   a.href=url;a.download=(complete?'spanning-tree':'regional-forest')+'.gwt';
@@ -45,12 +45,12 @@ function saveTree(data: ModelResult,r: ModelResult,complete: ModelResult){
 
 // Centroids here are only for display. Clustering uses original variables
 // and contiguity weights, independent of the map projection.
-function anchor(g: ModelResult){
+function anchor(g: LegacyRecord){
   if(!g || g.type==='Point')return g;
   const polys=g.type==='MultiPolygon'?g.coordinates:[g.coordinates];
   const [x0,y0]=polys[0][0][0];
   let x=0,y=0,w=0;
-  for(const poly of polys)poly.forEach((ring: ModelResult,j: number)=>{
+  for(const poly of polys)poly.forEach((ring: LegacyRecord,j: number)=>{
     let sx=0,sy=0,area=0;
     for(let i=1;i<ring.length;i++){
       const a=ring[i-1][0]-x0,b=ring[i-1][1]-y0,c=ring[i][0]-x0,d=ring[i][1]-y0;
@@ -63,8 +63,8 @@ function anchor(g: ModelResult){
   return {type:'Point',coordinates:w?[x0+x/w,y0+y/w]:[x0,y0]};
 }
 export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
-  geometry: ModelResult[];
-  result: ModelResult;
+  geometry: LegacyRecord[];
+  result: LegacyRecord;
   complete: boolean;
   focus?: number[] | null;
   cuts?: Set<string>;
@@ -84,19 +84,19 @@ export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
 }
 export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,options,output,update,...link}: {
   labelFor?: (field: string) => string;
-  result: ModelResult;
+  result: LegacyRecord;
   data: StudyData;
   kind: string;
   selected: number[];
   onCut: (k: number) => void;
-  options: ModelResult;
+  options: LegacyRecord;
   output?: [string, (value: string) => void];
-  update?: (value: ModelResult) => void;
+  update?: (value: LegacyRecord) => void;
   onSelect: SelectSlots; run: RunModel; [attribute: string]: unknown;
 }){
   const t=usePlotText();
   const page=update?options.regionPage:null;
-  const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:(treeOrientation: ModelResult)=>update?.({treeOrientation})}:null;
+  const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:(treeOrientation: LegacyRecord)=>update?.({treeOrientation})}:null;
   const [compare,setCompare]=useState(false);
   const [focus,setFocus]=useState<number[] | null>(null);
   const [local,setLocal]=useState({completeTree:false,showTree:kind!=='schc'}),[error,fail]=useState('');
@@ -140,15 +140,15 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
 }
 export function Regional21({kind,time,data,activeWeights,run,onClose,selected,record,view,initialFit,epoch,...link}: {
   kind: string;
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
   activeWeights: string;
   run: RunModel;
   onClose: () => void;
   selected: number[];
   record: RecordView;
-  view: ModelResult;
-  initialFit: ModelResult;
+  view: LegacyRecord;
+  initialFit: LegacyRecord;
   epoch: number;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
@@ -161,10 +161,10 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
   const initial=()=>cearaExample(data)?cearaFields:cols.slice(0,3);
   const [pickerKey,resetPicker]=useState(0);
   const [fields,choose]=useState(()=>restore?.fields??initial()),[o,set]=useState(()=>restore?.options??defaults());
-  const [r,show]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const clear=()=>{if(r&&connected)record?.(null,null);show(null);fail('')};
-  const update=(p: ModelResult)=>set((prev: ModelResult)=>({...prev,...p}));
-  function patch(changes: ModelResult){
+  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
+  function patch(changes: LegacyRecord){
     if(changes.linkage==='ward')changes.distance='euclidean';
     const cut=changes.k&&r?.cuts&&regionCut(r,changes.k);
     if(cut)show(cut);
@@ -192,12 +192,12 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
       (weightsChoices(data) as Record<string,string>)[o.weights]??o.weights,r,labelFor,t):null,[connected,r,o,kind,data,time,t]);
   useEffect(()=>{
     if(!connected||!r)return;
-    const summary: ModelResult=regionalSummary(data.keys,r);
+    const summary: LegacyRecord=regionalSummary(data.keys,r);
     if(summary.members)summary.members.tree=treePayload(data,r);
     record?.(fields,o,{...summary,...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:fields.map(labelFor),
       ...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),k:r.k,requested:r.requested,boundSums:r.boundSums,
-      cuts:r.cuts?.map((row: ModelResult)=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
-      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: number; reduction: ModelResult })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
+      cuts:r.cuts?.map((row: LegacyRecord)=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
+      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: number; reduction: LegacyRecord })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
   },[o,r,time,text]);
   const page=(regionPage: string)=>{update({regionPage});article.current!.scrollTop=0;};
   const tabs={...(kind==='schc'?{tree:'Dendrogram'}:{}),summary:'Summary',map:'Cluster Map',...(r?.steps?{steps:'Step by step'}:{})};

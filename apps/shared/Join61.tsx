@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -30,11 +30,11 @@ export function JoinModes({aggregate,choose}: { aggregate: string; choose: (next
 
 export function JoinList({disabled,metrics,change,numeric,problems,existing}: {
   disabled: boolean;
-  metrics: (ModelResult & {field:string})[];
-  change: (value: (ModelResult & {field:string})[]) => void;
-  numeric: (ModelResult & {field:string})[];
-  problems: ModelResult;
-  existing: (ModelResult & {field:string})[];
+  metrics: (LegacyRecord & {field:string})[];
+  change: (value: (LegacyRecord & {field:string})[]) => void;
+  numeric: (LegacyRecord & {field:string})[];
+  problems: LegacyRecord;
+  existing: (LegacyRecord & {field:string})[];
 }){
   const [fields,setFields]=useState<string[]>([]);
   const [aggregate,setOperation]=useState('sum');
@@ -110,7 +110,7 @@ export function SaveJoin({fields,skip,setSkip,busy}: {
 
 // The list is deliberately keyed against the full result, not its 100-row
 // preview. Reject unknown, duplicate or missing IDs before enabling Apply.
-export function reviewJoin(result: ModelResult){
+export function reviewJoin(result: LegacyRecord){
   const lookup=new Map<string,number>(result.sourceKeys.map((key: string,i: number)=>[key,i]));
   if(lookup.size!==result.keys.length||new Set(result.keys).size!==result.keys.length||
       !result.keys.every((k: string)=>lookup.has(k)))throw Error('The source row keys changed.');
@@ -123,7 +123,7 @@ export function reviewJoin(result: ModelResult){
   return {summary:result.coverage,unmatched:positions(unmatched),undefinedFields};
 }
 
-export function MatchReport({report,select,ready}: { report: ModelResult; select: (slots: number[]) => void; ready: boolean }){
+export function MatchReport({report,select,ready}: { report: LegacyRecord; select: (slots: number[]) => void; ready: boolean }){
   const t=usePlotText();
   const {summary:s,unmatched,undefinedFields}=report;
   return <div className="join61-preview" id="join61-review"

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {HttpTimeout,readHttpTimeout,timeoutSeconds} from './DataPreferences.tsx';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
@@ -23,11 +23,11 @@ export function wfsLayers(xml: string){
   return [...entries.values()];
 }
 
-export function Web53({onWeb,onClose,entry}: { onWeb: (bytes: BlobPart) => void; onClose: () => void; entry: ModelResult | undefined }){
+export function Web53({onWeb,onClose,entry}: { onWeb: (bytes: BlobPart) => void; onClose: () => void; entry: LegacyRecord | undefined }){
   const t=usePlotText();
   const [kind,choose]=useState(entry?.source==='wfs'?'wfs':'geojson'),[address,edit]=useState(entry?.address??'');
-  const [layers,list]=useState<ModelResult[]>([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
-  const [result,preview]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [layers,list]=useState<LegacyRecord[]>([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
+  const [result,preview]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [http,setHttp]=useState(()=>String(entry?.timeoutSeconds??readHttpTimeout()));
   const seconds=timeoutSeconds(http);
   const pending=useRef<() => void>(null);

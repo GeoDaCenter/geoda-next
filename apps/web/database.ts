@@ -1,24 +1,24 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import {vectorRead} from '../sql/vector-reader.ts';
 import {spatialFiles} from '../shared/DataTools.mjs';
 import {createSession, rpc, version, readSpatial} from '../shared/sql-client.cjs';
 
 function start() {
   const worker = new Worker('./sql-worker.js', {type:'module', name:'geoda-sql'});
-  return rpc((message: string, buffers: ModelResult) => worker.postMessage(message, buffers),
+  return rpc((message: string, buffers: LegacyRecord) => worker.postMessage(message, buffers),
     () => worker.terminate(), (receive: (message: unknown) => void, failed: (error: Event) => void) => {
       worker.onmessage = event => receive(event.data);
       worker.onerror = worker.onmessageerror = failed;
     });
 }
 // Give each file its own worker, independent of the SQL editor's connection.
-export async function projectFile(payload: ModelResult){
+export async function projectFile(payload: LegacyRecord){
   const worker=start();
   try{return await worker.request({op:'project',...payload})}
   finally{worker.stop()}
 }
 export const gridFile=(message: string)=>require('../shared/sql-client.cjs').gridFile(start,message);
-export function database(core: ModelResult, latest: ModelResult) {
+export function database(core: LegacyRecord, latest: LegacyRecord) {
   return createSession({
     start,
     current() {
@@ -28,7 +28,7 @@ export function database(core: ModelResult, latest: ModelResult) {
     async snapshot(epoch: number) {
       const {scene} = latest.current;
       const stack = scene.project.layers;
-      const indices = [-1, ...stack.flatMap((l: ModelResult,i: number) => l.active ? [] : [i])];
+      const indices = [-1, ...stack.flatMap((l: LegacyRecord,i: number) => l.active ? [] : [i])];
       // Pull only after the previous batch was inserted into DuckDB.
       async function* pages() {
         for (const [index, layer] of indices.entries()) {

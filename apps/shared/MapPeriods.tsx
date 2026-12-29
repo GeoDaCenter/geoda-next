@@ -1,10 +1,10 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {groupOf} from './time20.mjs';
 
 // A window can pin either side to one period while its partner follows the
 // player. A reference column fixes the cut points, independent of that choice.
-export function mapPeriods(fields: string[],time: ModelResult,options: ModelResult,profiles:{title:string}[]=[]){
+export function mapPeriods(fields: string[],time: LegacyRecord,options: LegacyRecord,profiles:{title:string}[]=[]){
   return fields.map((source,i)=>{
     const syncKey=i?'syncSecond':'sync',referenceKey=i?'secondReference':'reference';
     const group=groupOf(time,source);
@@ -20,8 +20,8 @@ export function mapPeriods(fields: string[],time: ModelResult,options: ModelResu
 }
 
 export function MapPeriod({period,time,index,select,change}: {
-  period: ModelResult;
-  time: ModelResult;
+  period: LegacyRecord;
+  time: LegacyRecord;
   index: number;
   select: (name: string) => void;
   change: (key: string, value: string | boolean | undefined) => void;

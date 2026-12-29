@@ -18,6 +18,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run lint
       - run: npm run typecheck
       - run: node --test tests/integration/typescript.test.cjs tests/integration/pan-shortcut.test.mjs
       - run: npm run build:ui

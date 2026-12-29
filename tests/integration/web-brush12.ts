@@ -1,7 +1,7 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { views, steps, config } from './trajectory12.cjs';
 
-export async function replayBrush(ctx: ModelResult, test: (label: string, action?: () => void) => Promise<void>, check: (condition: unknown, label: string) => void, records: ModelResult) {
+export async function replayBrush(ctx: LegacyRecord, test: (label: string, action?: () => void) => Promise<void>, check: (condition: unknown, label: string) => void, records: LegacyRecord) {
   await ctx.analyze(config);
   await ctx.settled();
   const events = [];

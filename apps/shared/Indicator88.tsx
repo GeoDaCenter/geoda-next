@@ -1,13 +1,13 @@
-import type {SelectSlots, ModelResult} from './types.ts';
+import type {SelectSlots, LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 
 import {periodLabel} from './time20.mjs';
 import {usePlotText} from './locale.tsx';
 
-export function groups(result: ModelResult,columns: ModelResult,time?: unknown,t=(s: string)=>s){
+export function groups(result: LegacyRecord,columns: LegacyRecord,time?: unknown,t=(s: string)=>s){
   const quantiles=result.kind.startsWith('quantile');
-  const fields=quantiles?result.extra.slice(1).map((x: ModelResult)=>x.field):result.fields;
-  const indicators=quantiles?result.extra.slice(1).map((x: ModelResult)=>x.values):fields.map((f: string)=>columns[f]);
+  const fields=quantiles?result.extra.slice(1).map((x: LegacyRecord)=>x.field):result.fields;
+  const indicators=quantiles?result.extra.slice(1).map((x: LegacyRecord)=>x.values):fields.map((f: string)=>columns[f]);
   // Code 1 always denotes an eligible focal location, code 2 the
   // neighboring indicator or a partial match. Preserve missing rows.
   const binary=result.local.map((value: number,i: number)=>{
@@ -29,26 +29,26 @@ export function groups(result: ModelResult,columns: ModelResult,time?: unknown,t
   return {title,binary,legends:{binary:legend}};
 }
 
-export function focalFields88(outputs: ModelResult[],result: ModelResult,columns: ModelResult){
+export function focalFields88(outputs: LegacyRecord[],result: LegacyRecord,columns: LegacyRecord){
   const {binary}=groups(result,columns);
   // The first three join outputs are JC, NN and PP_VAL. Quantile
   // indicators remain defined over the whole source table.
-  return outputs.map((o: ModelResult,i)=>i>2?o:{...o,values:o.values.map((v: number,j: number)=>binary[j]===1?v:null)});
+  return outputs.map((o: LegacyRecord,i)=>i>2?o:{...o,values:o.values.map((v: number,j: number)=>binary[j]===1?v:null)});
 }
 
 export function Indicator88({Panel,time,columns,request,execute,disabled,...props}: {
   Panel: typeof import('./Lisa26.tsx').Panel;
-  time: ModelResult;
+  time: LegacyRecord;
   columns: Record<string, number[]>;
-  request: (action: string, params: ModelResult) => Promise<ModelResult>;
+  request: (action: string, params: LegacyRecord) => Promise<LegacyRecord>;
   execute: (callback: () => void) => void;
   disabled: boolean;
-  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
+  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
 }){
   const {selected,result,keys,geo,onSelect}=props;
   const t=usePlotText();
   const map=useMemo(()=>groups(result,columns,time,t),[result,columns,time,t]);
-  const [profile,focus]=useState<ModelResult | null>(null);
+  const [profile,focus]=useState<LegacyRecord | null>(null);
   const i=selected.length===1?selected[0]:null;
   const enabled=i!=null&&map.binary[i]===1;
   const target=result.noColocation?2:1;

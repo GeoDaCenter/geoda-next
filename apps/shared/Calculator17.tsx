@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {groupOf} from './time20.mjs';
 import {TimeOperands32} from './Table32.tsx';
@@ -29,17 +29,17 @@ const hints = {
 export function Calculator17({children,field, fields, settings, update, warning, client, stats}: {
   children: React.ReactNode;
   field: string;
-  fields: ModelResult[];
-  settings: ModelResult;
-  update: (value: ModelResult) => void;
+  fields: LegacyRecord[];
+  settings: LegacyRecord;
+  update: (value: LegacyRecord) => void;
   warning: string;
-  client: ModelResult;
-  stats: ModelResult;
+  client: LegacyRecord;
+  stats: LegacyRecord;
 }) {
   const t=usePlotText();
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
-  function change(next: ModelResult) {
+  function change(next: LegacyRecord) {
     const state={...settings,...next};
     for(const key of ['x','y']){
       if((next.mode||Object.hasOwn(next,key))&&!Object.hasOwn(next,key+'All'))state[key+'All']=false;
@@ -87,13 +87,13 @@ export function Calculator17({children,field, fields, settings, update, warning,
             <option key={name} value={name}>{t(label)}</option>)}
         </select>
       </label>;
-  function describe(key: string,constant: ModelResult){
+  function describe(key: string,constant: LegacyRecord){
     const group=settings[key+'All']&&groupOf(stats.time??stats.theme?.time,settings[key]);
     return group?group.name+' ('+t('All Times')+')':settings[key]||constant||'…';
   }
   const left=describe('x',a),right=describe('y',b);
   const time=stats.time??stats.theme?.time;
-  const resultGroup=time?.groups.find((g: ModelResult)=>g.name===field);
+  const resultGroup=time?.groups.find((g: LegacyRecord)=>g.name===field);
   const resultLabel=resultGroup?field+' ('+t('All Times')+')':field||t('Result');
   return <>
     <div className="spatial-method" role="group" aria-label={t('Calculator mode')}

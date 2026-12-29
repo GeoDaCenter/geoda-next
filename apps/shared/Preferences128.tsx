@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.tsx';
 import {showPostgisMetadata,savePostgisMetadata,defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
 import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './Calculator17.mjs';
@@ -15,7 +15,7 @@ import {defaults128,read128,save128,observe128,ranges128} from './preferences128
 
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.tsx';
 
-export function Preferences128({state,onClose}: { state: ModelResult; onClose: () => void }){
+export function Preferences128({state,onClose}: { state: LegacyRecord; onClose: () => void }){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState<number | null>();
   const plotProfile=usePlotAlpha();
   const [plotAlpha,setPlotAlpha]=useState<number | null>(null);

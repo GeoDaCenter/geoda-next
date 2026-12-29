@@ -1,4 +1,4 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/appearance.mjs';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -10,18 +10,18 @@ const client = window.geoTable;
 client.onReview(readTablePreview);
 // Consume the matching page flags delivered with this exact revision.
 // A sort/page change still goes through the regular, validated IPC route.
-function pageClient({ epoch, rev, pageFlags }: ModelResult) {
+function pageClient({ epoch, rev, pageFlags }: LegacyRecord) {
   if (!pageFlags) return client;
-  let receive: (page: ModelResult) => void;
+  let receive: (page: LegacyRecord) => void;
   return {
     // Cached flags only replace the matching page request. Preserve every
     // other table action, including weights, menu commands and exports.
     ...client,
-    onPage(callback: (page: ModelResult) => void) {
+    onPage(callback: (page: LegacyRecord) => void) {
       receive = callback;
       return client.onPage(callback);
     },
-    send(message: ModelResult) {
+    send(message: LegacyRecord) {
       if (
         message.op === 'flags' &&
         message.epoch === epoch &&
@@ -36,10 +36,10 @@ function pageClient({ epoch, rev, pageFlags }: ModelResult) {
 }
 
 function Table() {
-  const [stats, setStats] = useState<ModelResult | null>(null);
+  const [stats, setStats] = useState<LegacyRecord | null>(null);
   useLayoutEffect(
     () =>
-      client.onStats((next: ModelResult) => {
+      client.onStats((next: LegacyRecord) => {
         const title = (next.analysisId ? 'Table · LISA · ' : 'Table · ') + next.name;
         if (document.title !== title) document.title = title;
         setStats((prior) => {

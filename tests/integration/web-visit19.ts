@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 import {visit19} from './visit19.cjs';
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
@@ -18,7 +18,7 @@ async function click(title: string,cmd: string,parent?: string | null){
   if(parent)q('[data-command="'+parent+'"]').click();
   q(sel).click();
 }
-async function run(ctx: ModelResult){
+async function run(ctx: LegacyRecord){
   const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
   const r=await visit19({
     async load(){

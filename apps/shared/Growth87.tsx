@@ -1,8 +1,8 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
-export function GrowthControls87({settings,change,search}: { settings: ModelResult; change: (value: ModelResult) => void; search: string }){
+export function GrowthControls87({settings,change,search}: { settings: LegacyRecord; change: (value: LegacyRecord) => void; search: string }){
   const t=usePlotText();
   return <section>
     <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}
@@ -14,7 +14,7 @@ export function GrowthControls87({settings,change,search}: { settings: ModelResu
   </section>;
 }
 
-export function Growth87({result:r,onSelect,selected}: { result: ModelResult; onSelect: SelectSlots; selected: Set<number> }){
+export function Growth87({result:r,onSelect,selected}: { result: LegacyRecord; onSelect: SelectSlots; selected: Set<number> }){
   const t=usePlotText();
   const g=r.growth,rows=g.finalists;
   const [chosen,pick]=useState<number | null>(null);
@@ -41,7 +41,7 @@ export function Growth87({result:r,onSelect,selected}: { result: ModelResult; on
     <p>{t('Finalists are sorted by initial within SS. The map shows the lowest final within SS.')}</p>
     <label>{t('Inspect finalist')}
       <select data-pick-finalist="" value={index} onChange={e=>pick(+e.target.value)}>
-        {rows.map((v: ModelResult,i: number)=><option key={i} value={i}>
+        {rows.map((v: LegacyRecord,i: number)=><option key={i} value={i}>
           {i+1} · {num(v.initialSS)} → {num(v.withinSS)}{i===g.best?' · '+t('Winner'):''}
         </option>)}
       </select>

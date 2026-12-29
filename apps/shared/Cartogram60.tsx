@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, RunModel, RecordView} from './types.ts';
 import {groupOf,periodLabel,plotPeriods} from './time20.mjs';
 import {VariableColumn} from './VariableColumn.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
@@ -18,11 +18,11 @@ import {ShapeOptions} from './LisaOptions.tsx';
 import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
 
 function Variables({time,fields,integer,initial,apply,cancel}: {
-  time: ModelResult;
+  time: LegacyRecord;
   fields: string[];
-  integer: ModelResult;
-  initial: ModelResult;
-  apply: (next: ModelResult) => void;
+  integer: LegacyRecord;
+  initial: LegacyRecord;
+  apply: (next: LegacyRecord) => void;
   cancel: () => void;
 }){
   const t=useMapText();
@@ -30,7 +30,7 @@ function Variables({time,fields,integer,initial,apply,cancel}: {
   const [follow,setFollow]=useState(initial.size===initial.color);
   const eligible=initial.style==='unique'?integer:fields;
   const matched=eligible.includes(size);
-  const colorTime=initial.style!=='unique'||!time?time:{...time,groups:time.groups.map((g: ModelResult)=>({
+  const colorTime=initial.style!=='unique'||!time?time:{...time,groups:time.groups.map((g: LegacyRecord)=>({
     ...g,fields:g.fields.map((f: string)=>eligible.includes(f)?f:'')
   }))};
   return <form className="map-fields cart-fields" aria-label="Cartogram Variables"
@@ -84,8 +84,8 @@ function Improve60({ms,start,disabled}: { ms: number; start: (amount: number, se
 }
 
 function CartSave({data,meta,query,cancel}: {
-  data: ModelResult;
-  meta: ModelResult;
+  data: LegacyRecord;
+  meta: LegacyRecord;
   query: RunModel;
   cancel: () => void;
 }){
@@ -157,10 +157,10 @@ const css=`
 // Geographic companion has its own camera and legend. Brushing operates
 // on the shared row slots, never on the displaced circle coordinates.
 export function CartogramOutline({state,run,record,model,Panel,selected,links,epoch,owner}: {
-  state: ModelResult;
+  state: LegacyRecord;
   run: RunModel;
   record: RecordView;
-  model: ModelResult;
+  model: LegacyRecord;
   Panel: typeof import('./StatMap19.tsx').Panel;
   selected: number[];
   links: React.ComponentProps<typeof Panel>['links'];
@@ -201,16 +201,16 @@ export function CartogramOutline({state,run,record,model,Panel,selected,links,ep
       <Panel key={generation+signature} {...{tools,title,keys,layout}} method={style.method}
         style={{...style,cartogram:false,codes:undefined}} selected={active}
         links={{...links,shape}} values={style.values} compare navigation={nav.bind}
-        navigationOverlay={nav.overlay} sharedColors={[fill,(next: ModelResult)=>paint({signature,colors:next})]}/>
+        navigationOverlay={nav.overlay} sharedColors={[fill,(next: LegacyRecord)=>paint({signature,colors:next})]}/>
     </section>
   </div>;
 }
 
 export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}: {
-  meta: ModelResult;
+  meta: LegacyRecord;
   Panel: typeof import('./StatMap19.tsx').Panel;
   sharedStyle: string;
-  state: ModelResult;
+  state: LegacyRecord;
   owner: string;
   send: () => void;
   query: RunModel;
@@ -235,10 +235,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [sizeLabel,colorLabel]=periods?.axisLabels??fields;
   const naturalBreaks=spec.style==='geojenks'?spec.naturalBreaks:undefined;
   const [order,reorder]=useState(opts?.cartOrder??[]);
-  const [data,setData]=useState<ModelResult | null>(null),[outline,setOutline]=useState<ModelResult | null>(null),[compare,pair]=useState(false);
+  const [data,setData]=useState<LegacyRecord | null>(null),[outline,setOutline]=useState<LegacyRecord | null>(null),[compare,pair]=useState(false);
   const [busy,setBusy]=useState('initial'),[goal,target]=useState(0),[ms,measure]=useState(1);
   const [error,fail]=useState(''),[dialog,show]=useState(''),[colors,tint]=useState(()=>({...opts?.cartColors}));
-  const control=useRef({serial:0,active:false,stop:false}),current=useRef<ModelResult | null>(undefined);
+  const control=useRef({serial:0,active:false,stop:false}),current=useRef<LegacyRecord | null>(undefined);
   current.current={query,send,rev:state.rev};
   const status=control.current;
   const maxBatch=Math.max(1,Math.min(5000,Math.floor(500000000/(n*n))));
@@ -268,8 +268,8 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   };
   const nav=useCartogramNavigation(camera,setCamera,layout,()=>
     links.onSelect(meta.keys.flatMap((_: unknown,i: number)=>selected.has(i)?[]:[i]),'replace'),()=>{if(!busy&&data)change({})});
-  const ask=(method: string,x: string[],options: ModelResult)=>current.current!.query({model:'statmap',method,x,options});
-  async function run(next: ModelResult,amount=resetCount,seconds=0,base: ModelResult | null=null){
+  const ask=(method: string,x: string[],options: LegacyRecord)=>current.current!.query({model:'statmap',method,x,options});
+  async function run(next: LegacyRecord,amount=resetCount,seconds=0,base: LegacyRecord | null=null){
     const serial=++status.serial;
     status.stop=false;
     const start=performance.now(),prior=base?.iterations||0;
@@ -282,7 +282,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         const time=seconds?Math.min(120,seconds*1000-elapsed):120;
         const split=base||amount>resetCount?Math.max(1,Math.min(Math.ceil(time/average),Math.ceil(amount/2))):resetCount;
         const iterations=Math.min(maxBatch,remaining,split,500);
-        const options: ModelResult={...cartStyle(next as Parameters<typeof cartStyle>[0],profiles),iterations};
+        const options: LegacyRecord={...cartStyle(next as Parameters<typeof cartStyle>[0],profiles),iterations};
         if(result){
           const {color,...checkpoint}=result;
           options.resume=checkpoint;
@@ -312,7 +312,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     await run(spec,opts.cartIterations);
     if(opts.linkedMap&&status.serial===1)await toggle();
   }
-  async function change(patch: ModelResult,schemes=profiles){
+  async function change(patch: LegacyRecord,schemes=profiles){
     const next={...spec,...patch};
     if(next.style==='unique'&&!meta.integer.includes(next.color)){
       choose('unique');
@@ -321,7 +321,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(!next.color)return;
     setFailedPeriod(undefined);setSpec(next);fail('');
     const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k||next.naturalBreaks!==spec.naturalBreaks;
-    if(reclassify){tint({});reorder([]);changeAppearance((prev: ModelResult)=>({...prev,categoryOutlines:undefined}));}
+    if(reclassify){tint({});reorder([]);changeAppearance((prev: LegacyRecord)=>({...prev,categoryOutlines:undefined}));}
     if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
     setBusy('color');
     try{
@@ -369,7 +369,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const controls={ms,disabled:!!busy||!data,start:(amount: number,seconds?: number)=>run(spec,amount,seconds,data)};
   const styleOptions=<>{Object.entries<string>(styles).map(([value,name])=>
     <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{t(name)}</option>)}
-    {!!profiles.length&&<optgroup label={t('Custom Breaks')}>{profiles.map((p: ModelResult)=>
+    {!!profiles.length&&<optgroup label={t('Custom Breaks')}>{profiles.map((p: LegacyRecord)=>
       <option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}</optgroup>}</>;
   const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,naturalBreaks,data?.color.legend.length]);
   const [settings,toggleSettings]=useState(opts?.showSettings??false);
@@ -378,14 +378,14 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(!data)return null;
     const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
     const ramp=naturalBreaks==='classic'&&data.color.breaks.length?palette('sequential',data.color.breaks.length+1):[];
-    const legend=data.color.legend.map((l: ModelResult,i: number)=>ramp[i]?{...l,color:ramp[i]}:spec.style.startsWith('box')&&quartiles[i]?
+    const legend=data.color.legend.map((l: LegacyRecord,i: number)=>ramp[i]?{...l,color:ramp[i]}:spec.style.startsWith('box')&&quartiles[i]?
       {...l,label:quartiles[i]+'  '+l.label}:spec.style.startsWith('box')?
       {...l,label:l.label.replace(/^(Lower|Upper) outlier\b/,(s: string)=>t(s))}:l);
     return {...data.color,legend,cartogram:true,method:spec.style,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
   },[data,spec.style,naturalBreaks,order,t]);
   const legend=thematic?.legend??[];
   const ids=order.length===legend.length?order:legend.map((_: unknown,i: number)=>i);
-  const fill=legend.map((item: ModelResult,i: number)=>item.label==='No data'?item.color:colors[i]??item.color);
+  const fill=legend.map((item: LegacyRecord,i: number)=>item.label==='No data'?item.color:colors[i]??item.color);
   const panel={keys:meta.keys,links,selected,navigation:nav.bind,style:thematic,sharedColors:[colors,tint] as [typeof colors,typeof tint],
     legendOrder:ids,changeOrder:reorder};
   useLayoutEffect(()=>{
@@ -400,7 +400,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         naturalSeed:naturalBreaks&&cartStyle(spec).naturalSeed,legend:ids.map((id: string)=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,...cartClasses(thematic),circles:data.locations.map(([x,y]: number[],i: number)=>({x,y,radius:data.radius[i]}))}:undefined});
   },[spec,time,syncFields,failedPeriod,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
-  function variables(next: ModelResult){
+  function variables(next: LegacyRecord){
     choose(false);
     if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
     else change(next);
@@ -442,7 +442,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     ...(periods?{'Time Variable Options':<div>
       {fields.map((field,i)=>groupOf(time,field)&&<label key={i} style={{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',alignItems:'center',gap:6,padding:6}}>
         <input type="checkbox" data-cart-follow={i} checked={syncFields[i]} style={{width:'auto'}}
-          onChange={e=>{const enabled=e.target.checked;setSyncFields((flags: ModelResult[])=>flags.map((flag: ModelResult,j)=>i===j?enabled:flag))}}/>
+          onChange={e=>{const enabled=e.target.checked;setSyncFields((flags: LegacyRecord[])=>flags.map((flag: LegacyRecord,j)=>i===j?enabled:flag))}}/>
         <span>{t(i?'Circle Color':'Circle Size')} · {periods.axisLabels[i]}<br/>{t('Synchronize with Time Player')}</span>
       </label>)}
     </div>}:{}),
@@ -505,8 +505,8 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       {error&&<p role="alert">{error}</p>}
       <button style={{marginTop:12}} onClick={onClose}>{t('Close')}</button>
     </aside>
-    {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={{breaks:data!.color.breaks,legend:legend.map((item: ModelResult,i: number)=>({...item,color:fill[i]}))}} target="Cartogram" close={()=>show('')}
-      onStore={async(definition: ModelResult,color: string,theme: ModelResult)=>{
+    {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={{breaks:data!.color.breaks,legend:legend.map((item: LegacyRecord,i: number)=>({...item,color:fill[i]}))}} target="Cartogram" close={()=>show('')}
+      onStore={async(definition: LegacyRecord,color: string,theme: LegacyRecord)=>{
         show('');
         await change({style:'custom:'+definition.title,color,k:definition.colors.length===1?spec.k:definition.colors.length},theme.profiles);
       }}/>}

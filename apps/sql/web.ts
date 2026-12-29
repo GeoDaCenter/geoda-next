@@ -1,4 +1,4 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import {vectorRead} from './vector-reader.ts';
 import {readTable} from './tabular65.cjs';
 import initSqlite from 'sql.js';
@@ -16,7 +16,7 @@ function transfer(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 
 // MapInfo sidecars require directory enumeration that the restricted
 // DuckDB-Wasm VFS cannot provide. Keep the SQL engine's permissions intact.
-async function readMapInfo(files: ModelResult,preserveCrs: boolean){
+async function readMapInfo(files: LegacyRecord,preserveCrs: boolean){
   const map=require('../shared/mapinfo208.cjs');
   const fallback=map.header(files);
   const inputs=map.group(files).map(({name,bytes}: { name: string; bytes: BlobPart })=>new File([bytes],'input.'+map.suffix(name)));
@@ -27,7 +27,7 @@ export async function createEngine() {
   const base = new URL('./sql/', self.location.href);
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-  let conn: ModelResult;
+  let conn: LegacyRecord;
   async function close() {
     try {
       if (conn) await conn.close();
@@ -91,10 +91,10 @@ export async function createEngine() {
         const cols = t.schema.fields;
         const vectors = cols.map((_: unknown, j: number) => t.getChildAt(j));
         return {
-          columns: cols.map((f: ModelResult) => f.name),
-          types: cols.map((f: ModelResult) => String(f.type)),
+          columns: cols.map((f: LegacyRecord) => f.name),
+          types: cols.map((f: LegacyRecord) => String(f.type)),
           rows: Array.from({ length: Math.min(t.numRows, limit) }, (_, i) =>
-            vectors.map((v: ModelResult) => value(v.get(i)))
+            vectors.map((v: LegacyRecord) => value(v.get(i)))
           ),
           truncated: t.numRows > limit,
         };

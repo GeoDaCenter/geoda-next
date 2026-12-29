@@ -5,6 +5,7 @@
   "license": "GPL-3.0-or-later",
   "main": "apps/desktop/main.cjs",
   "scripts": {
+    "lint": "eslint . --max-warnings=0",
     "typecheck": "node tools/sample-index.cjs && node tools/check-typescript.cjs && tsc -p tsconfig.strict.json && tsc -p tsconfig.workers.json && tsc -p tsconfig.json",
     "pretest": "npm run typecheck",
     "prepare:data": "python3 tools/prepare.py",
@@ -69,12 +70,16 @@
     "sql.js": "1.14.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
     "@types/sql.js": "1.16.1",
     "@webgpu/types": "0.1.74",
     "electron": "42.9.0",
     "esbuild": "0.27.7",
-    "typescript": "5.9.3"
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0"
   }
 }

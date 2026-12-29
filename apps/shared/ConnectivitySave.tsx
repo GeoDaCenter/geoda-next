@@ -1,9 +1,9 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
-export function StudySelection({state,run,close}: { state: ModelResult; run: RunModel; close: () => void }){
+export function StudySelection({state,run,close}: { state: LegacyRecord; run: RunModel; close: () => void }){
   const name=state.activeWeights;
   return <><style>{`
     dialog[data-study-selection]{color:CanvasText;background:Canvas;max-width:min(400px,90vw);max-height:85vh;
@@ -35,7 +35,7 @@ export function ConnectivitySave({selection,study,name,selected,revision,run,clo
   const [include,setInclude]=useState(false);
   const [yes,setYes]=useState('1'),[no,setNo]=useState('0');
   const [writeYes,checkYes]=useState(true),[writeNo,checkNo]=useState(true);
-  const [preview,show]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [preview,show]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const title=t(selection?'Save Selection':'Save Connectivity to Table');
   const base=String(revision);
   useEffect(()=>{
@@ -47,7 +47,7 @@ export function ConnectivitySave({selection,study,name,selected,revision,run,clo
     if(!include)return;
     let current=true;
     run({model:'weights22',options:{action:'selectionCount',name:{matrix:name},base}})
-      .then((value: ModelResult)=>{if(current)show({base,...value})})
+      .then((value: LegacyRecord)=>{if(current)show({base,...value})})
       .catch((e: Error)=>{if(current)fail(e.message)});
     return ()=>{current=false};
   },[include,name,base,run]);

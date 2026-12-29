@@ -1,11 +1,11 @@
-import type {ModelResult, StudyData} from './types.ts';
+import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
 import {quantileOptions} from './view-state.cjs';
 import {expandedColumns,groupOf,periodLabel} from './time20.mjs';
 
-export function joinWarning(kind: string,fields: string[],columns: ModelResult){
+export function joinWarning(kind: string,fields: string[],columns: LegacyRecord){
   if(kind!=='joinBi'||fields.length!==2)return null;
   const [x,y]=fields;
   if(x===y)return {message:'Choose two different binary variables.'};
@@ -24,7 +24,7 @@ export function initial29(data: StudyData,time: unknown,kind: string){
   const ordered=[...new Set([data.x,data.y,...names].filter(k=>names.includes(k)))];
   return ordered.slice(0,kind==='joinBi'?2:1);
 }
-export function ready29(kind: string,fields: string[],options: ModelResult){
+export function ready29(kind: string,fields: string[],options: LegacyRecord){
   if(kind==='joinBi')return fields.length===2&&fields[0]!==fields[1];
   if(kind.startsWith('quantile'))return !!quantileOptions(kind,fields,options as Parameters<typeof quantileOptions>[2]);
   if(kind==='joinCo')return fields.length>=2;
@@ -35,7 +35,7 @@ export function ready29(kind: string,fields: string[],options: ModelResult){
 function BinaryColumn({names,field,time,index,onChange}: {
   names: string[];
   field: string;
-  time: ModelResult;
+  time: LegacyRecord;
   index: number;
   onChange: (v: string) => void;
 }){
@@ -56,7 +56,7 @@ function BinaryColumn({names,field,time,index,onChange}: {
         {options.map(f=><option key={f} value={f}>{periodLabel(time,f)}</option>)}
       </select>
     </label>
-    {!!time?.groups.some((g: ModelResult)=>g.fields.some((f: string)=>allowed.has(f)))&&<label>{t('Time')}
+    {!!time?.groups.some((g: LegacyRecord)=>g.fields.some((f: string)=>allowed.has(f)))&&<label>{t('Time')}
       <select data-join-period={index} value={at} onChange={e=>{
         const period=+e.target.value;
         if(group&&!allowed.has(group.fields[period]))return;
@@ -115,13 +115,13 @@ const css=`
 `;
 export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: {
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   kind: string;
   fields: string[];
   onChange: (v: string[]) => void;
-  options: ModelResult;
-  update: (value: ModelResult) => void;
-  warning: ModelResult | null;
+  options: LegacyRecord;
+  update: (value: LegacyRecord) => void;
+  warning: LegacyRecord | null;
 }){
   const t=usePlotText();
   const quantile=kind.startsWith('quantile');
@@ -136,7 +136,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: 
   const label=(f: string)=>periodLabel(time,f);
   const valid=Number.isInteger(bin.k)&&bin.k>=2&&bin.k<=100&&bin.at>=1&&bin.at<=bin.k;
   const duplicate=fields.some((f,i)=>f===source&&(!quantile||(bins[i].k===bin.k&&bins[i].at===bin.at)));
-  const conflict=quantile&&(!bin.field?.trim()||/^(JC|NN|PP_VAL)$/i.test(bin.field.trim())||multi&&bins.some((q: ModelResult)=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
+  const conflict=quantile&&(!bin.field?.trim()||/^(JC|NN|PP_VAL)$/i.test(bin.field.trim())||multi&&bins.some((q: LegacyRecord)=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
   function add(){
     if(quantile){
       const next=[...bins,{...bin,field:bin.field.trim()}];

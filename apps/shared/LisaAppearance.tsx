@@ -1,10 +1,10 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {perimeter} from './LisaLayers.tsx';
 import {usePlotText} from './locale.tsx';
 
 const defaults={outlines:true,boundary:false,background:null};
-export function useLisaAppearance(shape: ModelResult,setShape: (value: {} | null) => void,status: ModelResult,setStatus: (value: {} | null) => void){
+export function useLisaAppearance(shape: LegacyRecord,setShape: (value: {} | null) => void,status: LegacyRecord,setStatus: (value: {} | null) => void){
   const [options,update]=useState(defaults);
   function configure({shape,status,...style}: { shape: string; status: string; [attribute: string]: unknown }){
     if(shape!==undefined)setShape(shape);
@@ -19,7 +19,7 @@ export function useLisaAppearance(shape: ModelResult,setShape: (value: {} | null
   return {summary:{...options,shape,status},configure};
 }
 
-export function useLisaPerimeter(geo: ModelResult,appearance: ModelResult,z: number,enabled: boolean){
+export function useLisaPerimeter(geo: LegacyRecord,appearance: LegacyRecord,z: number,enabled: boolean){
   const id=React.useId();
   const visible=enabled&&appearance.summary.boundary;
   const paths=geo.paths??geo.areas;
@@ -28,7 +28,7 @@ export function useLisaPerimeter(geo: ModelResult,appearance: ModelResult,z: num
 }
 
 export function MapColors({appearance:{summary:o,configure},edit,areas=true}: {
-  appearance: ModelResult;
+  appearance: LegacyRecord;
   edit?: () => void;
   areas?: boolean;
 }){

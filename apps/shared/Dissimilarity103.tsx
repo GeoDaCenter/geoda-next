@@ -1,9 +1,9 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 
 const fmt=(x: number)=>x.toFixed(4);
 export function Dissimilarity103({result:r,keys,onCut,onSelect,selected}: {
-  result: ModelResult;
+  result: LegacyRecord;
   keys: string[];
   onCut?: (k: number) => void;
   onSelect: SelectSlots;
@@ -24,7 +24,7 @@ export function Dissimilarity103({result:r,keys,onCut,onSelect,selected}: {
         </div>)}
     </div>
     <div style={{display:'flex',gap:3,overflowX:'auto'}}>
-      {r.cuts.map(({k,loss:l}: { k: number; loss: ModelResult })=><button type="button" key={k} disabled={!onCut} aria-pressed={k===r.k} data-loss-k={k}
+      {r.cuts.map(({k,loss:l}: { k: number; loss: LegacyRecord })=><button type="button" key={k} disabled={!onCut} aria-pressed={k===r.k} data-loss-k={k}
         title={'k = '+k+' · W '+fmt(l.within)+' · B '+fmt(l.between)} onClick={()=>onCut?.(k)}
         style={{flex:'1 0 24px',padding:2,background:k===r.k?'#cde7ef':'#f2f6f9',color:'#233d57'}}>
           <span style={{display:'block',height:54,background:'#e9b267'}}>
@@ -42,7 +42,7 @@ export function Dissimilarity103({result:r,keys,onCut,onSelect,selected}: {
     <p data-part={w+','+b}>For ID {keys[i]}, half of each distance belongs to this end of the pair.
       {' '}Tᵢ = Wᵢ + Bᵢ = {fmt(w)} + {fmt(b)} = {fmt(w+b)}.</p>
     <div className="md-line">
-      {nearest[i].map((entry: ModelResult,j: number)=><button type="button" key={j} data-nearest={j} disabled={!entry}
+      {nearest[i].map((entry: LegacyRecord,j: number)=><button type="button" key={j} data-nearest={j} disabled={!entry}
         data-neighbor={entry?.[0]} data-distance103={entry?.[1]} onClick={()=>onSelect([i,entry[0]],'replace')}>
         {j?'Other clusters':'Same cluster'} · {entry?keys[entry[0]]+' · '+fmt(entry[1]):'Singleton'}
       </button>)}

@@ -20,7 +20,7 @@ interface Scene {
 }
 interface Reply {
   epoch: string;
-  result?: import('../shared/types.ts').ModelResult;
+  result?: import('../shared/types.ts').LegacyRecord;
   checkpoint?: File | null;
   project?: Scene['project'];
   scene?: Scene;

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { coordinateNames, coordinateError, gridProblem, parseGrid } from './Shape17.mjs';
 import { CrsOptions } from './Csv.tsx';
@@ -14,8 +14,8 @@ import { readExtent } from './Bounds77.mjs';
 // independent layer is prepared and Rust validates the full dataset.
 export function StandaloneGrid({epoch='empty',preset,client,close}: {
   epoch?: string;
-  preset: ModelResult;
-  client: ModelResult;
+  preset: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
 }){
   const stats={epoch,empty:true,rows:0,name:'Grid',project:{layers:[]}};
@@ -24,11 +24,11 @@ export function StandaloneGrid({epoch='empty',preset,client,close}: {
 
 export function ShapeDialog({kind,stats,page,client,close,preset}: {
   kind: string;
-  stats: ModelResult;
-  page: ModelResult;
-  client: ModelResult;
+  stats: LegacyRecord;
+  page: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
-  preset: ModelResult;
+  preset: LegacyRecord;
 }) {
   const t=usePlotText();
   const [output,setOutput]=useState(preset?.shape?preset:null);
@@ -42,29 +42,29 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
   const [x,setX]=useState(defaults.x),[y,setY]=useState(defaults.y);
   // A layer's CRS describes its geometry, not arbitrary numeric columns.
   // Use it for a layer-based grid. For points the user chooses the field CRS.
-  const sourceLayer=layers.find((l: ModelResult)=>l.active&&l.epsg) || layers.find((l: ModelResult)=>l.epsg);
+  const sourceLayer=layers.find((l: LegacyRecord)=>l.active&&l.epsg) || layers.find((l: LegacyRecord)=>l.epsg);
   const [epsg,setEpsg]=useState(initial?.epsg||(points?4326:sourceLayer?.epsg||4326));
   const previewed=useRef(false);
-  function preview(request: ModelResult){
+  function preview(request: LegacyRecord){
     previewed.current=true;
     return client.sql({epoch:stats.epoch,op:'tools',request});
   }
   const [skip,setSkip]=useState(false);
   const [rows,setRows]=useState(String(initial?.rows??2)),[columns,setColumns]=useState(String(initial?.columns??2));
   const [bounds,setBounds]=useState(()=>initial?.bounds?.map(String)??['0.0','0.0','0.0','0.0']);
-  const draft=useRef<ModelResult>(null);
+  const draft=useRef<LegacyRecord>(null);
   const [source,setSource]=useState(preset?.reference?'file':'manual');
-  const [database,setDatabase]=useState<ModelResult | null>(null);
+  const [database,setDatabase]=useState<LegacyRecord | null>(null);
   const [name,setName]=useState(()=>{
     if(preset?.filename)return preset.filename;
     const root=points?'Points':'Grid';
     let label=root;
-    for(let i=2;layers.some((l: ModelResult)=>l.name.toLowerCase()===label.toLowerCase());i++) label=root+' '+i;
+    for(let i=2;layers.some((l: LegacyRecord)=>l.name.toLowerCase()===label.toLowerCase());i++) label=root+' '+i;
     return label;
   });
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const manual=source==='manual',external=source==='file',ascii=source==='ascii';
-  const [reference,setReference]=useState<ModelResult | null>(null);
+  const [reference,setReference]=useState<LegacyRecord | null>(null);
   const [asciiName,setAsciiName]=useState('');
   const box=external?reference?.bounds:(manual||ascii)?bounds.map((s: string)=>s.trim()?Number(s):NaN):null;
   function chooseSource(value: string){
@@ -77,7 +77,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
     }
     setEpsg(layers[value]?.epsg||saved?.epsg||sourceLayer?.epsg||4326);
   }
-  async function chooseExtent(file: File,layers: ModelResult,layer: string){
+  async function chooseExtent(file: File,layers: LegacyRecord,layer: string){
     setDatabase({file,layers,layer});
     setReference(null);
     setBusy(true);
@@ -95,7 +95,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
       if(files.length===1&&/\.(gpkg|sqlite|kml)$/i.test(files[0].name)){
         const {layers}=await preview({op:'listLayers',files:await spatialFiles(files)});
         const layer=preset?.reference?.layer??initialLayer(layers);
-        if(!layers.some((l: ModelResult)=>l.name===layer&&l.crs)){
+        if(!layers.some((l: LegacyRecord)=>l.name===layer&&l.crs)){
           setDatabase({file:files[0],layers,layer:''});
           throw Error('The requested layer is unavailable. Choose a listed layer.');
         }
@@ -109,7 +109,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
   }
   const count=Number(rows)*Number(columns);
   const ix=page.columns.indexOf(x),iy=page.columns.indexOf(y);
-  const sample=page.items.slice(0,4).map((item: ModelResult)=>[item.key,item.values[ix],item.values[iy]]);
+  const sample=page.items.slice(0,4).map((item: LegacyRecord)=>[item.key,item.values[ix],item.values[iy]]);
   function pointProblem() {
     if (!x || !y || x===y) return 'Choose two different numeric fields.';
     for (const [id,a,b] of sample) {
@@ -123,7 +123,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
     return '';
   }
   const problem=!name.trim()?'Enter a new layer name.':
-    layers.some((l: ModelResult)=>l.name.toLowerCase()===name.trim().toLowerCase())?'Choose a unique layer name.':
+    layers.some((l: LegacyRecord)=>l.name.toLowerCase()===name.trim().toLowerCase())?'Choose a unique layer name.':
     points?pointProblem():
     external&&!reference?'Choose a spatial data source.':
     !epsg?'Select the source CRS or supply a matching .prj file.':
@@ -241,7 +241,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
                 <select id="grid-reference-layer" value={database.layer}
                   onChange={e=>chooseExtent(database.file,database.layers,e.target.value)}>
                   {!database.layer&&<option disabled value="">{t('Choose a layer')}</option>}
-                  {database.layers.map((l: ModelResult)=><option key={l.name} value={l.name} disabled={!l.crs}>{l.name} · {l.crs||t('Unknown CRS')}</option>)}
+                  {database.layers.map((l: LegacyRecord)=><option key={l.name} value={l.name} disabled={!l.crs}>{l.name} · {l.crs||t('Unknown CRS')}</option>)}
                 </select>
               </label>}
               {reference&&<p id="shape-ref-info" data-features={reference.features} data-vertices={reference.points}
@@ -256,7 +256,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
               <select id="shape-source" aria-label={t('Choose a layer')} value={source} disabled={manual||ascii||external}
                 onChange={e=>chooseSource(e.target.value)}>
                 {(manual||ascii||external)&&<option value={source}>{sourceLayer?.name||'—'}</option>}
-                {layers.map((layer: ModelResult,i: number)=>layer.epsg?<option key={i} value={i}>{layer.name}</option>:null)}
+                {layers.map((layer: LegacyRecord,i: number)=>layer.epsg?<option key={i} value={i}>{layer.name}</option>:null)}
               </select>
             </div>
             <strong className="full">{t('Grid Size')}</strong>

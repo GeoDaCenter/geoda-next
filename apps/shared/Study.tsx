@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnalysisTool } from './AnalysisTool.tsx';
 import tools from './analysis-tools.json';
@@ -35,7 +35,7 @@ import {Preferences128} from './Preferences128.tsx';
 import {MapHost} from './MapWindow.tsx';
 import {RegressionDialog} from './RegressionDialog.tsx';
 import {OutputMap} from './OutputMap.tsx';
-export function Study({version,...props}: { version: number; state: ModelResult; mapHost?: ModelResult; record: RecordView; [attribute: string]: unknown }) {
+export function Study({version,...props}: { version: number; state: LegacyRecord; mapHost?: LegacyRecord; record: RecordView; [attribute: string]: unknown }) {
   // A new recipe remounts the controls. Keep the report log local to the window.
   const reportLog=React.useMemo<string[]>(()=>[],[props.owner,props.state.epoch,props.kind]);
   // Refresh linked results in place without resetting this window's brush or colors.
@@ -43,7 +43,7 @@ export function Study({version,...props}: { version: number; state: ModelResult;
   const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
   return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} outputVersion={version} {...props} reportLog={reportLog}/></MapHost.Provider>;
 }
-function Content(props: ModelResult) {
+function Content(props: LegacyRecord) {
   if(props.kind==='preferences')return <Preferences128 {...props as React.ComponentProps<typeof Preferences128>}/>;
   if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props as React.ComponentProps<typeof Time20>}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props}/>;
@@ -57,9 +57,9 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
   outputVersion: number;
   record: RecordView;
   kind: string;
-  state: ModelResult;
+  state: LegacyRecord;
   query: RunModel;
-  send: (message: ModelResult) => void;
+  send: (message: LegacyRecord) => void;
   onClose: () => void;
   owner: string;
 }) {
@@ -69,7 +69,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
   const { epoch, rev, x, y, name, selectedSlots } = state;
   const hasAnalysis=Boolean(state.hasAnalysis || state.activeWeights);
   const container = useRef<HTMLDivElement>(null);
-  const capture = React.useCallback((value: ModelResult | null) => {
+  const capture = React.useCallback((value: LegacyRecord | null) => {
     if (container.current) container.current.dataset.numbers = JSON.stringify(value);
   }, []);
   const active = useRef(false);
@@ -80,7 +80,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
     let disposed = false;
     current.current!
       .query({ model: 'data', ...(lisaKinds.includes(kind)?{method:'conditional'}:kind==='conditional'||kind==='HISTOGRAM'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
-      .then((result: ModelResult) => {
+      .then((result: LegacyRecord) => {
         if (!disposed) setSample({ ...result, keys: result.keys, columns: result.columns, name, x, y, hasWeights: hasAnalysis });
       })
       .catch((e: Error) => {

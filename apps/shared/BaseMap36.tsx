@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 // Map toolbar and context menu share this GeoDa §4.5.3 configuration.
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
@@ -27,7 +27,7 @@ function Preview({id}: { id: string }){
 }
 
 export function BaseMap36({project,change,close,live=false,local=false}: {
-  project: ModelResult;
+  project: LegacyRecord;
   change: (action: string, value: unknown) => void;
   close: () => void;
   local?: boolean;
@@ -40,13 +40,13 @@ export function BaseMap36({project,change,close,live=false,local=false}: {
   const initial=local?{...defaultBase,source:'earth',transparency:69}:defaultBase;
   const [base,update]=useState(()=>project.baseMap??(supported?{...initial,source:'maplibre'}:initial));
   const [visible,show]=useState(project.background&&project.coverage);
-  const patch=(value: ModelResult)=>update((previous: ModelResult)=>({...previous,...value}));
+  const patch=(value: LegacyRecord)=>update((previous: LegacyRecord)=>({...previous,...value}));
   const source=visible?base.source:'none';
   const choose=(next: string)=>{
     show(next!=='none');
     if(next!=='none')patch({source:next});
   };
-  const active=project.layers.find((l: ModelResult)=>l.active);
+  const active=project.layers.find((l: LegacyRecord)=>l.active);
   const opacity=active.opacity*(visible?1-base.transparency/100:1);
   useLayoutEffect(()=>{
     const el=dialog.current!;

@@ -1,14 +1,14 @@
-import type {SelectionMode, StudyData, ModelResult, SelectSlots} from './types.ts';
+import type {SelectionMode, StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
 import {clusterSwatch} from './clusterViews.cjs';
 
 const metrics={
-  ratio:{title:'Join ratio',value:(p: ModelResult)=>p.ratio,note:'Higher means more neighboring pairs stay together.'},
-  fit:{title:'BSS / TSS',value:(p: ModelResult)=>p.fit?.betweenRatio,note:'Higher means less variation within clusters.'},
-  entropy:{title:'Std. entropy',value:(p: ModelResult)=>p.balance.stdEntropy,note:'Higher means a more even distribution of observations.'},
-  simpson:{title:'Std. Simpson',value:(p: ModelResult)=>p.balance.stdSimpson,ascending:true,note:'Lower means more balanced cluster sizes.'}
+  ratio:{title:'Join ratio',value:(p: LegacyRecord)=>p.ratio,note:'Higher means more neighboring pairs stay together.'},
+  fit:{title:'BSS / TSS',value:(p: LegacyRecord)=>p.fit?.betweenRatio,note:'Higher means less variation within clusters.'},
+  entropy:{title:'Std. entropy',value:(p: LegacyRecord)=>p.balance.stdEntropy,note:'Higher means a more even distribution of observations.'},
+  simpson:{title:'Std. Simpson',value:(p: LegacyRecord)=>p.balance.stdSimpson,ascending:true,note:'Lower means more balanced cluster sizes.'}
 };
 const format=(x: number)=>x==null?'—':x.toFixed(4);
 function Trace({path}: { path: number[] }){
@@ -27,7 +27,7 @@ function Trace({path}: { path: number[] }){
 }
 
 export function Connectivity95({result,labels,mode,data,selected,onSelect,onPreview,onCancel,mapStyle,showMap,index}: {
-  result: ModelResult;
+  result: LegacyRecord;
   labels: string[];
   mode: SelectionMode;
   data: StudyData;
@@ -35,7 +35,7 @@ export function Connectivity95({result,labels,mode,data,selected,onSelect,onPrev
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  mapStyle: ModelResult;
+  mapStyle: LegacyRecord;
   showMap: (value: number) => void;
   index: number;
 }){

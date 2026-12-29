@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Drive both the bundled, offline exercises and the measured answer key.
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 function check(ok: unknown, key: string) {
@@ -36,7 +36,7 @@ async function inspect(name:string, measured:boolean) {
     check(q('#title').textContent === c.title && (q('#scope') as HTMLElement).dataset.scope === c.scope, c.id);
     check((q('#list [aria-current]') as HTMLAnchorElement).hash === '#' + c.id && (q('#source') as HTMLAnchorElement).href === c.source, c.id + ' links');
     check(q('#steps').children.length === c.steps.length, c.id + ' steps');
-    const modern = !measured || cases.every((chapter: ModelResult) => chapter.scope === 'ui');
+    const modern = !measured || cases.every((chapter: LegacyRecord) => chapter.scope === 'ui');
     const instructions = q('#steps').textContent;
     if (modern && ['1.01', '1.07', '1.08'].includes(c.id)) {
       check(['框内', 'Esc', 'Shift', '右键'].every((s) => instructions.includes(s)), c.id + ' brush controls');
@@ -111,7 +111,7 @@ async function inspect(name:string, measured:boolean) {
     (filter as HTMLInputElement).value = c.scope;
     filter.dispatchEvent(new Event('change'));
     check(
-      q('#list').children.length === cases.filter((x: ModelResult) => x.volume === c.volume && x.scope === c.scope).length,
+      q('#list').children.length === cases.filter((x: LegacyRecord) => x.volume === c.volume && x.scope === c.scope).length,
       'filter'
     );
     if (ids.length === cases.length) break;

@@ -1,9 +1,9 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 
 const number=(x: number,places=5)=>Number.isFinite(x)?x.toFixed(places):'—';
 const tail=(x: number)=>x>0&&x<.00001?x.toExponential(4):number(x,6);
-function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+function Signs122({signs,incidence,select}: { signs: LegacyRecord[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const [scope,set]=React.useState('both');
   const [filter,choose]=React.useState(31);
   const slots=React.useMemo(()=>{
@@ -14,7 +14,7 @@ function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: n
   },[incidence,filter,scope]);
   const stats=['weight','moran','geary','gap'];
   const sum=(key: string)=>signs.reduce((n,row,i)=>n+((filter&(1<<i))?row[key]:0),0);
-  const cells=(row: ModelResult)=>stats.map(key=><td key={key}>{number(row[key],key==='gap'?2:5)}</td>);
+  const cells=(row: LegacyRecord)=>stats.map(key=><td key={key}>{number(row[key],key==='gap'?2:5)}</td>);
   return <details data-signs122>
     <summary style={{cursor:'pointer',color:'#046e72',fontWeight:600}}>Contributions by high and low neighbors</summary>
     <p>Each row describes directed links relative to the overall mean. This is a decomposition of global statistics, not a LISA significance test.</p>
@@ -41,7 +41,7 @@ function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: n
   </details>;
 }
 
-export function Inference34({value,keys,select}: { value: ModelResult; keys: string[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+export function Inference34({value,keys,select}: { value: LegacyRecord; keys: string[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   if(!value)return null;
   const {i,c,n,meanGap,expected,s0,s1,s2,b2,pairs}=value;
   return <div id="inference34">

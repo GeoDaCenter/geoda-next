@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { mount } from '../../apps/web/app.tsx';
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 const fail = (e: Error) => post({ error: String(e instanceof Error ? e.stack ?? e.message : e) });
@@ -14,7 +14,7 @@ const metrics = (times: number[]) => {
     p95: sorted[Math.ceil(0.95 * times.length) - 1],
   };
 };
-async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: { load: (files: File[]) => Promise<void>; state: () => ModelResult; drawn: () => ModelResult; boxes: HTMLElement[]; canvas: ModelResult; renderer: ModelResult; settled: () => Promise<void>; workerInfo: () => ModelResult }) {
+async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: { load: (files: File[]) => Promise<void>; state: () => LegacyRecord; drawn: () => LegacyRecord; boxes: HTMLElement[]; canvas: LegacyRecord; renderer: LegacyRecord; settled: () => Promise<void>; workerInfo: () => LegacyRecord }) {
   const raw = await (await fetch('./Points.geojson')).blob();
   const start = performance.now();
   await load([new File([raw], 'Points.geojson')]);

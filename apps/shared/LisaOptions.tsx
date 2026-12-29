@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -12,8 +12,8 @@ export function ShapeOptions({shape,setShape}: { shape: string; setShape: (name:
   </>;
 }
 
-export function useWindowMenu(disabled=false,id: string | undefined,props: ModelResult | undefined,t=(s: string)=>s){
-  const [menu,setMenu]=React.useState<ModelResult | null>(null);
+export function useWindowMenu(disabled=false,id: string | undefined,props: LegacyRecord | undefined,t=(s: string)=>s){
+  const [menu,setMenu]=React.useState<LegacyRecord | null>(null);
   const optionsButton=useRef<HTMLButtonElement>(null);
   function dismiss(focus=false){
     setMenu(null);
@@ -22,7 +22,7 @@ export function useWindowMenu(disabled=false,id: string | undefined,props: Model
   function toggleMenu(page: string){
     setMenu(prev=>prev?.page===page?null:{page});
   }
-  function openMapMenu(e: ModelResult){
+  function openMapMenu(e: LegacyRecord){
     if(disabled||e.target.closest('input,select,textarea,.lisa-actions,.lm-colors,.lisa-setup'))return;
     if(e.type==='keydown'&&e.key!=='ContextMenu'&&!(e.shiftKey&&e.key==='F10'))return;
     e.preventDefault();
@@ -36,7 +36,7 @@ export function useWindowMenu(disabled=false,id: string | undefined,props: Model
 
 // One command surface for the Options button, keyboard and map context click.
 // Subpages replace the list so they also fit the narrowest floating window.
-export function WindowMenu({anchor,close,children}: { anchor: ModelResult | null; close: (restore?: boolean) => void; children: React.ReactNode }){
+export function WindowMenu({anchor,close,children}: { anchor: LegacyRecord | null; close: (restore?: boolean) => void; children: React.ReactNode }){
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     if(!anchor)return;

@@ -1,4 +1,4 @@
-import type {ModelResult} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import format from '../shared/project-db.cjs';
 import * as duckdb from '@duckdb/duckdb-wasm';
 type Query = (sql: string) => Promise<unknown[][]>;
@@ -9,7 +9,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) 
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   const file='workspace.duckdb';
-  let conn: ModelResult | undefined;
+  let conn: LegacyRecord | undefined;
   try{
     await db.instantiate(new URL('duckdb-eh.wasm', base).href);
     await db.open({maximumThreads:1});
@@ -34,7 +34,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) 
   }
 }
 
-export async function pack(text: string,views: ModelResult){
+export async function pack(text: string,views: LegacyRecord){
   text=format.attachViews(text,views);
   const bytes=await database(null,run=>format.write(run,text));
   format.header(bytes);

@@ -1,9 +1,9 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.tsx';
 
 // Floating Web results reuse the study bar for dragging and window controls.
-export const FloatingControls=React.createContext<ModelResult | null>(null);
+export const FloatingControls=React.createContext<LegacyRecord | null>(null);
 const css=`
 .study-frame{position:relative;min-width:0}
 .study-frame>.study-tools{display:contents;color:#173f60;text-align:left;font:13px/1.35 system-ui,sans-serif}
@@ -59,9 +59,9 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
   count?: number | null;
   onClose?: () => void;
   optionId?: string;
-  optionProps?: ModelResult;
-  onContextMenu?: (value: ModelResult) => void;
-  onKeyDown?: (value: ModelResult) => void;
+  optionProps?: LegacyRecord;
+  onContextMenu?: (value: LegacyRecord) => void;
+  onKeyDown?: (value: LegacyRecord) => void;
   children?: React.ReactNode;
   [prop: string]: unknown;
 }){
@@ -69,13 +69,13 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
   const floating=React.useContext(FloatingControls);
   const page=menu?.page;
   useEffect(()=>{if(locked||!active)setMenu(null)},[active,locked]);
-  function handle(e: ModelResult){
+  function handle(e: LegacyRecord){
     if(!active||locked||e.target.closest('form,[role=dialog],dialog,.study-tools .lisa-actions,[contenteditable=true]'))return;
     openMapMenu(e);
   }
   return <Tag {...attrs} className={className+' study-frame'}
-    onContextMenu={(e: ModelResult)=>{onContextMenu?.(e);if(!e.isPropagationStopped())handle(e)}}
-    onKeyDown={(e: ModelResult)=>{onKeyDown?.(e);if(!e.isPropagationStopped())handle(e)}}>
+    onContextMenu={(e: LegacyRecord)=>{onContextMenu?.(e);if(!e.isPropagationStopped())handle(e)}}
+    onKeyDown={(e: LegacyRecord)=>{onKeyDown?.(e);if(!e.isPropagationStopped())handle(e)}}>
     <style>{menuStyle+css}</style>
     {active&&<div className="study-tools">
       <div className="lisa-bar" data-result-bar="" data-draggable={floating?true:undefined} {...floating?.drag}>
@@ -103,7 +103,7 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
 // gets the full width, while a failed run leaves its form accessible.
 export function AnalysisFrame({keepSettings=false,result,busy,error,settingsLabel='Parameters',rows,selected,onSelect,actions,shortcuts,...props}: {
   keepSettings?: boolean;
-  result: ModelResult | null;
+  result: LegacyRecord | null;
   busy: boolean;
   error: string;
   settingsLabel?: string;

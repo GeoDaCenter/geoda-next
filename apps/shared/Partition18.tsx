@@ -1,4 +1,5 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {PartitionResult} from './modelResults.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {Elbow135} from './Elbow135.tsx';
@@ -14,8 +15,8 @@ export {partitionDefaults,populationFloor};
 export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}: {
   labelFor?: (field: string) => string;
   median: boolean;
-  settings: ModelResult;
-  change: (value: ModelResult) => void;
+  settings: LegacyRecord;
+  change: (value: LegacyRecord) => void;
   names: string[];
   data: StudyData;
   fields: string[];
@@ -27,8 +28,8 @@ export function PartitionSettings({labelFor=v=>v,median,settings,change,names,da
   const enabled=!!opts.boundField||choosing;
   const total=opts.boundField?populationFloor(data.columns[opts.boundField],100):0;
   const share=total>0?+(opts.bound/total*100).toFixed(6):0;
-  const update=(patch: ModelResult)=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
-  const select=(field: string,title: string,values: ModelResult)=><div>
+  const update=(patch: LegacyRecord)=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
+  const select=(field: string,title: string,values: LegacyRecord)=><div>
     <span>{t(title)}</span>
     <select aria-label={title} disabled={field==='distance'||field==='init'&&(median||!!opts.explain)} data-kmeans-setting={field} value={opts[field]}
       onChange={e=>update({[field]:e.target.value})}>
@@ -103,23 +104,40 @@ export function PartitionSettings({labelFor=v=>v,median,settings,change,names,da
   </section>
 }
 
-export function moveCluster(r: ModelResult,from: number,to: number){
+type OrderedPartition = PartitionResult & {clusterOrder?: number[]};
+
+function isPartition(result: LegacyRecord): result is OrderedPartition {
+  return ['kmeans','kmedians','ward'].includes(result.model)
+    && Array.isArray(result.labels) && Array.isArray(result.sizes);
+}
+
+export function moveCluster(r: OrderedPartition,from: number,to: number){
   if(from===to || from<0 || to<0 || from>=r.k || to>=r.k)return r;
-  const order=r.sizes.map((_: unknown,i: number)=>i);
+  const order=r.sizes.map((_,i)=>i);
   order.splice(to,0,order.splice(from,1)[0]);
   return orderClusters(r,order);
 }
 
-export function orderClusters(r: ModelResult,order?: number[]){
-  if(!order)return r;
-  const updated: ModelResult={...r,clusterOrder:order.map((i: number)=>r.clusterOrder?.[i]??i),labels:r.labels.map((i: number)=>order.indexOf(i-1)+1)};
-  for (const key of ['sizes','centers','groups','boundSums'])
-    if(r[key]) updated[key as keyof typeof updated]=order.map((i: number)=>r[key][i]);
-  if(r.distances)updated.distances={...r.distances,groups:order.map((i: number)=>r.distances.groups[i])};
+// The model dialog also passes through regression fits, which have no order.
+export function orderClusters(r: OrderedPartition,order?: number[]): OrderedPartition;
+export function orderClusters(r: LegacyRecord,order?: number[]): LegacyRecord;
+export function orderClusters(r: LegacyRecord,order?: number[]){
+  if(!order || !isPartition(r))return r;
+  const reorder = <T,>(values: T[]) => order.map(i=>values[i]);
+  const updated: OrderedPartition = {
+    ...r,
+    clusterOrder:order.map(i=>r.clusterOrder?.[i]??i),
+    labels:r.labels.map(i=>order.indexOf(i-1)+1),
+    sizes:reorder(r.sizes),
+    centers:reorder(r.centers),
+    groups:reorder(r.groups),
+  };
+  if(r.boundSums)updated.boundSums=reorder(r.boundSums);
+  if(r.distances)updated.distances={...r.distances,groups:reorder(r.distances.groups)};
   return updated;
 }
 
-function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?: (value: ModelResult) => void }){
+function ElbowPanel({rows,k,onRefit}: { rows: LegacyRecord[]; k: number; onRefit?: (value: LegacyRecord) => void }){
   const [n,pick]=React.useState(Math.min(rows.length,k));
   const point=rows[n-1],before=rows[n-2];
   return <details open>
@@ -127,7 +145,7 @@ function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?
     <p>Inspect a point to see the gain from adding one cluster. The current map uses k = {k}.</p>
     <label>Inspect k
       <select aria-label="Inspect k" value={n} onChange={e=>pick(+e.target.value)}>
-        {rows.map(({k}: ModelResult)=><option key={k}>{k}</option>)}
+        {rows.map(({k}: LegacyRecord)=><option key={k}>{k}</option>)}
       </select>
     </label>
     {onRefit&&<button type="button" data-apply135="" disabled={n===k||n<2}
@@ -143,7 +161,7 @@ function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?
 }
 
 function Elbow({rows,metric,title,current,pick}: {
-  rows: ModelResult[];
+  rows: LegacyRecord[];
   metric: string;
   title: string;
   current: number;
@@ -169,7 +187,7 @@ function Elbow({rows,metric,title,current,pick}: {
 }
 // Keep the order already applied to the map. Centers use the original
 // units, while sums and distances come from the transformed Rust fit.
-export function partitionText(name: string,c: ModelResult,r: ModelResult,labelFor: (field: string) => string,t: (text: string) => string){
+export function partitionText(name: string,c: LegacyRecord,r: LegacyRecord,labelFor: (field: string) => string,t: (text: string) => string){
   const o=c.options??partitionDefaults(),median=c.model==='kmedians';
   const {field,num}=reportCells(t);
   if(c.model==='ward'){
@@ -200,7 +218,7 @@ function reportCells(t: (label: string) => string){
 
 // Original units for centers, transformed inputs for sums of squares.
 // All arrays use the label order returned by the core.
-function centerReport(lines: string[],r: ModelResult,labelFor: (field: string) => string,t: (label: string) => string,subtitle: string,o: ModelResult){
+function centerReport(lines: string[],r: LegacyRecord,labelFor: (field: string) => string,t: (label: string) => string,subtitle: string,o: LegacyRecord){
   const {field,row,num}=reportCells(t);
   lines.push('',t('Cluster centers · original units')+(subtitle?' ('+subtitle+')':''),
     row([t('Cluster'),t('Count'),...r.x.map(labelFor)]),
@@ -218,7 +236,7 @@ function centerReport(lines: string[],r: ModelResult,labelFor: (field: string) =
   return lines.join('\n')+'\n';
 }
 
-export function zoningText(data: StudyData,kind: string,r: ModelResult,labelFor: (field: string) => string,t: (label: string) => string){
+export function zoningText(data: StudyData,kind: string,r: LegacyRecord,labelFor: (field: string) => string,t: (label: string) => string){
   const {field,num,row}=reportCells(t),m=r.metrics,s=r.statistics,o=r.searchOptions;
   const local={sa:'Simulated Annealing',tabu:'Tabu Search',azp:kind==='maxp'?'Greedy':'AZP'};
   const lines=[field('Method',kind==='maxp'?'max-p':'AZP'),field('Data set',data.name),
@@ -247,7 +265,7 @@ export function zoningText(data: StudyData,kind: string,r: ModelResult,labelFor:
     within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio},labelFor,t,'',o);
 }
 
-export function regionalText(data: StudyData,o: ModelResult,method: string,linkage: string | null,weights: string,r: ModelResult,labelFor: (field: string) => string,t: (text: string) => string){
+export function regionalText(data: StudyData,o: LegacyRecord,method: string,linkage: string | null,weights: string,r: LegacyRecord,labelFor: (field: string) => string,t: (text: string) => string){
   const {field,num}=reportCells(t),m=r.metrics,s=r.statistics;
   const lines=[field('Method',method),field('Data set',data.name),field('Observations',data.keys.length),
     field('Weights',t(weights)),field('Requested regions',r.requested),field('Actual regions',r.k)];
@@ -260,7 +278,7 @@ export function regionalText(data: StudyData,o: ModelResult,method: string,linka
     boundSums:r.boundSums},labelFor,t,'',o);
 }
 
-export function repairText(data: StudyData,o: ModelResult,method: string,weights: string,fit: ModelResult,source: boolean,labelFor: (field: string) => string,t: (label: string) => string,outputName: string){
+export function repairText(data: StudyData,o: LegacyRecord,method: string,weights: string,fit: LegacyRecord,source: boolean,labelFor: (field: string) => string,t: (label: string) => string,outputName: string){
   const {field,num,row}=reportCells(t);
   const r=source?fit.spatial.before:fit;
   const m=r.metrics,s=r.statistics;
@@ -294,7 +312,7 @@ export function repairText(data: StudyData,o: ModelResult,method: string,weights
     boundSums:bound?.[source?'initial':'final']},labelFor,t,'',o);
 }
 
-export function densityText(name: string,method: string,o: ModelResult,labels: string[],r: ModelResult,t: (text: string) => string){
+export function densityText(name: string,method: string,o: LegacyRecord,labels: string[],r: LegacyRecord,t: (text: string) => string){
   const {field,num}=reportCells(t);
   const lines=[field('Method',method),field('Data set',name),field('Observations',r.values.length),
     field('Not Clustered',r.noise.length),field('Min Points',o.minPts)];
@@ -312,7 +330,7 @@ export function densityText(name: string,method: string,o: ModelResult,labels: s
     total:totalSS,within:withinSS,between:totalSS-withinSS,ratio:fit},(v: string)=>v,t,'',o);
 }
 
-export function medoidSpectralText(data: StudyData,fields: string[],o: ModelResult,result: ModelResult,labelFor: (field:string)=>string,t: (label: string) => string){
+export function medoidSpectralText(data: StudyData,fields: string[],o: LegacyRecord,result: LegacyRecord,labelFor: (field:string)=>string,t: (label: string) => string){
   const {field,row}=reportCells(t);
   const {medoids,distances:d,statistics:s,metrics:{sizes}}=result;
   const lines=[field('Method',medoids?t('K-Medoids')+' ('+({pam:'FastPAM',clara:'FastCLARA',clarans:'FastCLARANS',classic:'PAM'} as Record<string, string>)[o.method]+')':t('Spectral Clustering')),
@@ -339,12 +357,12 @@ export function medoidSpectralText(data: StudyData,fields: string[],o: ModelResu
 
 export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,keys,onRefit}: {
   labelFor?: (field: string) => string;
-  result: ModelResult;
+  result: LegacyRecord;
   onSelect: SelectSlots;
   selected: Set<number>;
   dot: (group: number) => string;
   keys: string[];
-  onRefit?: (point: ModelResult) => void;
+  onRefit?: (point: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const x=r.x;

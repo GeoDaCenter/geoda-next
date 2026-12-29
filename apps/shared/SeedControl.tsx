@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {read128,save128} from './preferences128.mjs';
@@ -15,7 +15,7 @@ export function SeedControl({fixed,seed,onFixed,onSeed}: {
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null),input=useRef<HTMLInputElement>(null);
   const [draft,setDraft]=useState(''),[error,fail]=useState('');
-  function persist(change: ModelResult){
+  function persist(change: LegacyRecord){
     try{
       fail('');
       return save128({...read128(),...change});

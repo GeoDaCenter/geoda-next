@@ -1,11 +1,11 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {useMapText} from './locale.tsx';
 import {existing} from './Category18.mjs';
 import {parse98,project98,maxXmlBytes} from './project98.mjs';
 
-export async function saveClassic(layer: ModelResult,xml: string,epoch: number){
+export async function saveClassic(layer: LegacyRecord,xml: string,epoch: number){
   const bytes=new TextEncoder().encode(xml);
   if(window.study?.saveClassification){
     return window.study.saveClassification({name:layer,extension:'gda',bytes,epoch});
@@ -19,14 +19,14 @@ export async function saveClassic(layer: ModelResult,xml: string,epoch: number){
 }
 
 export function Projects98({state,draft,ready,preview,edit}: {
-  state: ModelResult;
-  draft: ModelResult;
+  state: LegacyRecord;
+  draft: LegacyRecord;
   ready: boolean;
-  preview: ModelResult | null;
-  edit: (value: ModelResult) => void;
+  preview: LegacyRecord | null;
+  edit: (value: LegacyRecord) => void;
 }){
   const t=useMapText();
-  const [items,list]=useState<ModelResult[]>([]),[pos,pick]=useState(0);
+  const [items,list]=useState<LegacyRecord[]>([]),[pos,pick]=useState(0);
   const [name,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[message,info]=useState('');
   const input=useRef<HTMLInputElement>(null);
@@ -46,7 +46,7 @@ export function Projects98({state,draft,ready,preview,edit}: {
   }
   function load(){
     const {profiles=[],columns}=state.theme;
-    const names=new Set(profiles.map((d: ModelResult)=>d.title.toLowerCase()));
+    const names=new Set(profiles.map((d: LegacyRecord)=>d.title.toLowerCase()));
     let title=chosen.title;
     for(let i=2;names.has(title.toLowerCase());i++)title=chosen.title.slice(0,50)+' '+i;
     const matched=columns.includes(chosen.field);
