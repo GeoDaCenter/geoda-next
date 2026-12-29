@@ -2,8 +2,8 @@
 //! A filter change reuses the saved probabilities without resampling.
 use super::{clusters, join_counts, local_statistics};
 use crate::{
-    dataset::Dataset, lesson_spatial::geoda_fdr, moran23::analysis_weights, weights::Weights,
-    weights22::Manager,
+    dataset::Dataset, global_moran::analysis_weights, lesson_spatial::geoda_fdr, weights::Weights,
+    weights_manager::Manager,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -72,7 +72,7 @@ fn graph(ds: &Dataset, weights: &Weights, params: &Value) -> Result<Value, Strin
         let centers: Vec<_> = ds
             .geometries
             .iter()
-            .map(|g| crate::dataset::geometry18::center(g, false).ok())
+            .map(|g| crate::dataset::planar_geometry::center(g, false).ok())
             .collect();
         return Ok(json!({"neighbors":weights.neighbors,"centers":centers}));
     }

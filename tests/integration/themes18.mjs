@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const out=process.argv[2]||'runs/themes18';
 mkdirSync(out,{recursive:true});
 if(process.env.GEODA_THEME18_BUILT!=='1') {
-  for(const args of [['--example','themes18'],['--target','wasm32-unknown-unknown']])
+  for(const args of [['--example','theme_commands'],['--target','wasm32-unknown-unknown']])
     execFileSync('bash',['tools/cargo.sh','build','--locked','--release','-p','geoda-plot-core',...args],
       {stdio:['ignore','ignore','inherit']});
 }
@@ -179,7 +179,7 @@ match(run({op:'applydata',edit:{categories}}),sixteen);
 match(saved,classes.map(i=>i+1));
 match(run({op:'restore'}),sixteen);
 match(theme.profiles,[definition]);
-const native=JSON.parse(execFileSync('target/release/examples/themes18',[],
+const native=JSON.parse(execFileSync('target/release/examples/theme_commands',[],
   {input:JSON.stringify(commands),maxBuffer:8*1024*1024}));
 assert.equal(native.length,web.length);
 for(let i=0;i<web.length;i++) {

@@ -1,5 +1,5 @@
 // Vol I §§2.2.1, 2.3.1.1, 2.5.4, 3.2. Native and headless DuckDB-Wasm.
-// Requires the arrow13 example and locally prepared SQL assets.
+// Requires the arrow_axes example and locally prepared SQL assets.
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true});
 process.argv[2]=out;
 const arrow=name=>{
   const file=path.join(out,name+'.arrow');
-  if(!fs.existsSync(file))execFileSync('target/release/examples/arrow13',['assets/demo/'+name+'.geojson',file]);
+  if(!fs.existsSync(file))execFileSync('target/release/examples/arrow_axes',['assets/demo/'+name+'.geojson',file]);
   return fs.readFileSync(file).toString('base64');
 };
 const geo=fs.readFileSync('assets/demo/Carjackings.geojson'),rows=JSON.parse(geo).features;

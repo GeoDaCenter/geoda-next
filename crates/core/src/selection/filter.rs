@@ -1,7 +1,7 @@
 //! Selection Tool operates on source rows in a single revision-checked edit.
 //! No sort order, SQL session or intermediate row vector crosses the host boundary.
 use super::{Mode, SelectionStore};
-use crate::brush17::BrushShape;
+use crate::brushing::BrushShape;
 use crate::model::{Data, Kind, Layout};
 use serde::Deserialize;
 use serde_json::{json, Value};

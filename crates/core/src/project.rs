@@ -26,7 +26,7 @@ pub struct Edit {
 #[serde(deny_unknown_fields)]
 struct Project {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    map_tool: Option<crate::navigate33::MapTool>,
+    map_tool: Option<crate::map_navigation::MapTool>,
     format: String,
     version: u32,
     active: usize,
@@ -36,21 +36,21 @@ struct Project {
     camera: [f32; 3],
     layers: Vec<Saved>,
     #[serde(default, skip_serializing_if="Vec::is_empty")]
-    associations: Vec<crate::association18::Config>,
+    associations: Vec<crate::layer_associations::Config>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     table_view: Option<crate::table::View>,
-    #[serde(default, skip_serializing_if = "crate::weights22::Manager::empty")]
-    weights22: crate::weights22::Manager,
+    #[serde(default, skip_serializing_if = "crate::weights_manager::Manager::empty")]
+    weights22: crate::weights_manager::Manager,
     #[serde(default, skip_serializing_if="Option::is_none")]
-    neighbors: Option<crate::neighbors32::NeighborStyle>,
+    neighbors: Option<crate::neighbor_highlight::NeighborStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     analysis: Option<crate::analysis::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    appearance: Option<crate::association18::Appearance>,
+    appearance: Option<crate::layer_associations::Appearance>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     mean_centers: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -72,9 +72,9 @@ struct Saved {
     k: usize,
     breaks: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    profiles: Vec<crate::category18::Definition>,
+    profiles: Vec<crate::classification_profiles::Definition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    time: Option<crate::time20::Config>,
+    time: Option<crate::time_groups::Config>,
 }
 // Logical pixels. Zero restores automatic sizing without storing a window size.
 fn checked_width(width: Option<u16>) -> Result<Option<u16>, String> {
@@ -109,16 +109,16 @@ pub struct MergedField {
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
     History { history: crate::dataset::history::Direction },
-    Weights { weights22: crate::weights22::Edit },
+    Weights { weights22: crate::weights_manager::Edit },
     Categories {
-        categories: crate::category18::Save,
+        categories: crate::classification_profiles::Save,
     },
     Variable {
-        variable: crate::dataset::variable17::Edit,
+        variable: crate::dataset::column_edits::Edit,
     },
     Shape {
         name: String,
-        shape: crate::dataset::shape17::Shape,
+        shape: crate::dataset::shape_tools::Shape,
     },
     Components {
         components: Vec<String>,
@@ -128,7 +128,7 @@ pub enum DataEdit {
     Fields {
         keys: Vec<String>,
         fields: Vec<MergedField>,
-        series: Option<crate::time20::Series>,
+        series: Option<crate::time_groups::Series>,
     },
     Field {
         field: String,
@@ -274,7 +274,7 @@ impl Data {
                     let mut time = self.theme.time.clone().filter(|t| {
                         t.labels == series.before.labels && t.groups == series.before.groups
                     }).ok_or("Time groups changed. Refresh the calculator preview.")?;
-                    time.groups.push(crate::time20::Group {
+                    time.groups.push(crate::time_groups::Group {
                         name: series.name,
                         fields: columns.iter().map(|(f, _)| f.clone()).collect(),
                     });
@@ -398,7 +398,7 @@ impl Data {
             info["mapLibreCoverage"]=json!(crate::tiles::covers(self.extent));
             info["mapOpacity"]=json!(self.map_opacity());
         }
-        if self.map_tool != crate::navigate33::MapTool::Select { info["mapTool"]=json!(self.map_tool); }
+        if self.map_tool != crate::map_navigation::MapTool::Select { info["mapTool"]=json!(self.map_tool); }
         if self.polygons.is_empty() && self.table.dataset().epsg != 0 {
             info["pointLayer"]=json!(true);
         }
@@ -578,7 +578,7 @@ impl Data {
             "appearance" => {
                 let source=self.layers[i].data.as_mut().ok_or("Style the current map through its legend.")?;
                 let opacity=value.get("opacity").and_then(Value::as_f64).filter(|v|(0.0..=1.0).contains(v)).ok_or("Invalid opacity.")?;
-                let style:Option<crate::association18::Appearance>=serde_json::from_value(value["style"].clone()).map_err(|_|"Invalid layer style.")?;
+                let style:Option<crate::layer_associations::Appearance>=serde_json::from_value(value["style"].clone()).map_err(|_|"Invalid layer style.")?;
                 if let Some(s)=&style {s.validate(source)?;}
                 source.set_appearance(style);
                 self.layers[i].opacity=opacity as f32;
@@ -730,7 +730,7 @@ impl Data {
             });
         }
         let project = Project {
-            map_tool: (self.map_tool != crate::navigate33::MapTool::Select).then_some(self.map_tool),
+            map_tool: (self.map_tool != crate::map_navigation::MapTool::Select).then_some(self.map_tool),
             format: "GeoDa Next".into(),
             version: if layers.iter().any(|l| l.analysis.is_some()) {
                 2

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 type Rows = Vec<Vec<f64>>;
 mod eigen;
 mod knn;
-mod modes79;
+mod eigenmodes;
 mod partition;
 mod projection;
 use projection::Graph;
@@ -334,7 +334,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
                 }
             }
             if o.mode_details || o.single_projection {
-                let audit = modes79::solve(laplacian, a, &degrees, o.k, o.single_projection)?;
+                let audit = eigenmodes::solve(laplacian, a, &degrees, o.k, o.single_projection)?;
                 mode_details = Some(audit.diagnostics);
                 (audit.spectrum, audit.vectors)
             } else {

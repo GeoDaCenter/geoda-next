@@ -1,6 +1,6 @@
 //! Sparse row products shared by the binary regression graph and numeric CSR.
 //! Keep binary rows borrowed for the sparse ML solver's inner iterations.
-use crate::{weights::Weights, weights22::Matrix};
+use crate::{weights::Weights, weights_manager::Matrix};
 
 pub(super) enum Row<'a> {
     BinaryMean(&'a [usize]),

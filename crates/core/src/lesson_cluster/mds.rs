@@ -368,7 +368,7 @@ fn neighbor_settings(n: usize, options: &Value) -> Result<(usize, bool), String>
 pub(super) fn embedding_weights(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let n = ds.keys.len();
     let (k, last) = neighbor_settings(n, options)?;
-    let coords = crate::distance22::embedding_columns(ds, options)?;
+    let coords = crate::distance_search::embedding_columns(ds, options)?;
     let d = coords.len();
     let mut graph = crate::weights::Weights {
         numeric: None,

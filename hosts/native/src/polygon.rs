@@ -79,7 +79,7 @@ fn styled(
     l: Layout,
     dpi: f32,
     opacity: f32,
-    style: &geoda_plot_core::association18::Appearance,
+    style: &geoda_plot_core::layer_associations::Appearance,
 ) {
     let (w, h) = (pix.width(), pix.height());
     let mut one = Pixmap::new(w, h).unwrap();
@@ -258,7 +258,7 @@ mod tests {
     fn point_radius_and_outlines_on_transparent_fill() {
         let mut active = sample([255, 0, 0]);
         let mut points = sample([0, 255, 0]);
-        points.appearance = Some(geoda_plot_core::association18::Appearance {
+        points.appearance = Some(geoda_plot_core::layer_associations::Appearance {
             fill: None,
             outline: [0, 0, 255],
             visible: true,

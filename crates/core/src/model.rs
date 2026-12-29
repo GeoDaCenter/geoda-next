@@ -1,4 +1,4 @@
-use crate::brush17::BrushShape;
+use crate::brushing::BrushShape;
 use crate::polygon::Polygon;
 use crate::theme::Theme;
 use crate::Plot;
@@ -65,20 +65,20 @@ pub struct Layer {
 
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
-    pub weights22: crate::weights22::Manager,
+    pub weights22: crate::weights_manager::Manager,
     pub tsne_jobs: crate::tsne::Jobs,
-    pub neighbors: Option<crate::neighbors32::NeighborStyle>,
+    pub neighbors: Option<crate::neighbor_highlight::NeighborStyle>,
     pub layers: Vec<Layer>,
-    pub appearance: Option<crate::association18::Appearance>,
+    pub appearance: Option<crate::layer_associations::Appearance>,
     pub(crate) mean_centers: bool,
     /// Fraction of available travel in each axis. None docks the legend on the left.
     pub legend_position: Option<[f64; 2]>,
     pub legend_width: Option<u16>,
-    pub(crate) associations: Vec<crate::association18::Association>,
+    pub(crate) associations: Vec<crate::layer_associations::Association>,
     pub background: bool,
     pub base_style: Option<crate::tiles::BaseStyle>,
     pub camera: [f32; 3],
-    pub map_tool: crate::navigate33::MapTool,
+    pub map_tool: crate::map_navigation::MapTool,
     pub bounds: [f64; 4],
     pub name: String,
     pub table: Table,

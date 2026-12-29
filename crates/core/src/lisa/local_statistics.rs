@@ -291,7 +291,7 @@ fn prepare_input(ds: &Dataset, kind: &str, fields: &[String]) -> Result<Input, S
             } else {
                 ("moranEB", "EB Rates", "LISA_EB")
             };
-            let input = crate::moran24::values(ds, method, fields)?;
+            let input = crate::moran_variables::values(ds, method, fields)?;
             extra.push(json!({"label":label,"field":field,"values":input.x}));
             (Statistic::Moran, input.x)
         }

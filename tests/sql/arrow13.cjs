@@ -14,7 +14,7 @@ for (const [sample, rows] of Object.entries({ Guerry: 85, Points: 100000 })) {
   const file = 'assets/demo/' + sample + '.geojson';
   const stream = path.join(out, sample + '.arrow');
   const geo = fs.readFileSync(file);
-  const native = JSON.parse(execFileSync('target/release/examples/arrow13', [file, stream]));
+  const native = JSON.parse(execFileSync('target/release/examples/arrow_axes', [file, stream]));
   const w = new WebAssembly.Instance(new WebAssembly.Module(moduleBytes)).exports;
   const header = Buffer.from(JSON.stringify({
     op: 'open', name: sample, format: 'geojson', sizes: [geo.length, 0, 0, 0],

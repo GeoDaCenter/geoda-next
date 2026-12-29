@@ -10,8 +10,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-mod anneal83;
-mod enclaves91;
+mod simulated_annealing;
+mod enclave_assignments;
 mod maxp;
 const BUCKETS: &[usize] = &[
     13, 29, 53, 97, 193, 389, 769, 1543, 3079, 6151, 12289, 24593, 49157, 98317, 196613,
@@ -1140,7 +1140,7 @@ fn solve(
     {
         return Err(format!("Check seed, starts (1–{max_starts}), iterations, tabu length (1–1000), and cooling (0–1 exclusive)"));
     }
-    let graph = crate::cluster::spatial21::adjacency(ds, &o.weights, active)?;
+    let graph = crate::cluster::spatial_clustering::adjacency(ds, &o.weights, active)?;
     let data = transform(ds, x, &o.transform)?;
     let mut center = vec![0.0; x.len()];
     for row in &data {
@@ -1163,7 +1163,7 @@ fn solve(
         if !variable || !o.initial_field.is_empty() || o.initial_schc || o.inspect_growth {
             return Err("Enclave assignments require a separate Max-p worksheet.".into());
         }
-        return enclaves91::evaluate(core, &data, &graph, &work);
+        return enclave_assignments::evaluate(core, &data, &graph, &work);
     }
     if o.initial_schc {
         if variable || !o.initial_field.is_empty() || o.starts != 1 {
@@ -1174,7 +1174,7 @@ fn solve(
         }
         let settings = json!({"method":"schc","linkage":"ward","weights":o.weights,"k":o.k,
             "transform":options.get("transform").cloned().unwrap_or_else(||json!("zscore"))});
-        let mut ward = crate::cluster::regional21::run(ds, x, &settings, active)?;
+        let mut ward = crate::cluster::regionalization::run(ds, x, &settings, active)?;
         let labels: Vec<usize> =
             serde_json::from_value(ward["values"].take()).map_err(|e| e.to_string())?;
         work.seeds = labels
@@ -1215,7 +1215,7 @@ fn solve(
             if better {
                 s = alt;
                 if o.serial_sa {
-                    anneal83::copy_regions(&mut s, &graph, &data, &mut work)?;
+                    simulated_annealing::copy_regions(&mut s, &graph, &data, &mut work)?;
                 }
             }
         }
@@ -1234,7 +1234,7 @@ fn solve(
         }
 
         let optimized = if o.serial_sa {
-            anneal83::run(s, &data, &graph, &o, &mut rng, &mut work)?
+            simulated_annealing::run(s, &data, &graph, &o, &mut rng, &mut work)?
         } else {
             improve(s, &data, &graph, &o, &mut rng, &mut work)?
         };
@@ -1306,7 +1306,7 @@ fn solve(
     }
     if o.statistics {
         let ids = labels.iter().map(|g| g - 1).collect::<Vec<_>>();
-        let mut summary = crate::cluster::spatial21::report(&data, x, &ids, ordered.len(), &graph)?;
+        let mut summary = crate::cluster::spatial_clustering::report(&data, x, &ids, ordered.len(), &graph)?;
         // Use the final, size-ordered labels for both the transformed fit
         // and the unscaled centers printed by AZP and max-p.
         let raw = transform(ds, x, &Transform::Raw)?;

@@ -12,7 +12,7 @@ pub enum Command {
     Selectionshape {
         epoch: String,
         window: String,
-        shape: geoda_plot_core::brush17::BrushShape,
+        shape: geoda_plot_core::brushing::BrushShape,
     },
     Applydata {
         epoch: String,
@@ -117,7 +117,7 @@ pub enum Command {
         path: PathBuf,
         options: Option<geoda_plot_core::csv::Options>,
         fields: Option<geoda_plot_core::shapefile::FieldMap>,
-        classic: Option<geoda_plot_core::category18::Classic>,
+        classic: Option<geoda_plot_core::classification_profiles::Classic>,
         #[serde(default)]
         add: bool,
         #[serde(default)]

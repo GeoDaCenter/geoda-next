@@ -1,7 +1,7 @@
 //! Sequential XY Shapefile reader for native and Wasm. No filesystem access.
 //! See https://www.esri.com/library/whitepapers/pdfs/shapefile.pdf (tables 1–3, 7).
 //! A record must have exactly one DBF row. Never truncate or realign either stream.
-use crate::dataset::{variable17::Input, Dataset};
+use crate::dataset::{column_edits::Input, Dataset};
 use serde::Serialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, str::from_utf8};

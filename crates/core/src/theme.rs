@@ -1,6 +1,6 @@
 //! Thematic color and legend are computed from the full dataset, independently
 //! of selection. Box Maps have their own asymmetric tie rules.
-use crate::category18::{self, Boundary, Definition};
+use crate::classification_profiles::{self, Boundary, Definition};
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
 
@@ -55,9 +55,8 @@ fn category(i: usize) -> [u8; 3] {
     })
 }
 
-#[path = "map33.rs"]
-mod map33;
-pub use map33::MapStyle;
+mod map_style;
+pub use map_style::MapStyle;
 
 pub struct Theme {
     pub(crate) style: Option<MapStyle>,
@@ -70,7 +69,7 @@ pub struct Theme {
     pub colors: Vec<[u8; 3]>,
     pub breaks: Vec<f64>,
     pub(crate) profiles: Vec<Definition>,
-    pub time: Option<crate::time20::Config>,
+    pub time: Option<crate::time_groups::Config>,
     classes: Vec<u8>,
     columns: Vec<String>,
     legend: Vec<Value>,
@@ -216,7 +215,7 @@ impl Theme {
         profiles: Vec<Definition>,
         natural_seed: Option<u32>,
     ) -> Result<Self, String> {
-        category18::validate_all(&profiles)?;
+        classification_profiles::validate_all(&profiles)?;
         let definition = profiles.iter().find(|d| d.method() == method);
         if definition.is_some_and(|d| d.breaks.len() + 1 != k) {
             return Err("Custom breaks do not match the requested number of classes".into());
@@ -311,7 +310,7 @@ impl Theme {
         let palette: Vec<_> = if let Some(def) = definition {
             def.colors
                 .iter()
-                .map(|s| category18::rgb(s))
+                .map(|s| classification_profiles::rgb(s))
                 .collect::<Result<_, _>>()?
         } else {
             (0..classes)
@@ -661,10 +660,10 @@ mod tests {
         let ds = data(vec![json!(0), json!(8), Value::Null]);
         let definition = json!({"title":"All","colors":["#d95f0e"],"breaks":[]});
         let options = json!({"field":"x","method":"custom:All","k":1,"definition":definition});
-        let p = crate::category18::preview(&ds, &options).unwrap();
+        let p = crate::classification_profiles::preview(&ds, &options).unwrap();
         assert_eq!(p["codes"], json!([1, 1, null]));
         assert_eq!(p["theme"]["legend"][1]["count"], 1);
-        let h = crate::distribution19::run(
+        let h = crate::distributions::run(
             &ds,
             &json!({"field":"x","method":"custom","definition":definition}),
         ).unwrap();

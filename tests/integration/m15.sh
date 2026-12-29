@@ -8,7 +8,7 @@ if [[ "$1" == --focused ]]; then
     npm run build
     npm run build:web
     python3 tests/integration/prepare13.py "$GEODA_RESULTS"
-    bash tools/cargo.sh build -p geoda-plot-core --example arrow13 --release --locked
+    bash tools/cargo.sh build -p geoda-plot-core --example arrow_axes --release --locked
     node tests/sql/arrow13.cjs "$GEODA_RESULTS"
 else
     GEODA_RESULTS="$1"

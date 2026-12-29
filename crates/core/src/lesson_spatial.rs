@@ -10,19 +10,19 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod density;
-mod rates19;
-use rates19::rates;
+mod rate_smoothing;
+use rate_smoothing::rates;
 
 pub(crate) fn spatial_rates(
     ds: &Dataset,
-    entry: &crate::weights22::Entry,
+    entry: &crate::weights_manager::Entry,
     params: &Value,
 ) -> Result<Value, String> {
     let method = params["op"].as_str().ok_or("Choose a smoothing method")?;
     let fields = ["x", "y"].map(|k| params[k].as_str().unwrap_or_default().to_string());
     let opts: Options = serde_json::from_value(params.clone())
         .map_err(|e| format!("Invalid spatial rate options: {e}"))?;
-    rates19::smooth(method, ds, &fields, &opts, Some(&entry.matrix.neighbors))
+    rate_smoothing::smooth(method, ds, &fields, &opts, Some(&entry.matrix.neighbors))
 }
 
 #[derive(Deserialize)]
@@ -39,7 +39,7 @@ struct Options {
     scale: Option<f64>,
     classes: Option<usize>,
     classification: Option<String>,
-    definition: Option<crate::category18::Definition>,
+    definition: Option<crate::classification_profiles::Definition>,
     natural_breaks: Option<NaturalBreaks>,
     table: bool,
     k: Option<usize>,
@@ -372,7 +372,7 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
                 return Err("EB rate standardization is an unscaled table calculation".into());
             }
             let values =
-                crate::moran24::standardized_rates(&ds.numeric(&x[0]), &ds.numeric(&x[1]))?;
+                crate::moran_variables::standardized_rates(&ds.numeric(&x[0]), &ds.numeric(&x[1]))?;
             Ok(json!({"keys":ds.keys,"values":values}))
         }
         "knn" => nearest(ds, &opts),

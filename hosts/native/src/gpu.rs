@@ -264,7 +264,7 @@ pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout 
 // the limits of the common extent.
 pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32, bounds: [[f32;2];2], min_zoom: f32) -> [f32; 3] {
     let old = camera[2];
-    use geoda_plot_core::navigate33::MAX_ZOOM;
+    use geoda_plot_core::map_navigation::MAX_ZOOM;
     let z = (old * (dy * 0.006).exp()).clamp(min_zoom, MAX_ZOOM);
     for j in 0..2 {
         let p = (cursor[j] - layout.origin[j]) / layout.scale[j] - camera[j];
@@ -940,10 +940,10 @@ impl Gpu {
         // Brush shape comes after the two axis slots.
         // A directed shape needs both endpoints, not a sorted bounding box.
         if v.kind != Kind::Histogram {
-            use geoda_plot_core::brush17::BrushShape;
+            use geoda_plot_core::brushing::BrushShape;
             let shape=if v.brush.navigation.is_some(){
                 match data.map_tool {
-                    geoda_plot_core::navigate33::MapTool::Pan=>BrushShape::Line,
+                    geoda_plot_core::map_navigation::MapTool::Pan=>BrushShape::Line,
                     _=>BrushShape::Rectangle
                 }
             } else {v.brush.shape};
@@ -1403,7 +1403,7 @@ mod tests {
 
     #[test]
     fn chicago_wheel_and_gestures_reach_national_extent() {
-        use geoda_plot_core::navigate33::{Gesture, MapTool};
+        use geoda_plot_core::map_navigation::{Gesture, MapTool};
         use geoda_plot_core::tiles::Source;
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../assets/demo/ChicagoCCA.geojson");
@@ -1748,5 +1748,4 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path="association_probe18.rs"]
-mod association_probe18;
+mod association_probe;

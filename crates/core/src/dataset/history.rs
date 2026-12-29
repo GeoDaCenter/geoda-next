@@ -1,7 +1,7 @@
 //! Per-layer, session-only table edits. Arrow batches share their unmodified
 //! columns. Geometry, selections, time labels and project files stay separate.
 use super::{
-    variable17::{Edit, Format},
+    column_edits::{Edit, Format},
     Dataset,
 };
 use crate::{

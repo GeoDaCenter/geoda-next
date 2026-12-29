@@ -2,7 +2,7 @@
 //! Local joins use binary adjacency and a conditional
 //! sample of rows, preserving co-occurrence of the input attributes.
 use crate::{
-    category18::quantile,
+    classification_profiles::quantile,
     dataset::Dataset,
     lisa::{permutations::ConditionalSampler, pseudo_p},
     weights::Weights,

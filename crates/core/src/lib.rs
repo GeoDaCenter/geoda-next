@@ -1,57 +1,84 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
-pub mod analysis;
-pub mod association18;
-mod azp;
-pub mod cluster;
-pub mod category18;
-pub mod distribution19;
+
+// Layers, tables and project state.
 pub mod csv;
 pub mod dataset;
+pub mod layer_associations;
+pub mod model;
+pub mod project;
+pub mod shapefile;
+pub mod table;
+pub mod time_groups;
+#[cfg(target_arch = "wasm32")]
+mod workspace;
+
+pub use table::View as TableView;
+
+// Map display and interaction.
+pub mod brushing;
+pub mod classification_profiles;
+pub mod map_navigation;
+pub mod neighbor_highlight;
+pub mod polygon;
+pub mod projection;
+pub mod selection;
+pub mod theme;
+pub mod tiles;
+
+// Spatial weights and neighborhood calculations.
+pub mod connectivity;
+pub mod distance_search;
 pub mod gal;
-mod lesson_cluster;
+pub mod spatial_calculations;
+pub mod weights;
+pub mod weights_manager;
+
+// Exploratory analysis and spatial statistics.
+pub mod analysis;
+mod distance_pairs;
+pub mod distributions;
+pub mod global_moran;
+mod legacy_tie_order;
 mod lesson_spatial;
 pub mod lisa;
-mod legacy_order112;
 pub mod lowess;
-pub mod brush17;
-pub mod model;
+mod mean_comparison;
+pub mod moran_variables;
+mod multivariate_plots;
 pub mod ols;
-pub mod polygon;
-pub mod project;
-pub mod projection;
 pub mod regression;
-mod multivariate20;
-mod pairs23;
-mod matrix19;
-mod scatter19;
-mod averages20;
-pub mod selection;
-pub mod shapefile;
+mod scatter_matrix;
+mod scatter_plot;
 pub mod spatial;
-mod spectral;
 pub mod study;
-pub mod table;
-pub use table::View as TableView;
-pub mod theme;
-pub mod navigate33;
-pub mod time20;
-pub mod tiles;
+
+// Clustering and dimension reduction.
+mod azp;
+pub mod cluster;
+mod lesson_cluster;
+mod spectral;
 mod tsne;
-pub mod weights;
-pub mod connectivity;
-pub mod weights22;
-pub mod neighbors32;
-pub mod distance22;
-pub mod advanced22;
-// Keep existing Rust imports working while callers move to descriptive names.
+
+// Compatibility for consumers of the original public module paths.
+#[doc(hidden)]
+pub use self::{
+    brushing as brush17,
+    classification_profiles as category18,
+    distance_search as distance22,
+    distributions as distribution19,
+    global_moran as moran23,
+    layer_associations as association18,
+    map_navigation as navigate33,
+    moran_variables as moran24,
+    neighbor_highlight as neighbors32,
+    spatial_calculations as advanced22,
+    time_groups as time20,
+    weights_manager as weights22,
+};
 #[doc(hidden)]
 pub use lisa::{
     actions as lisa26, local_statistics as lisa27, neighbor_match as lisa28, join_counts as lisa29,
 };
-pub mod moran23;
-pub mod moran24;
-#[cfg(target_arch = "wasm32")]
-mod workspace;
 
 #[derive(Default)]
 struct Moments {

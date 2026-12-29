@@ -17,7 +17,7 @@ npm run prepare:data
 npm run build:web
 node apps/sql/build.cjs --native
 bash tools/cargo.sh build --release --locked -p geoda-plot-core --examples
-target/release/examples/arrow13 assets/demo/Guerry.geojson "$out/Guerry.arrow" >/dev/null
+target/release/examples/arrow_axes assets/demo/Guerry.geojson "$out/Guerry.arrow" >/dev/null
 node tests/integration/samples17.test.cjs "$out"
 for test in sql/selection16 sql/calculator17 sql/merge17 integration/pca17 integration/contributions17 sql/districts17 integration/mds17 integration/neighbors17; do
   node "tests/$test.cjs" "$out"

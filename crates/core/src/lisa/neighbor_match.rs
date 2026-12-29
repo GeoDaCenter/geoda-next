@@ -1,6 +1,6 @@
 //! GeoDa I §18.5 Local Neighbor Match Test.
 //! Compare geographic and attribute kNN sets in the same row space.
-use crate::{dataset::Dataset, distance22::distances, weights::Weights};
+use crate::{dataset::Dataset, distance_search::distances, weights::Weights};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -82,7 +82,7 @@ fn boundary_tie(order: &[(usize, f64)], k: usize) -> bool {
 }
 
 fn inspect(ds: &Dataset, config: &Config, slot: usize) -> Result<Value, String> {
-    use crate::distance22::Search;
+    use crate::distance_search::Search;
     let k = config.geographic.k;
     let supports_geary = config.transform == "standardize"
         && config.distance == "euclidean"
