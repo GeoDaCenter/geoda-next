@@ -23,15 +23,15 @@ function zoom([x,y,z]: number[],point: ModelResult,factor: number,width: number,
 
 // Change the SVG viewBox itself so the brush and the pointer share one
 // screen-to-layout transform. Only the final pan is written to the project.
-export function useCartogramNavigation(initial: number[],setCamera: (...args: any[]) => void,identity: unknown,invertSelection: () => void,redraw: () => void){
+export function useCartogramNavigation(initial: number[],setCamera: React.Dispatch<React.SetStateAction<number[]>>,identity: unknown,invertSelection: () => void,redraw: () => void){
   return useSvgNavigation(initial,setCamera,identity,invertSelection,redraw,620,500,'Cartogram tools',false);
 }
 
-export function useSvgNavigation(initial: number[],setCamera: (...args: any[]) => any,identity: unknown,invertSelection: () => void,redraw: () => void,width: number,height: number,label: string,rectZoom=true,extras: {basemap?:React.ReactNode; layers?:React.ReactNode}={}){
+export function useSvgNavigation(initial: number[],setCamera: React.Dispatch<React.SetStateAction<number[]>>,identity: unknown,invertSelection: () => void,redraw: () => void,width: number,height: number,label: string,rectZoom=true,extras: {basemap?:React.ReactNode; layers?:React.ReactNode}={}){
   const project=([x,y,z]:number[])=>[width*(x-.5/z),height*(y-.5/z),width/z,height/z].join(' ');
   const t=useMapText();
   const [mode,tool]=useState('select');
-  const drag=useRef<any>(undefined),surface=useRef<SVGSVGElement>(undefined);
+  const drag=useRef<ModelResult | null>(undefined),surface=useRef<SVGSVGElement | null>(null);
   const [box,draw]=useState<ModelResult | null>(null);
   function cancel(){
     const g=drag.current;
@@ -127,7 +127,7 @@ export function useSvgNavigation(initial: number[],setCamera: (...args: any[]) =
     };
     return {
       ref:surface,viewBox:project(initial),
-      ...(mode==='select'?{}:{style:{touchAction:'none',userSelect:'none',cursor:mode==='pan'?'grab':mode==='zoomIn'?'zoom-in':'zoom-out'}}),
+      ...(mode==='select'?{}:{style:{touchAction:'none',userSelect:'none' as const,cursor:mode==='pan'?'grab':mode==='zoomIn'?'zoom-in':'zoom-out'}}),
       onPointerDown:(e: Pointer)=>{
         if(mode==='select'&&e.button!==0)return brush.onPointerDown(e);
         start(e,brush);

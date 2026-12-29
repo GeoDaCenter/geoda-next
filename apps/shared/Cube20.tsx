@@ -7,7 +7,7 @@ import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multivie
 
 const empty=()=>({center:[0,0,0],size:[.1,.1,.1]});
 const clamp=(v: number,lo: number,hi: number)=>Math.min(hi,Math.max(lo,v));
-export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: { data: StudyData; time: any; names: string[]; selected: number[]; onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void },o: Partial<{
+export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: { data: StudyData; time: ModelResult; names: string[]; selected: number[]; onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void },o: Partial<{
   angles:number[]; zoom:number; pan:number[]; roll:number; brushCenter:number[]; brushSize:number[];
   rotate:boolean; dataPoints:boolean; background:string; highlight:string; projectTo:number[];
   quality:number; radius:number; distances:boolean; neighbors:boolean; connections:boolean;
@@ -41,11 +41,11 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
   const drag=useRef<ModelResult>(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
   function reset(){ setAngles([0,0],0);setZoom(1);setPan([0,0]);setPlanes([]); }
-  const pending=useRef<any>(undefined);
+  const pending=useRef<ReturnType<typeof setTimeout> | null>(undefined);
   const [editing,setEditing]=useState(false);
-  React.useEffect(()=>()=>clearTimeout(pending.current),[]);
+  React.useEffect(()=>()=>clearTimeout(pending.current ?? undefined),[]);
   function endSlider(){
-    clearTimeout(pending.current);
+    clearTimeout(pending.current ?? undefined);
     pending.current=null;
     setEditing(false);
   }

@@ -62,22 +62,22 @@ function Difference({pair,selected,onSelect}: { pair: ModelResult[]; selected: n
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
 export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context,paper}: {
-  Chart: any;
+  Chart: React.ComponentType<ModelResult>;
   query: RunModel;
-  canPreview: any;
-  standalone: any;
+  canPreview: boolean;
+  standalone: boolean;
   result: ModelResult;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  stats: any;
-  show: (...args: any[]) => any;
-  axes: any;
-  barColor: any;
-  intervals: any;
-  context: any;
-  paper: any;
+  stats: boolean;
+  show: (enabled: boolean) => void;
+  axes: ModelResult;
+  barColor: string;
+  intervals: ModelResult;
+  context: ModelResult;
+  paper: ModelResult;
 }){
   const t=usePlotText();
   const [compare,set]=useState<ModelResult | null>(null);

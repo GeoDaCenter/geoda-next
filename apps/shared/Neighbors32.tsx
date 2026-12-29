@@ -8,7 +8,7 @@ const initial={fill:[47,189,177],outline:[13,73,104]};
 const color=(rgb: number[])=>'#'+rgb.map((c: number)=>c.toString(16).padStart(2,'0')).join('');
 const read=(hex: string)=>hex.slice(1).match(/../g)!.map((v)=>parseInt(v,16));
 
-export function NeighborControls({project,count,change}: { project: any; count: number; change: (...args: any[]) => any }){
+export function NeighborControls({project,count,change}: { project: ModelResult; count: number; change: (name: string, value: ModelResult | null) => void }){
   const {activeWeights:name,neighbors}=project;
   const [draft,setDraft]=useState<ModelResult | null>(null);
   const box=useRef<HTMLDialogElement>(null);

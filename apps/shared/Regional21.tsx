@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {SelectSlots, ModelResult, StudyData, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import {usePlotText} from './locale.tsx';
 import {autoRestore} from './view-state.cjs';
@@ -21,7 +21,7 @@ const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
 const links={ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'};
 const fullOrder={first:'FirstOrder-SingleLinkage',ward:'FullOrder-WardLinkage',average:'FullOrder-AverageLinkage',
   complete:'FullOrder-CompleteLinkage',single:'FullOrder-SingleLinkage'};
-export function regionalDefaults(kind: string,data: StudyData,activeWeights: ModelResult){
+export function regionalDefaults(kind: string,data: StudyData,activeWeights: string){
   return {method:kind,...treeDefaults(kind,data.keys.length,activeWeights),...(cearaExample(data)?{k:12}:{}),
     minSize:1,bound:0,boundField:''};
 }
@@ -63,11 +63,11 @@ function anchor(g: ModelResult){
   return {type:'Point',coordinates:w?[x0+x/w,y0+y/w]:[x0,y0]};
 }
 export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
-  geometry: any;
-  result: any;
-  complete: any;
-  focus: any;
-  cuts?: any;
+  geometry: ModelResult[];
+  result: ModelResult;
+  complete: boolean;
+  focus?: number[] | null;
+  cuts?: Set<string>;
 }){
   const points=useMemo(()=>buildGeometry([...geometry,...geometry.map(anchor)]).slice(geometry.length),[geometry]);
   return <g pointerEvents="none" stroke="#172f49" strokeWidth=".85" data-spanning-tree="">
@@ -90,15 +90,15 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
   selected: number[];
   onCut: (k: number) => void;
   options: ModelResult;
-  output: any;
-  update?: (...args: any[]) => any;
-  [attribute: string]: any;
+  output?: [string, (value: string) => void];
+  update?: (value: ModelResult) => void;
+  onSelect: SelectSlots; run: RunModel; [attribute: string]: unknown;
 }){
   const t=usePlotText();
   const page=update?options.regionPage:null;
   const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:(treeOrientation: ModelResult)=>update?.({treeOrientation})}:null;
   const [compare,setCompare]=useState(false);
-  const [focus,setFocus]=useState<number | null>(null);
+  const [focus,setFocus]=useState<number[] | null>(null);
   const [local,setLocal]=useState({completeTree:false,showTree:kind!=='schc'}),[error,fail]=useState('');
   const {completeTree:complete,showTree:overlay}=update?options:local;
   const change=update??(p=>setLocal({...local,...p}));
@@ -110,7 +110,7 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
     </p>}
     {r.boundSums && <p data-bound-totals="">{t('Bound totals')} {options?.boundField&&labelFor(options.boundField)} · {r.boundSums.map((v: number)=>v.toLocaleString()).join(' / ')}</p>}
     <div hidden={page&&page!=='map'&&page!=='summary'}>
-    <RegionResults run={link.run} onSelect={link.onSelect} labelFor={labelFor} onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
+    <RegionResults labelFor={labelFor} onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21" hidden={compare||page==='summary'}>
         <label><input type="checkbox" data-show-tree="" checked={overlay} onChange={e=>draw(e.target.checked)}/> {t('Show tree')}</label>
@@ -129,7 +129,7 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
       onCut={onCut} dot={(i: number)=>swatch(i-1)} highlight="#e35912" mode={(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace'}/>}
     {r.trace.length>0&&<details><summary>{t('Tree cuts · reduction in within SS')}</summary>
       <table><thead><tr><th>{t('Step')}</th><th>{t('Cut edge')}</th><th>{t('Reduction')}</th></tr></thead>
-        <tbody>{r.trace.map(({edge,reduction}: { edge: any; reduction: number },i: number)=>{
+        <tbody>{r.trace.map(({edge,reduction}: { edge: number; reduction: number },i: number)=>{
           const [a,b]=r.edges[edge];
           return <tr key={edge}><td>{i+1}</td><td><button type="button" onClick={()=>link.onSelect([a,b],'replace')}>
             {data.keys[a]} – {data.keys[b]}</button></td><td>{reduction.toFixed(6)}</td></tr>
@@ -140,17 +140,17 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
 }
 export function Regional21({kind,time,data,activeWeights,run,onClose,selected,record,view,initialFit,epoch,...link}: {
   kind: string;
-  time: any;
+  time: ModelResult;
   data: StudyData;
-  activeWeights: any;
+  activeWeights: string;
   run: RunModel;
   onClose: () => void;
   selected: number[];
   record: RecordView;
   view: ModelResult;
-  initialFit: any;
+  initialFit: ModelResult;
   epoch: number;
-  [attribute: string]: any;
+  onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText(),article=useRef<HTMLElement>(null),output=useState('CL');
   const connected=regionKinds.includes(kind),restore=connected&&view?.kind===kind?view:null;
@@ -174,7 +174,7 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
   }
   const message=treeMessage(error,t);
   const {select,numeric}=regionInputs(o,patch,t);
-  async function compute(e?: any){
+  async function compute(e?: React.FormEvent){
     e?.preventDefault();if(busy)return;
     clear();wait(true);
     try{show(await run(regionSpec({kind,fields,options:o})));}
@@ -197,7 +197,7 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
     record?.(fields,o,{...summary,...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:fields.map(labelFor),
       ...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),k:r.k,requested:r.requested,boundSums:r.boundSums,
       cuts:r.cuts?.map((row: ModelResult)=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
-      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: any; reduction: any })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
+      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: number; reduction: ModelResult })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
   },[o,r,time,text]);
   const page=(regionPage: string)=>{update({regionPage});article.current!.scrollTop=0;};
   const tabs={...(kind==='schc'?{tree:'Dendrogram'}:{}),summary:'Summary',map:'Cluster Map',...(r?.steps?{steps:'Step by step'}:{})};

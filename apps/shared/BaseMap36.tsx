@@ -28,7 +28,7 @@ function Preview({id}: { id: string }){
 
 export function BaseMap36({project,change,close,live=false,local=false}: {
   project: ModelResult;
-  change: (...args: any[]) => any;
+  change: (action: string, value: unknown) => void;
   close: () => void;
   local?: boolean;
   live?: boolean;

@@ -6,12 +6,12 @@ import {useBrush} from './Brush.tsx';
 // unequal intervals label this as a chart of category frequencies instead.
 export function ClassBars({title,style,method,links,selected,keys,inspect}: {
   title: string;
-  style: any;
-  method: string;
+  style: ModelResult;
+  method: string | undefined;
   links: ModelResult;
   selected: Set<number>;
   keys: string[];
-  inspect: (...args: any[]) => any;
+  inspect: (value: string | null) => void;
 }){
   const {classes,legend}=style;
   const bars=useMemo(()=>{
@@ -23,7 +23,7 @@ export function ClassBars({title,style,method,links,selected,keys,inspect}: {
       label,color,count,slots:slots[i],x:65+i*dx,w:dx-2,h:count*scale,y:428-count*scale
     }));
   },[style]);
-  const hits=([x1,y1,x2,y2]: [number, number, ModelResult, ModelResult])=>bars.filter((b: ModelResult)=>b.x+b.w>=x1&&b.x<=x2&&428>=y1&&b.y<=y2).flatMap((b: ModelResult)=>b.slots);
+  const hits=([x1,y1,x2,y2]: number[])=>bars.filter((b: ModelResult)=>b.x+b.w>=x1&&b.x<=x2&&428>=y1&&b.y<=y2).flatMap((b: ModelResult)=>b.slots);
   const {bind,overlay}=useBrush(bars,hits,links,(_: unknown,index: number)=>bars[index]?.slots||[]);
   const max=Math.max(...bars.map((b: ModelResult)=>b.count));
   const histogram=method==='geoequal';

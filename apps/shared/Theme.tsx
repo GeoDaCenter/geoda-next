@@ -19,10 +19,10 @@ const counts: [number,number][] = Array.from({ length: 8 }, (_, i) => [i + 2, i 
 // Both hosts use the same controlled fields. Only the Rust response provides
 // the legend and row colors. Changing a variable never issues a brush.
 export function ThemeControls({ theme, onChange, onEdit, part }: {
-  theme: any;
-  onChange: (...args: any[]) => any;
-  onEdit?: (...args: any[]) => any;
-  part?: any;
+  theme: ModelResult;
+  onChange: (value: ModelResult) => void;
+  onEdit?: (name: string) => void;
+  part?: string;
 }) {
   if (!theme) return null;
   const { x, y, field, method, k, columns } = theme;
@@ -104,10 +104,10 @@ export function ThemeControls({ theme, onChange, onEdit, part }: {
 // Only the starter plots share these defaults. An open study always owns its
 // fields. Keep this editor off the main toolbar, including in narrow windows.
 export function OverviewVariables({theme,onChange,standalone,close}: {
-  theme: any;
-  onChange: (...args: any[]) => any;
+  theme: ModelResult;
+  onChange: (settings: ModelResult) => void;
   standalone?: boolean;
-  close?: (...args: any[]) => any;
+  close?: () => void;
 }){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
@@ -130,23 +130,23 @@ export function OverviewVariables({theme,onChange,standalone,close}: {
 }
 // Round only the displayed interval. Class membership and tooltips use the original values.
 export function compactLegend(_legend?: unknown) {
-  return (value: number) => String(Number(Number(value).toFixed(3)));
+  return (value: number | string) => String(Number(Number(value).toFixed(3)));
 }
 
 import {LegendDock,useLegendClick} from './LegendDock.tsx';
 
 export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition, width, onWidth, layerTree }: {
   layerTree?: React.ReactNode;
-  theme: any;
-  onSelect?: (...args: any[]) => any;
-  selected?: any;
-  onEdit?: (...args: any[]) => any;
-  onStyle?: (...args: any[]) => any;
+  theme: ModelResult;
+  onSelect?: (index: number, value?: number) => void;
+  selected?: number[];
+  onEdit?: (name: string) => void;
+  onStyle?: (value: ModelResult | null) => void;
   dock?: boolean;
-  position?: any;
-  onPosition?: (...args: any[]) => any;
-  width?: any;
-  onWidth?: (...args: any[]) => any;
+  position?: number[];
+  onPosition?: (position: number[] | null) => void;
+  width?: number;
+  onWidth?: (width: number, position?: number[]) => void;
 }) {
   const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
   const [chosen,show]=useState<number | null>(null),drag=useRef<ModelResult>(null);
@@ -250,7 +250,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
         );
       })}
       {chosen!==null && onStyle && legend[chosen] && createPortal(<LegendOptions theme={theme} index={chosen} compact={compact}
-        edit={onEdit} inspect={onSelect?(rank: ModelResult)=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>,document.body)}
+        edit={onEdit} inspect={onSelect?(rank: number)=>onSelect(chosen,rank):undefined} apply={onStyle} close={()=>show(null)}/>,document.body)}
     </div>
   );
   return dock?<LegendDock width={width} onWidth={onWidth} position={position} onPosition={onPosition} title={definition?definition.title+' · '+field:field}

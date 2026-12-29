@@ -12,11 +12,11 @@ export {mdsDefaults} from './analysisViews.cjs';
 export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryName,setCategory,intFields}: {
   labelFor: (field: string) => string;
   options: ModelResult;
-  onOptions: (...args: any[]) => any;
+  onOptions: (value: ModelResult) => void;
   fields: string[];
   columns: string[];
-  categoryName: any;
-  setCategory: (...args: any[]) => any;
+  categoryName: string;
+  setCategory: (name: string) => void;
   intFields: string[];
 }){
   const t=usePlotText();
@@ -73,7 +73,7 @@ export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}: {
   labelFor?: (field: string) => string;
   columns: string[];
   options: ModelResult;
-  modify: (...args: any[]) => any;
+  modify: (value: ModelResult) => void;
   label: string;
 }){
   const t=usePlotText();
@@ -128,7 +128,7 @@ export function LocalFit({rows,n}: { rows: {k:number;links:number;density:number
     <p>{t('Shared directed neighbors between the input variables and embedded coordinates. Equal distances favor earlier rows.')}</p>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
       <thead><tr><th>k</th><th>{t('Shared links')}</th><th>{t('Non-zero')}</th><th>{t('Coverage')}</th><th>{t('Textbook')}</th></tr></thead>
-      <tbody>{rows.map(({k,links,density,coverage}: { k: number; links: any; density: number; coverage: number })=><tr key={k} data-fit-k={k}>
+      <tbody>{rows.map(({k,links,density,coverage}: { k: number; links: number; density: number; coverage: number })=><tr key={k} data-fit-k={k}>
         <th scope="row">{k}</th><td>{links}</td><td>{density.toFixed(2)}%</td><td>{coverage.toFixed(2)}%</td>
         <td>{printedCoverage(density,k,n).toFixed(2)}%</td>
       </tr>)}</tbody>
@@ -140,7 +140,7 @@ export function LocalFit({rows,n}: { rows: {k:number;links:number;density:number
 function InspectNeighborhood({result,data,coords,onSelect,selected}: {
   result: ModelResult;
   data: StudyData;
-  coords: any;
+  coords: number[][];
   onSelect: SelectSlots;
   selected: Set<number>;
 }){
@@ -180,23 +180,23 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
   owner: string;
   labelFor: (field: string) => string;
   frame: ModelResult;
-  pause: (...args: any[]) => any;
+  pause: () => void;
   prompt?: boolean;
   result: ModelResult;
   fields: string[];
-  transform: any;
-  coords: any;
+  transform: string;
+  coords: number[][];
   selected: Set<number>;
   run: RunModel;
   data: StudyData;
   category: ModelResult | null;
-  setCategory: (...args: any[]) => any;
+  setCategory: (name: string) => void;
   axes: ModelResult;
-  chooseAxes: (...args: any[]) => any;
+  chooseAxes: (slots: number[]) => void;
   onSelect: SelectSlots;
-  showMap: any;
+  showMap: () => void;
   angles: number[];
-  setAngles: (...args: any[]) => any;
+  setAngles: (slots: number[]) => void;
 }) {
   const t=usePlotText();
   const initialNames=()=>Array.from({length:result.mds?.dimensions??2},(_,i)=>'V'+(i+1));
@@ -314,7 +314,7 @@ function NeighborResults({fit,data,run,onSelect,showMap}: {
   data: StudyData;
   run: RunModel;
   onSelect: SelectSlots;
-  showMap: any;
+  showMap: () => void;
 }){
   const t=usePlotText();
   const [names,setNames]=useState<string[] | null>(null);

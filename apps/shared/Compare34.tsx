@@ -21,16 +21,16 @@ export function Choices({profiles=[],single=false}: {profiles?: {title:string}[]
 
 export function Compare34({x,profiles,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}: {
   x: number[];
-  profiles: any;
+  profiles: {title: string}[];
   result: ModelResult;
   selected: Set<number>;
   onSelect: SelectSlots;
   style: string;
-  shade: (...args: any[]) => any;
-  secondary: any;
-  setSecond: (...args: any[]) => any;
-  bars: any;
-  showBars: (...args: any[]) => any;
+  shade: (name: string) => void;
+  secondary: string;
+  setSecond: (name: string) => void;
+  bars: boolean;
+  showBars: (enabled: boolean) => void;
 }){
   const labels=(c: number,method: string)=>method.startsWith('box')?['Low outlier','First quartile','Second quartile',
     'Third quartile','Fourth quartile','High outlier','No data'][c]:'Class '+(c+1);

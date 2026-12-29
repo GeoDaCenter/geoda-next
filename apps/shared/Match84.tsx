@@ -9,12 +9,12 @@ import {randomSeed128} from './preferences128.mjs';
 const format=(x: number)=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():'—';
 const groups={all:'Matches',both:'Both',only:'Match only',reference:'Reference only'};
 const colors={spatial:'#276f98',attribute:'#793d91',both:'#c33828'};
-const linkType=([s,a]: [ModelResult, number])=>s&&a?'both':s?'spatial':'attribute';
+const linkType=([s,a]: [number, number])=>s&&a?'both':s?'spatial':'attribute';
 
-function Links({geo,detail,hover}: { geo: ModelResult; detail: ModelResult; hover: any }){
+function Links({geo,detail,hover}: { geo: ModelResult; detail: ModelResult; hover: number | null }){
   const [x1,y1]=geo.centers[detail.slot];
   return <g pointerEvents="none">
-    {detail.rows.map(({slot,ranks}: { slot: number; ranks: any })=>{
+    {detail.rows.map(({slot,ranks}: { slot: number; ranks: [number, number] })=>{
       const type=linkType(ranks),[x2,y2]=geo.centers[slot],hot=slot===hover;
       return <g key={slot} stroke={colors[type]} opacity={hover==null||hot?1:.25}>
         <line data-link84={type} {...{x1,y1,x2,y2}} strokeWidth={hot?3:1.5}/>
@@ -28,12 +28,12 @@ function Links({geo,detail,hover}: { geo: ModelResult; detail: ModelResult; hove
 function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
   detail: ModelResult;
   keys: string[];
-  score: any;
+  score: number | null;
   onSelect: SelectSlots;
-  hover: (...args: any[]) => any;
-  back: any;
+  hover: (v: number | null) => void;
+  back: () => void;
   batch: number[];
-  jump: (...args: any[]) => any;
+  jump: (slot: number | null) => Promise<void>;
   busy: boolean;
 }){
   const t=usePlotText();
@@ -55,7 +55,7 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
         <th key={i} aria-sort={sort===i?'ascending':'none'}><button title={t('Sort by '+label.toLowerCase()+' rank')}
           onClick={()=>orderBy(sort===i?null:i)}>{t(i?'Attr.':'Geo')} {sort===i?'↑':'↕'}</button></th>)}
         <th title={t('Geographic distance')}>{t(detail.units)}</th><th title={t(score==null?'Attribute distance':'Squared standardized attribute distance')}>{score==null?t('Distance'):'Σ(Δz)²'}</th></tr></thead>
-      <tbody>{rows.map(({slot,ranks,overallRanks,geographic,squared,attributeDistance}: { slot: number; ranks: any; overallRanks: number[]; geographic: any; squared: any; attributeDistance: any })=>
+      <tbody>{rows.map(({slot,ranks,overallRanks,geographic,squared,attributeDistance}: { slot: number; ranks: [number, number]; overallRanks: number[]; geographic: number; squared: number; attributeDistance: number })=>
         <tr key={slot} data-slot84={slot} data-dist84={geographic} data-squared84={squared} onPointerEnter={()=>hover(slot)}>
           <td><button style={{color:colors[linkType(ranks)]}} onFocus={()=>hover(slot)} onBlur={()=>hover(null)}
             onClick={()=>onSelect([detail.slot,slot],'replace')}>{keys[slot]}</button></td>
@@ -70,25 +70,25 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
 }
 
 export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,correct,MapPanel,config,run,cutoff,busy,wait,warn,fields,transform,distance,...props}: {
-  isGeary: any;
+  isGeary: boolean;
   saved: ModelResult;
   sites: ModelResult;
   geary: ModelResult;
-  setGeary: (...args: any[]) => any;
+  setGeary: (value: ModelResult | null) => void;
   view: ModelResult | null;
-  adjust: any;
-  correct: (...args: any[]) => any;
-  MapPanel: any;
+  adjust: boolean;
+  correct: (enabled: boolean) => void;
+  MapPanel: typeof import('./Neighbor28.tsx').MatchMap;
   config: ModelResult;
   run: RunModel;
-  cutoff: any;
+  cutoff: string;
   busy: boolean;
-  wait: (...args: any[]) => any;
+  wait: (enabled: boolean) => void;
   warn: (message: string) => void;
   fields: string[];
-  transform: any;
-  distance: any;
-  [attribute: string]: any;
+  transform: string;
+  distance: string;
+  data: ModelResult; geo: ModelResult; selected: number[]; onSelect: SelectSlots; result: ModelResult; time: ModelResult; viewport: ModelResult; onPreview: SelectSlots; onCancel: () => void; shapeLayers: React.ReactNode; heat: React.ReactNode; display?: ModelResult;
 }){
   const t=usePlotText();
   const [perms,change]=useState(geary?.permutations||saved?.matchPermutations||999);

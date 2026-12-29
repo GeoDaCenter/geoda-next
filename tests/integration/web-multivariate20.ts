@@ -21,7 +21,7 @@ async function click(sel: string){
   q(sel).scrollIntoView({block:'nearest'});
   await pause();q(sel).click();await pause();
 }
-async function menu(title: string,id: string,parent?: any){
+async function menu(title: string,id: string,parent?: string | null){
   await click('[data-menu="'+title+'"]');
   if(parent)await click('[data-command="'+parent+'"]');
   await click('[data-command="'+id+'"]');
@@ -50,7 +50,7 @@ async function ready(kind: string){
     check(el.dataset.visible==='570',kind+' '+el.dataset.visible);
   }
 }
-async function open(kind: string,facet?: any){
+async function open(kind: string,facet?: unknown){
   await menu('Explore',facet?'conditional-'+facet:kind,facet?'conditional':null);
   if(['bubble','3d','pcp','conditional'].includes(kind)){
     if(kind==='bubble'||kind==='3d'){
@@ -88,7 +88,7 @@ async function counts(kind: string,selector: string,expected: number[]){
 async function run(ctx: ModelResult){
   const rows=(await (await fetch('/Oaxaca.geojson')).json()).features.map((f: ModelResult)=>f.properties);
   const axes=['peduc_20','pserv_20','pepov_20'];
-  const slots=(f: (...args: any[]) => any)=>rows.flatMap((r: number,i: number)=>f(r,i)?[i]:[]);
+  const slots=(f: (row: Record<string, number>, index: number) => boolean)=>rows.flatMap((r: Record<string, number>,i: number)=>f(r,i)?[i]:[]);
   const selected: number[]=[];
   async function linked(expected: number[]){
     await wait(()=>Array.from(ctx.state().selected).join()===expected.join(),'linked '+expected.join());

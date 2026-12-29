@@ -18,7 +18,7 @@ import methods18 from './category18.json';
 const compact=(x: number)=>String(Number(x.toPrecision(6)));
 const replace=(a: number[],i: number,v: string)=>a.map((x,j)=>i===j?v:x);
 
-function SaveCategories({state,query,onClose}: { state: ModelResult; query: RunModel; onClose: () => void }){
+function SaveCategories({state,query,onClose}: { state: ModelResult; query?: RunModel; onClose: () => void }){
   const t=useMapText();
   const [name,rename]=useState('CATEGORIES');
   const [busy,setBusy]=useState(false);
@@ -29,7 +29,7 @@ function SaveCategories({state,query,onClose}: { state: ModelResult; query: RunM
     if(busy)return;
     try{
       setBusy(true);
-      await query(saveRequest(theme,name));
+      await query!(saveRequest(theme,name));
       onClose?.();
     }catch(e){report(errorMessage(e));setBusy(false);}
   }
@@ -67,8 +67,8 @@ function automaticLabel(preview: ModelResult | null,label: string){
 function Distribution({preview,state,query,choose,enabled}: {
   preview: ModelResult | null;
   state: ModelResult;
-  query: RunModel;
-  choose: (...args: any[]) => any;
+  query?: RunModel;
+  choose: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, value: number[], index: number) => void;
   enabled: boolean;
 }){
   const t=usePlotText();
@@ -95,7 +95,7 @@ function Distribution({preview,state,query,choose,enabled}: {
     at+=cuts?100*(widths[i]??0):100;
   });
   const active=bars[hover!];
-  async function output(copy: boolean,size?: any){
+  async function output(copy: boolean,size?: {width: number; height: number; dpi: number}){
     reportImage('');
     try{
       const scene=image??categoryScene(histogram,legend,counts,field,bg,t('Frequency'));
@@ -126,9 +126,9 @@ function Distribution({preview,state,query,choose,enabled}: {
         <button data-cat-image="" disabled={!enabled} onClick={()=>output(false)}>{t('Save Image As…')}</button>
       </>}
     </WindowMenu>
-    {image&&<ImageDimensions box={image} initialWidth={image.width} close={()=>setImage(null)} save={(size: number)=>output(false,size)}/>}
+    {image&&<ImageDimensions box={image} initialWidth={image.width} close={()=>setImage(null)} save={size=>output(false,size)}/>}
     {imageError&&<div role="alert">{t(imageError)}</div>}
-    {saving&&<StudySelection state={state} run={query} close={()=>save(false)}/>}
+    {saving&&<StudySelection state={state} run={query!} close={()=>save(false)}/>}
     <small>{t('Click a bar to select its observations.')}</small>
     <div className="cat-histogram" style={{background:bg,color:darkPaper(bg)?'#eff6ff':'#183347'}}>
     <div className="cat-frequency" data-maximum={maximum}>
@@ -170,7 +170,7 @@ export function MapCategoryDialog({state,field,method,data,close,...props}: {
   method: string;
   data: ModelResult;
   close: () => void;
-  [attribute: string]: any;
+  [attribute: string]: unknown;
 }){
   const ref=useRef<HTMLDialogElement>(null);
   React.useLayoutEffect(()=>{
@@ -186,13 +186,13 @@ export function MapCategoryDialog({state,field,method,data,close,...props}: {
 // The editor has its own reference period, independent of the Time Player.
 // A saved or imported field can refer to a non-current column in its group.
 function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
-  columns: any;
-  time: any;
-  field: any;
-  change: any;
-  candidates?: any;
+  columns: string[];
+  time: ModelResult;
+  field: string;
+  change: (name: string) => void;
+  candidates?: ModelResult | null;
   prompt?: boolean;
-  submit?: any;
+  submit?: (field: string) => void;
 }){
   const t=useMapText();
   const group=!candidates&&groupOf(time,field);
@@ -202,7 +202,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
   return <>
     <label>{t(prompt?'First Variable (X)':'Assoc. Var.')}
       <select id={prompt?'category-initial':'category-variable'} value={field} name="variable"
-        {...(prompt?{size:10,autoFocus:true,style:{height:'auto'},onDoubleClick:()=>submit(field)}:{})}
+        {...(prompt?{size:10,autoFocus:true,style:{height:'auto'},onDoubleClick:()=>submit!(field)}:{})}
         onChange={e=>change(e.target.value)}>
         {choices.map(([f,name]: [string, string])=><option key={f} value={f}>{name}</option>)}
       </select>
@@ -224,9 +224,9 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
 // Keep the same input mounted while a dragged cutoff crosses a neighbour.
 function BreakSlider({breaks,range,index,move}: {
   breaks: string[];
-  range: any;
+  range: ModelResult;
   index: number;
-  move: (...args: any[]) => any;
+  move: (value: string[], index: number) => void;
 }){
   const t=useMapText();
   const numbers=breaks.map(s=>s.trim()?Number(s):NaN);
@@ -248,12 +248,12 @@ function BreakSlider({breaks,range,index,move}: {
 }
 
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}: {
-  state: any;
-  query?: any;
-  owner?: any;
-  send?: any;
+  state: ModelResult;
+  query?: RunModel;
+  owner?: ModelResult;
+  send?: (message: ModelResult) => void;
   onClose: () => void;
-  onStore?: (...args: any[]) => any;
+  onStore?: (value: ModelResult, value2: ModelResult, value3: ModelResult) => void;
   inlineTitle?: boolean;
   target?: string;
 }){
@@ -288,7 +288,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     if(!ready||!name.trim())return;
     setBusy(true);saveFailed('');
     try{
-      await query({model:'save_category_preview',keys:preview.keys,fields:[{field:name.trim(),values:preview.codes}]});
+      await query!({model:'save_category_preview',keys:preview.keys,fields:[{field:name.trim(),values:preview.codes}]});
       saveField(false);
     }catch(e){saveFailed(errorMessage(e))}
     finally{setBusy(false)}
@@ -316,7 +316,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         if(stale)return;
         try{
           if(unique) {
-            const values=candidates??(await current.current({model:'category_sources'})).filter((v: ModelResult)=>v.integer);
+            const values=candidates??(await current.current!({model:'category_sources'})).filter((v: ModelResult)=>v.integer);
             if(stale)return;
             if(!candidates)setCandidates(values);
             if(!values.length)throw Error('Unique Values Map requires an integer field with up to 64 values.');
@@ -330,7 +330,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             const group=live.time?.groups.find((g: ModelResult)=>g.fields.includes(draft.field));
             if(group)options.periods=referencePeriods(group);
           }
-          const result=await current.current({model:'category_preview',options});
+          const result=await current.current!({model:'category_preview',options});
           if(stale)return;
           if(!standard&&!draft.breaks){
             setDraft(seed(draft,result));
@@ -353,13 +353,13 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     try {
       const {field,definition,method,k}=preview?.options||{};
       if(onStore){
-        const theme=await query({model:'category_edit',edit:{action:'store',definition}});
+        const theme=await query!({model:'category_edit',edit:{action:'store',definition}});
         await onStore(definition,field,theme);
         return;
       }
       const update=deleting?{action:'remove',title:draft.prior}:standard?{action:'set',field,method,k}:
         {action:'put',field,definition,prior:draft.prior};
-      const result=await query({model:'category_edit',edit:update});
+      const result=await query!({model:'category_edit',edit:update});
       if(standard){onClose?.();return;}
       if(deleting)setDraft(fresh(result,'new'));
       else setDraft(existing(definition,field));
@@ -372,7 +372,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     const slots: number[]=[];
     classes.forEach((c: number,i)=>{if(c===index)slots.push(i);});
     const mode=e.altKey?'subtract':e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
-    send({owner,phase:'select',base:state.rev,mode,slots});
+    send!({owner,phase:'select',base:state.rev,mode,slots});
   }
   function cut(i: number,value: string){
     edit({breaks:replace(draft.breaks,i,value),source:'manual',boundary:'mixed'});
@@ -541,10 +541,10 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
 
 function VariablePrompt({fields,time,initial,cancel,submit}: {
   fields: string[];
-  time: any;
-  initial: any;
+  time: ModelResult;
+  initial: string;
   cancel: () => void;
-  submit: (...args: any[]) => any;
+  submit: (field: string) => void;
 }){
   const t=useMapText();
   const ref=useRef<HTMLDialogElement>(null);
@@ -564,13 +564,13 @@ function VariablePrompt({fields,time,initial,cancel,submit}: {
 }
 
 function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,error}: {
-  title: any;
-  label: any;
-  initial: any;
-  cancel: any;
-  submit: any;
-  taken?: any;
-  update?: any;
+  title: string;
+  label: string;
+  initial: string;
+  cancel: () => void;
+  submit: (name: string) => void;
+  taken?: ModelResult;
+  update?: (value: string) => void;
   busy?: boolean;
   error?: string;
 }){

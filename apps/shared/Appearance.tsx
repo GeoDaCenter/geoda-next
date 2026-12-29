@@ -22,8 +22,8 @@ export function useAppearance(){
 }
 
 export function Appearance({value,change=chooseAppearance}: {
-  value?: any;
-  change?: any;
+  value?: string | null;
+  change?: (v: string) => void;
 }){
   const choice=useAppearance();
   const zh=useLanguage()==='zh';

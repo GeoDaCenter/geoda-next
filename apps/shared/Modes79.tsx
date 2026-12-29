@@ -4,7 +4,7 @@ import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {swatch} from './Advanced.tsx';
 
-export function ModeControls79({choice,change}: { choice: any; change: (...args: any[]) => any }) {
+export function ModeControls79({choice,change}: { choice: string; change: (name: string) => void }) {
   const t=usePlotText();
   return <section>
     <label>{t('Spectral coordinates')}

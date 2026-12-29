@@ -2,7 +2,7 @@ import type {ModelResult, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
-export function GrowthControls87({settings,change,search}: { settings: ModelResult; change: (...args: any[]) => any; search: any }){
+export function GrowthControls87({settings,change,search}: { settings: ModelResult; change: (value: ModelResult) => void; search: string }){
   const t=usePlotText();
   return <section>
     <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}

@@ -23,7 +23,7 @@ async function click(sel: string){
   q(sel).click();
   await pause();
 }
-async function menu(title: string,id: string,parent?: any){
+async function menu(title: string,id: string,parent?: string | null){
   await click('[data-menu="'+title+'"]');
   if(parent)await click('[data-command="'+parent+'"]');
   await click('[data-command="'+id+'"]');

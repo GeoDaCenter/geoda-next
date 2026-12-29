@@ -6,17 +6,17 @@ import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.cjs';
 
 const title={h:'Horizontal Bins Breaks',v:'Vertical Bins Breaks'};
 export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}: {
-  menu: any;
-  setMenu: (...args: any[]) => any;
+  menu: ModelResult;
+  setMenu: (value: ModelResult) => void;
   recipe: ModelResult;
-  axes: any;
-  apply: (...args: any[]) => any;
+  axes: ModelResult;
+  apply: (value: ModelResult) => void;
   profiles?: ModelResult[];
-  create: (...args: any[]) => any;
+  create: (value: ModelResult) => void;
 }){
   const t=usePlotText();
   const {axis,method}=menu;
-  const sub=(axis: string,method?: any)=>setMenu({...menu,page:'bins',axis,method});
+  const sub=(axis: string,method?: unknown)=>setMenu({...menu,page:'bins',axis,method});
   if(!axis)return <>
     {['v','h'].map(key=><button key={key} data-submenu={key} disabled={!recipe[key==='v'?'verticalField':'horizontalField']||axes[key==='v'&&recipe.horizontalField?1:0]?.text}
       onClick={()=>sub(key)}>{t(title[key as keyof typeof title])}</button>)}
@@ -40,13 +40,13 @@ export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}
 }
 
 export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
-  axis: any;
+  axis: string;
   split: ModelResult;
   state: ModelResult;
   owner: string;
   onSelect: SelectSlots;
   run: RunModel;
-  apply: (...args: any[]) => any;
+  apply: (value: ModelResult) => void;
   close: () => void;
 }){
   const recipe=split.recipe;
@@ -63,7 +63,7 @@ export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
     }}/>;
 }
 
-export function Precision({recipe,apply,close}: { recipe: ModelResult; apply: (...args: any[]) => any; close: () => void }){
+export function Precision({recipe,apply,close}: { recipe: ModelResult; apply: (value: ModelResult) => void; close: () => void }){
   const t=usePlotText();
   const [digits,set]=useState(String(recipe.axisDigits??3));
   return <form role="dialog" className="lisa-popup" aria-label={t('Set Display Precision')}

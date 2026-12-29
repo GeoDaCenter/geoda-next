@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {SelectionMode, ModelResult, SelectSlots, RunModel} from './types.ts';
 import React, { useMemo, useRef, useState } from 'react';
 import {clusterMapKinds} from './clusterViews.cjs';
 import {usePlotText} from './locale.tsx';
@@ -11,9 +11,9 @@ export const hierarchyDefaults=(chapter: boolean)=>({linkage:'ward',distance:'eu
 const links={single:'Single-linkage',ward:"Ward’s-linkage",complete:'Complete-linkage',average:'Average-linkage'};
 export const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'Raw',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'};
 export const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
-export const describe=({linkage,transform,distance}: { linkage: any; transform: any; distance: any })=>[links[linkage as keyof typeof links],transforms[transform as keyof typeof transforms],distances[distance as keyof typeof distances]];
+export const describe=({linkage,transform,distance}: { linkage: string; transform: string; distance: string })=>[links[linkage as keyof typeof links],transforms[transform as keyof typeof transforms],distances[distance as keyof typeof distances]];
 
-export function HierarchySettings({options,change,rows}: { options: ModelResult; change: (...args: any[]) => any; rows: number }){
+export function HierarchySettings({options,change,rows}: { options: ModelResult; change: (value: ModelResult) => void; rows: number }){
   const t=usePlotText();
   const select=(field: string,title: string,values: ModelResult,disabled=false)=><div>
     <span id={'hierarchy-'+field+'-label'}>{t(title)}</span>
@@ -39,18 +39,18 @@ export function HierarchySettings({options,change,rows}: { options: ModelResult;
 }
 
 export function saveMembership(keys: string[],result: ModelResult,field: string,show=false){
-  const name=field.trim(),save: {model:string; keys:any; fields:any[]; resultView?:object}={model:'save_mds',keys,fields:[{field:name,values:result.labels}]};
+  const name=field.trim(),save: {model:string; keys:string[]; fields:unknown[]; resultView?:object}={model:'save_mds',keys,fields:[{field:name,values:result.labels}]};
   if(show&&clusterMapKinds.includes(result.model))save.resultView={kind:'clusterMap',method:result.model,
     field:name,...(result.model==='ward'?{k:result.k}:{})};
   return save;
 }
 export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}: {
-  data: any;
-  result: any;
+  data: ModelResult;
+  result: ModelResult;
   run: RunModel;
-  output?: any;
-  onSaved?: (...args: any[]) => any;
-  onSaveError?: (...args: any[]) => any;
+  output?: [string, (value: string) => void];
+  onSaved?: () => void;
+  onSaveError?: () => void;
 }){
   const t=usePlotText();
   const mapLimit=['azp','maxp'].includes(result.model)&&new Set(result.labels).size>64;
@@ -111,22 +111,22 @@ export function leafSlots(tree: ModelResult,[left,top,right,bottom]: number[],he
   });
 }
 export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}: {
-  display?: any;
-  result: any;
-  keys: any;
-  selected: any;
+  display?: ModelResult | false | null;
+  result: ModelResult;
+  keys: string[];
+  selected: Set<number>;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
   onCut?: (k: number) => void;
-  dot: any;
-  highlight: any;
-  mode: any;
-  distanceCut?: any;
-  onDistance?: (...args: any[]) => any;
+  dot: (i: number) => string;
+  highlight: string;
+  mode: SelectionMode;
+  distanceCut?: number;
+  onDistance?: (index: number) => void;
 }){
   const t=usePlotText();
-  const top=display?.orientation==='top';
+  const top=display&&display.orientation==='top';
   const {n,merges,labels}=r;
   const [expanded,expand]=useState(false),[summary,summarize]=useState(false);
   const membership=useMemo(()=>{
@@ -148,7 +148,7 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
   const [dragDistance,moveDistance]=useState<number | null>(null);
   const distance=Number.isFinite(distanceCut)&&!!onDistance;
   const limit=merges.at(-1)[2]||1;
-  const current=dragDistance??distanceCut;
+  const current=dragDistance??distanceCut!;
   const x=distance?452-432*Math.min(current/limit,1):cutPosition(merges,n,r.k);
   const interactive=!!r.cuts?.length && !!onCut;
   function shift(e: React.PointerEvent<HTMLElement | SVGElement>,finish=false){
@@ -166,10 +166,10 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
   }
   return <>
     {!display&&<h3>{t('Dendrogram')}</h3>}
-    <div data-tree-view="" hidden={display&&display.page!=='tree'} style={expanded?{position:'absolute',inset:0,zIndex:14,background:'Canvas',padding:18,overflow:'auto'}:undefined}
+    <div data-tree-view="" hidden={!!display&&display.page!=='tree'} style={expanded?{position:'absolute',inset:0,zIndex:14,background:'Canvas',padding:18,overflow:'auto'}:undefined}
       onKeyDown={e=>{if(e.key==='Escape'&&expanded){e.stopPropagation();expand(false)}}}>
     <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',paddingBottom:6}}>
-      <button type="button" data-tree-chart="" hidden={display&&!summary} aria-pressed={!summary} onClick={()=>summarize(false)}>{t('Dendrogram')}</button>
+      <button type="button" data-tree-chart="" hidden={!!display&&!summary} aria-pressed={!summary} onClick={()=>summarize(false)}>{t('Dendrogram')}</button>
       <button type="button" data-tree-summary="" aria-pressed={summary} onClick={()=>summarize(true)}>{t(display?'Membership':'Summary')}</button>
       {display&&<label>{t('Leaves')} <select data-tree-direction="" value={display.orientation} onChange={e=>display.orient(e.target.value)}>
         <option value="right">{t('Right')}</option><option value="top">{t('Top')}</option>
@@ -190,7 +190,7 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
     {distance&&<p>{t('Drag the dashed cutoff to recalculate clusters')} · ε {current.toFixed(4)}</p>}
     {interactive && <p>{t('Drag the dashed cut line or change Number of Clusters. Brush the leaves or click a branch.')}</p>}
     {!r.cuts?.length && r.options && <p>{t('Choose the number of clusters and run again to change this cut.')}</p>}
-    <svg className="md-tree" {...(top?{}:brush.bind)} viewBox={top?'0 0 '+(height+20)+' 500':(display?.leafIds?'0 0 552 ':'0 0 500 ')+(height+(distance?60:20))}
+    <svg className="md-tree" {...(top?{}:brush.bind)} viewBox={top?'0 0 '+(height+20)+' 500':(display&&display.leafIds?'0 0 552 ':'0 0 500 ')+(height+(distance?60:20))}
       style={{...brush.bind.style,maxHeight:expanded?'none':display?undefined:Math.min(900,height+60),height:expanded?'max(68vh,'+Math.min(height,3500)+'px)':undefined}} aria-label={t('Select a branch')}>
       <g {...(top?brush.bind:{})} transform={top?'translate(0 500) rotate(-90)':undefined}>
       {top&&<rect width={500} height={height+20} fill="transparent"/>}
@@ -214,7 +214,7 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
           <title>{t('Cluster')+' '+labels[ids[0]]+' · '+(ids.length===1?'ID '+keys[ids[0]]:ids.length+' '+t('observations'))}</title>
         </rect>;
       })}
-      {display?.leafIds&&!top&&bins.map(([slot],i)=>
+      {display&&display.leafIds&&!top&&bins.map(([slot],i)=>
         <text key={i} data-leaf-key={keys[slot]} textAnchor="start" x={490} fontSize={10} y={13+height*i/(bins.length-1)}
           fill="currentColor" pointerEvents="none">{String(keys[slot]).slice(0,8)}</text>)}
       {distance&&<g transform={'translate(0 '+(height+19)+')'} fill="currentColor" fontSize="11">

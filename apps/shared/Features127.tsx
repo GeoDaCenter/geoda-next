@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, ModelResult, SelectSlots} from './types.ts';
 import React from 'react';
 import {Regions} from './Advanced.tsx';
 
@@ -7,11 +7,11 @@ const labels={attributes:'Attributes',x:'+ X',y:'+ Y',xy:'+ X and Y'};
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function Features127({fits,axis,change,data,selected,onSelect,onPreview,onCancel}: {
-  fits: any;
+  fits: ModelResult;
   axis: string;
-  change: any;
-  data: any;
-  selected: any;
+  change: (value: string) => void;
+  data: StudyData;
+  selected: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;

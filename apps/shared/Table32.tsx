@@ -7,8 +7,8 @@ import {usePlotText} from './locale.tsx';
 export function TimeOperands32({time,settings,change,resultGroup}: {
   time: ModelResult;
   settings: ModelResult;
-  change: (...args: any[]) => any;
-  resultGroup: any;
+  change: (value: ModelResult) => void;
+  resultGroup: ModelResult;
 }){
   const t=usePlotText();
   if(!time?.groups?.length)return null;

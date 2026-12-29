@@ -4,7 +4,7 @@ import React from 'react';
 
 // The serial solver tries to improve the incumbent first. Only proposals
 // that did not beat it consume a random draw.
-export function Acceptance83({steps,index,pick}: { steps: {temperature:number; audit:ModelResult}[]; index: number; pick: (...args: any[]) => any }){
+export function Acceptance83({steps,index,pick}: { steps: {temperature:number; audit:ModelResult}[]; index: number; pick: (index: number) => void }){
   const tr=usePlotText();
   const {audit,temperature}=steps[index];
   const {direct,accepted,tests}=audit;

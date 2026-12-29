@@ -62,8 +62,8 @@ export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
 
 export function LinkRange({result,minimum,setMinimum,onSelect}: {
   result: ModelResult;
-  minimum: any;
-  setMinimum: (...args: any[]) => any;
+  minimum: string;
+  setMinimum: (name: string) => void;
   onSelect: SelectSlots;
 }){
   const {matrix,ids,entry}=result;
@@ -88,11 +88,11 @@ export function LinkRange({result,minimum,setMinimum,onSelect}: {
 }
 
 export function RateExtrema({comparison,rows,onSelect,mode,risk}: {
-  comparison: any;
+  comparison: ModelResult;
   rows: ModelResult[];
   onSelect: SelectSlots;
   mode: SelectionMode;
-  risk: any;
+  risk: boolean;
 }){
   const t=usePlotText();
   if(!comparison)return null;

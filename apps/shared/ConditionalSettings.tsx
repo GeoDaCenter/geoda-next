@@ -4,21 +4,21 @@ import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
 
 export function ConditionalSettings({panel,close,style,set,digits,setDigits,intervals,setIntervals,n}: {
-  panel: any;
+  panel: string;
   close: () => void;
   style: ModelResult;
-  set: (...args: any[]) => any;
-  digits: any;
-  setDigits: (...args: any[]) => any;
-  intervals: any;
-  setIntervals: (...args: any[]) => any;
+  set: (patch: ModelResult) => void;
+  digits: number;
+  setDigits: (index: number) => void;
+  intervals: number;
+  setIntervals: (index: number) => void;
   n: number;
 }){
   const t=usePlotText();
   if(panel==='axes')return <PrecisionDialog axes digits={style.axisDigits} fixed={style.axisFixed}
-    apply={(axisDigits: ModelResult,axisFixed: ModelResult)=>set({axisDigits,axisFixed})} close={close}/>;
+    apply={(axisDigits,axisFixed)=>set({axisDigits,axisFixed})} close={close}/>;
   if(panel==='digits')return <PrecisionDialog digits={digits} max={6} fixed={style.displayFixed}
-    apply={(v: number,displayFixed: ModelResult)=>{setDigits(v);set({displayFixed})}} close={close}/>;
+    apply={(v,displayFixed)=>{setDigits(v);set({displayFixed})}} close={close}/>;
   const title=t('Intervals in the Histogram');
   return <PlotDialog title={title} close={close}>
     <form onSubmit={e=>{e.preventDefault();setIntervals((e.currentTarget.elements.namedItem("intervals") as HTMLInputElement).valueAsNumber);close()}}>

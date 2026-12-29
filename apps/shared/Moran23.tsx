@@ -68,17 +68,17 @@ function moranPng(root: HTMLDivElement | null,plots: ModelResult,bg: string){
   return new Promise<Blob>((resolve,reject)=>image.toBlob(blob=>blob?resolve(blob):reject(Error('Could not encode the plot.')),'image/png'));
 }
 
-const unbrushed: ModelResult[]=[];
-function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}: {
-  panel: any;
+const unbrushed: number[]=[];
+export function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}: {
+  panel: string;
   fit: ModelResult;
-  isolates: any;
-  axis: any;
+  isolates?: number;
+  axis: string[];
   sharedScale?: ModelResult;
   settings: ModelResult;
   data: StudyData;
-  probe: any;
-  exportPlot: any;
+  probe?: boolean;
+  exportPlot?: ModelResult;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -92,7 +92,7 @@ function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPl
     columns:{[axis[0]]:fit.z,[axis[1]]:fit.lag},kind:'SCATTER',standard:true,contextMenu:true,
     sharedScale,fixed,axisDigits:sharedScale?.whole?0:axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
   }),[fit,axis,sharedScale,shape,fixed,axisDigits,origin,panel,color,bg,settings.point,night,t]);
-  function line(ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: any; h: any; dx: number[]; dy: number[] }){
+  function line(ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] }){
     if(!linear)return;
     const Y=(t: number)=>y+h*(dy[1]-fit.intercept-t*fit.i)/(dy[1]-dy[0]);
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -102,7 +102,7 @@ function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPl
   return <div className="mor-panel" data-moran-panel={panel} data-moran-bound={sharedScale?.limits[1]} style={{'--moran-paper':bg}}>
     <header style={{color:dark?'#d9e4ff':palette[panel as keyof typeof palette]}}>
       <span>{t(description[panel as keyof typeof description])} {fit&&'· '+fit.n}
-        {panel==='full'&&isolates>0&&<span data-moran-excluded={isolates}> · {isolates} {t('isolates excluded')}</span>}
+        {panel==='full'&&isolates!>0&&<span data-moran-excluded={isolates}> · {isolates} {t('isolates excluded')}</span>}
       </span>
       <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?t('Slope'):t('Moran’s I')} = {format(fit?.i,digits)}</strong>
     </header>
@@ -112,9 +112,9 @@ function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPl
 }
 
 function Reference({observed,random,simulate,busy}: {
-  observed: any;
+  observed: number;
   random: ModelResult;
-  simulate: (...args: any[]) => any;
+  simulate: () => void;
   busy: boolean;
 }){
   const t=usePlotText(),dark=useDark(),[menu,place]=useState<ModelResult | null>(null);
@@ -165,9 +165,9 @@ function Reference({observed,random,simulate,busy}: {
 
 export function Variable({data,time,field,onChange,id='moran23-variable'}: {
   data: StudyData;
-  time: any;
+  time: ModelResult;
   field: string;
-  onChange: (...args: any[]) => any;
+  onChange: (v: string[]) => void;
   id?: string;
 }){
   return <VariableLists single variableId={id} periodId={id+'-period'} fields={[field]} {...{data,time,onChange}}/>;
@@ -204,18 +204,18 @@ const css=`
 `;
 
 export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
-  linkedTitle?: any;
-  view: any;
-  epoch: any;
-  owner: any;
+  linkedTitle?: string;
+  view: ModelResult;
+  epoch: number;
+  owner: string;
   record: RecordView;
-  initialFit?: any;
-  kind: any;
-  data: any;
-  time: any;
-  activeWeights?: any;
-  weightNames?: any;
-  selected: any;
+  initialFit?: ModelResult;
+  kind: string;
+  data: StudyData;
+  time: ModelResult;
+  activeWeights?: ModelResult;
+  weightNames?: ModelResult;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
@@ -291,7 +291,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     (name===''||name==='@rook'||name==='@knn'&&validGeography(settings)||weightNames.includes(name));
   const spec=(params: ModelResult)=>moranRequest({...settings,weights:name},{kind,fields,...params});
   function reset(){replay.current=null;first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
-  function change(v: number){reset();choose(v);}
+  function change(v: string[]){reset();choose(v);}
   function update(patch: ModelResult){set((old: ModelResult)=>({...old,...patch}));}
   function show(view: string){
     if(view==='Compare Periods'||view==='Compare Rates'){
@@ -351,7 +351,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       selected:result.selected?.i??null,other:result.other?.i??null,random:random?inference:null,
       derived:save?.[0]??null,...(data.keys.length<=5000?{members:{keys:data.keys,isolateSlots:result.isolateSlots,z:full.z,lag:full.lag,quadrant:full.quadrant,derived:save?.[1]}}:{})});
   },[result,random,settings,time]);
-  async function task(fn: (...args: any[]) => any){
+  async function task(fn: () => void){
     warn('');wait(true);
     try{await fn();}catch(e){warn(errorMessage(e));}finally{wait(false);}
   }

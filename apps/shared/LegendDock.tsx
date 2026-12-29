@@ -10,7 +10,7 @@ export function useLegendClick(scope: string | false){
   useLayoutEffect(()=>cancel,[scope]);
   return {
     cancel,
-    select(event: ModelResult,action: (...args: any[]) => any){
+    select(event: ModelResult,action: () => void){
       cancel();
       if(!scope||!event.detail)action();
       else if(event.detail===1)timer.current=window.setTimeout(action,420);

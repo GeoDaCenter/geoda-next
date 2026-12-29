@@ -185,25 +185,25 @@ export const css=`
 `;
 
 function GeoMap({type,navigation,base,stack,graph,appearance,border,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}: {
-  type: any;
-  navigation?: any;
-  base?: any;
-  stack?: any;
-  graph?: any;
-  appearance?: any;
-  border?: any;
-  boxValues?: any;
-  geo?: any;
-  keys?: any;
-  selected?: any;
+  type: string;
+  navigation?: ModelResult;
+  base?: ModelResult;
+  stack?: ModelResult;
+  graph?: ModelResult;
+  appearance?: ModelResult;
+  border?: ModelResult | null;
+  boxValues?: ModelResult;
+  geo: ModelResult;
+  keys: string[];
+  selected?: Set<number> | number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  result?: any;
-  view?: any;
-  slots?: any;
-  overlay?: any;
-  shape?: any;
+  result: ModelResult;
+  view: ModelResult;
+  slots?: number[];
+  overlay?: ModelResult;
+  shape?: string;
   outlines?: boolean;
   contextId?: string;
   fit?: boolean;
@@ -244,7 +244,7 @@ function GeoMap({type,navigation,base,stack,graph,appearance,border,boxValues,ge
 
 // A normal univariate map has one legend and one export target. Split
 // panels and cross-statistic comparisons retain their own legends.
-function ClusterGrid({split,setPage,...props}: { split: ModelResult; setPage: (...args: any[]) => any; [attribute: string]: any }){
+function ClusterGrid({split,setPage,...props}: { split: ModelResult; setPage: (index: number) => void; display?: ModelResult | null; geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown }){
   const id=React.useId();
   const backdrop=useMemo(()=>props.geo.paths.join(' '),[props.geo]);
   const active=new Set(props.selected);
@@ -273,7 +273,7 @@ function ClusterGrid({split,setPage,...props}: { split: ModelResult; setPage: (.
       {y&&<div className="lm-y">{label(y)}{ticks(y,split.rows,true)}</div>}
       <div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+',minmax(0,1fr))',
         gridTemplateRows:'repeat('+split.rows+',minmax(0,1fr))'}}>
-        {split.groups.map(({label,slots,cell}: { label: string; slots: number[]; cell: any },index: number)=>{
+        {split.groups.map(({label,slots,cell}: { label: string; slots: number[]; cell: number },index: number)=>{
           const i=cell??index;
           const n=slots.filter(slot=>active.has(slot)).length;
           return <div className="lisa-cell" key={i}>
@@ -291,9 +291,10 @@ function ClusterGrid({split,setPage,...props}: { split: ModelResult; setPage: (.
 }
 
 function MoranPanel({type,display,...props}: {
-  type: any;
-  display?: any;
-  [prop: string]: any;
+  type: string;
+  split?: ModelResult | null;
+  display: ModelResult;
+  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [prop: string]: unknown;
 }){
   const t=useLisaText();
   const {view,selected,onSelect,result,keys}=props;
@@ -349,7 +350,7 @@ function MoranPanel({type,display,...props}: {
     <div ref={tools}>
         {draft&&<div className="lm-menu lm-colors" role="dialog" aria-label={titles[type as keyof typeof titles]+' colors'}>
           <b>{title} · {t('Color')}</b>
-          {legend.filter((row: ModelResult)=>row.i>=0).map(({i,label,paletteIndex=i}: { i: number; label: string; paletteIndex?: any })=>
+          {legend.filter((row: ModelResult)=>row.i>=0).map(({i,label,paletteIndex=i}: { i: number; label: string; paletteIndex?: number })=>
             <label key={i}><input aria-label={label} type="color" value={draft[paletteIndex]}
               onChange={e=>edit(draft.map((c: number,j: number)=>j===paletteIndex?e.target.value:c))}/>{t(label)}</label>)}
           <div><button onClick={()=>edit(lisaStyle(result.kind)[type==='cluster'?'clusterColors':'significanceColors'].slice())}>{t('Reset')}</button>
@@ -378,7 +379,7 @@ function MoranPanel({type,display,...props}: {
   </div>;
 }
 
-export function PairMap({type,panel}: { type: string; panel: any }){
+export function PairMap({type,panel}: { type: string; panel: Omit<React.ComponentProps<typeof GeoMap>, "type"> & {selected: number[]; onSelect: SelectSlots} }){
   const t=useLisaText();
   const {view,selected,onSelect}=panel;
   const tally: Record<string, number>={};
@@ -403,13 +404,14 @@ function pairSettings(right: ModelResult,type: string){
 }
 
 export function Panel({type,split,caption,...props}: {
-  type: any;
-  split: any;
-  caption?: any;
-  [prop: string]: any;
+  type: string;
+  split?: ModelResult | null;
+  caption?: string;
+  display?: ModelResult | null;
+  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [prop: string]: unknown;
 }){
   const t=useLisaText();
-  if(props.display)return <MoranPanel {...props} type={type} split={split}/>;
+  if(props.display)return <MoranPanel {...props} type={type} display={props.display} split={split}/>;
   const {view,selected,onSelect}=props;
   const tally: Record<string, number>={};
   for(const i of selected)tally[view[type][i] as keyof typeof tally]=(tally[view[type][i] as keyof typeof tally]||0)+1;
@@ -436,7 +438,7 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
   onPreview: SelectSlots;
   onCancel: () => void;
   selected: number[];
-  probe: any;
+  probe: boolean;
 }){
   const t=usePlotText();
   const options=useMemo(()=>{
@@ -446,7 +448,7 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
     return {kind:'SCATTER',t,columns,names,origin:!result.center,fixed:true,standard:true,axisDigits:1,
       shape:'rectangle',curve:[],point:'#327bab',contextMenu:true};
   },[result,t]);
-  function overlay(ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: any; h: any; dx: number[]; dy: number[] }){
+  function overlay(ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] }){
     if(!result.center)return;
     const [z,lag]=result.center.reference;
     const a=x+w*(z-dx[0])/(dx[1]-dx[0]),b=y+h*(dy[1]-lag)/(dy[1]-dy[0]);
@@ -468,19 +470,19 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
 }
 
 export function ConditionalVariables({variables:{columns,text,time},field,recipe,apply,close,allowInline=false,inline=false,busy,error}: {
-  variables: any;
-  field: any;
-  recipe?: any;
-  apply: any;
-  close: (...args: any[]) => any;
+  variables: ModelResult;
+  field: string;
+  recipe?: ModelResult;
+  apply: (value: ModelResult) => void;
+  close: () => void;
   allowInline?: boolean;
   inline?: boolean;
   busy?: boolean;
   error?: string;
 }){
   const t=usePlotText();
-  const [x,setX]=useState({field:recipe?.horizontalField??(recipe?.verticalField?'':field),method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
-  const [y,setY]=useState({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
+  const [x,setX]=useState<ModelResult>({field:recipe?.horizontalField??(recipe?.verticalField?'':field),method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
+  const [y,setY]=useState<ModelResult>({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
   const [separate,detach]=useState(!inline);
   return <fieldset className="lisa-popup" data-lisa-variables="" role="dialog" aria-label={t('Conditional LISA Map Variables')}
       disabled={busy} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
@@ -504,9 +506,9 @@ export function ConditionalVariables({variables:{columns,text,time},field,recipe
 }
 
 function Axis({axis,value,update,columns,text,time}: {
-  axis: any;
+  axis: string;
   value: ModelResult;
-  update: (...args: any[]) => any;
+  update: (value: ModelResult) => void;
   columns: Record<string, number[]>;
   text: string;
   time: ModelResult;
@@ -541,13 +543,13 @@ function Axis({axis,value,update,columns,text,time}: {
 }
 
 export function Lisa26(props: ModelResult){
-  const [plot,openPlot]=useState(()=>scatterOnly(props.view));
+  const [plot,openPlot]=useState<ModelResult | null>(()=>scatterOnly(props.view));
   if(plot)return <Moran23 {...props as React.ComponentProps<typeof Moran23>} view={plot} kind={plot.kind}
     record={(...[fields,options,summary])=>props.record?.(fields,options&&{...options,resultKind:plot.kind},summary)}/>;
   return <LisaStudy {...props as React.ComponentProps<typeof LisaStudy>} openPlot={openPlot}/>;
 }
 
-export function LisaPeriodNotice({issue,time}: { issue: any; time: ModelResult }){
+export function LisaPeriodNotice({issue,time}: { issue: ModelResult | null; time: ModelResult }){
   const t=usePlotText();
   if(!issue||!time)return null;
   const {missingPeriods,conflicts}=issue;
@@ -559,10 +561,10 @@ export function LisaPeriodNotice({issue,time}: { issue: any; time: ModelResult }
 }
 
 export function FieldTimeOptions({time,fields,flags,update}: {
-  time: any;
+  time: ModelResult;
   fields: string[];
   flags: boolean[];
-  update: (...args: any[]) => any;
+  update: (flags: boolean[]) => void;
 }){
   const t=usePlotText();
   return fields.map((name,i)=>groupOf(time,name)&&<label key={name}>
@@ -572,17 +574,17 @@ export function FieldTimeOptions({time,fields,flags,update}: {
 }
 
 function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
-  openPlot: (...args: any[]) => any;
+  openPlot: (value: ModelResult) => void;
   kind: string;
   data: StudyData;
-  profiles: any;
+  profiles: ModelResult[];
   time: ModelResult;
   owner: string;
   epoch: number;
-  view: any;
+  view: ModelResult;
   initialResult: ModelResult;
   record: RecordView;
-  activeWeights: any;
+  activeWeights: ModelResult;
   weightNames?: string[];
   selected: number[];
   onSelect: SelectSlots;
@@ -604,11 +606,11 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
   const [writeIndicators,setWriteIndicators]=useState(!saved);
-  const [options,setOptions]=useState(()=>({
+  const [options,setOptions]=useState<ModelResult>(()=>({
     quantiles:saved?.quantiles??[{k:5,at:1,field:'QT'}],noColocation:saved?.noColocation??false,upperTail:saved?.upperTail??false
   }));
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
-  const [knn,configure]=useState(()=>saved?.weights==='@knn'?
+  const [knn,configure]=useState<ModelResult>(()=>saved?.weights==='@knn'?
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [fields,choose]=useState(()=>initial?initial.fields:advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
   const [name,pick]=useState(saved?saved.weights:activeWeights||(advanced?'@knn':''));
@@ -682,8 +684,8 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const [syncSecond,followSecond]=useState(saved?.syncSecond??true);
   const [syncFields,setSyncFields]=useState(()=>saved?.syncFields??fields.map(()=>true));
   const multiTime=multi&&result&&!other&&result.fields.some((f: string)=>groupOf(time,f));
-  function updateSyncFields(flags: number[]){
-    pendingTime.current=flags.some((v: number,i)=>v&&!syncFields[i]);
+  function updateSyncFields(flags: boolean[]){
+    pendingTime.current=flags.some((v: boolean,i)=>v&&!syncFields[i]);
     setSyncFields(flags);
   }
   const timeTarget=result&&!other&&time?lisaPeriods(time,kind,result.fields,{sync,syncSecond,syncFields,...split?.recipe}):null;
@@ -794,7 +796,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     if(!keepAxes){condition(null);pendingAxes.current=null}
     show('');
   }
-  function change(v: number[]){
+  function change(v: string[]){
     reset();
     if(multi)setSyncFields(v.map((name)=>syncFields[fields.indexOf(name)]??true));
     choose(v);
@@ -813,7 +815,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   }
   const request=(action: string,params: ModelResult)=>run({model:'weights22',options:name==='@knn'?
     {action,name:'',params:{...params,knn}}:{action,name,params}});
-  async function execute(fn: (...args: any[]) => any){
+  async function execute(fn: () => void){
     if(busy||running.current)return false;
     running.current=true;
     wait(true);warn('');
@@ -906,7 +908,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       compare(null);condition(null);showSensitivity(false);setGroups(null);inspectBox(next);
     });
   }
-  async function computeRight(base: ModelResult,{compareKind,compareField,compareSecond,medianAxes='legacy',compareStandard=true}: { compareKind: any; compareField: any; compareSecond: any; medianAxes?: string; compareStandard?: boolean }){
+  async function computeRight(base: ModelResult,{compareKind,compareField,compareSecond,medianAxes='legacy',compareStandard=true}: { compareKind: string; compareField: string; compareSecond: string; medianAxes?: string; compareStandard?: boolean }){
     const {seed,ranges,permutations,inference}=base;
     if(compareKind==='reverse')compareKind='localBi';
     const refs=compareKind==='localBi'?fields.slice().reverse():['ebLocal','diffLocal'].includes(compareKind)?
@@ -954,7 +956,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   async function scopeRows(key: string,cores=view?.cores??[]){
     return key==='cores'?cores:(await request('lisaSelect',{cores}))[key];
   }
-  function expand(key: string,cores?: any){
+  function expand(key: string,cores?: number[]){
     return execute(async()=>onSelect(await scopeRows(key,cores),'replace'));
   }
   function conditional(options: ModelResult){
@@ -1002,7 +1004,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       await run({model:'save_lisa',keys:data.keys,fields});
     });
   }
-  const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel,shape,setShape};
+  const mapProps={geo,result:result!,view:view!,keys:data.keys,selected,onSelect,onPreview,onCancel,shape,setShape};
   const pair=paired&&result&&other&&view&&otherView&&{...paired,type:pairType,
     left:{...mapProps,status,columns:data.columns,caption:comparisonTitle(result)+' · '+titles[pairType as keyof typeof titles]},
     right:{...mapProps,status,columns:data.columns,view:otherView,result:other,caption:comparisonTitle(other)+' · '+titles[pairType as keyof typeof titles]+

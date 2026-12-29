@@ -15,24 +15,25 @@ import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
 export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFiles, onPackage, onWeb, onTable, onPractice, onRecent}: {
-  entry: any;
-  queryDatabase?: any;
-  onFile: (...args: any[]) => any;
-  onSample: (...args: any[]) => any;
+  entry: ModelResult | string;
+  queryDatabase?: (input: ModelResult) => Promise<ModelResult>;
+  onFile: (name: string) => void;
+  onSample: (name: string) => void;
   onClose: () => void;
-  onFiles: (...args: any[]) => any;
-  onPackage?: (...args: any[]) => any;
-  onWeb?: (...args: any[]) => any;
-  onTable: (...args: any[]) => any;
-  onPractice?: (...args: any[]) => any;
-  onRecent?: (...args: any[]) => any;
+  onFiles: (files: File[]) => void;
+  onPackage?: (bytes: BlobPart, layer: string | null, kind: string) => Promise<ModelResult | void>;
+  onWeb?: (bytes: BlobPart, classic?: ModelResult) => Promise<unknown>;
+  onTable: (bytes: BlobPart) => void;
+  onPractice?: (name: string) => Promise<ModelResult | ArrayBuffer | undefined> | void;
+  onRecent?: (action: string, id?: string) => Promise<ModelResult[]>;
 }) {
   const t=usePlotText();
-  const adding=entry?.overlay===true;
+  const options=typeof entry === 'string' ? undefined : entry;
+  const adding=options?.overlay===true;
   const [error,warning]=useState('');
   const folderInput=useRef<HTMLInputElement>(null);
   const [folder,setFolder]=useState<ModelResult | null>(null),[reading,setReading]=useState(false);
-  const activeDb=entry?.database||folder;
+  const activeDb=options?.database||folder;
   async function selectFolder(event: React.ChangeEvent<HTMLInputElement>){
     const files=Array.from(event.target.files??[]);
     event.target.value='';
@@ -40,12 +41,12 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
     setReading(true);warning('');
     try{
       const db=await require('./gdb209.cjs').folder(files);
-      setFolder({...db,gdb:true,layer:entry?.layer});
+      setFolder({...db,gdb:true,layer:options?.layer});
     }catch(e){warning(t(errorMessage(e)))}
     finally{setReading(false)}
   }
   const [over,drag]=useState(false);
-  const [format,setFormat]=useState(entry==='project'?'project':entry?.format||'');
+  const [format,setFormat]=useState(entry==='project'?'project':options?.format||'');
   const [pair,setPair]=useState<File[] | null>(null);
   function drop(e: React.DragEvent<HTMLElement>){
     e.preventDefault();
@@ -66,12 +67,14 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
   }
   const ref = useRef<HTMLDialogElement>(null);
   const [filter,setFilter]=useState({query:'',volume:'all',chosen:'Carjackings'});
-  const [driver,setDriver]=useState(entry?.driver||'local');
+  const [driver,setDriver]=useState(options?.driver||'local');
   const [dbPreset,prepareDb]=useState('');
   async function openExercise(name: string){
     if(name.endsWith('.gda')){
       try{
-        const {source,geo,bytes}=await onPractice!(name);
+        const pair=await onPractice!(name);
+        if (!pair || !('geo' in pair)) throw Error('Missing exercise data.');
+        const {source,geo,bytes}=pair;
         setPair([new File([bytes],name),new File([geo],source+'.geojson')]);
         setFormat('');warning('');setTab('File');
       }catch(e){setTab('File');warning(errorMessage(e))}
@@ -81,10 +84,10 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
       onClose();onPractice?.(name);
     }
   }
-  const [tab,setTab]=useState(entry?.source==='database'?'Database':['geojson','wfs'].includes(entry?.source)?'Web':'File');
+  const [tab,setTab]=useState(options?.source==='database'?'Database':['geojson','wfs'].includes(options?.source)?'Web':'File');
   const [library,setLibrary]=useState((adding||entry==='recent')&&onRecent?'Recent':'Sample Data');
   const [collapsed,collapse]=useState(()=>
-    entry!=='recent' && !(entry?.showSamples??showSamplePanel()));
+    entry!=='recent' && !(options?.showSamples??showSamplePanel()));
   function togglePanel(){
     try{saveSamplePanel(collapsed)}catch(e){warning(t(errorMessage(e)))}
     collapse(!collapsed);
@@ -127,14 +130,14 @@ export function Connect({entry, queryDatabase, onFile, onSample, onClose, onFile
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
           <button key={label} data-source={label} aria-pressed={label===tab} onClick={()=>{prepareDb('');setTab(label)}}>{t(label)}</button>)}</div>
-    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb:onWeb!,onClose,entry}}/>:tab==='Database'?<>
+    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb:onWeb!,onClose,entry:options}}/>:tab==='Database'?<>
       <label style={{display:'grid',gap:6,padding:'16px 18px 12px'}}>{t('Database Type')}
         <select id="database-type" value={driver} onChange={e=>{prepareDb('');setDriver(e.target.value)}}>
           <option value="local">GeoPackage / SQLite</option>
           <option value="postgis">{t('PostgreSQL/PostGIS Database')}</option>
         </select>
       </label>
-      {driver==='postgis'?<Postgis query={queryDatabase} preferred={entry?.driver==='postgis'?entry.layer:undefined}
+      {driver==='postgis'?<Postgis query={queryDatabase!} preferred={options?.driver==='postgis'?options.layer:undefined}
         onTable={adding?undefined:onTable} {...{onWeb:onWeb!,onClose}}/>:
         <Database45 key={dbPreset} {...{onPackage:onPackage!,onClose,dbPreset,onPractice}}/>}
     </>:tab==='File' ? <div className="co-file">

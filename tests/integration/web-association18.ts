@@ -6,7 +6,7 @@ const post=(body: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.str
 const fail=(e: Error)=>post({error:String(e.stack||e)});
 const check=(ok: unknown,message: string)=>{if(!ok)throw Error(message);};
 async function run(ctx: ModelResult){
-  const data: Record<string,any[]>={};
+  const data: Record<string,ModelResult[]>={};
   for(const name of ['ChicagoCCA','Carjackings']){
     const file=name+'.geojson';
     const bytes=await (await fetch('/'+file)).blob();

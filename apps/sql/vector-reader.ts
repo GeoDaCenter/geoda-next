@@ -6,7 +6,7 @@ interface VectorResult {
   layers?: {name: string; rows: number; geometry?: string; crs?: string; tableOnly?: boolean}[];
   parts?: Record<string, Uint8Array>;
 }
-export async function vectorRead(payload: {files: File[]; gdb?: boolean; preserveCrs?: boolean; layer?: string; fallback?: string; target?: string}){
+export async function vectorRead(payload: {files: File[]; gdb?: boolean; preserveCrs?: boolean; layer?: string | null; fallback?: string; target?: string}){
   const worker=new Worker(new URL('./sql/vector-worker.js',self.location.href));
   let timer;
   try{

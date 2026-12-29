@@ -28,7 +28,8 @@ export function VariableLists({data,single=false,bivariate=false,...props}: {
   data: StudyData;
   single?: boolean;
   bivariate?: boolean;
-  [attribute: string]: any;
+  fields: string[];
+  [attribute: string]: unknown;
 }){
   const columns=Object.keys(data.columns).filter(f=>!groupOf(props.time,f));
   const labels=single?['First Variable (X)']:bivariate?
@@ -53,7 +54,7 @@ export function Moran24({data,time,kind,fields,onChange}: {
   time: ModelResult;
   kind: string;
   fields: string[];
-  onChange: (...args: any[]) => any;
+  onChange: (value: string[]) => void;
 }){
   const t=usePlotText();
   if(kind!=='moranDiff')return <VariableLists bivariate={kind==='moranBi'} {...{data,time,fields,onChange}}/>;
@@ -101,7 +102,7 @@ const comparisons: [string,string,number,number][]=[
   ['space_time','Space-time regression',3,0],
 ];
 function line(model: ModelResult){
-  return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: any; h: any; dx: number[]; dy: number[] })=>{
+  return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] })=>{
     if(!model)return;
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
     const out=(a: number)=>y+h*(dy[1]-model.intercept.value-model.slope.value*a)/(dy[1]-dy[0]);
@@ -111,16 +112,16 @@ function line(model: ModelResult){
 }
 const number=(v: number,n=4)=>Number.isFinite(v)?v.toFixed(n):'—';
 function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,result,random,run}: {
-  time: any;
+  time: ModelResult;
   data: StudyData;
-  value: any;
+  value: ModelResult;
   selected: number[];
   onSelect: SelectSlots;
   onCancel: () => void;
   onPreview: SelectSlots;
   close: () => void;
   result: ModelResult;
-  random: ModelResult;
+  random: ModelResult | null;
   run: RunModel;
 }){
   const t=usePlotText();
@@ -189,7 +190,7 @@ function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,
 }
 
 export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}: {
-  time: any;
+  time: ModelResult;
   data: StudyData;
   fields: string[];
   name: string;
@@ -199,7 +200,7 @@ export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,
   onPreview: SelectSlots;
   onCancel: () => void;
   result: ModelResult;
-  random: any;
+  random: ModelResult | null;
 }){
   const t=usePlotText();
   const [value,set]=useState<ModelResult | null>(null),[error,note]=useState(''),[busy,wait]=useState(false);

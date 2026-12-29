@@ -5,12 +5,12 @@ import React,{useState} from 'react';
 // analysis, including presets and any explicit coefficient reordering.
 import {usePlotText} from "./locale.tsx";
 export function VariablePicker({id,title='Select Variables',columns,fields,onChange,labelFor=(name: string)=>name,min=1,max=32}: {
-  id?: any;
+  id?: string;
   title?: string;
-  columns: any;
-  fields: any;
-  onChange: (...args: any[]) => any;
-  labelFor?: any;
+  columns: string[];
+  fields: string[];
+  onChange: (v: string[]) => void;
+  labelFor?: (v: string) => string;
   min?: number;
   max?: number;
 }){
@@ -41,7 +41,7 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
     anchor.current=index.has(name)?null:name;
     change(index.has(name)?fields.filter((f: string)=>f!==name):[...fields,name]);
   }
-  function change(next: ModelResult){
+  function change(next: string[]){
     setOverflow(false);if(!next.length)focus(false);
     onChange(next);
   }

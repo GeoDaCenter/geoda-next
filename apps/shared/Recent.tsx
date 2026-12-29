@@ -3,7 +3,7 @@ import type {ModelResult} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useState} from 'react';
 
-export function Recent({action,onClose}: { action: (...args: any[]) => any; onClose: () => void }){
+export function Recent({action,onClose}: { action: (action: string, id?: string) => Promise<ModelResult[]>; onClose: () => void }){
   const t=usePlotText();
   const [items,setItems]=useState<ModelResult[]>([]);
   const [busy,setBusy]=useState(true);

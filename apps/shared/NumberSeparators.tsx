@@ -1,3 +1,4 @@
+type Separators = ReturnType<typeof systemSeparators>;
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {displayValue,validSeparators as valid,systemSeparators} from './Variable17.mjs';
@@ -11,7 +12,7 @@ export function readSeparators(){
   }catch{}
   return null;
 }
-export function NumberSeparators({initial,apply,close}: { initial: any; apply: (...args: any[]) => any; close: () => void }){
+export function NumberSeparators({initial,apply,close}: { initial: Separators; apply: (value: Separators) => void; close: () => void }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);
   const [value,update]=useState(()=>initial||systemSeparators());
@@ -21,7 +22,7 @@ export function NumberSeparators({initial,apply,close}: { initial: any; apply: (
     el.showModal();
     return ()=>el.close();
   },[]);
-  function save(next: string){
+  function save(next: Separators | 'system'){
     try{localStorage.setItem(preference,JSON.stringify(next))}
     catch{fail(t('Could not save this preference.'));return}
     apply(next==='system'?systemSeparators():next);
@@ -35,7 +36,7 @@ export function NumberSeparators({initial,apply,close}: { initial: any; apply: (
     }}>
       <fieldset>
         <p>{t('Choose a period or comma for decimals. Leave thousands blank to turn grouping off.')}</p>
-        {['decimal','thousands'].map(key=><label key={key}>{t(key==='decimal'?'Decimal':'Thousands')}
+        {(['decimal','thousands'] as const).map(key=><label key={key}>{t(key==='decimal'?'Decimal':'Thousands')}
           <input id={'separator-'+key} value={value[key]} maxLength={1} onFocus={e=>e.target.select()}
             onChange={e=>update({...value,[key]:e.target.value})}/>
         </label>)}

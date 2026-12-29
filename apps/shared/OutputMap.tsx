@@ -67,7 +67,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   model: ModelResult;
   state: ModelResult;
   record: RecordView;
-  outputVersion: any;
+  outputVersion: number;
   owner: string;
   epoch: number;
   run: RunModel;
@@ -75,7 +75,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  mapReady: (...args: any[]) => any;
+  mapReady: () => void;
 }){
   const t=usePlotText();
   const host=React.useContext(MapHost);
@@ -112,7 +112,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     <ReportTextArea title={m.title} name="Spatial-Validation" text={m.text} epoch={epoch} height="calc(100% - 50px)"/>
   </section>;
   if(m.renderer==='regressionReport')return <RegressionReport text={m.text} epoch={epoch}/>;
-  if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
+  if(m.renderer==='averagesReport')return <AverageReport model={m as React.ComponentProps<typeof AverageReport>['model']} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>
     <Parallel28 data={m as StudyData} result={m} probe={m.probe} selected={selected} {...links}/>
@@ -293,7 +293,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
     <div className="lisa-work">
-      {m.paired?<PairMap type={m.type} panel={panel}/>:<Panel {...panel as React.ComponentProps<typeof Panel>} display={display}/>}
+      {m.paired?<PairMap type={m.type} panel={panel as React.ComponentProps<typeof PairMap>['panel']}/>:<Panel {...panel as React.ComponentProps<typeof Panel>} display={display}/>}
     </div>
     {status&&(m.paired||display)&&<div className="lisa-summary" role="status">
       {m.result.inference.tested?<b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>:

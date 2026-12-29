@@ -10,7 +10,7 @@ import {onlineThemes} from './view-state.cjs';
 const rgb=(c: ModelResult[])=>'rgb('+c.join(',')+')';
 const pos=([x,y]: number[])=>(x*620).toFixed(2)+','+(y*500).toFixed(2);
 const path=(ring: number[][])=>'M'+ring.map(pos).join('L');
-const Offline=React.memo(function Offline({tiles}: {tiles:Record<string,any>}){
+const Offline=React.memo(function Offline({tiles}: {tiles:ModelResult}){
   const {palette,land,rivers,roads,borders,cities,transport}=tiles;
   return <g data-local-base="" pointerEvents="none">
     <rect width={620} height={500} fill={rgb(palette.water)}/>
@@ -25,8 +25,8 @@ const Offline=React.memo(function Offline({tiles}: {tiles:Record<string,any>}){
 });
 
 export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}: {
-  single:boolean; outline?:any; opts:any; state:any; queue:React.RefObject<Promise<void>>;
-  live:React.RefObject<any>; viewportExtent?:number[]; refresh:number; camera?:number[]; ratio?:number|null; overlays?:any;
+  single:boolean; outline?:ModelResult; opts:ModelResult; state:ModelResult; queue:React.RefObject<Promise<void>>;
+  live:React.RefObject<ModelResult | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]; ratio?:number|null; overlays?:boolean;
 }){
   const t=usePlotText();
   const [style,setStyle]=useState<ModelResult>(()=>({
@@ -36,12 +36,12 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const [dialog,show]=useState(false);
   const [allowed,allow]=useState(state.allowTiles===true);
   const [frame,receive]=useState<ModelResult | null>(null);
-  const [answer,save]=useState<{project:typeof project; tiles?:any; frameBox?:typeof frameBox; error?:string}>();
+  const [answer,save]=useState<{project:typeof project; tiles?:ModelResult; frameBox?:typeof frameBox; error?:string}>();
   const {source,...rest}=style;
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
   const projected=enabled||overlays;
-  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline,projected),[outline,projected,viewportExtent]);
+  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline as {points: number[][]; outlines: number[][]; rings: number[][]},projected),[outline,projected,viewportExtent]);
   // In an independent map keep geometry in its original layout, but fetch
   // the basemap for the whole displayed rectangle, including wide margins.
   const frameBox=useMemo(()=>{
@@ -54,7 +54,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const extent=frameBox?.extent??layout.extent;
   const project=useMemo(()=>{
     if(!single)return null;
-    const [x,y,w,h]=extent||mapLayout(outline,true).extent!,t=Math.PI/8;
+    const [x,y,w,h]=extent||mapLayout(outline as {points: number[][]; outlines: number[][]; rings: number[][]},true).extent!,t=Math.PI/8;
     return {baseMap:enabled?style:null,background:enabled,coverage:enabled,
       mapLibreCoverage:x>=-t&&x+w<=t&&y>=-4*t&&y+h<=-t,
       layers:[{active:true,opacity:1}],mapExtent:extent,camera:[.5,.5,1]};
@@ -66,15 +66,15 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const tiles=await live.current.query({model:'statmap',method:'basemap',options:{extent,style}});
+        const tiles=await live.current!.query({model:'statmap',method:'basemap',options:{extent,style}});
         if(!stale)save({project,tiles,frameBox});
       }catch(e){if(!stale)save({project,error:errorMessage(e)});}
     });
     return ()=>{stale=true};
   },[project]);
   if(!single)return {layout};
-  const apply=(action: string,next: ModelResult)=>{
-    const base=action==='basemap'?next:{...style,source:'none'};
+  const apply=(action: string,next: unknown)=>{
+    const base=action==='basemap'?next as ModelResult:{...style,source:'none'};
     allow(Object.hasOwn(onlineThemes,base.source));
     setStyle(base);
   };
@@ -92,11 +92,11 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
     {prompt}
   </>;
-  const connection=online&&(!camera||frameBox)?<OnlineMap key={refresh} project={project} epoch={state.epoch}
+  const connection=online&&(!camera||frameBox)?<OnlineMap key={refresh} project={project!} epoch={state.epoch}
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
   const artwork=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
     {image?<image href={image.url} x={left*620} y={top*500} width={width*620} height={height*500}
-    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles}/>}
+    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles as ModelResult}/>}
   </svg>:null;
   const bounds=image?frameBox:previous||frameBox;
   const underlay=artwork&&bounds?<g data-map-background="" pointerEvents="none"

@@ -70,5 +70,5 @@ function Table() {
 const root = createRoot(document.querySelector('main')!);
 if(new URLSearchParams(location.search).get('dialog')==='grid'){
   document.body.classList.add('grid-window');
-  client.gridInit().then((args: ModelResult)=>args&&root.render(<StandaloneGrid {...args as React.ComponentProps<typeof StandaloneGrid>} client={client} close={client.closeGrid}/>));
+  client.gridInit().then(args=>args&&root.render(<StandaloneGrid {...args as React.ComponentProps<typeof StandaloneGrid>} client={client} close={client.closeGrid}/>));
 }else flushSync(() => root.render(<Table />));

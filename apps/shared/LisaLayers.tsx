@@ -13,7 +13,7 @@ function projectLayers(scene: ModelResult | null,extent: number[],canvasWidth: n
   if(!scene||!extent)return {};
   const [left,top,width,height]=extent,[x,y,w,h]=scene.extent;
   const point=([u,v]: number[])=>[canvasWidth*(x+u*w-left)/width,canvasHeight*(y+v*h-top)/height].map(n=>+n.toFixed(3));
-  return Object.fromEntries(Object.entries<{polygons:any[]; points:number[][]; colors:number[][]}>(scene.overlays).map(([id,{polygons,points,colors}])=>[id,{
+  return Object.fromEntries(Object.entries<{polygons:[number,number[][][]][]; points:number[][]; colors:number[][]}>(scene.overlays).map(([id,{polygons,points,colors}])=>[id,{
     polygons:polygons.map(([slot,rings])=>[slot,rings.map((r: number[][])=>'M'+r.map(point).join('L')+'Z').join('')]),
     points:points.map(([slot,u,v])=>[slot,...point([u,v])]),colors
   }]));
@@ -92,21 +92,21 @@ function layerModel(layer: ModelResult,geometry: ModelResult,z: number,prefix: s
   return {artwork,draw};
 }
 
-export function useLisaLayers({geo,split}: {geo?:any; split?:boolean},display: ModelResult,z: number,canvasWidth=584,canvasHeight=370){
+export function useLisaLayers({geo,split}: {geo:ModelResult; split?:ModelResult | boolean | null},display: ModelResult,z: number,canvasWidth=584,canvasHeight=370){
   const t=usePlotText();
   const prefix=React.useId();
   const layers=useContext(MapHost)?.layers;
   const [scene,receive]=useState<ModelResult | null>(null);
-  const live=useRef<any>(undefined);
+  const live=useRef<ModelResult | null>(undefined);
   live.current=display;
   const enabled=!!layers?.length&&!split;
   const fetch=enabled&&layers.length>1&&!!geo.extent;
   useEffect(()=>{
     if(!fetch)return;
     let current=true;
-    live.current.run({model:'lisa_layers',action:'snapshot'}).then((value: ModelResult)=>{
+    live.current!.run({model:'lisa_layers',action:'snapshot'}).then((value: ModelResult)=>{
       if(current)receive(value);
-    }).catch((e: Error)=>{if(current)live.current.warn(e.message)});
+    }).catch((e: Error)=>{if(current)live.current!.warn(e.message)});
     return ()=>{current=false};
   },[fetch,display.epoch]);
   const extent=geo.extent?.join();
@@ -123,7 +123,7 @@ export function useLisaLayers({geo,split}: {geo?:any; split?:boolean},display: M
     });
     const active=layers[index];
     return {below,above,visible:active.visible,opacity:active.opacity,
-      summary:layers.map(({name,visible,active,rows,opacity,appearance}: { name: string; visible: boolean; active: boolean; rows: number[]; opacity: number; appearance: any })=>({name,visible,active,rows,opacity,appearance})),
+      summary:layers.map(({name,visible,active,rows,opacity,appearance}: { name: string; visible: boolean; active: boolean; rows: number[]; opacity: number; appearance: ModelResult })=>({name,visible,active,rows,opacity,appearance})),
       ready:!fetch||!!scene};
   },[signature,shapes,z]);
   function tool(action: string,icon: string,name: string){

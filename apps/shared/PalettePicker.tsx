@@ -9,7 +9,7 @@ function Strip({colors}: { colors: string[] }){
   </span>;
 }
 
-export function PalettePicker({colors,onChange,embedded=false}: { colors: string[]; onChange: (...args: any[]) => any; embedded?: boolean }){
+export function PalettePicker({colors,onChange,embedded=false}: { colors: string[]; onChange: (ramp: ModelResult) => void; embedded?: boolean }){
   // Multiple independent study windows can share one Web document.
   const t=usePlotText();
   const uid=React.useId().replace(/[^a-z0-9]/gi,'');

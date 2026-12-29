@@ -69,10 +69,10 @@ function axes(lo: number, hi: number, axis: string) {
 function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
-function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: ModelResult; opening: ModelResult; setLoading: (...args: any[]) => any; setError: (...args: any[]) => any; report: (...args: any[]) => any; apply: (...args: any[]) => any; cancel: () => void; showTable: (...args: any[]) => any; canOpen: any }){
-  const input=useRef<HTMLInputElement>(null),adding=useRef<boolean | 'overlay'>(false),preferred=useRef<any>(undefined);
+function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: ModelResult; opening: ModelResult; setLoading: (enabled: boolean) => void; setError: (name: string) => void; report: (value: unknown) => void; apply: (result: ModelResult, inputSeq?: unknown, views?: ModelResult[], file?: string) => void; cancel: () => void; showTable: (value: boolean) => void; canOpen: boolean }){
+  const input=useRef<HTMLInputElement>(null),adding=useRef<boolean | 'overlay'>(false),preferred=useRef<string>(undefined);
   const [csv,setCsv]=useState<ModelResult | null>(null);
-  type SourceEntry = {overlay?:boolean; layer?:string; database?: {file:File; add:boolean | 'overlay'; layer?:string; layers?:any[]}};
+  type SourceEntry = {overlay?:boolean; layer?:string; database?: {file:File; add:boolean | 'overlay'; layer?:string; layers?:unknown[]}};
   const [picker,setPicker]=useState<false | string | SourceEntry>(false);
   const sourceOptions=typeof picker==='object'?picker:undefined;
   const overlay=sourceOptions?.overlay?'overlay':false;
@@ -93,7 +93,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     return ()=>window.removeEventListener('keydown',shortcut);
   },[canOpen]);
   const [recent]=useState(()=>recentFiles());
-  function recentAction(action: string,id: string){
+  function recentAction(action: string,id?: string){
     return recent.act(action,id,async({files}: { files: File[] })=>{
       if(opening.current)throw Error('Wait for the active operation.');
       try{
@@ -156,7 +156,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       report(e);
     }
   }
-  async function load(files: File[], options?: any, add: boolean | 'overlay' = false, source?: any, classic?: any, sampleViews: ModelResult[]=[],dialogImport=false,layer?: any) {
+  async function load(files: File[], options?: unknown, add: boolean | 'overlay' = false, source?: ModelResult | null, classic?: unknown, sampleViews: ModelResult[]=[],dialogImport=false,layer?: string) {
     const original=source?.name??sourceOptions?.database?.file?.name??browserSource(files??[])?.name;
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
@@ -254,19 +254,19 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch};
 }
 
-function EmptyWorkspace({core,activate}: { core: ModelResult; activate: (...args: any[]) => any }){
+function EmptyWorkspace({core,activate}: { core: ModelResult; activate: (initial: ModelResult, views?: ModelResult[], file?: string) => void }){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [menu,toggle]=useState<false | 'file' | 'tools'>(false);
   const t=usePlotText();
   const [grid,showGrid]=useState<ModelResult | null>(null);
-  const generate=async({shape,epsg,name}: { shape: any; epsg: any; name: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
+  const generate=async({shape,epsg,name}: { shape: string; epsg: number; name: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
   const gridClient={
     sql:gridFile,shapeOutput:generate,
-    exportProject:async({spec}: { spec: any })=>projectFile({text:await generate(spec),views:[]})
+    exportProject:async({spec}: { spec: Parameters<typeof generate>[0] })=>projectFile({text:await generate(spec),views:[]})
   };
   const opening=useRef(false),nav=useRef<HTMLElement>(null),request=useRef(false);
   const {dialogs,fileInput,openSource,csv,load}=useSources({
-    core,opening,setLoading,setError,report:e=>setError(e.message||String(e)),
+    core,opening,setLoading,setError,report:e=>setError((e as Error).message||String(e)),
     apply:(data,_,views,file)=>activate(data,views,file),cancel:()=>{},showTable:()=>{},canOpen:true
   });
   useLayoutEffect(()=>registerWebMaps((name: string,args: ModelResult)=>workspaceCommand(name,args,{
@@ -336,10 +336,10 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   core: ModelResult;
   initial: ModelResult;
   ready?: (context: ModelResult) => void;
-  initialViews: any;
-  initialFile: any;
+  initialViews: ModelResult[];
+  initialFile?: string | ModelResult;
   close: (epoch: number) => void;
-  demo: any;
+  demo: boolean;
 }) {
   const [origins]=useState(()=>{
     const session=projectFiles();
@@ -381,11 +381,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   const canvas = useRef<HTMLCanvasElement>(null),
     gpu = useRef<Awaited<ReturnType<typeof createRenderer>>>(undefined),
     boxes = useRef<(PlotBox | null)[]>([]),
-    gesture = useRef<any>(undefined),
-    panCamera = useRef<any>(undefined),
+    gesture = useRef<ModelResult | null>(undefined),
+    panCamera = useRef<number[] | null>(undefined),
     panFrame = useRef(0),
     space = useRef(false),
-    viewportKey = useRef<any>(undefined),
+    viewportKey = useRef<string>(undefined),
     latest = useRef(data);
   const [online, setOnline] = useState(false);
   const [attempt, retry] = useState(0);
@@ -393,11 +393,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   const [workerError, setWorkerError] = useState('');
   const opening = useRef(false),
     notified = useRef(false),
-    observer = useRef<(frame:any)=>void>(undefined);
+    observer = useRef<(frame:unknown)=>void>(undefined);
   const recoveries = useRef(0);
-  const drawn = useRef<any>(undefined);
-  const studyProbe = useRef<any>(undefined);
-  const studyWindows=useRef<any>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<any>(undefined),toolBusy=useRef(false);
+  const drawn = useRef<ModelResult | null>(undefined);
+  const studyProbe = useRef<((spec: ModelResult,result: ModelResult)=>void) | null>(undefined);
+  const studyWindows=useRef<((owner?: string)=>ModelResult[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<ModelResult | null>(undefined),toolBusy=useRef(false);
   const report = (e: unknown) => setError(errorMessage(e));
   const layerWindows=React.useMemo(()=>layerViews(),[]);
   async function changeWeights(epoch: number,edit: ModelResult){
@@ -407,11 +407,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   }
   const matrixHost={
     state:()=>({epoch:latest.current.epoch,project:latest.current.scene.project}),
-    windows:()=>automation.current.windows(),
-    close:(id: string)=>automation.current.close(id),
+    windows:()=>automation.current!.windows(),
+    close:(id: string)=>automation.current!.close(id),
     weights:changeWeights
   };
-  function apply(result: ModelResult, inputSeq?: any, archive?: any, file?: any) {
+  function apply(result: ModelResult, inputSeq?: unknown, archive?: unknown[], file?: unknown) {
     if (!result) return;
     const next: ModelResult = { ...result, inputSeq, scene: result.scene || latest.current.scene };
     const before=latest.current;
@@ -429,7 +429,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     if(toolBusy.current&&next.epoch!==before.epoch)flushSync(()=>setData(next));
     else setData(next);
   }
-  async function command(message: ModelResult, inputSeq?: any) {
+  async function command(message: ModelResult, inputSeq?: unknown) {
     if (opening.current) return;
     try {
       apply(await core.command({ epoch: latest.current.epoch, ...message }), inputSeq);
@@ -441,7 +441,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   useLayoutEffect(() => { sql.refresh(); }, [sql, epoch, project.layers]);
   useEffect(() => () => sql.close(), [sql]);
   const table = React.useMemo(() => {
-    const listeners = new Set<(event: any) => void>();
+    const listeners = new Set<(event: unknown) => void>();
     // Keep only a page worth of key-to-slot mappings. Worker selection
     // buffers are sorted, so flags never need a full scan or a second RPC.
     let cached: ModelResult;
@@ -461,13 +461,13 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       openWeights(epoch: number){
         if(epoch===latest.current.epoch)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
       },
-      async weights22({epoch,options}: { epoch: number; options: any }) {
+      async weights22({epoch,options}: { epoch: number; options: ModelResult }) {
         return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
       },
       async rates({epoch,settings}: { epoch: number; settings: ModelResult }) {
         return (await core.command({op:'study',epoch,spec:calculatorSpec(settings as Parameters<typeof calculatorSpec>[0])})).result;
       },
-      async shapeOutput({epoch,shape,epsg}: { epoch: number; shape: any; epsg: any }){
+      async shapeOutput({epoch,shape,epsg}: { epoch: number; shape: string; epsg: number }){
         return (await core.command({op:'study',epoch,spec:{model:'shape_output',shape,epsg}})).result;
       },
       async exportProject({epoch,rev,spec}: { epoch: number; rev: number; spec: ModelResult }){
@@ -478,28 +478,28 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         if(!valid())throw Error('Selection or dataset changed. Try again.');
         return bytes;
       },
-      async selectionFilter({epoch,base,options}: { epoch: number; base: any; options: any }){
+      async selectionFilter({epoch,base,options}: { epoch: number; base: ModelResult; options: ModelResult }){
         const reply=await core.command({op:'selectionfilter',epoch,base,options});
         if(epoch!==latest.current.epoch)throw Error('Workspace changed');
         apply(reply);
         return reply.result;
       },
-      async calculator({epoch,options}: { epoch: number; options: any }){
+      async calculator({epoch,options}: { epoch: number; options: ModelResult }){
         return (await core.command({op:'study',epoch,spec:{model:'calculator',options}})).result;
       },
       async textColumn({epoch,field}: { epoch: number; field: string }){
         return (await core.command({op:'study',epoch,spec:{model:'text_column',x:[field]}})).result;
       },
-      async conversion({epoch,options}: { epoch: number; options: any }){
+      async conversion({epoch,options}: { epoch: number; options: ModelResult }){
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },
       async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit}: { epoch: number; [attribute: string]: any },resultView?: any,resumeWeights?: any) {
+      async apply({epoch, ...edit}: { epoch: number; [attribute: string]: unknown },resultView?: ModelResult,resumeWeights?: ModelResult) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
         if (edit.geojson && typeof edit.geojson === 'object') {
           const parts: BlobPart[] = [];
-          await sql.readLayer(epoch, edit.geojson, (bytes: BlobPart) => parts.push(new Blob([bytes])));
+          await sql.readLayer(epoch, edit.geojson as Parameters<typeof sql.readLayer>[1], (bytes: BlobPart) => parts.push(new Blob([bytes])));
           layer = new Blob(parts);
           edit.geojson = '';
         }
@@ -512,7 +512,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         apply(result);
         return result.epoch;
       },
-      selectSlots({epoch, base, mode, slots}: { epoch: number; base: any; mode: string; slots: number[] }) {
+      selectSlots({epoch, base, mode, slots}: { epoch: number; base: ModelResult; mode: string; slots: number[] }) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
         return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});
       },
@@ -609,29 +609,29 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           aggregate:(epoch: number,params: ModelResult)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,
-          outlineDisplay:(...args: any[])=>automation.current.outlineDisplay(...args),
-          scatterDisplay:(...args: any[])=>automation.current.scatterDisplay(...args),
-          referenceGraph:(...args: any[])=>automation.current.referenceGraph(...args),
-          analysisRows:(id: string)=>automation.current.analysisRows(id),
-          clusterMembers:(id: string)=>automation.current.clusterMembers(id),
+          outlineDisplay:(...args: unknown[])=>automation.current!.outlineDisplay(...args),
+          scatterDisplay:(...args: unknown[])=>automation.current!.scatterDisplay(...args),
+          referenceGraph:(...args: unknown[])=>automation.current!.referenceGraph(...args),
+          analysisRows:(id: string)=>automation.current!.analysisRows(id),
+          clusterMembers:(id: string)=>automation.current!.clusterMembers(id),
           async categories(epoch: number,edit: ModelResult){
             const result=await core.command({op:'categories',epoch,edit});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed during category edit');
             apply(result);
           },
           weights:changeWeights,
-          lisaRun:(id: string)=>automation.current.lisaRun(id),
-          infer:(...args: any[])=>automation.current.infer(...args),
+          lisaRun:(id: string)=>automation.current!.lisaRun(id),
+          infer:(...args: unknown[])=>automation.current!.infer(...args),
           state(){
             const {scene,epoch}=latest.current;
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
           },
           windows:(layout: ModelResult)=>automation.current?.windows(layout)||[],
-          windowAction:(id: string,action: string)=>automation.current.windowAction(id,action),
-          showPlayer:()=>automation.current.showPlayer(),
-          timeExport:()=>automation.current.timeExport(),
-          show:(...args: any[])=>automation.current.show(...args),
-          close:(id: string)=>automation.current.close(id),
+          windowAction:(id: string,action: string)=>automation.current!.windowAction(id,action),
+          showPlayer:()=>automation.current!.showPlayer(),
+          timeExport:()=>automation.current!.timeExport(),
+          show:(...args: unknown[])=>automation.current!.show(...args),
+          close:(id: string)=>automation.current!.close(id),
           query:async(epoch: number,spec: ModelResult)=>(await core.command({op:'study',epoch,spec})).result,
           edit:(epoch: number,edit: ModelResult,resultView: ModelResult)=>table.apply({epoch,...edit},resultView),
           selectionFilter:table.selectionFilter,
@@ -729,7 +729,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     return () => core.onFailure(null);
   }, [core]);
 
-  const [mapViewport,setMapViewport] = useState<ModelResult | null>(null);
+  const [mapViewport,setMapViewport] = useState<number[] | null>(null);
   function draw() {
     const el = canvas.current;
     if (!el || !gpu.current || document.hidden) return;
@@ -1006,9 +1006,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     const r = gesture.current?.el === el ? gesture.current.r : el.getBoundingClientRect();
     retained.current.set(el, { node, box, size: [r.width, r.height], fit: el.fit });
   }
-  function cancel(e?: any) {
+  function cancel(e?: Event | {pointerId?: number}) {
     const g = gesture.current;
-    if (!g || (e?.pointerId != null && g.id !== e.pointerId)) return;
+    if (!g || (e && "pointerId" in e && e.pointerId != null && g.id !== e.pointerId)) return;
     gesture.current = null;
     delete g.el.dataset.brushing;
     if (g.tool==='pan') {
@@ -1493,13 +1493,13 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     </>
   );
 }
-export async function mount(ready?: (context: any) => void) {
+export async function mount(ready?: (context: ModelResult) => void) {
   const root=createRoot(document.getElementById('app')!);
   const params=new URLSearchParams(location.search);
   const example=lisaExample.find(params.get('example'));
   async function session(base=0,demo=false){
     const core=await connect(base);
-    function activate(initial: ModelResult | null,initialViews: ModelResult[]=[],initialFile?: any){
+    function activate(initial: ModelResult | null,initialViews: ModelResult[]=[],initialFile?: string | ModelResult){
       if (!initial) throw Error("The workspace did not load.");
       root.render(<Workspace {...{core,initial,initialViews,initialFile,ready,demo}} close={(epoch: number)=>{
         // Invalidate all clients of this worker before publishing the next project.

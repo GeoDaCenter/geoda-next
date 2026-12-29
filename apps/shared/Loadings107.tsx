@@ -7,12 +7,12 @@ export function Loadings107({result:r,fields,count,setCount,signs,setSigns,locke
   result: ModelResult;
   fields: string[];
   count: number;
-  setCount: (...args: any[]) => any;
+  setCount: (value: ModelResult) => void;
   signs: number[];
-  setSigns: (...args: any[]) => any;
+  setSigns: (slots: number[]) => void;
   locked: boolean;
   onSelect: SelectSlots;
-  standard: any;
+  standard: boolean;
 }){
   const t=usePlotText();
   const fit=r.pca;

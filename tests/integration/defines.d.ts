@@ -2,7 +2,7 @@
 declare const REGION_GUIDE: boolean;
 declare const EXTENDED_GUIDE: boolean;
 declare const ADVANCED_GUIDE: boolean;
-declare const ADVANCED_PLAN: Record<string, any>;
+declare const ADVANCED_PLAN: Record<string, unknown>;
 declare const SENSITIVITY: boolean;
 declare const DENSE_PLOTS: boolean;
 declare const GEODA_DATA15: boolean;

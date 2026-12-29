@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {SelectionMode, StudyData, ModelResult, SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
@@ -27,17 +27,17 @@ function Trace({path}: { path: number[] }){
 }
 
 export function Connectivity95({result,labels,mode,data,selected,onSelect,onPreview,onCancel,mapStyle,showMap,index}: {
-  result: any;
-  labels: any;
-  mode: any;
-  data: any;
-  selected?: any;
+  result: ModelResult;
+  labels: string[];
+  mode: SelectionMode;
+  data: StudyData;
+  selected?: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  mapStyle: any;
-  showMap: any;
-  index: any;
+  mapStyle: ModelResult;
+  showMap: (value: number) => void;
+  index: number;
 }){
   const t=usePlotText();
   const parts=[result.origin,result.target,...(result.matrix?.additional||[])].filter(Boolean);

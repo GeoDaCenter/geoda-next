@@ -5,9 +5,9 @@ import {Postgis} from './Postgis.tsx';
 import {Web53} from './Web53.tsx';
 
 export function TableSource({source,epoch,upload,close}: {
-  source: any;
+  source: string;
   epoch: number;
-  upload: (...args: any[]) => any;
+  upload: (value: File[]) => void;
   close: () => void;
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null);
@@ -28,7 +28,7 @@ export function TableSource({source,epoch,upload,close}: {
       aria-pressed={tab===key} onClick={()=>choose(key)}>{t(key)}</button>)}</nav>
     {tab==='Database'?<>
       <p>{t('PostgreSQL/PostGIS Database')}</p>
-      <Postgis query={query} onTable={bytes=>upload([new File([bytes],'PostGIS.csv',{type:'text/csv'})])} onWeb={receive} onClose={close}/>
+      <Postgis query={query!} onTable={bytes=>upload([new File([bytes],'PostGIS.csv',{type:'text/csv'})])} onWeb={receive} onClose={close}/>
     </>:<Web53 entry={{source}} onWeb={receive} onClose={close}/>}
   </dialog>;
 }

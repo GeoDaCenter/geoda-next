@@ -20,22 +20,22 @@ const style=`
 export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow,opacity,alpha,
                             setColor,color,recompute,coreField,layer,activate,clustered,uniform}: {
   data: StudyData;
-  heat: any;
+  heat: boolean;
   style: ModelResult;
-  update: (...args: any[]) => any;
+  update: (value: Partial<typeof settings>) => void;
   onClose: () => void;
-  show: any;
-  setShow: (...args: any[]) => any;
+  show: boolean;
+  setShow: (enabled: boolean) => void;
   opacity: number;
   alpha: (value: number | null) => void;
-  setColor: (...args: any[]) => any;
+  setColor: (name: string) => void;
   color: string;
-  recompute: (...args: any[]) => any;
-  coreField: any;
-  layer: any;
-  activate: (...args: any[]) => any;
-  clustered: any;
-  uniform: any;
+  recompute: (value: ModelResult) => void;
+  coreField: string;
+  layer: string;
+  activate: () => void;
+  clustered: boolean;
+  uniform: number;
 }){
   const popup=useRef<HTMLDialogElement>(null);
   const [page,open]=useState('menu');
@@ -56,8 +56,8 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
     popup.current!.querySelector<HTMLElement>('select, input, button:enabled')?.focus();
   },[page]);
   const enabled=show&&(heat||layer==='core');
-  const menu=(key: string,label: string,checked?: any,available=true)=><button data-heat-command={key} disabled={!available}
-    role={checked==null?'menuitem':'menuitemcheckbox'} aria-checked={checked}
+  const menu=(key: string,label: string,checked?: boolean | null,available=true)=><button data-heat-command={key} disabled={!available}
+    role={checked==null?'menuitem':'menuitemcheckbox'} aria-checked={checked ?? undefined}
     onClick={()=>{
       if(key==='top'){update({...settings,top:!settings.top});onClose();}
       else if(key==='display'){setShow(!enabled);if(!enabled)activate();onClose();}
@@ -136,15 +136,15 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
 // The original HeatMapHelper draws circles by category with one common
 // coordinate scale. Larger radii retain their size even at the map boundary.
 export function HeatCircles51({xy,aspect,scale,widths,groups,color,palette,opacity,options}: {
-  xy: any;
-  aspect?: any;
-  scale: any;
-  widths: any;
-  groups: any;
-  color: any;
-  palette: any;
-  opacity: any;
-  options: any;
+  xy: ModelResult;
+  aspect?: number[];
+  scale: number | number[];
+  widths: ModelResult;
+  groups: ModelResult;
+  color: string;
+  palette: (group: number) => string;
+  opacity: number;
+  options: ModelResult;
 }){
   const order=useMemo(()=>xy.map((_: unknown,i: number)=>i).sort((a: number,b: number)=>groups?groups[a]-groups[b]:0),[xy,groups]);
   return <g data-kernel-map="" data-scale={typeof scale==='number'?scale:'local'} pointerEvents="none">

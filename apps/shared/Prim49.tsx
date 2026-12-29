@@ -19,7 +19,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
   selected: Set<number>;
   width: number;
   color: string;
-  trace: any;
+  trace: ModelResult;
 }){
   const {steps,index,showBand}=trace;
   const active=index!==null;
@@ -29,7 +29,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
     {showBand&&data.band?.map(([i,j,d]: [number, number, ModelResult])=><path key={i+'-'+j} data-band49=""
       d={'M'+locations[i].join(',')+'L'+locations[j].join(',')} stroke="#a7b8c6" strokeWidth="1.4"
       strokeDasharray="4 3"><title>{String(d)}</title></path>)}
-    {steps.slice(1,active?index+1:undefined).map(({from:i,to:j,d}: { from: any; to: any; d: number },k: number)=>{
+    {steps.slice(1,active?index+1:undefined).map(({from:i,to:j,d}: { from: number; to: number; d: number },k: number)=>{
       const [x,y]=locations[i],[u,v]=locations[j];
       const latest=active&&k+1===index;
       return <g key={j}>
@@ -51,16 +51,16 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
 
 export function PrimControls({data,trace,index,step,showBand,band,center,chooseCenter,chooseRoot,selected,select}: {
   data: import('./Geometry18.tsx').GeometryResult;
-  trace: any;
+  trace: ModelResult;
   index: number | null;
   step: (value: number | null) => void;
-  showBand: any;
-  band: (...args: any[]) => any;
-  center: any;
-  chooseCenter: (...args: any[]) => any;
-  chooseRoot: (...args: any[]) => any;
+  showBand: boolean;
+  band: (enabled: boolean) => void;
+  center: string;
+  chooseCenter: (name: string) => void;
+  chooseRoot: (index: number) => void;
   selected: number[];
-  select: (...args: any[]) => any;
+  select: (slots: number[]) => void;
 }){
   const active=index!==null;
   const {steps}=trace;

@@ -1,3 +1,4 @@
+import type {SelectSlots, ModelResult} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useMemo,useState} from 'react';
 
@@ -25,15 +26,15 @@ const style=`
 // I Figures 16.6 and 16.8. The color of a polygon uses a quartile,
 // whereas a quadrant uses the sign of the standardized value and lag.
 export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}: {
-  Panel: any;
-  box: any;
-  raw: any;
-  request: (...args: any[]) => any;
-  execute: (...args: any[]) => any;
+  Panel: typeof import('./Lisa26.tsx').Panel;
+  box: ModelResult;
+  raw: number[];
+  request: (name: string, options: ModelResult) => Promise<ModelResult>;
+  execute: (callback: () => void) => void;
   busy: boolean;
-  change: (...args: any[]) => any;
+  change: (method: string) => void;
   close: () => void;
-  [attribute: string]: any;
+  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
 }){
   const {result,view,keys,onSelect,selected}=props;
   const [group,filter]=useState(1);

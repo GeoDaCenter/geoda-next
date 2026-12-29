@@ -80,12 +80,12 @@ function LevelSet(){
 }
 
 function Pruning({r,data,o,palette,selected,...link}: {
-  r: any;
-  data?: any;
-  o?: any;
-  palette?: any;
-  selected?: any;
-  [prop: string]: any;
+  r: ModelResult;
+  data: ModelResult;
+  o: ModelResult;
+  palette: (index: number) => string;
+  selected: Set<number>;
+  onSelect: SelectSlots; [prop: string]: unknown;
 }){
   const [step,setStep]=useState(0);
   const {xy}=useMemo(()=>layout51(r.points),[r.points]);
@@ -158,10 +158,10 @@ function contributions(h: ModelResult,id: number){
 }
 
 function Stability({r,o,data,selected,onSelect}: {
-  r: any;
-  o?: any;
-  data?: any;
-  selected?: any;
+  r: ModelResult;
+  o: ModelResult;
+  data: ModelResult;
+  selected: Set<number>;
   onSelect?: SelectSlots;
 }){
   const [id,choose]=useState(0),[rounded,round]=useState(false),[page,setPage]=useState(0);
@@ -196,7 +196,7 @@ function Stability({r,o,data,selected,onSelect}: {
     <div className="h56-rows" key={id+':'+page}>
       <table aria-label="Point contributions to cluster stability">
         <thead><tr><th>Point</th><th>Core d</th><th>1 / Core d</th><th>λ exit</th><th>λ birth</th><th>Contribution</th></tr></thead>
-        <tbody>{rows.slice(100*page,100*(page+1)).map(({slot,leave,delta,rounded:pair}: { slot: number; leave: any; delta: any; rounded: any })=>{
+        <tbody>{rows.slice(100*page,100*(page+1)).map(({slot,leave,delta,rounded:pair}: { slot: number; leave: ModelResult; delta: number; rounded: ModelResult })=>{
           const core=r.core[slot],shown=display?Math.round(100*core)/100:core;
           const end=display?pair[0]:leave,birth=display?display.birth:b.birth,value=display?pair[1]:delta;
           return <tr key={slot} data-member={slot} data-mark={selected.has(slot)} data-core={core}
@@ -218,7 +218,7 @@ function Stability({r,o,data,selected,onSelect}: {
   </>;
 }
 
-export function Hierarchy56({result:r,...props}: { result: ModelResult; [attribute: string]: any }){
+export function Hierarchy56({result:r,...props}: { result: ModelResult; o: ModelResult; data: ModelResult; selected: Set<number>; palette: (index: number) => string; onSelect: SelectSlots; [attribute: string]: unknown }){
   const [tab,switchTab]=useState(r.pruning?'tree':'mass');
   const buttons=[...(r.pruning?[['tree','MST cuts']]:[]),
     ...(r.hierarchy?[['mass','Cluster stability'],['level','Level sets']]:[])];

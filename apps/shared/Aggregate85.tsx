@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
 const methods={count:'Count',avg:'Average',max:'Max',min:'Min',sum:'Sum',median:'Median',stddev:'Std. deviation'};
-export function GroupMethod({value,onChange}: { value: any; onChange: (...args: any[]) => any }){
+export function GroupMethod({value,onChange}: { value: string; onChange: (next: string) => void }){
   const t=usePlotText();
   return <>
     <label className="aggregate-compact">{t('Method')}
@@ -23,7 +23,7 @@ export function GroupMethod({value,onChange}: { value: any; onChange: (...args: 
 export function Aggregate85({columns,fields,setFields,count}: {
   columns: string[];
   fields: string[];
-  setFields: (...args: any[]) => any;
+  setFields: (fields: string[]) => void;
   count: boolean;
 }){
   const t=usePlotText();
@@ -40,7 +40,7 @@ export function Aggregate85({columns,fields,setFields,count}: {
     if(count||!items.length)return;
     update(add?[...fields,...items.filter((f: string)=>unused.includes(f))]:fields.filter(f=>!items.includes(f)));
   }
-  function list(id: string,label: string,items: string[],active: string[],mark: (...args: any[]) => any,add: boolean){
+  function list(id: string,label: string,items: string[],active: string[],mark: (value: string[]) => void,add: boolean){
     return <label>{t(label)} · {items.length}
       <select multiple id={'agg-'+id} size={6} aria-label={t(label)} disabled={count}
         value={active} onChange={e=>mark(read(e))}

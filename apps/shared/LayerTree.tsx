@@ -5,7 +5,7 @@ import {usePlotText} from './locale.tsx';
 export function LayerTree({project,counts,selectionCount,onChange,settings,options}: {
   project: {layers: {name: string; active: boolean; visible: boolean; rows: number; selected?: number}[]; viewIds?: (string | number)[]};
   counts?: {target: number; related: number}[];
-  selectionCount: number;
+  selectionCount: number | null;
   onChange(edit: {index: number; action: string; value: number | boolean | null}): void;
   settings(): void;
   options(id: string | number): void;
@@ -62,7 +62,7 @@ export function LayerTree({project,counts,selectionCount,onChange,settings,optio
           onDragStart={e=>{drag.current=id;e.dataTransfer.setData('text/plain',String(i))}}
           onDragEnd={()=>{drag.current=null}}>
           {layer.name}
-          <small>{selected.toLocaleString('en-US')}/{layer.rows.toLocaleString('en-US')} {t('selected')}</small>
+          <small>{selected!.toLocaleString('en-US')}/{layer.rows.toLocaleString('en-US')} {t('selected')}</small>
         </button>
         <div className="reorder">
           <button aria-label={t('Move up')+' · '+layer.name} disabled={i===layers.length-1} onClick={()=>edit(i,'up')}>↑</button>

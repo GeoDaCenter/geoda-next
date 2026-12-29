@@ -21,8 +21,8 @@ export function SneSettings({labelFor,columns,options,setOptions,preset,rows,ids
   labelFor: (field: string) => string;
   columns: string[];
   options: ModelResult;
-  setOptions: (...args: any[]) => any;
-  preset: (...args: any[]) => any;
+  setOptions: (value: ModelResult) => void;
+  preset: (value: ModelResult) => void;
   rows: number;
   ids: string[];
 }){

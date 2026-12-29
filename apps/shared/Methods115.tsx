@@ -13,11 +13,11 @@ function plot(points: number[][]){
 }
 
 function Partition({fit:r,points,selected,onSelect,ari}: {
-  fit: any;
+  fit: ModelResult;
   points: number[][];
   selected: Set<number>;
   onSelect: SelectSlots;
-  ari: number;
+  ari?: number;
 }){
   const {labels,volumes,cut,crossing,endpoints,slots,ncut,name,ratio}=r;
   const select=(slots: number[])=>onSelect(slots,'replace');
@@ -51,7 +51,7 @@ export function Methods115({data,result:r,params,run,selected,onSelect,agreement
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;
-  agreement?: (...args: any[]) => any;
+  agreement?: (value: number[]) => number;
 }){
   const [model,show]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,pending]=useState(false);
   const fields=r.statistics.fields;

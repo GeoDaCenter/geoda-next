@@ -21,7 +21,7 @@ function defaults(tool: string, x: number[]) {
   }
 }
 
-export function RegressionTools({config,run,hasWeights}: { config: ModelResult; run: RunModel; hasWeights: any }) {
+export function RegressionTools({config,run,hasWeights}: { config: ModelResult; run: RunModel; hasWeights: boolean }) {
   const {x,y}=config;
   const [tool,choose]=useState('dgp');
   const [input,setInput]=useState<string | null>(null);

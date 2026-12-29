@@ -21,9 +21,9 @@ export async function saveClassic(layer: ModelResult,xml: string,epoch: number){
 export function Projects98({state,draft,ready,preview,edit}: {
   state: ModelResult;
   draft: ModelResult;
-  ready: any;
+  ready: boolean;
   preview: ModelResult | null;
-  edit: (...args: any[]) => any;
+  edit: (value: ModelResult) => void;
 }){
   const t=useMapText();
   const [items,list]=useState<ModelResult[]>([]),[pos,pick]=useState(0);
@@ -31,7 +31,7 @@ export function Projects98({state,draft,ready,preview,edit}: {
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[message,info]=useState('');
   const input=useRef<HTMLInputElement>(null);
   const chosen=items[pos];
-  async function task(job: (...args: any[]) => any){
+  async function task(job: () => void){
     setBusy(true);fail('');info('');
     try{await job()}catch(e){fail(errorMessage(e))}finally{setBusy(false)}
   }

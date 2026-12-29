@@ -19,8 +19,8 @@ const key=(percent: number)=>'w'+Math.round(percent*100);
 
 export function Assessment67({result,view,change,onSelect}: {
   result: ModelResult;
-  view: any;
-  change: (...args: any[]) => any;
+  view: string;
+  change: (name: string) => void;
   onSelect: SelectSlots;
 }){
   const t=usePlotText();
@@ -70,7 +70,7 @@ export function Assessment67({result,view,change,onSelect}: {
       })}</tbody>
     </table></div>
     <small>{t('A split group has more than one connected component.')}</small>
-    {a.skipped.map(({method,reason}: { method: string; reason: any })=><p className="note21" key={method}>{t(caption67(method))} · {t(reason)}</p>)}
+    {a.skipped.map(({method,reason}: { method: string; reason: string })=><p className="note21" key={method}>{t(caption67(method))} · {t(reason)}</p>)}
     {a.isolates.length>0&&<button type="button" onClick={()=>select(a.isolates)}>{t('Select isolated observations')} ({a.isolates.length})</button>}
     {eligible.length>0&&<p>{t('Best attribute fit among the contiguous XY results shown')} · {caption67(eligible[0])}<br/>
       {t('Only a subset of weights was tested, including two slider positions on each side of {applied}. Other weights may fit better.').replace('{applied}',applied.toFixed(2))}</p>}

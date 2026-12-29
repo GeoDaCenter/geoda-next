@@ -32,8 +32,8 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
   epoch: number;
   client: ModelResult;
   active: ModelResult;
-  ready: any;
-  select: (...args: any[]) => any;
+  ready: boolean;
+  select: (slots: number[]) => void;
 }){
   const tr=usePlotText();
   const [expanded,show]=useState(false);

@@ -13,8 +13,8 @@ const rules={
 
 export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
   step: ModelResult;
-  next: any;
-  linkage: any;
+  next: ModelResult;
+  linkage: string;
   keys: string[];
   onSelect: SelectSlots;
 }){

@@ -2,7 +2,7 @@ import type {ModelResult} from './types.ts';
 import React, { useLayoutEffect, useRef } from 'react';
 
 // The resize handle can be operated without a mouse. Double click to fit.
-export function WidthHandle({name, resize}: { name: string; resize: (...args: any[]) => any }) {
+export function WidthHandle({name, resize}: { name: string; resize: (width: number | null) => void }) {
   const start = useRef<ModelResult>(null);
   const width = (el: HTMLElement) => el.parentElement!.getBoundingClientRect().width;
   return (
@@ -32,15 +32,15 @@ export function WidthHandle({name, resize}: { name: string; resize: (...args: an
 
 export function ColumnDialog({names, sourceColumns, properties, all, shown, widths, move, resize, toggle, reset, close, focus}: {
   names: string[];
-  sourceColumns: any;
-  properties: (...args: any[]) => any;
+  sourceColumns: number;
+  properties: (index: number) => void;
   all: number[];
   shown: ModelResult;
-  widths: any;
-  move: (...args: any[]) => any;
-  resize: (...args: any[]) => any;
-  toggle: (...args: any[]) => any;
-  reset: any;
+  widths: ModelResult;
+  move: (index: number, index2: number) => void;
+  resize: (index: number, width: number | null) => void;
+  toggle: (index: number) => void;
+  reset: () => void;
   close: () => void;
   focus: number;
 }) {

@@ -49,7 +49,7 @@ export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(23
 .region21 details{margin-top:10px}.region21 summary{color:#076d73;cursor:pointer;font-weight:600}.region21 [role=alert]{color:#8f2d12}
 .region21 .note21{background:#fff3dc;padding:8px 10px;border-left:3px solid #d58c26}.region21 small{color:#587387}.region21 .changed21{color:#a24a19}`;
 export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}: {
-  labelFor?: (field: string) => string;
+  labelFor?: (v: string) => string;
   result: ModelResult;
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -81,14 +81,14 @@ export function regionalSummary(keys: string[],r: ModelResult){
     ...(s?{weight:s.weight,applied:s.applied,bound:s.bound,moves:s.moves.length,
       before:s.before?.metrics,changed:s.before?.values.filter((v: number,i: number)=>v!==values[i]).length}: {})};
 }
-export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: ModelResult | false | null | undefined; article: any; style: any; update: (...args: any[]) => any; epoch: number; fail: any; title: string; t: any }){
+export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: ModelResult | false | null | undefined; article: React.RefObject<HTMLElement | null>; style: ModelResult; update: (patch: ModelResult) => void; epoch: number; fail: (message: string) => void; title: string; t: (label: string) => string }){
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
 export function RegionWeights({select,data,run,fail}: {
-  select: (...args: any[]) => any;
+  select: (name: string, name2: string, value: ModelResult) => React.ReactNode;
   data: ModelResult;
   run: RunModel;
-  fail: (...args: any[]) => any;
+  fail: (name: string) => void;
 }){
   const t=usePlotText();
   return <div className="top21">
@@ -98,10 +98,10 @@ export function RegionWeights({select,data,run,fail}: {
   </div>;
 }
 export function RegionalBound({o,patch,data,time,children}: {
-  o: any;
-  patch: any;
-  data: any;
-  time: any;
+  o: ModelResult;
+  patch: (value: ModelResult) => void;
+  data: StudyData;
+  time: ModelResult;
   children?: React.ReactNode;
 }){
   const t=usePlotText();
@@ -135,17 +135,17 @@ export function RegionalBound({o,patch,data,time,children}: {
 }
 const fmtSum=(v: number)=>Number(v.toPrecision(7)).toLocaleString();
 export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}: {
-  labelFor?: any;
+  labelFor?: (v: string) => string;
   hideMap?: boolean;
-  onSaveError?: (...args: any[]) => any;
-  page?: any;
-  style: any;
-  output: any;
+  onSaveError?: () => void;
+  page?: string;
+  style?: ModelResult;
+  output?: [string, (value: string) => void];
   original?: boolean;
-  onSource?: (...args: any[]) => any;
-  result: any;
-  data: any;
-  selected: any;
+  onSource?: (source: boolean) => void;
+  result: ModelResult;
+  data: StudyData;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
@@ -158,7 +158,7 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
   const t=usePlotText();
   const [localSource,chooseLocal]=useState(false);
   const source=original??localSource,choose=onSource??chooseLocal;
-  const [trial,review]=useState<ModelResult | null>(null);
+  const [trial,review]=useState<string | null>(null);
   const view=trial||r.assessment?.chosen;
   const display=r.assessment?.entries[view]||(source&&s?.before?s.before:r);
   const active=new Set<number>(selected);
@@ -202,17 +202,17 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
 }
 
 export function RegionFields({labelFor,columns,fields,change,min=1,max=32}: {
-  labelFor: (field: string) => string;
-  columns: Record<string, number[]>;
+  labelFor: (v: string) => string;
+  columns: string[];
   fields: string[];
-  change: (...args: any[]) => any;
+  change: (names: string[]) => void;
   min?: number;
   max?: number;
 }){
   return <VariablePicker {...{labelFor,columns,fields,min,max}} onChange={change}/>;
 }
-export function regionInputs(settings: ModelResult,set: (...args: any[]) => any,t=(s: string)=>s){
-  const select=(key: string,title: string,choices: ModelResult,disabled=false,size?: any)=><label>{t(title)}
+export function regionInputs(settings: ModelResult,set: (value: ModelResult) => void,t=(s: string)=>s){
+  const select=(key: string,title: string,choices: ModelResult,disabled=false,size?: number)=><label>{t(title)}
     <select size={size} disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
       {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
@@ -225,7 +225,7 @@ export function regionInputs(settings: ModelResult,set: (...args: any[]) => any,
 }
 export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoch,record,view:saved,initialFit,...link}: {
   kind: string;
-  time: any;
+  time: ModelResult;
   initialFacet: ModelResult;
   data: StudyData;
   run: RunModel;
@@ -234,8 +234,8 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   epoch: number;
   record: RecordView;
   view: ModelResult;
-  initialFit: any;
-  [attribute: string]: any;
+  initialFit: ModelResult;
+  onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText(),article=useRef<HTMLElement>(null);
   const connected=regionKinds.includes(kind);
@@ -279,7 +279,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const {select,numeric}=regionInputs(o,patch,t);
   const random=()=>1+randomSeed128()%2147480000;
   const spec=(settings: ModelResult)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
-  async function compute(e?: any,settings=o){
+  async function compute(e?: React.FormEvent,settings=o){
     e?.preventDefault();if(busy)return;
     clear();wait(true);
     const next={...settings,weight:+settings.weight,...(!fixed?{seed:random()}:{})};
@@ -409,7 +409,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
         <summary>{t('Cluster summary')} · {t(original?'Before repair':'After repair')}</summary>
         <ReportTextArea key={String(original)} title={t('Cluster summary')} name={kind+(original?'-before':'-after')} text={text} epoch={epoch} height={310}/>
       </details>}
-      {r?<RegionResults onSelect={link.onSelect} labelFor={labelFor} hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?<RegionResults labelFor={labelFor} hideMap={preview!==2} key={r.axesComparison?axis:view} style={connected?style:undefined} output={connected?output:undefined} original={original} onSource={sourceClusters=>{previewStep(2);update({sourceClusters})}} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={connected?kind:view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{t(named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.')}</p>}
     </article>
   </AnalysisFrame>;

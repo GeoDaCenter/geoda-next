@@ -13,7 +13,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
   name: string;
   run: RunModel;
   settings: ModelResult;
-  Panel: any;
+  Panel: typeof import('./Moran23.tsx').Panel;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -79,7 +79,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
             style={entry} values={entry.values}/>)}
         </div>
       </>:<div className="periods76">
-        {plots!.map(({full,random}: { full: any; random: ModelResult },i: number)=><section key={i} data-period76={names[i]}>
+        {plots!.map(({full,random}: { full: ModelResult; random: ModelResult },i: number)=><section key={i} data-period76={names[i]}>
           <b>{names[i]}</b>
           <Panel panel="full" fit={full} axis={axes[i]} {...{settings,data,selected,...links}}/>
           <div className="mor-summary" data-p76={random.p} data-z76={random.z}>

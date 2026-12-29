@@ -128,8 +128,8 @@ function Association({active,source,layer,link,count,edit}: {
   source: ModelResult;
   layer: ModelResult;
   link: ModelResult;
-  count: ModelResult;
-  edit: (...args: any[]) => any;
+  count: ModelResult | undefined;
+  edit: (action: string, value?: unknown, index?: number) => void;
 }) {
   const t=usePlotText();
   const side=link?.layers.indexOf(active);
@@ -182,7 +182,7 @@ function Association({active,source,layer,link,count,edit}: {
   </div>;
 }
 
-function PointRadius({layer,apply,close}: { layer: ModelResult; apply: (...args: any[]) => any; close: () => void }){
+function PointRadius({layer,apply,close}: { layer: ModelResult; apply: (index: number) => void; close: () => void }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null);
   const [radius,setRadius]=useState(layer.appearance?.radius??2);
@@ -207,15 +207,15 @@ function PointRadius({layer,apply,close}: { layer: ModelResult; apply: (...args:
 
 function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,dismiss,confirm}: {
   menu: ModelResult;
-  pointRadius: any;
+  pointRadius: () => void;
   layer: ModelResult;
   source: ModelResult;
   targetLayer: ModelResult;
-  link: any;
-  picked: any;
-  edit: (...args: any[]) => any;
-  dismiss: (...args: any[]) => any;
-  confirm: any;
+  link: ModelResult;
+  picked: ModelResult;
+  edit: (action: string, value?: unknown, index?: number) => void;
+  dismiss: () => void;
+  confirm: () => void;
 }) {
   const t=usePlotText();
   const ref=useRef<HTMLDivElement>(null);
@@ -295,11 +295,11 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
   layerId?: string | number;
   theme?: Parameters<typeof mapEdit>[1];
   project: ModelResult;
-  counts: any;
-  selectionCount: any;
-  onChange: (...args: any[]) => any;
-  close: (...args: any[]) => any;
-  onStyle?: (...args: any[]) => any;
+  counts: ModelResult[];
+  selectionCount: number | null;
+  onChange: (edit: ModelResult) => void;
+  close: () => void;
+  onStyle?: () => void;
 }) {
   const t=usePlotText();
   const [menu,setMenu]=useState<ModelResult | null>(null);

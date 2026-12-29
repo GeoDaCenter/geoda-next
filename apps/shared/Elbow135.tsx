@@ -26,7 +26,7 @@ function CompareGain({rows}: { rows: ModelResult[] }){
   </>;
 }
 
-export function Elbow135({rows,current,pick}: { rows: ModelResult[]; current: any; pick: (...args: any[]) => any }){
+export function Elbow135({rows,current,pick}: { rows: ModelResult[]; current: number; pick: (value: number) => void }){
   return <details data-gains135="">
     <summary>Evolution of fit · compare changes in BSS / TSS</summary>
     <p>Gain is the difference in fit. Relative change divides the gain by the earlier fit.

@@ -9,8 +9,8 @@ const fixed=(x: number)=>x.toFixed(4);
 export function Matrix63({result,labels,current,choose}: {
   result: ModelResult;
   labels: string[];
-  current: any;
-  choose: (...args: any[]) => any;
+  current: number[];
+  choose: (slots: number[]) => void;
 }){
   const t=usePlotText();
   const parts=[result.origin,result.target,...result.matrix.additional];
@@ -51,7 +51,7 @@ const meanings={n11:'Same in both',n01:'Same only in origin',n10:'Same only in t
 export function Counts63({r,data,focus,onSelect}: {
   r: ModelResult;
   data: StudyData;
-  focus: any;
+  focus: number;
   onSelect: SelectSlots;
 }){
   const [sample,set]=useState<number[] | null>(null);
@@ -80,10 +80,10 @@ export function Counts63({r,data,focus,onSelect}: {
 }
 
 export function SaveMatch63({data,run,values,matchIds}: {
-  data: any;
+  data: StudyData;
   run: RunModel;
-  values: any;
-  matchIds?: any;
+  values: number[];
+  matchIds?: ModelResult;
 }){
   const t=usePlotText();
   const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');

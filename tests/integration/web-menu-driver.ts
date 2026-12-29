@@ -1,13 +1,16 @@
 import type {ModelResult} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
-export function runMenuTest(visit: (...args: any[]) => any){
+export function runMenuTest(visit: (actions: Awaited<ReturnType<typeof driver>>) => unknown){
 const registry=new Map();
 const host={registerTool:(t: ModelResult)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
 Object.defineProperty(document,'modelContext',{value:host,configurable:true});
-async function run(){
+async function driver(){
   await mount();
-  return visit({
-    toolbar:(fn: (...args: any[]) => any)=>fn(),drive:(_: unknown,fn: (...args: any[]) => any,step: number)=>fn(step),
+  return {
+    // Desktop-only hooks are absent in the browser. CommonJS infers
+    // destructured parameters as required even for guarded hooks.
+    menuItems: undefined, clipboardProbe: undefined, capture: undefined, fixture: undefined,
+    toolbar:(fn: () => unknown)=>fn(),drive:(_: unknown,fn: (step: number) => unknown,step: number)=>fn(step),
     async menu(title: string,id: string){
       const names={'table-join':'tools-join','table-spatial':'tools-dissolve'};
       document.querySelector<HTMLElement>('[data-menu='+title+']')!.click()!;
@@ -24,7 +27,7 @@ async function run(){
       const image=reply.content.find((c: ModelResult)=>c.type==='image'&&['image/png','image/bmp','image/svg+xml'].includes(c.mimeType));
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     }
-  });
+  };
 }
-run().catch(e=>({error:String(e.stack||e)})).then(r=>fetch(location.pathname,{method:'POST',body:JSON.stringify(r)}));
+driver().then(actions => visit(actions)).catch(e=>({error:String(e.stack||e)})).then(r=>fetch(location.pathname,{method:'POST',body:JSON.stringify(r)}));
 }

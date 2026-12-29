@@ -7,7 +7,7 @@ Object.defineProperty(document,'modelContext',{value:host,configurable:true});
 const run=async()=>{
   await mount();
   return controls({
-    toolbar:(fn: (...args: any[]) => any)=>fn(),table:(fn: (...args: any[]) => any)=>fn(),
+    toolbar:(fn: () => unknown)=>fn(),table:(fn: () => unknown)=>fn(),
     async info(){
       document.querySelector<HTMLElement>('[data-menu=File]')!.click()!;
       await new Promise(requestAnimationFrame);

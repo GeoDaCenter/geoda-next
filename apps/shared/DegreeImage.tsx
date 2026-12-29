@@ -50,7 +50,7 @@ function snapshot(chart: ModelResult){
 export function useHistogramExport(chart: ModelResult,epoch: number,owner: ModelResult,active: boolean){
   React.useLayoutEffect(()=>{
     if(!active||owner==null)return;
-    return registerLisaMap(epoch+'/'+owner,'plot',{async read({size,format='png'}: { size: {width:number;height:number;dpi:number}; format?: string }){
+    return registerLisaMap(epoch+'/'+owner,'plot',{async read({size,format='png'}: { size: {width: number; height: number; dpi: number}; format?: string }){
       const scene=snapshot(chart);
       const dimensions=plotDimensions(scene,size??{width:1200});
       const blob=await scene.encode(dimensions,format);
@@ -70,7 +70,7 @@ export function useDegreeImage(epoch: number,warn: (message: string) => void){
   const t=usePlotText(),chart=React.useRef<ModelResult>(null);
   const [scene,edit]=useState<ReturnType<typeof snapshot> | null>(null),[format,choose]=useState('png');
   const title=t('Connectivity Histogram');
-  async function output(copy: boolean,size?: any){
+  async function output(copy: boolean,size?: {width: number; height: number; dpi: number}){
     try{
       const frame=copy?snapshot(chart):scene;
       const ext=copy?'png':format;

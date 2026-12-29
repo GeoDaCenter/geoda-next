@@ -7,11 +7,11 @@ import {groupOf,availablePeriods} from './time20.mjs';
 export function VariableColumn({roleIndex,index,label,fields,columns,time,onChange,single,variableId,periodId}: {
   roleIndex?: number;
   index: number;
-  label: any;
-  fields?: any;
-  columns: any;
-  time?: any;
-  onChange?: (...args: any[]) => any;
+  label: string;
+  fields: string[];
+  columns: string[];
+  time?: ModelResult;
+  onChange?: (value: string[]) => void;
   single?: boolean;
   variableId?: string;
   periodId?: string;
@@ -20,7 +20,7 @@ export function VariableColumn({roleIndex,index,label,fields,columns,time,onChan
   const field=fields[index],group=groupOf(time,field);
   const [clock,setClock]=useState(time?.index??0);
   const at=group?group.fields.indexOf(field):clock;
-  const set=(next: ModelResult)=>onChange?.(fields.map((f: string,i: number)=>i===index?next:f));
+  const set=(next: string)=>onChange?.(fields.map((f: string,i: number)=>i===index?next:f));
   const list=React.useRef<HTMLSelectElement>(null);
   React.useLayoutEffect(()=>{
     const node=list.current,option=node?.selectedOptions[0];

@@ -24,13 +24,13 @@ export async function saveReport(text: string,epoch: number,name: string,t: (tex
 }
 
 export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,saveRef}: {
-  title: any;
-  name: any;
-  text: any;
-  epoch: any;
+  title: string;
+  name: string;
+  text: string;
+  epoch: number;
   height?: number | string;
-  selectAttrs?: any;
-  saveRef?: any;
+  selectAttrs?: ModelResult;
+  saveRef?: React.RefObject<HTMLButtonElement | null>;
 }){
   const t=usePlotText(),area=React.useRef<HTMLTextAreaElement>(null);
   const [menu,show]=useState(false),[busy,wait]=useState(false),[notice,message]=useState('');
@@ -41,7 +41,7 @@ export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,sav
     catch{select()}
   }
   async function save(){
-    if(saveRef?.current)saveRef.current.closest('details').open=true;
+    if(saveRef?.current)saveRef.current.closest('details')!.open=true;
     show(false);wait(true);message('');
     try{message(await saveReport(text,epoch,name,t))}
     catch(e){message(t(errorMessage(e)))}
@@ -62,11 +62,11 @@ export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,sav
 }
 
 export function TextReport({text,epoch,name,saveAttrs,...attrs}: {
-  text: any;
-  epoch: any;
-  name: any;
-  saveAttrs?: any;
-  [prop: string]: any;
+  text: string;
+  epoch: number;
+  name: string;
+  saveAttrs?: ModelResult;
+  [prop: string]: unknown;
 }){
   const t=usePlotText();
   const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState<ModelResult | null>(null);

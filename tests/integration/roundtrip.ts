@@ -1,6 +1,15 @@
 import type {ModelResult} from '../../apps/shared/types.ts';
 // This runs inside the same app and uses the same GPU/table probes as browser.ts.
-export async function roundtrip(ctx: ModelResult, { check, until, q, frame, test, brush, records, report }: { check: (...args: any[]) => any; until: (...args: any[]) => any; q: (...args: any[]) => any; frame: (...args: any[]) => any; test: (...args: any[]) => any; brush: (...args: any[]) => any; records: any; report: (...args: any[]) => any }) {
+export async function roundtrip(ctx: ModelResult, { check, until, q, frame, test, brush, records, report }: {
+  check(condition: unknown, label: string): void;
+  until(test: () => unknown): Promise<void>;
+  q(selector: string): HTMLElement & {value?: string | number};
+  frame(): Promise<unknown>;
+  test(label: string, action?: () => void): Promise<void>;
+  brush(view: number): void;
+  records: unknown;
+  report(value: ModelResult): Promise<unknown>;
+}) {
   const { state, load, settled, editLayer, saveProject } = ctx;
   async function file(name: string) {
     const res = await fetch('./' + name);

@@ -47,7 +47,7 @@ function sample(prefix: string, separator: string) {
 function infer(text: string, delimiter: string) {
   const [header = [], ...rows] = sample(text, delimiter);
   const fields = header.map((h) => h.trim());
-  const find = (...names: any[]) => fields.find((f) => names.includes(f.toLowerCase())) || '';
+  const find = (...names: unknown[]) => fields.find((f) => names.includes(f.toLowerCase())) || '';
   const {x,y} = coordinateNames(fields);
   return {
     delimiter,
@@ -109,8 +109,8 @@ function Encoded(props: ModelResult){
 function Workbook({book,name,onRead,onImport,onCancel}: {
   book: ModelResult;
   name: string;
-  onRead: (...args: any[]) => any;
-  onImport: (...args: any[]) => any;
+  onRead: (sheet: string) => Promise<ModelResult>;
+  onImport: (value: ModelResult, value2: ModelResult) => void;
   onCancel: () => void;
 }){
   const t=usePlotText();
@@ -169,15 +169,15 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
   </div>;
 }
 function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, problem, adding }: {
-  text: any;
+  text: string;
   name: string;
-  preset: any;
+  preset: ModelResult;
   onBack: (() => void) | null;
-  onImport: (...args: any[]) => any;
+  onImport: (value: ModelResult) => void;
   onCancel: () => void;
-  encoding?: any;
-  problem?: any;
-  adding?: any;
+  encoding?: ModelResult;
+  problem?: string;
+  adding?: boolean;
 }) {
   const t=usePlotText();
   const guess = useMemo(() => preset?infer(text,','):initial(text), [text,preset]);
@@ -314,7 +314,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
                 ))}
               </tr>
               <tr aria-label={t('Data Type')}>
-                {cells.map(({field,guess,selected}: { field: string; guess: any; selected: string },i: number)=><td key={i}>
+                {cells.map(({field,guess,selected}: { field: string; guess: string; selected: string },i: number)=><td key={i}>
                   <select data-csv-type={field} aria-label={t('Data Type')+' · '+field} value={selected}
                     disabled={field===id} onChange={e=>setTypes({...overrides,[field]:e.target.value})}>
                     {Object.entries<string>(inputTypes).map(([kind,title])=>

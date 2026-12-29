@@ -28,8 +28,8 @@ const format = (n: number) => n.toLocaleString('en-US');
 function FieldPeriod({variables,time,value,change,target=false}: {
   variables: string[];
   time: ModelResult;
-  value: any;
-  change: (...args: any[]) => any;
+  value: string;
+  change: (name: string) => void;
   target?: boolean;
 }){
   const t=usePlotText();
@@ -55,8 +55,8 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   stats: ModelResult;
   client: ModelResult;
   close: () => void;
-  initial: any;
-  tableAction: (...args: any[]) => any;
+  initial: string;
+  tableAction: (name: string) => void;
 }) {
   const t=usePlotText();
   const [recent,remember]=useState<ModelResult[]>([]);
@@ -100,7 +100,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   const ready = loaded && !busy && selectedSlots?.length === selected;
   useLayoutEffect(() => { latest.current = stats; }, [stats]);
   const request = (payload: ModelResult) => client.sql({epoch, op:'tools', request:payload});
-  async function run(task: (...args: any[]) => any) {
+  async function run(task: () => void) {
     setError('');
     setBusy(true);
     try {
@@ -407,11 +407,11 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
 // the dialog. The menu is clamped to the visible window on either host.
 export function SelectionButton({stats, client, viewport, signal, consume, tableAction}: {
   stats: ModelResult;
-  client: any;
+  client: ModelResult;
   viewport: ModelResult;
   signal: ModelResult | null;
-  consume: (...args: any[]) => any;
-  tableAction: (...args: any[]) => any;
+  consume: (value: ModelResult | null) => void;
+  tableAction: (name: string, index?: number) => void;
 }) {
   const t=usePlotText();
   const [open,setOpen] = useState<string | null>(null);

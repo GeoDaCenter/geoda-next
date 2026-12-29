@@ -13,9 +13,9 @@ import {partitionDefaults,populationFloor} from './clusterViews.cjs';
 export {partitionDefaults,populationFloor};
 export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}: {
   labelFor?: (field: string) => string;
-  median: any;
+  median: boolean;
   settings: ModelResult;
-  change: (...args: any[]) => any;
+  change: (value: ModelResult) => void;
   names: string[];
   data: StudyData;
   fields: string[];
@@ -110,7 +110,7 @@ export function moveCluster(r: ModelResult,from: number,to: number){
   return orderClusters(r,order);
 }
 
-export function orderClusters(r: ModelResult,order: number[]){
+export function orderClusters(r: ModelResult,order?: number[]){
   if(!order)return r;
   const updated: ModelResult={...r,clusterOrder:order.map((i: number)=>r.clusterOrder?.[i]??i),labels:r.labels.map((i: number)=>order.indexOf(i-1)+1)};
   for (const key of ['sizes','centers','groups','boundSums'])
@@ -119,7 +119,7 @@ export function orderClusters(r: ModelResult,order: number[]){
   return updated;
 }
 
-function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?: (...args: any[]) => any }){
+function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?: (value: ModelResult) => void }){
   const [n,pick]=React.useState(Math.min(rows.length,k));
   const point=rows[n-1],before=rows[n-2];
   return <details open>
@@ -144,10 +144,10 @@ function ElbowPanel({rows,k,onRefit}: { rows: ModelResult[]; k: number; onRefit?
 
 function Elbow({rows,metric,title,current,pick}: {
   rows: ModelResult[];
-  metric: any;
+  metric: string;
   title: string;
-  current: any;
-  pick: (...args: any[]) => any;
+  current: number;
+  pick: (index: number) => void;
 }){
   const values=rows.map(r=>r[metric]);
   const min=Math.min(...values),range=Math.max(...values)-min||1;
@@ -342,9 +342,9 @@ export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,k
   result: ModelResult;
   onSelect: SelectSlots;
   selected: Set<number>;
-  dot: (...args: any[]) => any;
+  dot: (group: number) => string;
   keys: string[];
-  onRefit?: (...args: any[]) => any;
+  onRefit?: (point: ModelResult) => void;
 }){
   const t=usePlotText();
   const x=r.x;

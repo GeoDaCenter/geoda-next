@@ -19,7 +19,7 @@ function transfer(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 async function readMapInfo(files: ModelResult,preserveCrs: boolean){
   const map=require('../shared/mapinfo208.cjs');
   const fallback=map.header(files);
-  const inputs=map.group(files).map(({name,bytes}: { name: string; bytes: any })=>new File([bytes],'input.'+map.suffix(name)));
+  const inputs=map.group(files).map(({name,bytes}: { name: string; bytes: BlobPart })=>new File([bytes],'input.'+map.suffix(name)));
   return vectorRead({files:inputs,fallback,preserveCrs});
 }
 
@@ -54,7 +54,7 @@ export async function createEngine() {
         const reply=await vectorRead({files:[new File([bytes],'source.gpkg')],target});
         return reply.parts;
       },
-      async output(write: (...args: any[]) => any){
+      async output(write: (file: string) => unknown){
         const file=dir+'output-'+crypto.randomUUID()+'.parquet';
         await db.registerEmptyFileBuffer(file);
         try{
@@ -65,7 +65,7 @@ export async function createEngine() {
           return bytes;
         }finally{await db.dropFile(file)}
       },
-      async stage(files: {name: string; bytes: Uint8Array}[], use: (...args: any[]) => any) {
+      async stage<T>(files: {name: string; bytes: Uint8Array}[], use: (name: string) => T) {
         const names = [];
         try {
           for (const f of files) {
@@ -77,7 +77,7 @@ export async function createEngine() {
           for (const name of names) await db.dropFile(name);
         }
       },
-      async loadIPC(bytes: Uint8Array, use: (...args: any[]) => any) {
+      async loadIPC<T>(bytes: Uint8Array, use: (name: string) => T) {
         const name = '__input_' + crypto.randomUUID().replaceAll('-', '');
         await conn.insertArrowFromIPCStream(transfer(bytes), { name, create: true });
         try {

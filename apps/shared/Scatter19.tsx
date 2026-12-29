@@ -21,7 +21,7 @@ const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
   statistics:'Statistics',origin:'Axes Through Origin',status:'Status Bar',
   linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother'};
 
-function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOptions}: { t: (label: string) => string; open: (...args: any[]) => any; v: ModelResult; change: (...args: any[]) => any; action: (...args: any[]) => any; count: number; axes: any; timeOptions: any; scaleOptions: any }) {
+function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOptions}: { t: (label: string) => string; open: (name: string) => void; v: ModelResult; change: (action: string, value: unknown) => void; action: (name: string) => void; count: number; axes: React.ReactNode; timeOptions: React.ReactNode; scaleOptions: React.ReactNode }) {
   const toggle=(id: string)=><label key={id}><input type="checkbox" checked={v[id]} onChange={e=>change(id,e.target.checked)}/>{t(namesOf[id as keyof typeof namesOf])}</label>;
   return {
     'Scale Options':scaleOptions,
@@ -61,7 +61,7 @@ function regimes(fit: ModelResult,v: ModelResult){
   ]:[])];
 }
 function regression(fit: ModelResult,v: ModelResult) {
-  return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: any; h: any; dx: number[]; dy: number[] })=>{
+  return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] })=>{
     if(!fit || !v.linear) return;
     ctx.save();
     ctx.beginPath();
@@ -230,7 +230,7 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     }
     record?.(names,v,summary);
   },[ready,names,v,fit,computed,revision,options,values,data.keys,gapKey]);
-  function change(id: string,value: boolean){set((old: ModelResult)=>({...old,[id]:value}));}
+  function change(id: string,value: unknown){set((old: ModelResult)=>({...old,[id]:value}));}
   const image=useCanvasImage(exportPlot,epoch,owner,ready&&fit&&computed?.revision===revision&&(!v.lowess||values),
     background,'Scatter Plot',warn);
   async function action(cmd: string){
@@ -287,7 +287,7 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
       apply={patch=>set((old: ModelResult)=>({...old,...patch,lowess:true}))}/>}
     {['axisDigits','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axisDigits'}
       max={panel==='axisDigits'?9:10} digits={v[panel]} fixed={panel==='axisDigits'?v.axisFixed:v.displayFixed}
-      apply={(n: number,f: string)=>set((old: ModelResult)=>({...old,[panel]:n,[panel==='axisDigits'?'axisFixed':'displayFixed']:f}))} close={close}/>}
+      apply={(n,f)=>set((old: ModelResult)=>({...old,[panel]:n,[panel==='axisDigits'?'axisFixed':'displayFixed']:f}))} close={close}/>}
     {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
       apply={(next: ModelResult)=>{
         setNames(next);
@@ -300,7 +300,7 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     {error&&<div role="alert">{error}</div>}
     {fit&&fit.n>0&&!fit.full&&<div role="status">{t('Regression unavailable for constant X or fewer than two complete pairs.')}</div>}
     <div className="s19-graph" style={{'--paper':background}} data-status={v.status}>
-      {fit?<Plot options={options} data={{columns:options!.columns,keys:data.keys}} probe={!!onStatistics}
+      {fit?<Plot options={options!} data={{columns:options!.columns,keys:data.keys}} probe={!!onStatistics}
         selected={selected} onSelect={onSelect} onPreview={onPreview} onCancel={onCancel}
         exportPlot={exportPlot} overlay={regression(fit,display)}/>:<div className="xp-empty">{t(error?'Adjust the variables or Data options.':'Fitting…')}</div>}
     </div>

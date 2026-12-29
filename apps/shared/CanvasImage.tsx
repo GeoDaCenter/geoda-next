@@ -88,7 +88,7 @@ export function useCanvasImage(ref: ModelResult,epoch: number,owner: string,read
     const frame=snapshot(ref,background);
     return frame.png(plotDimensions(frame,size??{width:frame.pixels}));
   });
-  async function output(copy: boolean,size?: any){
+  async function output(copy: boolean,size?: {width: number; height: number; dpi: number}){
     try{
       const frame=image??snapshot(ref,background);
       if(!copy&&!size){edit(frame);return}

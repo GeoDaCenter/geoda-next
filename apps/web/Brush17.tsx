@@ -5,7 +5,7 @@ import {popupTemplate} from '../shared/Brush17.cjs';
 
 import {useLanguage,usePlotText} from '../shared/locale.tsx';
 
-export function BrushMenu({menu,close,choose}: { menu: ModelResult; close: () => void; choose: (...args: any[]) => any }) {
+export function BrushMenu({menu,close,choose}: { menu: ModelResult; close: () => void; choose: (id: string) => void }) {
   const ref=useRef<HTMLDivElement>(null);
   type MenuItem={id?:string;type?:string;label?:string;enabled?:boolean;checked?:boolean;click?:()=>void;submenu?:MenuItem[]};
   const [shape,...commands]:MenuItem[]=popupTemplate(menu as Parameters<typeof popupTemplate>[0],choose,useLanguage());

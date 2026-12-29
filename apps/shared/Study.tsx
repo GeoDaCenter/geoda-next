@@ -35,7 +35,7 @@ import {Preferences128} from './Preferences128.tsx';
 import {MapHost} from './MapWindow.tsx';
 import {RegressionDialog} from './RegressionDialog.tsx';
 import {OutputMap} from './OutputMap.tsx';
-export function Study({version,...props}: { version: number; record: RecordView; [attribute: string]: any }) {
+export function Study({version,...props}: { version: number; state: ModelResult; mapHost?: ModelResult; record: RecordView; [attribute: string]: unknown }) {
   // A new recipe remounts the controls. Keep the report log local to the window.
   const reportLog=React.useMemo<string[]>(()=>[],[props.owner,props.state.epoch,props.kind]);
   // Refresh linked results in place without resetting this window's brush or colors.
@@ -52,14 +52,14 @@ function Content(props: ModelResult) {
 }
 
 function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, state, query, send, onClose, owner }: {
-  reportLog: any;
-  mapReady: any;
-  outputVersion: any;
+  reportLog: string[];
+  mapReady: () => void;
+  outputVersion: number;
   record: RecordView;
   kind: string;
   state: ModelResult;
   query: RunModel;
-  send: (...args: any[]) => any;
+  send: (message: ModelResult) => void;
   onClose: () => void;
   owner: string;
 }) {
@@ -73,12 +73,12 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
     if (container.current) container.current.dataset.numbers = JSON.stringify(value);
   }, []);
   const active = useRef(false);
-  const current = useRef<any>(undefined);
+  const current = useRef<{send: typeof send;query: typeof query;rev: typeof rev}>(undefined);
   current.current = { send, query, rev };
   useEffect(() => {
     if(kind==='mapOutput'&&!linked)return cancel;
     let disposed = false;
-    current.current
+    current.current!
       .query({ model: 'data', ...(lisaKinds.includes(kind)?{method:'conditional'}:kind==='conditional'||kind==='HISTOGRAM'?{method:kind}:{}), geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result: ModelResult) => {
         if (!disposed) setSample({ ...result, keys: result.keys, columns: result.columns, name, x, y, hasWeights: hasAnalysis });
@@ -92,7 +92,7 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
     };
   }, [epoch, kind]);
   function brush(phase: string, slots: number[] = [], mode = 'replace') {
-    current.current.send({ owner, phase, base: current.current.rev, mode, slots: Array.from(slots) });
+    current.current!.send({ owner, phase, base: current.current!.rev, mode, slots: Array.from(slots) });
   }
   function cancel() {
     if (active.current) brush('cancel');
