@@ -20,7 +20,7 @@ async function compareFields34(step){
     if(input.value!==value){
       input.value=value;
       input.dispatchEvent(new Event('change',{bubbles:true}));
-      await wait(()=>q('[data-panel="'+value+'"]')&&q('#compare-cells'));
+      await wait(()=>input.value===value&&q('#compare-cells'));
     }
   }
   const figures=pop?[10,13]:[25,18];
@@ -28,31 +28,48 @@ async function compareFields34(step){
     [0,8,16,15,6,1],[0,6,8,9,8,5],[0,0,0,1,4,5]]:
     [[0,0,0,0,0,0],[0,21,15,7,3,0],[0,15,14,16,1,0],
      [0,10,13,15,7,1],[0,0,4,8,9,0],[0,0,0,0,8,17]];
+  await wait(()=>q('#compare-upper')?.textContent.endsWith(figures.join(' / ')));
   const counts=all('[data-cell]').map(c=>+c.dataset.count);
   if(counts.join()!==matrix.flat().join())throw Error('Class intersections '+counts);
-  const outliers=all('[data-bin="5"]').map(c=>+c.dataset.count);
-  if(outliers.join()!==figures.join()||!q('#compare-upper').textContent.endsWith(figures.join(' / ')))
-    throw Error(step+' upper outliers '+outliers);
   const cell=pop?'4-1':'5-5',cross=q('[data-cell="'+cell+'"]');
   cross.click();
   const expected=pop?6:17;
   await wait(()=>+q('[data-cell="'+cell+'"]').dataset.selected===expected);
-  const linked=all('.stat-panel svg').map(el=>Array.from(el.querySelectorAll('[data-selected=true]'),p=>+p.dataset.slot));
-  if(linked.length!==2||linked[0].length!==expected||linked[0].join()!==linked[1].join())
-    throw Error('Map selection mismatch '+linked);
-  return {fields,outliers,cell,count:linked[0].length};
+  return {fields,cell,count:+q('[data-cell="'+cell+'"]').dataset.selected,figures};
+}
+// Desktop renders the second panel in its own BrowserWindow. Use the
+// field name to locate each map in either host, regardless of focus.
+async function readPanel34(field,count){
+  for(let i=0;i<660;i++){
+    const map=document.querySelector('[data-panel="'+field+'"]');
+    const upper=map?.closest('.stat-panel').querySelector('[data-bin="5"]');
+    const slots=map&&Array.from(map.querySelectorAll('[data-selected=true]'),p=>+p.dataset.slot);
+    if(upper&&slots.length===count)return {outliers:+upper.dataset.count,slots};
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw Error('Missing linked selection in '+field);
+}
+async function compareMaps34(h,step){
+  const {figures,...result}=await h.study(compareFields34,step);
+  const left=await h.study(readPanel34,result.fields[0],result.count);
+  const right=await (h.secondMap||h.study)(readPanel34,result.fields[1],result.count);
+  if(left.slots.join()!==right.slots.join())throw Error('Map selection mismatch '+step);
+  result.outliers=[left.outliers,right.outliers];
+  if(result.outliers.join()!==figures.join())
+    throw Error(step+' upper outliers '+result.outliers);
+  return result;
 }
 async function visitCompare34(h){
   await h.open('compare','Map');
-  const population=await h.study(compareFields34,'population');
+  const population=await compareMaps34(h,'population');
   population.keys=await h.selected(6);
   if(population.keys.join()!=='2302404,2304707,2308500,2311405,2312205,2313302')
     throw Error('Municipal ID mismatch '+population.keys);
   await h.capture('compare-pop');
-  const gdp=await h.study(compareFields34,'gdp');
+  const gdp=await compareMaps34(h,'gdp');
   gdp.keys=await h.selected(17);
   await h.capture('compare-gdp');
-  await h.close();
+  await h.close('compare');
   return {passed:true,population,gdp};
 }
 module.exports={visitCompare34};

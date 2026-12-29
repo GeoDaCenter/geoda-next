@@ -1,5 +1,10 @@
 const {exerciseThemes19,exerciseCategories19,exerciseLegend19,saveCategories19}=require('./category19.cjs');
 
+async function setupAxes19(h){
+  if(h.overview)await h.overview(axes19,['sanitation','infra']);
+  else await h.toolbar(axes19);
+}
+
 async function axes19(){
   for(const [id,value] of [['theme-x','sanitation'],['theme-y','infra']]){
     const input=document.getElementById(id);
@@ -12,6 +17,7 @@ async function axes19(){
     }
     if(document.getElementById(id).value!==value)throw Error('Plot axes '+id);
   }
+  document.querySelector('dialog[aria-label="Overview variables"][open] p button')?.click();
 }
 
 async function maps19(step){
@@ -108,9 +114,11 @@ async function table19(field){
 
 async function visit19(h){
   const report={passed:true};
-  await h.load();
-  await h.toolbar(axes19);
-  report.themes=await h.toolbar(exerciseThemes19);
+  await h.load('Ceara',184);
+  await setupAxes19(h);
+  await h.openStyles?.();
+  const style=h.styles||h.toolbar;
+  report.themes=await style(exerciseThemes19);
   report.box=await h.selected(6);
   await h.open('map-custom-new');
   await h.study(require('./category-prompt.cjs'));
@@ -118,7 +126,7 @@ async function visit19(h){
   report.first=await h.selected(16);
   await h.capture('category');
   await h.close();
-  report.legend=await h.toolbar(exerciseLegend19,'custom:Custom1','infra',3);
+  report.legend=await style(exerciseLegend19,'custom:Custom1','infra',3);
   report.last=await h.selected(1);
   await h.open('map-categories-save');
   report.field=await h.study(saveCategories19);
@@ -136,4 +144,4 @@ async function visit19(h){
   }
   return report;
 }
-module.exports={visit19,axes19};
+module.exports={visit19,axes19,setupAxes19};

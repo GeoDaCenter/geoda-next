@@ -27,7 +27,10 @@ async function driveUnique34(step){
       set('#theme-'+axis,value);
       await wait(()=>q('#theme-'+axis).value===value);
     }
+    q('dialog[aria-label="Overview variables"][open] p button')?.click();
   }else if(step==='variable'){
+    await wait(()=>q('#category-method'));
+    set('#category-method','unique');
     await wait(()=>q('#category-apply:enabled')&&q('#category-variable option[value=zika_d]'));
     const options=all('#category-variable option');
     if(options.some(o=>!o.text.includes('Integer')))throw Error('Expected only integer choices');
@@ -60,6 +63,8 @@ async function driveUnique34(step){
       input.click();
       await wait(()=>input.checked);
     }
+    await wait(()=>q('[data-co-ok]:enabled'));
+    q('[data-co-ok]').click();
     await wait(()=>order().join()==='52,115,17');
     const palette=all('.stat-legend input[type=color]').map(el=>el.value);
     drag(rows()[2].parentElement,rows()[0].parentElement);
@@ -73,10 +78,12 @@ async function driveUnique34(step){
 }
 async function visitUnique34(h){
   await h.load('Ceara',184);
-  await h.toolbar(driveUnique34,'axes');
-  await h.open('map-unique','Map');
+  if(h.overview)await h.overview(driveUnique34,['housing','sanitation'],'axes');
+  else await h.toolbar(driveUnique34,'axes');
+  await h.currentMapType();
   const fields=await h.study(driveUnique34,'variable');
-  const zika=await h.toolbar(driveUnique34,'zika');
+  await h.openStyles?.();
+  const zika=await (h.styles||h.toolbar)(driveUnique34,'zika');
   const positive=await h.selected(32);
   await h.open('colocation','Map');
   const match=await h.study(driveUnique34,'match');

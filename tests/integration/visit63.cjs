@@ -1,4 +1,4 @@
-const {axes19}=require('./visit19.cjs');
+const {setupAxes19}=require('./visit19.cjs');
 async function inspect63(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
@@ -28,6 +28,16 @@ async function inspect63(task){
       document.querySelector('[data-column="CL_COM"]'),'table result');
     return 'CL_COM';
   }
+  // The chooser lists table fields first. Preserve the textbook's order
+  // in the report and look up each cell by the two indicator names.
+  const more=['skater','schc','redcap','field:CLazp','field:CLinit','field:CLmaxp'];
+  const indicatorOrder=()=>['kmeans','ward',...Array.from(q('select[aria-label="Additional indicators"]').selectedOptions,o=>o.value)];
+  const cell=(a,b)=>{
+    const order=indicatorOrder();
+    const pair=[order.indexOf(a),order.indexOf(b)];
+    if(pair.includes(-1))throw Error('Missing indicator '+[a,b].join(' or '));
+    return '[data-compare="'+pair.sort((x,y)=>x-y).join('-')+'"]';
+  };
   if(task==='matrix'){
     await wait(()=>q('[data-regional-setting=origin]'),'validation');
     for(const [name,value] of [['origin','kmeans'],['target','ward']]){
@@ -38,26 +48,29 @@ async function inspect63(task){
     }
     await click('form details summary');
     const input=q('select[aria-label="Additional indicators"]');
-    const more=['skater','schc','redcap','field:CLazp','field:CLinit','field:CLmaxp'];
     for(const opt of input.options)opt.selected=more.includes(opt.value);
     input.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>input.selectedOptions.length===6,'three zoning columns');
     await run();
-    const order=Array.from(input.selectedOptions,o=>o.value);
-    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>[b.dataset.compare,+b.dataset.agreement]));
+    const names=['kmeans','ward',...more];
+    const order=indicatorOrder();
+    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>{
+      const key=b.dataset.compare.split('-').map(i=>names.indexOf(order[i])).sort((a,b)=>a-b).join('-');
+      return [key,+b.dataset.agreement];
+    }));
     const ari=read();
     await click('[data-index=nid]');
     const nid=read();
     const ward=JSON.parse(all('[data-validity-row="0"]')[1].dataset.detail);
-    await click('[data-compare="0-6"]');
+    await click(cell('kmeans','field:CLinit'));
     const init=JSON.parse(all('[data-validity-row="0"]')[1].dataset.detail);
-    await click('[data-compare="0-2"]');
+    await click(cell('kmeans','skater'));
     await click('[data-derive] summary');
     const pairs=Object.fromEntries(all('[data-pair]').map(b=>[b.dataset.pair,+b.dataset.pairs]));
     await click('[data-cluster="0-0"]');
     await brush(31);
     q('[data-index=nid]').scrollIntoView({block:'start'});
-    return {ari,nid,order,ward,init,pairs};
+    return {ari,nid,order:more,ward,init,pairs};
   }
   if(['n11','n01'].includes(task)){
     await click('[data-pair="'+task+'"]');
@@ -66,10 +79,10 @@ async function inspect63(task){
     return q('[data-pair-ids]').dataset.pairIds.split(',').map(Number);
   }
   if(task==='schc'){
-    await click('[data-compare="3-4"]');
+    await click(cell('schc','redcap'));
     await click('[data-cluster="0-2"]');
     await brush(21);
-    q('.maps22').scrollIntoView({block:'center'});
+    q('[data-regions]').scrollIntoView({block:'center'});
     return [+q('[data-overlap="2-3"]').textContent,+q('[data-overlap="2-1"]').textContent];
   }
   if(task==='overlap'){
@@ -95,12 +108,14 @@ async function inspect63(task){
 }
 async function visit63(h){
   await h.load('Valid63',184,'gdan');
-  await h.toolbar(axes19);
+  await setupAxes19(h);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const [task,n] of [['matrix',31],['n11',2],['n01',2],['schc',21],['overlap',16]]){
     const values=await h.study(inspect63,task);
-    result[task]={values,keys:await h.selected(n)};
+    // n11 and n01 are distinct two-municipality selections.
+    const previous=task==='n01'?result.n11.keys:undefined;
+    result[task]={values,keys:await h.selected(n,undefined,previous)};
     if(['matrix','n01','schc'].includes(task))await h.capture(task);
   }
   await h.close();
