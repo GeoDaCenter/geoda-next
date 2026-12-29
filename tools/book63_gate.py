@@ -2,7 +2,7 @@
 from collections import Counter
 from itertools import combinations
 from functools import lru_cache
-from math import comb, isclose, log
+from math import pi, comb, isclose, log
 from statistics import mean, stdev
 from pathlib import Path
 import sys
@@ -100,7 +100,7 @@ def scores(r,ref,cols,ui=None):
     return parts
 
 
-def verify_data(a,u):
+def verify_data(a,u,recorded_ui,recorded_scores):
     rows=features('Ceara')
     ids=[str(f['id']) for f in rows]
     src=reference('next')
@@ -120,7 +120,15 @@ def verify_data(a,u):
     parts=scores(a['results']['next'],src,cols,matrix)
     check([x['values']==y['values'] for x,y in zip(parts,legacy)]==[True]*5+[False]*3,'different stochastic solutions')
     check([round(matrix['ari'][k],3) for k in ('0-1','0-2','1-2','3-4')]==[.352,.062,.075,.910],'book ARIs')
-    check(same(matrix['ward'],parts[1]['detail'][0]) and same(matrix['init'],parts[6]['detail'][0]),'internal scores shown')
+    init = parts[6]['detail'][0].copy()
+    if not recorded_scores:
+        area, perimeter = init['area'], init['perimeter']
+        check(area > 0 and perimeter > 0, 'projected measurements')
+        near(init['ipq'], 4*pi*area/perimeter**2, 'isoperimetric quotient')
+        if recorded_ui:
+            # The archived panel reported the quotient without the raw measurements.
+            del init['area'], init['perimeter']
+    check(same(matrix['ward'],parts[1]['detail'][0]) and same(matrix['init'],init),'internal scores shown')
     check(matrix['ward']['fragmentation']['n']==9 and round(matrix['ward']['ratio'],3)==.405,'Ward group 1')
     km,ward,sk,schc,red=[p['values'] for p in parts[:5]]
     def selected(where):
@@ -147,7 +155,8 @@ def verify_data(a,u):
 
 
 def lesson(r):
-    return verify_data(r['validity63'],r['native-visit63'])
+    return verify_data(r['validity63'],r['native-visit63'],
+                       r.recorded(63, NAMES[0]), r.recorded(63, 'validity63'))
 
 
 CASES=[('2/12','12.2 12.2.1 12.2.2 12.2.3 12.2.4 12.2.5 12.2.6 12.3 12.3.1 12.3.1.1 12.3.1.2 12.3.2 12.3.2.1 12.3.2.2',lesson)]
