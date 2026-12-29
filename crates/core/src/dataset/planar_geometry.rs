@@ -1,7 +1,7 @@
 //! Vol. 1 §§3.3–3.4. All operations use one explicit planar CRS, including
 //! the overlay, coordinates written to the table and the saved layer.
 use super::{Dataset, Geometry, Position as Point};
-use crate::projection::{longitude_latitude, working_xy};
+use crate::projection::{compactness_xy, longitude_latitude, working_xy};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -13,7 +13,17 @@ pub(crate) fn project_geometry(g: &Geometry, epsg: u32) -> Result<Geometry, Stri
 }
 
 fn project_shape(g: &Geometry, epsg: u32, precise: bool) -> Result<Geometry, String> {
-    let project = |&p: &Point| working_xy(epsg, p, precise);
+    map_geometry(g, |&p| working_xy(epsg, p, precise))
+}
+
+pub(crate) fn compactness_geometry(g: &Geometry, epsg: u32) -> Result<Geometry, String> {
+    map_geometry(g, |&p| compactness_xy(epsg, p))
+}
+
+fn map_geometry(
+    g: &Geometry,
+    project: impl Fn(&Point) -> Result<Point, String> + Copy,
+) -> Result<Geometry, String> {
     Ok(match g {
         Geometry::Point(p) => Geometry::Point(project(p)?),
         Geometry::Polygons(parts) => Geometry::Polygons(

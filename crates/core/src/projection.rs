@@ -42,8 +42,8 @@ pub fn longitude_latitude(epsg: u32, [x, y]: [f64; 2]) -> Result<[f64; 2], Strin
     Ok([lon, lat])
 }
 
-fn meridian(phi: f64, e: f64, illinois: bool) -> f64 {
-    let sin = |v: f64| if illinois { libm::sin(v) } else { v.sin() };
+fn meridian(phi: f64, e: f64, portable: bool) -> f64 {
+    let sin = |v: f64| if portable { libm::sin(v) } else { v.sin() };
     A * ((1. - e / 4. - 3. * e.powi(2) / 64. - 5. * e.powi(3) / 256.) * phi
         - (3. * e / 8. + 3. * e.powi(2) / 32. + 45. * e.powi(3) / 1024.)
             * sin(2. * phi)
@@ -81,6 +81,28 @@ fn precise_arc(phi: f64, e2: f64) -> f64 {
 }
 
 pub(crate) fn working_xy(epsg: u32, xy: [f64; 2], precise: bool) -> Result<[f64; 2], String> {
+    let mode = if precise {
+        ProjectionMode::Precise
+    } else {
+        ProjectionMode::Standard
+    };
+    project_xy(epsg, xy, mode)
+}
+
+#[derive(Clone, Copy)]
+enum ProjectionMode {
+    Standard,
+    Precise,
+    // Use identical UTM trigonometry on native and Wasm when accumulating
+    // polygon perimeters. Distance searches retain their original rounding.
+    Compactness,
+}
+
+pub(crate) fn compactness_xy(epsg: u32, xy: [f64; 2]) -> Result<[f64; 2], String> {
+    project_xy(epsg, xy, ProjectionMode::Compactness)
+}
+
+fn project_xy(epsg: u32, xy: [f64; 2], mode: ProjectionMode) -> Result<[f64; 2], String> {
     let [lon, lat] = longitude_latitude(4326, xy)?;
     match epsg {
         4326 => Ok(xy),
@@ -115,19 +137,18 @@ pub(crate) fn working_xy(epsg: u32, xy: [f64; 2], precise: bool) -> Result<[f64;
                 };
             let e = f * (2. - f);
             let ep = e / (1. - e);
-            // Use the same trig functions on Native and Wasm for the Chicago
-            // teaching plane. Leave prior UTM calculations unchanged.
-            let sin = |v: f64| if illinois { libm::sin(v) } else { v.sin() };
-            let cos = if illinois { libm::cos(phi) } else { phi.cos() };
-            let tan = if illinois { libm::tan(phi) } else { phi.tan() };
+            let portable = illinois || matches!(mode, ProjectionMode::Compactness);
+            let sin = |v: f64| if portable { libm::sin(v) } else { v.sin() };
+            let cos = if portable { libm::cos(phi) } else { phi.cos() };
+            let tan = if portable { libm::tan(phi) } else { phi.tan() };
             let n = A / (1. - e * sin(phi).powi(2)).sqrt();
             let t = tan.powi(2);
             let c = ep * cos.powi(2);
             let a = cos * (lon - central).to_radians();
-            let meridian = |phi| if precise && illinois {
+            let meridian = |phi| if matches!(mode, ProjectionMode::Precise) && illinois {
                 precise_arc(phi, e)
             } else {
-                meridian(phi, e, illinois)
+                meridian(phi, e, portable)
             };
             let m = meridian(phi)
                 - if illinois {

@@ -92,7 +92,7 @@ assert.deepEqual(row,[6,4,11,10,8,1,0,0,0,1,0,0]);
 const inputs=send({op:'study',epoch,spec:{model:'data',geometry:true}}).result;
 for(const kind of ['validity22','match22']){
   const panel=html(h(Validity22,{kind,data:inputs,selected:[]}));
-  assert.match(panel,/Origin Cluster Indicator/);assert.match(panel,/Target Cluster Indicator/);
+  assert.match(panel,/Select Cluster Indicator/);assert.match(panel,/Compare indicators/);
 }
 const slots=overlap22(match,1,2);
 const result=html(h(ValidityResults,{data:inputs,result:match,settings:specs.map.options,selected:slots}));

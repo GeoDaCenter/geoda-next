@@ -5,7 +5,7 @@ use super::{
     spatial_clustering::{self, adjacency, parts},
 };
 use crate::{
-    dataset::{planar_geometry::project_geometry, Dataset, Geometry},
+    dataset::{planar_geometry::compactness_geometry, Dataset, Geometry},
     spectral::{transform, Transform},
     weights::Weights,
 };
@@ -244,7 +244,7 @@ fn compactness(ds: &Dataset, slots: &[usize], epsg: u32) -> Result<(f64, f64, f6
     let (mut area, mut perimeter) = (0., 0.);
     let mut points = vec![];
     for &i in slots {
-        match project_geometry(&ds.geometries[i], epsg)? {
+        match compactness_geometry(&ds.geometries[i], epsg)? {
             Geometry::Point(p) => points.push(p),
             Geometry::Polygons(polys) => {
                 for rings in polys {
