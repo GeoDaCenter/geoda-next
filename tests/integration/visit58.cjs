@@ -28,8 +28,9 @@ async function sensitivity58(step,arg){
   }
   if(step==='infer'){
     await set('#lisa26-variable','p_PHA10');
-    await click('#lisa26-next');
+    if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations',arg);
+    if(q('#lisa26-show-significance')&&!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
     await click('#lisa26-run');
     await click('#sensitivity58');
     await wait(()=>q('[data-level=fdr]'));
@@ -72,10 +73,20 @@ async function visit58(h){
     ['fdr','common',3],['fdr','core',17],['fdr','neighbors',84],['fdr','both',101]
   ]){
     const slots=await ui('mark',[level,action,n]);
+    slots.push(await h.linked('paired',require('./linked-marks.cjs'),'cluster',slots[0]));
     linked[level+'-'+action]={slots,ids:await h.selected(n)};
     if(n===3)await h.capture('sensitivity');
   }
   const applied=await ui('apply');
+  applied.push(await h.linked('paired',async()=>{
+    const legend='[data-linked-lisa] [data-lisa-cluster]';
+    for(let i=0;i<400;i++){
+      const counts=Array.from(document.querySelectorAll(legend),b=>+b.dataset.n);
+      if(counts.length&&counts[0]===567)return counts;
+      await new Promise(done=>setTimeout(done,20));
+    }
+    throw Error('No paired FDR legend');
+  }));
   await ui('close');
   const retained=await h.selected(101);
   await h.capture('extent');

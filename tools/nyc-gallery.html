@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
-<title>GeoDa Next · 纽约项目集</title>
+<title data-en="GeoDa Next · NYC projects">GeoDa Next · 纽约项目集</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#17364d;background:#f7f9fa;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -13,7 +13,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #db7d27;outline-offset:2p
 header{background:white;border-bottom:1px solid #d7e0e4}
 header div,main,footer{width:min(1460px,94%);margin:auto}
 header div,section>div,.actions,.options,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header div{min-height:62px}
+header div{min-height:62px;flex-wrap:wrap;gap:8px}
 strong{font-size:23px;letter-spacing:-1px;color:#164571}
 strong span{color:#087263}
 small{font-size:13px;color:#526878}
@@ -64,25 +64,51 @@ dialog img{display:block;max-width:100vw;max-height:100vh}
   #caption{font-size:15px}
 }
 </style>
-<header><div><div style="width:auto;margin:0"><strong>GeoDa <span>Next</span></strong><small>0.1 Teaching Preview</small></div><a href="https://geodacenter.github.io/data-and-lab/nyc/" target="_blank" rel="noopener">纽约样本来源 ↗</a></div></header>
+<header><div><div style="width:auto;margin:0"><strong>GeoDa <span>Next</span></strong><small>0.1 Teaching Preview</small></div><a id="language" href="?lang=en" lang="en">English</a><a href="https://geodacenter.github.io/data-and-lab/nyc/" target="_blank" rel="noopener" data-en="NYC data source ↗">纽约样本来源 ↗</a></div></header>
 <main>
-<aside><h1>纽约项目集</h1>
-<p>55 个地区 · 6 个项目 · 10 张实拍</p>
-<nav aria-label="选择项目"></nav>
-<a id="book" target="_blank" rel="noopener">原版 GeoDa 教材 ↗</a></aside>
+<aside><h1 data-en="NYC projects">纽约项目集</h1>
+<p data-en="55 areas · 6 projects · 10 screenshots">55 个地区 · 6 个项目 · 10 张实拍</p>
+<nav aria-label="选择项目" data-en-label="Choose a project"></nav>
+<a id="book" target="_blank" rel="noopener" data-en="GeoDa workbook ↗">原版 GeoDa 教材 ↗</a></aside>
 <section>
-<div><h2 id="title"></h2><div class="options" aria-label="切换截图"></div></div>
-<button id="photo" aria-label="放大截图"><img id="shot" alt=""></button>
+<div><h2 id="title"></h2><div class="options" aria-label="切换截图" data-en-label="Choose a screenshot"></div></div>
+<button id="photo" aria-label="放大截图" data-en-label="Enlarge screenshot"><img id="shot" alt=""></button>
 <div class="actions"><small id="detail"></small><button id="save"></button></div>
 <p id="caption" aria-live="polite"></p>
 <p id="status" role="status"></p>
 </section>
 </main>
-<footer><span>项目包含数据和窗口设置，可在 GeoDa Next 桌面端或 Web 端打开。</span>
-<span>底图 © OpenFreeMap · OpenMapTiles · OpenStreetMap contributors</span></footer>
-<dialog aria-label="原图"><button aria-label="关闭原图"><img id="full" alt=""></button></dialog>
+<footer><span data-en="Open each project with its data and saved windows on desktop or web.">项目包含数据和窗口设置，可在 GeoDa Next 桌面端或 Web 端打开。</span>
+<span data-en="Basemaps © OpenFreeMap · OpenMapTiles · OpenStreetMap contributors">底图 © OpenFreeMap · OpenMapTiles · OpenStreetMap contributors</span></footer>
+<dialog aria-label="原图" data-en-label="Full-size screenshot"><button aria-label="关闭原图" data-en-label="Close screenshot"><img id="full" alt=""></button></dialog>
 <script>
+const requested=new URLSearchParams(location.search).get('lang');
+const english=requested==='en'||(requested!=='zh'&&!/^zh/i.test(navigator.language));
+if(english){
+  document.documentElement.lang='en';
+  const language=document.getElementById('language');
+  language.href='?lang=zh';
+  language.lang='zh-CN';
+  language.textContent='简体中文';
+  document.querySelectorAll('[data-en]').forEach(el=>el.textContent=el.dataset.en);
+  document.querySelectorAll('[data-en-label]').forEach(el=>el.setAttribute('aria-label',el.dataset.enLabel));
+}
 const projects=__PROJECTS__;
+if(english){
+  const copy={
+    'NYC-Periods.gda':['Three periods','2002 · 2005 · 2008','All three maps use the same household size breaks. The second class grows from 15 areas to 20 and then 24.', ['Compact layout','Wide layout']],
+    'NYC-Matrix.gda':['Matrix and conditional maps','4 variables · 9 maps','Four variables produce 12 scatter plots and four histograms. Selecting the low-rent outliers in the legend highlights three areas in the matrix.', ['All areas','Three selected areas']],
+    'NYC-Bubble.gda':['Bubbles and parallel coordinates','2002 rent · 6 groups','Bubble size and color both represent rent. Select the highest group to highlight the same six areas in parallel coordinates.', ['All areas','Highest group']],
+    'NYC-Space.gda':['3D brushing','3 axes · 6 records','The six high-rent areas inside the 3D selection box on the right correspond to the orange lines in parallel coordinates.', ['Saved selection']],
+    'NYC-Scatter.gda':['Conditional scatter plots','3 × 3 panels','The fields hhsiz00 and yrhom02 divide 55 areas into nine groups. Each panel plots kids2000 against pubast00 with its own fitted line.', ['Compare groups']],
+    'NYC-Backgrounds.gda':['Independent basemaps','Positron · Dark','Both windows share a selection. The online view shows light and dark vector tiles. Reopened projects start offline.', ['Online themes','Local maps']]
+  };
+  for(const project of projects){
+    const [title,label,caption,shots]=copy[project.file];
+    Object.assign(project,{title,label,caption});
+    project.images.forEach((image,i)=>image[0]=shots[i]);
+  }
+}
 const q=s=>document.querySelector(s),nav=q('nav'),options=q('.options'),save=q('#save');
 const dialog=q('dialog'),statusText=q('#status');
 let current;
@@ -96,7 +122,7 @@ function show(index){
   q('#title').textContent=title;
   q('#book').href='https://geodacenter.github.io/workbook/'+chapter;
   q('#caption').textContent=caption;
-  save.textContent='下载 '+file+' ↓';
+  save.textContent=(english?'Download ':'下载 ')+file+' ↓';
   statusText.textContent='';
   options.replaceChildren();
   images.forEach(([label,src],i)=>{
@@ -106,7 +132,7 @@ function show(index){
       pick(options,i);
       q('#shot').src=src;
       q('#shot').alt=title+' · '+label;
-      q('#detail').textContent=(i+1)+' / '+images.length+'　'+label+'　·　点击图片放大';
+      q('#detail').textContent=(i+1)+' / '+images.length+'　'+label+(english?' · Click to enlarge':'　·　点击图片放大');
     };
     options.append(button);
   });
@@ -149,7 +175,9 @@ save.onclick=async()=>{
     link.remove();
     setTimeout(()=>URL.revokeObjectURL(link.href),60000);
   }catch(e){
-    statusText.textContent=e.message==='checksum'?'文件校验失败，已取消下载。':'请在本机用新版 Chrome 打开此文件，或直接使用试用包中的 NYC 目录。';
+    statusText.textContent=english
+      ? (e.message==='checksum'?'Checksum failed. Download cancelled.':'Open this file locally in a recent version of Chrome or use the NYC folder in the preview package.')
+      : e.message==='checksum'?'文件校验失败，已取消下载。':'请在本机用新版 Chrome 打开此文件，或直接使用试用包中的 NYC 目录。';
   }finally{save.disabled=false}
 };
 show(0);

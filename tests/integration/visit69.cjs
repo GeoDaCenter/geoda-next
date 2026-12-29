@@ -112,7 +112,14 @@ async function table69(step,opt={}){
     await set('#calc-weights',opt.name);
     await wait(()=>q('#calc-standard'));
     await set('#calc-field',opt.field);
-    for(const prop of opt.toggle||[])await click('#calc-'+prop);
+    // Choose each lag explicitly. Changing the matrix can reset the switches.
+    if(opt.name!=='epa'){
+      for(const [prop,enabled] of [['median',opt.key==='median'],
+          ['diagonal',['window','windowSum','inverseWindow'].includes(opt.key)],
+          ['standard',['mean','window','standard','inverseWindow'].includes(opt.key)]]){
+        if(q('#calc-'+prop).checked!==enabled)await click('#calc-'+prop);
+      }
+    }
     if(!q('#lag69-formula')?.textContent.startsWith(opt.field+' = '))throw Error('Expression');
     if(opt.name==='epa'&&(!q('#calc-standard').disabled||!q('#calc-diagonal').disabled||!q('#calc-median').disabled||
         !q('#calc-diagonal').checked))throw Error('Kernel locks');
@@ -168,13 +175,13 @@ async function visit69(h){
   await h.close();
   const active=await h.table(table69,'start');
   const cases={},result={passed:true,links,active,cases};
-  for(const [key,name,field,...toggle] of [
-    ['mean','d73k6','W1_SERV16'],['sum','d73k6','W2_SERV16','standard'],
-    ['median','d73k6','W3_SERV16','median'],['windowSum','d73k6','W5_SERV16','median','diagonal'],
-    ['window','d73k6','W4_SERV16','standard'],['meters','idm','ID_SERV16'],
-    ['squared','idk2','ID2_SERV16'],['scaled','idk','IDK_SERV16'],['standard','idk','IDR_SERV16','standard'],
-    ['inverseWindow','idk','IDW_SERV16','diagonal'],['kernel','epa','EPA_SERV16']]){
-    cases[key]=await h.table(table69,'run',{name,field,toggle});
+  for(const [key,name,field] of [
+    ['mean','d73k6','W1_SERV16'],['sum','d73k6','W2_SERV16'],
+    ['median','d73k6','W3_SERV16'],['windowSum','d73k6','W5_SERV16'],
+    ['window','d73k6','W4_SERV16'],['meters','idm','ID_SERV16'],
+    ['squared','idk2','ID2_SERV16'],['scaled','idk','IDK_SERV16'],['standard','idk','IDR_SERV16'],
+    ['inverseWindow','idk','IDW_SERV16'],['kernel','epa','EPA_SERV16']]){
+    cases[key]=await h.table(table69,'run',{key,name,field});
     if(key==='mean'){
       result.isolates=await h.table(table69,'missing');
       result.selectedLag=await h.table(table69,'linked');

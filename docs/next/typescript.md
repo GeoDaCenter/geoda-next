@@ -1,17 +1,31 @@
 # TypeScript in GeoDa Next
 
-Use `.tsx` for new React views and `.ts` for new modules bundled with them.
-Migrate existing JSX in small steps when changing a feature. For an example
-shared by the desktop and web bundles see [InferenceSettings](../../apps/shared/InferenceSettings.tsx).
-Keep translations in the shared dictionaries and pass the translator to typed
-views when the caller is still JavaScript.
+[Documentation](README.en.md) · [Architecture](architecture.en.md) · [Selection protocol](interfaces.en.md)
 
-Run `npm run typecheck` for the strict check of TypeScript under `apps/`.
-It runs before `npm test`. The check does not validate callers in legacy
-JavaScript. Verify changed interactions in both hosts. esbuild makes the
-bundles and does not check types.
+Use `.tsx` for React views and `.ts` for browser modules, workers and
+browser integration tests. The [coverage check](../../tools/check-typescript.cjs)
+rejects new `.js` or `.jsx` sources in `apps/`, `tools/` and `tests/`, files
+omitted from the compiler input, disabled file checks and weakened strict settings.
 
-Node/Electron entry points and files copied directly by packaging still need
-runtime-compatible extensions. Keep runtime validation for project files,
-tool arguments and IPC. TypeScript describes the data used by the view.
-Spatial algorithms and statistical decisions belong in the shared Rust core.
+## Check a change
+
+Run `npm run typecheck` from the repository root after `npm ci`.
+The npm pretest hook also runs it before `npm test`. The command checks the
+sample index, verifies source coverage and runs three TypeScript configurations.
+
+| Configuration | Scope |
+|---|---|
+| [tsconfig.json](../../tsconfig.json) | Strict checking for all migrated sources |
+| [tsconfig.strict.json](../../tsconfig.strict.json) | Selected modules with checked indexed access and exact optional properties |
+| [tsconfig.workers.json](../../tsconfig.workers.json) | Worker sources with the additional strict options |
+
+Use [InferenceSettings](../../apps/shared/InferenceSettings.tsx) as an example
+of a view shared by both hosts. Keep labels in the shared dictionaries and
+pass the translator into the component. Verify the interaction and layout
+in both languages on desktop and web.
+
+esbuild produces the browser bundles. Runtime helpers and Node or Electron
+entry points may use `.cjs` or `.mjs`. TypeScript can infer imported interfaces
+without checking every JavaScript implementation. Validate project files,
+tool arguments and IPC at runtime. Keep statistical decisions in the
+[Rust core](../../crates/core/README.md).

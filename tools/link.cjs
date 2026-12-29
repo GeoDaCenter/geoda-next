@@ -116,10 +116,11 @@ module.exports = async ({
     const map = surface('Map', keys.length, frame.layouts);
     const scatter = surface('Scatter', keys.length, frame.layouts);
     const hist = surface('Histogram', keys.length, frame.layouts);
+    const paper=require('electron').nativeTheme.shouldUseDarkColors?[20,29,39]:[255,255,255];
     props.forEach((p, i) => {
       const expected = keys.includes(p.CODE_DE);
       const rgb=map.rgb(places[i]),alpha = keys.length && !expected ? 80 / 255 : 1;
-      assert(rgb.every((v,j)=>Math.abs(v-(frame.colors[i][j]*alpha+255*(1-alpha)))<=1.5),
+      assert(rgb.every((v,j)=>Math.abs(v-(frame.colors[i][j]*alpha+paper[j]*(1-alpha)))<=1.5),
         label+' polygon '+p.CODE_DE+' '+rgb+' '+frame.colors[i]);
       const xy = [(p.Litercy - 12) / 62, (37014 - p.Crm_prs) / 31131];
       // Selected points are drawn last. Unselected centers can be occluded.
@@ -181,10 +182,12 @@ module.exports = async ({
     return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,mapPanel,
       ...([33,43,68,72].includes(book)?{brush,brushReports}:{})});
   }
-  if (process.env.GEODA_SELECTION16==='1')
+  if (process.env.GEODA_SELECTION16==='1') {
+    await usePlainPaper();
     return require('../tests/integration/desktop-selection16.cjs')({
       features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved
     });
+  }
   if (process.env.GEODA_LARGE15 === '1')
     return require('../tests/integration/desktop-large15.cjs')({js,getState,openFile,errors,saveFile,saved});
   if (process.env.GEODA_DATA15 === '1')
@@ -300,7 +303,7 @@ module.exports = async ({
       records,
     });
   if (process.env.GEODA_M3 === 'return') return m3();
-  // Match browser.ts. The alpha checks below composite against white paper.
+  // Match browser.ts. Composite against plain paper in the active appearance.
   async function usePlainPaper() {
     const {epoch, project} = getState();
     if (!project.background) return;

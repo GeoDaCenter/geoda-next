@@ -295,7 +295,10 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
       apply={(next: LegacyRecord)=>{
         setNames(next);
-        if(time&&picker==='initial')set((old: LegacyRecord)=>({...old,syncX:true,syncY:true}));
+        if(time)set((old: LegacyRecord)=>({...old,
+          syncX:picker==='initial'||(old.syncX&&next[0]===names[0]),
+          syncY:picker==='initial'||(old.syncY&&next[1]===names[1]),
+        }));
         pick('');
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     {gaps.length>0&&<div data-axis-gap={gapKey} role="status">

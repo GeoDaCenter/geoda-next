@@ -63,6 +63,7 @@ async function driveUnique34(step){
       input.click();
       await wait(()=>input.checked);
     }
+    const candidates=all('[data-candidate]').map(el=>el.value);
     await wait(()=>q('[data-co-ok]:enabled'));
     q('[data-co-ok]').click();
     await wait(()=>order().join()==='52,115,17');
@@ -73,7 +74,7 @@ async function driveUnique34(step){
       throw Error('Co-location color order changed');
     rows()[0].click();
     await wait(()=>rows()[0].dataset.active==='17'&&all('.stat-panel svg [data-selected=true]').length===17);
-    return {counts:order(),palette};
+    return {counts:order(),palette,candidates};
   }else throw Error('Unknown step '+step);
 }
 async function visitUnique34(h){
@@ -86,12 +87,12 @@ async function visitUnique34(h){
   const zika=await (h.styles||h.toolbar)(driveUnique34,'zika');
   const positive=await h.selected(32);
   await h.open('colocation','Map');
-  const match=await h.study(driveUnique34,'match');
+  const {candidates,...match}=await h.study(driveUnique34,'match');
   const common=await h.selected(17);
   if(common.some(id=>!positive.includes(id))||!common.includes('2300606')||common.includes('2300200'))
     throw Error('Zika and Microcephaly overlap is not a subset of Zika');
   await h.capture('category-swap');
   await h.close();
-  return {passed:true,fields,zika,positive,match,common};
+  return {passed:true,fields,candidates,zika,positive,match,common};
 }
 module.exports={visitUnique34,driveUnique34};

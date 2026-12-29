@@ -1,5 +1,9 @@
 # GeoDa Next　桌面与 Web 共用的空间分析工作台
 
+[English](README.en.md)
+
+当前使用请从[课堂指南](teaching-preview.md)、[逐节练习](textbook.md)或[构建与测试](../../README.md)开始。下方的设计目标、原型限制与里程碑数据均保留其记录时的范围。
+
 **设计提案 v0.1 · 基于第四版原型 · 2026-12-17**
 
 本仓库已从第四版建立独立的 `geoda-next/` 起点。旧版 GeoDa 保留其既有构建、发行与回归测试。以第四版的 Rust + wgpu 为起点，先做一次跨端闭环。打开同一份数据，在地图上框选，散点、直方图、已排序的表格同时更新，再从表格反向刷选。Desktop 和 Web 的选中行、统计值和撤销结果应一致。通过这道验收后再扩展统计方法和窗口种类。
@@ -86,7 +90,9 @@
 
 ```sh
 python3 docs/next/check.py
-tsc --strict --noEmit --target es2020 --module esnext docs/next/contracts/*.ts
+node tools/textbook.cjs check
+node tools/teaching-audit.cjs
+node_modules/.bin/tsc --strict --noEmit --target es2020 --module esnext --moduleResolution bundler docs/next/contracts/*.ts
 node --experimental-strip-types docs/next/contracts/selection.test.ts
 # 修改 work.json 后重新生成任务板
 python3 docs/next/check.py --write

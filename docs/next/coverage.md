@@ -1,5 +1,7 @@
 # 新旧 GeoDa 功能对照入口
 
+[English](coverage.en.md) · [文档首页](README.md)
+
 [总览](README.md) · [阶段与协作](delivery.md) · [验收计划](verification.md)
 
 本表是首次盘点的索引。未来按具体命令拆行，功能范围需要结合原版菜单、代码和可复现操作逐项核准。第四版在固定数据上运行通过，不等同于同名完整功能通过验收。

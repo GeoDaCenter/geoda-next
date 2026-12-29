@@ -17,7 +17,7 @@ async function setMap43(field){
     throw Error('Map setup '+test+' '+field);
   }
   await wait(()=>pick('field')&&document.querySelector('#layer-active')?.title.includes('570 observations'));
-  for(const [id,value] of [['x','ppov_20'],['y','c_ptot12'],['field',field],['method','geoquantile'],['k','6']]){
+  for(const [id,value] of [['field',field],['method','geoquantile'],['k','6']]){
     if(pick(id)?.value===value)continue;
     pick(id).value=value;
     pick(id).dispatchEvent(new Event('change',{bubbles:true}));
@@ -67,6 +67,7 @@ async function webGesture43(phase,[x,y]){
 
 async function visitSpatial43(h){
   await h.load('Oaxaca',570);
+  await h.toolbar(require('./visit19.cjs').axes19,'ppov_20','c_ptot12');
   const elevation=await h.toolbar(setMap43,'ALTID');
   const figures=[];
   const pointer=h.mapPointer??webGesture43;

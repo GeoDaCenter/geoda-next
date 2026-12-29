@@ -24,7 +24,7 @@ async function driveBase36(step){
   const opacity=()=>+Number(q('.map-tools').dataset.opacity).toFixed(2);
   if(step==='housing'){
     await wait(()=>q('#layer-active')?.title.includes('184 observations'));
-    for(const [id,field] of [['x','housing'],['y','sanitation'],['field','housing']]){
+    for(const [id,field] of [['field','housing']]){
       if(q('#theme-'+id).value!==field)await set('#theme-'+id,field);
       await wait(()=>q('#theme-'+id).value===field);
     }
@@ -66,13 +66,15 @@ async function driveBase36(step){
   if(step==='preview'){
     entries()[4].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
     await click('#legend-export');
+    return;
+  }
+  if(step==='checkImage'){
     await wait(()=>q('#map-image-art')?.naturalWidth>0);
     const svg=decodeURIComponent(q('#map-image-art').src.split(',').slice(1).join(','));
     if(!svg.includes('Fortaleza</text>')||!svg.includes('rgb(207,207,207)')||
       !svg.includes('rgb(248,248,248)')||!svg.includes('fill-opacity="0.6"'))
       throw Error('Missing land, water, city or transparent selected geometry');
-    await click('#map-image-close');
-    await wait(()=>!q('#map-image'));
+    q('#map-image-close').click();
     return 'Fortaleza';
   }
   if(step==='hide'){
@@ -88,13 +90,15 @@ async function driveBase36(step){
 async function visitBase36(h){
   await h.load('Ceara',184);
   const ui=step=>h.toolbar(driveBase36,step);
+  await h.toolbar(require('./visit19.cjs').axes19,'housing','sanitation');
   const counts=await ui('housing'),keys=await h.selected(6);
   if(keys.join()!=='2301703,2305605,2307601,2308906,2312502,2313104')throw Error('Housing IDs '+keys);
   const transparency=[await ui('light')],opacity=[await ui('apply69')];
   transparency.push(await ui('mono'));
   await h.capture('basemap-settings','toolbar');
   opacity.push(await ui('apply40'));
-  const city=await ui('preview');
+  await ui('preview');
+  const city=await h.image(driveBase36,'checkImage');
   if((await h.selected(6)).join()!==keys.join())throw Error('Linked housing IDs changed');
   opacity.push(await ui('hide'));
   if((await h.selected(6)).join()!==keys.join()||opacity.join()!=='0.31,0.6,1'||transparency.join()!=='0.69,0.4')

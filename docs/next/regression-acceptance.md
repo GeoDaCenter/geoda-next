@@ -1,5 +1,7 @@
 # Regression acceptance and project results
 
+[Documentation](README.en.md) · [Chicago walkthrough](models.en.md) · [Project formats](projects.en.md)
+
 The production engines are the shared Rust study command in Desktop and
 WebAssembly in Web. Python builds reference inputs and evaluates spreg
 in the development tests. No Python interpreter is needed to fit a model,

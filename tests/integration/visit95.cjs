@@ -11,7 +11,7 @@ async function inspect95(task){
       if(test())return;
       await tick();
     }
-    throw Error(task+' · '+label+' '+root()?.innerText.slice(-220));
+    throw Error(task+' · '+label+' '+JSON.stringify([root()?.dataset.count,all('[data-regions]').map(e=>e.querySelectorAll('[data-selected=true]').length),all('[data-stop]').length,all('[data-compare]').slice(0,8).map(e=>e.title),q('[data-connect-group]')?.innerText])+' '+root()?.innerText.slice(-220));
   }
   async function click(s){
     await wait(()=>q(s)&&!q(s).disabled,s);
@@ -38,13 +38,17 @@ async function inspect95(task){
     await click('[data-inspect-paths]');
     await click('button[type=submit]');
     await wait(()=>q('[data-connectivity]')&&all('[data-slot]').length===552&&q('[data-ari]'),'three linked maps');
-    const rank=()=>all('[data-rank-row]').map(e=>[+e.dataset.rankRow,+e.dataset.score]);
+    // Table indicators appear before computed solutions in the picker.
+    // Key the matrix by the textbook order used in the independent reference.
+    const index=[0,1,...Array.from(input.selectedOptions,o=>2+more.indexOf(o.value))];
+    const rank=()=>all('[data-rank-row]').map(e=>[index[e.dataset.rankRow],+e.dataset.score]);
     const ranks={ratio:rank()};
     for(const name of ['entropy','simpson','fit']){
       await click('[data-rank="'+name+'"]');
       ranks[name]=rank();
     }
-    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>[b.dataset.compare,+b.dataset.agreement]));
+    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>[
+      b.dataset.compare.split('-').map(i=>index[i]).sort((a,b)=>a-b).join('-'),+b.dataset.agreement]));
     const ari=read();
     await click('[data-index=nid]');
     const nid=read();
@@ -57,7 +61,7 @@ async function inspect95(task){
     return {ranks,ari,nid,sizes,largest,n};
   }
   if(task==='route'){
-    await click('[data-inspect="6"]');
+    await click('[data-inspect="3"]');
     await wait(()=>all('[data-stop]').length===24,'AZP-init diameter');
     const route=q('[data-route]').dataset.route.split(',').map(Number);
     await click('[data-trace]');

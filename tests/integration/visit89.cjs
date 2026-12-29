@@ -55,16 +55,18 @@ async function drive89(step,payload) {
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=trigger;}
   }
   if(step==='open'){
-    await click('#OPEN');
     await click('[data-source=File]');
     await set('#input-file82','shp');
-    if(window.geo?.action)await click('#connect-file');
+    if(window.geo?.action)q('#connect-file').click();
     else{
       const dataTransfer=new DataTransfer();
       dataTransfer.items.add(new File([payload],'community_areas_proj.zip'));
       for(const name of ['dragover','drop'])
         q('#connect-source').dispatchEvent(new DragEvent(name,{dataTransfer,bubbles:true,cancelable:true}));
     }
+    return;
+  }
+  if(step==='active'){
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('community_areas_proj')&&
       q('#layer-active')?.options[0]?.textContent.includes('EPSG:3435'));
     return q('#layer-active').options[0].textContent;
@@ -95,8 +97,9 @@ async function visit89(h){
   const box=[36,44,52,60].map(p=>v.getFloat64(p,true));
   const format={epsg:parseCRS(new TextDecoder().decode(prj)),fields:Object.keys(fields).length,
     shape:v.getUint32(32,true),box};
-  const open=()=>h.toolbar(drive89,'open',h.dialog?null:file);
-  const active=h.dialog?await h.dialog('open',open):await open();
+  const open=()=>h.connect(drive89,'open',h.dialog?null:file);
+  if(h.dialog)await h.dialog('open',open);else await open();
+  const active=await h.toolbar(drive89,'active');
   const rows=await h.table(drive89,'verify',epoch);
   const selected=await h.selected(1);
   await h.capture('projected');

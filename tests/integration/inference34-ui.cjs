@@ -28,9 +28,8 @@ async function inference34(step){
     if(step==='queen')await click('#analytical34');
     else{
       q('.mor-panel').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
-      await wait(()=>q('[aria-label="Options"]'));
-      const button=[...root().querySelectorAll('.mor-popup button')].find(el=>el.textContent.includes('Analytical Inference'));
-      button.click();
+      await wait(()=>q('.lisa-actions:not([hidden]) #analytical34'));
+      await click('#analytical34');
     }
     await wait(()=>q('#inference34 [data-pair="2"]'));
     const grab=(key,selector='')=>+q(selector+' [data-'+key+']').getAttribute('data-'+key);

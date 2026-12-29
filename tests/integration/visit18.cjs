@@ -24,7 +24,10 @@ async function drive18(step,arg){
     for(const type of ['pointerdown','pointerup'])
       item.dispatchEvent(new PointerEvent(type,{pointerId:18,button:0,bubbles:true,
         clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
-    await wait(()=>item.dataset.selected==='true'||item.getAttribute('fill')==='#ff6313');
+    if(item.closest('[data-embedding-plot]')){
+      await wait(()=>all(sel+'[opacity="1"]').length===1 &&
+        q(sel+'[opacity="1"]').dataset.slot===String(slot));
+    }else await wait(()=>item.dataset.selected==='true'||item.getAttribute('fill')==='#ff6313');
   }
   if(step==='table'){
     const body=()=>q('tbody[data-epoch]');

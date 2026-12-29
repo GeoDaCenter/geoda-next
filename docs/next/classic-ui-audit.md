@@ -1,5 +1,7 @@
 # GeoDa 与 GeoDa Next 逐项功能对照
 
+[English](classic-ui-audit.en.md) · [文档首页](README.md)
+
 每次新增或修改功能先按[旧版对照开发流程](classic-development.md)确定预期，再在本表记录实际结果和未测项。
 
 本轮以本机旧版 GeoDa、[教材第一卷 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)、旧版 `rc/toolbar.xrc` 和 `GeoDa.cpp` 为参照。第一轮记录基于 2216249，第二轮以 0ef02fd 为起点，单独核对项目操作、表格右键和时间选择器。对照范围是 macOS Desktop 和 Chromium Web。
@@ -58,7 +60,7 @@
 |File → New|Connect to Data Source|进入 File 与 Sample Data 双栏，同一页面也能选择 Recent|
 |File → New From Recent|最近项目入口|直接定位 Recent，即便曾隐藏右栏也能访问|
 |File → Open Project|直接显示系统选文件框，取消不打开项目|Desktop、Web 以及 Cmd/Ctrl+O 直接选一个 .gda 或 .gdan。已用新建的临时项目验证两端保存与重开，不使用用户项目|
-|File 页|浏览、拖放、连接、关闭|支持浏览和拖放。Web 需要用户同时给出关联文件。旧 XML .gda 加 GeoJSON 等配套文件走数据源窗口中的 Legacy XML 入口|
+|File 页|浏览、拖放、连接、关闭|支持浏览和拖放。桌面与 Web 都可先选旧 XML .gda 再补齐 GeoJSON 和引用的权重文件，也可一次选齐|
 |Database 页|看到 PostgreSQL 主机、端口、数据库、用户、密码|支持本地 GeoPackage、SQLite/SpatiaLite 和 PostgreSQL/PostGIS 只读图层。见 1.1、1.4、1.7|
 |Web 页|看到 GeoJSON 地址输入框|GeoJSON 和 WFS 2.0 真实服务两端通过，见阶段 204|
 |Sample Data|缩略图，单击 Ceará Zika 打开地图|单击加载，可搜索和按教材卷筛选。Textbook 为扩展页|

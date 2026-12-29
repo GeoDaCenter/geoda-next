@@ -24,7 +24,7 @@ async function legend47(action,value){
     ties:all().map(b=>+(b.querySelector('[data-ties]')?.dataset.ties||0)),
   });
   if(action==='init'){
-    for(const [id,text] of Object.entries({x:'housing',y:'sanitation',field:'housing',method:'geoquantile',k:'5'}))
+    for(const [id,text] of Object.entries({field:'housing',method:'geoquantile',k:'5'}))
       await select(id,text);
     await wait(()=>legend()?.dataset.method==='geoquantile'&&all()[2]?.querySelector('[data-ties="7"]'));
     return state();
@@ -108,7 +108,7 @@ async function labels47(action){
   const ready=()=>q('#category-apply:enabled');
   async function wait(check){
     for(let i=0;i<450;i++){if(check())return;await sleep();}
-    throw Error('Category Editor '+action+' '+(q('[role=alert]')?.innerText||q('[role=status]')?.innerText));
+    throw Error('Category Editor '+q('.cat-bars')?.dataset.counts+' '+[0,1,2,3].map(i=>q('#category-break-'+i)?.value)+' '+action+' '+(q('[role=alert]')?.innerText||q('[role=status]')?.innerText));
   }
   async function set(selector,text){
     const el=q(selector);
@@ -125,10 +125,9 @@ async function labels47(action){
   }
   for(const [id,text] of Object.entries({title:'Custom1',variable:'sanitation',scheme:'sequential',k:'5'}))
     await set('#category-'+id,text);
-  await wait(()=>ready()&&q('#category-break-3'));
+  await wait(()=>ready()&&q('#category-break-3')&&!q('#category-break-4'));
   for(const [index,value] of ['0.4','0.6','0.8','0.9'].entries()){
-    if(index===2){q('[aria-label="Select break 3"]').click();await sleep()}
-    await set(index===2?'input[aria-label="Adjust break 3"]':'#category-break-'+index,value);
+    await set('#category-break-'+index,value);
   }
   await wait(()=>ready()&&q('.cat-bars')?.dataset.counts==='[0,75,95,12,2]');
   const manual=['Very low','Low','Medium','High','Very high'];
@@ -145,6 +144,7 @@ async function labels47(action){
 async function visit47(h){
   await h.load('Ceara',184);
   const bar=(...args)=>h.toolbar(legend47,...args);
+  await h.toolbar(require('./visit19.cjs').axes19,'housing','sanitation');
   const housing=await bar('init');
   const descriptions=await bar('inspect',74);
   await h.capture('tied-class','toolbar');

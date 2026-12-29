@@ -70,7 +70,7 @@ async function profile32(step,arg){
     if(!entries.every(([n,m,b,l,u],i)=>n===arg[i][1]&&Math.abs(m-means[i])<1e-6&&l<=b&&b<=u))
       throw Error('PC1 conditional statistics '+JSON.stringify(entries));
     await click('.m20 [data-panel="6"]');
-    await wait(()=>q('.m20 .xp-count')?.innerText.includes('60 / 791'),'selected cluster 7');
+    await wait(()=>q('[data-study="conditional"]')?.dataset.count==='60','selected cluster 7');
     return entries;
   }
   if(step==='back'){

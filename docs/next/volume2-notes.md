@@ -1,5 +1,7 @@
 # 第二卷课堂案例与差异记录
 
+[English](volume2-notes.en.md) · [文档首页](README.md)
+
 [教材目录](https://lanselin.github.io/introbook_vol2/)中的第 1 章介绍研究问题与样本。下面按第 1–12 章列出已验证的练习，不表示每个小节、截图和上下文菜单都已复现。第一卷第 20 章与第二卷第 3 章共用同一个密度聚类工具。
 
 各节出处、证据范围和优先缺口见[第二卷逐节复核](volume2-audit.md)。

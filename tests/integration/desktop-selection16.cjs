@@ -11,7 +11,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
     const visible = await js(`(async()=>{
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       const el=document.querySelector('#selection-tool');
-      const action=el.querySelector('button[type=submit]');
+      const action=el.querySelector('button[type=submit],#selection-apply');
       const box=el.getBoundingClientRect(), rect=action.getBoundingClientRect();
       const bottom=el.parentElement.getBoundingClientRect().bottom;
       return Math.abs(box.bottom-bottom)<2 && rect.bottom<=box.bottom &&

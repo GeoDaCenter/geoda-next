@@ -20,11 +20,11 @@ async function study88(kind,action,params){
     await wait(()=>q(s)?.matches(':enabled'));
     q(s).value=String(value);
     q(s).dispatchEvent(new Event('change',{bubbles:true}));await tick();
-    if(q(s)?.value!==String(value))throw Error(s+' '+value);
+    await wait(()=>q(s)?.value===String(value));
   }
   const marked=()=>all('[data-lisa-map]').map(panel=>Array.from(panel.querySelectorAll('[data-marked=true]'),el=>+el.dataset.slot));
   const select=async(n)=>{
-    await wait(()=>+root().dataset.count===n&&marked().length===2&&marked().every(slots=>slots.length===n));
+    await wait(()=>+root().dataset.count===n&&marked().length===1&&marked().every(slots=>slots.length===n));
     return marked();
   };
   if(action==='save'){
@@ -38,10 +38,17 @@ async function study88(kind,action,params){
     await click('#lisa26-commit');
     return true;
   }
+  if(['single','filter','swap'].includes(action)&&q('#binary88')?.getAttribute('aria-pressed')==='true'){
+    await click('#binary88');
+    await wait(()=>q('[data-lisa-significance="1"]'));
+  }
   if(action==='single'){
+    await wait(()=>q('#lisa26-filter option[value="0.00001"]'));
     await set('#lisa26-filter',.00001);
     await wait(()=>q('[data-lisa-significance="1"]')?.dataset.n==='1');
     await click('[data-lisa-significance="1"]');
+    await click('#binary88');
+    await wait(()=>q('[data-lisa-binary="1"]'));
     const marks=await select(1);
     await click('#inspect88');
     await wait(()=>q('[data-id88]'));
@@ -66,14 +73,14 @@ async function study88(kind,action,params){
   if(action==='swap')await click('#swap88');
   if(action!=='filter'){
     await click('#lisa26-run');
-    await wait(()=>q('[data-lisa-significance="1"]')&&q('#binary88:enabled'));
-    if(q('#binary88').getAttribute('aria-pressed')==='false')await click('#binary88');
-    await wait(()=>q('[data-lisa-binary="1"]'));
+    await wait(()=>q('[data-lisa-significance="1"]')&&q('#binary88:enabled')&&q('#lisa26-filter option[value="0.00001"]'));
   }else{
     await set('#lisa26-filter',params);
     await wait(()=>q('#lisa26-filter:enabled')?.value===String(params));
   }
   const cuts=all('[data-lisa-significance]').map(el=>+el.dataset.n);
+  await click('#binary88');
+  await wait(()=>q('[data-lisa-binary="1"]'));
   const counts=all('[data-lisa-binary]').map(el=>+el.dataset.n);
   const sites=all('[data-lisa-map=binary] [data-category="1"]').map(el=>+el.dataset.slot);
   await click('#lisa26-select');
@@ -116,7 +123,12 @@ async function visit88(h){
   const r={passed:true};
   await h.load('ChicagoSDOH',791);
   let kind='joinBi';
-  const step=(action,args=null)=>h.study(study88,kind,action,args);
+  const step=async(action,args=null)=>{
+    const result=await h.study(study88,kind,action,args);
+    const marks=Array.isArray(result)?result:result?.marks;
+    if(marks)marks.push(await h.linked('significance',require('./linked-marks.cjs'),'significance',marks[0]));
+    return result;
+  };
   const linked=async(tag,action,params,n)=>{
     const result=await step(action,params);
     r[tag]={...result,keys:await h.selected(n)};

@@ -160,6 +160,8 @@ async function run(ctx: LegacyRecord) {
   await test('initial');
   if (GEODA_SELECTION16) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
+    if(q('.table-host').hidden)q('[data-tool=TABLE]').click();
+    await until(()=>!q('.table-host').hidden);
     const calculator=await driveCalculator17();
     const measured=await exercise16({drive:action16,features,async verify(label: string,keys: string[],op: () => unknown){
       if(op) {

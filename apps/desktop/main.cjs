@@ -452,6 +452,12 @@ function sourceMode(e){
   return entry?.overlay?'overlay':entry?.database?.add||false;
 }
 const fromSource=e=>fromToolbar(e)||fromPanel(e,'connect');
+// Each Connect window has a new renderer. Retain only a lesson index in memory.
+let textbookLesson;
+ipcMain.on('remember-lesson',(event,index)=>{
+  if(fromPanel(event,'connect')&&Number.isSafeInteger(index)&&index>=0)textbookLesson=index;
+});
+ipcMain.handle('resume-lesson',event=>fromPanel(event,'connect')?textbookLesson:undefined);
 function dismissPanel(kind){
   const panel=panels.get(kind);
   if(panel&&!panel.window.isDestroyed())panel.window.destroy();
@@ -1075,7 +1081,8 @@ ipcMain.handle('practice-database',async(event,name,epoch)=>{
   const item=require('../shared/practice.json').find(([file])=>file===name);
   if(!fromSource(event)||epoch!==latest.epoch||!item||!/\.(?:gpkg|gda)$/.test(name))throw Error('Unavailable classroom file');
   const bytes=await fs.promises.readFile(path.join(__dirname,'../../dist/practice',name));
-  if(name.endsWith('.gpkg'))return bytes;
+  // Match the web loader's ArrayBuffer contract without exposing pooled bytes.
+  if(name.endsWith('.gpkg'))return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
   const source=item[5];
   if(!Object.hasOwn(require('../shared/samples.json'),source))throw Error('Missing example layer.');
   const geo=await fs.promises.readFile(path.resolve(__dirname,'../../assets/demo',source+'.geojson'));

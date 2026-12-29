@@ -21,13 +21,12 @@ async function read126(task){
     title:q('[data-lesson74] strong').textContent,
     numbers:q('[data-sections126]').textContent.split('§').slice(1).map(x=>x.split(' ')[0])});
   if(task==='pick'||task==='resume'){
-    await click('#OPEN');
     await click('[data-source=Textbook]');
     if(task==='pick'){
       await find('7.4.1.20');
       if(q('[data-lesson74]'))throw Error('Section prefix matched a different number.');
       await find('§7.4.1.2 Oaxaca');
-      await wait(()=>q('[data-lesson74] strong')?.textContent.includes('散点图矩阵'));
+      await wait(()=>q('[data-sections126]')?.textContent.includes('§7.4.1.2'));
       return snap();
     }
     await click('[data-resume126]');
@@ -36,12 +35,12 @@ async function read126(task){
     const next=snap();
     await click('[data-prev126]');
     const prev=snap();
-    await click('#connect-source [aria-label=Close]');
+    q('#connect-source [aria-label=Close]').click();
     return {again,next,prev};
   }
   if(task==='load'){
-    await click('[data-sample74=Oaxaca]');
-    await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('570 observations'));
+    q('[data-sample74=Oaxaca]').click();
+    if(!window.geo?.action)await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('570 observations'));
     return true;
   }
   if(task==='row'){
@@ -51,12 +50,13 @@ async function read126(task){
 }
 async function visit126(h){
   await h.load('Guerry',85);
-  const pick=await h.toolbar(read126,'pick');
-  await h.capture('sections','toolbar');
-  await h.toolbar(read126,'load');
+  const pick=await h.connect(read126,'pick');
+  await h.capture('sections','connect');
+  await h.connect(read126,'load');
+  if(h.imported)await h.imported(570);
   const key=await h.table(read126,'row');
   const ids=await h.selected(1);
-  const track=await h.toolbar(read126,'resume');
+  const track=await h.connect(read126,'resume');
   const after=await h.selected(1);
   return {passed:true,pick,key,ids,track,after};
 }

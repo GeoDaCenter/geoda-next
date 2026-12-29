@@ -15,12 +15,25 @@ figcaption {padding:8px 14px;font-weight:600;border-bottom:1px solid #dae2ed}
 small {font-weight:400;color:#49627c}
 img {display:block;width:100%}
 </style>
-<header><h1>GeoDa Next　/　Guerry</h1><strong>选中 3 / 85　·　03, 18, 19</strong></header>
-<p>按 Litercy 升序，选中表格第一行，再按住 Shift 点击第三行。四张图来自同一选区的渲染结果。点击查看原图。</p>
+<header><h1>GeoDa Next　/　Guerry</h1><strong data-en="3 of 85 selected · 03, 18, 19">选中 3 / 85　·　03, 18, 19</strong><a id="language" href="?lang=en" lang="en">English</a></header>
+<p data-en="Sort Litercy in ascending order. Select the first row and Shift-click the third. All four views show the same selection. Click an image for the full resolution.">按 Litercy 升序，选中表格第一行，再按住 Shift 点击第三行。四张图来自同一选区的渲染结果。点击查看原图。</p>
 <main>
-<figure><figcaption>地图 <small>Allier · Cher · Correze</small></figcaption><a href="Map-3.png"><img src="Map-3.png" alt="三个省区以橙色高亮"></a></figure>
-<figure><figcaption>散点图 <small>选中样本的 OLS 斜率 9078.5</small></figcaption><a href="Scatter-3.png"><img src="Scatter-3.png" alt="左侧三个选中点"></a></figure>
-<figure><figcaption>直方图 <small>第一箱选中 3 行</small></figcaption><a href="Histogram-3.png"><img src="Histogram-3.png" alt="第一箱的橙色选区"></a></figure>
-<figure><figcaption>属性表 <small>按行键联动</small></figcaption><a href="Table-3.png"><img src="Table-3.png" alt="按识字率排序，前三行选中"></a></figure>
+<figure><figcaption><span data-en="Map">地图</span> <small>Allier · Cher · Correze</small></figcaption><a href="Map-3.png"><img src="Map-3.png" alt="三个省区以橙色高亮" data-en-alt="Three departments highlighted in orange"></a></figure>
+<figure><figcaption><span data-en="Scatter plot">散点图</span> <small data-en="Selected OLS slope 9078.5">选中样本的 OLS 斜率 9078.5</small></figcaption><a href="Scatter-3.png"><img src="Scatter-3.png" alt="左侧三个选中点" data-en-alt="Three selected points on the left"></a></figure>
+<figure><figcaption><span data-en="Histogram">直方图</span> <small data-en="Three selected rows in the first bin">第一箱选中 3 行</small></figcaption><a href="Histogram-3.png"><img src="Histogram-3.png" alt="第一箱的橙色选区" data-en-alt="Orange highlight in the first bin"></a></figure>
+<figure><figcaption><span data-en="Attribute table">属性表</span> <small data-en="Linked by row key">按行键联动</small></figcaption><a href="Table-3.png"><img src="Table-3.png" alt="按识字率排序，前三行选中" data-en-alt="First three rows selected in ascending literacy order"></a></figure>
 </main>
+<script>
+const requested=new URLSearchParams(location.search).get('lang');
+const english=requested==='en'||(requested!=='zh'&&!/^zh/i.test(navigator.language));
+if(english){
+  document.documentElement.lang='en';
+  const language=document.getElementById('language');
+  language.href='?lang=zh';
+  language.lang='zh-CN';
+  language.textContent='简体中文';
+  document.querySelectorAll('[data-en]').forEach(el=>el.textContent=el.dataset.en);
+  document.querySelectorAll('[data-en-alt]').forEach(el=>el.alt=el.dataset.enAlt);
+}
+</script>
 </html>

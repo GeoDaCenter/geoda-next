@@ -239,6 +239,7 @@ async function visit51(h){
   const chosen=await h.selected(68);
   await core('save');
   const saved=await h.table(saved51);
+  await h.closeAfterSave();
   await h.open('heat30','Map');
   await core('run','heat');
   await core('bandwidth');

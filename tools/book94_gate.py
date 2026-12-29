@@ -80,7 +80,10 @@ def assignment(r):
         reverse=name not in ('small','lost')
         check(v['members']==(8 if reverse else 6) and v['lost']==(0 if reverse else 2)
               and (v['firstCore'],v['numCore'])==(248,1),'displayed cluster')
-        check(v['keys']==keys(slots) and v['changes']==([i for i in changed if i not in slots] if reverse else []),
+        # Regions now uses a stroke to mark selected banks. Their fills still
+        # expose the assignment, including every change in the reverse search.
+        visible=[i for i in changed if i not in slots] if r.recorded(94,NAMES[0]) else changed
+        check(v['keys']==keys(slots) and v['changes']==(visible if reverse else []),
               'linked bank IDs and colors')
         check(len(v['contacts'])==5,'UI shared border count')
         for row,(idx,contacts) in zip(v['contacts'],contested):

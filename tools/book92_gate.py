@@ -101,7 +101,10 @@ def verify_quantiles(r):
     legacy=joins['cases']['mixed']
     rows=[[key,legacy['local'][i],legacy['p'][i],len(joins['queen'][i]),*(col[i] for col in indicators)]
           for i,key in enumerate(keys)]
-    check(mixed['names']==['JC','PP_VAL','NN','QT1','QT2','QT3'] and mixed['rows']==rows,
+    columns=['JC','PP_VAL','NN','QT1','QT2','QT3']
+    check(sorted(mixed['names'])==sorted(columns),'Saved join count fields')
+    order=[columns.index(name)+1 for name in mixed['names']]
+    check(mixed['rows']==[[row[0],*(row[i] for i in order)] for row in rows],
           'All six join count and indicator columns')
     return dict(cpp=joins['revision'],figure19_6=dict(text=61,actual=retained[0],strict=retained[1],
                 smallest=retained[2],matched=False),outlier=outlier['low']['keys'][0],

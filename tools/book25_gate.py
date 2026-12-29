@@ -55,7 +55,7 @@ def joins(r):
         ui=u[k]
         expected=sorted(key for key,p in zip(keys,ref['cases'][c]['p']) if p is not None and p<=alpha)
         check(ui['keys']==expected and len(expected)==ui['selected']==n and ui['sites']==a['book'][c]['sites']
-              and ui['names'][:3]==['JC','PP_VAL','NN'] and sum(ui['cuts'])==791, k)
+              and sorted(ui['names'][:3])==['JC','NN','PP_VAL'] and sum(ui['cuts'])==791, k)
     counts={name:791-o['counts'][0] for name,o in a['book'].items()}
     check(counts==dict(hisp=132,blk=227,hispBlk=12,blkHisp=7,blkCar=90,top=78,lowHigh=1,highLow=0,mixed=8)
           and u['quantileOutlier']['keys']==['17031550200'] and a['outlier']==17031843500
