@@ -4,6 +4,7 @@ from pathlib import Path
 from statistics import mean,stdev
 import sys
 from benchmark import check
+from textbook_math import ordered_sum
 from book16_gate import features
 from book18_gate import run_gate
 from book20_gate import same
@@ -65,8 +66,8 @@ def verify_data(a,u):
             check(sizes==item['sizes']==c['sizes'] and parts==item['components'],'fragment counts')
             explained=[]
             for col in centered:
-                bss=sum(sum(col[i] for i in ids)**2/len(ids) for ids in groups)
-                explained.append(bss/sum(v*v for v in col))
+                bss=ordered_sum(ordered_sum(col[i] for i in ids)**2/len(ids) for ids in groups)
+                explained.append(bss/ordered_sum(v*v for v in col))
             check(len(item['byField'])==8,'field count')
             for v,q in zip(explained,item['byField']):
                 near(v,q)

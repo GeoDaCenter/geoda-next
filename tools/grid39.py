@@ -6,6 +6,7 @@ Recreate with python3 tools/grid39.py > assets/demo/SpatialGrid.geojson.
 from math import cos, log, pi, sqrt
 from random import Random
 import json
+from textbook_math import ordered_sum
 
 def grid():
     rng=Random(123456789)
@@ -16,7 +17,7 @@ def grid():
     def sar(rho):
         x=e[:]
         for _ in range(400):
-            y=[v+rho*sum(x[j] for j in row)/len(row) for v,row in zip(e,rows)]
+            y=[v+rho*ordered_sum(x[j] for j in row)/len(row) for v,row in zip(e,rows)]
             if max(abs(a-b) for a,b in zip(x,y))<1e-14:
                 return y
             x=y

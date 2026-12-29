@@ -31,7 +31,9 @@ def geometry():
     x,y=values('COORD_X'),values('COORD_Y')
     a,b=values('LLP_16'),values('TE_IN_16')
     sa,sb=stdev(a),stdev(b)
-    diagonal=hypot(max(x)-min(x),max(y)-min(y))/2
+    # Keep the original two-dimensional calculation stable across hypot versions.
+    dx,dy=max(x)-min(x),max(y)-min(y)
+    diagonal=sqrt(dx*dx+dy*dy)/2
     count=0
     pairs=[]
     for i,j in combinations(range(len(keys)),2):
