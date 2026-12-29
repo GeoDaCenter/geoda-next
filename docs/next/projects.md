@@ -1,11 +1,13 @@
 # 多图层项目与跨端复核
 
+[English](projects.en.md) · [文档首页](README.md)
+
 [运行说明](../../README.md) · [桌面地图回读](results/guerry-layers.png) · [M3 数据](results/m3.json) · [M4 首批数值](results/m4-start.json)
 
 ## 在两端打开同一个项目
 
 1. 用桌面工具栏的 **Open** 打开 Guerry，或在 Web 工作区使用默认样例。用 **+ Layer** 叠加另一个文件。CSV 预览可选分隔符、唯一 ID 和坐标列。没有坐标时保留表格和图表，停用该层的地图拾取。
-2. 下拉菜单最上面一项显示在最前面。箭头调整图层顺序，Show 控制可见性，滑块调整透明度。用滚轮围绕鼠标缩放，Fit 回到所有空间图层的共同范围。桌面和 Web 的新地图默认使用离线 **Natural Earth · Roads and borders** 底图，专题图层不透明度为 1.00（透明度 0.00）。打开已保存的项目时沿用项目设置。点击地图工具栏 **Base Map**，或右键 **Basemap…**，可切换底图。按[教材 §4.5.3](https://lanselin.github.io/introbook_vol1/mapoptions.html) 在 Ceará 上把 **Change Map Transparency** 先设为 0.69，再改到 0.40，点击 **Apply**。透明度只影响底图打开时的活动图层，关闭底图会恢复图层自身的不透明度。
+2. 下拉菜单最上面一项显示在最前面。箭头调整图层顺序，Show 控制可见性，滑块调整透明度。用滚轮围绕鼠标缩放，Fit 回到所有空间图层的共同范围。两端默认使用六块 MapLibre 西欧示例 MVT。超出范围时，默认只显示分析图层。点击地图工具栏 **Base Map**，或右键 **Basemap…**，选择 **Natural Earth · World** 即可离线查看海岸、河流和地名。按[教材 §4.5.3](https://lanselin.github.io/introbook_vol1/mapoptions.html) 在 Ceará 上把 **Change Map Transparency** 从 0.69 改到 0.40，点击 **Apply**。透明度只影响底图打开时的活动图层，关闭底图会恢复图层自身的不透明度。
 3. 活动层决定地图拾取、散点、直方图和表格使用的行。每一层单独保留选区和专题设置。相同 ID 可以出现在不同层中，切换图层不会自动连接同名 ID。图层遮挡时可以隐藏上层或调整顺序。
 4. 使用 **File → Save Project** 或工具栏的 **Save** 保存单个 DuckDB 文件 `.gda`。浏览器会下载同一格式。把文件移到空目录，在另一端用 **Open → File → Browse** 直接打开。无需拷贝原始数据文件或权重文件。分享前请检查全部图层，包括隐藏的图层和字段。
 
@@ -17,7 +19,7 @@
 | --- | --- |
 | GeoDa Next 的 DuckDB `.gda` | 默认格式。保存当前加载的数据、几何、行键、字段类型与编辑结果，保留地图及联动状态。 |
 | 较早的 GeoDa Next `.gdan` | 用 **Open** 直接打开，再用 **Save** 写成新的数据库。 |
-| 原版 GeoDa 的 XML `.gda` | 通过 **Open → File → Legacy XML** 一起选择单个 GeoJSON、项目和引用的 GAL 或 GWT 文件。支持自定义分类及每期都有数值字段的时间组，初次导入从首期开始。项目设置与权重合计上限为 256 KiB。 |
+| 原版 GeoDa 的 XML `.gda` | 通过 **Open → File** 拖入或浏览选择项目、单个 GeoJSON 和引用的 GAL 或 GWT 文件。也可先选项目，再按提示补齐文件。支持自定义分类及每期都有数值字段的时间组，初次导入从首期开始。项目设置与权重合计上限为 256 KiB。 |
 | 交给原版 GeoDa 的 XML | 用 **File → Export Legacy GeoDa XML** 导出单层分类和时间组。请另存同名 GeoJSON。XML 不包含当前选区、数据和权重，原版 GeoDa 无法直接打开新数据库。 |
 
 新格式保留活动图层、图层顺序、透明度、可见性、跨层关联、每层选区、主题分类、地图视角、底图、地图工具、权重、时间组和当前期。已提交的 Moran 与 LISA 分析按保存的配置重新计算。属性表保存排序、分页、列序、隐藏列及列宽。影响字段索引的编辑和分析变化会重置表格布局。

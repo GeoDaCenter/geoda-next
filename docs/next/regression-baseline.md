@@ -1,5 +1,7 @@
 # Regression baseline and shared Rust implementation
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 See the [coverage matrix and acceptance procedure](regression-acceptance.md)
 for all regression families and the saved project format.
 

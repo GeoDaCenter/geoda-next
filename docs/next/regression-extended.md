@@ -1,5 +1,7 @@
 # Spatial regression extensions, phases 6–11 and 16–24
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 The Desktop and Web regression dialogs use the Rust study command. Python
 is used for reference testing only. The following study runs on the
 [72-unit grid](../../tests/reference/phase5-grid.geojson). The columns in

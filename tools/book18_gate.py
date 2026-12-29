@@ -101,7 +101,11 @@ def verify(folder):
     return run_gate(folder,NAMES,IMAGES,CASES,changes,'visit18')
 
 
-def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b):
+def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b,*,legacy_case=None):
+    # Select the contract once for the original inputs and every negative control.
+    def evaluate(case, data):
+        return case(data, legacy=True) if case is legacy_case else case(data)
+
     reports=Reports(folder,names)
     check(all(o['passed'] is True for o in reports.values()),'missing result')
     check(equal(reports['native-'+ui],reports['web-'+ui]),'host UI differences')
@@ -110,7 +114,7 @@ def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b):
     for chapter,ids,case in cases:
         sections=[chapter[0]+'/'+s for s in ids.split()]
         check(all(s in index for s in sections),'unknown section')
-        results[chapter]=dict(sections=sections,result=case(reports))
+        results[chapter]=dict(sections=sections,result=evaluate(case,reports))
         print('PASS',chapter,case.__name__)
     for name,keys,bad,case in changes:
         copy=deepcopy(reports)
@@ -119,7 +123,7 @@ def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b):
             target=target[k]
         target[keys[-1]]=bad
         try:
-            case(copy)
+            evaluate(case,copy)
         except ValueError:
             continue
         raise ValueError('missed mutation '+name)

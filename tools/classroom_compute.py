@@ -11,6 +11,7 @@ import json
 import sys
 import re
 from benchmark import check
+from book_replay import RECORDED_UI
 from prepare import ROOT,digest
 
 RESULTS=ROOT/'docs/next/results'
@@ -55,7 +56,7 @@ def check_batch(fresh,n):
             path=old/(key+'.png')
             check(digest(path)==reference['screenshots'][key],'changed screenshot '+str(path))
             (stage/path.name).symlink_to(path.resolve())
-        report=gate.verify(stage)
+        report=gate.verify(stage, replay=True) if n in RECORDED_UI else gate.verify(stage)
         check(report['passed'] and report['negativeControls']==reference['negativeControls'],stem+' negative controls')
         check({k:v['sections'] for k,v in report['checks'].items()}==
               {k:v['sections'] for k,v in reference['checks'].items()},stem+' section IDs')

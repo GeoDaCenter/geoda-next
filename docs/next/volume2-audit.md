@@ -1,5 +1,7 @@
 # 第二卷教材逐节复核
 
+[English](volume2-audit.en.md) · [文档首页](README.md)
+
 适用范围为 [Volume 2](https://lanselin.github.io/introbook_vol2/) 第 1–12 章，代码与独立案例核查到第 139 批。下表沿用[章节索引](textbook.md)的 209 个编号，把章标题、Topics Covered 和相邻小节归进同一练习。每节有出处，不代表所有操作、截图或算法结果完全一致。
 
 ## 如何读这份记录

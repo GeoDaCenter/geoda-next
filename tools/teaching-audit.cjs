@@ -37,6 +37,14 @@ const unregister=registerWebMaps(()=>{throw Error('catalog only')},{
 });
 for(const [name,schema] of tools)assert.deepEqual(web.get(name),schema,name);
 assert.deepEqual([...web.keys()].filter(k=>!tools.has(k)),['geoda_map_window']);
+// Keep the international reference synchronized with the actual registered tools.
+const mapGuide=read('docs/next/map-tools.en.md');
+const documented=[...mapGuide.matchAll(/^\| `(geoda_\w+)` \| ([^|]+) \|/gm)];
+assert.deepEqual(documented.map(m=>m[1]).sort(),[...web.keys()].sort(),'English tool list');
+for(const [,name,cell] of documented){
+  const required=[...cell.matchAll(/`(\w+)`/g)].map(m=>m[1]);
+  assert.deepEqual(required.sort(),[...(web.get(name).required||[])].sort(),name+' required arguments');
+}
 const registered=web.size;
 unregister();
 assert.equal(web.size,0);

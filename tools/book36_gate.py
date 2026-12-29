@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from book16_gate import features
 from book18_gate import run_gate
+from book_replay import recorded_ui
 from book20_gate import same
 from prepare import ROOT,digest
 from benchmark import check
@@ -14,7 +15,7 @@ IMAGES=[k+'36' for k in ['category-swap', 'compare-pop', 'compare-gdp']]
 
 from statistics import median
 
-def categories(r):
+def categories(r, *, legacy=False):
     u=r['native-visit36']['unique']
     data=[f['properties'] for f in features('Ceara')]
     cases=sorted(str(v['code7']) for v in data if v['zika_d'])
@@ -24,7 +25,7 @@ def categories(r):
           len(cases)==32 and u['positive']==cases,'integer values')
     check(u['common']==common and u['match']['counts']==[len(common),absent,len(data)-len(common)-absent]==[17,115,52],
           'matching categories')
-    palette = ['#a7d3e9','#185482','#dbe2e6'] if r.recorded(36, NAMES[0]) else ['#f0f0f0','#a6cee3','#1f78b4']
+    palette=['#a7d3e9','#185482','#dbe2e6'] if legacy else ['#f0f0f0','#a6cee3','#1f78b4']
     check(u['match']['palette']==palette and
           u['zika']['palette']==['#2769a7','#ed8827'],'colors')
     return dict(positive=len(cases),matches=u['match']['counts'])
@@ -52,12 +53,13 @@ CHANGES=[
     ('native-visit36',['compare','gdp','keys',0],'2300101',compare),
 ]
 
-def verify(folder):
-    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit36',same)
+def verify(folder, *, replay=False):
+    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit36',same,
+                    legacy_case=categories if replay and recorded_ui(folder,36) else None)
 
 if __name__=='__main__':
     folder=Path(sys.argv[1])
-    result=verify(folder)
+    result=verify(folder, replay=sys.argv[2]=='require')
     if sys.argv[2]=='finish':
         save(folder/'book36.json',result)
     else:

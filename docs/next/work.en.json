@@ -1,0 +1,48 @@
+{
+  "roles": {
+    "L": "Lead · Contracts, hosts, integration and independent checks",
+    "A": "Data and spatial analysis",
+    "B": "Rendering, hit testing and windows",
+    "C": "React, Electron and browser interaction"
+  },
+  "stages": [
+    ["Establish references", "Freeze classic behavior and inputs outside this repository. Review the interface draft, workspace, builds and dependency direction."],
+    ["Link both hosts", "Use shared Rust session logic to link a map, scatter plot, histogram and virtual table on both platforms."],
+    ["Windows and performance", "Measure 24 desktop windows and multiple web viewports. Define capacity and fallback behavior."],
+    ["Real projects", "Test files, projections, layers, time and portable projects with internal users."],
+    ["Spatial analysis", "Follow weights through Moran and LISA to maps, tables and exports."],
+    ["Analysis and compatibility", "Add statistical plots and spatial regression. Identify tasks that still require classic GeoDa."],
+    ["Platform candidates", "Assess each platform using clean installs, stress, recovery, data compatibility and security checks."]
+  ],
+  "tasks": {
+    "L00": ["Freeze scope and references", "Record the classic revision, local changes and data hashes. Agree on draft interfaces and directory ownership."],
+    "A0": ["Define rows and columns", "Supply five-row fixtures with nulls, duplicate IDs, constants and multiple periods. Distinguish validity, identity and order."],
+    "B0": ["Record geometry expectations", "Hand-check hits and pixels for points, holes, multipart shapes, boundaries and display scales. Document classic differences."],
+    "C0": ["Mock the interface", "Replay handshakes, empty states, linked views, disconnects and unknown versions. Inventory toolbar commands."],
+    "L0": ["Review version 1", "Check all three fixtures and the compatibility list. Include bindings, schemas, references and lockfiles in continuous checks."],
+    "A1": ["Share tables and selections", "Load Guerry and Points. Test column slices, row keys, selection, undo, bins and OLS in native Rust and Wasm."],
+    "B1": ["Port views and shaders", "Share WGSL, transforms and picking across winit surfaces and three canvas viewports. Isolate AppKit."],
+    "C1": ["Build four linked views", "Share the toolbar, virtual table, sorting, inversion and client interface. Test opening and closing the focused view."],
+    "L1": ["Integrate both hosts", "Compare each row and key pixels after identical actions. Start without the legacy application."],
+    "A2": ["Bound interactive work", "Version cached columns, send mask changes, prioritize active jobs and reject stale results during fast drags."],
+    "B2": ["Schedule multiple views", "Test 24 views, scale changes, shared uploads, clipping, recovery, queue timing and GPU allocations."],
+    "C2": ["Handle input and failures", "Exercise drag, keyboard, focus, tab suspension, occlusion and WebGPU fallback. Measure UI commits."],
+    "L2": ["Measure one build at a time", "Collect baseline and candidate masks, GPU completion times, process memory and input traces. Publish capacity limits."],
+    "A3": ["Read files and save projects", "Start with CSV and GeoJSON. Add Shapefile, GeoPackage, classic project import, versioned saves and projections."],
+    "B3": ["Compose layers and basemaps", "Test geometry, holes, indexes, tiles, labels, time, classification, cache invalidation and picking order."],
+    "C3": ["Build project workflows", "Handle permissions, import, layer order, time, fields, unsaved edits and browser downloads."],
+    "L3": ["Verify round trips", "Save on desktop, edit on the web and reopen on desktop. Compare fields and keys. Simulate failed saves."],
+    "A4": ["Compute weights and local statistics", "Test GAL, GWT, Queen, Rook, distance, kNN, seeded permutations, islands, missing data and global and local Moran."],
+    "B4": ["Link diagnostic maps", "Share rows across Moran plots, cluster maps, significance maps and adjacency views. Separate neighbor previews from selection."],
+    "C4": ["Reproduce experiments", "Expose weights, inference, permutations, progress, cancellation, write previews and reproducible exports."],
+    "L4": ["Check spatial statistics independently", "Compare sparse edges, permutation order, statistics, significance and cluster labels. Archive differences."],
+    "A5": ["Calibrate regression", "Check OLS, spatial lag and error against Chicago. Add LOWESS, local statistics and clustering incrementally."],
+    "B5": ["Extend the plot library", "Review box plots, parallel coordinates, matrices, conditional plots and 3D. Retain source rows for aggregates and pairs."],
+    "C5": ["Connect reports and commands", "Test layouts, accessibility and portable workflows. Use common commands for menus, scripts and MCP."],
+    "L5": ["Review compatibility", "Use independent Chicago results and classic replays. Report coverage and untested paths separately."],
+    "A6": ["Verify data migration", "Exercise format round trips, corruption, quotas, interrupted writes, unknown fields and downgrade warnings."],
+    "B6": ["Test display configurations", "Record color, DPI, device loss, window cycles, long drags and memory limits per backend."],
+    "C6": ["Package standalone candidates", "Verify signing, installation, rollback, offline assets, version changes, denied permissions and accessibility."],
+    "L6": ["Decide per platform", "Review performance, numerical, installation, recovery and license evidence. List only platforms that pass every required check."]
+  }
+}

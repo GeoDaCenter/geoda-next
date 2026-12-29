@@ -1,5 +1,7 @@
 # SLX, TSLS and GM_Lag
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 See [phases 3 and 4](regression-gmm.md) for IV covariance options, AK and spatial error GMM.
 
 Use **Regression → Models** in the desktop or web app. All three estimators

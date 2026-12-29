@@ -1,5 +1,7 @@
 # 以旧版 GeoDa 为参照开发 GeoDa Next
 
+[English](classic-development.en.md) · [文档首页](README.md)
+
 目标是让用过旧版、手中只有原教材的学生，能在 Next 里找到同一个入口，按熟悉的步骤得到可核实的结果。每次选一条完整任务，沿用[逐项功能对照表](classic-ui-audit.md)记进展。教学示例的数据、变量和答案只放在样例、文档与测试中。
 
 ## 每项功能的工作顺序

@@ -1,5 +1,7 @@
 # Shared classification backend
 
+[Documentation](../docs/next/README.en.md) · [Rust core](../crates/core/README.md)
+
 GeoDa Next's Desktop core and Wasm engine link [geoda-statistics](../crates/statistics/src/lib.rs).
 The optional [native library](native/src/lib.rs) links the same Rust code. It
 owns no session, GUI, files or global data. Python, R and C++ callers supply

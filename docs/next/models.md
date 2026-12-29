@@ -1,5 +1,7 @@
 # M5–M6　用 Chicago 复现 GeoDa 的回归、图形和聚类练习
 
+[English](models.en.md) · [文档首页](README.md)
+
 [使用说明](../../README.md) · [验收结果](results/m5.json) · [原版计算记录](../../tests/reference/chicago-legacy.json) · [M6 项目安全测试](results/m6-start.json)
 
 ## 跟着原版教程操作

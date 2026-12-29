@@ -1,5 +1,7 @@
 # 0.1 Teaching Preview 功能对照与实施顺序
 
+[English](cheatsheet-plan.en.md) · [文档首页](README.md)
+
 [功能总览](coverage.md) · [逐章验收](textbook.md) · [GeoDa Cheat Sheet](https://geodacenter.github.io/cheatsheet/) · [第一卷](https://lanselin.github.io/introbook_vol1/) · [第二卷](https://lanselin.github.io/introbook_vol2/)
 
 以原版图标、对话框和操作顺序为界面参照。两卷教材确定任务和数据。数值以固定样本、独立结果和旧版输出核验。下面的命令是定位入口用的内部标识，不代表已经有同名 AI 工具。

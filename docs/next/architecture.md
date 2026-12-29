@@ -1,5 +1,7 @@
 # 架构与资源生命周期
 
+[English](architecture.en.md) · [文档首页](README.md)
+
 [总览](README.md) · [接口](interfaces.md) · [实施](delivery.md) · [验证](verification.md)
 
 ## 1　共享的单位是项目会话

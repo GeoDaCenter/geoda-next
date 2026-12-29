@@ -1,5 +1,7 @@
 # Regimes, Probit, nonlinear SLX and panels
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 Desktop and Web use the same Rust study commands. Python is only required
 for running the live reference checks. All observation vectors follow the
 input row order, including when rows from different groups or years alternate.

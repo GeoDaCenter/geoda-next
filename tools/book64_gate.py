@@ -5,6 +5,7 @@ from statistics import median
 import sys
 
 from benchmark import check
+from book_replay import ordered_sum
 from book16_gate import features
 from book18_gate import run_gate
 from multi_gate import read
@@ -78,7 +79,7 @@ def rates(r):
     check((sum(obs),sum(base))==(2262,8904459),'Zika reference')
     mu=sum(obs)/sum(base)
     crude=[o/p for o,p in zip(obs,base)]
-    dispersion=sum(p*(rate-mu)**2 for p,rate in zip(base,crude))/sum(base)
+    dispersion=ordered_sum(p*(rate-mu)**2 for p,rate in zip(base,crude))/sum(base)
     correction=mu*184/sum(base)
     variance=max(0.,dispersion-correction)
     beta=mu/variance

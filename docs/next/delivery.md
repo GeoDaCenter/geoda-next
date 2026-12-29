@@ -1,5 +1,7 @@
 # 实施顺序与 1+3 并行开发
 
+[English](delivery.en.md) · [文档首页](README.md)
+
 [总览](README.md) · [任务板](board.html) · [接口](interfaces.md) · [验收](verification.md)
 
 ## 1　仓库边界和对照实验

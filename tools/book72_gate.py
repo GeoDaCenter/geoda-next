@@ -7,6 +7,7 @@ from statistics import mean,stdev
 import sys
 
 from benchmark import check
+from book_replay import ordered_sum
 from book16_gate import features
 from book18_gate import run_gate
 from book20_gate import same
@@ -61,8 +62,8 @@ def lag(values,w):
 
 def regression(x,y,rows):
     a,b=mean(x[i] for i in rows),mean(y[i] for i in rows)
-    slope=sum((x[i]-a)*(y[i]-b) for i in rows)/sum((x[i]-a)**2 for i in rows)
-    return slope,sum((y[i]-b-slope*(x[i]-a))**2 for i in rows)
+    slope=ordered_sum((x[i]-a)*(y[i]-b) for i in rows)/ordered_sum((x[i]-a)**2 for i in rows)
+    return slope,ordered_sum((y[i]-b-slope*(x[i]-a))**2 for i in rows)
 
 
 def global_moran(r):

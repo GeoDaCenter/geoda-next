@@ -6,6 +6,7 @@ import sys
 from benchmark import check
 from book16_gate import features
 from book18_gate import run_gate
+from book_replay import recorded_ui
 from book20_gate import same
 from multi_gate import read
 from prepare import ROOT,digest
@@ -15,7 +16,7 @@ NAMES=['native-visit112','web-visit112']
 IMAGES=['conditions112','lowess-cells112','lowess-options112']
 
 
-def conditional(r):
+def conditional(r, *, legacy=False):
     d=r['native-visit112']
     src=features('Oaxaca')
     ref=read(ROOT/'tests/reference/conditional112.json')
@@ -29,8 +30,8 @@ def conditional(r):
     parts=[[i for i,f in enumerate(raw) if f['pch12']==col and
             (2 if f['ALTID']<1414 else 1 if f['ALTID']<=1806 else 0)==row]
            for row in range(3) for col in range(2)]
-    # The first recording collapsed empty columns for tied breaks.
-    tied = [190,191,189] if r.recorded(112, NAMES[0]) else [0,190,0,0,191,0,0,189,0]
+    vertical=[190,191,189]
+    tied=vertical if legacy else [count for n in vertical for count in (0,n,0)]
     check(cells['tied']==tied and cells['counts']==[109,81,46,145,64,125]==list(map(len,parts))
           and [c['slots'] for c in ref['cells']]==parts,'Figures 8.15–16')
     fits=cells['before']
@@ -52,7 +53,7 @@ def conditional(r):
                 check(isclose(a,b,rel_tol=0,abs_tol=1e-9),'GeoDa C++ curve in '+kind)
                 errors.append(abs(a-b))
     axes=d['axes']
-    check(d['edited']['blocked'] is True and axes['horizontal']==[219,351] and axes['vertical']==[190,191,189]
+    check(d['edited']['blocked'] is True and axes['horizontal']==[219,351] and axes['vertical']==vertical
           and axes['cancelled']==names[2],'valid parameter ranges, single axis and cancel')
     keys=sorted(str(src[i]['id']) for i in parts[1])
     check(axes['linked']==81 and keys==d['keys']==d['preserved'],'high-altitude population increases')
@@ -71,13 +72,14 @@ CHANGES=[('native-visit112',path,bad,conditional) for path,bad in [
 ]]
 
 
-def verify(folder):
-    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit112',same)
+def verify(folder, *, replay=False):
+    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit112',same,
+                    legacy_case=conditional if replay and recorded_ui(folder,112) else None)
 
 
 if __name__=='__main__':
     folder=Path(sys.argv[1])
-    result=verify(folder)
+    result=verify(folder, replay=sys.argv[2]=='require')
     if sys.argv[2]=='finish':
         save(folder/'book112.json',result)
     else:

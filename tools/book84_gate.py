@@ -5,6 +5,7 @@ from statistics import mean,stdev
 import sys
 
 from benchmark import check
+from book_replay import ordered_sum
 from book16_gate import features
 from book18_gate import run_gate
 from book20_gate import same
@@ -40,7 +41,7 @@ def match(r):
     cols=[[f['properties'][name] for f in rows] for name in ref['fields']]
     std=list(map(stdev,cols))
     def sq(i,j):
-        return sum(((v[i]-v[j])/s)**2 for v,s in zip(cols,std))
+        return ordered_sum(((v[i]-v[j])/s)**2 for v,s in zip(cols,std))
     def close(a,b):
         return isclose(a,b,rel_tol=1e-11,abs_tol=1e-12)
     check([d['slot'] for d in report['details']]==sorted(a-b),'Four match-only focal sites')
