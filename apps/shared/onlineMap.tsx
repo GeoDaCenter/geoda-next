@@ -3,22 +3,64 @@ import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {onlineThemes} from './mapCommands.mjs';
 
+type OnlineMapFrame = LegacyRecord & {
+  bounds: number[];
+  image: CanvasImageSource;
+  source: string;
+  key: string;
+  epoch: number | string;
+};
+
+type OnlineMapPoint = OnlineMapProject;
+
+export type OnlineMapProject = LegacyRecord & {
+  baseMap: {
+    transparency: number;
+    source: string;
+    labels: boolean;
+    rivers: boolean;
+    monochrome: boolean;
+  } | null;
+  background: boolean;
+  mapExtent?: number[];
+  camera: number[];
+};
+
+type OnlineMapLocal = LegacyRecord & {
+  allowed: boolean;
+  receive: (
+    frame: {key: string; bounds: number[]; image: HTMLCanvasElement; url: string} | null
+  ) => void;
+  connect: () => void;
+};
+
+type OnlineMapCamera = import('maplibre-gl').Map;
+
+
+type OnlineMapMap = OnlineMapCamera;
+
+type OnlineMapLayerItem = LegacyRecord & {
+  type: string;
+  'source-layer': string;
+};
+
+
 // One offline-by-default renderer per workspace. Only the style and tile
 // requests leave the browser. Project paths, features and field values stay local.
 const origin='https://tiles.openfreemap.org';
-let engine: Promise<typeof import("maplibre-gl")> | null,frame: LegacyRecord | null,granted: number;
-export function enableTiles(epoch: number){
+let engine: Promise<typeof import("maplibre-gl")> | null,frame: OnlineMapFrame | null,granted:number|string;
+export function enableTiles(epoch: number|string){
   granted=epoch;
   window.dispatchEvent(new Event('geoda-tiles-enable'));
 }
 let frameId=0;
 // Opacity affects the overlay only. Keep the existing tiles during live edits.
-function tileStyle({transparency,...style}: { transparency: LegacyRecord; [attribute: string]: unknown }){return style}
-const sourceFor=(p: LegacyRecord)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap)]):'';
-export function currentFrame(project: LegacyRecord,preview=false){
+function tileStyle({transparency,...style}: { transparency: number; [attribute: string]: unknown }){return style}
+const sourceFor=(p: OnlineMapPoint)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap!)]):'';
+export function currentFrame(project: OnlineMapProject,preview=false){
   return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
 }
-export const keyFor=(p: LegacyRecord)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap)]):'';
+export const keyFor=(p: OnlineMapPoint)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,tileStyle(p.baseMap!)]):'';
 function load(){
   if(!engine)engine=new Promise((resolve,reject)=>{
     const path=window.geo||window.study?'../../dist/':'./';
@@ -37,10 +79,10 @@ function load(){
 }
 
 export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=false}: {
-  project: LegacyRecord;
-  epoch: number;
+  project: OnlineMapProject;
+  epoch: number|string;
   redraw?: () => void;
-  local?: LegacyRecord;
+  local?: OnlineMapLocal;
   viewport?: number[] | null;
   producerOnly?: boolean;
 }){
@@ -49,12 +91,12 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
   const isolated=!!local;
-  const receive=useRef<(value: LegacyRecord | null) => void>(undefined);
+  const receive=useRef<OnlineMapLocal['receive']>(undefined);
   receive.current=local?.receive;
-  const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source));
+  const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source!));
   const [attempt,retry]=useState(0),[state,status]=useState('offline');
   const [problem,describe]=useState('');
-  const ref=useRef<HTMLDivElement>(null),camera=useRef<LegacyRecord | null>(undefined),render=useRef<() => void>(undefined);
+  const ref=useRef<HTMLDivElement>(null),camera=useRef<OnlineMapCamera | null>(undefined),render=useRef<() => void>(undefined);
   const key=keyFor(project);
   const [width,height,fitWidth]=viewport||[];
   // Include a border for dragging. Respect the native PNG bridge's 3072px
@@ -69,7 +111,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     if(!isolated)window.addEventListener('geoda-tiles-enable',request);
     window.addEventListener('online',request);
     if(!isolated)window.addEventListener('geoda-refresh-map',request);
-    const refresh=(e: LegacyRecord)=>{if(!isolated&&e.detail==='refresh')request()};
+    const refresh=(e: Event)=>{if(!isolated&&(e as CustomEvent<string>).detail==='refresh')request()};
     window.addEventListener('geoda-map-options',refresh);
     return ()=>{
       window.removeEventListener('geoda-tiles-enable',request);
@@ -84,8 +126,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
       frame=null;render.current?.();
     }
     if(!active || !allowed){status('offline');return;}
-    let canceled=false,map: LegacyRecord,timer: ReturnType<typeof setTimeout>;
-    const [ox,oy,w,h]=project.mapExtent;
+    let canceled=false,map: OnlineMapMap,timer: ReturnType<typeof setTimeout>;
+    const [ox,oy,w,h]=project.mapExtent!;
     const [u,v,z]=project.camera;
     const tau=2*Math.PI;
     const pixelsPerRadian=sized?fitWidth*resolution/w:(window.geo?340:470)/Math.max(w,h);
@@ -105,8 +147,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
           if(!style.ok)throw Error('Style '+style.status);
           const spec=await style.json();
           if(canceled)return;
-          spec.layers=spec.layers.filter((l: LegacyRecord)=>(project.baseMap.labels||l.type!=='symbol')&&
-            (project.baseMap.rivers||l['source-layer']!=='waterway'));
+          spec.layers=spec.layers.filter((l: OnlineMapLayerItem)=>(project.baseMap!.labels||l.type!=='symbol')&&
+            (project.baseMap!.rivers||l['source-layer']!=='waterway'));
           map=new gl.Map({container:ref.current!,style:spec,center,zoom,interactive:false,attributionControl:false,
             pixelRatio:2,fadeDuration:0,canvasContextAttributes:{preserveDrawingBuffer:true},
             transformRequest:(url: string)=>{
@@ -127,8 +169,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
         map.triggerRepaint();
       }catch(e){fallback(e)}
     }
-    let error: LegacyRecord;
-    const failed=(e: LegacyRecord)=>{error=e.error};
+    let error:unknown;
+    const failed=(e:{error:Error})=>{error=e.error};
     async function finish(){
       if(canceled)return;
       clearTimeout(timer);
@@ -137,7 +179,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
         const canvas=map.getCanvas(),image=document.createElement('canvas');
         image.width=canvas.width;image.height=canvas.height;
         const ctx=image.getContext('2d')!;
-        if(project.baseMap.monochrome)ctx.filter='grayscale(1)';
+        if(project.baseMap!.monochrome)ctx.filter='grayscale(1)';
         ctx.drawImage(canvas,0,0);
         // Use the actual camera. MapLibre can constrain its center near the poles.
         const c=map.getCenter(),scale=tau/(512*2**map.getZoom());

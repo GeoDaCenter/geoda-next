@@ -1,3 +1,4 @@
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -13,6 +14,31 @@ import {autoRestore} from './view-state.cjs';
 import {match63} from './validity63.mjs';
 import {SaveMatch63} from './Validation63.tsx';
 
+type ClusterMatchData = StudyData & {
+  geometry: StudyGeometry[];
+};
+
+type ClusterMatchView = {
+  options: {
+    originIds: (string | number)[];
+    originIndicator: string;
+    targetIndicator: string;
+    k: number;
+    background?: string;
+    shape?: string;
+    weights: string;
+  };
+  fields: string[];
+  kind: string;
+};
+
+type ClusterMatchResult = {
+  origin: {ids: string[]; sizes: number[]; values: number[]};
+  target: {ids: string[]; values: number[]};
+  comparison: {ari: number; nid: number; counts: number[][]};
+};
+
+
 const kind='match22';
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 const color=(i: number)=>i===0?'#ffffff':clusterSwatch(i-1);
@@ -27,11 +53,11 @@ const css=regionStyle+`
 
 export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}: {
   time: LegacyRecord;
-  data: StudyData;
-  view: LegacyRecord;
-  initialFit: LegacyRecord;
+  data: ClusterMatchData;
+  view: ClusterMatchView;
+  initialFit?: LegacyRecord;
   record: RecordView;
-  epoch: number;
+  epoch: number|string;
   onClose: () => void;
   run: RunModel;
   selected: number[];
@@ -46,29 +72,29 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
     const ids=indicatorIds(data.columns[name]);
     return ids?[[name,ids]]:[];
   })),[data.columns,time]);
-  const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'skater':'',targetIndicator:demo?'kmeans':'',
+  const [o,set]=useState<ClusterMatchView["options"]>(()=>saved?.options??{originIndicator:demo?'skater':'',targetIndicator:demo?'kmeans':'',
     k:demo?12:Math.min(3,data.keys.length),weights:'queen',originIds:demo?[2]:[]});
   const [fields,choose]=useState(()=>saved?.fields??(demo?cearaFields:[]));
-  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [r,show]=useState<ClusterMatchResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const {originIndicator:a,targetIndicator:b,originIds}=o;
   const pair=column(a)&&column(b),inputs=pair?[]:fields;
   const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
   const checked=ids.flatMap((id: string,i: number)=>originIds.includes(id)?[i]:[]);
   const title=(v: string)=>column(v)?labelFor(column(v)):t(indicators[v as keyof typeof indicators]);
   const match=r&&checked.length?match63(r,checked):null;
-  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
+  const update=(p: LegacyRecord)=>set((prev)=>({...prev,...p}));
   const clear=()=>{if(r)record(null,null);show(null);fail('')};
   function change(p: LegacyRecord){clear();update(p)}
   async function compute(e?: React.FormEvent){
     e?.preventDefault();
     if(busy)return;
     clear();wait(true);
-    try{show(await run(indicatorSpec({kind,fields:inputs,options:o})))}
+    try{show(await run(indicatorSpec({kind,fields:inputs,options:o})) as ClusterMatchResult)}
     catch(err){fail(errorMessage(err))}finally{wait(false)}
   }
   useEffect(()=>{
     if(!saved)return;
-    if(initialFit)show(initialFit);
+    if(initialFit)show(initialFit as ClusterMatchResult);
     else if(autoRestore(saved,data))compute();
     else fail(t('Review settings and run again.'));
   },[]);

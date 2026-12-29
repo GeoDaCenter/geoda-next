@@ -1,9 +1,11 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+
+type PlotControlsRoot = HTMLElement;
+
 // Exercise the shared React controls with the real canvas mounted. These
 // interactions may alter display geometry but must leave brush state intact.
-export async function checkControls(root: LegacyRecord, kind: string) {
+export async function checkControls(root: PlotControlsRoot, kind: string) {
   if (!['conditional', '3d'].includes(kind)) return;
-  const canvas = root.querySelector('[data-explore] canvas');
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-explore] canvas')!;
   const { anchor, selected, visible } = canvas.dataset;
   const revision = root.dataset.revision;
   const check = (value: unknown, reason: string) => {
@@ -22,7 +24,7 @@ export async function checkControls(root: LegacyRecord, kind: string) {
     check(root.dataset.revision === revision, 'published an unintended brush transaction');
   };
   if (kind === 'conditional') {
-    const select = root.querySelector('select[aria-label="Plot"]');
+    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Plot"]')!;
     check(select.value === 'scatter', 'expected scatter view');
     let previous = anchor;
     for (const type of ['box', 'histogram', 'scatter']) {
@@ -48,7 +50,7 @@ export async function checkControls(root: LegacyRecord, kind: string) {
     ['down', 0, 0],
     ['move', 44, 18],
     ['up', 87, 49],
-  ]) {
+  ] as const) {
     canvas.dispatchEvent(
       new PointerEvent('pointer' + event, {
         pointerId: 7,

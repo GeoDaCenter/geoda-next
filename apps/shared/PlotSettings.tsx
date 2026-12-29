@@ -4,6 +4,13 @@ import {usePlotText} from './locale.tsx';
 import {registerLisaMap} from './lisa-image.mjs';
 import {copyPng} from './Map33.tsx';
 
+type PlotSettingsSettings = {
+  span: number;
+  iterations: number;
+  delta: number;
+};
+
+
 export const smoothDefaults={span:.2,iterations:5,delta:.02};
 
 export function PlotDialog({title,close,children,className=''}: {
@@ -68,7 +75,7 @@ export function PrecisionDialog({axes,digits,fixed,max=9,apply,close}: {
   </PlotDialog>;
 }
 
-export function LowessDialog({settings,apply,close}: { settings: LegacyRecord; apply: (patch: typeof smoothDefaults) => void; close: () => void }){
+export function LowessDialog({settings,apply,close}: { settings: PlotSettingsSettings; apply: (patch: typeof smoothDefaults) => void; close: () => void }){
   const t=usePlotText(),[help,show]=useState(false);
   const title=t('LOWESS Smoother Parameters');
   const [draft,edit]=useState(settings);
@@ -99,7 +106,7 @@ export function LowessDialog({settings,apply,close}: { settings: LegacyRecord; a
 // never write the system clipboard. Scope reads to a live study window.
 type RenderPlot = (part: string, size: {width: number; height: number; dpi: number}, layout?: LegacyRecord) => Blob | Promise<Blob> | undefined;
 
-export function usePlotPng(epoch: number,owner: string,ready: boolean,render: RenderPlot,renderBmp?: RenderPlot,renderSvg?: RenderPlot){
+export function usePlotPng(epoch: number|string,owner: number,ready: boolean,render: RenderPlot,renderBmp?: RenderPlot,renderSvg?: RenderPlot){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{

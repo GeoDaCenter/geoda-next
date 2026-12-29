@@ -1,18 +1,51 @@
+import type {StudyGeometry} from './types.ts';
+import type {AdvancedMapStyle} from './Advanced.tsx';
 import {errorMessage} from './errorMessage.ts';
-import type {StudyData, LegacyRecord, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
 import {counterpart123,cuts123,edgeId123} from './cuts123.mjs';
 
+type TwinTrees123Result = TwinTrees123Fit & {
+  statistics: {fields: string[]};
+  n: number;
+  k: number;
+};
+
+type TwinTrees123Options = AdvancedMapStyle & {
+  method: string;
+  bound: number;
+  minSize: number;
+  k: number;
+  linkage: string;
+};
+
+type TwinTrees123Data = StudyData & {
+  geometry: StudyGeometry[];
+};
+
+type TwinTrees123Pair = {
+  cuts: ReturnType<typeof cuts123>;
+  common: Set<string>;
+  other: TwinTrees123Fit;
+};
+
+type TwinTrees123Fit = {
+  metrics: {sizes: number[]; betweenRatio: number};
+  edges: number[][];
+  values: number[];
+};
+
+
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,selected,onSelect,onPreview,onCancel}: {
-  result: LegacyRecord;
-  options: LegacyRecord;
+  result: TwinTrees123Result;
+  options: TwinTrees123Options;
   onCompare: (enabled: boolean) => void;
   Overlay: typeof import('./Regional21.tsx').TreeOverlay;
-  data: StudyData;
+  data: TwinTrees123Data;
   run?: RunModel;
   selected: number[];
   onSelect?: SelectSlots;
@@ -20,20 +53,20 @@ export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,sele
   onCancel?: () => void;
 }){
   const t=usePlotText(),[alternate,switchMap]=useState(false);
-  const [pair,view]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [pair,view]=useState<TwinTrees123Pair | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   if(!o||o.method!=='redcap'||o.bound>0||o.minSize>1||o.k>20||r.n>512||r.k!==o.k)return null;
   const name=o.linkage==='first'?'SKATER':'SCHC';
   async function compare(){
     if(pair){view(null);onCompare(false);switchMap(false);return}
     wait(true);fail('');
     try{
-      const other=await run!(counterpart123(o,r.statistics.fields));
+      const other=await run!(counterpart123(o,r.statistics.fields)) as TwinTrees123Fit;
       const cuts=cuts123(r,other);
       const common=new Set(cuts.common.map(([i,j])=>edgeId123(i,j)));
       view({other,cuts,common});onCompare(true);
     }catch(e){fail(errorMessage(e))}finally{wait(false)}
   }
-  function panel(title: string,fit: LegacyRecord){
+  function panel(title: string,fit: TwinTrees123Fit){
     return <section key={title} hidden={alternate!==(fit!==r)} data-counts={fit.metrics.sizes.join(',')} data-tree123={title} data-fit={fit.metrics.betweenRatio}>
       <strong>{title}</strong> · {fit.metrics.betweenRatio.toFixed(6)}
       <Regions mapStyle={o} {...{data,values:fit.values,selected:new Set(selected),onSelect,onPreview,onCancel,mode}}>
@@ -63,7 +96,7 @@ export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,sele
       </div>
       <details>
         <summary>{t('Cut edges by observation ID')}</summary>
-        {[[pair.cuts.common,'Both'],[pair.cuts.red,'REDCAP only'],[pair.cuts.alternative,name+' only']].map(([ids,label])=>
+        {([[pair.cuts.common,'Both'],[pair.cuts.red,'REDCAP only'],[pair.cuts.alternative,name+' only']] as const).map(([ids,label])=>
           <div key={label}><p>{t(label)} · {ids.length}</p>
             {ids.map(([i,j]: number[])=><button type="button" key={i+'-'+j}
               onClick={()=>onSelect?.([i,j],'replace')}>{data.keys[i]} ↔ {data.keys[j]}</button>)}

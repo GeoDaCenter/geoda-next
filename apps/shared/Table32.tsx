@@ -4,11 +4,21 @@ import {groupOf} from './time20.mjs';
 import {operands,allTimes} from './table32.mjs';
 
 import {usePlotText} from './locale.tsx';
+
+type Table32Time = LegacyRecord & {
+  groups: {name: string}[];
+  labels: string[];
+};
+
+type Table32Settings = LegacyRecord & {
+  mode: string;
+};
+
 export function TimeOperands32({time,settings,change,resultGroup}: {
-  time: LegacyRecord;
-  settings: LegacyRecord;
+  time: Table32Time;
+  settings: Table32Settings;
   change: (value: LegacyRecord) => void;
-  resultGroup: LegacyRecord;
+  resultGroup?: LegacyRecord;
 }){
   const t=usePlotText();
   if(!time?.groups?.length)return null;
@@ -19,7 +29,7 @@ export function TimeOperands32({time,settings,change,resultGroup}: {
       const group=groupOf(time,settings[key]);
       if(!group)return null;
       return <label key={key}>{t(keys.length===1?'Time':labels[i]+' Time')} · {group.name}
-        <select id={'calc-time-'+key} value={settings[key+'All']?'all':settings[key]} onChange={e=>{
+        <select id={'calc-time-'+key} value={settings[key+'All']?'all':settings[key] as string} onChange={e=>{
           const all=e.target.value==='all';
           change({[key+'All']:all,[key]:all?settings[key]:e.target.value});
         }}>

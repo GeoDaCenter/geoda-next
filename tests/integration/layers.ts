@@ -1,3 +1,5 @@
+import type {RendererLayerItem} from '../../apps/web/renderer.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Run via node tests/integration/chrome.cjs <report.json> --layers after build:web.
 // Pin the compositing contract independently of the Rust thematic palettes.
@@ -37,15 +39,15 @@ export async function pixels() {
   };
   const project = { camera: [0.5, 0.5, 1], background: true, coverage: true };
   const results: Record<string, number[]> = {};
-  async function test(id: string, expected: number[], layers: LegacyRecord[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
+  async function test(id: string, expected: number[], layers: RendererLayerItem[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
     renderer.draw(
       {
         ...scene,
-        project: { ...project, ...options, layers },
-        overlays: layers.map((l: LegacyRecord) => (l.active ? null : blue)),
+        project: { baseMap: null, ...project, ...options, layers },
+        overlays: layers.map((l: RendererLayerItem) => (l.active ? null : blue)),
         ...extra,
       },
-      { selected, bins: Array(8).fill(0) },
+      { selected:new Uint32Array(selected), bins: Array(8).fill(0) },
       [{ x: 0, y: 0, width: 128, height: 128 }]
     );
     const { pixels } = await renderer.readback();
@@ -104,7 +106,7 @@ async function until(condition: () => unknown, label: string) {
 }
 
 async function controls() {
-  let ctx!: LegacyRecord;
+  let ctx!: BrowserContext;
   await mount((value) => {
     ctx = value;
   });
@@ -138,6 +140,8 @@ async function controls() {
   const input = find('input[type=file]');
   input.addEventListener('click', (e) => e.preventDefault(), { once: true });
   find('#layer-add').click();
+  await until(() => find('#connect-file'), 'Add layer chooser missing');
+  find('#connect-file').click();
   const transfer = new DataTransfer();
   transfer.items.add(new File(['id,age,amount\na,1,4\nb,2,9\nc,3,6\nd,4,8\n'], 'table.csv'));
   (input as HTMLInputElement).files = transfer.files;
@@ -146,11 +150,19 @@ async function controls() {
   find('#csv-import').click();
   await until(() => project().layers.length === 2, 'Missing second layer');
   await ctx.settled();
+  // Adding an overlay preserves the current layer. Activate the new table explicitly.
+  await until(() => find('#layer-settings-close'), 'Layer settings missing');
+  find('#layer-settings-close').click();
+  check(project().layers[1].active && ctx.state().scene.rowCount === 85, 'Overlay changed the active layer');
+  const active = find('#layer-active') as HTMLSelectElement;
+  active.value = '0';
+  active.dispatchEvent(new Event('change', { bubbles: true }));
+  await ctx.settled();
   check(map.ariaDisabled === 'true' && ctx.state().scene.rowCount === 4, 'Table-only map not disabled');
-  await click('down');
-  check(project().layers[0].active, 'Lower failed');
   await click('up');
   check(project().layers[1].active, 'Raise failed');
+  await click('down');
+  check(project().layers[0].active, 'Lower failed');
   await click('remove');
   check(project().layers.length === 1 && ctx.state().scene.rowCount === 85, 'Remove failed');
   // Save a non-default, zoomed camera and two spatial layers. Compare actual
@@ -175,29 +187,37 @@ async function controls() {
   await ctx.settled();
   const [cx, cy, scale] = project().camera;
   const [u, v] = ctx.state().scene.rows;
+  if (find('.table-host').hidden) find('[data-tool=TABLE]').click();
+  await until(() => !find('.table-host').hidden, 'Table did not open');
+  await ctx.settled();
   const box = map.getBoundingClientRect();
+  const [fitWidth, fitHeight] = map.fit ?? [box.width, box.height];
   for (const type of ['pointerdown', 'pointerup']) {
     map.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
         pointerId: 1,
         button: 0,
-        clientX: box.left + ((u - cx) * scale + 0.5) * box.width,
-        clientY: box.top + ((v - cy) * scale + 0.5) * box.height,
+        clientX: box.left + box.width / 2 + (u - cx) * scale * fitWidth,
+        clientY: box.top + box.height / 2 + (v - cy) * scale * fitHeight,
       })
     );
   }
   await ctx.settled();
-  const selection = () => Array.from(ctx.state().selected as ArrayLike<number>, (i) => ctx.state().scene.keys[i]).join();
+  const selection = () => Array.from(ctx.state().selected, (i) => ctx.state().scene.keys[i]).join();
   check(
     selection() === 'A' && find('tbody tr[aria-selected=true]')?.dataset.key === 'A',
-    'Zoomed map click did not select A in the table'
+    `Zoomed map click did not select A in the table (selection: ${selection()})`
   );
+  // Opening a spatial project starts with the table closed. Compare the same viewport.
+  find('.table-close').click();
+  await until(() => find('.table-host').hidden, 'Table did not close');
+  await ctx.settled();
   const metadata = JSON.stringify(project()),
     selected = selection();
   const digest = async () => {
     const { pixels } = await ctx.read();
-    const sha = await crypto.subtle.digest('SHA-256', pixels);
+    const sha = await crypto.subtle.digest('SHA-256', pixels.slice());
     return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join('');
   };
   const before = await digest();

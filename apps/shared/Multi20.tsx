@@ -1,3 +1,7 @@
+import type {PlotExport} from './CanvasImage.tsx';
+import type {LisaLayoutPreviewScene} from './LisaLayoutPreview.tsx';
+import type {ConnectivitySaveState} from './ConnectivitySave.tsx';
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './time20.mjs';
@@ -30,6 +34,165 @@ import themes from './category18.json';
 import {pcpLimit,axisRange,autoRestore,canRestoreFields,conditionalRoles,conditionalFields,conditionalNames} from './view-state.cjs';
 import {multiRequest,custom32,conditionalRequest} from './plots32.mjs';
 import {Breaks32,Outliers32} from './PlotOptions32.tsx';
+
+type Multi20Data = StudyData & {
+  x: string;
+  y: string;
+  textConditions: Record<string, number[]>;
+  geometry: StudyGeometry[];
+  fields: string[];
+};
+
+type Multi20ProfileItem = LegacyRecord & {
+  title: string;
+};
+
+type Multi20Time = LegacyRecord & {
+  index: number;
+  labels: string[];
+};
+
+type Multi20Drag = LegacyRecord & {
+  el: HTMLButtonElement;
+  others: number[];
+  id: number;
+  moving?: boolean;
+  y: number;
+  to: number;
+  from: number;
+};
+
+export type Multi20Result = import('./ConditionalSettings.tsx').ConditionalSettingsResult & {
+  color: Multi20Color;
+  pairs: {slots: number[]; distance: number; dimensions: number; grid: number}[];
+  radii: number[];
+  scales: LegacyRecord[];
+  neighbors: number;
+  n: number;
+  bounds: number[];
+  axes: LegacyRecord;
+  mean: number;
+  sd: number;
+};
+
+type Multi20LegendItem = LegacyRecord & {
+  ranks: LegacyRecord & {min: number; max: number};
+  color: string;
+  label: string;
+  count: number;
+};
+
+type Multi20Color = LegacyRecord & {
+  theme: {legend: Multi20LegendItem[]; field: string; method: string};
+  classes: number[];
+};
+
+type Multi20Spec = ReturnType<typeof legendSpec>;
+
+type Multi20Fit = LegacyRecord & {
+  slope: LegacyRecord & {p: number; value: number};
+};
+
+type Multi20Box = Record<string, number>;
+
+type Multi20View = LegacyRecord & {
+  options: LegacyRecord & {
+    colorCuts: number[];
+    hCuts: number[];
+    vCuts: number[];
+    syncFields: boolean[];
+    theme: string;
+    colorField: string;
+    facet: string;
+    axisPage: number;
+    standard: boolean;
+    hinge: number;
+    showStats: boolean;
+    showAxes: boolean;
+    digits: number;
+    intervals: number;
+    regression: boolean;
+    smoother: {span: number; iterations: number; delta: number};
+    k: number;
+    hm: string;
+    vm: string;
+    hk: number;
+    vk: number;
+    legendWidth: number;
+    legendPosition: number[];
+    legendFixed: boolean;
+    line: string;
+    slopes: boolean;
+    boundary: boolean;
+    displayFixed: boolean;
+    axisDigits: number;
+    axisFixed: boolean;
+    origin: boolean;
+    background: string;
+    outlines: boolean;
+    legendBackground: string;
+    scientific: boolean;
+    displayDigits: number;
+    scale: number;
+    opacity: number;
+    shape: string;
+    point: string;
+    status: boolean;
+    timeScaleX: boolean;
+    timeScaleY: boolean;
+  };
+  fields: string[];
+  kind: string;
+};
+
+type Multi20ColorCuts = LegacyRecord & {
+  breaks: number[];
+};
+
+type Multi20HCuts = LegacyRecord & {
+  breaks: number[];
+};
+
+type Multi20VCuts = LegacyRecord & {
+  breaks: number[];
+};
+
+type Multi20Answer = {request: Multi20Request} & (
+  | {result: Multi20Result; error?: never}
+  | {error: string; result?: never}
+);
+
+type Multi20Periods = LegacyRecord & {
+  ranges: number[];
+  axisLabels: string[];
+  conflicts?: string[];
+  missingPeriods: Multi20MissingPeriodItem[];
+  fields: string[];
+};
+
+type Multi20Request = LegacyRecord & {
+  options: LegacyRecord & {lowess?: LegacyRecord; facet?: string};
+  x: string[];
+};
+
+type Multi20Layout = {
+  axes: ReturnType<typeof bubbleAxes>;
+  scale: number;
+  circles: number[][];
+  canvas: {width: number; height: number};
+};
+
+type Multi20Size = LegacyRecord & {
+  width: number;
+  height: number;
+  dpi: number;
+};
+
+type Multi20MissingPeriodItem = LegacyRecord & {
+  slot: number;
+  period: number;
+};
+
 
 const styles=`
 .m20[data-explore=conditional]{overflow:auto}
@@ -93,7 +256,7 @@ border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;t
 const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
 const defaultCuts=()=>custom32('0');
-function chooseFields(kind: string,columns: string[],data: LegacyRecord,facet: unknown){
+function chooseFields(kind: string,columns: string[],data: Multi20Data,facet: unknown){
   if((kind==='bubble'||kind==='3d')&&columns.length>=2){
     const [x,y]=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n));
     return kind==='3d'?[x,y,...columns.filter((f)=>f!==x&&f!==y).slice(0,1)]:[x,y,columns[0]];
@@ -127,11 +290,11 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
   k: number;
   count: (k: number) => void;
   split?: boolean;
-  profiles: LegacyRecord;
-  cuts: LegacyRecord;
-  setCuts: (value: LegacyRecord) => void;
+  profiles: Multi20ProfileItem[];
+  cuts: Multi20ColorCuts;
+  setCuts: (value: Multi20ColorCuts) => void;
 }){
-  const saved=Object.fromEntries(profiles.map((p: LegacyRecord)=>['custom:'+p.title,p.title]));
+  const saved=Object.fromEntries(profiles.map((p: Multi20ProfileItem)=>['custom:'+p.title,p.title]));
   return <>
     <Select label={label} disabled={locked} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
     {method==='inline'&&<Breaks32 {...{label,cuts}} change={setCuts}/>}
@@ -142,20 +305,20 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
 // Mirror PCPCanvas::MoveControlLine. Drop into the gap bounded by the
 // other axes, not the nearest tick. Either gap beside the source is a no-op.
 function AxisHandles({time,names,reorder,stats,color,paint}: {
-  time: LegacyRecord;
+  time: Multi20Time;
   names: string[];
   reorder: (index: number, index2: number) => void;
-  stats: LegacyRecord;
+  stats: boolean;
   color: string;
   paint: (name: string) => void;
 }){
-  const drag=useRef<LegacyRecord>(null),guide=useRef<HTMLElement>(null);
+  const drag=useRef<Multi20Drag>(null),guide=useRef<HTMLElement>(null);
   function move(e: React.PointerEvent<HTMLElement | SVGElement>){
     const d=drag.current;
     if(!d||e.pointerId!==d.id)return;
     if(!d.moving&&Math.abs(e.clientY-d.y)<=2)return;
     d.moving=true;
-    const el=d.el,area=el.parentElement.getBoundingClientRect();
+    const el=d.el,area=el.parentElement!.getBoundingClientRect();
     const y=e.clientY-area.top;
     guide.current!.hidden=false;
     guide.current!.style.top=(y-1)+'px';
@@ -202,12 +365,12 @@ function AxisHandles({time,names,reorder,stats,color,paint}: {
 }
 // Preserve Rust class IDs and cuts. The classic PCP displays the actual
 // first and last observations of each quantile and uses the sequential ramp.
-function pcpStyle(result: LegacyRecord){
+function pcpStyle(result: Multi20Result){
   const color=result.color,theme=color?.theme;
   if(!theme||!['geoquantile','geoequal','geojenks'].includes(theme.method))return result;
   const n=coloredClasses(theme).length;
   const ramp=n?palette('sequential',n):[];
-  const legend=theme.legend.map((entry: LegacyRecord,i: number)=>{
+  const legend=theme.legend.map((entry: Multi20LegendItem,i: number)=>{
     const range=theme.method==='geoquantile'&&entry.ranks;
     return {...entry,color:ramp[i]??entry.color,
       label:range?'['+range.min+' : '+range.max+']':entry.label};
@@ -215,14 +378,14 @@ function pcpStyle(result: LegacyRecord){
   return {...result,color:{...color,theme:{...theme,legend}}};
 }
 function Legend({color,selected,onSelect,side=false,spec}: {
-  color: LegacyRecord;
+  color: Multi20Color;
   selected: number[];
   onSelect: SelectSlots;
   side?: boolean;
-  spec: LegacyRecord;
+  spec: Multi20Spec;
 }){
   const chosen=new Set(selected);
-  const slots=color.theme.legend.map(()=>[]);
+  const slots=color.theme.legend.map(():number[]=>[]);
   color.classes.forEach((c: number,i: number)=>slots[c].push(i));
   return <div className="m20-legend" aria-label={color.theme.field}>
     {color.theme.legend.map(({label,count,color}: { label: string; count: number; color: string },i: number)=>
@@ -234,10 +397,10 @@ function Legend({color,selected,onSelect,side=false,spec}: {
       </button>)}
   </div>;
 }
-function Panels({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
+function Panels({result,onSelect}: { result: Multi20Result; onSelect: SelectSlots }){
   const t=usePlotText();
   return <div className="m20-legend" aria-label={t('Conditioned panels')}>
-    {result.panels.map(({slots,fit,box}: { slots: number[]; fit: LegacyRecord; box: LegacyRecord },i: number)=>
+    {result.panels.map(({slots,fit,box}: { slots: number[]; fit: Multi20Fit; box: Multi20Box },i: number)=>
       <button key={i} data-panel={i} data-count={slots.length} data-median={box?.median}
         data-mean={box?.mean} data-q1={box?.q1} data-q3={box?.q3}
         title={box?['min','q1','median','mean','q3','max'].map(k=>k+' '+(+box[k].toPrecision(6))).join(' · '):undefined}
@@ -251,17 +414,17 @@ function Panels({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots
 }
 
 export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
-  time: LegacyRecord;
+  time: Multi20Time;
   state: LegacyRecord;
-  draftFields: string[];
-  epoch: number;
-  activeWeights: LegacyRecord;
-  owner: string;
-  view: LegacyRecord;
+  draftFields?: string[];
+  epoch: number|string;
+  activeWeights:string;
+  owner: number;
+  view: Multi20View;
   record: RecordView;
   kind: string;
-  data: StudyData;
-  profiles?: LegacyRecord;
+  data: Multi20Data;
+  profiles?: Multi20ProfileItem[];
   initialFacet?: string;
   selected: number[];
   onSelect: SelectSlots;
@@ -279,7 +442,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     (!view.options?.colorField||cols.includes(view.options.colorField))?view:null;
   const opts=stored?.options;
   initialFacet=opts?.facet??initialFacet;
-  const cuts=(key: string)=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
+  const cuts=(key: 'colorCuts'|'hCuts'|'vCuts')=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
   const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored as Parameters<typeof conditionalNames>[0]):stored.fields):draftFields?.every(f=>cols.includes(f))?draftFields:chooseFields(kind,cols,data,initialFacet));
   const [requestedPage,setPage]=useState(opts?.axisPage??1);
   const range=axisRange(names.length,requestedPage);
@@ -295,8 +458,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [colorField,setColorField]=useState(opts?.colorField??(bubble&&names[2]||names[0]));
   const [theme,setTheme]=useState(opts?.theme??(bubble?'stddev':conditional?'box15':'none'));
   const [k,setK]=useState(opts?.k??6);
-  const [colorCuts,setColorCuts]=useState<LegacyRecord>(()=>cuts('colorCuts'));
-  const [hCuts,setHCuts]=useState<LegacyRecord>(()=>cuts('hCuts')),[vCuts,setVCuts]=useState<LegacyRecord>(()=>cuts('vCuts'));
+  const [colorCuts,setColorCuts]=useState<Multi20ColorCuts>(()=>cuts('colorCuts'));
+  const [hCuts,setHCuts]=useState<Multi20HCuts>(()=>cuts('hCuts')),[vCuts,setVCuts]=useState<Multi20VCuts>(()=>cuts('vCuts'));
   const definitions=JSON.stringify(profiles);
   const [hm,setHm]=useState(opts?.hm??'geoquantile');
   const [vm,setVm]=useState(opts?.vm??(cols.length<4?'none':'geoquantile'));
@@ -315,12 +478,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':pc?'#329e55':conditional?(night?'#72b5ff':'#2350ca'):'#2c74b0'));
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
-  const [answer,setAnswer]=useState<LegacyRecord | null>(null);
-  const exportPlot=useRef<{
-    (background?: string): Promise<Blob>;
-    (background: string | undefined, canvas: true): HTMLCanvasElement;
-    layout(title: string): LegacyRecord;
-  }>(undefined),queue=useRef(Promise.resolve()),executor=useRef<RunModel>(undefined);
+  const [answer,setAnswer]=useState<Multi20Answer | null>(null);
+  const exportPlot=useRef<PlotExport>(null),queue=useRef(Promise.resolve()),executor=useRef<RunModel>(undefined);
   executor.current=run;
   const micromap=conditional&&facet==='map';
   const cube=useCube({data,time,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
@@ -344,7 +503,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     {map:'Map Theme',histogram:'Histogram Variable',box:'Box Plot Variable',scatter:'X'}[facet],'Y'][role]):
     pc?names.map((_: unknown,i: number)=>t('Axis')+' '+(i+1)):cube3?['X','Y','Z']:['X','Y','Bubble Size','Bubble Color'];
   const hasPeriods=time&&slots.some((f: string)=>groupOf(time,f));
-  const periods=useMemo<LegacyRecord | null>(()=>hasPeriods?(pc?parallelPeriods:plotPeriods)(time,slots,syncFields):null,[pc,hasPeriods,time,slots,syncFields]);
+  const periods=useMemo<Multi20Periods | null>(()=>hasPeriods?(pc?parallelPeriods:plotPeriods)(time,slots,syncFields):null,[pc,hasPeriods,time,slots,syncFields]);
   const axisLabels=periods?.axisLabels;
   const timeLimits=useMemo(()=>bubble&&periods&&!standard?
     periodLimits(periods.ranges.slice(0,2),data.columns,[timeScaleX,timeScaleY]):null,
@@ -386,7 +545,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
         if(conditional)sync(flagsByRole.map((flag: LegacyRecord,role: number)=>role===activeRoles[i]?flags[i]:flag));
         else sync(flags);
         if(bubble&&flags[i])follow(plotPeriods(time,slots,flags).fields);
-      }}/>{t(roles[i])} · {axisLabels[i]} · {t('Synchronize with Time Player')}
+      }}/>{t(roles[i]!)} · {axisLabels![i]} · {t('Synchronize with Time Player')}
     </label>)}
   </div>;
   const applyFields=(values: string[])=>{
@@ -407,10 +566,10 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const settings=useMemo(()=>({facet,hm,hk,vm,vk,theme,k,smoother,intervals,
     hCuts:hCuts.breaks,vCuts:vCuts.breaks,colorCuts:colorCuts.breaks}),
     [facet,hm,hk,vm,vk,theme,k,smoother,intervals,hCuts,vCuts,colorCuts]);
-  const request=useMemo<LegacyRecord | null>(()=>{
+  const request=useMemo<Multi20Request | null>(()=>{
     if(!ready||opening)return null;
     const stored=JSON.parse(definitions);
-    if(conditional)return conditionalRequest(names,settings,stored);
+    if(conditional)return conditionalRequest(names as [string,string,string,string],settings,stored);
     const x=bubble&&constant?names.slice(0,2):names;
     return multiRequest(kind,x,{colorField,theme,k,colorCuts:colorCuts.breaks,
       neighbors:cube.neighbors,distances:cube.distances},stored);
@@ -421,7 +580,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const result=await executor.current!(request);
+        const result=await executor.current!(request) as Multi20Result;
         if(!stale)setAnswer({request,result:pc?pcpStyle(result):result});
       }catch(e){if(!stale)setAnswer({request,error:errorMessage(e)});}
     });
@@ -434,8 +593,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed,timeLimits]);
   // Record the exact CSS-pixel geometry used for hit testing. Ignore
   // reports from a previous variable set, standardization or size.
-  const [layout,setLayout]=useState<LegacyRecord | null>(null);
-  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: LegacyRecord[] })=>
+  const [layout,setLayout]=useState<Multi20Layout | null>(null);
+  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: number[][] })=>
     setLayout(old=>old?.axes===bubbleScale&&old.scale===scale&&old.canvas.width===width&&old.canvas.height===height
       ?old:{axes:bubbleScale,scale,canvas:{width,height},circles}):null,[bubbleScale,scale,data.keys.length]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
@@ -459,12 +618,12 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       const style=bubble?{scale,opacity,standard,...display,...(time?{syncFields,timeScaleX,timeScaleY}:{})}:
         {standard,showStats,showAxes,digits,displayFixed,legendBackground,background,scientific,displayDigits,...(time?{syncFields}:{}),
           ...(range.total>1?{axisPage:page}:{})};
-      const values=result.color&&categoryCodes(result.color);
+      const values=result.color&&categoryCodes(result!.color);
       if(reportBubbles&&(!layout||layout.axes!==bubbleScale||layout.scale!==scale))return void record?.(null,null);
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       const rows=reportBubbles&&layout?{keys:data.keys,...outputs,bubbles:layout.circles}:outputs;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods,...(pc?{conflicts:periods.conflicts??[]}:{})}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map((c: LegacyRecord)=>c.count)??[],outputs:rows,canvas:reportBubbles?layout?.canvas:undefined,
+        {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods,...(pc?{conflicts:periods.conflicts??[]}:{})}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map((c: Multi20LegendItem)=>c.count)??[],outputs:rows,canvas:reportBubbles?layout?.canvas:undefined,
           legend:result.color?.theme.legend.map(({count,label,color}: { count: number; label: string; color: string },i: number)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
@@ -477,7 +636,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       return;
     }
     if(!(bubble||cube3))return;
-    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:LegacyRecord}={n:result.n,fields:request.x};
+    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:Multi20Result['pairs']}={n:result.n,fields:request.x};
     if(bubble){
       Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
       stats.sample=result.radii.slice(0,5);
@@ -511,12 +670,12 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [format,chooseFormat]=useState('png');
   const direct=conditional&&!micromap;
   function captureImage(){
-    if(micromap)return exportPlot.current!.layout(legendTitle);
+    if(micromap)return exportPlot.current!.layout!(legendTitle);
     if (!spec) throw Error("This plot has no legend.");
     return canvasLayout(exportPlot,display.background??background,legendTitle,spec.style,
-      spec.theme.legend.map((c: LegacyRecord)=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
+      spec.theme.legend.map((c)=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
   }
-  function renderLayout(size: LegacyRecord | undefined,layout: LegacyRecord | undefined,format: string){
+  function renderLayout(size: Multi20Size | undefined,layout: LegacyRecord | undefined,format: string){
     const scene=captureImage();
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
@@ -534,7 +693,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       if(action==='selection')return open('selection');
       if(action==='categories'){
         if(!field.trim())throw Error('Enter a new field name.');
-        const values=categoryCodes(result.color);
+        const values=categoryCodes(result!.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
       if(action==='image'&&spec)return previewImage(captureImage());
@@ -552,7 +711,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const spec=(pc||bubble||micromap)&&result?legendSpec(classes??{theme:{field:micromap?names[0]:t('Themeless'),method:'none',
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   if((pc||micromap&&!display.legendFixed)&&spec)Object.assign(spec.style,{trimZeros:true});
-  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'} as Record<string, string>)[theme])||methods[theme as keyof typeof methods]||theme.replace(/^custom:/,'')),periodLabel(time,classes.theme.field)].join(' · '):classes?.theme.field;
+  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'} as Record<string, string>)[theme])||methods[theme as keyof typeof methods]||theme.replace(/^custom:/,'')),periodLabel(time,classes.theme.field)].join(' · '):classes?.theme.field!;
   function renderPng(part: string,size?: {width: number; height: number; dpi: number},layout?: LegacyRecord){
     if(layout||size)return renderLayout(size,layout,'png');
     if(part==='legend'){
@@ -561,7 +720,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     }
     return exportPlot.current!(cube3?cube.background:display.background);
   }
-  usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng,renderBmp);
+  usePlotPng(epoch,owner,ready&&current&&!!result&&!variables,renderPng,renderBmp);
   const Selector=pc?Variables68:Variables40;
   const pages=pc&&ready&&range.total>1&&<label className="pcp-pages">{t('Axes')}
     <select data-axis-page="" value={page} aria-label={t('Visible axes')} onChange={e=>{
@@ -682,10 +841,10 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {t('A fixed axis already shows this period')} · {periods.conflicts.map((f: string)=>periodLabel(time,f)).join(', ')}
     </div>}
     {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
-      {t('No variable for this period')} · {periods.missingPeriods.map((g: LegacyRecord)=>t(roles[g.slot])+' '+time.labels[g.period]).join(', ')} → {axisLabels.filter(Boolean).join(' × ')}
+      {t('No variable for this period')} · {periods.missingPeriods.map((g: Multi20MissingPeriodItem)=>t(roles[g.slot]!)+' '+time.labels[g.period]).join(', ')} → {axisLabels!.filter(Boolean).join(' × ')}
     </div>}
-    {preview&&<LisaLayoutPreview scene={preview} plotTitle={titles[kind as keyof typeof titles]} epoch={epoch} close={()=>previewImage(null)}/>}
-    {panel==='selection'?<StudySelection state={state} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
+    {preview&&<LisaLayoutPreview scene={preview as LisaLayoutPreviewScene} plotTitle={titles[kind as keyof typeof titles]} epoch={epoch} close={()=>previewImage(null)}/>}
+    {panel==='selection'?<StudySelection state={state as ConnectivitySaveState} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
       n={data.keys.length} style={display} set={update} close={()=>open('')}/>:panel==='pcp'?<PrecisionDialog digits={digits} max={6} fixed={display.displayFixed}
       apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
       resize={setScale} field={field} rename={name} save={()=>act('categories')} copy={()=>act('legend')} background={background}/>}
@@ -703,13 +862,13 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
             {dimensions}D · {grid} {t('grid points')} · {t('min')} {+distance.toPrecision(5)}
           </button>)}
         </div>}
-        {pc&&standard&&<Outliers32 labels={axisLabels} names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
+        {pc&&standard&&<Outliers32 labels={axisLabels!} names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
         {micromap?<div className="m20-map" style={{'--legend-paper':spec!.style.background,'--legend-ink':contrast(spec!.style.background)}}>
           <LegendDock title={legendTitle} configure={()=>open('legend')} position={display.legendPosition}
             onPosition={p=>update({legendPosition:p??undefined})} width={display.legendWidth}
             onWidth={(w,p)=>update({legendWidth:w||undefined,...(p?{legendPosition:p}:{})})}>
-            {classes?<Legend side spec={spec!} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
+            {classes?<Legend side spec={spec!} color={classes!} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
           </LegendDock><ConditionalMap20 time={time} layout={mapLayout!} {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec:spec!,point,exportPlot}}
             options={{...display,digits,background:display.background??background}}/></div>:
           <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
@@ -718,12 +877,12 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
               style={spec?{background:spec.style.background,color:contrast(spec.style.background)}:undefined}>
               <strong>{legendTitle}</strong>
               {plain?<div className="m20-legend"><span data-themeless=""><i style={{background:point}}/>　({result.n})</span></div>:
-                <Legend side spec={spec!} color={classes} {...{selected,onSelect}}/>}
+                <Legend side spec={spec!} color={classes!} {...{selected,onSelect}}/>}
             </aside>}
             <div className="m20-chart" style={bubble||pc||cube3||conditional?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
-          <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
+          <Plot {...{options:options!,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} navigate={cube3?cube.navigate:undefined} setAngles={cube.setAngles}
-            adjacent={links?.adjacent} overlay={cube3?cube.overlay(links!):bubble&&display.origin?bubbleOrigin:undefined}>
+            adjacent={links?.adjacent} overlay={cube3?cube.overlay(links!):bubble&&display.origin?(ctx,axes)=>bubbleOrigin(ctx,axes as Parameters<typeof bubbleOrigin>[1]):undefined}>
             {pc&&showAxes&&<AxisHandles time={time} names={visible} reorder={(a,b)=>reorder(a+range.start,b+range.start)}
               stats={showStats} color={colorField} paint={setColorField}/>}
           </Plot>

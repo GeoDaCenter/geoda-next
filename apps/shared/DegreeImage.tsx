@@ -7,15 +7,18 @@ import {plotImage} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
 import {registerLisaMap} from './lisa-image.mjs';
 
+type DegreeImageChart = React.RefObject<SVGSVGElement | null>;
+
+
 // The statistics below the plot are HTML. Lay them out as vector text in
 // blocks so that wide, horizontally scrolled tables export every interval.
-function snapshot(chart: LegacyRecord){
+function snapshot(chart: DegreeImageChart){
   const source=chart.current;
   if(!source)throw Error('Wait for the plot to finish drawing.');
-  const root=source.cloneNode(true);
+  const root=source.cloneNode(true) as SVGSVGElement;
   root.removeAttribute('style');
   root.setAttribute('font-size','12');
-  const table=source.parentElement.querySelector('.wm-bin-stats');
+  const table=source.parentElement!.querySelector('.wm-bin-stats');
   const rows=Array.from((table as HTMLTableElement)?.querySelectorAll('tr')??[],row=>Array.from(row.cells,c=>c.textContent));
   const count=rows.length?rows[0].length-1:0;
   const width=564;
@@ -35,7 +38,7 @@ function snapshot(chart: LegacyRecord){
     }
   }
   if(table){
-    for(const line of source.parentElement.querySelectorAll('.wm-bin-stats>div')){
+    for(const line of source.parentElement!.querySelectorAll('.wm-bin-stats>div')){
       y+=14;text(width/2,line.textContent,'middle');
     }
     y+=8;
@@ -47,9 +50,9 @@ function snapshot(chart: LegacyRecord){
     {...size,show:false,x:0,y:0,scale:1},format)};
 }
 
-export function useHistogramExport(chart: LegacyRecord,epoch: number,owner: LegacyRecord,active: boolean){
+export function useHistogramExport(chart: DegreeImageChart|undefined,epoch: number|string|undefined,owner: number|undefined,active: boolean){
   React.useLayoutEffect(()=>{
-    if(!active||owner==null)return;
+    if(!active||!chart||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{async read({size,format='png'}: { size: {width: number; height: number; dpi: number}; format?: string }){
       const scene=snapshot(chart);
       const dimensions=plotDimensions(scene,size??{width:1200});
@@ -66,8 +69,8 @@ export function useHistogramExport(chart: LegacyRecord,epoch: number,owner: Lega
   },[chart,epoch,owner,active]);
 }
 
-export function useDegreeImage(epoch: number,warn: (message: string) => void){
-  const t=usePlotText(),chart=React.useRef<LegacyRecord>(null);
+export function useDegreeImage(epoch: number|string,warn: (message: string) => void){
+  const t=usePlotText(),chart=React.useRef<SVGSVGElement>(null);
   const [scene,edit]=useState<ReturnType<typeof snapshot> | null>(null),[format,choose]=useState('png');
   const title=t('Connectivity Histogram');
   async function output(copy: boolean,size?: {width: number; height: number; dpi: number}){

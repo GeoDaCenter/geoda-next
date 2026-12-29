@@ -1,3 +1,4 @@
+import type {Sampling80Result} from './Sampling80.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
@@ -15,14 +16,135 @@ import {read128,observe128,randomSeed128} from './preferences128.mjs';
 import {useBrush} from './Brush.tsx';
 import {DrawOptions80,DrawReport80,PairDetails80} from './Sampling80.tsx';
 
+type Pairs23Bin = {
+  lower: number;
+  upper: number;
+};
+
+type Pairs23Result = Sampling80Result & {
+  bins: Pairs23BinItem[];
+  lowess: number[];
+  range: {estimate: number; lower: number; upper: number};
+  curve: [number, number][];
+  pairs: number[][];
+  draws: {seed: number};
+  bound: number;
+  units: string;
+  count: number;
+  evaluated: number;
+  n: number;
+  omitted: number;
+  min: number;
+  max: number;
+};
+
+type LoessOptions = {
+  span: number;
+  degree: number;
+  family: string;
+};
+
+type Pairs23Current = {
+  bandwidth: number;
+  iterations: number;
+  delta: number;
+};
+
+type Pairs23Linked = {
+  selected: number[];
+  onSelect: SelectSlots;
+};
+
+type Pairs23Smooth = {
+  bandwidth: number;
+  iterations: number;
+  delta: number;
+};
+
+type Pairs23BinItem = Pairs23Bin & {
+  slots: number[];
+  avg: number;
+  count: number;
+};
+
+type Pairs23BarItem = {
+  slots: number[];
+  y: number | null;
+  x: number;
+  h: number;
+  count: number;
+  linked: number;
+  avg: number;
+  lower: number;
+  upper: number;
+};
+
+type CorrelationBin = {
+  slots: number[];
+  linked: number;
+};
+
+type Pairs23Palette = {
+  background: string;
+  points: string;
+  line: string;
+};
+
+type Pairs23Time = {
+  labels: string[];
+  index: number;
+  groups: {name: string; fields: string[]}[];
+};
+
+type Pairs23Data = StudyData & {
+  x: string;
+  epsg: number;
+};
+
+type Pairs23View = {
+  fields: string[];
+  options: {
+    coordinates: string[];
+    valueRange: number[];
+    metric: string;
+    intervals: number;
+    sampleSize: number;
+    seed: number;
+    pairSampling: string;
+    half: boolean;
+    cutoff: string | number;
+    diagonal: boolean;
+    span: number;
+    degree: number;
+    family: string;
+    variableDistance: string;
+    statistics: boolean;
+    points: boolean;
+    digits: number;
+    bandwidth: number;
+    iterations: number;
+    delta: number;
+    line: string;
+    markColor: string;
+    background: string;
+    axisDigits: number;
+    status: boolean;
+  };
+  kind: string;
+};
+
+type Pairs23InitialFit = Pairs23Result & {
+  distanceBounds: Parameters<typeof pairSlider>[1] & {units: string};
+};
+
 const format=(v: number,d=3)=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:d});
 const unique=(ids: number[])=>Array.from(new Set<number>(ids)).sort((a,b)=>a-b);
-const xy=(i: number,j: number)=>i+','+j;
+const xy=(i:number|string,j:number|string)=>i+','+j;
 const left=61,right=681;
 const sx=(d: number,bound: number)=>left+d/bound*(right-left);
-const mid=(b: LegacyRecord)=>(b.lower+b.upper)/2;
+const mid=(b: Pairs23Bin)=>(b.lower+b.upper)/2;
 const orange='#f5681c',ink='currentColor';
-async function save(r: LegacyRecord | null,format: string,epoch: number,project: string){
+async function save(r: Pairs23Result | null,format: string,epoch: number|string,project: string){
   const rows=format==='rowsCsv';
   const csv=pairCsv(r,format);
   const stem=String(project||'GeoDa').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,100);
@@ -61,7 +183,7 @@ function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}: {
 const defaults76={bandwidth:.2,iterations:5,delta:.02};
 const palette76={line:null,points:null,background:null};
 function LoessSetup({o,busy,apply,close}: {
-  o: LegacyRecord;
+  o: LoessOptions;
   busy: boolean;
   apply: (patch: LegacyRecord) => Promise<void>;
   close: () => void;
@@ -85,7 +207,7 @@ function LoessSetup({o,busy,apply,close}: {
   </form>
 }
 function LowessEditor({current,apply,close,busy}: {
-  current: LegacyRecord;
+  current: Pairs23Current;
   apply: (next: LegacyRecord) => Promise<void>;
   close: () => void;
   busy: boolean;
@@ -112,7 +234,7 @@ function LowessEditor({current,apply,close,busy}: {
 }
 // Like wxDC::DrawSpline, round the polyline through successive midpoints.
 // The control points remain the actual Rust LOWESS/LOESS estimates.
-function spline(points: LegacyRecord){
+function spline(points: number[][]){
   if(points.length<2)return '';
   const at=(i: number)=>xy(...points[i] as [number,number]);
   const middle=(i: number)=>xy((points[i][0]+points[i+1][0])/2,(points[i][1]+points[i+1][1])/2);
@@ -122,32 +244,32 @@ function spline(points: LegacyRecord){
 }
 function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
   svg: React.RefObject<SVGSVGElement | null>;
-  r: LegacyRecord;
+  r: Pairs23Result;
   precision: number;
   axis: number;
-  showStatus: LegacyRecord;
-  statistics: LegacyRecord;
-  linked: LegacyRecord;
-  smooth: LegacyRecord;
+  showStatus:boolean;
+  statistics:boolean;
+  linked: Pairs23Linked;
+  smooth: Pairs23Smooth;
 }){
   const t=usePlotText();
   const dark=useDark(),curveColor=dark?'#dc96f0':'#64006e';
   const {bins,bound,units}=r;
   const [hover,set]=useState<number | null>(null);
   const chosen=new Set(linked.selected);
-  const values=bins.flatMap((b: LegacyRecord,i: number)=>[b.avg??0,r.lowess[i]??0]);
+  const values=bins.flatMap((b: Pairs23BinItem,i: number)=>[b.avg??0,r.lowess[i]??0]);
   const lo=Math.min(-1,...values),hi=Math.max(1,...values);
   const y=(v: number)=>35+175*(hi-v)/(hi-lo);
-  const freq=Math.max(...bins.map((b: LegacyRecord)=>b.count));
+  const freq=Math.max(...bins.map((b: Pairs23BinItem)=>b.count));
   const w=(right-left)/bins.length;
   const spacing=Math.max(1,Math.ceil((format(bound,axis).length*6.5+8)/w));
-  const bars=bins.map((b: LegacyRecord,i: number)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
+  const bars=bins.map((b: Pairs23BinItem,i: number)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
     h:97*b.count/freq,linked:b.slots.filter((s: number)=>chosen.has(s)).length,i}));
-  const brush=useBrush(bins,([l,t,h,b]: number[])=>unique(bars.flatMap((p: LegacyRecord)=>
+  const brush=useBrush(bins,([l,t,h,b]: number[])=>unique(bars.flatMap((p: Pairs23BarItem)=>
     ((p.y!=null&&l<=p.x&&p.x<=h&&t<=p.y&&p.y<=b)||
        (p.x+w/2>=l&&p.x-w/2<=h&&p.h&&t<=340&&b>=340-p.h))?p.slots:[])),linked,
-       (_: unknown,i: number)=>bins[i]?.slots||[]);
-  const status=bars[hover!]??bars.findLast((b: LegacyRecord)=>b.linked===b.slots.length&&b.linked)??bars[0];
+       (_: unknown,i?: string)=>bins[Number(i)]?.slots||[]);
+  const status=bars[hover!]??bars.findLast((b: CorrelationBin)=>b.linked===b.slots.length&&b.linked)??bars[0];
   return <>
     <svg {...brush.bind}
       ref={svg} viewBox="0 0 720 390" className="pair-chart" aria-label={t('Spatial Correlogram')}
@@ -177,7 +299,7 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
       <path data-lowess76={JSON.stringify(r.lowess)}
         d={spline(r.lowess.flatMap((v: number,i: number)=>v==null?[]:[[bars[i].x,y(v)]]))}
         stroke={curveColor} strokeWidth="2.25" fill="none" pointerEvents="none"/>
-      {bars.map((b: LegacyRecord,i: number)=>{
+      {bars.map((b: Pairs23BarItem,i: number)=>{
         const key='bin-'+i;
         return <g key={key} data-bin={i} data-count={b.count} data-linked={b.linked} data-value={b.avg}
           onPointerEnter={()=>set(i)}>
@@ -194,7 +316,7 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
       {' · '}I = {format(status.avg,precision)} · LOWESS = {format(r.lowess[status.i],precision)} · {status.linked} / {status.slots.length} {t('endpoints selected')}
     </div>}
     {statistics&&<table><thead><tr>{['Bin','Lower','Upper','Pairs','Correlation','Selected IDs'].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
-      <tbody>{bars.map((b: LegacyRecord,i: number)=><tr key={i} onPointerEnter={()=>set(i)}>
+      <tbody>{bars.map((b: Pairs23BarItem,i: number)=><tr key={i} onPointerEnter={()=>set(i)}>
         <td><button type="button" disabled={!b.count} onClick={()=>linked.onSelect(b.slots,'replace')}>{i+1}</button></td>
         <td>{format(b.lower,precision)}</td><td>{format(b.upper,precision)}</td><td>{format(b.count)}</td>
         <td>{format(b.avg,precision)}</td><td>{b.linked} / {b.slots.length}</td>
@@ -204,22 +326,22 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
 
 function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}: {
   svg: React.RefObject<SVGSVGElement | null>;
-  r: LegacyRecord;
-  points: number[][];
+  r: Pairs23Result;
+  points:boolean;
   range: number[] | null;
   precision: number;
   axis: number;
-  showStatus: LegacyRecord;
-  palette: LegacyRecord;
-  linked: LegacyRecord;
+  showStatus:boolean;
+  palette: Pairs23Palette;
+  linked: Pairs23Linked;
 }){
   const t=usePlotText();
   const dark=useDark();
   const [info,show]=useState('');
   const {pairs,curve,units,bound:max}=r;
   const domain=useMemo(()=>{
-    let hi=Math.max(...curve.map(([,v]: [LegacyRecord, number])=>v));
-    const lo=Math.min(0,...curve.map(([,v]: [LegacyRecord, number])=>v));
+    let hi=Math.max(...curve.map(([,v])=>v));
+    const lo=Math.min(0,...curve.map(([,v])=>v));
     for(const p of pairs)hi=Math.max(hi,p[3]);
     return [lo,hi*1.02];
   },[r]);
@@ -277,16 +399,16 @@ function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}: 
 }
 
 export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,initialFit,...linked}: {
-  time: LegacyRecord;
-  data: StudyData;
+  time: Pairs23Time;
+  data: Pairs23Data;
   kind: string;
-  epoch: number;
-  owner: string;
+  epoch: number|string;
+  owner: number;
   onClose: () => void;
   run: RunModel;
-  view: LegacyRecord;
+  view: Pairs23View;
   record: RecordView;
-  initialFit: LegacyRecord;
+  initialFit: Pairs23InitialFit;
   onSelect: SelectSlots; selected: number[]; [attribute: string]: unknown;
 }){
   const t=usePlotText();
@@ -296,13 +418,13 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   const scatter=kind==='distanceScatter';
   const title=t(scatter?'Distance Scatter Plot':'Spatial Correlogram');
   const example=names.includes('COORD_X')&&names.includes('COORD_Y');
-  const [fields,setFields]=useState(saved?.fields??[names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
+  const [fields,setFields]=useState<string[]>(saved?.fields??[names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
   // Correlograms have a local time choice. Distance scatter accepts
   // multiple fixed periods at once. Only a fitted correlogram follows playback.
   const [clock,setClock]=useState(time?.index??0);
   const group=groupOf(time,fields[0]);
   const missing=!scatter&&group&&!group.fields[time.index];
-  const [failed,setFailed]=useState<string | null>(null);
+  const [failed,setFailed]=useState<number | null>(null);
   const period=group?group.fields.indexOf(fields[0]):time?.labels[clock]!=null?clock:0;
   const [o,configure]=useState(()=>({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
     variableDistance:'euclidean',metric:'euclidean',bins:10,
@@ -314,8 +436,8 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
       ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
   function samplingSeed({fixed,seed}: { fixed: boolean; seed: number }){return {fixed,seed}}
-  useEffect(()=>observe128((next: LegacyRecord)=>configure((prev: LegacyRecord)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
-  const [r,result]=useState<LegacyRecord | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
+  useEffect(()=>observe128((next: LegacyRecord)=>configure((prev)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
+  const [r,result]=useState<Pairs23Result | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const svg=useRef<SVGSVGElement>(null);
   const [imageSize,resize]=useState<{width: number; height: number} | null>(null);
   useEmbeddingPng(epoch,owner,!!r&&!busy,svg);
@@ -332,7 +454,10 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     background:palette.background??(dark?'#141d27':'#ffffff')};
   // A native study accepts only one request at a time, including on project restore.
   const queue=useRef(Promise.resolve());
-  function query(spec: LegacyRecord){
+  function query(spec:{model:'weights22';options:LegacyRecord}):Promise<Pairs23InitialFit['distanceBounds']>;
+  function query(spec:{model:'pairs';method:'refit';x:readonly string[];options:LegacyRecord}):Promise<number[]>;
+  function query(spec:LegacyRecord):Promise<Pairs23Result>;
+  function query(spec:LegacyRecord):Promise<unknown>{
     const job=queue.current.then(()=>run(spec));
     queue.current=job.then(()=>{}).catch(()=>{});
     return job;
@@ -341,7 +466,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   const [bounds,setBounds]=useState(()=>initialFit?.distanceBounds?{...initialFit.distanceBounds,location}:null);
   const info=bounds?.location===location?bounds:null;
   const n=data.keys.length,total=n*(n-1)/2;
-  const slider=o.limit&&info?pairSlider(n,info,o):null;
+  const slider=o.limit&&info?pairSlider(n,info,{...o,cutoff:+o.cutoff}):null;
   const position=slider?.position??500,estimated=slider?.estimatedPairs??total;
   useEffect(()=>{
     if(!o.limit||info)return;
@@ -349,7 +474,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     query({model:'weights22',options:{action:'distance',params:JSON.parse(location)}}).then(b=>{
       if(stale)return;
       setBounds({...b,location});
-      configure((prev: LegacyRecord)=>{
+      configure((prev)=>{
         const high=prev.diagonal?b.halfDiagonal:b.maxDistance;
         return prev.cutoff!==''?prev:{...prev,cutoff:prev.diagonal&&v?.diagonal?high:(b.minDistance+high)/2};
       });
@@ -418,20 +543,20 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   async function refit(next: LegacyRecord){
     setBusy(true);note('');
     try{
-      const lowess=await query({model:'pairs',method:'refit',x:fields,options:{...next,bound:r!.bound,averages:r!.bins.map((b: LegacyRecord)=>b.avg)}});
-      result({...r,lowess});
+      const lowess=await query({model:'pairs',method:'refit',x:fields,options:{...next,bound:r!.bound,averages:r!.bins.map((b: Pairs23BinItem)=>b.avg)}});
+      result({...r!,lowess});
       setSmooth(next as typeof smooth);setEditor(false);
     }catch(err){note(errorMessage(err))}finally{setBusy(false)}
   }
   function edit(p: LegacyRecord){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
   const options=names.map((n: string)=><option key={n} value={n}>{labelFor(n)}</option>);
   function pick(k: string,label: string,dict?: Record<string, string>){
-    return <label>{t(label)}<select aria-label={label} value={o[k]} onChange={e=>edit({[k]:e.target.value})}>
+    return <label>{t(label)}<select aria-label={label} value={o[k as keyof typeof o] as string|number} onChange={e=>edit({[k]:e.target.value})}>
       {dict?Object.entries<string>(dict).map(([s,v])=><option key={s} value={s}>{t(v)}</option>):options}
     </select></label>
   }
   function number(k: string,label: string,min: number,max: number | undefined,step: number | 'any'=1){
-    return <label>{t(label)}<input type="number" aria-label={label} value={o[k]} min={min} max={max} step={step}
+    return <label>{t(label)}<input type="number" aria-label={label} value={o[k as keyof typeof o] as string|number} min={min} max={max} step={step}
           required onChange={e=>edit({[k]:e.target.value})}/></label>
   }
   function check(label: string,checked: boolean,onChange: (enabled: boolean) => void){
@@ -537,8 +662,8 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
           {slider&&<label>
             <input type="range" data-max-distance="" aria-label={t('Max Distance')} min="0" max="1000"
               value={position} disabled={slider.max<=slider.min||o.half}
-              onChange={e=>edit({cutoff:pairSlider(n,info,{diagonal:o.diagonal,position:+e.target.value})!.cutoff})}/>
-            <small>{format(info.minDistance)} – {format(slider.max)} {t(info.units)} {!info.exact&&!o.diagonal&&t('Upper bound')}</small>
+              onChange={e=>edit({cutoff:pairSlider(n,info!,{diagonal:o.diagonal,position:+e.target.value})!.cutoff})}/>
+            <small>{format(info!.minDistance)} – {format(slider.max)} {t(info!.units)} {!info!.exact&&!o.diagonal&&t('Upper bound')}</small>
           </label>}
         </>}
         {(!o.limit||info)&&!o.sample&&<output data-estimated={estimated}>{t('Estimated Pairs')} · {format(estimated)}</output>}

@@ -1,9 +1,8 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
 const initial={span:.2,iterations:5,delta:.02};
-export function Smoother112({menu,value,change}: { menu: boolean; value: Record<string, number | string>; change: (value: LegacyRecord | null) => void }){
+export function Smoother112({menu,value,change}: { menu: boolean; value: typeof initial|null; change: (value: typeof initial | null) => void }){
   const t=usePlotText();
   const [form,set]=useState<Record<string, number | string>>(value||initial);
   const controls: [string,string,number,number,number][]=[['span','Bandwidth',.01,1,.01],['iterations','Iterations',0,10,1],['delta','Delta',.01,1,.01]];

@@ -1,7 +1,31 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {affinity115,classicSpecs,compare115} from './spirals115.mjs';
+
+type Methods115Fit = {
+  crossing: number[][];
+  labels: number[];
+  slots: number[][];
+  ratio: number;
+  volumes: number[];
+  ncut: number;
+  endpoints: number[];
+  cut: number;
+  name: string;
+};
+
+type Methods115Result = {
+  statistics: {fields: string[]};
+  groups: {slots: number[]}[];
+};
+
+
+type Methods115Model = {
+  fits: Methods115Fit[];
+  edges: number;
+  points: number[][];
+};
 
 const titles={kmeans:'K-Means',pam:'K-Medoids',spectral:'Spectral'};
 const color=['#136d8a','#8448a3'];
@@ -13,7 +37,7 @@ function plot(points: number[][]){
 }
 
 function Partition({fit:r,points,selected,onSelect,ari}: {
-  fit: LegacyRecord;
+  fit: Methods115Fit;
   points: number[][];
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -46,17 +70,17 @@ function Partition({fit:r,points,selected,onSelect,ari}: {
 
 export function Methods115({data,result:r,params,run,selected,onSelect,agreement}: {
   data: StudyData;
-  result: LegacyRecord;
-  params: LegacyRecord;
+  result: Methods115Result;
+  params: Record<string,string|number>;
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;
   agreement?: (value: number[]) => number;
 }){
-  const [model,show]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,pending]=useState(false);
+  const [model,show]=useState<Methods115Model | null>(null),[error,fail]=useState(''),[busy,pending]=useState(false);
   const fields=r.statistics.fields;
   if(!params||data.keys.length>512||r.groups.length!==2||fields.length!==2||
-    !['knn','mutual'].includes(params.affinity)||!['raw','zscore'].includes(params.transform))return null;
+    !['knn','mutual'].includes(String(params.affinity))||!['raw','zscore'].includes(String(params.transform)))return null;
   async function compare(){
     pending(true);fail('');
     try{
@@ -74,7 +98,7 @@ export function Methods115({data,result:r,params,run,selected,onSelect,agreement
       <p>{fields.join(' × ')} · {params.transform==='raw'?'Raw':'Standardize (Z)'} · {params.neighbors} neighbors · {model.edges} undirected edges.
         Select a cluster or the endpoints of red edges to compare the same observations in all three plots.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(156px,1fr))',gap:7,overflowX:'auto'}}>
-        {model.fits.map((fit: LegacyRecord)=><Partition key={fit.name} {...{fit,selected,onSelect}} points={model.points}
+        {model.fits.map((fit: Methods115Fit)=><Partition key={fit.name} {...{fit,selected,onSelect}} points={model.points}
           ari={agreement?.(fit.labels)}/>)}
       </div>
       <details>

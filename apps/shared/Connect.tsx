@@ -16,8 +16,20 @@ import {datasetFiles} from './data32.mjs';
 import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
+export type ConnectEntry = LegacyRecord &
+  Partial<{
+    overlay: boolean;
+    database: LegacyRecord;
+    layer: string;
+    format: string;
+    driver: string;
+    source: string;
+    showSamples: boolean;
+  }>;
+
+
 export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClose, onFiles, onPackage, onWeb, onTable, onPractice, onRecent}: {
-  entry: LegacyRecord | string;
+  entry: ConnectEntry | string;
   queryDatabase?: (input: LegacyRecord) => Promise<LegacyRecord>;
   onFile: (name: string) => void;
   onSample: (name: string) => void;
@@ -100,7 +112,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
       try{
         const pair=await onPractice!(name);
         if (!pair || !('geo' in pair)) throw Error('Missing exercise data.');
-        const {source,geo,bytes}=pair;
+        const {source,geo,bytes}=pair as {source:string;geo:BlobPart;bytes:BlobPart};
         await selectFiles([new File([bytes],name),new File([geo],source+'.geojson')]);
       }catch(e){setTab('File');warning(errorMessage(e))}
     }else if(name.endsWith('.gpkg')){
@@ -109,7 +121,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
       onClose();onPractice?.(name);
     }
   }
-  const [tab,setTab]=useState(options?.source==='database'?'Database':['geojson','wfs'].includes(options?.source)?'Web':'File');
+  const [tab,setTab]=useState(options?.source==='database'?'Database':['geojson','wfs'].includes(options?.source??'')?'Web':'File');
   const [library,setLibrary]=useState((adding||entry==='recent')&&onRecent?'Recent':'Sample Data');
   const [collapsed,collapse]=useState(()=>
     entry!=='recent' && !(options?.showSamples??showSamplePanel()));
@@ -155,7 +167,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
     <style>{css}</style>
     <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(activeDb?'Layer names':adding?'Add Map Layer':'Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    {activeDb?<Database45 {...{onPackage:onPackage!,onClose}} database={activeDb}/>:<>
+    {activeDb?<Database45 {...{onPackage:onPackage!,onClose}} database={activeDb as React.ComponentProps<typeof Database45>["database"]}/>:<>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>

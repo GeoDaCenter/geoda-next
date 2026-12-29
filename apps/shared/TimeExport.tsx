@@ -7,8 +7,24 @@ import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './Data
 import {TimeExportGaps} from './TimeExportGaps.tsx';
 import {changed,timeGaps,prepareTime,outputTypes as formats} from './time-export.mjs';
 
+type TimeExportState = {
+  name: string;
+  theme: {time: {labels: string[]}};
+  epoch: number | string;
+  rev: number | string;
+  activeWeights: string;
+  hasAnalysis: boolean;
+  rows: number;
+};
+
+type TimeExportWeights = {
+  bytes: number;
+  version: string;
+};
+
+
 export function TimeExport({state,query,close,initial}: {
-  state: LegacyRecord;
+  state: TimeExportState;
   query: RunModel;
   close: () => void;
   initial: string | boolean;
@@ -19,7 +35,7 @@ export function TimeExport({state,query,close,initial}: {
   const [database,toggle]=useState(initial==='postgis');
   const create=window.study?.createTimeTable;
   const [target,setTarget]=useDatabaseTarget(database,create);
-  const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState<LegacyRecord | null>(null);
+  const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState<TimeExportWeights | null>(null);
   const [error,warn]=useState(''),[status,notify]=useState('');
   const current=useRef<string | number | null>(undefined);
   const version=JSON.stringify([epoch,String(rev),time,activeWeights,state.hasAnalysis]);

@@ -1,3 +1,10 @@
+type ConversionExample = {key: string; before: unknown; after: unknown; reason: string};
+type VariableFormat = {
+  kind: string;
+  style: string;
+  digits: number | null;
+  dbf?: {width: number; decimals: number};
+};
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -9,17 +16,96 @@ import { InsertPosition } from './Result117.tsx';
 import { insertPosition } from './result117.mjs';
 
 import {affectedViews,viewFields} from './view-state.cjs';
+
+type Variable17Result = {
+  problems: ConversionExample[];
+  error: string;
+  valid: number;
+  missing: number;
+  invalid: number;
+  rows: number;
+  examples: ConversionExample[];
+};
+
+export type Variable17Request = {
+  action: string;
+  index: number | null;
+  context?: boolean;
+  value?: string | number;
+  key?: string;
+};
+
+type Variable17Page = {
+  columns: string[];
+  variables: Variable17EntryItem[];
+  items: VariableRow[];
+  sourceColumns: number;
+};
+
+type Variable17Stats = {
+  project: {
+    weightFields?: string[];
+    layers: Variable17LayerItem[];
+    associations: Variable17AssociationItem[];
+    undoDeletion?: string[];
+  };
+  theme?: {time: Variable17Stats['time']};
+  time: {groups: Variable17GroupItem[]; labels: string[]};
+  rows: number;
+  x: string;
+  y: string;
+  epoch: number | string;
+};
+
+type Variable17Client = {
+  dependencies: (epoch: string | number) => Promise<LegacyRecord[]>;
+  conversion: (request: {epoch: string | number; options: LegacyRecord}) => Promise<Variable17Result>;
+  apply: import('./tableTypes.ts').ApplyTableEdit;
+};
+
+type Variable17EntryItem = {
+  format: VariableFormat;
+  missing: number;
+};
+
+type Variable17PreviewReply = {
+  result: Variable17Result | {error: string; invalid?: never};
+  options: LegacyRecord;
+};
+
+type VariableRow = {
+  values: (string | number)[];
+};
+
+type Variable17GroupItem = {
+  fields: string[];
+  name: string;
+};
+
+type Variable17LayerItem = {
+  active: boolean;
+};
+
+type Variable17AssociationItem = {
+  layers: number[];
+  fields: string[];
+};
+
+type Variable17LinkedItem = {
+  kind: string;
+};
+
 const studyTitles={matrix:'Scatter Plot Matrix',conditional:'Conditional Plot',hdbscan30:'HDBSCAN',ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
 const storagePatterns={date:'%Y-%m-%d',time:'%H:%M:%S',datetime:'%Y-%m-%d %H:%M:%S'};
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=(kind: string)=>['integer','number'].includes(kind);
 
-function ConversionPreview({result}: { result: LegacyRecord }){
+function ConversionPreview({result}: { result: Variable17Result }){
   const t=usePlotText();
   if(!result)return <p role="status">{t('Checking all records…')}</p>;
   if(result.error)return <p role="alert">{result.error}</p>;
   const {valid,missing,invalid,rows,examples,problems}=result;
-  const show=(value: string)=>typeof value==='string'?JSON.stringify(value):String(value);
+  const show=(value: unknown)=>typeof value==='string'?JSON.stringify(value):String(value);
   return <div className="full variable-preview" data-invalid={invalid} data-rows={rows} aria-live="polite">
     <strong>{t('Conversion preview')}</strong>
     <p>{valid} {t('valid')} · {missing} {t('missing')} · {invalid} {t('invalid')} · {rows} {t('total')}</p>
@@ -36,10 +122,10 @@ function ConversionPreview({result}: { result: LegacyRecord }){
 }
 
 export function VariableDialog({request,page,stats,client,close}: {
-  request: LegacyRecord;
-  page: LegacyRecord;
-  stats: LegacyRecord;
-  client: LegacyRecord;
+  request: Variable17Request;
+  page: Variable17Page;
+  stats: Variable17Stats;
+  client: Variable17Client;
   close: () => void;
 }) {
   const t=usePlotText();
@@ -51,13 +137,13 @@ export function VariableDialog({request,page,stats,client,close}: {
   const action=request.action;
   const cell=action==='cell', drop=action==='dropVariable', add=action==='addVariable';
   const rename=action==='rename', properties=action==='properties', formatOnly=action==='format';
-  const start=formatOnly && !isNumeric(entries[request.index]?.format.kind)
-    ? entries.findIndex((v: LegacyRecord)=>isNumeric(v.format.kind)) : request.index;
+  const start=formatOnly && !isNumeric(entries[(request.index??-1)]?.format.kind)
+    ? entries.findIndex((v: Variable17EntryItem)=>isNumeric(v.format.kind)) : (request.index??-1);
   const [index,setIndex]=useState(Number.isInteger(start) && start>=0 && start<fields.length?start:0);
   const field=fields[index];
   const current=entries[index].format;
   const [name,setName]=useState(add?'':field);
-  const [format,setFormat]=useState(add?initialFormat:current);
+  const [format,setFormat]=useState<VariableFormat>(add?initialFormat:current);
   const [confirm,setConfirm]=useState('');
   const [position,place]=useState('first');
   const [marked,setMarked]=useState(drop&&!request.context?[]:[index]);
@@ -78,7 +164,7 @@ export function VariableDialog({request,page,stats,client,close}: {
   const [busy,setBusy]=useState(false);
   const converting=!add && format.kind!==current.kind;
   const dateInput=converting && !!storagePatterns[format.kind as keyof typeof storagePatterns];
-  const [previewReply,report]=useState<LegacyRecord | null>(null);
+  const [previewReply,report]=useState<Variable17PreviewReply | null>(null);
   const inputs=React.useMemo(()=>!dateInput?{}:pattern?{pattern}:{patterns},[dateInput,pattern,patterns]);
   const options=React.useMemo(()=>converting?{field,format,...inputs}:null,
     [converting,field,format,inputs,stats.epoch]);
@@ -97,10 +183,10 @@ export function VariableDialog({request,page,stats,client,close}: {
   const incomplete=converting&&(!result||result.invalid!==0);
   const rememberable=validPattern(pattern)&&entries[index].missing<stats.rows;
   const canFormat=isNumeric(format.kind) && !cell && !drop && !rename;
-  const preview=page.items.find((r: LegacyRecord)=>r.values[index]!=null)?.values[index];
+  const preview=page.items.find((r: VariableRow)=>r.values[index]!=null)?.values[index];
   const [windows,setWindows]=useState<LegacyRecord[]>([]);
   const time=stats.time??stats.theme?.time;
-  const periods=React.useMemo(()=>new Map<string,[string,string]>(time?.groups.flatMap((group: LegacyRecord)=>group.fields.map((source: string,i: number)=>
+  const periods=React.useMemo(()=>new Map<string,[string,string]>(time?.groups.flatMap((group: Variable17GroupItem)=>group.fields.map((source: string,i: number)=>
     [source,[group.name,time.labels[i]]]))),[time]);
   useLayoutEffect(()=>{
     if(!client.dependencies||!(drop||properties||rename))return;
@@ -113,9 +199,9 @@ export function VariableDialog({request,page,stats,client,close}: {
   const linked=affectedViews(windows,affected);
   const grouped=affected.filter(f=>periods.has(f));
   const ids=affected.filter(f=>stats.project?.weightFields?.includes(f));
-  const active=stats.project?.layers?.findIndex((l: LegacyRecord)=>l.active);
-  const associated=affected.filter(f=>stats.project?.associations?.some((a: LegacyRecord)=>
-    a.layers.some((layer: LegacyRecord,i: number)=>layer===active&&a.fields[i]===f)));
+  const active=stats.project?.layers?.findIndex((l: Variable17LayerItem)=>l.active);
+  const associated=affected.filter(f=>stats.project?.associations?.some((a: Variable17AssociationItem)=>
+    a.layers.some((layer: number,i: number)=>layer===active&&a.fields[i]===f)));
   const incompatible=drop||converting&&!isNumeric(format.kind);
   const blocked=add?'':associated.length?'Clear Highlight Association before changing its key.':ids.length?'Remove the weights that use this ID first.':
     incompatible&&grouped.length?'Ungroup these fields in Time Editor first.':
@@ -178,7 +264,7 @@ export function VariableDialog({request,page,stats,client,close}: {
     }
     setFormat({...format,dbf:{width:Number(width),decimals}});
   }
-  const range=properties&&dbfRange(format);
+  const range=properties&&dbfRange({kind:format.kind,dbf:format.dbf});
   const dbfInputs=<><input id="variable-width" type="number" min={1} max={maxWidth}
     disabled={!supportsDbf} aria-label={t('DBF byte length')} placeholder={supportsDbf?t('Automatic'):'—'}
     value={format.dbf?.width??''}
@@ -241,7 +327,7 @@ export function VariableDialog({request,page,stats,client,close}: {
              >{t('Undo Deletion')}</button>
           </div>}
           {!cell&&!add&&<label className="full" hidden={properties||rename&&request.context}>{t(drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable')}
-            <select id="variable-field" value={drop?marked:index} multiple={drop}
+            <select id="variable-field" value={drop?marked.map(String):index} multiple={drop}
               onChange={e=>{
                 if(!drop)return choose(Number(e.target.value));
                 const selected=Array.from(e.target.selectedOptions,o=>Number(o.value));
@@ -262,7 +348,7 @@ export function VariableDialog({request,page,stats,client,close}: {
               {grouped.map(f=><p key={f}>{f} · Time Editor · {periods.get(f)!.join(' / ')}</p>)}
               {!!associated.length&&<p>Highlight Association · {associated.join(', ')}</p>}
               {!!ids.length&&<p>Weights ID · {ids.join(', ')}</p>}
-              {!!linked.length&&<p>{linked.map((w: LegacyRecord)=>studyTitles[w.kind as keyof typeof studyTitles]+' · '+viewFields(w).join(' × ')).join('   |   ')}</p>}
+              {!!linked.length&&<p>{linked.map((w: Variable17LinkedItem)=>studyTitles[w.kind as keyof typeof studyTitles]+' · '+viewFields(w).join(' × ')).join('   |   ')}</p>}
               {!drop&&name!==field&&!blocked&&<p>{t('Linked fields will follow the new name.')}</p>}
               {blocked&&<strong role="alert">{t(blocked)}</strong>}
             </div>}
@@ -320,7 +406,7 @@ export function VariableDialog({request,page,stats,client,close}: {
             </label>
             <p>{t('Display only')} · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format,undefined,defaultDigits)}</output></p>
           </>}
-          {converting&&<ConversionPreview result={result}/>}
+          {converting&&<ConversionPreview result={result as Variable17Result}/>}
           {!converting && !cell && !add && !rename && (!drop||targets.length===1) && preview!=null && <p>{t('Current sample')} · {String(preview)}</p>}
           <p>{drop?t('Removal affects all rows of this project layer.')+' ':''}
             {t('Save the project to keep changes. Source files and internal row keys stay unchanged.')}</p>

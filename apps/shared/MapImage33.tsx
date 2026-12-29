@@ -1,3 +1,4 @@
+import type {OnlineMapProject} from './onlineMap.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -7,28 +8,55 @@ import {compactLegend} from './Theme.tsx';
 import {currentFrame} from './onlineMap.tsx';
 import {legendOrder} from './legend34.mjs';
 
+type MapImage33Theme = import('./Map33.tsx').Map33Theme;
+
+type MapImage33MapItem = {
+  count: number;
+  label: string;
+};
+
+type MapImageEvent = CustomEvent<string>;
+
+type MapImage33Scene = {
+  name: string;
+  project: OnlineMapProject;
+  online?: {bounds: number[]; png: string};
+  theme: MapImage33Theme;
+};
+
+type MapImage33Drag = {
+  id: number;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  w: number;
+  h: number;
+};
+
 const defaults={width:1800,height:1200,dpi:300,x:.035,y:.04,show:true,opacity:.92,scale:1};
-function legendFor(theme: LegacyRecord){
+function legendFor(theme: MapImage33Theme){
   const style={background:"#ffffff",...mapStyle(theme)},auto=compactLegend(theme.legend);
   const order=legendOrder(theme);
-  const labels=order.map((i: number)=>theme.legend[i]).map((c: LegacyRecord)=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
+  const labels=order.map((i: number)=>theme.legend[i]).map((c: MapImage33MapItem)=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
   return legendBox(theme,{...style,colors:order.map((i: number)=>style.colors[i]),categoryOutlines:order.map((i: number)=>style.categoryOutlines?.[i])},labels,ink(style.background));
 }
-export function MapImage33({request,epoch}: { request: () => Promise<LegacyRecord>; epoch: number }){
+export function MapImage33({request,epoch}: { request: () => Promise<LegacyRecord>; epoch: number|string }){
   const [view,setView]=useState<LegacyRecord | null>(null);
   const present=(view: LegacyRecord)=>window.geo?.imageDialog?window.geo.imageDialog(epoch,view):setView(view);
   useEffect(()=>{
     let closed=false;
-    const launch=async (e: LegacyRecord)=>{
+    const launch=async (e: MapImageEvent)=>{
       if(!['saveImage','copyImage'].includes(e.detail))return;
       try{
-        const pending=request().then((scene: LegacyRecord)=>{
+        const pending=request().then(value=>{
+          const scene=value as MapImage33Scene;
           const frame=currentFrame(scene.project);
-          if(frame)scene.online={bounds:frame.bounds,png:frame.image.toDataURL()};
+          if(frame)scene.online={bounds:frame.bounds,png:(frame.image as HTMLCanvasElement).toDataURL()};
           return scene;
         });
         if(e.detail==='copyImage'){
-          await copyPng(pending.then((scene: LegacyRecord)=>encodeImage(sceneImage(scene,defaults.width,defaults.height),
+          await copyPng(pending.then((scene: MapImage33Scene)=>encodeImage(sceneImage(scene,defaults.width,defaults.height),
             legendFor(scene.theme),defaults,'png')));
         }else{
           const scene=await pending;
@@ -43,12 +71,12 @@ export function MapImage33({request,epoch}: { request: () => Promise<LegacyRecor
 }
 
 export function ImageDialog({scene,error,epoch,close}: {
-  scene?: LegacyRecord;
+  scene?: MapImage33Scene;
   error?: string;
-  epoch: number;
+  epoch: number|string;
   close: () => void;
 }){
-  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<LegacyRecord | null>(undefined);
+  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<MapImage33Drag | null>(undefined);
   const [o,edit]=useState(defaults),[format,choose]=useState('png');
   const [busy,wait]=useState(false),[message,notify]=useState(error);
   const update=(next: LegacyRecord)=>{edit(prev=>({...prev,...next}));notify('')};

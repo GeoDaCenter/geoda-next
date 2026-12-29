@@ -1,3 +1,9 @@
+import type {CoSettings} from './CoFields.tsx';
+import type {Category18State} from './Category18.tsx';
+import type {LisaLayoutPreviewScene} from './LisaLayoutPreview.tsx';
+import type {AppearanceStyle} from './Appearance.tsx';
+import type {Cartogram60Meta} from './Cartogram60.tsx';
+import type {WindowBaseState} from './WindowBase.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, RunModel, RecordView} from './types.ts';
 import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
@@ -46,24 +52,241 @@ import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette1
 import {PalettePicker} from './PalettePicker.tsx';
 import {Choices,Compare34,types73} from './Compare34.tsx';
 
+export type StatMap19Layout = LegacyRecord & {
+  locations: [number, number][];
+  areas?: string[];
+  radius?: number[];
+};
+
+export type StatMap19Style = LegacyRecord & {
+  legend: StatMap19LegendItem[];
+  coOrder?: number[];
+  classes: number[];
+  breaks: number[];
+  method?: string;
+  values: number[];
+  cartogram?: boolean;
+  editCo?: (order: number[], colors: string[]) => void;
+  codes?: number[];
+  unique?: boolean;
+};
+
+type StatMap19Tools = LegacyRecord & {
+  stack?: ReturnType<typeof useLisaLayers>;
+  network?: ReturnType<typeof useMapGraph>;
+  heat?: ReturnType<typeof useMatchHeat>;
+  shapes?: ReturnType<typeof useShapeLayers>;
+  t: (arg1: string) => string;
+  single?: boolean;
+  status?: boolean;
+  mode?: string;
+  epoch: number | string;
+  owner: number;
+  revision?: number | string;
+  appearance: AppearanceStyle | null;
+  changeAppearance: React.Dispatch<React.SetStateAction<AppearanceStyle>>;
+  zoom?: number;
+  resizeMap?: (scale: number) => void;
+  clusterSource?: string;
+  star?: boolean;
+  pages?: Record<string, React.ReactNode>;
+  busy?: boolean | string;
+  actions: React.ReactNode;
+  legendWidth?: number;
+  resizeLegend: (width: number, position?: number[]) => void;
+  legendPosition: number[] | null;
+  placeLegend: (p: number[] | null) => void;
+};
+
+type StatMap19Backdrop = Partial<ReturnType<typeof useWindowBase>>;
+
+type StatMap19LegendItem = LegacyRecord & {
+  count: number;
+  label: string;
+  color: string;
+};
+
+type StatMap19Next = AppearanceStyle & {
+  colors?: string[];
+  order?: number[];
+};
+
+type StatMap19BelowItem = LegacyRecord & {
+  artwork: React.ReactNode;
+};
+
+type StatMap19AboveItem = LegacyRecord & {
+  artwork: React.ReactNode;
+};
+
+type StatMap19Meta = LegacyRecord & {
+  integer: string[];
+  keys: string[];
+  fields: string[];
+};
+
+type StatMap19State = Category18State &
+  WindowBaseState &
+  LegacyRecord & {
+    savedView?: LegacyRecord & {
+      fields: string[];
+      options: StatMap19Opts &
+        CoSettings &
+        Parameters<typeof useWindowBase>[0]['opts'] & {
+          camera: number[];
+          colors: string[];
+          style: string;
+          legendOrder: number[];
+          descending: boolean;
+          clusterSource: string;
+          matchIds: boolean;
+          star: boolean;
+          showSettings: boolean;
+          secondary: string;
+          bars: boolean;
+          appearance: LegacyRecord;
+          naturalBreaks: string;
+          legendWidth: number;
+          legendPosition: number[];
+          k: number;
+          sync: boolean;
+          syncSecond: boolean;
+          reference?: string;
+          secondReference?: string;
+          shape: string;
+          status: boolean;
+          mapGraph: LegacyRecord;
+        };
+    };
+
+    facet: LegacyRecord & {method: string; k: number};
+    mapLayers: StatMap19MapLayerItem[];
+    selectedSlots: number[];
+    rev: number | string;
+    probe: number;
+    movieRevision: number | string;
+    moviePlay: boolean;
+    x: string;
+    epoch: number | string;
+    activeWeights: string;
+    weightNames: string[];
+    name: string;
+  };
+
+type StatMap19Result = LegacyRecord & {
+  order: number[];
+  left: LegacyRecord & {values: number[]};
+};
+
+type StatMap19Live = {query: RunModel; send: (value: LegacyRecord) => void; rev: number | string};
+
+type StatMap19Links = LegacyRecord & {
+  onSelect: SelectSlots;
+};
+
+type StatMap19Opts = LegacyRecord & {
+  frame: number;
+  cumulative: boolean;
+  loop: boolean;
+  reverse: boolean;
+  speed: number;
+  movieSpeed: number;
+};
+
+type StatMap19Controls = LegacyRecord & {
+  group: LegacyRecord & {fields: string[]; name: string};
+  time: Category18State['theme']['time'];
+  columns: string[][];
+  period: number;
+  choose: (arg1: string) => void;
+  error?: string;
+  onClose: () => void;
+  sort: (desc: boolean) => void;
+};
+
+type StatMap19Outline = LegacyRecord & {
+  outlines: boolean;
+  points: number[][];
+};
+
+type StatMap19MapsAtTimeItem = LegacyRecord & {
+  field: string;
+};
+
+type StatMap19Data = StatMap19Style &
+  React.ComponentProps<typeof Compare34>['result'] & {
+    matches: number[];
+    labels: string[];
+    settings: LegacyRecord;
+    left: StatMap19Style;
+    right: StatMap19Style;
+    mismatch: string;
+    order: number[];
+    cells: number[][][];
+  };
+
+type StatMap19MapLayerItem = LegacyRecord & {
+  active: boolean;
+  name: string;
+};
+
+type LegendSwatch = LegacyRecord & {
+  color: string;
+};
+
+type StatMap19Facet = LegacyRecord & {
+  method: string;
+  k: number;
+};
+
+type StatMap19ProfileItem = LegacyRecord & {
+  title: string;
+};
+
+type StatMap19Definition = LegacyRecord & {
+  title: string;
+};
+
+type StatMap19Output = LegacyRecord & {
+  field: string;
+  label: string;
+  title: string;
+};
+
+type StatMap19Props = LegacyRecord & {
+  owner: number;
+  send: (message: LegacyRecord) => void;
+  record: RecordView;
+  state: StatMap19State | React.ComponentProps<typeof Cartogram60>['state'];
+  kind: string;
+  query: RunModel;
+  onClose: () => void;
+};
+
+type StatMap19Info = LegacyRecord & {
+  meta: Cartogram60Meta;
+  outline: StatMap19Outline | null;
+};
+
+
 const format=(x: number)=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
 export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation:bindNavigation,navigationOverlay}: {
   title: string;
-  layout: LegacyRecord;
-  style: LegacyRecord;
+  layout: StatMap19Layout;
+  style: StatMap19Style;
   keys: string[];
   links: { onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void; shape?: string; };
   selected: Set<number>;
   values: number[];
   compare?: boolean;
   bars?: boolean;
-  method?: string;
-  sharedColors?: [LegacyRecord, React.Dispatch<React.SetStateAction<LegacyRecord>>];
-  tools?: LegacyRecord;
+  method?: string|null;
+  sharedColors?: [Record<number,string>, React.Dispatch<React.SetStateAction<Record<number,string>>>];
+  tools?: StatMap19Tools;
   settingsButton?: React.ReactNode;
-  backdrop?: LegacyRecord;
-  legendOrder?: LegacyRecord;
+  backdrop?: StatMap19Backdrop;
+  legendOrder?: number[];
   changeOrder?: (order: number[]) => void;
   navigation?: ReturnType<typeof useSvgNavigation>['bind'];
   navigationOverlay?: React.ReactNode;
@@ -74,14 +297,14 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const compact=compactLegend(legend);
   const [localOrder,reorder]=useState(()=>legend.map((_: unknown,i: number)=>i));
   const order=legendOrder??style.coOrder?.filter((i: number)=>!legend[i].hidden)??localOrder;
-  const localColors=useState<LegacyRecord>({});
+  const localColors=useState<Record<number,string>>({});
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState<number | string | null>(null);
   const [hovering,showHits]=useState<number[]>([]);
   const points=useMemo(()=>tools?.single&&!areas?pointPicker(locations):null,[tools?.single,locations,areas]);
   function mapHits(point: number[]){
     const svg=navigation!.ref.current as SVGSVGElement;
-    if(!svg||tools!.stack.visible===false)return [];
+    if(!svg||tools!.stack?.visible===false)return [];
     if(points)return points(point as [number,number],svg.getScreenCTM()?.a||1);
     const p=new DOMPoint(...point);
     return Array.from(svg.querySelectorAll<SVGPathElement>('path[data-slot]')).filter(path=>path.isPointInFill(p))
@@ -113,10 +336,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   });
   const hitTest=tools?.single?containsCenter:inside;
   const {bind,overlay}=useBrush(layout,
-    (box: LegacyRecord)=>radius?cartogramHits(layout as {locations: number[][]; radius: number[]},box,links.shape):locations.flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
+    (box: number[])=>radius?cartogramHits(layout as {locations: [number,number][]; radius: number[]},box,links.shape):locations.flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
     radius||tools?.single?{...links,circleSelection:true}:links,
     radius?([x,y]: number[],slot: unknown,mode: string)=>{
-      const hits=cartogramHits(layout as {locations: number[][]; radius: number[]},[x,y,x,y],'circle');
+      const hits=cartogramHits(layout as {locations: [number,number][]; radius: number[]},[x,y,x,y],'circle');
       return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
     }:tools?.single?clickMap:(_,slot)=>slot==null?[]:[+slot]);
   const navigation=bindNavigation?.(bind);
@@ -131,7 +354,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const plotAlpha=usePlotAlpha();
   const profile=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
   const [chosenAlpha,otherAlpha]=selectionAlpha(visual,style.cartogram,profile,plotAlpha);
-  const click=useLegendClick(visual&&title);
+  const click=useLegendClick(visual?.background&&title);
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
     mapStyle:{...tools.appearance,colors:legend.map((_: unknown,i: number)=>fill(i)),order}};
@@ -141,21 +364,21 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const stack=tools?.stack;
   const mapAppearance={
     summary:{outlines:visual?.outlines,boundary:visual?.boundary,background:visual?.map_background},
-    configure:({outlines,boundary,background}: { outlines: LegacyRecord; boundary: LegacyRecord; background: LegacyRecord })=>tools!.changeAppearance((old: LegacyRecord)=>({
+    configure:({outlines,boundary,background}: { outlines?:boolean;boundary?:boolean;background?:string|null })=>tools!.changeAppearance((old: LegacyRecord)=>({
       ...old,
       ...(outlines!=null?{outlines,boundary:false}:{}),
       ...(boundary!=null?{boundary}:{}),
       ...(background?{map_background:background}:{})
     }))
   };
-  const border=useLisaPerimeter(layout,mapAppearance,tools?.zoom??1,tools?.single&&!!areas&&!visual.outlines);
+  const border=useLisaPerimeter(layout,mapAppearance,tools?.zoom??1,!!tools?.single&&!!areas&&!visual?.outlines);
   React.useLayoutEffect(()=>{
     const svg=navigation?.ref?.current;
     if(!svg||!tools?.resizeMap)return;
     const rect=svg.getBoundingClientRect();
-    tools.resizeMap(rect.width&&rect.height?rect.width/rect.height:620/500);
+    tools.resizeMap!(rect.width&&rect.height?rect.width/rect.height:620/500);
     const observer=new ResizeObserver(([{contentRect:{width,height}}])=>{
-      if(width&&height)tools.resizeMap(width/height);
+      if(width&&height)tools.resizeMap!(width/height);
     });
     observer.observe(svg);
     return ()=>observer.disconnect();
@@ -163,22 +386,22 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
     if(tools!.heat?.pending||tools!.heat?.error||tools!.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
-    const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
-    const rows=order.map((i: number)=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
+    const body=freezeMap((navigation?.ref??surface).current,visual!.map_background,!!backdrop?.image);
+    const rows=order.map((i: number)=>legendLabel(legendTheme!,legend[i].label,compact,visual??undefined)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
-    const key=(transparent: LegacyRecord)=>legendBox(legendTheme,{...colors,background:transparent?'none':visual.background},
-      rows,transparent&&backdrop?.underlay?'#17334a':ink(transparent?visual.map_background:visual.background),
+    const key=(transparent:boolean)=>legendBox(legendTheme!,{...colors,background:transparent?'none':visual!.background},
+      rows,transparent&&backdrop?.underlay?'#17334a':ink(transparent?visual!.map_background:visual!.background),
       transparent&&!!backdrop?.underlay);
     return {body,legend:key,size:{width:1592,height:1106}};
   }
   function render(part: string,size?: {width: number; height: number; dpi: number},layout?: LegacyRecord,format='png'){
-    if(part==='legend')return legendPng(legendTheme,{...legendTheme.mapStyle,...visual},compact);
+    if(part==='legend')return legendPng(legendTheme!,{...legendTheme!.mapStyle,...visual},compact);
     if(!output)throw Error('Choose a ready plot with the requested output.');
     const scene=capture();
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
   }
-  usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,render,
+  usePlotPng(tools?.epoch!,tools?.owner!,!!legendTheme,render,
     (part: string,size: {width: number; height: number; dpi: number},layout?: LegacyRecord)=>render(part,size,layout,'bmp'),(part: string,size: {width: number; height: number; dpi: number},layout?: LegacyRecord)=>render(part,size,layout,'svg'));
   async function image(copy: boolean){
     reportImageError('');
@@ -187,7 +410,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       else showPreview(capture());
     }catch(e){reportImageError(errorMessage(e))}
   }
-  const stroke=(i: number)=>visual?.categoryOutlines?.[i]||visual?.outline;
+  const stroke=(i: number)=>visual?.categoryOutlines?.[i]||visual?.outline!;
   const editLegend=(e: React.SyntheticEvent,i: number)=>{
     if(!visual||fixed(i))return;
     e.preventDefault();e.stopPropagation();click.cancel();setEditing(i);
@@ -197,7 +420,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     const next=transpose(order,legend.map((_: unknown,i: number)=>fill(i)),from,to);
     if(!next)return;
     if(style.editCo){
-      const all=style.coOrder.map((id: string | number)=>id===from?to:id===to?from:id);
+      const all=style.coOrder!.map((id:number)=>id===from?to:id===to?from:id);
       style.editCo(all,next.colors);
     }else (changeOrder??reorder)(next.order);
   }
@@ -205,7 +428,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const noise=source&&densityMaps.includes(source)&&legend[0]?.label==='0';
   const labelFor=(i: number)=>source==='match22'&&legend[i].label==='Unmatched'?t('Unmatched'):
     noise&&i===0?t('Not Clustered'):style.editCo?t(legend[i].label):legend[i].label;
-  const count=source&&legend.filter((l: LegacyRecord,i: number)=>l.count&&l.label!=='No data'&&!(noise&&i===0)).length;
+  const count=source&&legend.filter((l: StatMap19LegendItem,i: number)=>l.count&&l.label!=='No data'&&!(noise&&i===0)).length;
   const clusterHeading=source==='match22'?t('Cluster Match Map')+' · '+title:source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source as keyof typeof clusterMapNames])+
     ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
@@ -215,7 +438,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}
       {!tools?.single&&backdrop?.controls}{settingsButton}
     </>}
-    pageLabel={tools?.t} pages={tools?.single?{...tools.pages,Color:<MapColors appearance={mapAppearance} areas={!!areas}/>} :tools?.pages} locked={tools?.busy} actions={<>
+    pageLabel={tools?.t} pages={tools?.single?{...tools.pages,Color:<MapColors appearance={mapAppearance} areas={!!areas}/>} :tools?.pages} locked={!!tools?.busy} actions={<>
       {tools?.actions}
       {output&&<>
         <button data-cart-copy={style.cartogram?'':undefined} data-map-copy={tools!.single?'':undefined} onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
@@ -226,10 +449,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     </>}>
     {imageError&&<small role="alert">{t(imageError)}</small>}
     {preview&&<div className="xp-root" style={{display:'contents'}}>
-      <LisaLayoutPreview vector mapTitle={tools!.single} scene={preview} plotTitle={output} epoch={tools!.epoch} close={()=>showPreview(null)}/>
+      <LisaLayoutPreview vector mapTitle={tools!.single} scene={preview as LisaLayoutPreviewScene} plotTitle={output} epoch={tools!.epoch} close={()=>showPreview(null)}/>
     </div>}
     {editing!=null&&legendTheme&&<LegendOptions independent allowBoundary={tools?.single&&!!areas} cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
-      apply={(next: LegacyRecord | null)=>{
+      apply={(next: StatMap19Next | null)=>{
         const {colors,order,...appearance}=next??{};
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
@@ -237,7 +460,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} onPointerMoveCapture={tools?.single?mapHover:undefined}
       onPointerLeave={tools?.single?()=>{showHits([]);inspect(null);network?.inspect?.(null)}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
-      {stack?.below.map((item: LegacyRecord)=>item.artwork)}
+      {stack?.below.map((item: StatMap19BelowItem)=>item.artwork)}
       {!tools?.heat?.top&&tools?.heat?.circles}
       {stack?.visible!==false&&locations.map(([cx,cy]: number[],i: number)=>{
         const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop!.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
@@ -247,10 +470,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
       {stack?.visible!==false&&!network?.graph?.hidden&&border?.artwork}
-      {tools?.heat?.top&&tools.heat.circles}{tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map((item: LegacyRecord)=>item.artwork)}{overlay}{navigationOverlay}
+      {tools?.heat?.top&&tools.heat.circles}{tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map((item: StatMap19AboveItem)=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
-    <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
+    <div className="stat-legend" style={visual?{background:visual!.background}:undefined} aria-label={title+' legend'}>
       {order.map((i: number,j: number)=><div key={i} onContextMenu={e=>editLegend(e,i)} onDoubleClick={e=>editLegend(e,i)}
         {...(style.codes?moveCategory(drag,i,order,swap):{
           onKeyDown:(e: React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}
@@ -259,13 +482,13 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i),border:visual?.outlines?'2px solid '+stroke(i):undefined,boxShadow:source==='match22'?'inset 0 0 0 1px #8495a880':undefined}}
           disabled={fixed(i)}
-          onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item: LegacyRecord,index: number)=>index===i?e.target.value:item.color)):
+          onChange={e=>style.editCo?style.editCo(style.coOrder!,legend.map((item: StatMap19LegendItem,index: number)=>index===i?e.target.value:item.color)):
             paint({...colors,[i]:e.target.value})}/>}
-        <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
+        <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual!.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={labelFor(i)} disabled={!legend[i].count}
           onClick={e=>click.select(e,()=>links.onSelect(classes.flatMap((c: number,index: number)=>c===i?[index]:[]),e.shiftKey?'add':'replace'))}>
           <span>{style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?labelFor(i):
-            legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
+            legendLabel(legendTheme??{},legend[i].label,compact,visual??undefined)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
@@ -285,11 +508,11 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
 // The classic Animation dialog controls the shared selection. It does not
 // create a comparison map or require geometry for each animation step.
 function Animation({meta,state,query,send,owner,record,onClose}: {
-  meta: LegacyRecord;
-  state: LegacyRecord;
+  meta: StatMap19Meta;
+  state: StatMap19State;
   query: RunModel;
   send: (value: LegacyRecord) => void;
-  owner: string;
+  owner: number;
   record: RecordView;
   onClose: () => void;
 }){
@@ -300,8 +523,8 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
   const period=group?group.fields.indexOf(field):Math.min(lastPeriod,(time?.labels.length??1)-1);
   const columns=useMemo(()=>periodColumns(meta.fields,time,period),[meta.fields,time,period]);
   const [descending,sort]=useState(opts?.descending??false);
-  const [answer,receive]=useState<{settings:typeof settings; result?:LegacyRecord | null; error?:string}>();
-  const queue=useRef(Promise.resolve()),live=useRef<LegacyRecord | null>(undefined);
+  const [answer,receive]=useState<{settings:typeof settings; result?:StatMap19Result | null; error?:string}>();
+  const queue=useRef(Promise.resolve()),live=useRef<{query:RunModel;record:RecordView}|null>(undefined);
   live.current={query,record};
   const settings=useMemo(()=>({model:'statmap',method:'movie',x:[field],options:{descending}}),[field,descending]);
   useEffect(()=>{
@@ -310,7 +533,7 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const result=await live.current!.query(settings);
+        const result=await live.current!.query(settings) as StatMap19Result;
         if(!stale)receive({settings,result});
       }catch(e){
         if(!stale){receive({settings,error:errorMessage(e)});live.current!.record?.(null,null)}
@@ -331,19 +554,19 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
 }
 
 function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,startPlaying,controls}: {
-  result: LegacyRecord | null;
+  result: StatMap19Result | null;
   keys: string[];
-  links: LegacyRecord;
+  links: StatMap19Links;
   fields: string[];
   descending: boolean;
   selected: Set<number>;
-  rev: LegacyRecord;
-  opts: LegacyRecord;
+  rev: number|string;
+  opts?:StatMap19Opts;
   record: RecordView;
   showSettings: boolean;
-  movieRevision: LegacyRecord;
-  startPlaying?: LegacyRecord;
-  controls?: LegacyRecord;
+  movieRevision: number|string;
+  startPlaying?: boolean;
+  controls?: StatMap19Controls;
 }){
   const field=fields[0];
   const t=usePlotText();
@@ -365,7 +588,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     [order,position,frame,cumulative]);
   const ranks=useMemo(()=>movieRanks(result,frame,descending),[result,frame,descending]);
   const shown=request&&request.length===selected.size&&request.every((i: number)=>selected.has(i));
-  const last=useRef<LegacyRecord>(null),pending=useRef<LegacyRecord>(null);
+  const last=useRef<LegacyRecord>(null),pending=useRef<number|string>(null);
   useEffect(()=>{
     // One request per revision. A rapid drag keeps only the latest rank
     // while the shared selection is still applying the previous one.
@@ -388,13 +611,13 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   const show=(rank: number)=>seek({rank,manual:true});
   useEffect(()=>{
     if(!result||(!shown&&position.base!==undefined&&position.base===rev))return;
-    const slot=order[frame-1];
+    const slot=result.order[frame-1];
     record?.(fields,{frame,cumulative,loop,reverse,...timing,descending,showSettings},
       {count,linked:!!shown,playing,selectedCount:selected.size,delayMs:delay,
-        ...(group?{group:group.name,period,periodLabel:time.labels[period],
+        ...(group?{group:group.name,period,periodLabel:time!.labels[period!],
           availablePeriods:availablePeriods(group)}:{}),
-        ...(count?{minimum:left.values[order[descending?count-1:0]],maximum:left.values[order[descending?0:count-1]]}:{}),
-        ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],rankRange:ranks,valueLabel:movieLabel(left.values[slot]),displayValue:displayValue(left.values[slot])}:{})});
+        ...(count?{minimum:left!.values[order![descending?count-1:0]],maximum:left!.values[order![descending?0:count-1]]}:{}),
+        ...(frame?{observation:slot+1,key:keys[slot],value:left!.values[slot],rankRange:ranks,valueLabel:movieLabel(left!.values[slot]),displayValue:displayValue(left!.values[slot])}:{})});
   },[result,ranks,position,frame,cumulative,loop,reverse,timing,descending,showSettings,shown,playing,rev,group,period,time]);
   useEffect(()=>{
     if(!playing||!shown)return;
@@ -404,7 +627,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     return ()=>clearTimeout(timer);
   },[playing,request,shown,frame,count,delay,loop,reverse]);
   if(!order&&!controls)return null;
-  const slot=order?.[frame-1];
+  const slot=order?.[frame-1]!;
   const change=(action: () => void)=>{
     play(false);
     typeCutoff('');
@@ -420,7 +643,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
       <label>{t('Variable')}
         <select data-stat-field="0" autoFocus value={field} onChange={e=>change(()=>controls.choose(e.target.value))}>
           <option value="" disabled>{t('Select a variable')}</option>
-          {controls.columns.map(([f,label]: [string, string])=><option key={f} value={f}>{label}</option>)}
+          {controls.columns.map(([f,label])=><option key={f} value={f}>{label}</option>)}
         </select>
       </label>
       {!!time?.groups.length&&<label>{t('Time')}
@@ -447,11 +670,11 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
       <button type="submit" disabled={!count||!cutoff}>{t('Go')}</button>
     </form>
     <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
-      data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
+      data-key={frame?keys[slot]:''} data-value={frame?left!.values[slot]:''}>
       {frame?<>{controls&&<span>{t('Rank')} </span>}{frame} / {count}
           {controls&&ranks&&ranks[0]!==ranks[1]&&<span data-tied-ranks="" title={t('Include ties at six displayed decimals')}> ({t('Tied ranks')} {ranks.join('–')})</span>}
           {' · '+t('Observation')+' '+(slot+1)+' · ID '+keys[slot]+' · '}
-          {controls?t('Value')+' '+movieLabel(left.values[slot]):format(left.values[slot])}</>:
+          {controls?t('Value')+' '+movieLabel(left!.values[slot]):format(left!.values[slot])}</>:
         count?t('Ready')+' · '+count+' '+t('records'):controls?.error?<span role="alert">{controls.error}</span>:
         field?t('Loading…'):t('Observation')+' —     '+t('Value')+' —'}
     </output>
@@ -459,8 +682,8 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
       <input disabled={!count} aria-label={t('Observation')} id="movie-frame" type="range" min={0} max={count} value={frame}
         onChange={e=>{play(false);show(+e.target.value);}}/>
       <small className="movie-range">
-        <span>{t(descending?'Max':'Min')} {order?movieLabel(left.values[order[0]]):'—'}</span>
-        <span>{t(descending?'Min':'Max')} {order?movieLabel(left.values[order[count-1]]):'—'}</span>
+        <span>{t(descending?'Max':'Min')} {order?movieLabel(left!.values[order![0]]):'—'}</span>
+        <span>{t(descending?'Min':'Max')} {order?movieLabel(left!.values[order![count-1]]):'—'}</span>
       </small>
     </div>
     <div className="stat-row">
@@ -495,46 +718,46 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   record: RecordView;
   openSource: (name: string) => void;
   kind: string;
-  state: LegacyRecord;
-  owner: string;
-  send: () => void;
+  state: StatMap19State;
+  owner: number;
+  send: (value:LegacyRecord)=>void;
   query: RunModel;
   onClose: () => void;
-  meta: LegacyRecord;
-  outline: LegacyRecord;
+  meta: StatMap19Meta;
+  outline: StatMap19Outline;
 }){
   const t=usePlotText();
   const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [sources,choose]=useState(()=>{
-    if(state.savedView?.fields.every((f: string)=>columns.includes(f)))return state.savedView.fields;
+    if(state.savedView?.fields.every((f: string)=>columns.includes(f)))return state.savedView!.fields;
     if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
     if(match)return [];
     const initial=['pop','popdens'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const opts=state.savedView?.options;
-  const clusterSource=opts?.clusterSource&&sources[0]===state.savedView.fields[0]?opts.clusterSource:undefined;
-  const matchIds=clusterSource==='match22'?opts.matchIds:undefined;
+  const clusterSource=opts?.clusterSource&&sources[0]===state.savedView!.fields[0]?opts.clusterSource:undefined;
+  const matchIds=clusterSource==='match22'?opts!.matchIds:undefined;
   const star=clusterSource==='dbscan30'&&opts?.star===true;
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every((f: string)=>columns.includes(f)));
-  const [colors,paint]=useState(opts?.colors||{});
+  const [colors,paint]=useState<Record<number,string>>(opts?.colors||{});
   const [setup,setupCo]=useState(match&&!state.savedView);
   const [showSettings,toggleSettings]=useState(opts?.showSettings??movie);
-  const [co,configureCo]=useState(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
+  const [co,configureCo]=useState<CoSettings|null>(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
-  const [appearance,changeAppearance]=useState(opts?.appearance||{});
+  const [appearance,changeAppearance]=useState<AppearanceStyle>(opts?.appearance||{});
   // Existing .gda windows without a solver used exact Jenks.
   const [natural,chooseNatural]=useState(opts?.naturalBreaks??(opts?.style==='geojenks'?'exact':'classic'));
   const naturalBreaks=single&&style==='geojenks'?natural:undefined;
-  const [legendWidth,setLegendWidth]=useState(opts?.legendWidth);
-  function resizeLegend(width: number,position: number){
+  const [legendWidth,setLegendWidth]=useState<number|undefined>(opts?.legendWidth);
+  function resizeLegend(width: number,position?: number[]){
     setLegendWidth(width||undefined);
     if(position)placeLegend(position);
   }
-  const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
-  const [legendOrder,setLegendOrder]=useState(opts?.legendOrder);
+  const [legendPosition,placeLegend]=useState<number[]|null>(opts?.legendPosition??null);
+  const [legendOrder,setLegendOrder]=useState<number[]|undefined>(opts?.legendOrder);
   const [creating,create]=useState(false);
   const [savingCodes,saveCodes]=useState(false);
   const [categories,setCategories]=useState(opts?.k??state.facet?.k??5);
@@ -551,7 +774,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     reference:opts?.reference,secondReference:opts?.secondReference}));
   const change=(key: string,value: string | boolean | undefined)=>configure(p=>({...p,[key]:value}));
   const mapsAtTime=mapPeriods(sources,time,{...periods,style,secondary},profiles);
-  const x=mapsAtTime.map((p: LegacyRecord)=>p.field);
+  const x=mapsAtTime.map((p: StatMap19MapsAtTimeItem)=>p.field);
   function select(i: number,field: string){
     const {syncKey,referenceKey,group}=mapsAtTime[i];
     if(!group?.fields.includes(field)){
@@ -560,22 +783,22 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       change(referenceKey,undefined);
     }
     change(syncKey,false);
-    choose(sources.map((v: number,j: number)=>j===i?field:v));
+    choose(sources.map((v: string,j: number)=>j===i?field:v));
   }
   const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,k,
     ...(naturalBreaks==='classic'?{naturalSeed:123456789}:{}),
-    ...(match?{excludeCodes:co.excludeCodes}:{}),
+    ...(match?{excludeCodes:co!.excludeCodes}:{}),
     ...(compare&&secondary?{secondStyle:secondary}:{}),
     ...((compare||single)?{reference:mapsAtTime[0]?.reference,profile:mapsAtTime[0]?.profile,
       secondReference:mapsAtTime[1]?.reference,secondProfile:mapsAtTime[1]?.profile}:{})}});
   // A brush publishes a new theme object. Keep requests stable until a field,
   // a classification or the resolved time period changes.
   const settings=useMemo(()=>JSON.parse(settingsKey),[settingsKey]);
-  const [data,display]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
-  const live=useRef<LegacyRecord | null>(undefined),queue=useRef(Promise.resolve());
+  const [data,display]=useState<StatMap19Data | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const live=useRef<StatMap19Live | null>(undefined),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const [shape,setShape]=useState(opts?.shape??'rectangle');
-  const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(opts));
+  const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(opts) as Parameters<typeof useShapeLayers>[0]['display']);
   const [status,showStatus]=useState(opts?.status??true);
   const [saveSelection,promptSelection]=useState(false);
   const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
@@ -585,13 +808,13 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     camera:single?camera:null,ratio,overlays:single&&state.mapLayers?.length>1});
   const stack=useLisaLayers({geo:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
   const shapes=useShapeLayers({epoch:state.epoch,geo:backdrop.layout,enabled:single,zoom:camera[2],
-    data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find((l: LegacyRecord)=>l.active)?.name??'Map'},
+    data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find((l: StatMap19MapLayerItem)=>l.active)?.name??'Map'},
     run:query,display:shapeStyle!,setDisplay:setShapeStyle});
-  const [heatStyle,setHeatStyle]=useState(()=>mapHeatStyle(single?opts:undefined)??mapHeatStyle()!);
+  const [heatStyle,setHeatStyle]=useState(()=>(mapHeatStyle(single?opts:undefined)??mapHeatStyle()) as Parameters<typeof useMatchHeat>[0]['display']);
   function readField(field: string){
     const read=queue.current.then(()=>live.current!.query({model:'statmap',method:'mapView',x:[field],options:{style:'geoequal',k:2}}));
     queue.current=read.then(()=>{},()=>{});
-    return read.then(result=>result.values);
+    return read.then(result=>result.values as number[]);
   }
   const heat=useMatchHeat({data:{keys:meta.keys,fields:columns,readField,points:outline.points,epoch:state.epoch},
     geo:backdrop.layout,result:single&&data?{card:data.classes}:null,display:heatStyle,setDisplay:setHeatStyle,shapes,
@@ -607,10 +830,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {...(single?{shapesReady:shapes.ready&&!heat.pending&&!heat.error,shapeError:shapes.error||heat.error,
-        ...(heatStyle!.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:heatStyle!.heatUnit}:{})}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map((l: LegacyRecord)=>l.count),
-        ...((i&&secondary||style)==='unique'?{labels:p.legend.map((l: LegacyRecord)=>l.label)}:{})}))});
+        ...(heatStyle!.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:heatStyle!.heatUnit}:{})}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map((l: StatMap19LegendItem)=>l.count),
+        ...((i&&secondary||style)==='unique'?{labels:p.legend.map((l: StatMap19LegendItem)=>l.label)}:{})}))});
   },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,shapeStyle,shapes.ready,heatStyle,heat.bandwidth,heat.pending,heat.error]);
-  const coloc=useMemo(()=>match&&data && data.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
+  const coloc=useMemo(()=>match&&data && data.settings===settings?coLegend(data,co!):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
     if(!coloc){
@@ -622,8 +845,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       matches:data!.matches.map((count: number,i: number)=>({code:Number(data!.labels[i]),count})),
       outputs:meta.keys.length<=coLimit?{keys:meta.keys,values:data!.codes}:undefined});
   },[coloc,settings,showSettings,error,network.settings,graphKey]);
-  function editCo(order: number[],colors: LegacyRecord){
-    configureCo({...co,coOrder:order.map((i: number)=>coloc!.legend[i].key),coColors:order.map((i: number)=>colors[i])});
+  function editCo(order: number[],colors: string[]){
+    configureCo({...co!,coOrder:order.map((i: number)=>coloc!.legend[i].key),coColors:order.map((i: number)=>colors[i])});
   }
   const active=useRef(false);
   function emit(phase: string,slots: number[]=[],mode='replace'){
@@ -643,12 +866,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       if(choosing||match&&x.length<2)return;
-      if(x.some((v: number)=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
+      if(x.some((v: string)=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
-        const next=await live.current!.query(settings);
+        const next=await live.current!.query(settings) as StatMap19Data;
         if(settings.options.naturalSeed!=null&&next.breaks.length){
           const ramp=palette('sequential',next.breaks.length+1);
-          next.legend=next.legend.map((item: LegacyRecord,i: number)=>ramp[i]?{...item,color:ramp[i]}:item);
+          next.legend=next.legend.map((item: StatMap19LegendItem,i: number)=>ramp[i]?{...item,color:ramp[i]}:item);
         }
         if(match&&!next.matches.length)throw Error('No common categories. Choose other variables.');
         if(!stale)display({...(matchIds&&style==='unique'?matchLegend(next,matchIds):next),settings});
@@ -656,7 +879,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     });
     return ()=>{stale=true;links.onCancel();};
   },[settings,choosing]);
-  const {layout}=backdrop;
+  const layout=backdrop.layout as StatMap19Layout;
   const selected=new Set<number>(state.selectedSlots||[]);
   const nav=useSvgNavigation(camera,moveCamera,layout,
     ()=>links.onSelect(meta.keys.flatMap((_: unknown,i: number)=>selected.has(i)?[]:[i]),'replace'),
@@ -672,8 +895,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     try{await query({model:'save_colocation',keys:meta.keys,fields:[{field,values:data!.codes}]})}
     finally{wait(false)}
   }
-  const ramp=single&&data&&data.breaks.length<10?data.legend.slice(0,data.breaks.length+1).map((l: LegacyRecord,i: number)=>colors[i]||l.color):[];
-  const panels=match?(coloc?[{...data,legend:coloc.legend,coOrder:coloc.order,editCo}]:[]):
+  const ramp=single&&data&&data.breaks.length<10?data.legend.slice(0,data.breaks.length+1).map((l: LegendSwatch,i: number)=>colors[i]||l.color):[];
+  const panels=match?(coloc?[{...data!,legend:coloc.legend,coOrder:coloc.order,editCo}]:[]):
     data?(single?[data]:[data.left,data.right]):[];
   const compact=choosing||(!error&&!!data&&!showSettings);
   const sidebar=useRef<HTMLElement>(null);
@@ -688,12 +911,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
       {types.map(type=>'children' in type&&type.children?<details key={type.id}><summary>{t(type.label)}</summary>
-        {type.children.map(({id,label,facet}: { id: string; label: string; facet: LegacyRecord })=><button key={id} data-change={id}
+        {type.children.map(({id,label,facet}: { id: string; label: string; facet: StatMap19Facet })=><button key={id} data-change={id}
           onClick={()=>classify(facet.method,facet.k)}>{t(label)}</button>)}</details>:
         <button key={type.id} onClick={()=>classify(type.facet!.method)}>{t(type.label)}</button>)}
       <details><summary>{t('Custom Breaks')}</summary>
         <button onClick={()=>create(true)}>{t('Create New Custom…')}</button>
-        {profiles?.map((p: LegacyRecord)=><button key={p.title} onClick={()=>classify('custom:'+p.title)}>{p.title}</button>)}
+        {profiles?.map((p: StatMap19ProfileItem)=><button key={p.title} onClick={()=>classify('custom:'+p.title)}>{p.title}</button>)}
       </details>
       <button onClick={()=>edit('[aria-label="Map type"]')}>{t('Map settings…')}</button>
     </details>}
@@ -716,12 +939,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   if(setup)return <div className="stat-view" data-study="colocation" data-compact="true">
     <style>{css}</style>
     <CoDialog run={query} integer={columns} close={applied=>applied?setupCo(false):onClose()}
-      open={(fields: string[],options: LegacyRecord)=>{configureCo(options);choose(fields)}}/>
+      open={(fields: string[],options: LegacyRecord)=>{configureCo(options as CoSettings);choose(fields)}}/>
   </div>;
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
     {creating&&data&&<MapCategoryDialog {...{state,query,owner,send,data}} field={x[0]} method={style} target="Map"
-      close={()=>create(false)} onStore={(definition: LegacyRecord,field: string)=>{
+      close={()=>create(false)} onStore={(definition: StatMap19Definition,field: string)=>{
         create(false);select(0,field);classify('custom:'+definition.title);
       }}/>}
     {savingCodes&&coloc&&<SaveCodes match close={()=>saveCodes(false)} save={saveMatch}/>}
@@ -745,7 +968,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
     </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
-      <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
+      <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout as StatMap19Layout}
         style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars+refresh}
       navigation={single?nav.bind:undefined} navigationOverlay={single?nav.overlay:undefined} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
       legendOrder={single&&legendOrder?.length===p.legend.length?legendOrder:undefined}
@@ -755,7 +978,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     <aside ref={sidebar} hidden={compact}>
       <h2>{t(single?'Map settings':match?'Co-location Settings':maps[kind as keyof typeof maps])}</h2><small>{state.name} · {selected.size} {t('selected')}</small>
       <fieldset disabled={busy}>
-        {!match&&!choosing&&x.map((value: number,i)=><React.Fragment key={i}>
+        {!match&&!choosing&&x.map((value: string,i)=><React.Fragment key={i}>
           <label>{fields[i]||'Variable '+(i+1)}
             <select data-stat-field={i} value={value} onChange={e=>select(i,e.target.value)}>
               {columns.map((c: string)=><option key={c}>{c}</option>)}
@@ -779,7 +1002,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         </div>}
         {compare&&data&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
-          <CoFields {...{columns,x,co,configureCo,data,coloc,editCo}} choose={next=>{display(null);choose(next)}}/>
+          <CoFields {...{columns,x,co:co!,configureCo,data,coloc,editCo}} choose={next=>{display(null);choose(next)}}/>
           <button className="primary" disabled={!coloc} id="colocation-save" onClick={()=>saveCodes(true)}>{t('Save Results…')}</button>
         </>}
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
@@ -798,7 +1021,7 @@ export function SaveCodes({save,close,match=false,output}: {
   save: (field: string) => void;
   close: () => void;
   match?: boolean;
-  output?: LegacyRecord;
+  output?: StatMap19Output;
 }){
   const choice=match?'Coloc Indices':output?.label;
   const t=usePlotText(),[include,check]=useState(true);
@@ -838,26 +1061,26 @@ dialog[data-save-codes] input[type=checkbox]{width:auto;min-height:0;margin:0}
   </dialog>;
 }
 
-export function StatMap(props: LegacyRecord){
-  const [info,load]=useState<LegacyRecord | null>(null),[error,fail]=useState('');
+export function StatMap(props: StatMap19Props){
+  const [info,load]=useState<StatMap19Info | null>(null),[error,fail]=useState('');
   const {kind,query}=props;
   const animation=kind==='movie'&&props.state.savedView?.fields.length!==2;
   useEffect(()=>{
     let stale=false;
     async function open(){
       const request=(method: string)=>query({model:'statmap',method});
-      const meta=await request('metadata');
+      const meta=await request('metadata') as Cartogram60Meta;
       if(stale)return;
-      const outline=kind==='cartogram'||animation?null:await request('outlines');
+      const outline=kind==='cartogram'||animation?null:await request('outlines') as StatMap19Outline;
       if(!stale)load({meta,outline});
     }
     open().catch(e=>{if(!stale)fail(e.message);});
     return ()=>{stale=true;};
   },[kind,props.state.epoch,animation]);
   if(error)return <div role="alert">{error} <button onClick={props.onClose}>Close</button></div>;
-  if(info&&animation)return <Animation {...props as React.ComponentProps<typeof Animation>} meta={info.meta}/>;
-  if(info&&kind==='cartogram')return <Cartogram60 {...props as React.ComponentProps<typeof Cartogram60>} meta={info.meta} Panel={Panel} sharedStyle={css}/>;
-  return info?<Tool {...props as React.ComponentProps<typeof Tool>} {...info}/>:<p role="status">Loading map variables…</p>;
+  if(info&&animation)return <Animation {...props as Omit<React.ComponentProps<typeof Animation>,'meta'>} meta={info.meta}/>;
+  if(info&&kind==='cartogram')return <Cartogram60 {...props as Omit<React.ComponentProps<typeof Cartogram60>,'meta'|'Panel'|'sharedStyle'>} meta={info.meta} Panel={Panel} sharedStyle={css}/>;
+  return info?<Tool {...props as React.ComponentProps<typeof Tool>} {...info} outline={info.outline!}/>:<p role="status">Loading map variables…</p>;
 }
 
 export const css=`

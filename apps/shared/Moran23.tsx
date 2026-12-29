@@ -1,3 +1,5 @@
+import type {PlotExport,CanvasImageRef} from './CanvasImage.tsx';
+import type {Moran24Data} from './Moran24.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {MoranIsolates} from './MoranIsolates.tsx';
@@ -18,6 +20,118 @@ import {usePlotText} from './locale.tsx';
 import {plotImage,usePlotPng} from './PlotSettings.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
 import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,moranRequest,validGeography,validMoranTime} from './moranViews.cjs';
+
+export type Moran23Fit = LegacyRecord & {
+  z: number[];
+  lag: number[];
+  slots: number[];
+  curve: number[][];
+  intercept: number;
+  i: number;
+  n: number;
+  quadrant: number[];
+};
+
+type Moran23SharedScale = LegacyRecord & {
+  limits: number[];
+  whole: boolean;
+  ticks: number[];
+};
+
+type Moran23Settings = LegacyRecord & {
+  fixed: boolean;
+  axisDigits: number;
+  origin: boolean;
+  shape: string;
+  linear: boolean;
+  digits: number;
+  background?: string;
+  regimes: boolean;
+  status: boolean;
+  line?: string;
+  point?: string;
+  dynamic: boolean;
+  neighborCount?: number;
+  epsg?: number;
+  metric?: string;
+  lowess: boolean;
+  span: number;
+  iterations: number;
+  delta: number;
+};
+
+type Moran23Data = Moran24Data &
+  StudyData & {
+    x: string;
+  };
+
+type Moran23Random = LegacyRecord & {
+  histogram: LegacyRecord & {
+    counts: number[];
+    min: number;
+    max: number;
+    observedBin: number;
+    tail: string;
+  };
+  p: number;
+  permutations: number;
+  seed: number;
+  expected: number;
+  mean: number;
+  sd: number;
+  z: number;
+  values: number[];
+  inference: number;
+};
+
+type Moran23Time = import('./VariableColumn.tsx').VariableColumnTime;
+
+export type Moran23View = LegacyRecord & {
+  options: LegacyRecord & {weights: string; permutations?: number; seed?: number};
+  fields: string[];
+  kind: string;
+};
+
+type Moran23InitialFit = Moran23Next & {selectionMask: string};
+
+type Moran23Draft = LegacyRecord & {
+  fields: string[];
+  name: string;
+  revision: number;
+  result: Moran23Result | null;
+  random: Moran23Random | null;
+  analysis: React.ComponentProps<typeof Inference34>['value'] | null;
+};
+
+type Moran23Result = {
+  full: Moran23Fit;
+  selected: Moran23Fit;
+  other: Moran23Fit;
+  isolateSlots: number[];
+  save: [string, number[]];
+  key: string;
+  mask: string;
+  dynamic: boolean;
+  boundary: React.ComponentProps<typeof Boundary72>['boundary'];
+  name: string;
+  fields: string[];
+};
+
+type Moran23Review = Moran23Result;
+
+type Moran23Periods = LegacyRecord & {
+  axisLabels: string[];
+  conflicts?: string[];
+  missingPeriods: Moran23MissingPeriodItem[];
+  fields: string[];
+};
+
+type Moran23MissingPeriodItem = LegacyRecord & {
+  period: number;
+};
+
+type Moran23Next = Omit<Moran23Result, 'key' | 'mask' | 'dynamic'> & {random: Moran23Random};
+
 const format=(n: number,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
 const palette={full:'#593681',selected:'#b52939',other:'#394451'};
 const description={full:'All',selected:'Selected',other:'Unselected'};
@@ -29,7 +143,7 @@ const mainLabels=(kind: string,fields: string[],t: (text: string) => string)=>{
 };
 // LisaScatterPlotCanvas shares the full sample's symmetric extent across
 // both axes and all regimes. AxisScale rounds outwards after 10% padding.
-function moranScale(fit: LegacyRecord){
+function moranScale(fit?: Moran23Fit){
   if(!fit)return;
   let mag=0;
   for(const i of fit.slots)mag=Math.max(mag,Math.abs(fit.z[i]),Math.abs(fit.lag[i]));
@@ -41,7 +155,7 @@ function moranScale(fit: LegacyRecord){
   return {limits:[-bound,bound],ticks,whole:Number.isInteger(bound)&&Number.isInteger(step)};
 }
 
-function moranPng(root: HTMLDivElement | null,plots: LegacyRecord,bg: string){
+function moranPng(root: HTMLDivElement | null,plots:Record<string,CanvasImageRef>,bg: string){
   const dpr=Math.min(3,window.devicePixelRatio||1);
   const image=document.createElement('canvas');
   const panels=Array.from(root!.children) as HTMLElement[];
@@ -71,14 +185,14 @@ function moranPng(root: HTMLDivElement | null,plots: LegacyRecord,bg: string){
 const unbrushed: number[]=[];
 export function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}: {
   panel: string;
-  fit: LegacyRecord;
+  fit: Moran23Fit;
   isolates?: number;
   axis: string[];
-  sharedScale?: LegacyRecord;
-  settings: LegacyRecord;
-  data: StudyData;
+  sharedScale?: Moran23SharedScale;
+  settings: Moran23Settings;
+  data: Moran23Data;
   probe?: boolean;
-  exportPlot?: LegacyRecord;
+  exportPlot?:CanvasImageRef;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -113,7 +227,7 @@ export function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,e
 
 function Reference({observed,random,simulate,busy}: {
   observed: number;
-  random: LegacyRecord;
+  random: Moran23Random;
   simulate: () => void;
   busy: boolean;
 }){
@@ -164,8 +278,8 @@ function Reference({observed,random,simulate,busy}: {
 }
 
 export function Variable({data,time,field,onChange,id='moran23-variable'}: {
-  data: StudyData;
-  time: LegacyRecord;
+  data: Moran23Data;
+  time: Moran23Time;
   field: string;
   onChange: (v: string[]) => void;
   id?: string;
@@ -205,16 +319,16 @@ const css=`
 
 export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
   linkedTitle?: string;
-  view: LegacyRecord;
-  epoch: number;
-  owner: string;
+  view: Moran23View;
+  epoch: number|string;
+  owner: number;
   record: RecordView;
-  initialFit?: LegacyRecord;
+  initialFit?: Moran23InitialFit;
   kind: string;
-  data: StudyData;
-  time: LegacyRecord;
-  activeWeights?: LegacyRecord;
-  weightNames?: LegacyRecord;
+  data: Moran23Data;
+  time: Moran23Time;
+  activeWeights?:string;
+  weightNames?: string[];
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -227,11 +341,11 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const saved=view?.kind===kind?view:null,initial=saved?.options;
   const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind)));
   const [name,pick]=useState(initial?.weights??activeWeights??'');
-  const [settings,set]=useState(()=>({...defaults,...initial}));
+  const [settings,set]=useState(() => ({...defaults,...initial}) as Moran23Settings);
   const first=useRef(!!saved);
   const [popup,open]=useState('');
   const [editing,edit]=useState(false);
-  const draft=useRef<LegacyRecord>(null);
+  const draft=useRef<Moran23Draft>(null);
   function cancel(){
     const old=draft.current;
     if(!old)return onClose();
@@ -240,24 +354,24 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   }
   const [error,warn]=useState('');
   const [busy,wait]=useState(false);
-  const [result,accept]=useState<LegacyRecord | null>(null);
+  const [result,accept]=useState<Moran23Result | null>(null);
   const [revision,submit]=useState(saved?1:0);
-  const [review,ask]=useState<LegacyRecord | null>(null);
-  const [analysis,analyze]=useState<LegacyRecord | null>(null);
-  const [random,setRandom]=useState<LegacyRecord | null>(null);
-  const [alpha,level]=useState(.05),[kept,keep]=useState<LegacyRecord[]>([]);
+  const [review,ask]=useState<Moran23Review | null>(null);
+  const [analysis,analyze]=useState<React.ComponentProps<typeof Inference34>['value'] | null>(null);
+  const [random,setRandom]=useState<Moran23Random | null>(null);
+  const [alpha,level]=useState(.05),[kept,keep]=useState<React.ComponentProps<typeof Interpret72>['kept']>([]);
   const [permutations,setPerm]=useState(initial?.permutations?[99,199,499,999].includes(initial.permutations)?String(initial.permutations):'other':'999');
   const [custom,setCustom]=useState(String(initial?.permutations??999));
   const {fixed:fixedSeed,fix,seed,setSeed:inputSeed}=useSeed128();
   useEffect(()=>{if(initial?.seed!=null){fix(true);inputSeed(String(initial.seed))}},[]);
   const [periodSeed,periodValue]=useState<number | null>(null);
-  const [saveRows,setSaveRows]=useState<LegacyRecord[]>([]);
+  const [saveRows,setSaveRows]=useState<{field:string;label:string;checked:boolean;output:string}[]>([]);
   const included=saveRows.filter(row=>row.checked);
   function reviseOutput(i: number,patch: LegacyRecord){
     setSaveRows(rows=>rows.map((row,j)=>i===j?{...row,...patch}:row));
   }
   const panels=useRef<HTMLDivElement>(null);
-  const plots=useMemo(()=>({selected:React.createRef(),full:React.createRef(),other:React.createRef()}),[]);
+  const plots=useMemo(()=>({selected:React.createRef<PlotExport>(),full:React.createRef<PlotExport>(),other:React.createRef<PlotExport>()}),[]);
   const sharedScale=useMemo(()=>moranScale(result?.full),[result?.full]);
   const renderPng=()=>moranPng(panels.current,plots,settings.background??paper(dark));
   const api=useRef(run),queue=useRef(Promise.resolve());
@@ -269,7 +383,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
   const axis=useMemo(()=>mainLabels(kind,fields.map((f: string)=>periodLabel(time,f)),t),[kind,fields,t,time]);
-  const periods: LegacyRecord | null=linkedTitle?null:moranPeriods(time,kind,fields,settings);
+  const periods: Moran23Periods | null=linkedTitle?null:moranPeriods(time,kind,fields,settings);
   const previousPeriod=useRef(time?.index);
   const replay=useRef<LegacyRecord>(null);
   function follow(next: string[]){
@@ -288,11 +402,11 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   const mask=ids.join();
   usePlotPng(epoch,owner,!!result&&result.key===key&&result.mask===mask&&result.dynamic===dynamic&&!editing,renderPng);
   const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every((field: string)=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
-    (name===''||name==='@rook'||name==='@knn'&&validGeography(settings)||weightNames.includes(name));
+    (name===''||name==='@rook'||name==='@knn'&&validGeography({neighborCount:settings.neighborCount,metric:settings.metric,epsg:settings.epsg})||weightNames.includes(name));
   const spec=(params: LegacyRecord)=>moranRequest({...settings,weights:name},{kind,fields,...params});
   function reset(){replay.current=null;first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v: string[]){reset();choose(v);}
-  function update(patch: LegacyRecord){set((old: LegacyRecord)=>({...old,...patch}));}
+  function update(patch: LegacyRecord){set(old=>({...old,...patch}));}
   function show(view: string){
     if(view==='Compare Periods'||view==='Compare Rates'){
       const value=random?.seed??(fixedSeed?Number(seed):randomSeed128());
@@ -303,7 +417,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     }
     warn('');open(view===popup?'':view);
   }
-  function finish(fit: LegacyRecord){
+  function finish(fit:Moran23Result){
     first.current=false;draft.current=null;edit(false);ask(null);
     warn('');accept(fit);setRandom(null);analyze(null);open('');submit(revision+1);
   }
@@ -311,7 +425,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     // Hold the requested fit outside the published state until confirmed.
     // Reusing it also keeps a single calculation per click.
     task(async()=>{
-      const next=await schedule(moranSpec({kind,fields,options:{...settings,weights:name}},ids));
+      const next=await schedule(moranSpec({kind,fields,options:{...settings,weights:name}},ids)) as Moran23Next;
       const fit={...next,key:fitKey(revision+1),mask,dynamic};
       if(next.isolateSlots?.length)ask(fit);
       else finish(fit);
@@ -327,7 +441,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       if(stale)return;
       const restore=first.current;
       const repeat=replay.current;
-      const next=restore&&initialFit?.selectionMask===mask?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,...repeat,weights:name}},ids,restore||!!repeat));
+      const next=restore&&initialFit?.selectionMask===mask?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,...repeat,weights:name}},ids,restore||!!repeat)) as Moran23Next;
       if((restore||repeat)&&!stale){replay.current=null;first.current=false;setRandom(next.random??null);}
       if(stale)return;
       accept(old=>({...next,key,mask,dynamic,full:old?.key===key?old.full:next.full}));
@@ -357,7 +471,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
   }
   function analytical(){
     show('Analytical Inference');
-    if(!analysis)task(async()=>analyze(await schedule(spec({analytical:true}))));
+    if(!analysis)task(async()=>analyze(await schedule(spec({analytical:true})) as React.ComponentProps<typeof Inference34>['value']));
   }
   function simulate(){
     task(async()=>{
@@ -366,7 +480,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       const value=fixedSeed?Number(seed):randomSeed128();
       if((fixedSeed&&!seed)||!Number.isSafeInteger(value)||value<0)throw Error('Enter a nonnegative integer seed.');
       if(!fixedSeed)inputSeed(String(value));
-      const next=await schedule(spec({seed:value,permutations:times}));
+      const next=await schedule(spec({seed:value,permutations:times})) as Moran23Next;
       setRandom(next.random);
     });
   }
@@ -386,13 +500,13 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     });
   }
   function toggle(k: string,label: string){
-    return <label><input id={'moran23-'+k} type="checkbox" checked={settings[k]}
+    return <label><input id={'moran23-'+k} type="checkbox" checked={settings[k] as boolean}
       onChange={e=>update({[k]:e.target.checked})}/>{t(label)}</label>;
   }
   function number(k: string,label: string,min: number,max: number,step=1){
-    return <label>{t(label)}<input type="number" aria-label={label} key={k} defaultValue={settings[k]} min={min} max={max} step={step}
+    return <label>{t(label)}<input type="number" aria-label={label} key={k} defaultValue={settings[k] as number} min={min} max={max} step={step}
       onChange={e=>{if(e.target.value&&e.target.validity.valid)update({[k]:+e.target.value})}}
-      onBlur={e=>{e.target.value=settings[k];}}/></label>;
+      onBlur={e=>{e.target.value=String(settings[k]);}}/></label>;
   }
   function savePopup(){
     const names=['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])];
@@ -400,7 +514,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
     setSaveRows(names.map((field,i)=>({field,label:labels[i],checked:true,output:moranOutputs[i]})));
     show('Save Results');
   }
-  const neighbors=validGeography(settings)?settings.neighborCount+'-NN · '+settings.metric:null;
+  const neighbors=validGeography({neighborCount:settings.neighborCount,metric:settings.metric,epsg:settings.epsg})?settings.neighborCount+'-NN · '+settings.metric:null;
   const variables=!linkedTitle&&<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
     if(editing)return cancel();
     draft.current={fields,name,revision,result,random,analysis};edit(true);
@@ -452,7 +566,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       Color:<>
         {Object.entries({line:'Regression Line Color',point:'Point Color',background:'Background Color'}).map(([key,label])=>
           <label key={key}>{t(label)}<input type="color" data-moran-color={key}
-            value={settings[key]??(key==='line'?(dark?'#dca1ed':palette.full):key==='point'?(dark?'#85caff':'#367ab6'):paper(dark))}
+            value={settings[key] as string??(key==='line'?(dark?'#dca1ed':palette.full):key==='point'?(dark?'#85caff':'#367ab6'):paper(dark))}
             onChange={e=>update({[key]:e.target.value})}/></label>)}
         <button onClick={()=>update({line:undefined,point:undefined,background:undefined})}>{t('Use theme colors')}</button>
       </>,
@@ -493,7 +607,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
         {t('A fixed axis already shows this period')} · {periods.conflicts.map((f: string)=>periodLabel(time,f)).join(', ')}
       </div>}
       {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
-        {t('No variable for this period')} · {periods.missingPeriods.map((g: LegacyRecord)=>time.labels[g.period]).join(', ')} → {periods.axisLabels.join(' × ')}
+        {t('No variable for this period')} · {periods.missingPeriods.map((g: Moran23MissingPeriodItem)=>time.labels[g.period]).join(', ')} → {periods.axisLabels.join(' × ')}
       </div>}
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
@@ -501,7 +615,7 @@ export function Moran23({linkedTitle,view,epoch,owner,record,initialFit,kind,dat
       </div>}
       <div className="mor-panels" ref={panels} onPointerDown={()=>open('')}>
         {(regimes?['selected','full','other']:['full']).map(panel=>
-          <Panel key={panel} isolates={result.isolateSlots?.length??0} fit={panel==='other'&&!ids.length||panel==='selected'&&ids.length===data.keys.length?result.full:result[panel]}
+          <Panel key={panel} isolates={result.isolateSlots?.length??0} fit={panel==='other'&&!ids.length||panel==='selected'&&ids.length===data.keys.length?result.full:result[panel as 'other'|'selected'|'full']}
             {...{panel,axis,sharedScale,settings,data,onSelect,onPreview,onCancel}} selected={panel==='full'?selected:unbrushed}
             probe={!!onStatistics} exportPlot={plots[panel as keyof typeof plots]}/>)}
       </div>

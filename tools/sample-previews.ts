@@ -1,4 +1,5 @@
 // Render the same File objects, Rust scenes and WebGPU map view as the web workspace.
+import type {WebSnapshot} from '../apps/web/app.tsx';
 import {connect} from '../apps/web/client.ts';
 import {createRenderer} from '../apps/web/renderer.ts';
 import {chooseAppearance} from '../apps/shared/appearance.mjs';
@@ -10,7 +11,7 @@ declare global {
 }
 window.captureSamples=async function(catalog){
   chooseAppearance('light');
-  const core=await connect();
+  const core=await connect<WebSnapshot>();
   const canvas=document.querySelector('canvas')!;
   const renderer=await createRenderer(canvas);
   const captures: Record<string, unknown>={};

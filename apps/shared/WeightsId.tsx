@@ -4,7 +4,12 @@ import React,{useEffect,useRef,useState} from 'react';
 import {validateVariable} from './Variable17.mjs';
 import {usePlotText} from './locale.tsx';
 
-export function WeightsId({data,save,close}: { data: StudyData; save: (name: string) => void; close: () => void }){
+type WeightsIdData = StudyData & {
+  fields: string[];
+};
+
+
+export function WeightsId({data,save,close}: { data: WeightsIdData; save: (name: string) => void; close: () => void }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
   const [name,rename]=useState('POLY_ID');
   const [busy,wait]=useState(false),[error,fail]=useState('');

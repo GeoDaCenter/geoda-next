@@ -1,8 +1,18 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 // Real Chrome, one WebGPU canvas and six linked viewports. The four-view
 // Guerry regression remains separate so a missing analysis can't silently pass.
 import { mount } from '../../apps/web/app.tsx';
 import { witnesses } from '../../tools/witness.cjs';
+
+
+type SpatialLegendItem = {code: number; label: string; count: number; color: string};
+
+type SpatialEntryItem = {code: number; color: string};
+
+type SpatialMapItem = {
+  value: number;
+};
+
 const report = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -23,7 +33,7 @@ async function until(predicate: () => unknown) {
   throw Error('Timeout ' + step);
 }
 
-function brush(ctx: LegacyRecord, i: number) {
+function brush(ctx: BrowserContext, i: number) {
   const el = ctx.boxes[i],
     r = el.getBoundingClientRect();
   let a = [0.26, 0.22],
@@ -49,7 +59,7 @@ function brush(ctx: LegacyRecord, i: number) {
   }
 }
 
-async function verify(ctx: LegacyRecord, places: LegacyRecord) {
+async function verify(ctx: BrowserContext, places: number[][]) {
   await ctx.settled();
   const { scene, selected, bins } = ctx.state();
   check(ctx.boxes.length === 6 && scene.analysis, 'missing spatial views');
@@ -59,12 +69,12 @@ async function verify(ctx: LegacyRecord, places: LegacyRecord) {
   check((body as HTMLTableElement).rows.length === 85, 'table row count');
   check(body.dataset.analysis === summary.id, 'stale analysis table');
   const lines = summary.weights.gal.split('\n');
-  const labels = (legend: LegacyRecord[]) => new Map(legend.map((l: LegacyRecord) => [l.code, l.label]));
+  const labels = (legend: SpatialLegendItem[]) => new Map(legend.map((l: SpatialLegendItem) => [l.code, l.label]));
   const clusters = labels(summary.cluster_legend),
     significance = labels(summary.significance_legend),
     stats = summary.stats;
   for (const row of (body as HTMLTableElement).rows) {
-    const i = scene.keys.indexOf(row.dataset.key),
+    const i = scene.keys.indexOf(row.dataset.key!),
       c = stats.cluster[i];
     const neighbors = Number(lines[2 * i + 1].split(' ')[1]);
     const expected = [
@@ -96,17 +106,17 @@ async function verify(ctx: LegacyRecord, places: LegacyRecord) {
     const at = 4 * ((y + Math.floor(v * h)) * img.width + x + Math.floor(u * w));
     return img.pixels.subarray(at, at + 3);
   }
-  const orange = ([r, g, b]: number[]) => r > 220 && g < 140 && b < 70;
-  const close = (p: number[], rgb: number[]) => p.every((v: number, i) => Math.abs(v - rgb[i]) <= 2);
+  const orange = ([r, g, b]: Uint8Array) => r > 220 && g < 140 && b < 70;
+  const close = (p: Uint8Array|number[], rgb: number[]) => p.every((v: number, i) => Math.abs(v - rgb[i]) <= 2);
   function scatter(i: number, view: number) {
     return view === 1 ? [scene.rows[4 * i + 2], scene.rows[4 * i + 3]] : moran_rows[i].slice(2);
   }
-  const category = (entries: LegacyRecord[], code: string) => {
-    const entry = entries.find((v: LegacyRecord) => v.code === code);
+  const category = (entries: SpatialEntryItem[], code: number) => {
+    const entry = entries.find((v: SpatialEntryItem) => v.code === code);
     check(!!entry, 'missing class ' + code);
     return entry!.color
       .slice(1)
-      .match(/../g)
+      .match(/../g)!
       .map((d: string) => parseInt(d, 16));
   };
   // Distinguish the line through the origin from the zero axes and grid.
@@ -139,7 +149,7 @@ async function verify(ctx: LegacyRecord, places: LegacyRecord) {
       [0, colors],
       [4, cluster_colors],
       [5, significance_colors],
-    ]) {
+    ] as const) {
       const pixel = sample(view, ...places[i] as [number,number]);
       check(orange(pixel) === hit, 'map ' + view + ' ' + key + ' ' + pixel);
       if (!keys.length) {
@@ -173,18 +183,18 @@ async function verify(ctx: LegacyRecord, places: LegacyRecord) {
   for (const [view, legend] of [
     [4, summary.cluster_legend],
     [5, summary.significance_legend],
-  ]) {
-    const nodes = ctx.boxes[view].closest('.panel').querySelectorAll('[data-legend-item]');
+  ] as const) {
+    const nodes = ctx.boxes[view].closest('.panel')!.querySelectorAll('[data-legend-item]');
     const rendered = Array.from(nodes as NodeListOf<HTMLElement>, (el) => [el.dataset.color, +el.dataset.count!]);
     check(
-      JSON.stringify(rendered) === JSON.stringify(legend.map((l: LegacyRecord) => [l.color, l.count])),
+      JSON.stringify(rendered) === JSON.stringify(legend.map((l: SpatialLegendItem) => [l.color, l.count])),
       'legend ' + view
     );
   }
   return keys;
 }
 
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const { features } = await (await fetch('./Guerry.geojson')).json();
   const places = witnesses(features);
   const summary = () => ctx.state().scene.analysis.summary;
@@ -281,11 +291,11 @@ async function run(ctx: LegacyRecord) {
   const sorted = Array.from((body as HTMLTableElement).rows as HTMLCollectionOf<HTMLTableRowElement>, (row) => row.dataset.key);
   const expected = summary()
     .keys.map((key: string, i: number) => ({ key, value: summary().stats.local[i] }))
-    .sort((a: LegacyRecord, b: LegacyRecord) => a.value - b.value);
+    .sort((a: SpatialMapItem, b: SpatialMapItem) => a.value - b.value);
   for (const [i, key] of sorted.entries()) {
     const value = Number((body as HTMLTableElement).rows[i].cells[index].title);
     check(
-      value === expected[i].value && value === summary().stats.local[summary().keys.indexOf(key)],
+      value === expected[i].value && value === summary().stats.local[summary().keys.indexOf(key!)],
       'wrong Local I cell ' + key
     );
   }

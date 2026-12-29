@@ -1,6 +1,8 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import {mount} from '../../apps/web/app.tsx';
 import {visit19} from './visit19.cjs';
+
+
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
 async function wait(test: () => unknown,name: string){
@@ -18,7 +20,7 @@ async function click(title: string,cmd: string,parent?: string | null){
   if(parent)q('[data-command="'+parent+'"]').click();
   q(sel).click();
 }
-async function run(ctx: LegacyRecord){
+async function run(ctx: BrowserContext){
   const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
   const r=await visit19({
     async load(){

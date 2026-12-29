@@ -1,7 +1,22 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
+
+type Join61Result = {
+  sourceKeys: string[];
+  keys: string[];
+  coverage: {unmatched: string[]};
+  values: number[];
+  fields: {field: string; values: number[]}[];
+  field: string;
+};
+
+type Join61Report = {
+  unmatched: number[];
+  summary: {unused: number; used: number; repeated: number; pairs: number};
+  undefinedFields: {field: string; slots: number[]}[];
+};
+
 
 const format=(n: number)=>n.toLocaleString('en-US');
 const operations={sum:'Sum',avg:'Mean',median:'Median',stddev:'Standard Deviation'};
@@ -28,13 +43,14 @@ export function JoinModes({aggregate,choose}: { aggregate: string; choose: (next
   </div>;
 }
 
+export type JoinMetric = {column: string; aggregate: string; field: string};
 export function JoinList({disabled,metrics,change,numeric,problems,existing}: {
   disabled: boolean;
-  metrics: (LegacyRecord & {field:string})[];
-  change: (value: (LegacyRecord & {field:string})[]) => void;
-  numeric: (LegacyRecord & {field:string})[];
-  problems: LegacyRecord;
-  existing: (LegacyRecord & {field:string})[];
+  metrics: JoinMetric[];
+  change: (value: JoinMetric[]) => void;
+  numeric: {name:string}[];
+  problems: string[];
+  existing: {name:string}[];
 }){
   const [fields,setFields]=useState<string[]>([]);
   const [aggregate,setOperation]=useState('sum');
@@ -110,7 +126,7 @@ export function SaveJoin({fields,skip,setSkip,busy}: {
 
 // The list is deliberately keyed against the full result, not its 100-row
 // preview. Reject unknown, duplicate or missing IDs before enabling Apply.
-export function reviewJoin(result: LegacyRecord){
+export function reviewJoin(result: Join61Result){
   const lookup=new Map<string,number>(result.sourceKeys.map((key: string,i: number)=>[key,i]));
   if(lookup.size!==result.keys.length||new Set(result.keys).size!==result.keys.length||
       !result.keys.every((k: string)=>lookup.has(k)))throw Error('The source row keys changed.');
@@ -123,7 +139,7 @@ export function reviewJoin(result: LegacyRecord){
   return {summary:result.coverage,unmatched:positions(unmatched),undefinedFields};
 }
 
-export function MatchReport({report,select,ready}: { report: LegacyRecord; select: (slots: number[]) => void; ready: boolean }){
+export function MatchReport({report,select,ready}: { report: Join61Report; select: (slots: number[]) => void; ready: boolean }){
   const t=usePlotText();
   const {summary:s,unmatched,undefinedFields}=report;
   return <div className="join61-preview" id="join61-review"

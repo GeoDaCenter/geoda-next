@@ -1,10 +1,57 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React from 'react';
 import {usePlotText} from './locale.tsx';
 
-export function interval67(trace: LegacyRecord[]){
+type Assessment67TraceItem = {
+  connected: boolean;
+  applied: number;
+  components: number;
+  weight: number;
+};
+
+export type Assessment67Result = {
+  assessment: {
+    entries: Record<
+      string,
+      {
+        audit: {
+          fragments: Assessment67FragmentItem[];
+          spatialRatio: number;
+          links: number;
+          joins: number;
+        };
+        metrics: {sizes: number[]; betweenRatio: number};
+      }
+    >;
+    chosen: string;
+    skipped: {method: string; reason: string}[];
+    isolates: number[];
+  };
+  spatial: {trace: Assessment67TraceItem[]; mode: string; autoWeightStop: number};
+};
+
+type Assessment67Trial = {
+  metrics: {betweenRatio: number};
+};
+
+type Assessment67Row = {
+  lo: number;
+  hi: number;
+  weight: number;
+  applied: number;
+  components: number;
+  connected: boolean;
+};
+
+type Assessment67FragmentItem = {
+  parts: number[][];
+  id: string;
+};
+
+
+export function interval67(trace: Assessment67TraceItem[]){
   let lo=0,hi=1;
-  return trace.map((row: LegacyRecord)=>{
+  return trace.map((row: Assessment67TraceItem)=>{
     const step={lo,hi,...row};
     if(row.connected)hi=row.weight;
     else lo=row.weight;
@@ -18,7 +65,7 @@ export function caption67(id: string){
 const key=(percent: number)=>'w'+Math.round(percent*100);
 
 export function Assessment67({result,view,change,onSelect}: {
-  result: LegacyRecord;
+  result: Assessment67Result;
   view: string;
   change: (name: string) => void;
   onSelect: SelectSlots;
@@ -30,10 +77,10 @@ export function Assessment67({result,view,change,onSelect}: {
   const current=a.entries[view];
   const select=(slots: number[])=>onSelect(slots,'replace');
   const applied=Number(a.chosen.slice(1))/100;
-  const ratio=(trial: LegacyRecord)=>trial.metrics.betweenRatio;
+  const ratio=(trial: Assessment67Trial)=>trial.metrics.betweenRatio;
   const eligible=order.filter(id=>id.startsWith('w')&&!a.entries[id].audit.fragments.length)
     .sort((x,y)=>ratio(a.entries[y])-ratio(a.entries[x]));
-  const step=(row: LegacyRecord,i: number)=>{
+  const step=(row: Assessment67Row,i: number)=>{
     const id=key(row.applied),snap=a.entries[id];
     return <tr key={i}>
       <th>{i+1}</th><td>{row.lo.toFixed(6)}</td><td>{row.hi.toFixed(6)}</td><td>{row.weight.toFixed(6)}</td>
@@ -50,7 +97,7 @@ export function Assessment67({result,view,change,onSelect}: {
         <thead><tr>{['Step','Lower','Upper','Test','Slider','Connected components','Next','BSS / TSS'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
         <tbody>{interval67(s.trace).map(step)}</tbody>
       </table></div>
-      <p>{t('Stop when the interval width reaches {stop} or the midpoint leaves 1–99%. If no midpoint succeeds, check 100%.').replace('{stop}',s.autoWeightStop)}</p>
+      <p>{t('Stop when the interval width reaches {stop} or the midpoint leaves 1–99%. If no midpoint succeeds, check 100%.').replace('{stop}',String(s.autoWeightStop))}</p>
     </details>}
     <h3>{t('Assess fit and contiguity')}</h3>
     <p>{t('Compare methods using the same variables and weights graph. Each fit uses only the variables shown. The join ratio is the fraction of neighboring pairs in the same cluster. Choose a row to change the map and the result to save.')}</p>
@@ -81,7 +128,7 @@ export function Assessment67({result,view,change,onSelect}: {
     {current.audit.fragments.length>0&&<details open>
       <summary>{t('Inspect disconnected clusters')}</summary>
       <p>{t('Choose a component to highlight only its members.')}</p>
-      {current.audit.fragments.map((g: LegacyRecord)=><div key={g.id} className="top21">
+      {current.audit.fragments.map((g: Assessment67FragmentItem)=><div key={g.id} className="top21">
         <b>{t('Cluster')} {g.id}</b>
         {g.parts.map((slots: number[],j: number)=><button type="button" key={j} data-fragment={g.id+'-'+j} onClick={()=>select(slots)}>
           {t('Part')} {j+1} · {slots.length}</button>)}

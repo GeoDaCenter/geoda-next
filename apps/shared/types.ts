@@ -1,9 +1,10 @@
-// Existing untyped view state, helpers and IPC messages. New analysis results
-// belong in modelResults.ts, where responses are tied to specific requests.
-export interface LegacyRecord {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tracked individually by check-typescript.cjs
-  [field: string]: any;
-}
+// Open IPC payloads must be narrowed before their fields are used.
+export type LegacyRecord = Record<string, unknown>;
+
+export type StudyGeometry =
+  | {type: 'Point'; coordinates: number[]}
+  | {type: 'Polygon'; coordinates: number[][][]}
+  | {type: 'MultiPolygon'; coordinates: number[][][][]};
 
 export interface StudyData extends LegacyRecord {
   keys: string[];

@@ -4,7 +4,12 @@ import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {custom32,outliers32} from './plots32.mjs';
 
-export function Breaks32({label,cuts,change}: { label: string; cuts: LegacyRecord; change: (value: LegacyRecord) => void }){
+type PlotOptions32Cuts = {
+  breaks: number[];
+};
+
+
+export function Breaks32({label,cuts,change}: { label: string; cuts: PlotOptions32Cuts; change: (value: PlotOptions32Cuts) => void }){
   const [text,set]=useState(cuts.breaks.join(', '));
   const [error,warn]=useState('');
   function apply(){

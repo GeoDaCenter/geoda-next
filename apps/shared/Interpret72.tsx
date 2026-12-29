@@ -1,6 +1,36 @@
-import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
+import type {SelectSlots, SelectionMode} from './types.ts';
 import React from 'react';
 import {usePlotText} from './locale.tsx';
+
+type Interpret72Result = {
+  fields: string[];
+  full: {n: number; i: number};
+  name: string;
+};
+
+type Interpret72Random = {
+  p: number;
+  expected: number;
+  z: number;
+  permutations: number;
+  seed: number;
+};
+
+type MoranSummary = Interpret72Random & {
+  n: number;
+  i: number;
+  field: string;
+  weights: string;
+  permutations: number;
+  seed: number;
+};
+
+type Interpret72Boundary = {
+  links: number[];
+  endpoints: number[][];
+  isolated: number[][];
+};
+
 
 const fmt=(x: number)=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
 
@@ -13,18 +43,18 @@ function conclusion({i,p,expected,z,permutations}: { i: number; p: number; expec
 }
 
 export function Interpret72({result,random,alpha,level,kept,update}: {
-  result: LegacyRecord;
-  random: LegacyRecord;
+  result: Interpret72Result;
+  random: Interpret72Random;
   alpha: number;
   level: (index: number) => void;
-  kept: LegacyRecord[];
-  update: (value: LegacyRecord[]) => void;
+  kept:MoranSummary[];
+  update:(value:MoranSummary[]) => void;
 }){
   const t=usePlotText();
   const {p,expected,z,permutations,seed}=random;
   const record={field:result.fields[0],weights:result.name||'Queen · first order',n:result.full.n,
     i:result.full.i,p,expected,z,permutations,seed};
-  const id=(v: LegacyRecord)=>JSON.stringify([v.field,v.weights,v.permutations,v.seed]);
+  const id=(v: MoranSummary)=>JSON.stringify([v.field,v.weights,v.permutations,v.seed]);
   const previous=kept.findIndex(v=>id(v)===id(record));
   const [decision,message]=conclusion(record,alpha);
   return <section className="interpret72">
@@ -69,8 +99,8 @@ export function Interpret72({result,random,alpha,level,kept,update}: {
 }
 
 export function Boundary72({boundary,dynamic,onSelect,mode}: {
-  boundary: LegacyRecord;
-  dynamic: LegacyRecord;
+  boundary: Interpret72Boundary;
+  dynamic:boolean;
   onSelect: SelectSlots;
   mode: SelectionMode;
 }){
@@ -78,7 +108,7 @@ export function Boundary72({boundary,dynamic,onSelect,mode}: {
   const {links,endpoints,isolated}=boundary;
   const cut=links[0]+links[1];
   return <div className="xp-row" data-cross72={cut} style={{background:'#f3f8fb',fontSize:12}}>
-    <span>{t(dynamic?'Removed {n} directed links across the selection.':'Retained {n} directed links across the selection.').replace('{n}',cut)}</span>
+    <span>{t(dynamic?'Removed {n} directed links across the selection.':'Retained {n} directed links across the selection.').replace('{n}',String(cut))}</span>
     <span>{t(dynamic?'Each lag uses neighbors in the same group.':'Slopes use the original lags, including neighbors across the boundary.')}</span>
     {['Selected','Unselected'].map((label,j)=>
       <button type="button" data-boundary72={j} key={label} disabled={!endpoints[j].length}
@@ -86,7 +116,7 @@ export function Boundary72({boundary,dynamic,onSelect,mode}: {
         onClick={e=>onSelect(endpoints[j],mode(e))}>
         {t(j?'Unselected edge':'Selected edge')} · {endpoints[j].length}
       </button>)}
-    {dynamic&&isolated.some((side: LegacyRecord)=>side.length>0)&&
+    {dynamic&&isolated.some((side:number[])=>side.length>0)&&
       <button type="button" onClick={e=>onSelect(isolated.flat(),mode(e))}>{t('No within-group neighbors')} · {isolated.flat().length}</button>}
   </div>
 }

@@ -1,3 +1,4 @@
+import type {Distance22Time, Distance22Params} from './Distance22.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -20,13 +21,132 @@ import {WeightsFile32} from './WeightsFile32.tsx';
 import {Components120,Threshold120} from './Threshold120.tsx';
 import {automatic120,units120} from './components120.mjs';
 
+type Weights22Entry = LegacyRecord & {
+  params: LegacyRecord & {
+    fields: string[];
+    family: string;
+    method: string;
+    threshold: number;
+    kernel: string;
+    bandwidth: string;
+    diagonal: number;
+    order: number;
+    includeLower: number;
+    precision: number;
+    power: number;
+    k: number;
+    ties: string;
+    tieSeed: number;
+    left: number;
+    right: number;
+    additional: number;
+    block: number;
+    blockFields: number;
+    source: string;
+    embeddingLabel: number;
+    dimensions: number;
+    center: string;
+    metric: string;
+  };
+  summary: LegacyRecord & {
+    n: number;
+    links: number;
+    symmetric: boolean;
+    min: number;
+    max: number;
+    mean: number;
+    median: number;
+    density: number;
+    islands: number;
+  };
+  id: string;
+  kind: string;
+  name: string;
+};
+
+type Weights22Matrix = {neighbors: number[][]; values: number[][]};
+
+type Weights22Plan = LegacyRecord & {
+  dependents: Weights22DependentItem[];
+  name: string;
+  closeWindows: number;
+};
+
+type Weights22DependentItem = LegacyRecord & {
+  fields: string[];
+  id: string;
+  kind: string;
+};
+
+type Weights22View = LegacyRecord & {
+  options: LegacyRecord & {
+    camera?: number[];
+    weightsName: string;
+    connectivity: string;
+    display: LegacyRecord;
+    legendWidth: number;
+    legendPosition: number[];
+    statistics: boolean;
+    status: boolean;
+    background: string;
+    axes: boolean;
+    barColor: string;
+    intervals: number;
+  };
+  resumeWeights?: LegacyRecord & {params: Distance22Params; name: string; id: string; kind: string};
+};
+
+type Weights22Data = StudyData & {
+  fields: string[];
+  geometry: import('./types.ts').StudyGeometry[];
+  epsg: number;
+};
+
+type Weights22Warning = LegacyRecord & {
+  edit: Weights22Other & {params: {threshold: number}};
+  summary: Weights22Entry['summary'];
+  minimum: number;
+};
+
+type Weights22Patch = LegacyRecord & {
+  showGraph: boolean;
+};
+
+type Weights22Target = Weights22Result;
+
+export type Weights22Result = LegacyRecord & {
+  entry: Weights22Entry;
+  matrix: Weights22Matrix;
+  ids: string[];
+  isolates: number[];
+  colors: string[];
+};
+
+type Weights22Save = Weights22Result;
+
+type Weights22File = LegacyRecord & {
+  text: string;
+  format: string;
+};
+
+type Weights22Next = Weights22Result & {entries: Weights22Entry[]; active: string};
+
+type Weights22Other = LegacyRecord & {
+  action: string;
+};
+
+type Weights22GeometryItem = LegacyRecord & {
+  type: string;
+};
+
+
 const tabs={queen:'Contiguity Weight',distance:'Distance Weight',advanced:'Advanced'};
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const formatCount=(x: number)=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=(key: string)=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg,time}: {
-  entry: LegacyRecord;
-  matrix: LegacyRecord;
+  entry: Weights22Entry;
+  matrix: Weights22Matrix;
   epsg: number;
   time: LegacyRecord;
 }){
@@ -68,14 +188,14 @@ function Properties({entry,matrix,epsg,time}: {
   </dl>;
 }
 
-function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: LegacyRecord; cancel: () => void; confirm: () => void }){
+function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: Weights22Plan; cancel: () => void; confirm: () => void }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[]);
   return <dialog ref={dialog} onCancel={cancel} aria-label="Remove weights">
     <p>{t('Close dependent windows and remove these weights?')}</p>
     <strong>{name} · {dependents.length} {t('dependent windows')}</strong>
-    <ul>{dependents.map((d: LegacyRecord)=><li key={d.id}>{t(d.kind==='weights22'?'Connectivity':d.kind)} · {d.fields?.join(' × ')}</li>)}</ul>
+    <ul>{dependents.map((d: Weights22DependentItem)=><li key={d.id}>{t(d.kind==='weights22'?'Connectivity':d.kind)} · {d.fields?.join(' × ')}</li>)}</ul>
     <button autoFocus onClick={cancel}>{t('Cancel')}</button> <button id="confirm-remove-weights" onClick={confirm}>{t('Remove')}</button>
   </dialog>;
 }
@@ -92,7 +212,7 @@ function PrecisionHelp({close}: { close: () => void }){
 
 function IntervalDialog({intervals,entry,apply,close}: {
   intervals: number;
-  entry: LegacyRecord;
+  entry: Weights22Entry;
   apply: (index: number) => void;
   close: () => void;
 }){
@@ -119,15 +239,15 @@ function IntervalDialog({intervals,entry,apply,close}: {
 
 export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}: {
   time: LegacyRecord;
-  epoch: number;
-  revision: number;
-  owner: string;
-  allowTiles: boolean;
-  view: LegacyRecord;
+  epoch: number|string;
+  revision: number|string;
+  owner: number;
+  allowTiles?: boolean;
+  view: Weights22View;
   record: RecordView;
-  data: StudyData;
+  data: Weights22Data;
   names?: string[];
-  active: boolean;
+  active:string;
   theme: LegacyRecord;
   initialFacet: string;
   onClose: () => void;
@@ -142,53 +262,53 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   const pinned=savedView?.options?.weightsName;
   const active=pinned||currentWeights;
   const thematic=initialFacet==='connectivity';
-  const draft=!pinned&&data.fields.includes(savedView?.resumeWeights?.id)?savedView.resumeWeights:null;
-  const [kind,setKind]=useState(draft?.kind??'queen'),[params,setParams]=useState(draft?.params??{});
+  const draft=!pinned&&savedView?.resumeWeights&&data.fields.includes(savedView.resumeWeights.id)?savedView.resumeWeights:null;
+  const [kind,setKind]=useState(draft?.kind??'queen'),[params,setParams]=useState<Distance22Params>(draft?.params??{});
   const [id,setId]=useState(draft?.id??'');
   const [marked,mark]=useState<string[]>([]);
   const selectedNames=marked.filter(n=>n!==active&&names.includes(n));
-  const [removing,remove]=useState<'' | {name:string; dependents:unknown[]}>('');
+  const [removing,remove]=useState<''|Weights22Plan>('');
   const [name,setName]=useState(draft?.name??data.name.replace(/[/\\"]/g,'_')+'_q');
   const [addId,setAddId]=useState(false);
   const [help,setHelp]=useState(false),explained=useRef(false);
   const polygonMode=kind==='queen'||kind==='rook';
   const precisionOn=polygonMode&&params.precision!==undefined;
-  const invalidPrecision=precisionOn&&(params.precision===''||!Number.isFinite(+params.precision)||+params.precision<0);
+  const invalidPrecision=precisionOn&&(params.precision===''||!Number.isFinite(+params.precision!)||+params.precision!<0);
   function togglePrecision(enabled: boolean){
     setParams({...params,precision:enabled?'0':undefined});
     if(enabled&&!explained.current){explained.current=true;setHelp(true)}
     if(preview){setResult(null);showPreview(false)}
   }
-  const [warning,setWarning]=useState<LegacyRecord | null>(null);
+  const [warning,setWarning]=useState<Weights22Warning | null>(null);
   const [field,setField]=useState('NUM_NBRS');
   const settings=savedView?.options;
   const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
   const [display,configure]=useState(()=>pinned&&view!=='histogram'?connectivityDisplay(view,settings?.display):null);
   const [navigation,onNavigation]=useState<LegacyRecord | null>(null);
-  const [legendWidth,setWidth]=useState(settings?.legendWidth);
+  const [legendWidth,setWidth]=useState<number|undefined>(settings?.legendWidth);
   const [position,onPosition]=useState(settings?.legendPosition);
-  const legend={width:legendWidth,position,onPosition,onWidth:(width: number,anchor: LegacyRecord)=>{
+  const legend={width:legendWidth,position,onPosition,onWidth:(width: number,anchor: number[])=>{
     setWidth(width||undefined);
     if(anchor)onPosition(anchor);
   }};
-  const connection={options:display,configure:(patch: LegacyRecord)=>configure(prev=>prev&&({
+  const connection={options:display!,configure:(patch: Partial<Weights22Patch>)=>configure(prev=>prev&&({
     ...prev,...patch,...(patch.showGraph===false&&{hideMap:false})
   }))};
   const [stats,showStats]=useState(settings?.statistics??false);
   const [status,showStatus]=useState(settings?.status??true);
   const [background,paint]=useState(settings?.background??'#ffffff');
   const [axes,showAxes]=useState(settings?.axes??true);
-  const [barColor,setColor]=useState(settings?.barColor);
+  const [barColor,setColor]=useState<string|undefined>(settings?.barColor);
   const [savingField,promptField]=useState<string | null>(null);
   const [choosing,choose]=useState(false);
   const [intervals,setIntervals]=useState(settings?.intervals??0);
-  const [target,context]=useState<LegacyRecord | null>(null);
+  const [target,context]=useState<Weights22Target | null>(null);
   const [creating,create]=useState(!!draft);
-  const [result,setResult]=useState<LegacyRecord | null>(null);
+  const [result,setResult]=useState<Weights22Result | null>(null);
   const [preview,showPreview]=useState(false);
-  const [entries,setEntries]=useState<LegacyRecord[]>([]);
-  const [save,setSave]=useState<boolean | LegacyRecord>(false);
-  const [file,setFile]=useState<LegacyRecord | null>(null);
+  const [entries,setEntries]=useState<Weights22Entry[]>([]);
+  const [save,setSave]=useState<boolean | Weights22Save>(false);
+  const [file,setFile]=useState<Weights22File | null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const input=useRef<HTMLInputElement>(null),queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
@@ -208,7 +328,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     catch(e){if(current.current===ticket)setError(errorMessage(e))}
     finally{if(current.current===ticket)setBusy(false)}
   }
-  function accept(next: LegacyRecord | null,ticket: number,isPreview=false){
+  function accept(next: Weights22Next | null,ticket: number,isPreview=false){
     if(current.current!==ticket)return;
     setResult(next?.entry?next:null);setEntries(next?.entries||[]);
     setSave(false);setFile(null);showPreview(isPreview);
@@ -220,19 +340,19 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     job(async (t: number)=>{
       remove('');
       if(!active){accept(null,t);return}
-      const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined});
+      const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined}) as Weights22Next;
       accept(next,t);
     });
     return ()=>{current.current++};
   },[signature]);
-  function requestRemoval(plan?: LegacyRecord){
+  function requestRemoval(plan?: Weights22Plan){
     if(!active||busy||plan&&plan.name!==active)return;
     job(async (ticket: number)=>{
       const spec={model:'weights_removal',name:active};
       if(!plan){
-        plan=await submit(spec);
+        plan=await submit(spec) as Weights22Plan;
         if(ticket!==current.current)return;
-        if(plan.dependents.length){remove(plan as {name:string; dependents:unknown[]});return}
+        if(plan.dependents.length){remove(plan);return}
       }
       await submit({...spec,closeWindows:plan.closeWindows});
       mark([]);
@@ -246,22 +366,22 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
       setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
   }
-  function handle(action: string,other?: LegacyRecord){
+  function handle(action: string,other?: Weights22Other){
     job(async (ticket: number)=>{
       const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,
-        params:precisionOn?{...params,precision:+params.precision}:params};
+        params:precisionOn?{...params,precision:+params.precision!}:params};
       if(action==='preview'){
-        const next=await query({...edit,action:'preview'});
+        const next=await query({...edit,action:'preview'}) as Weights22Next;
         accept(next,ticket,true);
       }else{
         if(action==='create'&&!other&&kind==='distance'&&(params.method||'band')==='band'&&params.threshold!=null){
           // Use actual adjacency, including coincident locations. Preview does
           // not change the active weights or the saved project.
-          const next=await query({...edit,action:'preview'});
+          const next=await query({...edit,action:'preview'}) as Weights22Next;
           if(current.current!==ticket)return;
           if(next.entry.summary.islands){
             const {threshold}=await query({action:'distance',params});
-            if(current.current===ticket)setWarning({edit,summary:next.entry.summary,minimum:threshold});
+            if(current.current===ticket)setWarning({edit:edit as Weights22Warning["edit"],summary:next.entry.summary,minimum:threshold as number});
             return;
           }
         }
@@ -269,9 +389,9 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
         if(edit.action!=='activate')mark([]);
         create(false);
         if(ticket===current.current){
-          const next=await query({action:'catalog'});
+          const next=await query({action:'catalog'}) as Weights22Next;
           if(!next.active){accept(next,ticket);create(false)}
-          else accept(await query({action:'inspect',name:next.active,theme:thematic?theme:undefined}),ticket);
+          else accept(await query({action:'inspect',name:next.active,theme:thematic?theme:undefined}) as Weights22Next,ticket);
         }
       }
     });
@@ -281,7 +401,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
       const value=suggest?(await query({action:'precision'})).value:0;
       if(current.current!==ticket)return;
       const options={...params,precision:value};
-      const next=await query({action:'preview',id,name:name.trim()||'Preview',kind,params:options});
+      const next=await query({action:'preview',id,name:name.trim()||'Preview',kind,params:options}) as Weights22Next;
       if(current.current!==ticket)return;
       setParams({...options,precision:suggest?String(value):undefined});
       setView('histogram');
@@ -299,7 +419,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     });
   }
   function readFile(){
-    return query({action:'export',name:active,layer:data.name,recordOrder:result?.entry.id==='__geoda_id'});
+    return query({action:'export',name:active,layer:data.name,recordOrder:result?.entry.id==='__geoda_id'}) as Promise<Weights22File>;
   }
   function viewFile(){
     job(async (ticket: number)=>{
@@ -315,16 +435,16 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
       setTimeout(()=>URL.revokeObjectURL(url),3000);
     });
   }
-  function saveField(name: string,values: LegacyRecord){
+  function saveField(name: string,values: number[]|undefined){
     job(async ()=>{await submit({model:'weights_field',keys:data.keys,fields:[{field:name.trim(),values}]})});
   }
-  const child={data,time,id,entries,params,onChange:setParams,run:submit};
+  const child={data,time:time as Distance22Time,id,entries,params,onChange:setParams,run:submit};
   const text=result?.entry?.name;
-  const point=data.geometry.some((g: LegacyRecord)=>g?.type==='Point');
+  const point=data.geometry.some((g: Weights22GeometryItem)=>g?.type==='Point');
   const contig=kind==='queen'||kind==='rook'||kind==='block';
   const invalidDistance=['distance','advanced'].includes(kind)&&!!distanceProblem(params);
   const missingBlock=params.method==='block'&&!params.block;
-  const count=((typeof save==="object" && save.matrix)||result?.matrix)?.neighbors.map((row: LegacyRecord)=>row.length);
+  const count=((typeof save==="object" && save.matrix)||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
     if(display&&!navigation)return;
     if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,...(pinned&&view==='histogram'&&{status,background}),intervals,...(pinned&&{weightsName:pinned}),...(display&&{display,...navigation,legendWidth,legendPosition:position??undefined})},
@@ -369,7 +489,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
       <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button></>}
     </>}
     pages={{
-      Connectivity:result&&display&&<ConnectivityMenu state={connection} defaults={connectivityDisplay(view)}/>,
+      Connectivity:result&&display&&<ConnectivityMenu state={connection} defaults={connectivityDisplay(view)!}/>,
       View:result&&(!pinned||view==='histogram')&&<>{!pinned&&connectivity}
         {view==='histogram'&&<>
           <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
@@ -438,7 +558,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
                 {t(v==='block'?'Block weights':v==='queen'?'Queen contiguity':'Rook contiguity')}
               </label>)}
             </div>
-            {kind==='block'?<BlockFields time={time} columns={data.fields} params={params} onChange={setParams}/>:<>
+            {kind==='block'?<BlockFields time={time as Distance22Time} columns={data.fields} params={params as Distance22Params} onChange={setParams}/>:<>
             {point?<small>{t('Uses Thiessen polygons for point contiguity.')}</small>:<>
             <div className="wm-pick">
               <label><input type="checkbox" id="weights22-use-precision" checked={precisionOn}
@@ -458,7 +578,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
               <input type="number" id="weights22-order" min="1" max="100" value={params.order??1}
                 onChange={e=>setParams({...params,order:+e.target.value,includeLower:+e.target.value>1&&Boolean(params.includeLower)})}/>
             </label>
-            <label><input type="checkbox" id="weights22-lower" disabled={!(params.order>1)}
+            <label><input type="checkbox" id="weights22-lower" disabled={!((params.order??1)>1)}
               checked={!!params.includeLower} onChange={e=>setParams({...params,includeLower:e.target.checked})}/>
               {t('Include lower orders')}</label>
           </>}
@@ -471,7 +591,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
           </fieldset>
           <button id="weights22-cancel" onClick={()=>{
             create(false);setError('');
-            if(active)job(async (ticket: number)=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}),ticket));
+            if(active)job(async (ticket: number)=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}) as Weights22Next,ticket));
             else accept(null,current.current);
           }}>{t('Close')}</button>
         </fieldset>:!result?<fieldset disabled>
@@ -482,7 +602,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
         </fieldset>:<>
           {launch}
           <WeightOperations key={text} entry={result.entry} entries={entries} selected={selectedNames}
-            busy={busy||text!==active} create={edit=>handle('create',edit)}/>
+            busy={busy||text!==active} create={edit=>handle('create',edit as Weights22Other)}/>
           <strong>{t('Properties')}</strong>
           <Properties time={time} entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <small>{t('Save the project to retain the method and all weights on this layer.')}</small>
@@ -509,7 +629,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
             paper={degrees?{epoch,owner,chart:image.chart,background,status}:null}
             navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}
-            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={(graph: LegacyRecord)=>setSave(graph||true)}/>
+            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={(graph: Weights22Result)=>setSave(graph||true)}/>
           {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>

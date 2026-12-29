@@ -1,7 +1,15 @@
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit31} from './visit31.cjs';
-exercise(async (h: LegacyRecord)=>{
+
+type MenuTestHarness = LegacyRecord & {
+  menuItem?: (arg1: string, arg2: string, arg3: string) => Promise<void>;
+  checkFileDialogs?: () => Promise<void>;
+  sampleReady?: () => Promise<void>;
+  checkTable?: () => Promise<void>;
+};
+
+exercise(async (h: MenuTestHarness)=>{
   const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
   async function click(selector: string,label?: string){
     for(let i=0;i<300;i++){
@@ -27,7 +35,7 @@ exercise(async (h: LegacyRecord)=>{
     const download=HTMLAnchorElement.prototype.click;
     try{
       input.addEventListener('click',intercept);
-      await h.menuItem('File','file-project','Open Project');
+      await h.menuItem!('File','file-project','Open Project');
       if(!opened||(input as HTMLInputElement).accept!=='.gda,.gdan'||(input as HTMLInputElement).multiple)throw Error('Wrong project picker');
       HTMLAnchorElement.prototype.click=function(){filename=this.download};
       await click('[data-tool=SAVE]');

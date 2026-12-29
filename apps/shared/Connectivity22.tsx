@@ -1,3 +1,4 @@
+import type {StudyGeometry} from './types.ts';
 import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
@@ -10,6 +11,73 @@ import {Histograms108} from './Histograms108.tsx';
 import {LinkRange} from './WeightLab35.tsx';
 import {useBrush,useMapBrush} from './Brush.tsx';
 
+type Connectivity22BinItem = {
+  count: number;
+  from: number;
+  to: number;
+  percent: number;
+  sdFromMean: number;
+};
+
+export type HistogramProps = Omit<React.ComponentProps<typeof HistogramPlot>, 'summary'> & {
+  query: import('./types.ts').RunModel;
+  intervals: number;
+};
+type Connectivity22Props = HistogramProps & {
+  data: StudyData & {geometry: StudyGeometry[]};
+  navigation: Omit<
+    React.ComponentProps<typeof MapViewport>,
+    'geo' | 'keys' | 'children' | 'selected' | 'onSelect' | 'images'
+  >;
+  display: Connectivity22Display | null;
+  view: string;
+  legend: LegacyRecord;
+  standalone: boolean;
+  canPreview: boolean;
+  show: (value: boolean) => void;
+  save: (result: Connectivity22Result) => void;
+};
+type Connectivity22Data = {result: Connectivity22Result; intervals: number} & (
+  | {summary: Connectivity22Summary; error?: never}
+  | {summary?: never; error: string}
+);
+
+type Connectivity22Summary = {
+  bins: Connectivity22BinItem[];
+  mean: number;
+  sampleSd: number;
+};
+
+type Connectivity22Entry = {
+  min: number;
+  max: number;
+  median: number;
+  n: number;
+};
+
+type Connectivity22Paper = {
+  background: string;
+  chart: React.RefObject<SVGSVGElement | null>;
+  epoch: number | string;
+  owner: number;
+  status: boolean;
+};
+
+type Connectivity22Result = import('./Weights22.tsx').Weights22Result;
+type Connectivity22Geo = ReturnType<typeof layout>;
+type Connectivity22Viewport = import('./MapViewport.tsx').MapViewportValue;
+
+type Connectivity22Display = {
+  showGraph: boolean;
+  showNeighbors: boolean;
+  edgeColor: string;
+  thickness: string;
+  hideMap: boolean;
+  neighborFill: string;
+  selectedFill: string;
+  selectedOutline: string;
+};
+
 // ColorBrewer Paired in the order used for GeoDa's connectivity histogram.
 const paired=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c',
   '#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928'];
@@ -21,7 +89,7 @@ function histogram(rows: number[][],bins: {from: number; to: number; count: numb
     if(!byDegree.has(row.length))byDegree.set(row.length,[]);
     byDegree.get(row.length).push(i);
   });
-  const max=Math.max(1,...bins.map((b: LegacyRecord)=>b.count));
+  const max=Math.max(1,...bins.map(b=>b.count));
   const step=493/bins.length;
   return bins.map(({from,to,count}: { from: number; to: number; count: number },i)=>{
     const slots=[];
@@ -31,33 +99,33 @@ function histogram(rows: number[][],bins: {from: number; to: number; count: numb
   });
 }
 
-function Histogram(props: LegacyRecord){
+function Histogram(props: HistogramProps){
   const {query,result,intervals}=props;
-  const [data,set]=useState<LegacyRecord | null>(null);
+  const [data,set]=useState<Connectivity22Data | null>(null);
   const t=usePlotText();
   useEffect(()=>{
     let active=true;
     // Previews and side-by-side comparisons may not be installed weights.
-    query({action:'connectivity',degrees:result.matrix.neighbors.map((row: LegacyRecord)=>row.length),intervals})
-      .then((summary: LegacyRecord)=>{if(active)set({result,intervals,summary})})
+    query({action:'connectivity',degrees:result.matrix.neighbors.map(row=>row.length),intervals})
+      .then(summary=>{if(active)set({result,intervals,summary:summary as Connectivity22Summary})})
       .catch((e: Error)=>{if(active)set({result,intervals,error:e.message})});
     return ()=>{active=false};
   },[result,intervals]);
   if(data?.result!==result||data?.intervals!==intervals)return <small>{t('Reading weights…')}</small>;
   if(data!.error)return <div role="alert">{t(data!.error)}</div>;
-  return <HistogramPlot {...props as React.ComponentProps<typeof HistogramPlot>} summary={data!.summary}/>;
+  return <HistogramPlot {...props} summary={data!.summary!}/>;
 }
 
-function BinStats({summary,entry}: { summary: LegacyRecord; entry: LegacyRecord }){
+function BinStats({summary,entry}: { summary: Connectivity22Summary; entry?: Connectivity22Entry }){
   const t=usePlotText();
-  const measures: [string,(bin:LegacyRecord)=>React.ReactNode][]=[
+  const measures: [string,(bin:Connectivity22BinItem)=>React.ReactNode][]=[
     ['From',b=>tick(b.from)],['To',b=>tick(b.to)],['#obs',b=>b.count],
     ['% of total',b=>b.percent.toFixed(3)],['SD from mean',b=>b.sdFromMean.toFixed(3)]];
   return <div className="wm-bin-stats" data-sample-sd={summary.sampleSd}>
     <table aria-label={t('Interval statistics')}><tbody>
       {measures.map(([key,format])=><tr key={key} data-measure={key}>
         <th scope="row">{t(key)}</th>
-        {summary.bins.map((b: LegacyRecord)=><td key={b.from}>{format(b)}</td>)}
+        {summary.bins.map((b: Connectivity22BinItem)=><td key={b.from}>{format(b)}</td>)}
       </tr>)}
     </tbody></table>
     {entry&&<div>{t('Min')} {entry.min} · {t('Max')} {entry.max} · {t('Median')} {tick(entry.median)} · {t('#obs')} {entry.n}</div>}
@@ -66,29 +134,29 @@ function BinStats({summary,entry}: { summary: LegacyRecord; entry: LegacyRecord 
 }
 
 function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCancel,axes,barColor,context,stats}: {
-  paper: LegacyRecord;
-  result: LegacyRecord;
-  summary: LegacyRecord;
+  paper: Connectivity22Paper|null;
+  result: Connectivity22Result;
+  summary: Connectivity22Summary;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  axes: LegacyRecord;
-  barColor: string;
-  context: (value: LegacyRecord) => void;
-  stats: LegacyRecord;
+  axes: boolean;
+  barColor?: string;
+  context: (value: Connectivity22Result) => void;
+  stats: boolean;
 }){
   const t=usePlotText();
   const bars=useMemo(()=>histogram(result.matrix.neighbors,summary.bins),[result,summary]);
-  const peak=Math.max(...summary.bins.map((b: LegacyRecord)=>b.count));
+  const peak=Math.max(...summary.bins.map(b=>b.count));
   const stride=Math.max(1,Math.ceil(peak/5));
   const active=new Set(selected);
   const [hover,point]=useState<number | null>(null);
   const bin=summary.bins[hover!];
-  const color=paper&&ink(paper.background);
+  const color=paper?ink(paper.background):undefined;
   useHistogramExport(paper?.chart,paper?.epoch,paper?.owner,!!paper);
   const brush=useBrush(bars,([a,b,c,d]: number[])=>bars.flatMap(({x,y,w,slots}: { x: number; y: number; w: number; slots: number[] })=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
-    {onSelect,onPreview,onCancel},(_: unknown,slot: number)=>bars[slot]?.slots||[]);
+    {onSelect,onPreview,onCancel},(_: unknown,slot?: string)=>bars[Number(slot)]?.slots||[]);
   return <><svg {...brush.bind} className="wm-chart" ref={paper?.chart} fill={color||undefined} color={color||undefined}
       style={paper?{background:paper.background,color}:undefined} viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
       onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
@@ -129,7 +197,7 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
     })}
     {axes&&<text x={282} y={317} textAnchor="middle">{t('Number of neighbors')}</text>}
     {brush.overlay}
-  </svg>{stats&&<BinStats summary={summary} entry={paper&&result.entry.summary}/>}
+  </svg>{stats&&<BinStats summary={summary} entry={paper?result.entry.summary:undefined}/>}
     {paper?.status&&<div data-bin-status="" className="wm-status" style={{order:1}}>
       {bin?<>{t('Bin')} {hover!+1} · {t('Range')} [{tick(bin.from)}, {tick(bin.to)}) · {t('#obs')} {bin.count} · {bin.percent.toFixed(1)}%
         {' · '}{bars[hover!].slots.filter((i: number)=>active.has(i)).length} {t('selected')} · {t('SD from mean')} {bin.sdFromMean.toFixed(3)}</>:
@@ -139,11 +207,11 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
 
 // Geographic geometry is stored in WGS84. Preserve the longitude/latitude
 // ratio at the layer midpoint and compute area-weighted centers with holes.
-export function layout(geometry: LegacyRecord[],mercator=false){
-  let shapes: number[][][][][]=geometry.map((g: LegacyRecord)=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
+export function layout(geometry: StudyGeometry[],mercator=false){
+  let shapes: number[][][][][]=geometry.map((g: StudyGeometry)=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
   const rad=Math.PI/180;
   if(mercator){
-    mercator=shapes.some((s: LegacyRecord)=>s.length)&&shapes.every((s)=>s.every((part)=>part.every((ring: number[][])=>
+    mercator=shapes.some((s: number[][][][])=>s.length)&&shapes.every((s)=>s.every((part)=>part.every((ring: number[][])=>
       ring.every(([x,y]: number[])=>Math.abs(x)<=180&&Math.abs(y)<=85.05112878))));
     if(mercator)shapes=shapes.map((s)=>s.map((part)=>part.map((ring: number[][])=>
       ring.map(([x,y]: number[])=>[x*rad,Math.asinh(Math.tan(y*rad))]))));
@@ -188,22 +256,22 @@ export function layout(geometry: LegacyRecord[],mercator=false){
   return {centers,paths,bounds,...(extent&&{extent})};
 }
 
-function ConnectionMap(props: LegacyRecord){
+function ConnectionMap(props: Connectivity22Props & {graph:boolean}){
   const {data,selected,onSelect,navigation}=props;
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
   return <MapViewport {...navigation} {...{geo,selected,onSelect}} keys={data.keys}>
-    {viewport=><MapView {...props as React.ComponentProps<typeof MapView>} viewport={viewport} geo={geo}/>}
+    {viewport=><MapView {...props} viewport={viewport} geo={geo}/>}
   </MapViewport>;
 }
 
 function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}: {
-  geo: LegacyRecord;
-  viewport: LegacyRecord;
+  geo?: Connectivity22Geo;
+  viewport?: Connectivity22Viewport;
   legend: LegacyRecord;
-  result: LegacyRecord;
-  data: StudyData;
+  result: Connectivity22Result;
+  data: Connectivity22Props["data"];
   graph: boolean;
-  display: LegacyRecord;
+  display: Connectivity22Display|null;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -299,24 +367,24 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
       <svg key={redraw} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
         onPointerLeave={leave} {...interactions} {...nav?.bind(interactions)}>
         {base?.layer}
-        {stack?.below.map((v: LegacyRecord)=>v.artwork)}
+        {stack?.below.map((v)=>v.artwork)}
         {stack?.visible!==false&&!hide&&paths.map((d: string,i: number)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"
           data-related={showNeighbors&&around.has(i)} strokeWidth={(showNeighbors&&around.has(i))||active.has(i) ? .86 : .44}
           stroke={active.has(i)&&display?display.selectedOutline:showNeighbors&&around.has(i)?outline:display?'#24683b':'#728996'}
           opacity={display&&active.size&&!active.has(i)&&!(showNeighbors&&around.has(i))?.3:1}
-          fillOpacity={display?(base.opacity??1)*stack.opacity:active.has(i)||around.has(i)?1:opacity/100}
+          fillOpacity={display?(base!.opacity??1)*stack!.opacity:active.has(i)||around.has(i)?1:opacity/100}
           vectorEffect="non-scaling-stroke"
           fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':display?'#359f56':'#e2edf2'}>
           <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></path>)}
         {graph&&stack?.visible!==false&&<>
           <path data-connectivity-edges="" vectorEffect="non-scaling-stroke" d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
           {marked&&<path data-links35="" d={marked} fill="none" stroke="#0072d4" strokeWidth="2.4" pointerEvents="none"/>}
-          {centers.map((p: number[],i: number)=>p&&<circle key={i} data-slot={i} data-related={showNeighbors&&around.has(i)} cx={p[0]} cy={p[1]}
+          {centers.map((p,i: number)=>p&&<circle key={i} data-slot={i} data-related={showNeighbors&&around.has(i)} cx={p[0]} cy={p[1]}
             stroke={display&&active.has(i)?display.selectedOutline:undefined}
             r={active.has(i)?4:showNeighbors&&around.has(i)?3:display?1:2} fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:edge}>
             <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></circle>)}
         </>}
-        {stack?.above.map((v: LegacyRecord)=>v.artwork)}
+        {stack?.above.map((v)=>v.artwork)}
         {nav&&nav.mode!=='select'?nav.overlay:brush.overlay}
       </svg>
     </div>
@@ -327,7 +395,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
     </div>
   </>;
 }
-export function Connectivity22(props: LegacyRecord){
+export function Connectivity22(props: Connectivity22Props){
   const Map=props.display?ConnectionMap:MapView;
-  return props.view==='histogram'?<Histograms108 {...props as React.ComponentProps<typeof Histograms108>} Chart={Histogram}/>:<Map {...(props as React.ComponentProps<typeof MapView>)} graph={props.view==='graph'}/>;
+  return props.view==='histogram'?<Histograms108 {...props} Chart={Histogram}/>:<Map {...props} graph={props.view==='graph'}/>;
 }

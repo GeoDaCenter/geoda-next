@@ -1,11 +1,36 @@
-import type {LegacyRecord, StudyData, SelectSlots, SelectionMode} from './types.ts';
+import type {SelectSlots, SelectionMode} from './types.ts';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
 
+export type Borders94Result = {
+  groups: number[][];
+  borders: {conflicts: Borders94ConflictItem[]; seeds: number[][]};
+  values: number[];
+};
+
+type BorderOptions = {
+  minPts: number;
+};
+
+type Borders94ConflictItem = {
+  contacts: [number, number, number][];
+  reverse: number;
+  slot: number;
+};
+
+type Borders94AlteredItem = {
+  slot: number;
+};
+
+type Borders94AccessibleItem = {
+  slot: number;
+};
+
+
 export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelect,...link}: {
-  result: LegacyRecord;
-  data: StudyData;
-  o: LegacyRecord;
+  result: Borders94Result;
+  data: React.ComponentProps<typeof Regions>['data'];
+  o: BorderOptions;
   colorForCluster: (i: number) => string;
   mode: SelectionMode;
   selected: Set<number>;
@@ -15,11 +40,11 @@ export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelec
   const {seeds,conflicts}=r.borders;
   const [reverse,flip]=useState(false);
   const [focus,view]=useState(()=>Math.max(1,r.groups.length));
-  const altered=conflicts.filter((c: LegacyRecord)=>c.reverse!==r.values[c.slot]);
+  const altered=conflicts.filter((c: Borders94ConflictItem)=>c.reverse!==r.values[c.slot]);
   const values=r.values.slice();
   if(reverse)for(const c of conflicts)values[c.slot]=c.reverse;
   const slots=values.flatMap((g: number,i: number)=>g===focus?[i]:[]);
-  const accessible=conflicts.filter((c: LegacyRecord)=>c.contacts.some(([g]: number[])=>g===focus)&&values[c.slot]!==focus);
+  const accessible=conflicts.filter((c: Borders94ConflictItem)=>c.contacts.some(([g]: number[])=>g===focus)&&values[c.slot]!==focus);
   const [first,last,core]=seeds[focus-1]||[];
   const seed=reverse?last:first;
   const select=(ids: number[])=>(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>onSelect(ids,mode(e));
@@ -31,8 +56,8 @@ export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelec
     <div className="d30-choices">
       <button data-search-order="source" aria-pressed={!reverse} onClick={()=>flip(false)}>Source order</button>
       <button data-search-order="reverse" aria-pressed={reverse} onClick={()=>flip(true)}>Reverse order</button>
-      <button disabled={!conflicts.length} data-all-shared="" onClick={select(conflicts.map((c: LegacyRecord)=>c.slot))}>Select shared</button>
-      <button disabled={!altered.length} data-all-changed="" onClick={select(altered.map((c: LegacyRecord)=>c.slot))}>Select changed</button>
+      <button disabled={!conflicts.length} data-all-shared="" onClick={select(conflicts.map((c: Borders94ConflictItem)=>c.slot))}>Select shared</button>
+      <button disabled={!altered.length} data-all-changed="" onClick={select(altered.map((c: Borders94AlteredItem)=>c.slot))}>Select changed</button>
     </div>
     <div className="d30-maps">
       <section><h3>{reverse?'Reverse':'Source'} order · preview</h3>
@@ -44,7 +69,7 @@ export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelec
         <p data-first-core={seed} data-num-core={core}>First core ID {data.keys[seed]} · {core} core · {slots.length-core} border</p>
         <div className="d30-choices">
           <button data-audit-members={slots.length} onClick={select(slots)}>Members ({slots.length})</button>
-          <button data-already-assigned={accessible.length} disabled={!accessible.length} onClick={select(accessible.map((c: LegacyRecord)=>c.slot))}>Reached earlier ({accessible.length})</button>
+          <button data-already-assigned={accessible.length} disabled={!accessible.length} onClick={select(accessible.map((c: Borders94AccessibleItem)=>c.slot))}>Reached earlier ({accessible.length})</button>
         </div>
         {slots.length<o.minPts&&<p>Only {slots.length} members remain. The density threshold of {o.minPts} applies to the neighborhood before assignment.</p>}
         <p>This preview leaves the fitted solution and Save Results unchanged.</p>

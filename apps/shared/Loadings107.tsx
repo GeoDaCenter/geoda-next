@@ -4,6 +4,8 @@ import React,{useState} from 'react';
 
 const pc=(j: number)=>'PC'+(j+1);
 import {usePlotText} from "./locale.tsx";
+
+
 export function Loadings107({result:r,fields,count,setCount,signs,setSigns,locked,onSelect,standard}: {
   result: PcaResult;
   fields: string[];

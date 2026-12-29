@@ -1,3 +1,6 @@
+import type {Relocation44Result} from './Relocation44.tsx';
+import type {Restarts75Result} from './Restarts75.tsx';
+import type {ElbowPoint} from './Elbow135.tsx';
 import type {PartitionResult} from './modelResults.ts';
 import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
@@ -11,11 +14,166 @@ import {describe,transforms,distances} from './Hierarchy18.tsx';
 // Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
 import {partitionDefaults,populationFloor} from './clusterViews.cjs';
+
+export type PartitionSettingsData = ReturnType<typeof partitionDefaults> & {
+  seedRows?: number[];
+  explain?: boolean;
+  randomArithmetic?: string;
+  inspectStarts?: boolean;
+};
+export type Partition18Result = PartitionResult & {
+  options: PartitionSettingsData;
+  seed: number;
+  bestSeed: number;
+  accepted: number;
+  starts: number;
+  iterations: number;
+  max_iterations: number;
+  proportion?: number[];
+  relocation?: Relocation44Result['relocation'];
+  initializations?: Restarts75Result['initializations'];
+  converged: boolean;
+  elbow?: ElbowPoint[];
+  clusterOrder?: number[];
+};
+
+type CenterReport = Pick<
+  PartitionResult,
+  | 'x'
+  | 'centers'
+  | 'sizes'
+  | 'groups'
+  | 'boundSums'
+  | 'within'
+  | 'between'
+  | 'total'
+  | 'ratio'
+  | 'distances'
+> & {
+  medoids?: number[];
+};
+type ReportOptions = {boundField?: string; distance?: string; method?: string};
+export type PartitionConfig = {
+  options?: Partial<PartitionSettingsData> & {linkage?: string; legacy_ward?: boolean};
+  x: string[];
+  model: string;
+  seed?: number;
+};
+type FitMetrics = {sizes: number[]; totalSS: number; withinSS: number; betweenRatio: number};
+type FitSummary = {
+  metrics: FitMetrics;
+  statistics: {fields: string[]; rawCenters: number[][]; within: number[]};
+};
+export type ZoningResult = FitSummary & {
+  groups: {slots: number[]}[];
+  metrics: FitMetrics & {lowerSums?: number[]; upperSums?: number[]; initialSS: number};
+  searchOptions: {
+    weights: string;
+    search: string;
+    seed: number;
+    starts: number;
+    cooling: number;
+    iterations: number;
+    tabu: number;
+    minSize: number;
+    maxSize: number;
+    transform: string;
+    initialField: string;
+    initialSchc: boolean;
+    boundField: string;
+    bound: number;
+    upperField: string;
+    upperBound: number;
+  };
+};
+type RegionalResult = FitSummary & {requested: number; k: number; boundSums?: number[]};
+type DensityResult = {
+  metrics: Pick<FitMetrics, 'totalSS' | 'withinSS' | 'sizes'> & {fit: number};
+  noise: number[];
+  values: number[];
+  groups: number[][];
+  within: number[];
+  originalCenters: number[][];
+  radius: number;
+  tiedEdges: number;
+  tieOrder: string;
+};
+export type MedoidSpectralResult = {
+  metrics: {sizes: number[]};
+  medoids: number[];
+  distances: NonNullable<PartitionResult['distances']> & FitMetrics & {groupSS: number[]};
+  coordinatesOfMedoids?: number[][];
+  statistics: CenterReport & {fields: string[]; originalCenters: number[][]};
+};
+
+type RegionalReportOptions = {
+  bound: number;
+  boundField: string;
+  method: string;
+  minSize: number;
+  distance: string;
+  transform: string;
+};
+
+export type RepairReportOptions = {
+  transform: string;
+  indicator: string;
+  linkage?: string;
+  method: string;
+  distance: string;
+  seed: number;
+  neighbors: number;
+  init: string;
+  starts: number;
+  iterations: number;
+};
+
+type RepairStep = FitSummary & {
+  metrics: FitMetrics & {components: number[]};
+  statistics: {sourceIds?: number[]};
+};
+type Partition18Fit = RepairStep & {
+  spatial: {
+    before: RepairStep;
+    bound?: {field: string; minimum: number; initial: number[]; final: number[]};
+  };
+};
+
+export type DensityReportOptions = {
+  minPts: number;
+  method: string;
+  minSize: number;
+  selection: string;
+  alpha: number;
+  source: string;
+  epsg: number | null;
+  transform: string;
+  distance: string;
+};
+
+export type MedoidSpectralReportOptions = {
+  seedRows: number[];
+  initialization: string;
+  method: string;
+  transform: string;
+  distance: string;
+  affinity: string;
+  sigma: number;
+  neighbors: number;
+  init: string;
+  starts: number;
+  iterations: number;
+  seed: number;
+  samples: number;
+  sampling: number;
+  centroid: number;
+};
+
 export {partitionDefaults,populationFloor};
 export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}: {
   labelFor?: (field: string) => string;
   median: boolean;
-  settings: LegacyRecord;
+  settings: PartitionSettingsData;
   change: (value: LegacyRecord) => void;
   names: string[];
   data: StudyData;
@@ -23,20 +181,20 @@ export function PartitionSettings({labelFor=v=>v,median,settings,change,names,da
   k: number;
 }){
   const t=usePlotText();
-  const opts=settings||partitionDefaults(false,median);
+  const opts: PartitionSettingsData=settings||partitionDefaults(false,median);
   const [choosing,choose]=React.useState(false);
   const enabled=!!opts.boundField||choosing;
   const total=opts.boundField?populationFloor(data.columns[opts.boundField],100):0;
   const share=total>0?+(opts.bound/total*100).toFixed(6):0;
-  const update=(patch: LegacyRecord)=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
-  const select=(field: string,title: string,values: LegacyRecord)=><div>
+  const update=(patch: Partial<PartitionSettingsData>)=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
+  const select=(field: "transform"|"init"|"distance",title: string,values: Record<string,string>)=><div>
     <span>{t(title)}</span>
     <select aria-label={title} disabled={field==='distance'||field==='init'&&(median||!!opts.explain)} data-kmeans-setting={field} value={opts[field]}
       onChange={e=>update({[field]:e.target.value})}>
       {Object.entries<string>(values).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}
     </select>
   </div>;
-  function numeric(field: string,title: string,min: number,max: number | undefined,step: number | 'any'=1){
+  function numeric(field: "bound"|"components"|"starts"|"iterations",title: string,min: number,max: number | undefined,step: number | 'any'=1){
     return <div><span>{t(title)}</span>
       <input aria-label={title} data-kmeans-setting={field} type="number" min={min} max={max}
         step={step} required disabled={field==='starts'&&!!opts.explain} value={opts[field]} onChange={e=>update({[field]:+e.target.value})}/>
@@ -107,11 +265,11 @@ export function PartitionSettings({labelFor=v=>v,median,settings,change,names,da
 type OrderedPartition = PartitionResult & {clusterOrder?: number[]};
 
 function isPartition(result: LegacyRecord): result is OrderedPartition {
-  return ['kmeans','kmedians','ward'].includes(result.model)
+  return typeof result.model==='string' && ['kmeans','kmedians','ward'].includes(result.model)
     && Array.isArray(result.labels) && Array.isArray(result.sizes);
 }
 
-export function moveCluster(r: OrderedPartition,from: number,to: number){
+export function moveCluster<R extends OrderedPartition>(r: R,from: number,to: number){
   if(from===to || from<0 || to<0 || from>=r.k || to>=r.k)return r;
   const order=r.sizes.map((_,i)=>i);
   order.splice(to,0,order.splice(from,1)[0]);
@@ -119,7 +277,7 @@ export function moveCluster(r: OrderedPartition,from: number,to: number){
 }
 
 // The model dialog also passes through regression fits, which have no order.
-export function orderClusters(r: OrderedPartition,order?: number[]): OrderedPartition;
+export function orderClusters<R extends OrderedPartition>(r: R,order?: number[]): R;
 export function orderClusters(r: LegacyRecord,order?: number[]): LegacyRecord;
 export function orderClusters(r: LegacyRecord,order?: number[]){
   if(!order || !isPartition(r))return r;
@@ -137,7 +295,7 @@ export function orderClusters(r: LegacyRecord,order?: number[]){
   return updated;
 }
 
-function ElbowPanel({rows,k,onRefit}: { rows: LegacyRecord[]; k: number; onRefit?: (value: LegacyRecord) => void }){
+function ElbowPanel({rows,k,onRefit}: { rows: ElbowPoint[]; k: number; onRefit?: (value: LegacyRecord) => void }){
   const [n,pick]=React.useState(Math.min(rows.length,k));
   const point=rows[n-1],before=rows[n-2];
   return <details open>
@@ -145,7 +303,7 @@ function ElbowPanel({rows,k,onRefit}: { rows: LegacyRecord[]; k: number; onRefit
     <p>Inspect a point to see the gain from adding one cluster. The current map uses k = {k}.</p>
     <label>Inspect k
       <select aria-label="Inspect k" value={n} onChange={e=>pick(+e.target.value)}>
-        {rows.map(({k}: LegacyRecord)=><option key={k}>{k}</option>)}
+        {rows.map(({k}: ElbowPoint)=><option key={k}>{k}</option>)}
       </select>
     </label>
     {onRefit&&<button type="button" data-apply135="" disabled={n===k||n<2}
@@ -161,8 +319,8 @@ function ElbowPanel({rows,k,onRefit}: { rows: LegacyRecord[]; k: number; onRefit
 }
 
 function Elbow({rows,metric,title,current,pick}: {
-  rows: LegacyRecord[];
-  metric: string;
+  rows: ElbowPoint[];
+  metric: 'within'|'ratio';
   title: string;
   current: number;
   pick: (index: number) => void;
@@ -187,11 +345,11 @@ function Elbow({rows,metric,title,current,pick}: {
 }
 // Keep the order already applied to the map. Centers use the original
 // units, while sums and distances come from the transformed Rust fit.
-export function partitionText(name: string,c: LegacyRecord,r: LegacyRecord,labelFor: (field: string) => string,t: (text: string) => string){
-  const o=c.options??partitionDefaults(),median=c.model==='kmedians';
+export function partitionText(name: string,c: PartitionConfig,r: Partition18Result,labelFor: (field: string) => string,t: (text: string) => string){
+  const o: NonNullable<PartitionConfig["options"]>=c.options??partitionDefaults(),median=c.model==='kmedians';
   const {field,num}=reportCells(t);
   if(c.model==='ward'){
-    const [method,transform,distance]=describe(o);
+    const [method,transform,distance]=describe(o as Parameters<typeof describe>[0]);
     const lines=[field('Method',t(method)),field('Data set',name),field('Observations',r.n),
       field('Number of Clusters',r.k),field('Transformation',t(transform)),field('Distance Function',t(distance))];
     if(o.legacy_ward)lines.push(t('Original GeoDa Ward tie order'));
@@ -201,9 +359,9 @@ export function partitionText(name: string,c: LegacyRecord,r: LegacyRecord,label
     field('Observations',r.n),field('Variables',c.x.map(labelFor).join(', ')),field('Number of Clusters',r.k),
     field('Initialization Method',o.seedRows?.length?t('Initial rows')+' '+o.seedRows.map((v: number)=>v+1).join(', '):
       o.init==='random'?t('Random'):'KMeans++'),
-    field('Initialization Re-runs',r.starts),field('Maximum Iterations',r.max_iterations),field('Seed',c.seed),
+    field('Initialization Re-runs',r.starts),field('Maximum Iterations',r.max_iterations),field('Seed',c.seed!),
     field('Transformation',t(transforms[o.transform as keyof typeof transforms])),field('Distance Function',t(distances[o.distance as keyof typeof distances]))];
-  if(r.boundSums)lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+o.bound));
+  if(r.boundSums)lines.push(field('Minimum Bound',labelFor(o.boundField!)+' ≥ '+o.bound));
   if(r.proportion?.length)lines.push(field('PCA variance explained',r.proportion.map(num).join(', ')));
   return centerReport(lines,r,labelFor,t,median?t('Median'):'',o);
 }
@@ -218,13 +376,13 @@ function reportCells(t: (label: string) => string){
 
 // Original units for centers, transformed inputs for sums of squares.
 // All arrays use the label order returned by the core.
-function centerReport(lines: string[],r: LegacyRecord,labelFor: (field: string) => string,t: (label: string) => string,subtitle: string,o: LegacyRecord){
+function centerReport(lines: string[],r: CenterReport,labelFor: (field: string) => string,t: (label: string) => string,subtitle: string,o: ReportOptions){
   const {field,row,num}=reportCells(t);
   lines.push('',t('Cluster centers · original units')+(subtitle?' ('+subtitle+')':''),
     row([t('Cluster'),t('Count'),...r.x.map(labelFor)]),
     ...r.centers.map((v: number[],i: number)=>row(['C'+(i+1),r.sizes[i],...v.map(num)])),
-    '',field('Total SS',num(r.total)),row([t('Cluster'),t('Within SS'),...(r.boundSums?[labelFor(o.boundField)]:[])]),
-    ...r.groups.map((v: number,i: number)=>row(['C'+(i+1),num(v),...(r.boundSums?[num(r.boundSums[i])]:[])])),
+    '',field('Total SS',num(r.total)),row([t('Cluster'),t('Within SS'),...(r.boundSums?[labelFor(o.boundField!)]:[])]),
+    ...r.groups.map((v: number,i: number)=>row(['C'+(i+1),num(v),...(r.boundSums?[num(r.boundSums![i])]:[])])),
     field('Within SS',num(r.within)),field('Between SS',num(r.between)),field('Between / Total SS',num(r.ratio)));
   const d=r.distances;
   const medoids=!!r.medoids;
@@ -236,7 +394,7 @@ function centerReport(lines: string[],r: LegacyRecord,labelFor: (field: string) 
   return lines.join('\n')+'\n';
 }
 
-export function zoningText(data: StudyData,kind: string,r: LegacyRecord,labelFor: (field: string) => string,t: (label: string) => string){
+export function zoningText(data: StudyData,kind: string,r: ZoningResult,labelFor: (field: string) => string,t: (label: string) => string){
   const {field,num,row}=reportCells(t),m=r.metrics,s=r.statistics,o=r.searchOptions;
   const local={sa:'Simulated Annealing',tabu:'Tabu Search',azp:kind==='maxp'?'Greedy':'AZP'};
   const lines=[field('Method',kind==='maxp'?'max-p':'AZP'),field('Data set',data.name),
@@ -250,7 +408,7 @@ export function zoningText(data: StudyData,kind: string,r: LegacyRecord,labelFor
   if(o.maxSize)lines.push(field('Max Region Size',o.maxSize));
   const limits: [string, number[]][]=[];
   if(o.boundField&&m.lowerSums){
-    lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+num(o.bound)));
+    lines.push(field('Minimum Bound',labelFor(o.boundField!)+' ≥ '+num(o.bound)));
     limits.push([o.boundField,m.lowerSums]);
   }
   if(o.upperField&&m.upperSums){
@@ -265,12 +423,12 @@ export function zoningText(data: StudyData,kind: string,r: LegacyRecord,labelFor
     within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio},labelFor,t,'',o);
 }
 
-export function regionalText(data: StudyData,o: LegacyRecord,method: string,linkage: string | null,weights: string,r: LegacyRecord,labelFor: (field: string) => string,t: (text: string) => string){
+export function regionalText(data: StudyData,o: RegionalReportOptions,method: string,linkage: string | null,weights: string,r: RegionalResult,labelFor: (field: string) => string,t: (text: string) => string){
   const {field,num}=reportCells(t),m=r.metrics,s=r.statistics;
   const lines=[field('Method',method),field('Data set',data.name),field('Observations',data.keys.length),
     field('Weights',t(weights)),field('Requested regions',r.requested),field('Actual regions',r.k)];
   if(linkage)lines.push(field('Linkage',t(linkage)));
-  if(o.bound>0)lines.push(field('Minimum Bound',labelFor(o.boundField)+' ≥ '+num(o.bound)));
+  if(o.bound>0)lines.push(field('Minimum Bound',labelFor(o.boundField!)+' ≥ '+num(o.bound)));
   else if(o.method!=='schc')lines.push(field('Min Region Size',o.minSize??1));
   lines.push(field('Distance Function',t(distances[o.distance as keyof typeof distances])),field('Transformation',t(transforms[o.transform as keyof typeof transforms])));
   return centerReport(lines,{x:s.fields,centers:s.rawCenters,sizes:m.sizes,groups:s.within,
@@ -278,7 +436,7 @@ export function regionalText(data: StudyData,o: LegacyRecord,method: string,link
     boundSums:r.boundSums},labelFor,t,'',o);
 }
 
-export function repairText(data: StudyData,o: LegacyRecord,method: string,weights: string,fit: LegacyRecord,source: boolean,labelFor: (field: string) => string,t: (label: string) => string,outputName: string){
+export function repairText(data: StudyData,o: RepairReportOptions,method: string,weights: string,fit: Partition18Fit,source: boolean,labelFor: (field: string) => string,t: (label: string) => string,outputName: string){
   const {field,num,row}=reportCells(t);
   const r=source?fit.spatial.before:fit;
   const m=r.metrics,s=r.statistics;
@@ -306,13 +464,13 @@ export function repairText(data: StudyData,o: LegacyRecord,method: string,weight
   const bound=fit.spatial.bound;
   if(bound)lines.push(field('Minimum Bound',labelFor(bound.field)+' ≥ '+num(bound.minimum)));
   lines.push('',row([t('Cluster'),t('Connected parts'),...(s.sourceIds?[t('Original')]:[])]),
-    ...m.components.map((v: number,i: number)=>row(['C'+(i+1),v,...(s.sourceIds?[s.sourceIds[i]]:[])])));
+    ...m.components.map((v: number,i: number)=>row(['C'+(i+1),v,...(s.sourceIds?[s.sourceIds![i]]:[])])));
   return centerReport(lines,{x:s.fields,centers:s.rawCenters,sizes:m.sizes,groups:s.within,
     total:m.totalSS,within:m.withinSS,between:m.totalSS-m.withinSS,ratio:m.betweenRatio,
     boundSums:bound?.[source?'initial':'final']},labelFor,t,'',o);
 }
 
-export function densityText(name: string,method: string,o: LegacyRecord,labels: string[],r: LegacyRecord,t: (text: string) => string){
+export function densityText(name: string,method: string,o: DensityReportOptions,labels: string[],r: DensityResult,t: (text: string) => string){
   const {field,num}=reportCells(t);
   const lines=[field('Method',method),field('Data set',name),field('Observations',r.values.length),
     field('Not Clustered',r.noise.length),field('Min Points',o.minPts)];
@@ -330,7 +488,7 @@ export function densityText(name: string,method: string,o: LegacyRecord,labels: 
     total:totalSS,within:withinSS,between:totalSS-withinSS,ratio:fit},(v: string)=>v,t,'',o);
 }
 
-export function medoidSpectralText(data: StudyData,fields: string[],o: LegacyRecord,result: LegacyRecord,labelFor: (field:string)=>string,t: (label: string) => string){
+export function medoidSpectralText(data: StudyData,fields: string[],o: MedoidSpectralReportOptions,result: MedoidSpectralResult,labelFor: (field:string)=>string,t: (label: string) => string){
   const {field,row}=reportCells(t);
   const {medoids,distances:d,statistics:s,metrics:{sizes}}=result;
   const lines=[field('Method',medoids?t('K-Medoids')+' ('+({pam:'FastPAM',clara:'FastCLARA',clarans:'FastCLARANS',classic:'PAM'} as Record<string, string>)[o.method]+')':t('Spectral Clustering')),
@@ -357,7 +515,7 @@ export function medoidSpectralText(data: StudyData,fields: string[],o: LegacyRec
 
 export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,keys,onRefit}: {
   labelFor?: (field: string) => string;
-  result: LegacyRecord;
+  result: Partition18Result;
   onSelect: SelectSlots;
   selected: Set<number>;
   dot: (group: number) => string;
@@ -379,12 +537,12 @@ export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,k
     </text>;
   };
   return <>
-    {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
+    {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r:{...r,relocation:r.relocation},keys,onSelect,selected,dot}}/>}
     {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} / {r.starts} {t('re-runs accepted')} · {t('Best restart')} {r.bestSeed} · {r.iterations} {t('iterations')}</p>}
-    {r.initializations&&<Restarts75 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,onSelect,selected}}/>}
+    {r.initializations&&<Restarts75 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r:{...r,initializations:r.initializations},onSelect,selected}}/>}
     {!r.converged && <p className="md-notice">{t('Iteration limit reached. Increase the maximum to check convergence.')}</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
-    {r.proportion?.length>0 && <p data-sdoh-variance="">{t('PCA variance explained')} · {r.proportion.map((v: number)=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s: number,v: number)=>s+v,0)).toFixed(1)}%</p>}
+    {r.proportion && r.proportion.length>0 && <p data-sdoh-variance="">{t('PCA variance explained')} · {r.proportion.map((v: number)=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s: number,v: number)=>s+v,0)).toFixed(1)}%</p>}
     {r.boundSums && <p data-bound-sums="">{labelFor(r.options.boundField)} · {r.boundSums.map((v: number,i: number)=>'C'+(i+1)+' '+v.toLocaleString()).join(' · ')}</p>}
     {x.length>=2 && x.length<=12 && <details open>
       <summary>{t('Parallel Coordinate Plot · cluster centers')}</summary>

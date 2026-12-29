@@ -1,11 +1,15 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {request,labels} from './Postgis.tsx';
 import {validate,tableName} from './database-input.cjs';
 
-export function useDatabaseTarget(enabled: boolean,create: LegacyRecord){
-  const [target,set]=useState<LegacyRecord | null>(null);
+type DatabaseTargetBatch = {
+  rows: number[];
+};
+
+
+export function useDatabaseTarget(enabled: boolean,create: typeof window.geoTable.createTable | undefined){
+  const [target,set]=useState<Record<string, string> | null>(null);
   useEffect(()=>{
     set(null);
     if(!enabled)return;
@@ -20,7 +24,7 @@ export function useDatabaseTarget(enabled: boolean,create: LegacyRecord){
   return [target,set] as const;
 }
 
-export function DatabaseTarget({target,set,create}: { target: LegacyRecord | null; set: (value: LegacyRecord) => void; create: LegacyRecord }){
+export function DatabaseTarget({target,set,create}: { target: Record<string, string> | null; set: (value: Record<string,string>) => void; create: typeof window.geoTable.createTable | undefined }){
   const t=usePlotText();
   return target?<>{Object.entries(labels).map(([key,label])=><label key={key}>
     {t(label)}<input id={'database-'+key} type={key==='password'?'password':'text'}
@@ -32,13 +36,13 @@ export function DatabaseTarget({target,set,create}: { target: LegacyRecord | nul
     <code>node dist/web-database.cjs 127.0.0.1 5432 4174 --create-tables</code></div>;
 }
 
-export function checkTarget(target: LegacyRecord | null,table: string){
+export function checkTarget(target: Record<string, string> | null,table: string){
   if(!target)throw Error('Enable table creation on the local Web launcher.');
   const issue=validate(target)||tableName(table);
   if(issue)throw Error(issue);
 }
 
-export async function writeDatabase(create: (value: LegacyRecord) => void,epoch: number,rev: number,target: LegacyRecord | null,table: string,batch: LegacyRecord){
+export async function writeDatabase(create: typeof window.geoTable.createTable | undefined,epoch: number|string,rev: number|string|null,target: Record<string, string> | null,table: string,batch: DatabaseTargetBatch){
   checkTarget(target,table);
   const input={...target,table,batch};
   let result;

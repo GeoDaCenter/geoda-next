@@ -3,6 +3,27 @@ import React,{useMemo,useState} from 'react';
 import {compare55,update55} from './hierarchy55.mjs';
 import {describe} from './Hierarchy18.tsx';
 
+type Compare55Step = {
+  pair: number[];
+  groups: number[][];
+};
+
+type Compare55Result = {
+  options: {transform: string; linkage: string; distance: string};
+  x: string[];
+  labels: number[];
+  k: number;
+  ratio: number;
+};
+
+type Compare55Base = Compare55Result & {
+  x: string[];
+  options: {transform: string};
+  labels: number[];
+  ratio: number;
+};
+
+
 const fmt=(v: number)=>v.toFixed(5);
 const rules={
   single:'min(u, v)',
@@ -12,7 +33,7 @@ const rules={
 };
 
 export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
-  step: LegacyRecord;
+  step: Compare55Step;
   next: LegacyRecord;
   linkage: string;
   keys: string[];
@@ -43,11 +64,11 @@ export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
   </details>;
 }
 
-function caption(r: LegacyRecord){
+function caption(r: Compare55Result){
   return [r.k+' clusters',...describe(r.options)].join(' · ');
 }
-export function SensitiveCut55({result:r,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
-  const [base,keep]=useState<LegacyRecord | null>(null);
+export function SensitiveCut55({result:r,onSelect}: { result: Compare55Result; onSelect: SelectSlots }){
+  const [base,keep]=useState<Compare55Base | null>(null);
   const stat=useMemo(()=>base&&compare55(base.labels,r.labels),[base,r.labels]);
   const select=(slots: number[])=>onSelect(slots,'replace');
   return <section style={{border:'1px solid #c5d8e8',borderRadius:8,padding:12,margin:'12px 0'}} data-cuts-compare={[r.options.transform,r.options.linkage,r.options.distance,r.k].join("-")}>

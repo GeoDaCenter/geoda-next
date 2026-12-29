@@ -3,25 +3,37 @@ import React,{useEffect,useRef,useState} from 'react';
 import {EmbeddingPlot} from './EmbeddingPlot.tsx';
 import {usePlotText} from './locale.tsx';
 
+type SneProgressPending = {closed?: boolean; stop?: boolean};
+type SneProgressSpec = {options?: {iterations?: number}; model: string; method?: string};
+type SneProgressAnswer = {
+  iteration: number;
+  maxIterations: number;
+  lastError?: {error: number; iteration: number};
+  preview?: number[][];
+  stopping?: boolean;
+};
+type SneProgressTask = {progress: SneProgressAnswer | null; stop: () => void};
+
 // Request a bounded slice at a time. Only the final reply is a savable fit.
 // Closing the view discards its job while Stop evaluates the last complete step.
 export function useSneRun(run: RunModel,id: string){
-  const pending=useRef<LegacyRecord>(null);
-  const [progress,update]=useState<LegacyRecord | null>(null);
+  const pending=useRef<SneProgressPending>(null);
+  const [progress,update]=useState<SneProgressAnswer | null>(null);
   useEffect(()=>()=>{if(pending.current)pending.current.closed=true},[id]);
   function stop(){
     if(!pending.current)return;
     pending.current.stop=true;
     update(prev=>prev&&{...prev,stopping:true});
   }
-  async function fit(spec: LegacyRecord){
+  async function fit(requestData: LegacyRecord):Promise<LegacyRecord>{
+    const spec=requestData as SneProgressSpec;
     const job={id,token:crypto.randomUUID()};
     const session: {closed?:boolean; stop?:boolean}=pending.current={};
     const request=(action: string)=>run({model:spec.model,method:spec.method,job:{...job,action}});
-    update({iteration:0,maxIterations:spec.options.iterations});
+    update({iteration:0,maxIterations:spec.options!.iterations!});
     let finished=false;
     try{
-      let answer=await run({...spec,job:{...job,action:'start'}});
+      let answer=await run({...spec,job:{...job,action:'start'}}) as SneProgressAnswer;
       let paint=0;
       while(answer?.iteration){
         if(session.closed)throw Error('Expired t-SNE window');
@@ -29,7 +41,7 @@ export function useSneRun(run: RunModel,id: string){
           update(answer);
           paint=performance.now()+70;
         }
-        answer=await request(session.stop?'finish':'advance');
+        answer=await request(session.stop?'finish':'advance') as SneProgressAnswer;
       }
       finished=true;
       return answer;
@@ -45,7 +57,7 @@ export function useSneRun(run: RunModel,id: string){
 }
 
 export function SneProgress({task,data,fields,selected,style,pointColors}: {
-  task: LegacyRecord;
+  task: SneProgressTask;
   data: StudyData;
   fields: string[];
   selected: Set<number>;
@@ -53,7 +65,7 @@ export function SneProgress({task,data,fields,selected,style,pointColors}: {
   pointColors: string[] | undefined;
 }){
   const t=usePlotText();
-  const {iteration,maxIterations,lastError,preview,stopping}=task.progress;
+  const {iteration,maxIterations,lastError,preview,stopping}=task.progress!;
   return <>
     <div className="abar" data-sne-progress={iteration}>
       <span>{t('Iteration')} {iteration} / {maxIterations}</span>

@@ -1,7 +1,7 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import { views, steps, config } from './trajectory12.cjs';
 
-export async function replayBrush(ctx: LegacyRecord, test: (label: string, action?: () => void) => Promise<void>, check: (condition: unknown, label: string) => void, records: LegacyRecord) {
+export async function replayBrush(ctx: BrowserContext, test: (label: string, action?: () => void) => Promise<void>, check: (condition: unknown, label: string) => void, records: Record<string, { bins: number[]; keys: string[] }>) {
   await ctx.analyze(config);
   await ctx.settled();
   const events = [];

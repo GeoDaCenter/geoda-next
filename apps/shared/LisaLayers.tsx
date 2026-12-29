@@ -1,3 +1,4 @@
+import type {RunModel} from './types.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {MapHost} from './MapWindow.tsx';
@@ -5,16 +6,57 @@ import {usePlotText} from './locale.tsx';
 import add from '../../assets/icons/24x24/39.png';
 import settings from '../../assets/icons/24x24/40.png';
 
+type LisaLayersScene = {
+  extent: number[];
+  overlays: Record<
+    string,
+    {polygons: [number, number[][][]][]; points: number[][]; colors: number[][]}
+  >;
+};
+
+type LisaLayersLayer = {
+  appearance: {visible: boolean; outline: number[]; boundary: string; radius: number; fill: number[]};
+  id: string;
+  opacity: number;
+  name: string;
+};
+
+type LisaLayersGeometry = {
+  points: number[][];
+  colors: number[][];
+  polygons: [number, string][];
+};
+
+export type LisaLayersGeo = {
+  extent?: number[];
+};
+
+type LisaLayersDisplay = {
+  epoch: number | string;
+  run: RunModel;
+  warn: (message: string) => void;
+};
+
+type LisaLayersLive = LisaLayersDisplay;
+
+type LisaLayersLayerItem = LisaLayersLayer & {
+  active: boolean;
+  rows: number[];
+  visible: boolean;
+  id: string;
+};
+
+
 const rgb=(c: number[])=>'rgb('+c.join(',')+')';
 
 // The project normalizes all layers to one extent. LISA has its own camera,
 // so first put the overlay coordinates back into the result's map units.
-function projectLayers(scene: LegacyRecord | null,extent: number[],canvasWidth: number,canvasHeight: number){
+function projectLayers(scene: LisaLayersScene | null,extent: number[],canvasWidth: number,canvasHeight: number){
   if(!scene||!extent)return {};
   const [left,top,width,height]=extent,[x,y,w,h]=scene.extent;
   const point=([u,v]: number[])=>[canvasWidth*(x+u*w-left)/width,canvasHeight*(y+v*h-top)/height].map(n=>+n.toFixed(3));
   return Object.fromEntries(Object.entries<{polygons:[number,number[][][]][]; points:number[][]; colors:number[][]}>(scene.overlays).map(([id,{polygons,points,colors}])=>[id,{
-    polygons:polygons.map(([slot,rings])=>[slot,rings.map((r: number[][])=>'M'+r.map(point).join('L')+'Z').join('')]),
+    polygons:polygons.map(([slot,rings])=>[slot,rings.map((r: number[][])=>'M'+r.map(point).join('L')+'Z').join('')] as [number,string]),
     points:points.map(([slot,u,v])=>[slot,...point([u,v])]),colors
   }]));
 }
@@ -58,7 +100,7 @@ export function perimeter(polygons: [number,string][],outline: number[],id: stri
   return {artwork,draw};
 }
 
-function layerModel(layer: LegacyRecord,geometry: LegacyRecord,z: number,prefix: string){
+function layerModel(layer: LisaLayersLayer,geometry: LisaLayersGeometry,z: number,prefix: string){
   const {colors,points,polygons}=geometry;
   const style=layer.appearance;
   const stroke=style?.visible===false?'none':rgb(style?.outline??[115,135,146]);
@@ -92,12 +134,12 @@ function layerModel(layer: LegacyRecord,geometry: LegacyRecord,z: number,prefix:
   return {artwork,draw};
 }
 
-export function useLisaLayers({geo,split}: {geo:LegacyRecord; split?:LegacyRecord | boolean | null},display: LegacyRecord,z: number,canvasWidth=584,canvasHeight=370){
+export function useLisaLayers({geo,split}: {geo:LisaLayersGeo; split?:LegacyRecord | boolean | null},display: LisaLayersDisplay,z: number,canvasWidth=584,canvasHeight=370){
   const t=usePlotText();
   const prefix=React.useId();
-  const layers=useContext(MapHost)?.layers;
-  const [scene,receive]=useState<LegacyRecord | null>(null);
-  const live=useRef<LegacyRecord | null>(undefined);
+  const layers=useContext(MapHost)?.layers as LisaLayersLayerItem[]|undefined;
+  const [scene,receive]=useState<LisaLayersScene | null>(null);
+  const live=useRef<LisaLayersLive | null>(undefined);
   live.current=display;
   const enabled=!!layers?.length&&!split;
   const fetch=enabled&&layers.length>1&&!!geo.extent;
@@ -105,18 +147,18 @@ export function useLisaLayers({geo,split}: {geo:LegacyRecord; split?:LegacyRecor
     if(!fetch)return;
     let current=true;
     live.current!.run({model:'lisa_layers',action:'snapshot'}).then((value: LegacyRecord)=>{
-      if(current)receive(value);
+      if(current)receive(value as LisaLayersScene);
     }).catch((e: Error)=>{if(current)live.current!.warn(e.message)});
     return ()=>{current=false};
   },[fetch,display.epoch]);
   const extent=geo.extent?.join();
-  const shapes=useMemo(()=>projectLayers(scene,geo.extent,canvasWidth,canvasHeight),[scene,extent,canvasWidth,canvasHeight]);
+  const shapes=useMemo(()=>projectLayers(scene,geo.extent!,canvasWidth,canvasHeight),[scene,extent,canvasWidth,canvasHeight]);
   const signature=enabled?JSON.stringify(layers):'';
   const stack=useMemo(()=>{
-    const below: LegacyRecord[]=[],above: LegacyRecord[]=[];
-    const index=layers?.findIndex((l: LegacyRecord)=>l.active)??-1;
+    const below: ReturnType<typeof layerModel>[]=[],above: ReturnType<typeof layerModel>[]=[];
+    const index=layers?.findIndex((l: LisaLayersLayerItem)=>l.active)??-1;
     if(!enabled||index<0)return {below,above,opacity:1};
-    layers.forEach((layer: LegacyRecord,i: number)=>{
+    layers.forEach((layer: LisaLayersLayerItem,i: number)=>{
       if(!layer.active&&layer.visible&&shapes[layer.id]){
         (i<index?below:above).push(layerModel(layer,shapes[layer.id],z,prefix));
       }
@@ -128,7 +170,7 @@ export function useLisaLayers({geo,split}: {geo:LegacyRecord; split?:LegacyRecor
   },[signature,shapes,z]);
   function tool(action: string,icon: string,name: string){
     return <button type="button" data-lisa-tool={action} aria-label={t(name)} title={t(name)} aria-haspopup="dialog"
-      disabled={action==='add'&&layers.length>=20}
+      disabled={action==='add'&&layers!.length>=20}
       onClick={()=>Promise.resolve(display.run({model:'lisa_layers',action})).catch(e=>display.warn(e.message))}>
       <img alt="" src={icon}/>
     </button>;

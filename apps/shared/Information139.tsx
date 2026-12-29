@@ -2,17 +2,36 @@ import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {information139} from './information139.mjs';
 
+type Information139Result = import('./Validity22.tsx').Validity22Result;
+
+type Information139AllItem = {
+  contribution: number;
+};
+
+type ObservedCell = {
+  i: number;
+  j: number;
+  observed: number;
+};
+
+type Information139RowItem = ObservedCell & {
+  j: number;
+  contribution: number;
+  observed: number;
+};
+
+
 const fmt=(v: number)=>v.toFixed(6);
 
-function CellTable({r,select}: { r: LegacyRecord; select: (index: number, other: number | null, event: React.MouseEvent) => void }){
+function CellTable({r,select}: { r: Information139Result; select: (index: number, other: number | null, event: React.MouseEvent) => void }){
   const [bits,unit]=useState(false),[at,choose]=useState([0,0]);
   const m=useMemo(()=>information139(r.comparison.counts,bits),[r.comparison.counts,bits]);
   const {origin:a,target:b}=r;
   const now=m.terms[at[0]][at[1]],all=m.terms.flat();
-  const bottom=all.reduce((best: LegacyRecord,c: LegacyRecord)=>best.contribution<c.contribution?best:c);
-  const top=all.reduce((best: LegacyRecord,c: LegacyRecord)=>best.contribution>c.contribution?best:c);
+  const bottom=all.reduce((best: Information139AllItem,c: Information139AllItem)=>best.contribution<c.contribution?best:c);
+  const top=all.reduce((best: Information139AllItem,c: Information139AllItem)=>best.contribution>c.contribution?best:c);
   const max=Math.max(Math.abs(bottom.contribution),Math.abs(top.contribution),1e-12);
-  function inspect(c: LegacyRecord,e: React.MouseEvent){
+  function inspect(c: ObservedCell,e: React.MouseEvent){
     choose([c.i,c.j]);
     if(c.observed)select(c.i,c.j,e);
   }
@@ -35,9 +54,9 @@ function CellTable({r,select}: { r: LegacyRecord; select: (index: number, other:
     <div style={{overflow:'auto',maxHeight:370}}>
       <table className="matrix22">
         <thead><tr><th>Origin ↓</th>{b.ids.map((id: string,j: number)=><th key={j}>{id}</th>)}<th>Row sum of terms</th></tr></thead>
-        <tbody>{m.terms.map((row: LegacyRecord[],i: number)=><tr key={i}>
+        <tbody>{m.terms.map((row: Information139RowItem[],i: number)=><tr key={i}>
           <th><button type="button" data-origin139={i+1} onClick={e=>select(i,null,e)}>{a.ids[i]}</button></th>
-          {row.map((c: LegacyRecord)=><td key={c.j} style={{background:tint(c.contribution)}}>
+          {row.map((c: Information139RowItem)=><td key={c.j} style={{background:tint(c.contribution)}}>
             <button type="button" data-intersect139={(i+1)+'-'+(c.j+1)} aria-pressed={c===now}
               style={{background:'transparent',outline:c===now?'2px solid #234167':undefined}}
               title={'Contribution '+fmt(c.contribution)} onClick={e=>inspect(c,e)}>{c.observed}</button>

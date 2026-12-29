@@ -2,6 +2,20 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React, {useState} from 'react';
 
+type RegressionToolsConfig = {
+  x: string[];
+  y?: string;
+  weights?: string;
+  options?: LegacyRecord;
+  csr?: boolean;
+};
+type RegressionToolsLast = {key: string; download?: string; error?: string; output?: unknown};
+
+type RegressionToolsValue = {
+  diagnostics: LegacyRecord[];
+};
+
+
 const tools = {
   dgp: 'Simulate a sample', monte_carlo: 'Monte Carlo experiment',
   diagnostics: 'Model diagnostics', wald: 'Wald restrictions on this fit',
@@ -9,7 +23,7 @@ const tools = {
   i_multipliers: 'Individual multipliers'
 };
 
-function defaults(tool: string, x: number[]) {
+function defaults(tool: string, x: string[]) {
   switch (tool) {
     case 'wald': return {r:[[0, 1, ...x.slice(1).map(()=>0)]], q:[0]};
     case 'diagnostics': return {spat_diag:true, moran:true, white_test:true};
@@ -21,13 +35,13 @@ function defaults(tool: string, x: number[]) {
   }
 }
 
-export function RegressionTools({config,run,hasWeights}: { config: LegacyRecord; run: RunModel; hasWeights: boolean }) {
+export function RegressionTools({config,run,hasWeights}: { config: RegressionToolsConfig; run: RunModel; hasWeights: boolean }) {
   const {x,y}=config;
   const [tool,choose]=useState('dgp');
   const [input,setInput]=useState<string | null>(null);
   const [graph,setGraph]=useState(config.weights==='none'?'rook':config.weights);
   const [busy,setBusy]=useState(false);
-  const [last,setLast]=useState<LegacyRecord | null>(null);
+  const [last,setLast]=useState<RegressionToolsLast | null>(null);
   const body=input??JSON.stringify(defaults(tool,x),null,2);
   const key=JSON.stringify([tool,body,graph,config]);
   const result=last?.key===key?last:null;
@@ -38,14 +52,14 @@ export function RegressionTools({config,run,hasWeights}: { config: LegacyRecord;
       const spec=tool==='wald'?{...config,options:{...config.options,wald:options}}:
         {model:tool,weights:graph,...(graph==='csr'&&{csr:config.csr}),options,...(['dgp','monte_carlo'].includes(tool)?{x}:
           tool==='diagnostics'?{x,y}:tool==='likelihood_ratio'?{y}:{})};
-      const value=await run(spec);
+      const value=await run(spec) as RegressionToolsValue;
       const output=tool==='wald'?value.diagnostics.at(-1):value;
       setLast({key,output,download:JSON.stringify({spec,output},null,2)});
     }catch(e){setLast({key,error:errorMessage(e)||String(e)});}
     finally{setBusy(false);}
   }
   function download(){
-    const url=URL.createObjectURL(new Blob([result!.download],{type:'application/json'}));
+    const url=URL.createObjectURL(new Blob([result!.download!],{type:'application/json'}));
     const link=document.createElement('a');
     link.href=url; link.download=tool+'.json'; link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);

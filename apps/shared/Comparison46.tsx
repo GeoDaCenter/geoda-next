@@ -2,6 +2,24 @@ import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState} from 'react';
 import {rankTests,classTable,comparisonValues} from './comparison46.mjs';
+
+type Comparison46Result = {
+  inference: Record<string, number> & {joinPopulation?: number; fdr: number};
+  p: number[];
+};
+
+type ComparisonSide = {
+  keys: string[];
+  result: {fields: string[]; extra?: {label: string}[]};
+  view: {legends: Record<string, {i: number; label: string}[]>};
+};
+type Comparison46Pair = {left: ComparisonSide; right: ComparisonSide; type: string};
+
+
+type InferenceCutoff = {
+  cutoff: number;
+};
+
 const fmt=(x: number)=>String(+x.toPrecision(7));
 const colors={alpha:'Unadjusted',bonferroni:'Bonferroni',fdr:'FDR'};
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace';
@@ -35,11 +53,11 @@ const css=`
 .lisa46 .cross46 span{font-size:11px;color:#9a4309}
 `;
 export function Ranking46({result,keys,selected,onSelect,save}: {
-  result: LegacyRecord;
+  result: Comparison46Result;
   keys: string[];
   selected: number[];
   onSelect: SelectSlots;
-  save: (extra: LegacyRecord) => void;
+  save: (extra: LegacyRecord[]) => void;
 }){
   const t=usePlotText();
   const {p,inference}=result;
@@ -84,7 +102,7 @@ export function Ranking46({result,keys,selected,onSelect,save}: {
   </div>;
 }
 
-function ComparisonRows({pair,selected,onSelect}: { pair: LegacyRecord; selected: number[]; onSelect: SelectSlots }){
+function ComparisonRows({pair,selected,onSelect}: { pair: Comparison46Pair; selected: number[]; onSelect: SelectSlots }){
   const {left,right,type}=pair;
   const [start,seek]=useState(0);
   const at=Math.min(start,Math.floor((selected.length-1)/25)*25);
@@ -96,7 +114,7 @@ function ComparisonRows({pair,selected,onSelect}: { pair: LegacyRecord; selected
       <table aria-label="Paired values">
         <thead><tr><th>Row key</th>{sides.map(({result},j)=><React.Fragment key={j}>
           <th>{j?'Linked':'Main'}</th>{result.fields.map((f: string)=><th key={f}>{f}</th>)}
-          {result.extra?.length>0&&<th>{result.extra[0].label}</th>}
+          {result.extra?.length&&<th>{result.extra[0].label}</th>}
           <th>z</th><th>Lag</th><th>Statistic</th><th>p</th>
         </React.Fragment>)}</tr></thead>
         {/* Web sends Uint32Array. Its own map would coerce each JSX row to a number. */}
@@ -105,7 +123,7 @@ function ComparisonRows({pair,selected,onSelect}: { pair: LegacyRecord; selected
           {sides.map((side,j)=>{
             const v=comparisonValues(side,type,i);
             return <React.Fragment key={j}>
-              <td>{side.view.legends[type].find((row: LegacyRecord)=>row.i===v.category)?.label}</td>
+              <td>{side.view.legends[type].find((row)=>row.i===v.category)?.label}</td>
               {v.inputs.map((value: number,k: number)=><td key={k}>{number(value)}</td>)}
               {'derived' in v&&<td>{number(v.derived)}</td>}
               <td>{number(v.z)}</td><td>{number(v.lag)}</td><td>{number(v.local)}</td><td>{number(v.p)}</td>
@@ -123,14 +141,14 @@ function ComparisonRows({pair,selected,onSelect}: { pair: LegacyRecord; selected
 }
 
 export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='cluster',pair}: {
-  a: LegacyRecord;
-  b: LegacyRecord;
+  a: InferenceCutoff;
+  b: InferenceCutoff;
   selected: number[];
   onSelect: SelectSlots;
   leftTitle: string;
   rightTitle: string;
   type?: string;
-  pair?: LegacyRecord | null;
+  pair?: Comparison46Pair | null;
 }){
   const {cells,left,right,omitted}=useMemo(()=>classTable(a,b,type),[a,b,type]);
   const marked=new Set(selected);
@@ -151,7 +169,7 @@ export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='c
         {row.map((slots: number[],j)=>cell(slots,i+'-'+j))}
         {cell(row.flat(),i+'-all')}
       </tr>)}
-      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row: LegacyRecord)=>row[j]),'all-'+j))}
+      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row: number[])=>row[j]),'all-'+j))}
         {cell(cells.flat(2),'all-all')}</tr>
       </tbody>
     </table>

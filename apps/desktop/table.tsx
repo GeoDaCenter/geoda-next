@@ -1,4 +1,3 @@
-import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/appearance.mjs';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -6,22 +5,40 @@ import { createRoot } from 'react-dom/client';
 import { StandaloneGrid } from '../shared/Shape17.tsx';
 import { Grid } from '../shared/Grid.tsx';
 import {readTablePreview} from '../shared/DataTools.mjs';
+
+type TableOptions = {
+  pageFlags?: {keys: string[]; flags: boolean[]};
+  epoch: number;
+  rev: string;
+};
+
+type TableMessage = import('../shared/Grid.tsx').GridMessage;
+
+export type TableSnapshot = import('../shared/Grid.tsx').GridStats &
+  TableOptions & {
+    analysisId: number;
+    name: string;
+    epoch: number;
+    rev: string;
+    seq: string;
+  };
+
 const client = window.geoTable;
 client.onReview(readTablePreview);
 // Consume the matching page flags delivered with this exact revision.
 // A sort/page change still goes through the regular, validated IPC route.
-function pageClient({ epoch, rev, pageFlags }: LegacyRecord) {
+function pageClient({ epoch, rev, pageFlags }: TableOptions) {
   if (!pageFlags) return client;
-  let receive: (page: LegacyRecord) => void;
+  let receive: (page: import('../shared/Grid.tsx').GridNext) => void;
   return {
     // Cached flags only replace the matching page request. Preserve every
     // other table action, including weights, menu commands and exports.
     ...client,
-    onPage(callback: (page: LegacyRecord) => void) {
+    onPage(callback: (page: import('../shared/Grid.tsx').GridNext) => void) {
       receive = callback;
       return client.onPage(callback);
     },
-    send(message: LegacyRecord) {
+    send(message: TableMessage) {
       if (
         message.op === 'flags' &&
         message.epoch === epoch &&
@@ -36,10 +53,10 @@ function pageClient({ epoch, rev, pageFlags }: LegacyRecord) {
 }
 
 function Table() {
-  const [stats, setStats] = useState<LegacyRecord | null>(null);
+  const [stats, setStats] = useState<TableSnapshot | null>(null);
   useLayoutEffect(
     () =>
-      client.onStats((next: LegacyRecord) => {
+      client.onStats((next: TableSnapshot) => {
         const title = (next.analysisId ? 'Table · LISA · ' : 'Table · ') + next.name;
         if (document.title !== title) document.title = title;
         setStats((prior) => {

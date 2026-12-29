@@ -1,8 +1,24 @@
-import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
+import type {StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {pairInspector} from './pairs66.mjs';
 import {usePlotText} from './locale.tsx';
 import {transformLabels,number} from './pca35.mjs';
+
+type InspectFit66Result = {
+  mds: {
+    history: {
+      objective: number[];
+      scoresSquared: number[];
+      power: number[][][];
+      movement: number[];
+      total: number;
+      target: string;
+    };
+    converged: boolean;
+  };
+  coordinates: number[][];
+};
+
 
 const style=`
 .fit66{margin:8px 0;padding:10px;border:1px solid #d3e1eb;border-radius:6px;background:#f7fafc;font-variant-numeric:tabular-nums}
@@ -24,7 +40,7 @@ function Numbers({items}: { items: [string,number][] }){
 function Series({values,start,values2,objective}: {
   values: number[];
   start: number;
-  values2: number[];
+  values2: (number|null)[];
   objective?: boolean;
 }){
   const t=usePlotText();
@@ -51,7 +67,7 @@ function Series({values,start,values2,objective}: {
   </div>;
 }
 
-function Convergence({result}: { result: LegacyRecord }){
+function Convergence({result}: { result: InspectFit66Result }){
   const t=usePlotText();
   const {objective,power,movement,scoresSquared,total,target}=result.mds.history;
   const [axis,choose]=useState(0);
@@ -73,7 +89,7 @@ function Convergence({result}: { result: LegacyRecord }){
 
 export function InspectFit({data,result,fields,transform,onSelect,selected}: {
   data: StudyData;
-  result: LegacyRecord;
+  result: InspectFit66Result;
   fields: string[];
   transform: string;
   onSelect: SelectSlots;

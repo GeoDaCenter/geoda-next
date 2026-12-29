@@ -1,9 +1,19 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {interval135,table135} from './elbow135.mjs';
 
+export type ElbowPoint = {
+  k: number;
+  within: number;
+  ratio: number;
+};
+type Elbow135Result = ElbowPoint & {
+  gain: number | null;
+  relative: number;
+};
+
+
 const value=(n: number | null,d=6)=>n==null?'—':n.toFixed(d);
-function CompareGain({rows}: { rows: LegacyRecord[] }){
+function CompareGain({rows}: { rows: ElbowPoint[] }){
   const n=rows.length;
   const [bounds,set]=useState(n>=15?[5,8,15]:[1,Math.ceil(n/2),n]);
   const [a,b,c]=bounds;
@@ -26,7 +36,7 @@ function CompareGain({rows}: { rows: LegacyRecord[] }){
   </>;
 }
 
-export function Elbow135({rows,current,pick}: { rows: LegacyRecord[]; current: number; pick: (value: number) => void }){
+export function Elbow135({rows,current,pick}: { rows: ElbowPoint[]; current: number; pick: (value: number) => void }){
   return <details data-gains135="">
     <summary>Evolution of fit · compare changes in BSS / TSS</summary>
     <p>Gain is the difference in fit. Relative change divides the gain by the earlier fit.
@@ -34,7 +44,7 @@ export function Elbow135({rows,current,pick}: { rows: LegacyRecord[]; current: n
     {rows.length>=3&&<CompareGain rows={rows}/>}
     <div style={{maxHeight:270,overflow:'auto'}}>
       <table><thead><tr><th>k</th><th>WSS</th><th>BSS / TSS</th><th>Gain</th><th>Relative %</th></tr></thead>
-        <tbody>{table135(rows).map((r: LegacyRecord)=><tr key={r.k} data-curve135={r.k}>
+        <tbody>{table135(rows).map((r: Elbow135Result)=><tr key={r.k} data-curve135={r.k}>
           <td><button type="button" aria-pressed={r.k===current} onClick={()=>pick(r.k)}>{r.k}</button></td>
           <td>{value(r.within,3)}</td><td>{value(r.ratio)}</td><td>{value(r.gain)}</td><td>{value(r.relative,3)}</td>
         </tr>)}</tbody>

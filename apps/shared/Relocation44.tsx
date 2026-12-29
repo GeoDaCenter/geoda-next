@@ -1,11 +1,49 @@
 import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
+
+type Relocation44Opts = {
+  seedRows?: number[];
+  explain?: boolean;
+  iterations: number;
+};
+
+export type Relocation44Result = {
+  relocation: {
+    rows: number[][];
+    steps: {
+      labels: number[];
+      moved: number[];
+      sizes: number[];
+      next: number[][];
+      groups: number[];
+      centers: number[][];
+      distances: number[][];
+      errors: number[];
+      within: number;
+      ratio: number;
+    }[];
+    seeds: number[];
+    draws: {probabilities: number[]; chosen: number; draws: number}[];
+    mean: number[];
+  };
+  x: string[];
+  labels: number[];
+  total: number;
+};
+
+type Relocation44Step = {
+  labels: number[];
+  centers: number[][];
+  next: number[][];
+  moved: number[];
+};
+
 const num=(v: number)=>v.toFixed(3);
 const pct=(v: number)=>(100*v).toFixed(2)+'%';
 const pair=(v: number[])=>'('+v.map(num).join(', ')+')';
 
 export function RelocationSettings({opts,update,keys,k}: {
-  opts: LegacyRecord;
+  opts: Relocation44Opts;
   update: (value: LegacyRecord) => void;
   keys: string[];
   k: number;
@@ -33,8 +71,8 @@ export function RelocationSettings({opts,update,keys,k}: {
 }
 
 function Allocation({r,step,keys,colors,selected,onSelect}: {
-  r: LegacyRecord;
-  step: LegacyRecord;
+  r: Relocation44Result;
+  step: Relocation44Step;
   keys: string[];
   colors: string[];
   selected: Set<number>;
@@ -72,7 +110,7 @@ function Allocation({r,step,keys,colors,selected,onSelect}: {
 }
 
 export function Relocation44({r,keys,onSelect,selected,dot}: {
-  r: LegacyRecord;
+  r: Relocation44Result;
   keys: string[];
   onSelect: SelectSlots;
   selected: Set<number>;
@@ -81,7 +119,7 @@ export function Relocation44({r,keys,onSelect,selected,dot}: {
   const {steps,draws,mean,rows,seeds}=r.relocation;
   const [index,go]=useState(0);
   const current=Math.min(index,steps.length-1),step=steps[current];
-  const colors=seeds.map((_: unknown,g: number)=>dot(r.labels[steps.at(-1).labels.indexOf(g)]));
+  const colors=seeds.map((_: unknown,g: number)=>dot(r.labels[steps.at(-1)!.labels.indexOf(g)]));
   const select=(slots: number[])=>onSelect(slots,'replace');
   return <section data-relocation="" style={{border:'1px solid #d2e1ea',padding:12,borderRadius:8}}>
     <strong>Iterative relocation</strong>

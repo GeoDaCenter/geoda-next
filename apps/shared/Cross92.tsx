@@ -1,12 +1,34 @@
-import type {SelectSlots, LegacyRecord, RunModel} from './types.ts';
+import type {Neighbor28Config} from './Neighbor28.tsx';
+import type {SelectSlots, RunModel} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useState,useMemo} from 'react';
 import {screen} from './lisa26.mjs';
 import {Knn28} from './Neighbor28.tsx';
 
+type Cross92Result = {
+  breaks: CrossPoint[];
+  noColocation: boolean;
+  fields: string[];
+};
+
+type CrossPoint = {
+  at: number;
+  k: number;
+};
+
+type Cross92Knn = Neighbor28Config & {
+  k: number;
+};
+
+type Cross92Reference = {
+  inference: {tested: number};
+  labels: string[];
+};
+
+
 const weightTitle=(name: string,k?: unknown)=>name==='@knn'?k+' nearest neighbors':name==='@rook'?'Rook':name||'Queen';
-const category=(result: LegacyRecord)=>{
-  const low=(x: LegacyRecord)=>x.at<=x.k/2;
+const category=(result: Cross92Result)=>{
+  const low=(x: CrossPoint)=>x.at<=x.k/2;
   const [x,y]=result.breaks;
   if(!result.noColocation)return low(x)?2:1;
   return low(x)?low(y)?2:3:low(y)?4:1;
@@ -18,10 +40,10 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
   run: RunModel;
   name: string;
   weightNames: string[];
-  knn: LegacyRecord;
+  knn: Cross92Knn;
   execute: (callback: () => void) => void;
   disabled: boolean;
-  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
+  geo: React.ComponentProps<typeof Panel>['geo']; keys: string[]; selected: number[]; onSelect: SelectSlots; result: React.ComponentProps<typeof Panel>['result']; view:{cores:number[];cutoff:number;legends:React.ComponentProps<typeof Panel>['view']['legends']}; [attribute: string]: unknown;
 }){
   const {result,view,onSelect}=props;
   const multi=result.fields.length>1&&!result.noColocation;
@@ -30,7 +52,7 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
   const [weights,pick]=useState(name);
   const [geo,configure]=useState(knn);
   const [alpha,set]=useState(.01),[adjust,correct]=useState(multi);
-  const [reference,accept]=useState<LegacyRecord | null>(null),[code,select]=useState(multi?0:category(result));
+  const [reference,accept]=useState<Cross92Reference | null>(null),[code,select]=useState(multi?0:category(result));
   const standard=useMemo(()=>reference&&screen(reference,adjust?alpha/reference.inference.tested:alpha),[reference,alpha,adjust]);
   const groups=useMemo(()=>{
     if(!standard)return null;
@@ -44,7 +66,7 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
       const params: Record<string,unknown>={kind:multi?'gearyMulti':'lisa26',fields,alpha,permutations,seed,ranges};
       if(weights==='@knn')params.knn=geo;
       const next=await run({model:'weights22',options:{name:weights==='@knn'?'':weights,action:'lisa',params}});
-      accept(next);
+      accept(next as Cross92Reference);
     });
   }
   return <section className="compare92">
@@ -56,7 +78,7 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
           {weightOptions(weightNames).map(k=><option key={k} value={k}>{k==='@knn'?'K-Nearest Neighbors…':weightTitle(k)}</option>)}
         </select>
       </label>
-      {weights==='@knn'&&<Knn28 config={geo} prefix="comparison92" change={v=>{accept(null);configure(v)}}/>}
+      {weights==='@knn'&&<Knn28 config={geo} prefix="comparison92" change={v=>{accept(null);configure(v as Cross92Knn)}}/>}
       <button id="compare92" className="lisa-main" onClick={compare}>Compare</button>
       {reference&&<>
         <label>Comparison α<select id="alpha92" value={alpha} onChange={e=>set(+e.target.value)}>

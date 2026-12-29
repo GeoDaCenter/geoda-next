@@ -4,10 +4,35 @@ import React,{useMemo,useState} from 'react';
 import {periodLabel} from './time20.mjs';
 import {usePlotText} from './locale.tsx';
 
-export function groups(result: LegacyRecord,columns: LegacyRecord,time?: unknown,t=(s: string)=>s){
+type Indicator88Result = {
+  kind: string;
+  extra: IndicatorColumn[];
+  fields: string[];
+  local: number[];
+  noColocation: boolean;
+  p: number[];
+};
+
+type IndicatorColumn = {
+  field: string;
+  values: number[];
+};
+
+type Indicator88OutputItem = {
+  values: (number | null)[];
+};
+
+type Indicator88Profile = {
+  valid: number[];
+  hits: number[];
+  slot: number;
+};
+
+
+export function groups(result: Indicator88Result,columns: Record<string,number[]>,time?: unknown,t=(s: string)=>s){
   const quantiles=result.kind.startsWith('quantile');
-  const fields=quantiles?result.extra.slice(1).map((x: LegacyRecord)=>x.field):result.fields;
-  const indicators=quantiles?result.extra.slice(1).map((x: LegacyRecord)=>x.values):fields.map((f: string)=>columns[f]);
+  const fields=quantiles?result.extra.slice(1).map((x: IndicatorColumn)=>x.field):result.fields;
+  const indicators=quantiles?result.extra.slice(1).map((x: IndicatorColumn)=>x.values):fields.map((f: string)=>columns[f]);
   // Code 1 always denotes an eligible focal location, code 2 the
   // neighboring indicator or a partial match. Preserve missing rows.
   const binary=result.local.map((value: number,i: number)=>{
@@ -29,11 +54,11 @@ export function groups(result: LegacyRecord,columns: LegacyRecord,time?: unknown
   return {title,binary,legends:{binary:legend}};
 }
 
-export function focalFields88(outputs: LegacyRecord[],result: LegacyRecord,columns: LegacyRecord){
+export function focalFields88(outputs: Indicator88OutputItem[],result: Indicator88Result,columns: Record<string,number[]>){
   const {binary}=groups(result,columns);
   // The first three join outputs are JC, NN and PP_VAL. Quantile
   // indicators remain defined over the whole source table.
-  return outputs.map((o: LegacyRecord,i)=>i>2?o:{...o,values:o.values.map((v: number,j: number)=>binary[j]===1?v:null)});
+  return outputs.map((o: Indicator88OutputItem,i)=>i>2?o:{...o,values:o.values.map((v:number|null,j: number)=>binary[j]===1?v:null)});
 }
 
 export function Indicator88({Panel,time,columns,request,execute,disabled,...props}: {
@@ -43,30 +68,30 @@ export function Indicator88({Panel,time,columns,request,execute,disabled,...prop
   request: (action: string, params: LegacyRecord) => Promise<LegacyRecord>;
   execute: (callback: () => void) => void;
   disabled: boolean;
-  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
+  geo: React.ComponentProps<typeof Panel>['geo']; keys: string[]; selected: number[]; onSelect: SelectSlots; result: React.ComponentProps<typeof Panel>['result']; view: LegacyRecord; [attribute: string]: unknown;
 }){
   const {selected,result,keys,geo,onSelect}=props;
   const t=usePlotText();
   const map=useMemo(()=>groups(result,columns,time,t),[result,columns,time,t]);
-  const [profile,focus]=useState<LegacyRecord | null>(null);
+  const [profile,focus]=useState<Indicator88Profile | null>(null);
   const i=selected.length===1?selected[0]:null;
   const enabled=i!=null&&map.binary[i]===1;
   const target=result.noColocation?2:1;
   function inspect(){
     execute(async()=>{
-      const {neighbors}=await request('lisaSelect',{cores:[i]});
+      const {neighbors}=await request('lisaSelect',{cores:[i]}) as {neighbors:number[]};
       const valid=neighbors.filter((j: number)=>map.binary[j]!==-2);
       const hits=valid.filter((j: number)=>map.binary[j]===target);
       if(hits.length!==result.local[i!]||valid.length!==result.extra[0].values[i!])
         throw Error(t('The neighbor structure changed. Rerun the local join count.'));
-      focus({slot:i,valid,hits});
+      focus({slot:i!,valid,hits});
     });
   }
   const overlay=profile&&<g pointerEvents="none">
     {profile.valid.map((j: number)=><path key={j} data-join88={j} data-hit={map.binary[j]===target}
       d={'M'+geo.centers[profile.slot]+'L'+geo.centers[j]} stroke={map.binary[j]===target?'#963947':'#445565'}
       strokeWidth={1.2}/>)}
-    <circle cx={geo.centers[profile.slot][0]} cy={geo.centers[profile.slot][1]} r={3} fill="#a51331" stroke="white"/>
+    <circle cx={geo.centers[profile.slot]![0]} cy={geo.centers[profile.slot]![1]} r={3} fill="#a51331" stroke="white"/>
   </g>;
   return <section className="join88">
     <style>{css}</style>

@@ -1,3 +1,4 @@
+import type {StudyGeometry} from './types.ts';
 import type {LegacyRecord, StudyData, SelectSlots, SelectionMode} from './types.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {ClassicIcon} from './ClassicIcon.tsx';
@@ -8,6 +9,52 @@ import { useMapBrush } from './Brush.tsx';
 import { ErrorTrace52 } from './ErrorTrace52.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildGeometry } from './Models.tsx';
+
+export type AdvancedParams = Record<string, string | number> & {
+  boundField: string;
+  search: string;
+  upperField: string;
+  affinity: string;
+  minSize: number;
+  maxSize: number;
+  bound: number;
+  upperBound: number;
+};
+
+type AdvancedSearch59 = LegacyRecord & {
+  seeded: boolean;
+  change: (arg1: LegacyRecord) => void;
+  auto?: number;
+  serial?: boolean;
+  trace?: boolean;
+};
+
+type AdvancedData = StudyData & {
+  geometry: StudyGeometry[];
+};
+
+export type AdvancedMapStyle = {
+  categoryLabels?: Record<number | string, string> | (string | null)[];
+  shape?: string;
+  background?: string;
+};
+
+type AdvancedResult = LegacyRecord & {
+  metrics: LegacyRecord & {sizes: number[]; kl: number; lowerSums: number[]; upperSums: number[]};
+  groups: (LegacyRecord & {slots: number[]})[];
+  frames: AdvancedFrameItem[];
+  trace: {iteration: number; error: number}[];
+};
+
+type AdvancedPauseRef = {
+  current: (() => void) | null;
+};
+
+type AdvancedFrameItem = LegacyRecord & {
+  iteration: number;
+  points: number[][];
+};
+
 
 const choices = {
   fastSwap: { on: 'On', off: 'Off' },
@@ -56,9 +103,9 @@ const labels = {
   boundField: 'Bound Variable',
   initialField: 'Initial Regions',
 };
-export function optionsForRun(params: LegacyRecord) {
+export function optionsForRun(params: Record<string,string|number>) {
   return Object.fromEntries(
-    Object.entries<number>(params).map(([k, v]) => [
+    Object.entries(params as Record<string,string|number>).map(([k, v]) => [
       k,
       choices[k as keyof typeof choices] || ['boundField', 'upperField', 'initialField'].includes(k) ? v : Number(v),
     ])
@@ -67,11 +114,11 @@ export function optionsForRun(params: LegacyRecord) {
 
 export function Parameters({ kind, params, change, columns, search59, data, labelFor=f=>f, manageWeights }: {
   kind: string;
-  params: LegacyRecord;
+  params: Record<string,string|number>;
   change: (k: string, value: number | string) => void;
   columns: string[];
-  search59?: LegacyRecord | false | null;
-  data: StudyData | null;
+  search59?: AdvancedSearch59 | false | null;
+  data: AdvancedData | null;
   labelFor?: (field: string) => string;
   manageWeights: (() => Promise<void | LegacyRecord>) | undefined;
 }) {
@@ -92,9 +139,9 @@ export function Parameters({ kind, params, change, columns, search59, data, labe
       : k === 'tabu'
       ? params.search !== 'tabu'
       : k === 'cooling' && params.search !== 'sa';
-  return Object.entries<number>(params).map(([k, v]) => {
+  return Object.entries(params as Record<string,string|number>).map(([k, v]) => {
     const seed=!!search59 && k==='seed';
-    if(seed&&kind==='tsne')return <SeedControl key={k} fixed={search59.seeded} seed={v}
+    if(seed&&kind==='tsne')return <SeedControl key={k} fixed={search59.seeded} seed={+v}
       onFixed={seeded=>search59.change({seeded})} onSeed={value=>change(k,value)}/>;
     const auto=kind==='azp' && k==='iterations' && params.search==='tabu';
     const binding = {
@@ -140,8 +187,8 @@ export function Parameters({ kind, params, change, columns, search59, data, labe
         ) : (
           <input {...binding} required={!auto} type="number" step={seed?1:'any'} min={seed?0:undefined} max={seed?4294967295:undefined} placeholder={auto&&search59?'Auto · '+search59.auto:undefined} />
         )}
-        {data&&k==='bound'&&total>0&&<span>{t('Percent of total')} · {(100*v/total).toFixed(2)}%
-          <input type="range" data-zone-percent="" min="0" max="100" step=".1" value={v*100/total}
+        {data&&k==='bound'&&total>0&&<span>{t('Percent of total')} · {(100*Number(v)/total).toFixed(2)}%
+          <input type="range" data-zone-percent="" min="0" max="100" step=".1" value={Number(v)*100/total}
             onChange={e=>change('bound',total*+e.target.value/100)}/></span>}
         {auto && <span>{t('Leave blank to use max(10, rows ÷ regions) rounded down.')}</span>}
         {search59&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
@@ -166,7 +213,7 @@ const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144
 export const swatch = (i: number) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
 export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors, fit=false, mapStyle }: {
-  data: StudyData;
+  data: AdvancedData;
   values: (number | string)[];
   selected: Set<number>;
   onSelect?: SelectSlots;
@@ -175,9 +222,9 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
   mode: SelectionMode;
   medoids?: number[];
   children?: React.ReactNode;
-  pointColors?: string[] | undefined;
+  pointColors?: string[] | null;
   fit?: boolean;
-  mapStyle?: LegacyRecord;
+  mapStyle?: AdvancedMapStyle;
 }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const viewBox=useMemo(()=>{
@@ -197,7 +244,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
     <div className="aplot">
       <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox={viewBox} data-cluster-map={mapStyle?'':undefined}
         style={mapStyle?.background?{...brush.bind.style,background:mapStyle.background}:brush.bind.style}>
-        {shapes.map((shape: string, i: number) => {
+        {shapes.map((shape, i) => {
           if (!shape) return null;
           const props = {
             'data-slot': i,
@@ -211,7 +258,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
           };
           const title = (
             <title>
-              {data.keys[i]+' · '+(mapStyle?.categoryLabels?.[values[i]]??values[i])}
+              {data.keys[i]+' · '+(mapStyle?.categoryLabels?.[+values[i]]??values[i])}
             </title>
           );
           return Array.isArray(shape) ? (
@@ -233,8 +280,8 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
 
 export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect, mode }: {
   labelFor?: (field: string) => string;
-  result: LegacyRecord;
-  params: LegacyRecord;
+  result: AdvancedResult;
+  params: Record<string,string|number>;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;
@@ -243,9 +290,9 @@ export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect,
   const { sizes, lowerSums, upperSums } = result.metrics;
   const cols = [
     [t('Members'), sizes, Number(params.minSize), Number(params.maxSize) || Infinity],
-    ...(lowerSums ? [[labelFor(params.boundField)+' · '+t('Sum'), lowerSums, Number(params.bound), Infinity]] : []),
-    ...(upperSums ? [[labelFor(params.upperField)+' · '+t('Sum'), upperSums, 0, Number(params.upperBound)]] : []),
-  ];
+    ...(lowerSums ? [[labelFor(String(params.boundField))+' · '+t('Sum'), lowerSums, Number(params.bound), Infinity]] : []),
+    ...(upperSums ? [[labelFor(String(params.upperField))+' · '+t('Sum'), upperSums, 0, Number(params.upperBound)]] : []),
+  ] as [string, number[], number, number][];
   return (
     <details className="region-audit">
       <summary>{t('Check constraints')} · {sizes.length} {t('regions')}</summary>
@@ -298,14 +345,14 @@ export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect,
 }
 
 export function Playback({ epoch, iterationLog, result, children, comparison, index, set, pauseRef, exact }: {
-  epoch: number;
+  epoch: number|string;
   iterationLog: string | null;
-  result: LegacyRecord;
+  result: AdvancedResult;
   children: (points: number[][], iteration: number, pause: () => void) => React.ReactNode;
   comparison?: ((points: number[][]) => React.ReactNode) | null;
   index: number;
   set: (index: number) => void;
-  pauseRef: LegacyRecord;
+  pauseRef: AdvancedPauseRef;
   exact: (step: number) => void;
 }) {
   const t=usePlotText();
@@ -384,7 +431,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
           placeholder={String(frames[index].iteration)} value={step} onChange={e=>setStep(e.target.value)} style={{width:86}}/>
         <button type="button" data-go-iteration="" disabled={!Number.isInteger(+step)||+step<1||+step>frames[limit].iteration}
           onClick={()=>{
-            const at=frames.findIndex((f: LegacyRecord)=>f.iteration===+step);
+            const at=frames.findIndex((f: AdvancedFrameItem)=>f.iteration===+step);
             if(at<0||at!==last&&frames[at].rank==null)exact(+step);
             else seek(at);
             setStep('');
@@ -410,7 +457,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
           <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
             <thead><tr><th>{t('Iteration')}</th><th>{t('Error')}</th></tr></thead>
             <tbody>{result.trace.map(({iteration,error}: { iteration: number; error: number })=>{
-              const at=frames.findIndex((f: LegacyRecord)=>f.iteration===iteration);
+              const at=frames.findIndex((f: AdvancedFrameItem)=>f.iteration===iteration);
               return <tr key={iteration} data-error-step={iteration}>
                 <td>{at<0 ? iteration : <button disabled={at>limit} aria-pressed={index===at}
                   onClick={()=>{play(false);set(at)}}>{iteration}</button>}</td>

@@ -12,6 +12,89 @@ import {parseCRS,wkt,proj4} from './export-crs17.cjs';
 import {spatialFiles,vectorFiles} from './DataTools.mjs';
 import {readShapeZip} from './archive82.cjs';
 
+export type Export17Initial = LegacyRecord &
+  Partial<{
+    shape: {
+      epsg: number;
+      kind: string;
+      rows?: number;
+      columns?: number;
+      skip_missing?: boolean;
+      bounds?: number[];
+    };
+    filename: string;
+    dbfAliases: [string, string][];
+    stackRows: number;
+    dissolve: {group: string};
+    groupTable: LegacyRecord;
+    stackPlan: LegacyRecord;
+    selectedOnly: boolean;
+    format: string;
+    createProject: boolean;
+    csvt: boolean;
+    coordinates: boolean;
+    epsg: number;
+    backLabel: string;
+  }>;
+
+export type Export17Stats = {
+  project: {layers: Export17LayerItem[]; dbfFields?: number};
+  name: string;
+  selectedSlots: number[] | Uint32Array;
+  rows: number;
+  epoch: number | string;
+  rev: number | string;
+  selected: number;
+};
+
+export type Export17Client = {
+  sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
+  exportProject: (request: {
+    epoch: string | number;
+    rev: string | number | null;
+    spec: {
+      model: 'export_project';
+      name: string;
+      selectedOnly: boolean;
+      shape?: Export17Initial['shape'];
+      epsg: number;
+    };
+  }) => Promise<BlobPart>;
+};
+
+type Export17LayerItem = Export17FilterItem & {
+  active: boolean;
+  epsg: number;
+};
+
+type Export17Ready = {
+  copy: BlobPart;
+  base: string;
+};
+
+type Export17Latest = {
+  epoch: number | string;
+  rev: number | string;
+};
+
+type Export17InputItem = File;
+
+type Export17Archive = Awaited<ReturnType<typeof readShapeZip>> & {prj?: Uint8Array};
+
+type Export17TableItem = {
+  name: string;
+};
+
+type Export17ColumnItem = {
+  name: string;
+};
+
+type Export17FilterItem = {
+  epsg: number;
+  name: string;
+};
+
+
 const types={
   parquet:'GeoParquet (*.parquet)',
   arrow:'GeoArrow (*.arrow)',
@@ -52,19 +135,19 @@ export async function writeFile({bytes,extension}: { bytes: BlobPart; extension:
 }
 
 export function Export17({initial,stats,client,close}: {
-  initial: string | LegacyRecord;
-  stats: LegacyRecord;
-  client: LegacyRecord;
+  initial: string | Export17Initial;
+  stats: Export17Stats;
+  client: Export17Client;
   close: () => void;
 }) {
   const t=usePlotText();
-  const preset=typeof initial==='object'?initial:{};
+  const preset:Export17Initial=typeof initial==='object'?initial:{};
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
   const shape=preset.shape;
   const {dissolve,groupTable,stackPlan,stackRows}=preset;
   const grouped=dissolve||groupTable;
-  const source=shape?.epsg??layers.find((l: LegacyRecord)=>l.active)?.epsg;
+  const source=shape?.epsg??layers.find((l: Export17LayerItem)=>l.active)?.epsg;
   const spatial=!groupTable&&!!source;
   const selectedOnly=initial==='export-selected'||preset.selectedOnly;
   const [name,setName]=useState(preset.filename||(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy')));
@@ -76,7 +159,7 @@ export function Export17({initial,stats,client,close}: {
   const create=window.geoTable?.createTable;
   const [target,setTarget]=useDatabaseTarget(database,create);
   const [companion,toggle]=useState(!!preset.createProject);
-  const [ready,offer]=useState<LegacyRecord | null>(null);
+  const [ready,offer]=useState<Export17Ready | null>(null);
   const [csvt,setCsvt]=useState(()=>preset.csvt??readCsvt());
   const [coordinates,setCoordinates]=useState(!!preset.coordinates);
   const [version,setVersion]=useState('2');
@@ -95,9 +178,9 @@ export function Export17({initial,stats,client,close}: {
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
   const file=useRef<HTMLInputElement>(null);
-  const latest=useRef<LegacyRecord | null>(undefined);
+  const latest=useRef<Export17Latest | null>(undefined);
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
-  const count=stackPlan?stackRows:shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
+  const count=stackPlan?stackRows!:shape?.kind==='grid'?shape.rows!*shape.columns!:selectedOnly?selected:rows;
   const enabled=!busy && (!database||target) && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
   const projected=spatial && (['postgis','gpkg','shp','gml','arrow','parquet','sqlite','tab','mif','gdb'].includes(format) || (format==='csv' && coordinates));
   const request=(payload: LegacyRecord)=>client.sql({epoch,op:'tools',request:payload});
@@ -113,20 +196,20 @@ export function Export17({initial,stats,client,close}: {
     catch(e){setError(t(errorMessage(e) || String(e)));}
     finally {setBusy(false);}
   }
-  function inspect(input: LegacyRecord[]){
+  function inspect(input: Export17InputItem[]){
     run(async()=>{
       let epsg;
-      const prj=input.find((f: LegacyRecord)=>/\.prj$/i.test(f.name));
+      const prj=input.find((f: Export17InputItem)=>/\.prj$/i.test(f.name));
       if(input.length===1 && /\.zip$/i.test(input[0].name)){
         if(input[0].size>64*1024*1024)throw Error('Choose a ZIP up to 64 MiB.');
-        const archive: LegacyRecord=await readShapeZip(new Uint8Array(await input[0].arrayBuffer()));
+        const archive: Export17Archive=await readShapeZip(new Uint8Array(await input[0].arrayBuffer()));
         if(!archive.prj)throw Error('Copy CRS requires a .prj in the Shapefile ZIP.');
         epsg=parseCRS(new TextDecoder().decode(archive.prj));
       } else if(input.length===1 && prj){
         if (prj.size>65536) throw Error('Choose a projection definition up to 64 KiB.');
         epsg=parseCRS(await prj.text());
       } else {
-        const {crs}=await request({op:'inspectCRS',files:await spatialFiles(input)});
+        const {crs}=await request({op:'inspectCRS',files:await spatialFiles(input)}) as {crs:string};
         epsg=crs==='OGC:CRS84'?4326:+crs.split(':')[1];
         wkt(epsg);
       }
@@ -136,10 +219,10 @@ export function Export17({initial,stats,client,close}: {
   }
   function reviewNames(){
     run(async()=>{
-      const {tables}=await request({op:'catalog'});
-      const main=tables.find((t: LegacyRecord)=>t.name==='geoda');
+      const {tables}=await request({op:'catalog'}) as {tables: {name:string;columns:Export17ColumnItem[]}[]};
+      const main=tables.find((t: Export17TableItem)=>t.name==='geoda');
       if(latest.current?.epoch===epoch)
-        setReview(main.columns.map((c: LegacyRecord)=>c.name).filter((n: string)=>!['geometry','__geoda_id'].includes(n)));
+        setReview(main!.columns.map((c: Export17ColumnItem)=>c.name).filter((n: string)=>!['geometry','__geoda_id'].includes(n)));
     });
   }
   function submit(e: React.SubmitEvent<HTMLFormElement>){
@@ -158,14 +241,14 @@ export function Export17({initial,stats,client,close}: {
         ...(format==='csv'&&csvt&&{csvt:true}),
         coordinates:spatial && format==='csv' && coordinates,
       };
-      const result=stackPlan?await request({
+      const result=(stackPlan?await request({
         ...settings,op:'stackExport',plan:stackPlan,format,epsg,
       }):grouped?await request({
         ...grouped,...settings,op:'aggregateExport',dissolve:!!dissolve,format,epsg,
       }):shape?await shapeOutput(client,epoch,shape,format,epsg,settings):await request({
         ...settings,op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
-      });
+      })) as {rows:number;batch:Parameters<typeof writeDatabase>[5];bytes:BlobPart;extension:string};
       const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
         spec:{model:'export_project',name:base,...(shape&&{shape}),selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
       if (!latest.current || latest.current.epoch!==epoch ||
@@ -267,7 +350,7 @@ export function Export17({initial,stats,client,close}: {
             <button type="button" id="export-copy" onClick={()=>file.current?.click()}>{t("Copy CRS from file…")}</button>
             <input type="file" hidden multiple ref={file} accept={vectorFiles+',.zip'} id="export-source"
               onChange={e=>{const files=[...(e.target.files ?? [])];e.target.value='';if(files.length) inspect(files);}} />
-            {layers.filter((l: LegacyRecord)=>!l.active && l.epsg).map((l: LegacyRecord,i: number)=>
+            {layers.filter((l: Export17LayerItem)=>!l.active && l.epsg).map((l: Export17FilterItem,i: number)=>
               <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>{t('Copy from')} {l.name}</button>)}
           </div>
           <small className="tool-wide">{t("Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.")}</small>

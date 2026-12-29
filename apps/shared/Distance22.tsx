@@ -7,6 +7,61 @@ import {expandedColumns,groupOf,periodColumns,periodLabel} from './time20.mjs';
 import {VariablePicker} from './VariablePicker.tsx';
 import {blockParams} from './weightsCommand.mjs';
 import {TieSettings} from './WeightOps39.tsx';
+
+export type Distance22Params = LegacyRecord &
+  Partial<{
+    fields: string[];
+    block: string;
+    blockFields: string[];
+    family: string;
+    method: string;
+    transform: string;
+    metric: string;
+    source: string;
+    epsg: number;
+    center: string;
+    xyUnits: string;
+    kernel: string;
+    diagonal: boolean;
+    bandwidth: string;
+    threshold: number;
+    k: number;
+    precision: number | string;
+    order: number;
+    includeLower: boolean;
+    ties: string;
+    tieSeed: number;
+    power: number;
+    left: string;
+    right: string;
+  }>;
+
+export type Distance22Time = {
+  groups: number[];
+  labels: string[];
+  index: number;
+};
+
+type Distance22Data = {
+  columns: Record<string, number[]>;
+  keys: string[];
+  fields: string[];
+  epsg: number;
+};
+
+type Distance22Stat = {
+  threshold: number;
+  sample: string;
+  maxDistance: number;
+  units: string;
+  exact: number;
+  duplicates: number;
+};
+
+type Distance22EntryItem = {
+  name: string;
+};
+
 const operations={
   band:'Distance Band',knn:'K-Nearest Neighbors',kernel:'Kernel',queen:'Thiessen · Queen',rook:'Thiessen · Rook',
   block:'Block Weights',intersection:'Intersection',union:'Union',
@@ -16,10 +71,10 @@ const transformations={raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',m
 const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'};
 const round=(x: number)=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximumSignificantDigits:9});
 export function BlockFields({columns,params,onChange,time}: {
-  columns: Record<string, number[]>;
-  params: LegacyRecord;
+  columns: string[];
+  params: Distance22Params;
   onChange: (value: LegacyRecord) => void;
-  time?: LegacyRecord;
+  time?: Distance22Time;
 }){
   const t=usePlotText();
   const fields=params.block?[params.block,...(params.blockFields||[])]:[];
@@ -38,10 +93,10 @@ export function distanceProblem({source,fields=[]}: { source?: string; fields?: 
 }
 
 export function Distance22({data,time,entries=[],params={},onChange,run,advanced=false,embedding}: {
-  data: LegacyRecord & {keys: string[]};
-  time?: LegacyRecord;
-  entries?: LegacyRecord;
-  params?: LegacyRecord;
+  data: Partial<Distance22Data> & {keys: string[]};
+  time?: Distance22Time;
+  entries?: Distance22EntryItem[];
+  params?: Distance22Params;
   onChange: (value: LegacyRecord) => void;
   run?: RunModel;
   advanced?: boolean;
@@ -54,10 +109,10 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
   const method=params.method||'band', fields=params.fields||[];
   const transform=params.transform||'raw',metric=params.metric||'euclidean';
   const distance=['band','knn'].includes(method);
-  const geo=!['variables','xy'].includes(params.source)&&fields.length===0;
+  const geo=!['variables','xy'].includes(params.source??'')&&fields.length===0;
   const problem=distanceProblem(params);
   const planar=['euclidean','manhattan'].includes(metric);
-  const [stat,update]=useState<LegacyRecord | null>(null),[message,note]=useState('');
+  const [stat,update]=useState<Distance22Stat | null>(null),[message,note]=useState('');
   const queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
   const sample=JSON.stringify({metric,fields,transform,epsg:params.epsg,center:params.center,embedding});
@@ -69,7 +124,7 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
       queue.current=queue.current.then(async()=>{
         if(stale)return;
         const v=await api.current!({model:'weights22',options:{action:'distance',params:JSON.parse(sample)}});
-        if(!stale)update({sample,...v});
+        if(!stale)update({sample,...v} as Distance22Stat);
       }).catch(e=>{if(!stale)note(e.message);});
     },150);
     return ()=>{stale=true;clearTimeout(t);};
@@ -95,12 +150,12 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
       </select>}
     </label>;
   }
-  const matrixNames=entries.map((e: LegacyRecord)=><option key={e.name}>{e.name}</option>);
-  const pick=(k: string,label: string,list: React.ReactNode,value: number)=><label>{label}
+  const matrixNames=entries.map((e: Distance22EntryItem)=><option key={e.name}>{e.name}</option>);
+  const pick=(k: string,label: string,list: React.ReactNode,value?: string)=><label>{label}
     <select aria-label={label} value={value||''} onChange={e=>edit({[k]:e.target.value})}>
       <option disabled value="">{t('Choose…')}</option>{list}
     </select></label>;
-  const pair=(k: string,label: string)=>pick(k,label,matrixNames,params[k]);
+  const pair=(k: string,label: string)=>pick(k,label,matrixNames,params[k as "left"|"right"]);
   function changeSource(next: string){
     if(next==='geometry')variables({source:next,fields:[],transform:'raw'});
     else if(next==='variables')variables({source:next,fields:cols.slice(0,2),transform:'standardize',metric:'euclidean'});

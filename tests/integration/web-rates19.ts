@@ -1,7 +1,19 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Headless-only Chrome. Exercise menu, context menu, worker, calculator,
 // selection and persistence through the same controls used in class.
 import {mount} from '../../apps/web/app.tsx';
+
+
+type WebRates19FeatureItem = LegacyRecord & {
+  properties: number;
+};
+
+type WebRates19RowItem = LegacyRecord & {
+  code7: number;
+  mun_name: string;
+};
+
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
 const all=(s: string)=>Array.from(document.querySelectorAll(s));
@@ -38,10 +50,10 @@ async function set(sel: string,value: string){
 function context(el: HTMLElement){
   el.dispatchEvent(new MouseEvent('contextmenu',{clientX:115,clientY:208,bubbles:true,cancelable:true,button:2}));
 }
-async function run(ctx: LegacyRecord){
+async function run(ctx: BrowserContext){
   const data=await (await fetch('/Ceara.geojson')).json();
-  const rows=data.features.map((f: LegacyRecord)=>f.properties);
-  const keys=rows.map((r: LegacyRecord)=>String(r.code7));
+  const rows=data.features.map((f: WebRates19FeatureItem)=>f.properties);
+  const keys=rows.map((r: WebRates19RowItem)=>String(r.code7));
   await menu('Sample Data','Ceara');
   await wait(()=>ctx.state().scene.rowCount===184,'Ceara');
   await ctx.settled();
@@ -54,7 +66,7 @@ async function run(ctx: LegacyRecord){
     await wait(()=>ctx.state().scene.theme[axis]===name,'Set '+name);
     await ctx.settled();
   }
-  const results: Record<string,LegacyRecord>={};
+  const results: Record<string,{groups:number[];field:string;reference:number}>={};
   async function selected(slots: number[]){
     await wait(()=>Array.from(ctx.state().selected).join()===slots.join(),'selected '+slots.join());
     await ctx.settled();
@@ -106,7 +118,7 @@ async function run(ctx: LegacyRecord){
   await click('#brush-menu summary');
   await click('#rates-risk');
   const risk=await calculate('risk','R_EXCESS',[0,104,71,5,3,1]);
-  const quixere=rows.findIndex((r: LegacyRecord)=>r.mun_name==='Quixeré');
+  const quixere=rows.findIndex((r: WebRates19RowItem)=>r.mun_name==='Quixeré');
   await click('[data-group="5"]');
   await selected([quixere]);
   check(+risk[quixere].toFixed(2)===4.34,'Quixeré risk');
@@ -124,13 +136,13 @@ async function run(ctx: LegacyRecord){
   await click('[data-rate-slot] button');
   await selected([small[0]]);
   await set('[data-rate-sort]','large');
-  check(+q('[data-rate-slot]').dataset.rateSlot! ===rows.findIndex((r: LegacyRecord)=>r.mun_name==='Fortaleza'),'Largest area');
+  check(+q('[data-rate-slot]').dataset.rateSlot! ===rows.findIndex((r: WebRates19RowItem)=>r.mun_name==='Fortaleza'),'Largest area');
   await save();
   await selected([small[0]]);
   await menu('Table','table-calculate');
   await wait(()=>q('#tools-ready[data-ready=true][data-tool=calculate]'),'Calculator');
   await click('#calc-rates');
-  async function preview(values: LegacyRecord){
+  async function preview(values: number[]){
     await click('#tools-preview');
     await wait(()=>q('#tools-apply:enabled')&&q('[data-preview]'),'Rate preview');
     const preview=all('[data-preview] tr');

@@ -3,7 +3,19 @@ import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
-export function StudySelection({state,run,close}: { state: LegacyRecord; run: RunModel; close: () => void }){
+export type ConnectivitySaveState = {
+  selectedSlots: number[];
+  activeWeights: string;
+  rev: number | string;
+};
+
+type ConnectivitySavePreview = {
+  base: string;
+  included?: number;
+};
+
+
+export function StudySelection({state,run,close}: { state: ConnectivitySaveState; run: RunModel; close: () => void }){
   const name=state.activeWeights;
   return <><style>{`
     dialog[data-study-selection]{color:CanvasText;background:Canvas;max-width:min(400px,90vw);max-height:85vh;
@@ -26,7 +38,7 @@ export function ConnectivitySave({selection,study,name,selected,revision,run,clo
   study?: boolean;
   name: string;
   selected: number;
-  revision: number;
+  revision: number|string;
   run: RunModel;
   close: () => void;
 }){
@@ -35,7 +47,7 @@ export function ConnectivitySave({selection,study,name,selected,revision,run,clo
   const [include,setInclude]=useState(false);
   const [yes,setYes]=useState('1'),[no,setNo]=useState('0');
   const [writeYes,checkYes]=useState(true),[writeNo,checkNo]=useState(true);
-  const [preview,show]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [preview,show]=useState<ConnectivitySavePreview | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const title=t(selection?'Save Selection':'Save Connectivity to Table');
   const base=String(revision);
   useEffect(()=>{

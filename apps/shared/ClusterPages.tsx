@@ -4,11 +4,17 @@ import React from 'react';
 import {encodeImage} from './image33.mjs';
 import {plotImage} from './PlotSettings.tsx';
 
+export type ClusterPagesStyle = {
+  background?: string;
+  shape?: string;
+};
+
+
 export {clusterColors} from './clusterViews.cjs';
 
 // Export a copy of the visible SVG and the labels in their current order.
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}: {
-  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:LegacyRecord; update:(patch:LegacyRecord)=>void;
+  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:ClusterPagesStyle; update:(patch:LegacyRecord)=>void;
   epoch:string | number; fail:(message:string)=>void; title:string; fit?:{sizes:number[]};
   colors?:(i:number)=>string; legend?:{label:string; color:string; count:number}[];
 }){

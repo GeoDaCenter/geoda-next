@@ -1,9 +1,33 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useMapBrush} from './Brush.tsx';
 
+export type Reachability51Result = {
+  inspection: {
+    trace: {added: number[]; point: number; noise: boolean}[];
+    parents: number[][];
+    distances: number[][];
+    neighbors: number[][];
+  };
+  core: number[];
+  graph: {links: number[][]};
+  values: number[];
+  points: number[][];
+  bandwidth: number;
+  radius: number;
+};
+
+type Reachability51Data = {
+  keys: string[];
+};
+
+type ReachabilityOptions = {
+  minPts: number;
+};
+
+
 export const colors={Core:'#b73c51',Border:'#7951aa',Noise:'#2776ba',Pending:'#becbd4'};
-export const role=(r: LegacyRecord,i: number)=>r.values[i]?(r.core[i]<=r.radius?'Core':'Border'):'Noise';
+export const role=(r: Reachability51Result,i: number)=>r.values[i]?(r.core[i]<=r.radius?'Core':'Border'):'Noise';
 const fmt=(v: number)=>Number(v.toFixed(4));
 const css=`
 .region21 .trace51 .t51-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -17,7 +41,7 @@ const css=`
 .region21 .trace51 i{display:inline-block;border-radius:50%;width:9px;height:9px;margin-right:5px}
 `;
 
-function chain(parent: LegacyRecord,target: number){
+function chain(parent: number[],target: number){
   if(parent[target]==null)return [];
   const route=[target];
   while(parent[target]!==target){
@@ -29,7 +53,7 @@ function chain(parent: LegacyRecord,target: number){
 
 // Each step belongs to a real expansion in Rust, including visits temporarily
 // marked as noise before that point is reached from a later core.
-function snapshot(trace: LegacyRecord,length: number,step: number | null){
+function snapshot(trace: Reachability51Result['inspection']['trace'],length: number,step: number | null){
   if(step==null)return null;
   const state=Array(length).fill('Pending');
   for(const {point,noise,added} of trace.slice(0,step+1)){
@@ -48,9 +72,9 @@ export function layout51(points: number[][]){
 }
 
 export function Reachability51({data,result:r,o,selected,onSelect,...link}: {
-  data: LegacyRecord;
-  result: LegacyRecord;
-  o: LegacyRecord;
+  data: Reachability51Data;
+  result: Reachability51Result;
+  o: ReachabilityOptions;
   selected: Set<number>;
   onSelect: SelectSlots;
   [attribute: string]: unknown;

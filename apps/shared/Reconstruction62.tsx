@@ -26,6 +26,7 @@ const style=`
 `;
 const pair=(v: number[])=>v.map((x)=>number(x)).join(', ');
 import {usePlotText} from "./locale.tsx";
+
 function Example(){
   const t=usePlotText();
   const id=useId();

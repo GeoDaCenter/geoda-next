@@ -13,10 +13,25 @@ import pan from '../../assets/icons/24x24/32.png';
 import fit from '../../assets/icons/24x24/33.png';
 
 import refresh from '../../assets/icons/24x24/36.png';
+
+type CartogramNavigationPoint = DOMPoint;
+
+type CartogramNavigationDrag = {
+  el: SVGSVGElement;
+  press: number[] | null;
+  p: DOMPoint;
+  zoom: boolean;
+  camera: number[];
+  cursor: string;
+  id: number;
+  out: boolean;
+  m: DOMMatrix;
+};
+
 const full=[.5,.5,1];
 const center=(v: number)=>Math.max(-1,Math.min(2,v));
 const local=(e: Pick<MouseEvent, 'clientX' | 'clientY'>,m: DOMMatrix)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(m);
-function zoom([x,y,z]: number[],point: LegacyRecord,factor: number,width: number,height: number){
+function zoom([x,y,z]: number[],point: CartogramNavigationPoint,factor: number,width: number,height: number){
   const scale=Math.min(24,Math.max(1,z*factor));
   return [center(x+(point.x/width-x)*(1-z/scale)),center(y+(point.y/height-y)*(1-z/scale)),scale];
 }
@@ -31,7 +46,7 @@ export function useSvgNavigation(initial: number[],setCamera: React.Dispatch<Rea
   const project=([x,y,z]:number[])=>[width*(x-.5/z),height*(y-.5/z),width/z,height/z].join(' ');
   const t=useMapText();
   const [mode,tool]=useState('select');
-  const drag=useRef<LegacyRecord | null>(undefined),surface=useRef<SVGSVGElement | null>(null);
+  const drag=useRef<CartogramNavigationDrag | null>(undefined),surface=useRef<SVGSVGElement | null>(null);
   const [box,draw]=useState<LegacyRecord | null>(null);
   function cancel(){
     const g=drag.current;
@@ -102,7 +117,7 @@ export function useSvgNavigation(initial: number[],setCamera: React.Dispatch<Rea
       }
       drag.current=null;
       draw(null);
-      if(Math.min(w,h)*g.el.getScreenCTM().a<4){
+      if(Math.min(w,h)*g.el.getScreenCTM()!.a<4){
         setCamera(zoom(g.camera,p,g.out ? .5 : 2,width,height));
         return;
       }

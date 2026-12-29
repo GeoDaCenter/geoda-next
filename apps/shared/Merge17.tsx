@@ -3,31 +3,69 @@ import {usePlotText} from './locale.tsx';
 import React, {useState} from 'react';
 import {include,variables,dbfFields,fieldProblem} from './Merge17.mjs';
 
+type Merge17Main = {
+  columns: Merge17ColumnItem[];
+  spatial: boolean;
+};
+
+type Merge17Source = {
+  name: string;
+  spatial: boolean;
+};
+
+export type Merge17Config = {
+  fields: Merge17FieldItem[];
+  mode: string;
+  currentKey: string;
+  importKey: string;
+  skip: boolean;
+  stack?: boolean;
+  overwrite?: boolean;
+  dbf?: boolean;
+  name?: string;
+};
+
+type Merge17VariableItem = {
+  numeric: boolean;
+  type: string;
+  name: string;
+};
+
+type Merge17FieldItem = {
+  field: string;
+  column: string;
+};
+
+type Merge17ColumnItem = {
+  name: string;
+};
+
+
 export function MergeSettings({main, source, config, update}: {
-  main: LegacyRecord;
-  source: LegacyRecord;
-  config: LegacyRecord;
-  update: (config: LegacyRecord) => void;
+  main: Merge17Main;
+  source: Merge17Source;
+  config: Merge17Config;
+  update: (config: Merge17Config) => void;
 }) {
   const t=usePlotText();
   const [left, setLeft] = useState<string[]>([]);
   const [right, setRight] = useState<string[]>([]);
   const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,dbf=false,name=''}=config;
-  const keyList = (table: LegacyRecord) => variables(table).filter((c: LegacyRecord)=>c.numeric || c.type==='VARCHAR')
-    .map((c: LegacyRecord)=><option key={c.name}>{c.name}</option>);
-  const included = new Set(fields.map((f: LegacyRecord)=>f.column));
-  const existing = new Set(main.columns.map((c: LegacyRecord)=>c.name.toLowerCase()));
+  const keyList = (table: LegacyRecord) => variables(table).filter((c: Merge17VariableItem)=>c.numeric || c.type==='VARCHAR')
+    .map((c: Merge17VariableItem)=><option key={c.name}>{c.name}</option>);
+  const included = new Set(fields.map((f: Merge17FieldItem)=>f.column));
+  const existing = new Set(main.columns.map((c: Merge17ColumnItem)=>c.name.toLowerCase()));
   const conflicts = (name: string) => existing.has(name.toLowerCase());
-  const excluded = variables(source).map((c: LegacyRecord)=>c.name).filter((n: string)=>!included.has(n) && !(skip && conflicts(n)));
+  const excluded = variables(source).map((c: Merge17VariableItem)=>c.name).filter((n: string)=>!included.has(n) && !(skip && conflicts(n)));
   const selected = (e: React.ChangeEvent<HTMLSelectElement>) => Array.from(e.target.selectedOptions as HTMLCollectionOf<HTMLOptionElement>,o=>o.value);
   function change(patch: LegacyRecord) {update({...config,...patch});}
   function switchMode(patch: LegacyRecord){
     setLeft([]);setRight([]);
     const next={...config,skip:false,dbf:false,...patch,fields:[]};
-    next.fields=include(main,next,fields.map((f: LegacyRecord)=>f.column));
+    next.fields=include(main,next,fields.map((f: Merge17FieldItem)=>f.column));
     update(next);
   }
-  function move(next: LegacyRecord) {
+  function move(next: Merge17FieldItem[]) {
     setLeft([]);
     setRight([]);
     change({fields:next});
@@ -35,13 +73,13 @@ export function MergeSettings({main, source, config, update}: {
   function add(names: string[]) { move(include(main,config,names)); }
   function remove(names: string[]) {
     const drop = new Set(names);
-    move(fields.filter((f: LegacyRecord)=>!drop.has(f.column)));
+    move(fields.filter((f: Merge17FieldItem)=>!drop.has(f.column)));
   }
   function rename(index: number,field: string) {
-    change({fields:fields.map((f: LegacyRecord,i: number)=>index===i?{...f,field}:f)});
+    change({fields:fields.map((f: Merge17FieldItem,i: number)=>index===i?{...f,field}:f)});
   }
-  const problem=fieldProblem(main,config as {fields: LegacyRecord[]; stack: boolean; overwrite: boolean; dbf: boolean});
-  const tooLong=fields.some((f: LegacyRecord)=>f.field.length>10);
+  const problem=fieldProblem(main,config);
+  const tooLong=fields.some((f: Merge17FieldItem)=>f.field.length>10);
   const available=!!source.name;
   const byKey=mode==='key';
   return <>
@@ -92,7 +130,7 @@ export function MergeSettings({main, source, config, update}: {
         <label>{t('Include')} ({fields.length})
           <select multiple size={5} id="merge-include" value={right}
             onDoubleClick={()=>remove(right)} onChange={e=>setRight(selected(e))}>
-            {fields.map((f: LegacyRecord)=><option key={f.column} value={f.column}>{f.column}</option>)}
+            {fields.map((f: Merge17FieldItem)=><option key={f.column} value={f.column}>{f.column}</option>)}
           </select>
         </label>
       </div>
@@ -109,7 +147,7 @@ export function MergeSettings({main, source, config, update}: {
               onChange={e=>{
                 setLeft([]); setRight([]);
                 const skip=e.target.checked;
-                change({skip,fields:skip?fields.filter((f: LegacyRecord)=>!conflicts(f.column)):fields});
+                change({skip,fields:skip?fields.filter((f: Merge17FieldItem)=>!conflicts(f.column)):fields});
               }}/>
             {t('Skip duplicate fields')}
           </label>
@@ -123,7 +161,7 @@ export function MergeSettings({main, source, config, update}: {
         </>}
       </div>
       {fields.length>0 && <details className="tool-wide"
-          open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some((f: LegacyRecord)=>conflicts(f.column)))}>
+          open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some((f: Merge17FieldItem)=>conflicts(f.column)))}>
         <summary>{t('Output field names')} ({fields.length})</summary>
         {fields.map(({column,field}: { column: string; field: string },i: number)=><label key={column}>
           <span>{column}</span>

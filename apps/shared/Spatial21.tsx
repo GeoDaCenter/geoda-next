@@ -1,3 +1,8 @@
+import type {Repair111Result} from './Repair111.tsx';
+import type {StudyGeometry} from './types.ts';
+import type {Assessment67Result} from './Assessment67.tsx';
+import type {AdvancedMapStyle} from './Advanced.tsx';
+import type {RepairReportOptions} from './Partition18.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {indicatorIds} from './indicatorViews.cjs';
@@ -22,6 +27,75 @@ import {Assessment67} from './Assessment67.tsx';
 import {Regions} from './Advanced.tsx';
 import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {SaveHierarchy} from './Hierarchy18.tsx';
+
+export type RegionData = StudyData & {geometry: StudyGeometry[]};
+export type RegionFit = {
+  metrics: {
+    sizes: number[];
+    components: number[];
+    betweenRatio: number;
+    withinSS: number;
+    totalSS: number;
+  };
+  statistics: {
+    centers: number[][];
+    fields: string[];
+    rawCenters: number[][];
+    sourceIds?: number[];
+    within: number[];
+  };
+  values: number[];
+  groups: {slots: number[]}[];
+};
+export type Spatial21Result = RegionFit & {
+  spatial: {
+    trace: Spatial21TraceItem[];
+    moves: Repair111Result['spatial']['moves'];
+    before: Spatial21Result;
+    weight: number;
+    mode: string;
+    autoWeightStop: number;
+    applied: number;
+    bound: {minimum: number; field: string; initial: number[]; final: number[]};
+  };
+  axesComparison: Record<
+    string,
+    Spatial21Result & {coordinateShare: number; byField: number[]; attributeRatio: number}
+  >;
+  scaled: Spatial21Result & {scales: number[]; rawRatio: number};
+  assessment: Assessment67Result['assessment'] & {entries: Record<string, Spatial21Result>};
+};
+
+type BoundOptions = {
+  boundField: string;
+  bound: number;
+};
+
+type Spatial21TraceItem = {
+  weight: number;
+  applied: number;
+  components: number;
+  connected: boolean;
+};
+
+type Spatial21Settings = Omit<ReturnType<typeof spatialDefaults>, 'weight'> & {
+  weight: number | '';
+  sourceClusters?: boolean;
+  traceRepair?: boolean;
+  assess?: boolean;
+  autoWeightStop?: number;
+  shape?: string;
+  background?: string;
+  linkage?: string;
+  distance?: string;
+  cearaMercator?: boolean;
+  compareScale?: boolean;
+  inspectAxes?: boolean;
+};
+type Spatial21InitialFacet = {centroidSetup: {options: Spatial21Settings; fields: string[]}};
+type Spatial21View = {fields: string[]; options: Spatial21Settings; kind: string};
+type Spatial21Changes = Partial<Spatial21Settings>;
+
 
 export const cearaFields='mobility environ housing sanitation infra gdpcap'.split(' ');
 export const cearaExample=(data: StudyData)=>cearaFields.every(c=>Object.hasOwn(data.columns,c));
@@ -50,7 +124,7 @@ export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(23
 .region21 .note21{background:#fff3dc;padding:8px 10px;border-left:3px solid #d58c26}.region21 small{color:#587387}.region21 .changed21{color:#a24a19}`;
 export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}: {
   labelFor?: (v: string) => string;
-  result: LegacyRecord;
+  result: RegionFit;
   selected: Set<number>;
   onSelect: SelectSlots;
 }){
@@ -72,7 +146,7 @@ export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}: {
     </table>
   </div>
 }
-export function regionalSummary(keys: string[],r: LegacyRecord){
+export function regionalSummary(keys: string[],r: RegionFit & Partial<Pick<Spatial21Result,'spatial'>>){
   const {values,metrics:m,statistics,spatial:s}=r;
   return {...clusterSummary(keys,values,m.sizes),components:m.components,ratio:m.betweenRatio,
     within:m.withinSS,total:m.totalSS,centers:statistics.centers,fields:statistics.fields,
@@ -81,11 +155,11 @@ export function regionalSummary(keys: string[],r: LegacyRecord){
     ...(s?{weight:s.weight,applied:s.applied,bound:s.bound,moves:s.moves.length,
       before:s.before?.metrics,changed:s.before?.values.filter((v: number,i: number)=>v!==values[i]).length}: {})};
 }
-export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: LegacyRecord | false | null | undefined; article: React.RefObject<HTMLElement | null>; style: LegacyRecord; update: (patch: LegacyRecord) => void; epoch: number; fail: (message: string) => void; title: string; t: (label: string) => string }){
+export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: RegionFit | false | null | undefined; article: React.RefObject<HTMLElement | null>; style: LegacyRecord; update: (patch: LegacyRecord) => void; epoch: number|string; fail: (message: string) => void; title: string; t: (label: string) => string }){
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
 export function RegionWeights({select,data,run,fail}: {
-  select: (name: string, name2: string, value: LegacyRecord) => React.ReactNode;
+  select: (name: string, name2: string, value: Record<string,string>) => React.ReactNode;
   data: LegacyRecord;
   run: RunModel;
   fail: (name: string) => void;
@@ -98,9 +172,9 @@ export function RegionWeights({select,data,run,fail}: {
   </div>;
 }
 export function RegionalBound({o,patch,data,time,children}: {
-  o: LegacyRecord;
+  o: BoundOptions;
   patch: (value: LegacyRecord) => void;
-  data: StudyData;
+  data: RegionData;
   time: LegacyRecord;
   children?: React.ReactNode;
 }){
@@ -138,13 +212,13 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
   labelFor?: (v: string) => string;
   hideMap?: boolean;
   onSaveError?: () => void;
-  page?: string;
-  style?: LegacyRecord;
+  page?: string|null;
+  style?: React.ComponentProps<typeof Regions>['mapStyle'];
   output?: [string, (value: string) => void];
   original?: boolean;
   onSource?: (source: boolean) => void;
-  result: LegacyRecord;
-  data: StudyData;
+  result: RegionFit & Partial<Spatial21Result>;
+  data: RegionData;
   selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
@@ -160,7 +234,7 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
   const source=original??localSource,choose=onSource??chooseLocal;
   const [trial,review]=useState<string | null>(null);
   const view=trial||r.assessment?.chosen;
-  const display=r.assessment?.entries[view]||(source&&s?.before?s.before:r);
+  const display=r.assessment?.entries[view!]||(source&&s?.before?s.before:r);
   const active=new Set<number>(selected);
   const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
   const changed=s?.before?.values.flatMap((v: number,i: number)=>v===r.values[i]?[]:[i])||[];
@@ -179,10 +253,10 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
       </p>
       {s.mode==='auto'&&<p>{t('Stop criterion for auto-weighting')} · <output data-stop-criterion="">{s.autoWeightStop}</output></p>}
       {s.applied>.5&&<p className="note21">{t('Coordinates carry more weight than the attributes. The reported fit uses the attributes alone.')}</p>}
-      {r.assessment?<Assessment67 result={r} change={review} {...{view,onSelect}}/>:<details>
+      {r.assessment?<Assessment67 result={r as Assessment67Result} change={review} view={view!} onSelect={onSelect}/>:<details>
         <summary>{t('Search history')} · {s.trace.length} {t('trials')}</summary>
         <table><thead><tr><th>{t('Weight')}</th><th>{t('Applied')}</th><th>{t('Connected parts')}</th><th>{t('Connected')}</th></tr></thead>
-          <tbody>{s.trace.map((v: LegacyRecord,i: number)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
+          <tbody>{s.trace.map((v: Spatial21TraceItem,i: number)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
             <td>{v.components}</td><td>{t(v.connected?'Yes':'No')}</td></tr>)}</tbody>
         </table>
       </details>}
@@ -194,7 +268,7 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
     </div>}
     <p>{display.metrics.components.every((v: number)=>v===1)?t('All clusters contiguous'):display.metrics.components.filter((v: number)=>v>1).length+' '+t('fragmented clusters')}</p>
     {children}
-    <div hidden={hideMap||page==='summary'}><Regions pointColors={display.values.map((v: number)=>swatch(v-1))} mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
+    <div hidden={hideMap||page==='summary'}><Regions pointColors={display.values.map((v: number)=>swatch(v-1))} mapStyle={style as AdvancedMapStyle} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
     {!source&&(!hideMap||page) && <SaveHierarchy {...{data,run,output,onSaveError}} result={{labels:display.values,model:field}}/>}
     <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
     <RegionTable {...{labelFor,result:display,selected:active,onSelect}}/></div>
@@ -212,13 +286,13 @@ export function RegionFields({labelFor,columns,fields,change,min=1,max=32}: {
   return <VariablePicker {...{labelFor,columns,fields,min,max}} onChange={change}/>;
 }
 export function regionInputs(settings: LegacyRecord,set: (value: LegacyRecord) => void,t=(s: string)=>s){
-  const select=(key: string,title: string,choices: LegacyRecord,disabled=false,size?: number)=><label>{t(title)}
-    <select size={size} disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
+  const select=(key: string,title: string,choices: Record<string,string>,disabled=false,size?: number)=><label>{t(title)}
+    <select size={size} disabled={disabled} data-regional-setting={key} value={settings[key] as number|string} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
       {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
   </label>;
   const numeric=(key: string,title: string,min: number,max: number,step: number | 'any'=1)=><label>{t(title)}
-    <input data-regional-setting={key} type="number" value={settings[key]} min={min} max={max} step={step} required
+    <input data-regional-setting={key} type="number" value={settings[key] as number|string} min={min} max={max} step={step} required
        onChange={e=>set({[key]:+e.target.value})}/>
   </label>;
   return {select,numeric};
@@ -226,15 +300,15 @@ export function regionInputs(settings: LegacyRecord,set: (value: LegacyRecord) =
 export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoch,record,view:saved,initialFit,...link}: {
   kind: string;
   time: LegacyRecord;
-  initialFacet: LegacyRecord;
-  data: StudyData;
+  initialFacet: Spatial21InitialFacet;
+  data: RegionData;
   run: RunModel;
   selected: number[];
   onClose: () => void;
-  epoch: number;
+  epoch: number|string;
   record: RecordView;
-  view: LegacyRecord;
-  initialFit: LegacyRecord;
+  view: Spatial21View;
+  initialFit?: LegacyRecord;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText(),article=useRef<HTMLElement>(null);
@@ -248,15 +322,15 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const labelFor=(f: string)=>periodLabel(time,f);
   const named=kind==='makespatial';
   const reset=()=>draft?.options??({...spatialDefaults(data,kind),...(named&&data.hasWeights?{weights:'active'}:{})});
-  const [o,set]=useState(()=>restore?.options??reset());
+  const [o,set]=useState<Spatial21Settings>(()=>restore?.options??reset());
   const initFields=()=>draft?.fields??(cearaExample(data)?cearaFields:cols.slice(0,3));
   const [fields,choose]=useState(()=>restore?.fields.length?restore.fields:initFields());
   const [pickerKey,resetPicker]=useState(0);
-  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [r,show]=useState<Spatial21Result | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const [view,review]=useState(0);
   const [axis,setAxis]=useState('xy');
   const clear=()=>{if(connected&&r)record?.(null,null);show(null);fail('');previewStep(2);review(0);setAxis('xy')};
-  function patch(changes: LegacyRecord){
+  function patch(changes: Spatial21Changes){
     clear();
     if(changes.mode && changes.mode!=='repair')Object.assign(changes,{indicator:'',traceRepair:false});
     if(changes.mode && changes.mode!=='only')changes.compareScale=false;
@@ -276,22 +350,22 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
     }
     set(next);
   }
-  const {select,numeric}=regionInputs(o,patch,t);
+  const {select,numeric}=regionInputs(o as Spatial21Settings,patch,t);
   const random=()=>1+randomSeed128()%2147480000;
-  const spec=(settings: LegacyRecord)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
+  const spec=(settings: Spatial21Settings)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
   async function compute(e?: React.FormEvent,settings=o){
     e?.preventDefault();if(busy)return;
     clear();wait(true);
-    const next={...settings,weight:+settings.weight,...(!fixed?{seed:random()}:{})};
+    const next: Spatial21Settings={...settings,weight:+settings.weight,...(!fixed?{seed:random()}:{})};
     // User runs pick up the profile. Restoring a project replays its exact options.
     if(e && next.mode==='auto')next.autoWeightStop=readWeightStop();
-    try{const fit=await run(spec(next));set(next);show(fit);}
+    try{const fit=await run(spec(next));set(next);show(fit as Spatial21Result);}
     catch(err){fail(errorMessage(err));}
     finally{wait(false)}
   }
   useEffect(()=>{
     if(!restore)return;
-    if(initialFit)show(initialFit);
+    if(initialFit)show(initialFit as Spatial21Result);
     else if(autoRestore(restore,data))compute();
     else fail(t('Review settings and run again.'));
   },[]);
@@ -299,14 +373,14 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const original=!!(o.sourceClusters&&r?.spatial?.before);
   const shown=original?r.spatial.before:view?r?.scaled:r?.axesComparison?.[axis]??r;
   const text=React.useMemo(()=>connected&&r?.spatial?.before&&shown?.statistics?.rawCenters?
-    repairText(data,o,o.indicator?'Make Spatial':o.method==='kmeans'?'SC K Means':methods[o.method as keyof typeof methods],
+    repairText(data,o as RepairReportOptions,o.indicator?'Make Spatial':o.method==='kmeans'?'SC K Means':methods[o.method as keyof typeof methods],
       (weightsChoices(data) as Record<string,string>)[o.weights]??o.weights,r,original,labelFor,t,output[0]):null,[connected,r,shown,data,o,time,t,original,output[0]]);
   useEffect(()=>{
     if(!connected||!shown)return;
-    record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
+    record?.(spec(o as Spatial21Settings).x,o,{...regionalSummary(data.keys,shown),...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:spec(o as Spatial21Settings).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
   },[shown,o,time,text]);
   const style={shape:o.shape,background:o.background};
-  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
+  const update=(p: LegacyRecord)=>set(prev=>({...prev,...p}));
   const modesXY=['auto','manual','include','only'];
   const indicatorOpts=React.useMemo(()=>o.mode==='repair'?Object.fromEntries(
     cols.filter((c: string)=>indicatorIds(data.columns[c])).map((c: string)=>[c,labelFor(c)])):{},[data.columns,time,o.mode]);

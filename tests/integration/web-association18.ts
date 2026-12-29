@@ -1,12 +1,12 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import {mount} from '../../apps/web/app.tsx';
 import {driveAssociation18 as drive} from './association18.cjs';
 
 const post=(body: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(body)});
 const fail=(e: Error)=>post({error:String(e.stack||e)});
 const check=(ok: unknown,message: string)=>{if(!ok)throw Error(message);};
-async function run(ctx: LegacyRecord){
-  const data: Record<string,LegacyRecord[]>={};
+async function run(ctx: BrowserContext){
+  const data: Record<string,{id:string;properties:{Commu_Area:number}}[]>={};
   for(const name of ['ChicagoCCA','Carjackings']){
     const file=name+'.geojson';
     const bytes=await (await fetch('/'+file)).blob();
@@ -53,7 +53,7 @@ async function run(ctx: LegacyRecord){
       check(ctx.state().association?.length>0,'No related geometry');
       const active=new Set(selected);
       const rows=document.querySelectorAll<HTMLElement>('tbody[data-epoch] tr[data-key]');
-      check(rows.length && Array.from(rows).every(row=>active.has(row.dataset.key)===(row.ariaSelected==='true')),
+      check(rows.length && Array.from(rows).every(row=>active.has(row.dataset.key!)===(row.ariaSelected==='true')),
         'Selection flags do not match visible table');
       gestures.push({view,phase,selected:selected.length,related:actual});
     }

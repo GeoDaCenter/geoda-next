@@ -1,8 +1,11 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 import {exerciseVariables17} from './variable17.cjs';
 import {driveExport17} from './export17.cjs';
 import {drive18,visit18} from './visit18.cjs';
+
+
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
 async function wait(test: () => unknown,name: string){
@@ -20,7 +23,7 @@ async function click(title: string,cmd: string,parent?: string | null){
   if(parent)q('[data-command="'+parent+'"]').click();
   q(sel).click();
 }
-async function run(ctx: LegacyRecord){
+async function run(ctx: BrowserContext){
   const r=await visit18({
     async load(name: string,n: number){
       await click('Sample Data',name);

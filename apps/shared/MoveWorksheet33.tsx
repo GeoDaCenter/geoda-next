@@ -1,10 +1,52 @@
-import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
 
+type GrowthConstraints = LegacyRecord & {
+  graph: number[][];
+  values: number[];
+  upperValues: number[];
+  maxSize: number;
+  ceiling: number;
+  minSize: number;
+  minimum: number;
+};
+
+type GrowthBound = GrowthConstraints &
+  LegacyRecord & {
+    minimum: number;
+    values: number[];
+    field: string;
+  };
+
+type BoundaryMoves = LegacyRecord & {
+  moves: MoveWorksheet33OptionItem[];
+  initial: number[];
+  within: number;
+};
+
+type MoveWorksheet33Trial = LegacyRecord & {
+  slot: number;
+  from: number;
+  reason: string;
+};
+
+type MoveWorksheet33MoveItem = LegacyRecord & {
+  to: number;
+};
+
+type MoveWorksheet33OptionItem = MoveWorksheet33MoveItem &
+  LegacyRecord & {
+    within: number;
+    slot: number;
+    from: number;
+    reason: string;
+  };
+
+
 const decision={bound:'Region size or sum limit',disconnect:'Disconnects donor',
   improve:'Improves fit',noGain:'No improvement'};
-export function growthStatus(w: LegacyRecord,slots: number[]){
+export function growthStatus(w: GrowthConstraints,slots: number[]){
   const connected=new Set<number>();
   if(slots.length)connected.add(slots[0]);
   for(const i of connected)for(const j of w.graph[i])if(slots.includes(j))connected.add(j);
@@ -18,7 +60,7 @@ export function growthStatus(w: LegacyRecord,slots: number[]){
 }
 
 function Growth33({w,keys,selected,onSelect}: {
-  w: LegacyRecord;
+  w: GrowthBound;
   keys: string[];
   selected: Set<number>;
   onSelect?: SelectSlots;
@@ -41,8 +83,8 @@ function Growth33({w,keys,selected,onSelect}: {
 }
 
 function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
-  w: LegacyRecord;
-  data: StudyData;
+  w: BoundaryMoves;
+  data: React.ComponentProps<typeof Regions>['data'];
   selected: Set<number>;
   onSelect?: SelectSlots;
   onCancel?: () => void;
@@ -51,9 +93,9 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
 }){
   const groups=[...new Set<number>(w.initial)].sort((a,b)=>a-b);
   const [target,change]=useState(groups[0]);
-  const [trial,pick]=useState<LegacyRecord | null>(null);
-  const options=w.moves.filter((m: LegacyRecord)=>m.to===target);
-  const proposed=w.initial.map((label: string,i: number)=>trial?.slot===i?target:label);
+  const [trial,pick]=useState<MoveWorksheet33Trial | null>(null);
+  const options=w.moves.filter((m: MoveWorksheet33MoveItem)=>m.to===target);
+  const proposed=w.initial.map((label: number,i: number)=>trial?.slot===i?target:label);
   return <>
     <p>Initial within SS · <strong data-first-ss={w.within}>{w.within.toFixed(6)}</strong>.
       Each move starts from this same initial partition. Region numbers precede the final size ordering.</p>
@@ -63,7 +105,7 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
       </select>
     </label>
     <table><thead><tr><th>ID</th><th>From</th><th>To</th><th>Proposed SS</th><th>Local search</th></tr></thead>
-      <tbody>{options.map((m: LegacyRecord)=><tr key={m.slot}>
+      <tbody>{options.map((m: MoveWorksheet33OptionItem)=><tr key={m.slot}>
         <td><button type="button" data-move-id={data.keys[m.slot]} aria-pressed={trial===m}
           onClick={()=>{pick(m);onSelect?.([m.slot],'replace')}}>{data.keys[m.slot]}</button></td>
         <td>{m.from}</td><td>{target}</td><td data-swap-cost={m.within}>{m.within?.toFixed(6)??'—'}</td>
@@ -81,11 +123,11 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
   </>;
 }
 
-export function MoveWorksheet33({w,...props}: { w: LegacyRecord } & React.ComponentProps<typeof Boundary33> & { [attribute: string]: unknown }){
+export function MoveWorksheet33({w,...props}: { w: GrowthBound | BoundaryMoves } & Omit<React.ComponentProps<typeof Boundary33>,'w'> & { [attribute: string]: unknown }){
   const [opened,setOpen]=useState(false);
   return <details className="region-audit" data-worksheet="" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{w.graph?'Test a region against the bounds':'Compare boundary moves from the initial regions'}</summary>
-    {opened&&(w.graph?<Growth33 w={w} keys={props.data.keys} {...props}/>:<Boundary33 w={w} {...props}/>)}
+    {opened&&(w.graph?<Growth33 w={w as GrowthBound} keys={props.data.keys} {...props}/>:<Boundary33 w={w as BoundaryMoves} {...props}/>)}
     <small>Exploration only · The fitted regions and saved cluster labels stay unchanged.</small>
   </details>;
 }

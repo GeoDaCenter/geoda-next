@@ -1,6 +1,18 @@
 import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {levels} from './lisa26.mjs';
+
+type InferenceSample = {
+  inference: Record<string, number>;
+  p: number[];
+};
+
+type PermutationSample = {
+  permutations: number;
+  inference: Record<string, number>;
+  p: number[];
+};
+
 const fmt=(n: number)=>String(Number(n.toPrecision(6)));
 const css=`
 .lisa-root:has(.sensitivity58)>.xp-row{gap:5px;padding:5px 10px}
@@ -25,7 +37,7 @@ const css=`
 .sensitivity58 header button{margin-left:auto}
 .sensitivity58 p{margin:6px 0 0}
 `;
-function sets(a: LegacyRecord,b: LegacyRecord | null){
+function sets(a: InferenceSample,b: InferenceSample | null){
   const thresholds:{key:string;method:string;label:string;t?:number}[]=levels.map(t=>({key:String(t),method:'alpha',label:'p ≤ '+t,t}));
   if(!levels.includes(a.inference.alpha))
     thresholds.push({key:'custom',method:'alpha',label:'Custom',t:a.inference.alpha});
@@ -39,7 +51,7 @@ function sets(a: LegacyRecord,b: LegacyRecord | null){
       if(x&&a.p[i]<=cutoff)core.push(i);
       if(!b)continue;
       if(!x||!y){excluded.push(i);continue}
-      const l=a.p[i]<=cutoff,r=b.p[i]<=right;
+      const l=a.p[i]<=cutoff,r=b.p[i]<=right!;
       if(l&&r)common.push(i);
       else if(l)first.push(i);
       else if(r)second.push(i);
@@ -49,7 +61,7 @@ function sets(a: LegacyRecord,b: LegacyRecord | null){
 }
 
 export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disabled,extend}: {
-  a: LegacyRecord;
+  a: PermutationSample;
   b: LegacyRecord | null;
   selected: number[];
   onSelect: SelectSlots;
@@ -59,12 +71,12 @@ export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disable
   disabled: boolean;
   extend: (slots: number[], name: string) => void;
 }){
-  const rows=useMemo(()=>sets(a,b),[a,b]);
+  const rows=useMemo(()=>sets(a,b as InferenceSample),[a,b]);
   const marked=new Set(selected);
   const n=a.permutations;
   const floor=1/(n+1);
-  const unresolved=rows.some(r=>r.cutoff<floor||b&&r.right<floor);
-  const cell=(row: LegacyRecord,key: string)=>{
+  const unresolved=rows.some(r=>r.cutoff<floor||b&&r.right!<floor);
+  const cell=(row: typeof rows[number],key:'core'|'first'|'common'|'second')=>{
     const ids=row[key],count=ids.reduce((n: number,i: number)=>n+Number(marked.has(i)),0);
     return <td><button disabled={!ids.length} title={count+' of '+ids.length+' selected'}
       data-select={key} data-active={count>0} data-count={ids.length}
@@ -89,7 +101,7 @@ export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disable
           <th><button data-filter={row.key} disabled={!possible}
             onClick={()=>filter(row.t??a.inference.alpha,row.method)}>{row.label}</button></th>
           <td data-left={row.cutoff}>{fmt(row.cutoff)}</td>
-          {b&&<td data-right={row.right}>{fmt(row.right)}</td>}
+          {b&&<td data-right={row.right}>{fmt(row.right!)}</td>}
           {cell(row,'core')}
           {b&&<>{cell(row,'first')}{cell(row,'common')}{cell(row,'second')}</>}
           <td>{possible?<><button disabled={!row.core.length} data-add="neighbors"

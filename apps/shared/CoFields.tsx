@@ -5,7 +5,27 @@ import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
 import {schemes,coLegend} from './colocation.cjs';
 
-type CoSettings = { coScheme: string; coOrder: string[]; coColors: string[]; excludeCodes: number[] };
+type CoFieldsData = LegacyRecord & {
+  matches: number[];
+  mismatch: string;
+};
+
+type CoFieldsColoc = LegacyRecord & {
+  legend: CoFieldsLegendItem[];
+  order: number[];
+};
+
+type CoFieldsLegendItem = LegacyRecord & {
+  color: string;
+  label: string;
+};
+
+export type CoSettings = {
+  coScheme: string;
+  coOrder: string[];
+  coColors: string[];
+  excludeCodes: number[];
+};
 
 export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
   columns: string[];
@@ -13,8 +33,8 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
   choose: (names: string[]) => void;
   co: CoSettings;
   configureCo: (value: CoSettings) => void;
-  data: LegacyRecord | null;
-  coloc: LegacyRecord | null;
+  data: CoFieldsData | null;
+  coloc: CoFieldsColoc | null;
   editCo: (order: number[], colors: string[]) => void;
 }){
   const t=usePlotText();
@@ -56,7 +76,7 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
             </label>
             <small>{count}</small>
             <input type="color" aria-label={t('Color for code')+' '+code} value={item.color}
-              onChange={e=>editCo(coloc.order,coloc.legend.map((v: LegacyRecord,j: number)=>i===j?e.target.value:v.color))}/>
+              onChange={e=>editCo(coloc.order,coloc.legend.map((v: CoFieldsLegendItem,j: number)=>i===j?e.target.value:v.color))}/>
           </div>;
         })}
       </div>
@@ -78,13 +98,13 @@ export function CoDialog({run,close,open,integer}: {
   query.current=run;
   const [columns,setColumns]=useState(integer??[]),[x,choose]=useState<string[]>([]);
   const [co,configureCo]=useState({coScheme:'unique',coOrder:[] as string[],coColors:[] as string[],excludeCodes:[] as number[]});
-  const [data,display]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,lock]=useState(false);
+  const [data,display]=useState<CoFieldsData | null>(null),[error,fail]=useState(''),[busy,lock]=useState(false);
   useEffect(()=>{
     let live=true;
     const el=ref.current!;
     el.showModal();
-    if(!integer)queue.current=query.current({model:'statmap',method:'metadata'}).then((meta: LegacyRecord)=>{
-      if(live)setColumns(meta.integer);
+    if(!integer)queue.current=query.current({model:'statmap',method:'metadata'}).then(meta=>{
+      if(live)setColumns(meta.integer as string[]);
     }).catch((e: Error)=>{if(live)fail(e.message)});
     return ()=>{live=false;el.close()};
   },[]);
@@ -94,7 +114,7 @@ export function CoDialog({run,close,open,integer}: {
     queue.current=queue.current.then(async()=>{
       if(!live)return;
       try{
-        const result=await query.current({model:'statmap',method:'colocation',x,options:{}});
+        const result=await query.current({model:'statmap',method:'colocation',x,options:{}}) as CoFieldsData;
         if(!live)return;
         if(!result.matches.length)throw Error('No common categories. Choose other variables.');
         display(result);
@@ -103,7 +123,7 @@ export function CoDialog({run,close,open,integer}: {
     return ()=>{live=false};
   },[x]);
   const coloc=data&&coLegend(data,co);
-  function editCo(order: number[],colors: LegacyRecord){
+  function editCo(order: number[],colors: string[]){
     configureCo({...co,coOrder:order.map((i: number)=>coloc!.legend[i].key),coColors:order.map((i: number)=>colors[i])});
   }
   async function submit(){

@@ -1,6 +1,19 @@
 import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
+type HeatMenu51Style = LegacyRecord & {
+  group: string;
+  stroke: string | null | false;
+  top: boolean;
+  single: boolean;
+};
+
+type HeatMenu51Options = LegacyRecord & {
+  single: boolean;
+  stroke: string | null | false;
+};
+
+
 const style=`
 .region21 .heat51{box-sizing:border-box;width:min(350px,94vw);max-height:92vh;overflow:auto;background:white;
   color:#1c3550;border:1px solid #bac9d8;box-shadow:0 10px 46px #073b5a30;border-radius:10px;padding:14px}
@@ -21,13 +34,13 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
                             setColor,color,recompute,coreField,layer,activate,clustered,uniform}: {
   data: StudyData;
   heat: boolean;
-  style: LegacyRecord;
+  style: HeatMenu51Style;
   update: (value: Partial<typeof settings>) => void;
   onClose: () => void;
   show: boolean;
   setShow: (enabled: boolean) => void;
   opacity: number;
-  alpha: (value: number | null) => void;
+  alpha: (value: number) => void;
   setColor: (name: string) => void;
   color: string;
   recompute: (value: LegacyRecord) => void;
@@ -136,20 +149,20 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
 // The original HeatMapHelper draws circles by category with one common
 // coordinate scale. Larger radii retain their size even at the map boundary.
 export function HeatCircles51({xy,aspect,scale,widths,groups,color,palette,opacity,options}: {
-  xy: LegacyRecord;
-  aspect?: number[];
+  xy: (number[]|null)[];
+  aspect?: number[]|null|false;
   scale: number | number[];
-  widths: LegacyRecord;
-  groups: LegacyRecord;
+  widths: number[];
+  groups: number[];
   color: string;
   palette: (group: number) => string;
   opacity: number;
-  options: LegacyRecord;
+  options: HeatMenu51Options;
 }){
   const order=useMemo(()=>xy.map((_: unknown,i: number)=>i).sort((a: number,b: number)=>groups?groups[a]-groups[b]:0),[xy,groups]);
   return <g data-kernel-map="" data-scale={typeof scale==='number'?scale:'local'} pointerEvents="none">
-    {order.map((i: number)=><circle key={i} data-kernel={i} cx={xy[i][0]} cy={xy[i][1]}
-      transform={aspect?`translate(0 ${xy[i][1]*(1-aspect[i])}) scale(1 ${aspect[i]})`:undefined}
+    {order.map((i: number)=><circle key={i} data-kernel={i} cx={xy[i]![0]} cy={xy[i]![1]}
+      transform={aspect?`translate(0 ${xy[i]![1]*(1-aspect[i])}) scale(1 ${aspect[i]})`:undefined}
       data-group={groups?.[i]} data-radius={widths[i]} r={Math.min(1e6,widths[i]*(typeof scale==='number'?scale:scale[i]))}
       fill={groups&&!options.single?palette(groups[i]):color}
       stroke={options.stroke||'none'} strokeWidth=".45" fillOpacity={opacity}/>)}

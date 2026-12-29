@@ -3,15 +3,35 @@ import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {rowWeights,secondOrder,longLinks} from './weightlab35.mjs';
 
+type WeightLab35Entry = LegacyRecord & {
+  params: LegacyRecord & {method: string};
+  kind: string;
+};
+
+type WeightLab35Matrix = WeightLab35Result['matrix'];
+
+type WeightLab35Result = import('./Weights22.tsx').Weights22Result;
+
+type WeightLab35Comparison = LegacyRecord & {
+  raw: number[];
+  mapped: number[];
+  correlation: number;
+};
+
+type WeightLab35Rows = LegacyRecord & {
+  key: string;
+};
+
+
 const fmt=(v: number)=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
 
 // The preview is deliberately separate from the saved file. Looking at
 // standardized entries must never change the weights used by the project.
 export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
-  entry: LegacyRecord;
+  entry: WeightLab35Entry;
   slot: number;
-  matrix: LegacyRecord;
-  ids: number[];
+  matrix: WeightLab35Matrix;
+  ids: string[];
   onSelect: SelectSlots;
 }){
   const [open,setOpen]=useState(false);
@@ -61,7 +81,7 @@ export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
 }
 
 export function LinkRange({result,minimum,setMinimum,onSelect}: {
-  result: LegacyRecord;
+  result: WeightLab35Result;
   minimum: string;
   setMinimum: (name: string) => void;
   onSelect: SelectSlots;
@@ -88,8 +108,8 @@ export function LinkRange({result,minimum,setMinimum,onSelect}: {
 }
 
 export function RateExtrema({comparison,rows,onSelect,mode,risk}: {
-  comparison: LegacyRecord;
-  rows: LegacyRecord[];
+  comparison: WeightLab35Comparison;
+  rows: WeightLab35Rows[];
   onSelect: SelectSlots;
   mode: SelectionMode;
   risk: boolean;
@@ -101,7 +121,7 @@ export function RateExtrema({comparison,rows,onSelect,mode,risk}: {
     return <tr><th scope="row">{t(label)}</th>
       {slots.map((i,j)=><td key={j}><button type="button" data-extreme35={key+'-'+j}
         title={t('Select')+' '+rows[i].key} onClick={e=>onSelect([i],mode(e))}>
-        {fmt(rows[i][key])}</button></td>)}</tr>;
+        {fmt(rows[i][key] as number)}</button></td>)}</tr>;
   }
   return <div data-compare35={JSON.stringify(comparison)} style={{paddingBlock:6}}>
     <table style={{width:'100%',textAlign:'right'}}>

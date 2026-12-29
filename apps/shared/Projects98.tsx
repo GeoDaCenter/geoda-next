@@ -5,7 +5,35 @@ import {useMapText} from './locale.tsx';
 import {existing} from './Category18.mjs';
 import {parse98,project98,maxXmlBytes} from './project98.mjs';
 
-export async function saveClassic(layer: LegacyRecord,xml: string,epoch: number){
+type Projects98State = {
+  name: string;
+  theme: {profiles: Projects98ProfileItem[]; columns: string[]};
+  epoch: number | string;
+};
+
+type Projects98Draft = {
+  field: string;
+  boundary: string;
+};
+
+type Projects98Preview = {
+  theme: {legend: {color: string; label: string}[]};
+  options: LegacyRecord;
+  range: number[];
+};
+
+type Projects98Items = {
+  title: string;
+  name: string;
+  field: string;
+};
+
+type Projects98ProfileItem = {
+  title: string;
+};
+
+
+export async function saveClassic(layer: string,xml: string,epoch: number|string){
   const bytes=new TextEncoder().encode(xml);
   if(window.study?.saveClassification){
     return window.study.saveClassification({name:layer,extension:'gda',bytes,epoch});
@@ -19,14 +47,14 @@ export async function saveClassic(layer: LegacyRecord,xml: string,epoch: number)
 }
 
 export function Projects98({state,draft,ready,preview,edit}: {
-  state: LegacyRecord;
-  draft: LegacyRecord;
+  state: Projects98State;
+  draft: Projects98Draft;
   ready: boolean;
-  preview: LegacyRecord | null;
+  preview: Projects98Preview | null;
   edit: (value: LegacyRecord) => void;
 }){
   const t=useMapText();
-  const [items,list]=useState<LegacyRecord[]>([]),[pos,pick]=useState(0);
+  const [items,list]=useState<Projects98Items[]>([]),[pos,pick]=useState(0);
   const [name,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[message,info]=useState('');
   const input=useRef<HTMLInputElement>(null);
@@ -46,7 +74,7 @@ export function Projects98({state,draft,ready,preview,edit}: {
   }
   function load(){
     const {profiles=[],columns}=state.theme;
-    const names=new Set(profiles.map((d: LegacyRecord)=>d.title.toLowerCase()));
+    const names=new Set(profiles.map((d: Projects98ProfileItem)=>d.title.toLowerCase()));
     let title=chosen.title;
     for(let i=2;names.has(title.toLowerCase());i++)title=chosen.title.slice(0,50)+' '+i;
     const matched=columns.includes(chosen.field);

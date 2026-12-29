@@ -6,6 +6,11 @@ import {workspaceExercise} from './workspace-automation.cjs';
 import {allTools} from '../../apps/shared/mapCommands.mjs';
 import {calls,validate} from './map-automation.cjs';
 
+type WebVisit141Workspace = LegacyRecord & {
+  session?: Awaited<ReturnType<typeof repeatLesson>>;
+};
+
+
 exercise(async (h: LegacyRecord)=>{
   const host=document.modelContext;
   const tools=await host!.getTools();
@@ -28,7 +33,7 @@ exercise(async (h: LegacyRecord)=>{
   if(lesson)return lesson(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(String(name),args));
   validate(states);
-  const workspace: LegacyRecord=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
+  const workspace: WebVisit141Workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
   if(GEODA_LESSON_CYCLES)workspace.session=await repeatLesson(h,invoke,GEODA_LESSON_CYCLES,
     lessonProgress=>fetch(location.pathname,{method:'POST',body:JSON.stringify({lessonProgress})}),GEODA_RAPID?125:1000);
   return {...await visit141(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};

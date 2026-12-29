@@ -50,6 +50,6 @@ export function regressionText(dataset: string,view: ReportView,r: ClassicResult
   lines.push('', '='.repeat(30)+' '+t('End of report')+' '+'='.repeat(30));
   return lines.map(line=>line.trimEnd()).join('\n')+'\n';
 }
-export function RegressionReport({text,epoch}: { text: string; epoch: number }){
+export function RegressionReport({text,epoch}: { text: string; epoch:number|string }){
   return <TextReport data-regression-report="" saveAttrs={{'data-save-regression':''}} text={text} epoch={epoch} name="Regression"/>;
 }

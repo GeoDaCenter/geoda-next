@@ -2,6 +2,26 @@ import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useState,useRef} from 'react';
 
 import {usePlotText} from './locale.tsx';
+
+type SamplingOptions = {
+  sampling: string;
+  fixed: boolean;
+  seed: number;
+};
+
+export type Sampling80Result = {
+  pairs: number[][];
+  draws: {seed: number; requested: number; legacy: number; selfPairs: number; sampleMaximum: number};
+  evaluated: number;
+  total: number;
+  count: number;
+  units: string;
+};
+
+type Sampling80Linked = {
+  onSelect: (slots: number[], mode: string) => void;
+};
+
 const labels={
   euclidean:'Euclidean · √Σ(Δz)²',
   cityblock:'Manhattan · Σ|Δz|',
@@ -9,11 +29,11 @@ const labels={
 };
 
 export function DrawOptions80({o,edit,scatter,number,pick,check}: {
-  o: LegacyRecord;
+  o: SamplingOptions;
   edit: (value: LegacyRecord) => void;
   scatter: boolean;
   number: (name: string, name2: string, index: number, value: number) => React.ReactNode;
-  pick: (name: string, name2: string, value: LegacyRecord) => React.ReactNode;
+  pick: (name: string, name2: string, value: Record<string,string>) => React.ReactNode;
   check: (name: string, value: boolean, callback: (value: boolean) => void) => React.ReactNode;
 }){
   const t=usePlotText();
@@ -33,7 +53,7 @@ export function DrawOptions80({o,edit,scatter,number,pick,check}: {
       'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.')}</small>
   </>
 }
-export function DrawReport80({r}: { r: LegacyRecord }){
+export function DrawReport80({r}: { r: Sampling80Result }){
   const t=usePlotText();
   const {seed,requested,legacy,selfPairs,sampleMaximum}=r.draws;
   const num=(n: number)=>n.toLocaleString('en-US');
@@ -44,10 +64,10 @@ export function DrawReport80({r}: { r: LegacyRecord }){
   </div>
 }
 export function PairDetails80({r,fields,metric,linked,data}: {
-  r: LegacyRecord;
+  r: Sampling80Result;
   fields: string[];
   metric: string;
-  linked: LegacyRecord;
+  linked: Sampling80Linked;
   data: StudyData;
 }){
   const t=usePlotText();

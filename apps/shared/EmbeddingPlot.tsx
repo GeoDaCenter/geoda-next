@@ -11,24 +11,42 @@ import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {useBrush} from './Brush.tsx';
 import {containsCenter} from './rectangle.mjs';
 
-export function embeddingPng(svg: LegacyRecord,size?: {width: number; height: number; dpi: number}){
-  const el=svg.current.cloneNode(true);
+type EmbeddingPlotSvg = React.RefObject<SVGSVGElement | null>;
+export type EmbeddingPlotStyle = {
+  standard?: boolean;
+  shape?: string;
+  background?: string;
+  point?: string;
+  fixed?: boolean;
+  axisDigits?: number;
+  axisFixed?: boolean;
+  showStats?: boolean;
+  displayDigits?: number;
+  displayFixed?: boolean;
+  origin?: boolean;
+  status?: boolean;
+};
+type EmbeddingPlotOpenWeights = React.RefObject<(() => void) | null>;
+type EmbeddingPlotMetrics = {kl?: number; stress?: number; rank?: number | null; iterations?: number};
+
+export function embeddingPng(svg: EmbeddingPlotSvg,size?: {width: number; height: number; dpi: number}){
+  const el=svg.current!.cloneNode(true) as SVGSVGElement;
   const box=el.viewBox.baseVal;
   const {width,height,dpi}=size??{width:box.width*3,height:box.height*3,dpi:144};
   el.removeAttribute('style');
-  el.setAttribute('width',width);
-  el.setAttribute('height',height);
+  el.setAttribute('width',String(width));
+  el.setAttribute('height',String(height));
   return encodeImage(new XMLSerializer().serializeToString(el),{width:1,height:1},
     {width,height,dpi,show:false,x:0,y:0,scale:1},'png');
 }
 
-export function useEmbeddingPng(epoch: number,owner: string,ready: boolean,svg: LegacyRecord){
-  usePlotPng(epoch,owner,ready,(_: unknown,size: {width:number;height:number;dpi:number})=>embeddingPng(svg,size&&plotDimensions(svg.current.viewBox.baseVal,size)));
+export function useEmbeddingPng(epoch: number|string,owner: number,ready: boolean,svg: EmbeddingPlotSvg){
+  usePlotPng(epoch,owner,ready,(_: unknown,size: {width:number;height:number;dpi:number})=>embeddingPng(svg,size&&plotDimensions(svg.current!.viewBox.baseVal,size)));
 }
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: LegacyRecord; update: (value: LegacyRecord) => void; openWeights: LegacyRecord; svg: LegacyRecord; epoch: number; fail: (name: string) => void; run: RunModel; selected: number; title: string; enabled: boolean; resize: (value: LegacyRecord) => void; setPrecision: (name: string) => void }){
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: EmbeddingPlotStyle; update: (value: LegacyRecord) => void; openWeights: EmbeddingPlotOpenWeights; svg: EmbeddingPlotSvg; epoch: number|string; fail: (name: string) => void; run: RunModel; selected: number; title: string; enabled: boolean; resize: (value: LegacyRecord) => void; setPrecision: (name: string) => void }){
   const toggle=(key: string,label: string)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
-    checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
+    checked={style[key as keyof EmbeddingPlotStyle]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   const precision=(key: string,label: string)=><button type="button" key={key} data-embedding-precision={key}
     onClick={()=>setPrecision(key)}>{t(label)}…</button>;
   async function exportImage(copy: boolean,size?: {width: number; height: number; dpi: number}){
@@ -48,7 +66,7 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
       View:<>{precision('displayDigits','Set Display Precision')}{precision('axisDigits','Set Display Precision on Axes')}
         {toggle('fixed','Fixed Aspect Ratio Mode')}{toggle('showStats','Statistics')}{toggle('origin','Axes Through Origin')}{toggle('status','Status Bar')}</>,
       Color:<>{[['point','Point Color'],['background','Background Color']].map(([key,label])=>
-        <label key={key}>{t(label)}<input type="color" value={style[key]??svg.current?.dataset[key]??'#ffffff'}
+        <label key={key}>{t(label)}<input type="color" value={style[key as "point"|"background"]??svg.current?.dataset[key]??'#ffffff'}
           onChange={e=>update({[key]:e.target.value})}/></label>)}
         <button onClick={()=>update({point:undefined,background:undefined})}>{t('Use theme colors')}</button></>,
       'Save & Export':<>
@@ -56,7 +74,7 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,sel
           try{await run({model:'plot_selection'})}catch(e){fail(errorMessage(e))}
         }}>{t('Save Selection')}…</button>
         <button disabled={!enabled} data-copy-plot="" onClick={()=>exportImage(true)}>{t('Copy Image To Clipboard')}</button>
-        <button disabled={!enabled} data-save-plot="" onClick={()=>resize({box:svg.current.viewBox.baseVal,save:(size: {width:number;height:number;dpi:number})=>exportImage(false,size)})}>{t('Save Image As')}…</button></>
+        <button disabled={!enabled} data-save-plot="" onClick={()=>resize({box:svg.current!.viewBox.baseVal,save:(size: {width:number;height:number;dpi:number})=>exportImage(false,size)})}>{t('Save Image As')}…</button></>
     }
   };
 }
@@ -71,7 +89,7 @@ export function embeddingAxes(coords: number[][],{axisDigits=2,axisFixed=false})
   return [0,1].map(j=>scatterAxis(coords.map((p)=>p[j]),null,axisDigits,axisFixed));
 }
 
-function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: number; ticks: LegacyRecord; labels: string[] },start: number,end: number){
+function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: number; ticks: number[]; labels: string[] },start: number,end: number){
   const at=(v: number)=>start+(v-minimum)/(maximum-minimum)*(end-start);
   return {at,ticks,labels,zero:minimum<=0&&maximum>=0?at(0):null};
 }
@@ -80,14 +98,14 @@ function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: numbe
 // exported weights use the unprojected data, even for a rotated 3D view.
 export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}: {
   svg?: React.RefObject<SVGSVGElement | null>;
-  style: LegacyRecord;
-  axisLabels?: string[];
+  style: EmbeddingPlotStyle;
+  axisLabels?: string[] | null;
   axes: number[];
   fields: string[];
-  metrics: LegacyRecord;
+  metrics: EmbeddingPlotMetrics;
   coords: number[][];
   keys: string[];
-  pointColors: string[] | undefined;
+  pointColors?: string[] | null;
   selected: Set<number>;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
@@ -104,8 +122,8 @@ export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,k
     return {x,y,positions:coords.map((p: number[])=>[x.at(p[0]),y.at(p[1])])};
   },[coords,right,style.axisDigits,style.axisFixed]);
   const shape=style.shape??'rectangle';
-  const brush=useBrush(positions,(box: LegacyRecord)=>positions.flatMap((p: number[],i: number)=>containsCenter(box,p,shape)?[i]:[]),
-    {onSelect,onPreview,onCancel,shape},([x,y]: number[],slot: number)=>{
+  const brush=useBrush(positions,(box: number[])=>positions.flatMap((p: number[],i: number)=>containsCenter(box,p,shape)?[i]:[]),
+    {onSelect,onPreview,onCancel,shape},([x,y]: number[],slot?: string)=>{
       if(slot!=null)return [+slot];
       let d=25,best=null;
       positions.forEach(([a,b]: number[],i: number)=>{const r=(a-x)**2+(b-y)**2;if(r<d){best=i;d=r}});
@@ -140,7 +158,7 @@ export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,k
     if(line)lines.push(line);
   }
   const w=right+30,h=show?508+lines.length*14:486,mid=(right+60)/2;
-  const metric=(v: number)=>classicNumber(v,style.displayDigits??3,style.displayFixed);
+  const metric=(v?: number|null)=>classicNumber(v??NaN,style.displayDigits??3,style.displayFixed);
   return <><svg ref={svg} data-scatter="" data-embedding-plot="" data-standard={!!style.standard} data-point={point} data-background={bg}
     viewBox={'0 0 '+w+' '+h} {...brush.bind}
     onPointerMove={e=>{brush.bind.onPointerMove(e);hover(e)}} onPointerLeave={hover} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}

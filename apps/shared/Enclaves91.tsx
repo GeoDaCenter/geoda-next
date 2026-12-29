@@ -1,9 +1,31 @@
 import {errorMessage} from './errorMessage.ts';
-import type {SelectSlots, LegacyRecord, StudyData, RunModel} from './types.ts';
+import type {SelectSlots, StudyData, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {Regions,swatch,optionsForRun} from './Advanced.tsx';
 
-function exercise(data: StudyData,azExample: boolean,values: LegacyRecord){
+type EnclavePlan = {
+  labels: number[];
+  regions: Enclaves91RegionItem[];
+  valid: boolean;
+  affected: number;
+  within: number;
+};
+type Enclaves91Result = {
+  plans: EnclavePlan[];
+  base: EnclavePlan;
+  forced: number[];
+  changing: number[];
+  free: number[];
+  best: number | null;
+};
+
+type Enclaves91RegionItem = {
+  lower: number;
+  reason: string;
+};
+
+
+function exercise(data: StudyData,azExample: boolean,values: number[]){
   if(!azExample||!data.columns.county_id)return values;
   const cores=[[6,2,11],[8],[3,14,7],[12,4,10]];
   return data.columns.county_id.map((v)=>1+cores.findIndex(group=>group.includes(v)));
@@ -12,34 +34,34 @@ function exercise(data: StudyData,azExample: boolean,values: LegacyRecord){
 // The worksheet owns a proposal. Neither editing nor comparing candidates
 // replaces the optimizer's result or the active linked selection.
 export function Enclaves91({data,fields,params,run,result,azExample,...map}: {
-  data: StudyData;
+  data: React.ComponentProps<typeof Regions>['data'];
   fields: string[];
   selected: Set<number>;
   mode: import('./types.ts').SelectionMode;
-  params: LegacyRecord;
+  params:Record<string,string|number>;
   run: RunModel;
-  result: LegacyRecord;
+  result:{values:number[]};
   azExample: boolean;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const start=()=>exercise(data,azExample,result.values);
   const [core,setCore]=useState(start);
-  const [r,show]=useState<LegacyRecord | null>(null),[pos,pick]=useState(-1);
+  const [r,show]=useState<Enclaves91Result | null>(null),[pos,pick]=useState(-1);
   const [field,name]=useState('CLinit'),[busy,wait]=useState(false),[error,fail]=useState('');
   const plan=pos<0?r?.base:r!.plans[pos];
   const labels=plan?.labels||core;
   const ids=(slots: number[])=>slots.map((i)=>data.keys[i]).join(', ');
   const slots=(region: number)=>labels.flatMap((v: string | number,i: number)=>v===region?[i]:[]);
-  function edit(next: LegacyRecord){setCore(next);show(null);pick(-1);fail('');}
+  function edit(next:number[]){setCore(next);show(null);pick(-1);fail('');}
   async function submit(save: boolean){
     wait(true);fail('');
     try{
       if(save){
-        if(pos>=0&&plan.valid)await run({model:'save_mds',keys:data.keys,fields:[{field:field.trim(),values:plan.labels}]});
+        if(pos>=0&&plan!.valid)await run({model:'save_mds',keys:data.keys,fields:[{field:field.trim(),values:plan!.labels}]});
       }else{
         const next=await run({model:'cluster_tool',method:'maxp',x:fields,
           options:{...optionsForRun(params),enclaveCore:core}});
-        pick(-1);show(next);
+        pick(-1);show(next as Enclaves91Result);
       }
     }catch(e){fail(errorMessage(e));}
     finally{wait(false);}
@@ -69,26 +91,26 @@ export function Enclaves91({data,fields,params,run,result,azExample,...map}: {
           <th>Affected SS</th><th>All SS</th><th>Checks</th></tr></thead>
           <tbody>{[r.base,...r.plans].map((item,j)=><tr key={j} style={{background:j===pos+1?'#d9f1f2':''}}
             data-plan={j-1} data-affected={item.affected} data-all={item.within} data-valid={item.valid}>
-            <td><button type="button" aria-pressed={pos===j-1} onClick={()=>pick(j-1)}>{j?j===r.best+1&&r.best!==null?'Best · '+j:j:'Start'}</button></td>
+            <td><button type="button" aria-pressed={pos===j-1} onClick={()=>pick(j-1)}>{j?j===r.best!+1&&r.best!==null?'Best · '+j:j:'Start'}</button></td>
             {r.free.map((i: number)=><td key={i}>{item.labels[i]?'R'+item.labels[i]:'—'}</td>)}
             <td>{item.affected.toFixed(4)}</td><td>{item.within.toFixed(4)}</td>
-            <td>{j===0?'Initial':item.valid?'Feasible':item.regions.flatMap((g: LegacyRecord,k: number)=>g.reason?['R'+(k+1)+' · '+g.reason]:[]).join(', ')}</td>
+            <td>{j===0?'Initial':item.valid?'Feasible':item.regions.flatMap((g: Enclaves91RegionItem,k: number)=>g.reason?['R'+(k+1)+' · '+g.reason]:[]).join(', ')}</td>
           </tr>)}</tbody>
         </table>
       </div>
       <section data-current-plan={pos} data-assigned={labels.join(',')}>
         <Regions {...{data,values:labels,...map}}/>
         <p>Check each region against {params.boundField} ≥ {Number(params.bound).toLocaleString('en-US')}.</p>
-        <div className="abar">{plan.regions.map((g: LegacyRecord,i: number)=><button type="button" key={i} data-target={i+1} data-sum={g.lower}
+        <div className="abar">{plan!.regions.map((g: Enclaves91RegionItem,i: number)=><button type="button" key={i} data-target={i+1} data-sum={g.lower}
           title={ids(slots(i+1))} onClick={()=>map.onSelect(slots(i+1),'replace')}
           style={{borderLeft:'5px solid '+swatch(i)}}>R{i+1} · {g.lower.toLocaleString('en-US')} {g.reason}</button>)}</div>
         {azExample&&params.boundField==='PO90'&&<p>Check the input table against Fig. 11.25. County 10 has 77,658 residents. The printed 120,739 belongs to county 7.</p>}
         {r.best===null&&<p>No feasible plan. Edit the core labels or try different bounds.</p>}
         <div className="abar">
           <label>Initial Regions <input value={field} onChange={e=>name(e.target.value)}/></label>
-          <button type="button" data-save-plan="" disabled={busy||pos<0||!plan.valid||!field.trim()} onClick={()=>submit(true)}>Save to Table</button>
+          <button type="button" data-save-plan="" disabled={busy||pos<0||!plan!.valid||!field.trim()} onClick={()=>submit(true)}>Save to Table</button>
         </div>
-        <p>In Clusters → AZP, set the number of regions to {plan.regions.length} and choose the saved field under Initial Regions.</p>
+        <p>In Clusters → AZP, set the number of regions to {plan!.regions.length} and choose the saved field under Initial Regions.</p>
       </section>
     </section>}
   </details>;

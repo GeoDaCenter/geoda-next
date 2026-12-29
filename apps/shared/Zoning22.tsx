@@ -1,8 +1,15 @@
+import type {Spatial21Result} from './Spatial21.tsx';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {SaveHierarchy} from './Hierarchy18.tsx';
 import {RegionTable} from './Spatial21.tsx';
+
+
+type Zoning22Result = {
+  values: number[];
+};
+
 
 // Only the printed Ceará presets use whole residents. User-defined sums may be fractional.
 const textbookPopulation=(column: number[],percent: number)=>Math.floor(column.reduce((s: number,v: number)=>s+v,0)*percent/100);
@@ -30,8 +37,8 @@ export function ZoningSettings({kind,data,chapter,params,change,schc}: {
   kind: string;
   data: StudyData;
   chapter: boolean;
-  params: LegacyRecord;
-  change: (value: LegacyRecord, enabled: boolean) => void;
+  params: Record<string,string|number>;
+  change: (value: Record<string,string|number>, enabled: boolean) => void;
   schc: boolean;
 }){
   const t=usePlotText();
@@ -57,8 +64,8 @@ export function ZoningSettings({kind,data,chapter,params,change,schc}: {
 }
 export function ZoningSummary({labelFor,result:r,data,selected,onSelect,run,kind,output}: {
   labelFor: (field: string) => string;
-  result: LegacyRecord;
-  data: LegacyRecord;
+  result: Zoning22Result;
+  data: StudyData;
   selected: Set<number>;
   onSelect: SelectSlots;
   run: RunModel;
@@ -70,7 +77,7 @@ export function ZoningSummary({labelFor,result:r,data,selected,onSelect,run,kind
     <SaveHierarchy {...{data,run,output}} result={{labels:r.values,model:kind}}/>
     <details>
       <summary>{t('Region centers and within SS')}</summary>
-      <RegionTable labelFor={labelFor} result={r} {...{selected,onSelect}}/>
+      <RegionTable labelFor={labelFor} result={r as Spatial21Result} {...{selected,onSelect}}/>
     </details>
   </>;
 }

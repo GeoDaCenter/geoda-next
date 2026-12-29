@@ -1,5 +1,8 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
+
+
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
 async function wait(test: () => unknown,name: string){
@@ -18,10 +21,10 @@ async function click(title: string,cmd: string,parent?: string | null){
   q(sel).click();
 }
 export function exercise(visit: (actions: ReturnType<typeof driver>) => unknown){
-function driver(ctx: LegacyRecord){
+function driver(ctx: BrowserContext){
   const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
   return {
-    async load(name: string,n: number,format: string){
+    async load(name: string,n: number,format?: string){
       const epoch=ctx.state().epoch;
       if(format==='gdan'||format==='gda'||format==='add'){
         const file=name+(format==='add'?'.geojson':'.'+format);
@@ -94,7 +97,7 @@ function driver(ctx: LegacyRecord){
     }
   };
 }
-async function run(ctx: LegacyRecord){
+async function run(ctx: BrowserContext){
   await post(await visit(driver(ctx)));
 }
 const fail=(e: Error)=>post({error:String(e.stack||e)});

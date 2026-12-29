@@ -7,6 +7,53 @@ import { calculatorRates } from './rates19.cjs';
 import {usePlotText} from './locale.tsx';
 import { operations,specialDefaults,dateDefaults } from './Calculator17.mjs';
 
+type Calculator17Fields = LegacyRecord & {
+  name: string;
+};
+
+export type Calculator17Settings = LegacyRecord & {
+  mode: string;
+  op: string;
+  x: string;
+  y: string;
+  a: string;
+  b: string;
+  name: string;
+  scale: string;
+  fixedShuffle: boolean;
+  shuffleSeed: string;
+  fixed: boolean;
+  stream: string;
+  seed: string;
+  standard: boolean;
+  diagonal: boolean;
+  median: boolean;
+  binary: boolean;
+  dateColumnAll: boolean;
+  dateColumn: string;
+  dateConstant: string;
+  dateFormat: string;
+  datePart: string;
+};
+
+type Calculator17Client = React.ComponentProps<typeof Lag22>['client'] & {
+  openWeights: (epoch: string | number) => void;
+};
+
+type Calculator17Stats = LegacyRecord & {
+  project: LegacyRecord & {activeWeights: string; weightNames: string[]};
+  theme?: LegacyRecord & {time: {labels: string[]; groups: Calculator17GroupItem[]}};
+  time: LegacyRecord & {labels: string[]; groups: Calculator17GroupItem[]};
+  epoch: number | string;
+};
+
+type Calculator17Next = Partial<Calculator17Settings>;
+
+type Calculator17GroupItem = LegacyRecord & {
+  name: string;
+};
+
+
 const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', lag:'Spatial Lag', rates:'Rates', date:'Date/Time', expression:'Expression'};
 const hints = {
   enumerate: 'Number the current table order from 1. Ties stay in table order.',
@@ -29,17 +76,17 @@ const hints = {
 export function Calculator17({children,field, fields, settings, update, warning, client, stats}: {
   children: React.ReactNode;
   field: string;
-  fields: LegacyRecord[];
-  settings: LegacyRecord;
-  update: (value: LegacyRecord) => void;
+  fields: Calculator17Fields[];
+  settings: Calculator17Settings;
+  update: (value: Partial<Calculator17Settings>) => void;
   warning: string;
-  client: LegacyRecord;
-  stats: LegacyRecord;
+  client: Calculator17Client;
+  stats: Calculator17Stats;
 }) {
   const t=usePlotText();
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
-  function change(next: LegacyRecord) {
+  function change(next: Calculator17Next) {
     const state={...settings,...next};
     for(const key of ['x','y']){
       if((next.mode||Object.hasOwn(next,key))&&!Object.hasOwn(next,key+'All'))state[key+'All']=false;
@@ -62,13 +109,13 @@ export function Calculator17({children,field, fields, settings, update, warning,
     change({mode:id, op:operations[id as keyof typeof operations] ? Object.keys(operations[id as keyof typeof operations])[0] : '',
       x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
   }
-  function constant(key: string, title: string, value: number) {
+  function constant(key: string, title: string, value: number|string) {
     return <label>{t(title)}
       <input id={'calc-'+key} type="number" step="any" value={value}
         onChange={e=>change({[key]:e.target.value})} />
     </label>;
   }
-  function operand(key: string, title: string, value: number, ckey: string, number: number) {
+  function operand(key: string, title: string, value: string, ckey: string, number: string) {
     return (
       <div className="tool-insert" style={{alignItems:'end'}}>
         <label style={{flex:1}}>{t(title)}
@@ -87,13 +134,13 @@ export function Calculator17({children,field, fields, settings, update, warning,
             <option key={name} value={name}>{t(label)}</option>)}
         </select>
       </label>;
-  function describe(key: string,constant: LegacyRecord){
+  function describe(key: 'x'|'y',constant: string){
     const group=settings[key+'All']&&groupOf(stats.time??stats.theme?.time,settings[key]);
     return group?group.name+' ('+t('All Times')+')':settings[key]||constant||'…';
   }
   const left=describe('x',a),right=describe('y',b);
   const time=stats.time??stats.theme?.time;
-  const resultGroup=time?.groups.find((g: LegacyRecord)=>g.name===field);
+  const resultGroup=time?.groups.find((g: Calculator17GroupItem)=>g.name===field);
   const resultLabel=resultGroup?field+' ('+t('All Times')+')':field||t('Result');
   return <>
     <div className="spatial-method" role="group" aria-label={t('Calculator mode')}
@@ -113,7 +160,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
       </label>
       {!['risk','ebstandard'].includes(op) && constant('scale','Rate multiplier',settings.scale)}
       {['x','y'].map((key,i)=><label key={key}>{t(i?'Base Variable':'Event Variable')}
-        <select id={'calc-'+key} value={settings[key]} onChange={e=>change({[key]:e.target.value})}>
+        <select id={'calc-'+key} value={settings[key as "x"|"y"]} onChange={e=>change({[key]:e.target.value})}>
           <option value="">{t('Choose a variable')}</option>
           {numeric.map(c=><option key={c.name}>{c.name}</option>)}
         </select>

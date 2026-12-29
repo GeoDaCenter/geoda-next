@@ -19,7 +19,7 @@ const counts: [number,number][] = Array.from({ length: 8 }, (_, i) => [i + 2, i 
 // Both hosts use the same controlled fields. Only the Rust response provides
 // the legend and row colors. Changing a variable never issues a brush.
 export function ThemeControls({ theme, onChange, onEdit, part }: {
-  theme: LegacyRecord;
+  theme: MapTheme;
   onChange: (value: LegacyRecord) => void;
   onEdit?: (name: string) => void;
   part?: string;
@@ -30,7 +30,7 @@ export function ThemeControls({ theme, onChange, onEdit, part }: {
   const custom=method.startsWith('custom:');
   const extreme=['percentile','stddev'].includes(method);
   const current = { x, y, field, method, k };
-  const withProfiles=[...methods,...(theme.profiles||[]).map((p: LegacyRecord)=>['custom:'+p.title,p.title])];
+  const withProfiles=[...methods,...(theme.profiles||[]).map((p: ThemeProfileItem)=>['custom:'+p.title,p.title])];
   const valueFor = (name: string) => {
     if (name === 'hinge') return method === 'box15' ? '1.5' : '3';
     if (name === 'method' && box) return 'box';
@@ -40,7 +40,7 @@ export function ThemeControls({ theme, onChange, onEdit, part }: {
     if (name === 'hinge' || (name === 'method' && value === 'box')) {
       onChange({ ...current, method: value === '3' ? 'box30' : 'box15', k: 6 });
     } else if (name==='method') {
-      const definition=theme.profiles?.find((p: LegacyRecord)=>'custom:'+p.title===value);
+      const definition=theme.profiles?.find((p: ThemeProfileItem)=>'custom:'+p.title===value);
       onChange({...current,method:value,k:definition?definition.colors.length:
         ['percentile','stddev'].includes(value)?6:Math.min(k,9)});
     } else {
@@ -48,7 +48,7 @@ export function ThemeControls({ theme, onChange, onEdit, part }: {
     }
   }
   const numeric = columns.map((column: string) => [column, column]);
-  const input = (name: string, label: string, title: string, options: [string | number, string | number][]) => (
+  const input = (name: string, label: string, title: string, options: (string|number)[][]) => (
     <label className={'gda-picker gda-picker-' + name} title={title}>
       <span>{label}</span>
       <select
@@ -104,7 +104,7 @@ export function ThemeControls({ theme, onChange, onEdit, part }: {
 // Only the starter plots share these defaults. An open study always owns its
 // fields. Keep this editor off the main toolbar, including in narrow windows.
 export function OverviewVariables({theme,onChange,standalone,close}: {
-  theme: LegacyRecord;
+  theme: MapTheme;
   onChange: (settings: LegacyRecord) => void;
   standalone?: boolean;
   close?: () => void;
@@ -113,7 +113,8 @@ export function OverviewVariables({theme,onChange,standalone,close}: {
   useEffect(()=>{
     const el=ref.current!;
     if(standalone){el.showModal();return}
-    const launch=(e: LegacyRecord)=>{
+    const launch=(event:Event)=>{
+      const e=event as CustomEvent<string>;
       if(e.detail!=='overviewVariables'||el.open)return;
       el.showModal();
     };
@@ -135,9 +136,43 @@ export function compactLegend(_legend?: unknown) {
 
 import {LegendDock,useLegendClick} from './LegendDock.tsx';
 
+export type MapTheme = LegacyRecord & {
+  method: string;
+  profiles: ThemeProfileItem[];
+  columns: string[];
+  breaks: number[];
+  mapStyle: import('./Appearance.tsx').AppearanceStyle;
+  legend: (LegacyRecord & {
+    ranks?: LegacyRecord & {ties: RankTie[]; first: number; last: number; min: string; max: string};
+    count: number;
+    label: string;
+    color: string;
+  })[];
+  x: string;
+  y: string;
+  field: string;
+  k: number;
+  time: import('./VariableColumn.tsx').VariableColumnTime;
+};
+
+type ThemeProfileItem = LegacyRecord & {
+  title: string;
+  colors: string[];
+  boundary: string;
+  labels?: string[];
+  breaks: number[];
+};
+
+type RankTie = LegacyRecord & {
+  value: string;
+  last: number;
+  first: number;
+};
+
+
 export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition, width, onWidth, layerTree }: {
   layerTree?: React.ReactNode;
-  theme: LegacyRecord;
+  theme: Pick<MapTheme,'field'|'legend'> & Partial<MapTheme>;
   onSelect?: (index: number, value?: number) => void;
   selected?: number[];
   onEdit?: (name: string) => void;
@@ -152,7 +187,8 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
   const [chosen,show]=useState<number | null>(null),drag=useRef<LegacyRecord>(null);
   useEffect(()=>{
     if(!onStyle)return;
-    const launch=(e: LegacyRecord)=>{
+    const launch=(event:Event)=>{
+      const e=event as CustomEvent<string>;
       const style=mapStyle(theme);
       switch(e.detail){
         case 'legendOptions':show(0);break;
@@ -173,7 +209,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
     if(next)onStyle?.({...draft,...next});
   }
   const { legend, field } = theme;
-  const definition=theme.profiles?.find((d: LegacyRecord)=>'custom:'+d.title===theme.method);
+  const definition=theme.profiles?.find((d: ThemeProfileItem)=>'custom:'+d.title===theme.method);
   const compact = compactLegend(legend);
   const content=(
     <div className="gda-legend" role="list"
@@ -210,7 +246,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
       </span>
       {order.map((index: number) => {
         const {label,count,color,ranks}=legend[index];
-        const tied=ranks?.ties.reduce((n: number,t: LegacyRecord)=>n+t.last-t.first+1,0);
+        const tied=ranks?.ties.reduce((n: number,t: RankTie)=>n+t.last-t.first+1,0);
         const Tag = onSelect ? 'button' : 'span';
         const active = selected?.[index] || 0;
         const total = count.toLocaleString('en-US');

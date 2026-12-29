@@ -97,7 +97,7 @@ function definitionXML({options:{field,definition:d},legend,range}){
 export function readTimeGroups(xml){
   const doc=document98(xml);
   const result=timeGroups(one(one(doc.documentElement,'layers'),'layer'));
-  if(!result)reject('No time groups found in the project.');
+  if(!result)return reject('No time groups found in the project.');
   return result;
 }
 
@@ -129,6 +129,7 @@ function variableOrder(time,columns){
     '</variable_order>';
 }
 
+/** @param {object | null} time @param {string[]} columns */
 export function project118(layer,items,time=null,columns=[]){
   if(!layer.trim()||layer.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(layer)||layer.length>120)
     reject('Enter a local GeoJSON layer name without a path or extension.');

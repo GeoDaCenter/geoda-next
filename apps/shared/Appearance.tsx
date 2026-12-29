@@ -1,14 +1,24 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useSyncExternalStore} from 'react';
 import {useLanguage} from './locale.tsx';
 import {isDark,preference,observeAppearance,chooseAppearance,appearances} from './appearance.mjs';
+
+export type AppearanceStyle = {
+  hide_status?: boolean;
+  background?: string;
+  outlines?: boolean;
+  boundary?: boolean;
+  categoryOutlines?: string[];
+  outline?: string;
+  map_background?: string;
+};
+
 
 export function useDark(){
   return useSyncExternalStore(observeAppearance,isDark,()=>false);
 }
 export const paper=(night: boolean)=>night?'#141d27':'#ffffff';
 // Resolve defaults only at paint time. Never save a display preference in a map edit.
-export function displayMap(style: LegacyRecord,night: boolean){
+export function displayMap(style: AppearanceStyle,night: boolean){
   return {...style,background:style.background??(night?'#18222f':'#ffffff'),
     map_background:style.map_background??paper(night)};
 }

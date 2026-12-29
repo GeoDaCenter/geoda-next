@@ -1,7 +1,33 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {LinkageFormula55} from './Compare55.tsx';
+
+type MergeRound = {
+  costs: number[][];
+  pair: number[];
+  available: boolean[][];
+  groups: number[][];
+};
+type CutRound = {
+  edge: number;
+  reduction: number;
+  candidates: {
+    edge: number;
+    a: number[];
+    b: number[];
+    sa: number;
+    sb: number;
+    reduction: number;
+    eligible: boolean;
+  }[];
+};
+export type TreeSteps33Result = {
+  steps: {merges: MergeRound[]; fields: string[]; transformed: number[][]; adjacency: number[][]};
+  edges: number[][];
+  trace: CutRound[];
+  options: {linkage: string};
+};
 
 const number=(x: number)=>x.toFixed(4);
 const style=`
@@ -21,7 +47,7 @@ const style=`
 .steps33 .top21 select{width:auto}
 .steps33 .plain33{background:#eaf1f6;border:0;padding:2px 4px}
 `;
-export function TreeSteps33({result:r,keys,onSelect}: { result: LegacyRecord; keys: string[]; onSelect: SelectSlots }){
+export function TreeSteps33({result:r,keys,onSelect}: { result: TreeSteps33Result; keys: string[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const {merges,adjacency,transformed,fields}=r.steps;
   const [stage,change]=useState(merges.length?'merge':'cut');
@@ -29,15 +55,15 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: LegacyRecord; ke
   const join=stage==='merge';
   const spatial=!!adjacency;
   const list=join?merges:r.trace;
-  const round=list[index];
+  const round=merges[index], cut=r.trace?.[index];
   const cost=join&&round?round.costs[round.pair[0]][round.pair[1]]:null;
   const eligible=(i: number,j: number)=>!spatial||round.available[i][j];
-  const minimum=(i: number,j: number)=>eligible(i,j)&&Math.abs(round.costs[i][j]-cost)<=1e-12*Math.max(1,cost);
-  const ties=join&&round?round.costs.reduce((n: number,row: LegacyRecord[],i: number)=>n+row.filter((_: unknown,j)=>j<i&&minimum(i,j)).length,0):0;
+  const minimum=(i: number,j: number)=>eligible(i,j)&&Math.abs(round.costs[i][j]-cost!)<=1e-12*Math.max(1,cost!);
+  const ties=join&&round?round.costs.reduce((n: number,row: number[],i: number)=>n+row.filter((_: unknown,j)=>j<i&&minimum(i,j)).length,0):0;
   const label=(slots: number[])=>slots.map((i)=>keys[i]).join(', ');
   const select=(slots: number[])=>onSelect(slots,'replace');
-  const edge=(id: string)=>r.edges[id].slice(0,2);
-  const pair=round&&(join?round.pair.flatMap((i: number)=>round.groups[i]):edge(round.edge));
+  const edge=(id: number)=>r.edges[id].slice(0,2);
+  const pair=join?round?.pair.flatMap(i=>round.groups[i]):cut&&edge(cut.edge);
   const side=(slots: number[],id: string)=>(
     <button type="button" data-side={id} onClick={()=>select(slots)} title={label(slots)}>
       {slots.length} · {label(slots)}
@@ -65,11 +91,11 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: LegacyRecord; ke
         </tr>)}</tbody>
       </table></div>
     </details>
-    {!round?<p>{t("No split satisfies the constraints.")}</p>:<>
+    {!list[index]?<p>{t("No split satisfies the constraints.")}</p>:<>
       <p><button type="button" className="edge33" data-step-pick={label(pair)} onClick={()=>select(pair)}>
         {t(join?'Merge':'Cut')} {join?round.pair.map((i: number)=>label(round.groups[i])).join(' + '):pair.map((i: number)=>keys[i]).join(' – ')}
-      </button> · {t(join?'Linkage cost':'Reduction in within SS')} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:round.reduction}>
-        {number(join?round.costs[round.pair[0]][round.pair[1]]:round.reduction)}
+      </button> · {t(join?'Linkage cost':'Reduction in within SS')} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:cut.reduction}>
+        {number(join?round.costs[round.pair[0]][round.pair[1]]:cut.reduction)}
       </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?t('Unique minimum'):ties+t(' pairs share the minimum')}</span>}</p>
       {join&&!spatial&&<LinkageFormula55 key={index} step={round} next={merges[index+1]} linkage={r.options.linkage} {...{keys,onSelect}}/>}
       <small>{join?(spatial?t('Teal cells are eligible adjacent pairs. '):'')+t('Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.'):
@@ -85,8 +111,8 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: LegacyRecord; ke
           </td>)}
         </tr>)}</tbody></table>:<table aria-label="Candidate cuts">
           <thead><tr><th>{t("Edge")}</th><th>{t("Side A")}</th><th>SS(A)</th><th>{t("Side B")}</th><th>SS(B)</th><th>{t("Reduction")}</th></tr></thead>
-          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: string; a: number[]; b: number[]; sa: number; sb: number; reduction: number; eligible: LegacyRecord })=>
-            <tr key={id} data-picked={round.edge===id} data-eligible={eligible}>
+          <tbody>{cut.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: number; a: number[]; b: number[]; sa: number; sb: number; reduction: number; eligible: boolean })=>
+            <tr key={id} data-picked={cut.edge===id} data-eligible={eligible}>
               <th><button type="button" className="plain33" onClick={()=>select(edge(id))}>{edge(id).map((i: number)=>keys[i]).join(' – ')}</button></th>
               <td>{side(a,'A')}</td><td>{number(sa)}</td>
               <td>{side(b,'B')}</td><td>{number(sb)}</td>

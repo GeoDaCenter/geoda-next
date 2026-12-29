@@ -2,19 +2,39 @@ import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
+type ProjectInfoData = {
+  projectTitle: string;
+  layer: string;
+  projectFile: string;
+  sourceType: string;
+  sourceFile: string;
+  layerCount: number;
+  records: number;
+  selected: number;
+  fields: number;
+  tableColumns: number;
+  tableGroups: number;
+  activeWeights: string;
+  sourceEpsg: number;
+  proj4: string;
+  boundsSource: number[];
+  boundsWgs84: number[];
+};
+
+
 export function ProjectInfo({read,close}: { read: () => Promise<LegacyRecord>; close: () => void }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);
-  const [data,setData]=useState<LegacyRecord | null>(null);
+  const [data,setData]=useState<ProjectInfoData | null>(null);
   const [error,fail]=useState('');
   useLayoutEffect(()=>{
     let active=true;
     const el=ref.current!;
     el.showModal();
-    Promise.resolve().then(read).then(v=>{if(active)setData(v)},e=>{if(active)fail(e.message)});
+    Promise.resolve().then(read).then(v=>{if(active)setData(v as ProjectInfoData)},e=>{if(active)fail(e.message)});
     return ()=>{active=false;el.close()};
   },[]);
-  const corner=(bounds: LegacyRecord,index: number)=>bounds.slice(index,index+2).map((n: number)=>n.toFixed(6)).join(', ');
+  const corner=(bounds: number[],index: number)=>bounds.slice(index,index+2).map((n: number)=>n.toFixed(6)).join(', ');
   const na=t('N/A');
   const rows=data&&[
     ['Project Title',data.projectTitle||data.layer],['Project File',data.projectFile||na],
@@ -45,7 +65,7 @@ export function ProjectInfo({read,close}: { read: () => Promise<LegacyRecord>; c
     `}</style>
     <h2 id="project-title">{t('Project Information')}</h2>
     {error?<p role="alert">{error}</p>:rows?<dl>{rows.map(([label,value]) =>
-      <React.Fragment key={label}><dt>{t(label)}</dt><dd data-info-field={label}>{value}</dd></React.Fragment>)}</dl>:<p>{t('Reading layer…')}</p>}
+      <React.Fragment key={String(label)}><dt>{t(String(label))}</dt><dd data-info-field={label}>{value}</dd></React.Fragment>)}</dl>:<p>{t('Reading layer…')}</p>}
     <button onClick={close}>{t('OK')}</button>
   </dialog>;
 }

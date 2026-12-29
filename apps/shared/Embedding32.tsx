@@ -8,25 +8,47 @@ import {Distance22} from './Distance22.tsx';
 import {kernelOptions} from './kernel22.mjs';
 import {embeddingRequest} from './embeddingWeights.mjs';
 import {usePlotText} from './locale.tsx';
+
+export type Embedding32Data = StudyData & {
+  fields: string[];
+};
+
+type Embedding32Saved = {
+  name: string;
+  links: number;
+  islands: number;
+};
+
+type Embedding32EntryItem = {
+  name: string;
+  summary: {links: number; islands: number};
+};
+
+type Embedding32Result = {
+  gal: number;
+  links: number;
+  islands: number;
+};
+
 export function EmbeddingWeights({children,run,keys,points,third,iteration,pause,openWeights,data}: {
   children: React.ReactNode;
   run?: RunModel;
   keys: string[];
   points?: number[][];
-  third?: LegacyRecord;
+  third?: number[];
   iteration?: number;
   pause?: () => void;
   openWeights?: React.Ref<() => void>;
-  data?: StudyData;
+  data?: Embedding32Data;
 }){
   const t=usePlotText();
   const modal=useRef<HTMLDialogElement>(null);
   const [k,neighbors]=useState<number | string>(Math.min(6,keys.length-1));
   const [graph,choose]=useState('band');
-  const [methods,setMethods]=useState<Record<string,LegacyRecord>>(()=>({
+  const [methods,setMethods]=useState<Record<string,import('./Distance22.tsx').Distance22Params>>(()=>({
     band:{method:'band'},knn:{method:'knn',k:Math.min(4,keys.length-1)},kernel:kernelOptions(keys.length)
   }));
-  const [inverseByMethod,saveInverse]=useState<LegacyRecord>({});
+  const [inverseByMethod,saveInverse]=useState<Record<string, { inverse: boolean; power: number }>>({});
   const settings=methods[graph as keyof typeof methods];
   const {inverse=false,power=1}=inverseByMethod[graph]??{};
   const changeInverse=(patch: LegacyRecord)=>saveInverse({...inverseByMethod,[graph]:{inverse,power,...patch}});
@@ -37,7 +59,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   const [custom,rename]=useState<string | null>(null);
   const [busy,working]=useState(false);
   const [error,warn]=useState('');
-  const [saved,report]=useState<LegacyRecord | null>(null);
+  const [saved,report]=useState<Embedding32Saved | null>(null);
   const source=iteration==null?'MDS':'t-SNE '+iteration;
   const dims=third?3:2;
   const distance=!!settings;
@@ -46,7 +68,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
     ' K'+k+(graph==='intersection'?' intersection':''));
   const snapshot=React.useMemo(()=>({keys,points:third?points!.map((p: number[],i: number)=>[...p,third[i]]):points!}),[keys,points,third]);
   const valid=distance?(settings.method==='band'?(settings.threshold??0)>=0:
-    Number.isInteger(settings.k)&&settings.k>=1&&settings.k<keys.length)&&
+    Number.isInteger(settings.k)&&settings.k!>=1&&settings.k!<keys.length)&&
     (kernel||!inverse||Number.isInteger(power)&&power>=1&&power<=10):
     Number.isInteger(+k)&&+k>=1&&+k<=32&&+k<keys.length;
   function open(){
@@ -65,12 +87,12 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
         const request=embeddingRequest({...snapshot,source},{...settings,kind:graph,idField,name,
           ...(!kernel&&inverse?{power}:{})});
         await run!({model:'weights_edit',edit:{action:'create',...request}});
-        const {entries}=await run!({model:'weights22',options:{action:'catalog'}});
-        const entry=entries.find((e: LegacyRecord)=>e.name===name.trim());
-        report({name:name.trim(),...entry.summary});
+        const {entries}=await run!({model:'weights22',options:{action:'catalog'}}) as {entries:Embedding32EntryItem[]};
+        const entry=entries.find((e: Embedding32EntryItem)=>e.name===name.trim());
+        report({name:name.trim(),...entry!.summary});
       }else{
         const result=await run!({model:'cluster_tool',method:'embedding_weights',x:[],
-          options:{...snapshot,neighbors:Number(k),graph:graph==='binary'?'knn':graph,ties}});
+          options:{...snapshot,neighbors:Number(k),graph:graph==='binary'?'knn':graph,ties}}) as Embedding32Result;
         await run!({model:'weights_edit',edit:{action:'create',kind:'gal',id:'__geoda_id',
           name:name.trim(),params:{text:result.gal}}});
         report({name:name.trim(),links:result.links,islands:result.islands});

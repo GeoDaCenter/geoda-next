@@ -6,16 +6,66 @@ import React,{useEffect,useState} from 'react';
 import {useSeed128} from './useSeed128.ts';
 import {randomSeed128} from './preferences128.mjs';
 
+type Match84Geo = LegacyRecord & {
+  centers: (number[] | null)[];
+};
+
+type Match84Detail = LegacyRecord & {
+  rows: MatchRow[];
+  boundaryTies: number[];
+  slot: number;
+  spatial: number;
+  attribute: number;
+  units: string;
+  candidates: string;
+  k: string;
+};
+
+type MatchRow = LegacyRecord & {
+  slot: number;
+  ranks: [number, number];
+  geographic: number;
+  squared: number;
+  attributeDistance: number;
+  overallRanks: number[];
+};
+
+type Match84Saved = LegacyRecord & {
+  matchPermutations: number;
+};
+
+type Match84Sites = Record<string, number[]>;
+
+type Match84Geary = LegacyRecord & {
+  local: number[];
+  permutations: number;
+  seed: number;
+  ranges: number;
+};
+
+type Match84View = LegacyRecord & {
+  cores: number[];
+  cutoff?: number;
+  omitted?: number;
+  floor?: number;
+  title: string;
+};
+
+type Match84Row = Match84Detail & {
+  geary: number;
+};
+
+
 const format=(x: number)=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():'—';
 const groups={all:'Matches',both:'Both',only:'Match only',reference:'Reference only'};
 const colors={spatial:'#276f98',attribute:'#793d91',both:'#c33828'};
 const linkType=([s,a]: [number, number])=>s&&a?'both':s?'spatial':'attribute';
 
-function Links({geo,detail,hover}: { geo: LegacyRecord; detail: LegacyRecord; hover: number | null }){
-  const [x1,y1]=geo.centers[detail.slot];
+function Links({geo,detail,hover}: { geo: Match84Geo; detail: Match84Detail; hover: number | null }){
+  const [x1,y1]=geo.centers[detail.slot]!;
   return <g pointerEvents="none">
     {detail.rows.map(({slot,ranks}: { slot: number; ranks: [number, number] })=>{
-      const type=linkType(ranks),[x2,y2]=geo.centers[slot],hot=slot===hover;
+      const type=linkType(ranks),[x2,y2]=geo.centers[slot]!,hot=slot===hover;
       return <g key={slot} stroke={colors[type]} opacity={hover==null||hot?1:.25}>
         <line data-link84={type} {...{x1,y1,x2,y2}} strokeWidth={hot?3:1.5}/>
         <circle cx={x2} cy={y2} r={hot?4:2} fill="white"/>
@@ -26,9 +76,9 @@ function Links({geo,detail,hover}: { geo: LegacyRecord; detail: LegacyRecord; ho
 }
 
 function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
-  detail: LegacyRecord;
+  detail: Match84Detail;
   keys: string[];
-  score: number | null;
+  score: number | undefined;
   onSelect: SelectSlots;
   hover: (v: number | null) => void;
   back: () => void;
@@ -38,7 +88,7 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
 }){
   const t=usePlotText();
   const [sort,orderBy]=useState<number | null>(null);
-  const rows=sort===null?detail.rows:detail.rows.slice().sort((a: LegacyRecord,b: LegacyRecord)=>a.overallRanks[sort]-b.overallRanks[sort]);
+  const rows=sort===null?detail.rows:detail.rows.slice().sort((a: MatchRow,b: MatchRow)=>a.overallRanks[sort]-b.overallRanks[sort]);
   return <div className="nm-details84" onPointerLeave={()=>hover(null)}>
     <header><label>{t('Site')} <select aria-label={t('Inspect site')} disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
       {batch.map(i=><option key={i} value={i}>{keys[i]}</option>)}
@@ -71,11 +121,11 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
 
 export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,correct,MapPanel,config,run,cutoff,busy,wait,warn,fields,transform,distance,...props}: {
   isGeary: boolean;
-  saved: LegacyRecord;
-  sites: LegacyRecord;
-  geary: LegacyRecord;
+  saved: Match84Saved;
+  sites: Match84Sites;
+  geary: Match84Geary|null;
   setGeary: (value: LegacyRecord | null) => void;
-  view: LegacyRecord | null;
+  view: Match84View | null;
   adjust: boolean;
   correct: (enabled: boolean) => void;
   MapPanel: typeof import('./Neighbor28.tsx').MatchMap;
@@ -88,8 +138,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
   fields: string[];
   transform: string;
   distance: string;
-  data: LegacyRecord; geo: LegacyRecord; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; time: LegacyRecord; viewport: LegacyRecord; onPreview: SelectSlots; onCancel: () => void; shapeLayers: React.ReactNode; heat: React.ReactNode; display?: LegacyRecord;
-}){
+} & Omit<React.ComponentProps<typeof import('./Neighbor28.tsx').MatchMap>, 'network'|'geary'|'view'>){
   const t=usePlotText();
   const [perms,change]=useState(geary?.permutations||saved?.matchPermutations||999);
   const {fixed,seed,setSeed:seedTo,ranges,setRanges,fix}=useSeed128();
@@ -98,7 +147,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
     if(config){fix(true);seedTo(String(config.seed));setRanges(String(config.ranges))}
   },[]);
   const [batch,remember]=useState<number[]>([]);
-  const [detail,inspect]=useState<LegacyRecord | null>(null),[hover,focus]=useState<number | null>(null);
+  const [detail,inspect]=useState<Match84Detail | null>(null),[hover,focus]=useState<number | null>(null);
   const {geo,data,selected,result,onSelect}=props;
   const eligible=fields.length>=2&&distance==='euclidean'&&transform==='standardize';
   function clear(){set(null);inspect(null);focus(null);warn('')}
@@ -111,7 +160,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
         set(value);
       }else{
         const params={fields,distance,transform,geographic:config,inspect:slot};
-        const row=await run({model:'weights22',options:{action:'neighborMatch',params}});
+        const row=await run({model:'weights22',options:{action:'neighborMatch',params}}) as Match84Row;
         if(geary&&Math.abs(geary.local[slot]-row.geary)>1e-8*Math.max(1,row.geary))throw Error(t('Check the variable and weight settings.'));
         if(!detail)remember(active);
         inspect(row);focus(null);onSelect([slot],'replace');
@@ -140,9 +189,9 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
           disabled={!validCut||!sites[key].length||busy} onClick={()=>{inspect(null);focus(null);onSelect(sites[key],'replace')}}>
           {t(key==='reference'&&isGeary?'Geary only':title)} · {sites[key].length}</button>)}
         {!validCut&&<span role="alert">{t('Choose a match probability from 0 to 1.')}</span>}
-        {isGeary?<small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} {t('cores')} · {t('Seed')} {geary.seed} · {geary.ranges} {t('CPU ranges')}</small>:
+        {isGeary?<small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff!)} · {view.cores.length} {t('cores')} · {t('Seed')} {geary!.seed} · {geary!.ranges} {t('CPU ranges')}</small>:
           <small>{view.cores.length} {t('reference rows')}{view.omitted?' · '+view.omitted+' '+t('missing values excluded'):''}</small>}
-        {view.floor>view.cutoff&&<span role="status">{t('Increase permutations to resolve this threshold.')}</span>}
+        {view.floor!>view.cutoff!&&<span role="status">{t('Increase permutations to resolve this threshold.')}</span>}
       </div>
     </>}
     <div className="nm-work">

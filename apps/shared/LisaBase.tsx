@@ -4,10 +4,14 @@ import {usePlotText} from './locale.tsx';
 import {useWindowBase} from './WindowBase.tsx';
 import basemap from '../../assets/icons/24x24/34.png';
 
+export type LisaBaseGeo = {
+  extent?: number[];
+};
+
 // Use the displayed SVG rectangle, including letterboxing, in Mercator radians.
 // Increasing the camera zoom requests fresh tiles without moving any row centers.
-export function useLisaBase(geo: LegacyRecord,camera: number[],epoch: number,query: LegacyRecord,split: LegacyRecord | null | undefined | boolean,refresh: number,{settings,allowTiles}: {settings?:object; allowTiles?:boolean}={}){
-  const t=usePlotText(),live=useRef<LegacyRecord | null>(undefined),queue=useRef(Promise.resolve()),canvas=useRef<HTMLDivElement>(null);
+export function useLisaBase(geo: LisaBaseGeo,camera: number[],epoch: number|string,query: import('./types.ts').RunModel,split: LegacyRecord | null | undefined | boolean,refresh: number,{settings,allowTiles}: {settings?:object; allowTiles?:boolean}={}){
+  const t=usePlotText(),live=useRef<{query:import('./types.ts').RunModel}|null>(undefined),queue=useRef(Promise.resolve()),canvas=useRef<HTMLDivElement>(null);
   live.current={query};
   const [ratio,resize]=useState(584/370);
   useLayoutEffect(()=>{
@@ -26,8 +30,8 @@ export function useLisaBase(geo: LegacyRecord,camera: number[],epoch: number,que
     const left=584*u-width/2,top=370*v-height/2;
     return {left,top,width,height,extent:[x+w*left/584,y+h*top/370,w*width/584,h*height/370]};
   },[x,y,w,h,u,v,z,ratio]);
-  const base=useWindowBase({single:available,opts:settings!,state:{epoch,allowTiles},live,queue,refresh,viewportExtent:viewport.extent});
-  if(!available)return {canvas,button:undefined,prompt:undefined,connection:undefined,options:undefined};
+  const base=useWindowBase({single:available,opts:settings as Parameters<typeof useWindowBase>[0]['opts'],state:{epoch,allowTiles:!!allowTiles},live,queue,refresh,viewportExtent:viewport.extent});
+  if(!available)return {canvas,layer:undefined,opacity:undefined,button:undefined,prompt:undefined,connection:undefined,options:undefined};
   const {left,top,width,height}=viewport;
   const button=<button type="button" data-lisa-basemap="" aria-label={t('Base Map')} title={t('Base Map')}
     aria-pressed={base.options!.basemap!=='none'} aria-haspopup="dialog" onClick={base.open}>
@@ -36,7 +40,7 @@ export function useLisaBase(geo: LegacyRecord,camera: number[],epoch: number,que
   const layer=base.underlay&&<g data-lisa-background={base.summary} pointerEvents="none"
     transform={'translate('+left+' '+top+') scale('+width/620+' '+height/500+')'}>{base.underlay}</g>;
   function configure({basemap:source,online,...settings}: { basemap: string; online: LegacyRecord; [attribute: string]: unknown }){
-    const {basemap:prior,...options}: LegacyRecord=base.options??{};
+    const {basemap:prior,...options}=base.options??{};
     base.apply?.(source==='none'?'background':'basemap',{source,...options,...settings});
   }
   return {...base,viewport,canvas,button,layer,configure};

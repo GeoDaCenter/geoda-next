@@ -1,6 +1,9 @@
 import type {LegacyRecord} from '../shared/types.ts';
 import format from '../shared/project-db.cjs';
 import * as duckdb from '@duckdb/duckdb-wasm';
+
+type ProjectConn = duckdb.AsyncDuckDBConnection;
+
 type Query = (sql: string) => Promise<unknown[][]>;
 function database(bytes: null, use: (run: Query) => unknown): Promise<Uint8Array<ArrayBuffer>>;
 function database<T>(bytes: Uint8Array<ArrayBuffer>, use: (run: Query) => T): Promise<Awaited<T>>;
@@ -9,7 +12,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) 
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   const file='workspace.duckdb';
-  let conn: LegacyRecord | undefined;
+  let conn: ProjectConn | undefined;
   try{
     await db.instantiate(new URL('duckdb-eh.wasm', base).href);
     await db.open({maximumThreads:1});
@@ -24,7 +27,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) 
     await run("ATTACH 'workspace.duckdb' AS gda"+(bytes?" (TYPE DUCKDB, READ_ONLY)":" (TYPE DUCKDB)"));
     const result=await use(async (sql: string)=>{
       const t=await run(sql);
-      return Array.from({length:t.numRows},(_,i)=>t.schema.fields.map((_: unknown,j: number)=>t.getChildAt(j).get(i)));
+      return Array.from({length:t.numRows},(_,i)=>t.schema.fields.map((_: unknown,j: number)=>t.getChildAt(j)!.get(i)));
     });
     if(bytes)return result;
     await db.flushFiles();

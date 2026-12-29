@@ -1,3 +1,6 @@
+import type {TreeSteps33Result} from './TreeSteps33.tsx';
+import type {RegionFit} from './Spatial21.tsx';
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
@@ -17,11 +20,38 @@ import {transforms,Dendrogram} from './Hierarchy18.tsx';
 import {clusterSwatch as swatch} from './clusterViews.cjs';
 import {buildGeometry} from './Models.tsx';
 
+type Regional21Data = StudyData & {
+  geometry: StudyGeometry[];
+};
+
+export type Regional21Result = RegionFit &
+  TreeSteps33Result & {
+    cuts: Regional21CutItem[];
+    k: number;
+    requested: number;
+    boundSums: number[];
+    merges: number[][];
+    n: number;
+  };
+type Regional21CutItem = {metrics: RegionFit['metrics']; k: number};
+type Regional21Options = ReturnType<typeof regionalDefaults> & {
+  regionPage?: string;
+  treeOrientation?: string;
+  completeTree?: boolean;
+  showTree?: boolean;
+  explain?: boolean;
+  shape?: string;
+  background?: string;
+};
+type Regional21View = {options: Regional21Options; fields: string[]; kind: string};
+type Regional21Changes = Partial<Regional21Options>;
+
+
 const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
 const links={ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'};
 const fullOrder={first:'FirstOrder-SingleLinkage',ward:'FullOrder-WardLinkage',average:'FullOrder-AverageLinkage',
   complete:'FullOrder-CompleteLinkage',single:'FullOrder-SingleLinkage'};
-export function regionalDefaults(kind: string,data: StudyData,activeWeights: string){
+export function regionalDefaults(kind: string,data: Regional21Data,activeWeights: string){
   return {method:kind,...treeDefaults(kind,data.keys.length,activeWeights),...(cearaExample(data)?{k:12}:{}),
     minSize:1,bound:0,boundField:''};
 }
@@ -31,12 +61,12 @@ function treeMessage(error: string,t: (label: string) => string){
   return [t('Weights graph is disconnected.'),t('Connected parts'),counts[1],'·',t('Isolates'),counts[2],
     t('Choose connected spatial weights.')].join(' ');
 }
-export function regionCut(result: LegacyRecord,k: number){
-  const row=result.cuts?.find((r: LegacyRecord)=>r.k===k);
+export function regionCut(result: Regional21Result,k: number){
+  const row=result.cuts?.find((r: Regional21CutItem)=>r.k===k);
   return row?{...result,...row,requested:k}:null;
 }
 export {treeWeights};
-function saveTree(data: LegacyRecord,r: LegacyRecord,complete: LegacyRecord){
+function saveTree(data: Regional21Data,r: Regional21Result,complete: boolean){
   const url=URL.createObjectURL(new Blob([treeWeights(data,r,complete)],{type:'text/plain'}));
   const a=document.createElement('a');
   a.href=url;a.download=(complete?'spanning-tree':'regional-forest')+'.gwt';
@@ -45,12 +75,12 @@ function saveTree(data: LegacyRecord,r: LegacyRecord,complete: LegacyRecord){
 
 // Centroids here are only for display. Clustering uses original variables
 // and contiguity weights, independent of the map projection.
-function anchor(g: LegacyRecord){
+function anchor(g: StudyGeometry): StudyGeometry{
   if(!g || g.type==='Point')return g;
   const polys=g.type==='MultiPolygon'?g.coordinates:[g.coordinates];
   const [x0,y0]=polys[0][0][0];
   let x=0,y=0,w=0;
-  for(const poly of polys)poly.forEach((ring: LegacyRecord,j: number)=>{
+  for(const poly of polys)poly.forEach((ring: number[][],j: number)=>{
     let sx=0,sy=0,area=0;
     for(let i=1;i<ring.length;i++){
       const a=ring[i-1][0]-x0,b=ring[i-1][1]-y0,c=ring[i][0]-x0,d=ring[i][1]-y0;
@@ -63,8 +93,8 @@ function anchor(g: LegacyRecord){
   return {type:'Point',coordinates:w?[x0+x/w,y0+y/w]:[x0,y0]};
 }
 export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
-  geometry: LegacyRecord[];
-  result: LegacyRecord;
+  geometry: StudyGeometry[];
+  result: Pick<Regional21Result,'edges'|'values'>;
   complete: boolean;
   focus?: number[] | null;
   cuts?: Set<string>;
@@ -84,23 +114,23 @@ export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
 }
 export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,options,output,update,...link}: {
   labelFor?: (field: string) => string;
-  result: LegacyRecord;
-  data: StudyData;
+  result: Regional21Result;
+  data: Regional21Data;
   kind: string;
   selected: number[];
   onCut: (k: number) => void;
-  options: LegacyRecord;
+  options: Regional21Options;
   output?: [string, (value: string) => void];
   update?: (value: LegacyRecord) => void;
   onSelect: SelectSlots; run: RunModel; [attribute: string]: unknown;
 }){
   const t=usePlotText();
-  const page=update?options.regionPage:null;
-  const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:(treeOrientation: LegacyRecord)=>update?.({treeOrientation})}:null;
+  const page=update?options.regionPage:undefined;
+  const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation??"right",orient:(treeOrientation: string)=>update?.({treeOrientation})}:null;
   const [compare,setCompare]=useState(false);
   const [focus,setFocus]=useState<number[] | null>(null);
   const [local,setLocal]=useState({completeTree:false,showTree:kind!=='schc'}),[error,fail]=useState('');
-  const {completeTree:complete,showTree:overlay}=update?options:local;
+  const {completeTree:complete=false,showTree:overlay}=update?options:local;
   const change=update??(p=>setLocal({...local,...p}));
   const draw=(showTree: boolean)=>change({showTree});
   const edges=complete?r.edges.length:r.n-r.k;
@@ -109,7 +139,7 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
       {t('Requested regions')} · {r.requested}　{t('Actual regions')} · {r.k}　{t('Reduce the minimum to allow further splits.')}
     </p>}
     {r.boundSums && <p data-bound-totals="">{t('Bound totals')} {options?.boundField&&labelFor(options.boundField)} · {r.boundSums.map((v: number)=>v.toLocaleString()).join(' / ')}</p>}
-    <div hidden={page&&page!=='map'&&page!=='summary'}>
+    <div hidden={!!page&&page!=='map'&&page!=='summary'}>
     <RegionResults labelFor={labelFor} onSaveError={()=>update?.({regionPage:'map'})} hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21" hidden={compare||page==='summary'}>
@@ -124,7 +154,7 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
       {error&&<p role="alert">{error}</p>}
     </RegionResults>
     </div>
-    {r.steps&&<div hidden={page&&page!=='steps'}><TreeSteps33 result={r} keys={data.keys} onSelect={link.onSelect}/></div>}
+    {r.steps&&<div hidden={!!page&&page!=='steps'}><TreeSteps33 result={r} keys={data.keys} onSelect={link.onSelect}/></div>}
     {r.merges && <Dendrogram display={display} {...link} result={{...r,labels:r.values}} keys={data.keys} selected={new Set(selected)}
       onCut={onCut} dot={(i: number)=>swatch(i-1)} highlight="#e35912" mode={(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace'}/>}
     {r.trace.length>0&&<details><summary>{t('Tree cuts · reduction in within SS')}</summary>
@@ -141,15 +171,15 @@ export function TreeResult({labelFor=f=>f,result:r,data,kind,selected,onCut,opti
 export function Regional21({kind,time,data,activeWeights,run,onClose,selected,record,view,initialFit,epoch,...link}: {
   kind: string;
   time: LegacyRecord;
-  data: StudyData;
+  data: Regional21Data;
   activeWeights: string;
   run: RunModel;
   onClose: () => void;
   selected: number[];
   record: RecordView;
-  view: LegacyRecord;
-  initialFit: LegacyRecord;
-  epoch: number;
+  view: Regional21View;
+  initialFit?: LegacyRecord;
+  epoch: number|string;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText(),article=useRef<HTMLElement>(null),output=useState('CL');
@@ -160,11 +190,11 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
     regionPage:kind==='schc'?'tree':'map',treeOrientation:'right'}:{})});
   const initial=()=>cearaExample(data)?cearaFields:cols.slice(0,3);
   const [pickerKey,resetPicker]=useState(0);
-  const [fields,choose]=useState(()=>restore?.fields??initial()),[o,set]=useState(()=>restore?.options??defaults());
-  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [fields,choose]=useState(()=>restore?.fields??initial()),[o,set]=useState<Regional21Options>(()=>restore?.options??defaults());
+  const [r,show]=useState<Regional21Result | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const clear=()=>{if(r&&connected)record?.(null,null);show(null);fail('')};
-  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
-  function patch(changes: LegacyRecord){
+  const update=(p: LegacyRecord)=>set(prev=>({...prev,...p}));
+  function patch(changes: Regional21Changes){
     if(changes.linkage==='ward')changes.distance='euclidean';
     const cut=changes.k&&r?.cuts&&regionCut(r,changes.k);
     if(cut)show(cut);
@@ -177,13 +207,13 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
   async function compute(e?: React.FormEvent){
     e?.preventDefault();if(busy)return;
     clear();wait(true);
-    try{show(await run(regionSpec({kind,fields,options:o})));}
+    try{show(await run(regionSpec({kind,fields,options:o})) as Regional21Result);}
     catch(err){fail(errorMessage(err));}
     finally{wait(false)}
   }
   useEffect(()=>{
     if(!restore)return;
-    if(initialFit)show(initialFit);
+    if(initialFit)show(initialFit as Regional21Result);
     else if(autoRestore(restore,data))compute();
     else fail(t('Review settings and run again.'));
   },[]);
@@ -192,12 +222,12 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
       (weightsChoices(data) as Record<string,string>)[o.weights]??o.weights,r,labelFor,t):null,[connected,r,o,kind,data,time,t]);
   useEffect(()=>{
     if(!connected||!r)return;
-    const summary: LegacyRecord=regionalSummary(data.keys,r);
+    const summary: ReturnType<typeof regionalSummary> & {members?:{tree?:ReturnType<typeof treePayload>}}=regionalSummary(data.keys,r);
     if(summary.members)summary.members.tree=treePayload(data,r);
     record?.(fields,o,{...summary,...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:fields.map(labelFor),
       ...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),k:r.k,requested:r.requested,boundSums:r.boundSums,
-      cuts:r.cuts?.map((row: LegacyRecord)=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
-      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: number; reduction: LegacyRecord })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
+      cuts:r.cuts?.map((row: Regional21CutItem)=>({k:row.k,ratio:row.metrics.betweenRatio,sizes:row.metrics.sizes})),
+      merges:r.merges,trace:r.trace.map(({edge,reduction}: { edge: number; reduction: number })=>({edge:r.edges[edge].slice(0,2).map((i: number)=>data.keys[i]),reduction}))});
   },[o,r,time,text]);
   const page=(regionPage: string)=>{update({regionPage});article.current!.scrollTop=0;};
   const tabs={...(kind==='schc'?{tree:'Dendrogram'}:{}),summary:'Summary',map:'Cluster Map',...(r?.steps?{steps:'Step by step'}:{})};
@@ -209,7 +239,7 @@ export function Regional21({kind,time,data,activeWeights,run,onClose,selected,re
     actions={connected&&r&&<>
       <button onClick={()=>{page('map');requestAnimationFrame(()=>article.current!.querySelector<HTMLElement>('#hierarchy-field')?.focus())}}>{kind==='redcap'?'REDCAP · ':''}{t('Save Categories')}…</button>
       <label><input type="checkbox" checked={o.showTree} onChange={e=>update({showTree:e.target.checked,regionPage:'map'})}/>{t('Show tree')}</label>
-      <button onClick={()=>{try{saveTree(data,r,o.completeTree)}catch(e){fail(errorMessage(e))}}}>{t('Save Spanning Tree · GWT')}</button>
+      <button onClick={()=>{try{saveTree(data,r,!!o.completeTree)}catch(e){fail(errorMessage(e))}}}>{t('Save Spanning Tree · GWT')}</button>
     </>}
     heading={titles[kind as keyof typeof titles]} result={r} rows={data.keys.length}
     error={message} {...{busy,onClose,selected}} onSelect={link.onSelect} className="region21" data-chapter="2.10">
