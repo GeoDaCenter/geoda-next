@@ -100,7 +100,9 @@ export type ClassicResult<M extends Estimator = Estimator> = {
   bic: number;
   condition: number | null;
   diagnostics: {
-    id: string; name: string; value?: number; df?: number;
+    id: string; name: string; value?: number;
+    // F uses numerator and denominator degrees of freedom. Moran uses neither.
+    df: number | `${number}, ${number}` | null;
     stat: number | null; p: number | null;
   }[];
   isolates?: number;
