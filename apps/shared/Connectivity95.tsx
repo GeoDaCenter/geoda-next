@@ -4,11 +4,20 @@ import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
 import {clusterSwatch} from './clusterViews.cjs';
 
+type Connectivity95Point = {
+  fit: {betweenRatio: number};
+  balance: {stdEntropy: number; stdSimpson: number};
+  ratio: number;
+};
+
+type Connectivity95Result = import('./Validity22.tsx').Validity22Result;
+
+
 const metrics={
-  ratio:{title:'Join ratio',value:(p: LegacyRecord)=>p.ratio,note:'Higher means more neighboring pairs stay together.'},
-  fit:{title:'BSS / TSS',value:(p: LegacyRecord)=>p.fit?.betweenRatio,note:'Higher means less variation within clusters.'},
-  entropy:{title:'Std. entropy',value:(p: LegacyRecord)=>p.balance.stdEntropy,note:'Higher means a more even distribution of observations.'},
-  simpson:{title:'Std. Simpson',value:(p: LegacyRecord)=>p.balance.stdSimpson,ascending:true,note:'Lower means more balanced cluster sizes.'}
+  ratio:{title:'Join ratio',value:(p: Connectivity95Point)=>p.ratio,note:'Higher means more neighboring pairs stay together.'},
+  fit:{title:'BSS / TSS',value:(p: Connectivity95Point)=>p.fit?.betweenRatio,note:'Higher means less variation within clusters.'},
+  entropy:{title:'Std. entropy',value:(p: Connectivity95Point)=>p.balance.stdEntropy,note:'Higher means a more even distribution of observations.'},
+  simpson:{title:'Std. Simpson',value:(p: Connectivity95Point)=>p.balance.stdSimpson,ascending:true,note:'Lower means more balanced cluster sizes.'}
 };
 const format=(x: number)=>x==null?'—':x.toFixed(4);
 function Trace({path}: { path: number[] }){
@@ -27,10 +36,10 @@ function Trace({path}: { path: number[] }){
 }
 
 export function Connectivity95({result,labels,mode,data,selected,onSelect,onPreview,onCancel,mapStyle,showMap,index}: {
-  result: LegacyRecord;
+  result: Connectivity95Result;
   labels: string[];
   mode: SelectionMode;
-  data: StudyData;
+  data: StudyData & {geometry:import('./types.ts').StudyGeometry[]};
   selected?: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;

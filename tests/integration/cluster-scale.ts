@@ -1,6 +1,12 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { renderCluster } from './render-cluster.tsx';
 import { connect } from '../../apps/web/client.ts';
+
+type ClusterScaleModels = {
+  webMs: number;
+  sha256: string;
+  render?: Awaited<ReturnType<typeof renderCluster>>;
+};
+
 
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 async function hash(text: string) {
@@ -16,7 +22,7 @@ async function run() {
   }
   const text = 'x,y\n' + Array.from({ length: 100000 }, () => draw() + ',' + draw() + '\n').join('');
   const { epoch, scene } = await core.open([new File([text], 'cluster.csv')], {});
-  const models: Record<string,LegacyRecord> = {};
+  const models: Record<string,ClusterScaleModels> = {};
   let ward;
   for (const model of ['ward', 'kmeans', 'lowess']) {
     const spec = { model, x: ['x', 'y'], k: 3, seed: 12345 };
@@ -28,7 +34,7 @@ async function run() {
   }
   const { result: sample } = await core.command({ op: 'study', epoch, spec: { model: 'data' } });
   if (!ward) throw Error('Missing Ward analysis');
-  models.ward.render = await renderCluster(ward, sample);
+  models.ward.render = await renderCluster(ward as Parameters<typeof renderCluster>[0], sample as Parameters<typeof renderCluster>[1]);
   await post({ rows: scene.rowCount, csv: await hash(text), worker: core.workerInfo(), models });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));

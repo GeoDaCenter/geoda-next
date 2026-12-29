@@ -1,8 +1,17 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import { mount } from '../../apps/web/app.tsx';
 import {prepare17,csvTable17,shape17} from './shape17.cjs';
 import {driveMerge17} from './merge17.cjs';
 import { exercise17,visit17 } from './visit17.cjs';
+
+
+type WebVisit17Properties = {
+  GEOID: number;
+  TOT_POP: number;
+  MEDINC: number;
+  GEOG: number;
+};
+
 const post = (result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
 async function wait(fn: () => unknown,name: string){
@@ -19,7 +28,7 @@ async function click(title: string,cmd: string){
   await wait(()=>q(sel),cmd);
   q(sel).click();
 }
-async function run(ctx: LegacyRecord){
+async function run(ctx: BrowserContext){
   const result=await visit17({
     async points(){
       const csv=prepare17((await (await fetch('./Carjackings.geojson')).json()).features);
@@ -36,7 +45,7 @@ async function run(ctx: LegacyRecord){
     },
     async merge(){
       const profiles=(await (await fetch('./ChicagoCCA.geojson')).json()).features
-        .map(({properties:p}: { properties: LegacyRecord })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
+        .map(({properties:p}: { properties: WebVisit17Properties })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
       await click('Table','table-merge');
       return driveMerge17(profiles,{select:true,apply:true});
     },

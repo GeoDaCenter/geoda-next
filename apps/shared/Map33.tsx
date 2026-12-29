@@ -9,10 +9,40 @@ import {coloredClasses,recolor,mapStyle,selectionAlpha,observeMapAlpha,mapAlphaP
 import {PalettePicker} from './PalettePicker.tsx';
 import {legendOrder} from './legend34.mjs';
 
+export type Map33Theme = LegacyRecord & {
+  profiles?: Map33ProfileItem[];
+  legend: (LegacyRecord & {
+    ranks?: LegacyRecord & {
+      ties: {first: number; last: number; value: string}[];
+      first: number;
+      last: number;
+      min: string;
+      max: string;
+    };
+    label: string;
+    count: number;
+  })[];
+  mapStyle?: LegacyRecord & {precision?: number};
+  method?: string | null;
+  field?: string;
+};
+
+type Map33ProfileItem = LegacyRecord & {
+  title: string;
+};
+
+type Map33MapItem = LegacyRecord & {
+  count: number;
+  label: string;
+};
+
+export type Map33Hex = string;
+
+
 // Presentation only. The Rust theme retains numeric breaks, class membership,
 // and exact labels in both hosts even when displayed precision is reduced.
-export function legendLabel(theme: LegacyRecord,label: string,auto: ((value: string) => string) | undefined,style=theme.mapStyle){
-  const custom=theme.profiles?.find((d: LegacyRecord)=>'custom:'+d.title===theme.method);
+export function legendLabel(theme: Partial<Map33Theme>,label: string,auto: ((value: string) => string) | undefined,style=theme.mapStyle){
+  const custom=theme.profiles?.find((d: Map33ProfileItem)=>'custom:'+d.title===theme.method);
   if(custom?.labels || theme.method==='unique')return label;
   const at=label.lastIndexOf(' · ')+3;
   const start=at===2?0:at;
@@ -29,12 +59,12 @@ export function legendLabel(theme: LegacyRecord,label: string,auto: ((value: str
 
 export {mapEdit,mapStyle} from './palette106.mjs';
 
-export function legendImage(theme: LegacyRecord,style=mapStyle(theme),compact?: (value: string) => string){
+export function legendImage(theme: Map33Theme,style=mapStyle(theme),compact?: (value: string) => string){
   style=displayMap(style,false);
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d')!;
   const order=legendOrder(theme);
-  const rows=order.map((i: number)=>theme.legend[i]).map((c: LegacyRecord)=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
+  const rows=order.map((i: number)=>theme.legend[i]).map((c: Map33MapItem)=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
   ctx.font='bold 15px system-ui';
   const width=Math.max(215,Math.ceil(Math.max(...[theme.field,...rows].map(text=>ctx.measureText(text).width)))+51);
   canvas.width=width*2;
@@ -44,7 +74,7 @@ export function legendImage(theme: LegacyRecord,style=mapStyle(theme),compact?: 
   ctx.fillRect(0,0,width,canvas.height/2);
   ctx.fillStyle=ink(style.background);
   ctx.font='bold 15px system-ui';
-  ctx.fillText(theme.field,13,25);
+  ctx.fillText(theme.field!,13,25);
   ctx.font='14px system-ui';
   rows.forEach((label: string,i: number)=>{
     const y=40+i*26;
@@ -56,12 +86,12 @@ export function legendImage(theme: LegacyRecord,style=mapStyle(theme),compact?: 
   });
   return canvas;
 }
-export function ink(hex: LegacyRecord){
-  const [r,g,b]=hex.slice(1).match(/../g).map((n: string)=>parseInt(n,16));
+export function ink(hex: Map33Hex){
+  const [r,g,b]=hex.slice(1).match(/../g)!.map((n: string)=>parseInt(n,16));
   return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
 }
 
-export function legendPng(theme: LegacyRecord,style: LegacyRecord,compact: (value: string) => string){
+export function legendPng(theme: Map33Theme,style: LegacyRecord,compact: (value: string) => string){
   const canvas=legendImage(theme,style,compact);
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
@@ -75,10 +105,10 @@ export async function copyPng(png: Blob | Promise<Blob>){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
-function Palettes106({theme,colors,change}: { theme: LegacyRecord; colors: string[]; change: (patch: LegacyRecord) => void }){
+function Palettes106({theme,colors,change}: { theme: Map33Theme; colors: string[]; change: (patch: LegacyRecord) => void }){
   const t=usePlotText(),ids=coloredClasses(theme);
   if(!ids.length)return null;
-  function set(ramp: LegacyRecord){change({colors:recolor(theme,colors,ramp)})}
+  function set(ramp:string[]){change({colors:recolor(theme,colors,ramp)})}
   return <div aria-label="GeoDa palettes" style={{marginTop:12}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
       <strong>{t('Color scheme')}</strong>
@@ -95,7 +125,7 @@ function Palettes106({theme,colors,change}: { theme: LegacyRecord; colors: strin
 }
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,allowBoundary=!independent,cartogram=false}: {
-  theme: LegacyRecord;
+  theme: Map33Theme;
   index: number;
   compact: (value: string) => string;
   edit?: (name: string) => void;

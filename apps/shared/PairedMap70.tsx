@@ -1,5 +1,6 @@
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useSeed128} from './useSeed128.ts';
 import {randomSeed128} from './preferences128.mjs';
@@ -24,9 +25,9 @@ const style=`
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
-  data: StudyData;
-  fit: LegacyRecord;
-  view: LegacyRecord;
+  data: PairedMap70Data;
+  fit: PairedMap70Fit;
+  view: PairedMap70View;
   selected: Set<number>;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -34,7 +35,7 @@ function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
 }){
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel});
-  const palette=new Map<number,{label:string; color:string}>(view.rows.map((r: LegacyRecord)=>[r.i,r]));
+  const palette=new Map<number,{label:string; color:string}>(view.rows.map((r: PairedMap70RowItem)=>[r.i,r]));
   const draw=(i: number)=>{
     const path=geo.paths[i];
     if(!path)return null;
@@ -55,14 +56,37 @@ function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
   </div>;
 }
 
-function initial(data: StudyData){
+function initial(data: PairedMap70Data){
   const fields=Object.keys(data.columns);
   return fields.find(f=>f==='TE_OUT_13')||data.x||fields[0];
 }
 
 import {usePlotText} from './locale.tsx';
+
+type PairedMap70Data = StudyData & {
+  geometry: StudyGeometry[];
+  x: string;
+};
+
+type PairedMap70Fit = {
+  lisa?: {p: number[]; seed: number; ranges: number; permutations: number};
+  quantile?: {theme: {legend: {label: string; color: string}[]}; classes: number[]};
+  field: string;
+};
+
+type PairedMap70View = {
+  rows: PairedMap70RowItem[];
+  classes: number[];
+};
+
+type PairedMap70RowItem = {
+  i: number;
+  label: string;
+  color: string;
+};
+
 export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selected,onSelect,onPreview,onCancel,children}: {
-  data: StudyData;
+  data: PairedMap70Data;
   enabled: boolean;
   activeWeights: string;
   weightNames?: string[];
@@ -78,16 +102,16 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
   const [name,pick]=useState(activeWeights||''),[method,change]=useState('map');
   const {fixed,seed,setSeed,ranges}=useSeed128();
   const [count,setCount]=useState(999),[alpha,setAlpha]=useState(.01);
-  const [fit,setFit]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,warn]=useState('');
+  const [fit,setFit]=useState<PairedMap70Fit | null>(null),[busy,wait]=useState(false),[error,warn]=useState('');
   const view=useMemo(()=>{
     if(!fit)return null;
     if(fit.lisa){
       const v=screen(fit.lisa,alpha);
       return {classes:v.cluster,rows:v.legends.cluster};
     }
-    const rows=fit.quantile.theme.legend.map(({label,color}: { label: string; color: string },i: number)=>({i,color,label}));
-    if(fit.quantile.classes.some((v: number)=>v==null))rows.push({label:'Undefined',color:'#ccc',i:-1});
-    return {classes:fit.quantile.classes.map((v: number)=>v??-1),rows};
+    const rows=fit.quantile!.theme.legend.map(({label,color}: { label: string; color: string },i: number)=>({i,color,label}));
+    if(fit.quantile!.classes.some((v: number)=>v==null))rows.push({label:'Undefined',color:'#ccc',i:-1});
+    return {classes:fit.quantile!.classes.map((v: number)=>v??-1),rows};
   },[fit,alpha]);
   if(!enabled)return children;
   const local=method==='lisa';
@@ -100,10 +124,10 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
         if(!seed.trim()||!Number.isSafeInteger(+seed)||+seed<0)throw Error('Enter a nonnegative integer seed.');
         const params={kind:'lisa26',fields:[field],permutations:count,seed:fixed?+seed:randomSeed128(),ranges:+ranges,standard:true,medianAxes:'legacy'};
         const lisa=await run({model:'weights22',options:{name,action:'lisa',params}});
-        setFit({field,lisa});
+        setFit({field,lisa:lisa as PairedMap70Fit["lisa"]});
       }else{
         const quantile=await run({model:'category_preview',options:{field,k:6,method:'geoquantile'}});
-        setFit({field,quantile});
+        setFit({field,quantile:quantile as PairedMap70Fit["quantile"]});
       }
     }catch(e){warn(errorMessage(e))}finally{wait(false)}
   }

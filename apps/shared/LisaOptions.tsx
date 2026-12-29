@@ -2,6 +2,19 @@ import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef} from 'react';
 
 import {usePlotText} from './locale.tsx';
+
+type LisaOptionsMenu = LisaOptionsAnchor & {
+  page: string;
+};
+
+export type MapMenuEvent = React.MouseEvent | React.KeyboardEvent;
+
+type LisaOptionsAnchor = {
+  x?: number;
+  y?: number;
+  page: string;
+};
+
 export const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
 export function ShapeOptions({shape,setShape}: { shape: string; setShape: (name: string) => void }){
   const t=usePlotText();
@@ -13,7 +26,7 @@ export function ShapeOptions({shape,setShape}: { shape: string; setShape: (name:
 }
 
 export function useWindowMenu(disabled=false,id: string | undefined,props: LegacyRecord | undefined,t=(s: string)=>s){
-  const [menu,setMenu]=React.useState<LegacyRecord | null>(null);
+  const [menu,setMenu]=React.useState<LisaOptionsMenu | null>(null);
   const optionsButton=useRef<HTMLButtonElement>(null);
   function dismiss(focus=false){
     setMenu(null);
@@ -22,11 +35,11 @@ export function useWindowMenu(disabled=false,id: string | undefined,props: Legac
   function toggleMenu(page: string){
     setMenu(prev=>prev?.page===page?null:{page});
   }
-  function openMapMenu(e: LegacyRecord){
-    if(disabled||e.target.closest('input,select,textarea,.lisa-actions,.lm-colors,.lisa-setup'))return;
-    if(e.type==='keydown'&&e.key!=='ContextMenu'&&!(e.shiftKey&&e.key==='F10'))return;
+  function openMapMenu(e: MapMenuEvent){
+    if(disabled||e.target instanceof Element && e.target.closest('input,select,textarea,.lisa-actions,.lm-colors,.lisa-setup'))return;
+    if(e.type==='keydown'&&'key' in e&&e.key!=='ContextMenu'&&!(e.shiftKey&&e.key==='F10'))return;
     e.preventDefault();
-    setMenu({page:'main',x:e.clientX||undefined,y:e.clientY||undefined});
+    setMenu({page:'main',x:'clientX' in e && e.clientX||undefined,y:'clientY' in e && e.clientY||undefined});
   }
   const trigger=<button {...props} id={id} ref={optionsButton} className="lisa-trigger" data-lisa-trigger=""
     aria-expanded={!!menu&&menu.page!=='overlap'} disabled={disabled}
@@ -36,7 +49,7 @@ export function useWindowMenu(disabled=false,id: string | undefined,props: Legac
 
 // One command surface for the Options button, keyboard and map context click.
 // Subpages replace the list so they also fit the narrowest floating window.
-export function WindowMenu({anchor,close,children}: { anchor: LegacyRecord | null; close: (restore?: boolean) => void; children: React.ReactNode }){
+export function WindowMenu({anchor,close,children}: { anchor: LisaOptionsAnchor | null; close: (restore?: boolean) => void; children: React.ReactNode }){
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     if(!anchor)return;

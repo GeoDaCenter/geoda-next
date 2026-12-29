@@ -1,3 +1,4 @@
+import type {Export17Stats} from './Export17.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -6,6 +7,37 @@ import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.mjs';
 import { Export17 } from './Export17.tsx';
 import { DataTools } from './DataTools.tsx';
 import { spatialFiles, vectorFiles } from './DataTools.mjs';
+
+type SqlEditorStats = import('./DataTools.tsx').DataToolsStats &
+  Export17Stats & {
+    epoch: number | string;
+    rev: number | string;
+    selectedSlots: number[] | Uint32Array;
+    selected: number;
+    rows: number;
+    name: string;
+  };
+
+type SqlEditorClient = import('./DataTools.tsx').DataToolsClient & {
+  sql: (
+    request: import('./tableTypes.ts').TableSqlRequest
+  ) => Promise<{layer: string; epoch: number | string}>;
+  selectSlots: import('./tableTypes.ts').SelectTableSlots;
+  apply: import('./tableTypes.ts').ApplyTableEdit;
+};
+
+type SqlEditorResponse = {
+  links: Record<string, number[]>;
+  columns: string[];
+  keys: string[];
+  rows: Record<string, number[]>;
+  linked: number;
+  statement: string;
+  truncated: number;
+};
+
+type SqlEditorInputItem = File;
+
 
 const pageSize = 100;
 const count = (n: number) => n.toLocaleString('en-US');
@@ -27,19 +59,19 @@ const SqlCell = React.memo(function SqlCell({ value }: {value:unknown}) {
 });
 
 export function SqlEditor({ stats, client, sql, change, close, initialTool, stackRequest, closeStack }: {
-  stats: LegacyRecord;
-  client: LegacyRecord;
+  stats: SqlEditorStats;
+  client: SqlEditorClient;
   sql: string;
   change: (name: string) => void;
   close: () => void;
-  initialTool: string;
-  stackRequest: LegacyRecord;
+  initialTool: string|import('./Grid.tsx').GridSource;
+  stackRequest?: LegacyRecord;
   closeStack: () => void;
 }) {
   const [tool, setTool] = useState(initialTool);
   const [fromSql, setFromSql] = useState(false);
   const { epoch, rev, selectedSlots, selected } = stats;
-  const [response, setResponse] = useState<LegacyRecord | null>(null);
+  const [response, setResponse] = useState<SqlEditorResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -58,7 +90,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
   const ordered = useMemo(() => (response ? orderRows(response, sort, desc) : []), [response, sort, desc]);
   const page = ordered.slice(start, start + pageSize);
   const columns = response?.columns || [];
-  const linked = response?.linked > 0;
+  const linked = (response?.linked??0) > 0;
   const total = ordered.length;
 
   useLayoutEffect(() => {
@@ -73,7 +105,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [ordered, start]);
 
-  async function run(input?: LegacyRecord[] | null, statement=sql) {
+  async function run(input?: SqlEditorInputItem[] | null, statement=sql) {
     if (busy) return;
     const id = ++generation.current;
     const valid = () => id === generation.current;
@@ -86,7 +118,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
     setDesc(false);
     try {
       if (input?.length) {
-        const script = input.find((f: LegacyRecord) => /\.sql$/i.test(f.name));
+        const script = input.find((f: SqlEditorInputItem) => /\.sql$/i.test(f.name));
         if (script) {
           if (input.length !== 1) throw Error('Open one SQL file at a time.');
           if (script.size > 1_000_000) throw Error('Choose a SQL file up to 1 MB.');
@@ -101,7 +133,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
         if (!valid()) return;
         const loaded = await client.sql({ epoch, op: 'import', files: list });
         if (!valid()) return;
-        setLayer(loaded.layer);
+        setLayer(loaded.layer as string);
         setMessage('Loaded ' + input[0].name + ' as ' + loaded.layer + '.');
         change(templates.join[1]);
       } else {
@@ -173,7 +205,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
         statement={response?.statement}
         backToSql={fromSql}
         close={fromSql ? () => setTool('sql') : close}
-        changed={(overlay: LegacyRecord) => {
+        changed={(overlay: boolean) => {
           setResponse(null);
           setMessage('');
           setError('');
@@ -214,7 +246,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
           ‹ Table
         </button>
         <h1 title={stats.name + (layer ? ' + ' + layer : '')}>SQL Editor</h1>
-        {client.apply && (
+        {typeof client.apply==="function" && (
           <>
             <button id="sql-tools" title="Data Manager" disabled={busy} onClick={() => tools('data')}>
               Data
@@ -338,7 +370,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
           <tbody data-sql="" data-epoch={epoch} data-rev={rev} data-start={start}>
             {page.map((id: string, index: number) => {
               const slots = response!.links[id];
-              const picked = slots?.some((s: LegacyRecord) => active.has(s)) || false;
+              const picked = slots?.some((s: number) => active.has(s)) || false;
               return (
                 <tr
                   key={id}

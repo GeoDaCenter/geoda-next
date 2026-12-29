@@ -1,6 +1,16 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { advance, arm, inside, containsCenter } from './rectangle.mjs';
+
+type BrushActive = {
+  id: number;
+  preview?: boolean;
+  moved: boolean;
+  mode: string;
+  moving: boolean;
+  slot?: string;
+};
+
 
 function local(e: React.MouseEvent<HTMLElement | SVGElement>): [number, number] {
   const el = e.currentTarget;
@@ -14,12 +24,12 @@ function local(e: React.MouseEvent<HTMLElement | SVGElement>): [number, number] 
 
 // Scope the box to one view and one set of coordinates. A canceled preview
 // restores the previous box as well as the Selection Store transaction.
-export function useBrush(identity: unknown, hits: (rect: number[]) => number[], { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }: { onSelect?: SelectSlots; onPreview?: SelectSlots; onCancel?: () => void; shape?: string; circleSelection?: boolean }, pointHit?: (point: number[], slot: number, mode: string) => number[]) {
-  const active = useRef<LegacyRecord>(null),
-    held = useRef<LegacyRecord>(null),
+export function useBrush(identity: unknown, hits: (rect: number[]) => number[], { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }: { onSelect?: SelectSlots; onPreview?: SelectSlots; onCancel?: () => void; shape?: string; circleSelection?: boolean }, pointHit?: (point: number[], slot: string|undefined, mode: string) => number[]) {
+  const active = useRef<BrushActive>(null),
+    held = useRef<number[]>(null),
     rollback = useRef<() => void>(undefined),
     blockClick = useRef(false);
-  const [box, draw] = useState<LegacyRecord | null>(null);
+  const [box, draw] = useState<number[] | null>(null);
   rollback.current = onCancel;
   function cancel(e?: Event | React.SyntheticEvent | {pointerId?: number}) {
     const g = active.current;
@@ -135,12 +145,12 @@ export function brushCenter(shape: string | number[] | null) {
   return [x / n, y / n];
 }
 
-export function useMapBrush(shapes: (string | number[] | null)[], callbacks: Parameters<typeof useBrush>[2], pick?: (point: number[], slot: number, mode: string) => number[]) {
+export function useMapBrush(shapes: (string | number[] | null)[], callbacks: Parameters<typeof useBrush>[2], pick?: (point: number[], slot: string|undefined, mode: string) => number[]) {
   const paths = useMemo(() => shapes?.map(brushCenter), [shapes]);
   return useBrush(
     shapes,
-    (box: LegacyRecord) => paths.flatMap((point, i) => (containsCenter(box, point, callbacks.shape) ? [i] : [])),
+    (box: number[]) => paths.flatMap((point, i) => (containsCenter(box, point, callbacks.shape) ? [i] : [])),
     callbacks,
-    pick || ((_: unknown, slot: number) => (slot == null ? [] : [Number(slot)]))
+    pick || ((_: unknown, slot: string|undefined) => (slot == null ? [] : [Number(slot)]))
   );
 }

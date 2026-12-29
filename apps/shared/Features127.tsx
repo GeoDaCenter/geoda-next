@@ -1,25 +1,30 @@
-import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
+import type {RegionData, RegionFit} from './Spatial21.tsx';
+import type {SelectSlots} from './types.ts';
 import React from 'react';
 import {Regions} from './Advanced.tsx';
+
+type FeatureWeights = RegionFit & {coordinateShare: number; byField: number[]; attributeRatio: number};
+type Features127Fits = Record<string, FeatureWeights>;
+
 
 const fmt=(v: number)=>v.toFixed(6);
 const labels={attributes:'Attributes',x:'+ X',y:'+ Y',xy:'+ X and Y'};
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function Features127({fits,axis,change,data,selected,onSelect,onPreview,onCancel}: {
-  fits: LegacyRecord;
+  fits: Features127Fits;
   axis: string;
   change: (value: string) => void;
-  data: StudyData;
+  data: RegionData;
   selected: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
 }){
   const compare=fits[axis],baseline=fits.attributes,p=baseline.statistics.fields.length;
-  const split=(f: LegacyRecord)=>f.metrics.components.flatMap((v: number,i: number)=>v>1?f.groups[i].slots:[]);
+  const split=(f: FeatureWeights)=>f.metrics.components.flatMap((v: number,i: number)=>v>1?f.groups[i].slots:[]);
   const active=new Set(selected);
-  const chart=(f: LegacyRecord,label: string)=><div>
+  const chart=(f: FeatureWeights,label: string)=><div>
     <strong>{label}</strong> · {fmt(f.attributeRatio)}
     <Regions {...{data,values:f.values,selected:active,onSelect,onPreview,onCancel,mode}}/>
   </div>;
@@ -44,10 +49,10 @@ export function Features127({fits,axis,change,data,selected,onSelect,onPreview,o
     </div>
     <p>Each standardized variable contributes the same total SS. Fit is the fraction explained by the partition.
       More components than clusters indicates a fragmented solution.</p>
-    <button type="button" data-parts127={split(compare).length} disabled={!split(compare).length}
-      onClick={()=>onSelect?.(split(compare),'replace')}>Select members of split clusters · {split(compare).length}</button>
+    <button type="button" data-parts127={split(compare as FeatureWeights).length} disabled={!split(compare as FeatureWeights).length}
+      onClick={()=>onSelect?.(split(compare as FeatureWeights),'replace')}>Select members of split clusters · {split(compare as FeatureWeights).length}</button>
     <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(195px,1fr))',gap:6,overflowX:'auto'}}>
-      {chart(baseline,'Attributes only')}{chart(compare,labels[axis as keyof typeof labels])}
+      {chart(baseline,'Attributes only')}{chart(compare as FeatureWeights,labels[axis as keyof typeof labels])}
     </div>
     <details data-fragments127="">
       <summary>Fragmentation by cluster · components / members</summary>

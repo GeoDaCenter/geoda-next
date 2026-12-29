@@ -1,10 +1,18 @@
-import type {LegacyRecord} from './types.ts';
 import React from 'react';
+
+type Prim49Data = import('./Geometry18.tsx').GeometryResult;
+
+type Prim49Trace = {
+  steps: {to: number; from: number; d: number; length: number}[];
+  index: number | null;
+  showBand: boolean;
+};
+
 
 // The GWT export is sorted by observation ID slot. Prim visits the same
 // edges in cut order. Preserve that distinction for nonzero starting rows.
-export function primSteps(data: LegacyRecord){
-  const byTarget=new Map<number,[number,number,number]>(data.edges.map((edge: number[])=>[edge[0],edge]));
+export function primSteps(data: Prim49Data){
+  const byTarget=new Map<number,[number,number,number]>(data.edges.map((edge)=>[edge[0],edge]));
   let length=0;
   return data.order.map((slot: number,index: number)=>{
     const [to,from,d]=index?byTarget.get(slot)!:[slot,slot,0];
@@ -19,14 +27,14 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
   selected: Set<number>;
   width: number;
   color: string;
-  trace: LegacyRecord;
+  trace: Prim49Trace;
 }){
   const {steps,index,showBand}=trace;
   const active=index!==null;
   const labels=active&&locations.length<=16;
   const key=(i: number)=>data.keys[i];
   return <g pointerEvents="none">
-    {showBand&&data.band?.map(([i,j,d]: [number, number, LegacyRecord])=><path key={i+'-'+j} data-band49=""
+    {showBand&&data.band?.map(([i,j,d]: [number, number, number])=><path key={i+'-'+j} data-band49=""
       d={'M'+locations[i].join(',')+'L'+locations[j].join(',')} stroke="#a7b8c6" strokeWidth="1.4"
       strokeDasharray="4 3"><title>{String(d)}</title></path>)}
     {steps.slice(1,active?index+1:undefined).map(({from:i,to:j,d}: { from: number; to: number; d: number },k: number)=>{
@@ -51,7 +59,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
 
 export function PrimControls({data,trace,index,step,showBand,band,center,chooseCenter,chooseRoot,selected,select}: {
   data: import('./Geometry18.tsx').GeometryResult;
-  trace: LegacyRecord;
+  trace: Prim49Trace;
   index: number | null;
   step: (value: number | null) => void;
   showBand: boolean;

@@ -5,15 +5,43 @@ import {CategoryStyle} from './CategoryStyle18.tsx';
 import {project118} from './project98.mjs';
 import {saveClassic} from './Projects98.tsx';
 
-export function Project118({state,query,onClose}: { state: LegacyRecord; query: RunModel; onClose: () => void }){
+type Project118State = {
+  theme: {
+    profiles: Project118ProfileItem[];
+    columns: string[];
+    method: string;
+    field: string;
+    time: LegacyRecord;
+  };
+  name: string;
+  epoch: number | string;
+};
+
+type Project118ProfileItem = {
+  boundary: string;
+  title: string;
+  colors: string[];
+};
+
+type Project118FilterItem = {
+  title: string;
+};
+
+type Project118Result = {
+  theme: {legend: LegacyRecord};
+  range: number[];
+};
+
+
+export function Project118({state,query,onClose}: { state: Project118State; query: RunModel; onClose: () => void }){
   const {theme,epoch}=state;
   const profiles=theme.profiles||[];
   const [fields,select]=useState(()=>new Map<string,string>(profiles
-    .filter((p: LegacyRecord)=>p.boundary==='mixed'&&theme.method==='custom:'+p.title)
-    .map((p: LegacyRecord)=>[p.title,theme.field])));
+    .filter((p: Project118ProfileItem)=>p.boundary==='mixed'&&theme.method==='custom:'+p.title)
+    .map((p: Project118FilterItem)=>[p.title,theme.field])));
   const [layer,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
   const [message,info]=useState(''),[error,report]=useState(''),[busy,work]=useState(false);
-  const entries=profiles.filter((p: LegacyRecord)=>p.boundary==='mixed'&&fields.get(p.title));
+  const entries=profiles.filter((p: Project118ProfileItem)=>p.boundary==='mixed'&&fields.get(p.title));
   function reset(){info('');report('');}
   async function save(e: React.SubmitEvent<HTMLFormElement>){
     e.preventDefault();
@@ -25,7 +53,7 @@ export function Project118({state,query,onClose}: { state: LegacyRecord; query: 
       for(const definition of entries){
         const field=fields.get(definition.title);
         const options={method:'custom:'+definition.title,k:definition.colors.length,field,definition};
-        const result=await query({model:'category_preview',options});
+        const result=await query({model:'category_preview',options}) as Project118Result;
         items.push({options,legend:result.theme.legend,range:result.range});
       }
       const xml=project118(base,items,theme.time,theme.columns);

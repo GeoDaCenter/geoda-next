@@ -6,6 +6,37 @@ import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
 import {columnChoices,inputTypes} from './Csv65.mjs';
 import {labels,bom,decode} from './encoding113.cjs';
 
+type CsvProps = {
+  book?: CsvBook;
+  name: string;
+  onRead?: (sheet: string) => Promise<LegacyRecord>;
+  onCancel: () => void;
+  adding?: boolean | 'overlay';
+  text?: string;
+  prefix?: Uint8Array;
+  truncated: boolean;
+  onImport: (options: LegacyRecord, preview?: CsvPreview) => void;
+};
+
+type CsvBook = {
+  sheets: CsvSheetItem[];
+  driver: string;
+};
+
+type CsvSheetItem = {
+  rows: number;
+  columns: number;
+  name: string;
+};
+
+type CsvPreview = {
+  file: File;
+  dbf?: unknown;
+  text: string;
+  types: LegacyRecord;
+  sheet: string;
+};
+
 const separators = [
   [',', 'Comma'],
   ['\t', 'Tab'],
@@ -85,11 +116,11 @@ export function CrsOptions() {
   </>;
 }
 
-export function CsvDialog(props: LegacyRecord) {
+export function CsvDialog(props: CsvProps) {
   if(props.book)return <Workbook {...props as React.ComponentProps<typeof Workbook>}/>;
   return props.prefix?<Encoded {...props}/>:<Fields {...props as React.ComponentProps<typeof Fields>}/>;
 }
-function Encoded(props: LegacyRecord){
+function Encoded(props: CsvProps){
   const t=usePlotText();
   const {prefix,truncated,onImport}=props;
   const [encoding,choose]=useState(()=>bom(prefix)||'utf-8');
@@ -107,20 +138,20 @@ function Encoded(props: LegacyRecord){
     onImport={options=>onImport({...options,encoding})}/>;
 }
 function Workbook({book,name,onRead,onImport,onCancel}: {
-  book: LegacyRecord;
+  book: CsvBook;
   name: string;
   onRead: (sheet: string) => Promise<LegacyRecord>;
-  onImport: (value: LegacyRecord, value2: LegacyRecord) => void;
+  onImport: (value: LegacyRecord, value2: CsvPreview) => void;
   onCancel: () => void;
 }){
   const t=usePlotText();
-  const [sheet,choose]=useState(book.sheets.find((s: LegacyRecord)=>s.rows>0)?.name||book.sheets[0].name);
-  const [preview,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
-  const selected=book.sheets.find((s: LegacyRecord)=>s.name===sheet);
+  const [sheet,choose]=useState(book.sheets.find((s: CsvSheetItem)=>s.rows>0)?.name||book.sheets[0].name);
+  const [preview,show]=useState<CsvPreview | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const selected=book.sheets.find((s: CsvSheetItem)=>s.name===sheet)!;
   async function read(){
     wait(true);fail('');
     try{
-      const data=await onRead(sheet);
+      const data=await onRead(sheet) as CsvPreview;
       if(data.sheet!==sheet)throw Error('The selected worksheet changed.');
       show(data);
     }catch(e){fail(errorMessage(e)||String(e));}
@@ -149,7 +180,7 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
       <h2 id="workbook65-title">{t('Import')} {book.driver} · {name}</h2>
       <label>{t(book.driver==='DBF'?'Table':'Worksheet')}
         <select id="sheet65-select" value={sheet} onChange={e=>{choose(e.target.value);fail('');}} autoFocus>
-          {book.sheets.map((s: LegacyRecord)=><option key={s.name} value={s.name}>
+          {book.sheets.map((s: CsvSheetItem)=><option key={s.name} value={s.name}>
             {book.driver==='DBF'?name:s.name} · {s.rows.toLocaleString('en-US')} {t('rows')}
           </option>)}
         </select>
@@ -171,13 +202,13 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
 function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, problem, adding }: {
   text: string;
   name: string;
-  preset: LegacyRecord;
-  onBack: (() => void) | null;
+  preset?:LegacyRecord;
+  onBack?: (() => void) | null;
   onImport: (value: LegacyRecord) => void;
   onCancel: () => void;
-  encoding?: LegacyRecord;
+  encoding?:React.ReactNode;
   problem?: string;
-  adding?: boolean;
+  adding?: boolean|'overlay';
 }) {
   const t=usePlotText();
   const guess = useMemo(() => preset?infer(text,','):initial(text), [text,preset]);

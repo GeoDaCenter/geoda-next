@@ -52,7 +52,7 @@ export function dbfFields(main,fields,enabled){
     {column,field:original??field});
 }
 
-export function fieldProblem(main,{fields,stack,overwrite,dbf}){
+export function fieldProblem(main,{fields,stack=false,overwrite=false,dbf=false}){
   const existing=new Set(main.columns.map(c=>c.name.toLowerCase()));
   const seen=new Set();
   for(const {field,column} of fields){

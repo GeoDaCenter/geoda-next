@@ -1,3 +1,4 @@
+import type {ConnectivitySaveState} from './ConnectivitySave.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.tsx';
@@ -15,10 +16,119 @@ import {Projects98} from './Projects98.tsx';
 import {CategoryStyle} from './CategoryStyle18.tsx';
 import methods18 from './category18.json';
 
-const compact=(x: number)=>String(Number(x.toPrecision(6)));
-const replace=(a: number[],i: number,v: string)=>a.map((x,j)=>i===j?v:x);
+export type Category18State = ConnectivitySaveState & {
+  theme: {
+    method: string;
+    k: number;
+    breaks: number[];
+    profiles: Category18ProfileItem[];
+    time?: Category18Time & {groups: Category18GroupItem[]};
+    field: string;
+    columns: string[];
+  };
+  selectedSlots: number[];
+  epoch: number | string;
+  facet?: string;
+  rev: number | string;
+  name: string;
+};
 
-function SaveCategories({state,query,onClose}: { state: LegacyRecord; query?: RunModel; onClose: () => void }){
+type Category18Preview = {
+  options: Category18Options;
+  theme: {legend: CategorySwatch[]; field: string};
+  classes: number[];
+  range: number[];
+  keys: string[];
+  codes: number;
+  draft: Category18Draft;
+};
+
+type Category18LegendItem = {
+  count: number;
+};
+
+type Category18Data = {
+  legend: {label?: string; color?: string}[];
+  breaks: number[];
+};
+
+type Category18Time = {
+  labels: string[];
+  index: number;
+};
+
+type Category18CandidateItem = {
+  field: string;
+  integer: boolean;
+  count: number;
+};
+
+type Category18Draft = {
+  method: string;
+  title: string;
+  colors: string[];
+  fixedRange: string[];
+  periodRange: number[];
+  labels: string[] | null;
+  breaks: string[];
+  k: number;
+  field: string;
+  standard: boolean;
+  source: string;
+  prior: string | null;
+  boundary: string;
+  scheme: string;
+  naturalBreaks: string;
+};
+
+type Category18ProfileItem = {
+  boundary: string;
+  colors: string[];
+  labels?: string[];
+  breaks: number[];
+  title: string;
+};
+
+type CategoryVariable = {
+  integer: boolean;
+};
+
+type Category18ValueItem = Category18CandidateItem & {
+  field: string;
+};
+
+type Category18Options = {
+  periods?: string[];
+  definition?: Category18ProfileItem;
+  field: string;
+  method?: string;
+  k?: number;
+};
+
+type Category18GroupItem = {
+  fields: string[];
+};
+
+type CategorySwatch = Category18LegendItem & {
+  color: string;
+  label: string;
+};
+
+type Category18TakenItem = {
+  title: string;
+};
+
+type Category18Props = {
+  state: Category18State;
+  query: RunModel;
+  onClose: () => void;
+};
+
+
+const compact=(x: number)=>String(Number(x.toPrecision(6)));
+const replace=(a: string[],i: number,v: string)=>a.map((x,j)=>i===j?v:x);
+
+function SaveCategories({state,query,onClose}: { state: Category18State; query?: RunModel; onClose: () => void }){
   const t=useMapText();
   const [name,rename]=useState('CATEGORIES');
   const [busy,setBusy]=useState(false);
@@ -50,7 +160,7 @@ function SaveCategories({state,query,onClose}: { state: LegacyRecord; query?: Ru
 
 // Format only the visible text. Never round the values used for classification,
 // and don't let distinct cutoffs collapse into the same label.
-function cutFormat(breaks: string[]){
+function cutFormat(breaks: (string|number)[]){
   if(!breaks?.length)return String;
   for(let digits=3;digits<=10;digits++){
     const format=(v: number | string)=>Number(v).toFixed(digits);
@@ -58,15 +168,15 @@ function cutFormat(breaks: string[]){
   }
   return String;
 }
-function automaticLabel(preview: LegacyRecord | null,label: string){
+function automaticLabel(preview: Category18Preview | null,label?: string){
   const definition=preview?.options.definition;
   if(!label||!definition||definition.labels)return label;
   return label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,cutFormat(definition.breaks));
 }
 
 function Distribution({preview,state,query,choose,enabled}: {
-  preview: LegacyRecord | null;
-  state: LegacyRecord;
+  preview: Category18Preview | null;
+  state: Category18State;
   query?: RunModel;
   choose: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, value: number[], index: number) => void;
   enabled: boolean;
@@ -135,7 +245,7 @@ function Distribution({preview,state,query,choose,enabled}: {
       <strong>{t('Frequency')}</strong>
       {frequency.map(n=><span key={n} style={{bottom:100*n/maximum+'%'}}>{n}</span>)}
     </div>
-    <div className="cat-bars" style={cuts?{gap:0}:undefined} data-counts={JSON.stringify(legend.map((c: LegacyRecord)=>c.count))}>
+    <div className="cat-bars" style={cuts?{gap:0}:undefined} data-counts={JSON.stringify(legend.map((c: Category18LegendItem)=>c.count))}>
       {bars.map(({color,label,count}: { color: string; label: string; count: number },i: number)=>(
         <button key={i} style={{flex:widths[i]+' 1 0px',minWidth:cuts?(count?2:0):20,overflow:'hidden',containerType:'inline-size'}} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
           aria-label={label+', '+count+' '+t('observations')} disabled={!count||!enabled}
@@ -165,10 +275,10 @@ function Distribution({preview,state,query,choose,enabled}: {
 }
 
 export function MapCategoryDialog({state,field,method,data,close,...props}: {
-  state: LegacyRecord;
+  state: Category18State;
   field: string;
   method: string;
-  data: LegacyRecord;
+  data: Category18Data;
   close: () => void;
   [attribute: string]: unknown;
 }){
@@ -187,24 +297,24 @@ export function MapCategoryDialog({state,field,method,data,close,...props}: {
 // A saved or imported field can refer to a non-current column in its group.
 function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
   columns: string[];
-  time: LegacyRecord;
+  time?: Category18Time;
   field: string;
   change: (name: string) => void;
-  candidates?: LegacyRecord | null;
+  candidates?: Category18ValueItem[] | null;
   prompt?: boolean;
   submit?: (field: string) => void;
 }){
   const t=useMapText();
   const group=!candidates&&groupOf(time,field);
   const index=group?group.fields.indexOf(field):time?.index;
-  const choices=candidates?candidates.map((v: LegacyRecord)=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
+  const choices=candidates?candidates.map((v: Category18CandidateItem)=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
     periodColumns(columns,time,index);
   return <>
     <label>{t(prompt?'First Variable (X)':'Assoc. Var.')}
       <select id={prompt?'category-initial':'category-variable'} value={field} name="variable"
         {...(prompt?{size:10,autoFocus:true,style:{height:'auto'},onDoubleClick:()=>submit!(field)}:{})}
         onChange={e=>change(e.target.value)}>
-        {choices.map(([f,name]: [string, string])=><option key={f} value={f}>{name}</option>)}
+        {choices.map(([f,name])=><option key={f} value={f}>{name}</option>)}
       </select>
     </label>
     {group&&<label>{t('Time')}
@@ -213,7 +323,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
           const next=group.fields[+e.target.value];
           if(next)change(next);
         }}>
-        {time.labels.map((label: string,i: number)=><option key={i} value={i} disabled={!group.fields[i]}>
+        {time!.labels.map((label: string,i: number)=><option key={i} value={i} disabled={!group.fields[i]}>
           {group.fields[i]?label:label+' · '+t('<placeholder>')}
         </option>)}
       </select>
@@ -224,7 +334,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
 // Keep the same input mounted while a dragged cutoff crosses a neighbour.
 function BreakSlider({breaks,range,index,move}: {
   breaks: string[];
-  range: LegacyRecord;
+  range: number[];
   index: number;
   move: (value: string[], index: number) => void;
 }){
@@ -248,12 +358,12 @@ function BreakSlider({breaks,range,index,move}: {
 }
 
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}: {
-  state: LegacyRecord;
+  state: Category18State;
   query?: RunModel;
-  owner?: LegacyRecord;
+  owner?: number;
   send?: (message: LegacyRecord) => void;
   onClose: () => void;
-  onStore?: (value: LegacyRecord, value2: LegacyRecord, value3: LegacyRecord) => void;
+  onStore?: (value: Category18ProfileItem, value2: string, value3: LegacyRecord) => void;
   inlineTitle?: boolean;
   target?: string;
 }){
@@ -266,12 +376,12 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   const fromMap=onStore||state.facet==='newHere';
   const [naming,setNaming]=useState(state.facet==='new'?'variable':fromMap&&!inlineTitle?'initial':false);
   const live=state.theme;
-  const [draft,setDraft]=useState<LegacyRecord>(()=>{
-    const d=fresh(live,fromMap?'edit':state.facet);
+  const [draft,setDraft]=useState<Category18Draft>(()=>{
+    const d=fresh(live,fromMap?'edit':state.facet) as Category18Draft;
     if(!fromMap&&state.facet!=='new')return d;
     const base='Custom Breaks ('+live.field+')';
     let title=base;
-    for(let n=2;live.profiles?.some((p: LegacyRecord)=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
+    for(let n=2;live.profiles?.some((p: Category18ProfileItem)=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
     return {...d,prior:null,title};
   });
   const displayCut=cutFormat(draft.breaks);
@@ -281,7 +391,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   }
   function finishTitle(title: string){
     const field=draft.field;
-    setDraft(naming==='rename'?{...draft,title}:{...(naming==='new'?fresh(live,'new'):draft),field,title});
+    setDraft(naming==='rename'?{...draft,title}:{...(naming==='new'?fresh(live,'new') as Category18Draft:draft),field,title});
     setNaming(false);info('');
   }
   async function savePreview(){
@@ -293,7 +403,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     }catch(e){saveFailed(errorMessage(e))}
     finally{setBusy(false)}
   }
-  const [preview,setPreview]=useState<LegacyRecord | null>(null);
+  const [preview,setPreview]=useState<Category18Preview | null>(null);
   const [notice,info]=useState('');
   const [error,report]=useState('');
   const [busy,setBusy]=useState(false);
@@ -302,7 +412,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   const current=useRef(query),queue=useRef(Promise.resolve());
   current.current=query;
   const standard=draft.standard;
-  const [candidates,setCandidates]=useState<LegacyRecord | null>(null);
+  const [candidates,setCandidates]=useState<Category18ValueItem[] | null>(null);
   const unique=standard && draft.method==='unique';
   const fixed=standard && !draft.method.startsWith('geo');
   const edit=(patch: LegacyRecord)=>{setLoading(true);setDraft(d=>({...d,...patch}));confirm(false);info('');};
@@ -316,27 +426,29 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         if(stale)return;
         try{
           if(unique) {
-            const values=candidates??(await current.current!({model:'category_sources'})).filter((v: LegacyRecord)=>v.integer);
+            const choices: unknown=candidates??await current.current!({model:'category_sources'});
+            if(!Array.isArray(choices))throw Error('Expected category sources.');
+            const values=(choices as Category18ValueItem[]).filter((v: CategoryVariable)=>v.integer);
             if(stale)return;
             if(!candidates)setCandidates(values);
             if(!values.length)throw Error('Unique Values Map requires an integer field with up to 64 values.');
-            if(!values.some((v: LegacyRecord)=>v.field===draft.field)){
+            if(!values.some((v: Category18ValueItem)=>v.field===draft.field)){
               setDraft({...draft,field:values[0].field});
               return;
             }
           }
-          const options: LegacyRecord=request(draft);
+          const options=request(draft) as Category18Options;
           if(!standard&&draft.source==='geoequal'&&!draft.breaks){
-            const group=live.time?.groups.find((g: LegacyRecord)=>g.fields.includes(draft.field));
+            const group=live.time?.groups.find((g: Category18GroupItem)=>g.fields.includes(draft.field));
             if(group)options.periods=referencePeriods(group);
           }
-          const result=await current.current!({model:'category_preview',options});
+          const result=await current.current!({model:'category_preview',options}) as Omit<Category18Preview,'draft'|'options'>;
           if(stale)return;
           if(!standard&&!draft.breaks){
             setDraft(seed(draft,result));
             return;
           }
-          setPreview({...result,options,draft});
+          setPreview({...result,options,draft} as Category18Preview);
           setLoading(false);
         }catch(e){if(!stale){report(errorMessage(e));setLoading(false);}}
       });
@@ -345,7 +457,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   },[draft]);
   const ready=!busy&&!loading&&preview?.draft===draft&&!error;
   const profiles=live.profiles||[];
-  const duplicate=inlineTitle&&profiles.some((p: LegacyRecord)=>p.title.toLowerCase()===draft.title.trim().toLowerCase());
+  const duplicate=inlineTitle&&profiles.some((p: Category18ProfileItem)=>p.title.toLowerCase()===draft.title.trim().toLowerCase());
   const {range=[0,1]}=preview||{};
   async function apply(deleting=false) {
     if(!deleting && !ready)return;
@@ -354,15 +466,15 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
       const {field,definition,method,k}=preview?.options||{};
       if(onStore){
         const theme=await query!({model:'category_edit',edit:{action:'store',definition}});
-        await onStore(definition,field,theme);
+        await onStore(definition!,field!,theme);
         return;
       }
       const update=deleting?{action:'remove',title:draft.prior}:standard?{action:'set',field,method,k}:
         {action:'put',field,definition,prior:draft.prior};
       const result=await query!({model:'category_edit',edit:update});
       if(standard){onClose?.();return;}
-      if(deleting)setDraft(fresh(result,'new'));
-      else setDraft(existing(definition,field));
+      if(deleting)setDraft(fresh(result,'new') as Category18Draft);
+      else setDraft(existing(definition,field) as Category18Draft);
       info(deleting?'Classification removed.':'Applied to map. Save the project to keep these categories.');
       confirm(false);
     }catch(e){report(errorMessage(e));}
@@ -416,12 +528,12 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           {!onStore&&<div className="cat-actions">
             <select id="category-profile" aria-label="Custom Breaks" value={draft.prior||''}
               onChange={e=>{
-                const profile=profiles.find((p: LegacyRecord)=>p.title===e.target.value);
-                setDraft(profile?existing(profile,draft.field):fresh(live,'new'));
+                const profile=profiles.find((p: Category18ProfileItem)=>p.title===e.target.value);
+                setDraft(profile?existing(profile,draft.field) as Category18Draft:fresh(live,'new') as Category18Draft);
                 confirm(false);info('');
               }}>
               <option value="">{t('Create New Custom')}</option>
-              {profiles.map((p: LegacyRecord)=><option key={p.title}>{p.title}</option>)}
+              {profiles.map((p: Category18ProfileItem)=><option key={p.title}>{p.title}</option>)}
             </select>
             <button id="category-new" onClick={startNew}>{t('New')}</button>
             <button id="category-rename" disabled={!draft.prior} onClick={()=>setNaming('rename')}>{t('Edit Title')}</button>
@@ -467,7 +579,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             <label className="cat-check">
               <input type="checkbox" id="category-auto" checked={!draft.labels}
                 disabled={!preview||(!draft.labels&&!ready)}
-                onChange={e=>edit({labels:e.target.checked?null:preview!.theme.legend.slice(0,draft.k).map((v: LegacyRecord)=>v.label)})}/>
+                onChange={e=>edit({labels:e.target.checked?null:preview!.theme.legend.slice(0,draft.k).map((v: CategorySwatch)=>v.label)})}/>
               {t('Automatic Labels')}
             </label>
           </div>
@@ -489,7 +601,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           {!onStore&&<button id="category-to-table" disabled={!ready} onClick={()=>{saveFailed('');saveField(true)}}>{t('Save Categories to Table…')}</button>}
           <h3>{t('Edit Custom Breaks')}</h3>
           <div className="cat-cuts"><div>
-          {draft.colors.map((color: number,i: number)=>{
+          {draft.colors.map((color: string,i: number)=>{
             const labels=draft.labels;
             const inputs=draft.breaks;
             return <div key={i} className="cat-row">
@@ -497,7 +609,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
                 onChange={e=>edit({colors:replace(draft.colors,i,e.target.value),scheme:'custom'})}/>
               <input aria-label={t('Category label')+' '+(i+1)} disabled={!labels}
                 value={labels?.[i]??automaticLabel(preview,preview?.theme.legend[i]?.label)??''}
-                onChange={e=>edit({labels:replace(labels,i,e.target.value)})}/>
+                onChange={e=>edit({labels:replace(labels!,i,e.target.value)})}/>
               {inputs&&i<inputs.length&&<>
                 <label className="cat-index"><input type="radio" aria-label={t('Select break')+' '+(i+1)} checked={i===activeCut}
                   onChange={()=>selectCut(i)}/> {i+1}</label>
@@ -528,10 +640,10 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
       </fieldset>
       <Distribution {...{preview,choose,state,query}} enabled={ready}/>
       {naming==='variable'?<VariablePrompt fields={live.columns} time={live.time} initial={draft.field} cancel={onClose}
-        submit={field=>{setDraft({...fresh(live,'new'),field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
+        submit={field=>{setDraft({...fresh(live,'new') as Category18Draft,field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
         label="Custom Categories Title" initial={naming==='rename'?draft.title:'Custom Breaks ('+draft.field+')'}
         cancel={()=>{if(naming==='initial')onClose();else setNaming(false)}} submit={finishTitle}
-        taken={profiles.filter((p: LegacyRecord)=>naming!=='rename'||p.title!==draft.prior)}/>}
+        taken={profiles.filter((p: Category18ProfileItem)=>naming!=='rename'||p.title!==draft.prior)}/>}
       {saving&&<CategoryPrompt title="Save Categories to Table" label="New field" initial={name}
         cancel={()=>saveField(false)} submit={savePreview} update={rename} busy={busy} error={saveError}/>}
 
@@ -541,7 +653,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
 
 function VariablePrompt({fields,time,initial,cancel,submit}: {
   fields: string[];
-  time: LegacyRecord;
+  time?: Category18Time;
   initial: string;
   cancel: () => void;
   submit: (field: string) => void;
@@ -569,7 +681,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   initial: string;
   cancel: () => void;
   submit: (name: string) => void;
-  taken?: LegacyRecord;
+  taken?: Category18TakenItem[];
   update?: (value: string) => void;
   busy?: boolean;
   error?: string;
@@ -577,7 +689,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   const t=useMapText();
   const ref=useRef<HTMLDialogElement>(null);
   const [text,set]=useState(initial);
-  const exists=taken.some((p: LegacyRecord)=>p.title.toLowerCase()===text.trim().toLowerCase());
+  const exists=taken.some((p: Category18TakenItem)=>p.title.toLowerCase()===text.trim().toLowerCase());
   React.useLayoutEffect(()=>{
     const el=ref.current!;el.showModal();el.querySelector('input')!.select()!;
     return ()=>el.close();
@@ -596,7 +708,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   </dialog>;
 }
 
-export function Categories(props: LegacyRecord){
+export function Categories(props: Category18Props){
   if(props.state.facet==='classic')return <Project118 {...props as React.ComponentProps<typeof Project118>}/>;
   return props.state.facet==='save'?<SaveCategories {...props as React.ComponentProps<typeof SaveCategories>}/>:<Editor {...props as React.ComponentProps<typeof Editor>}/>;
 }

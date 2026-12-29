@@ -1,18 +1,33 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
 import {pooled131,rateColumns131} from './pooled131.mjs';
+
+type Pooled131Origin = import('./Validity22.tsx').Validity22Result['origin'];
+
+type Pooled131Target = import('./Validity22.tsx').Validity22Result['origin'];
+
+type Pooled131Model = ReturnType<typeof pooled131>;
+
+type Pooled131GroupItem = {
+  id: number;
+  slots: number[];
+  events: number;
+  base: number;
+  rate: number;
+};
+
 
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
 const fmt=(v: number)=>v.toFixed(5);
 
 export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect,onPreview,onCancel,run}: {
   onDisplay: (enabled: boolean) => void;
-  data: StudyData;
-  origin: LegacyRecord;
-  target: LegacyRecord;
+  data: StudyData & {geometry:import('./types.ts').StudyGeometry[]};
+  origin: Pooled131Origin;
+  target: Pooled131Target;
   titles: string[];
   selected: number[];
   onSelect: SelectSlots;
@@ -27,7 +42,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
   const [y,base]=useState(sample?'pop_zikv':cols[1]);
   const [minimum,limit]=useState(sample?'100000':'0'),[scale,factor]=useState('100000');
   const [prefix,edit]=useState('Pool'),[busy,wait]=useState(false);
-  const [model,show]=useState<LegacyRecord | null>(null),[error,fail]=useState('');
+  const [model,show]=useState<Pooled131Model | null>(null),[error,fail]=useState('');
   React.useEffect(()=>{onDisplay?.(!!model&&open)},[open,model]);
   function calculate(){
     fail('');show(null);
@@ -45,7 +60,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
   const change=(fn: (name: string) => void)=>(e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>)=>{fn(e.target.value);show(null);fail('')};
   const field=(value: string,fn: (value: string) => void,label: string)=><label>{label}<select value={value} onChange={change(fn)}>
     {cols.map(c=><option key={c}>{c}</option>)}</select></label>;
-  function chart(name: string,m: string){
+  function chart(name: string,m: 'raw'|'a'|'b'){
     const row=model![m],largest=row.groups[0];
     const pointColors=row.values.map((rate: number)=>rate>model!.overall.rate?'#6b3697':'#b1e1de');
     return <section key={m} hidden={index!==m} data-summary131={m} data-number={row.groups.length}>
@@ -82,7 +97,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
       <details>
         <summary>Regional totals and rates</summary>
         <table><thead><tr><th>Partition</th><th>Region</th><th>Event</th><th>Base</th><th>Rate</th></tr></thead>
-          <tbody>{[model.a,model.b].map(({groups},i)=>groups.map((row: LegacyRecord)=><tr key={i+'-'+row.id}>
+          <tbody>{[model.a,model.b].map(({groups},i)=>groups.map((row: Pooled131GroupItem)=><tr key={i+'-'+row.id}>
             <td>{titles[i]}</td><td><button type="button" onClick={()=>onSelect(row.slots,'replace')}>
               {i?target.ids[row.id-1]:origin.ids[row.id-1]}</button></td>
             <td>{row.events}</td><td>{row.base}</td><td>{fmt(row.rate)}</td>

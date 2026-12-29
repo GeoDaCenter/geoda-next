@@ -3,6 +3,17 @@ import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {NeighborSettings} from './MDS17.tsx';
 
+export type SNE18Options = {
+  localFit: boolean;
+  neighbors: number;
+  ties: string;
+  axisIteration?: number;
+  match?: string;
+  compare?: string[] | null;
+  inspect?: number;
+  legacyVp?: boolean;
+};
+
 // The chapter varies one option at a time. Preserve the user's seed on
 // preset changes so differences cannot be due to a new initialization.
 const standard={theta:.5,perplexity:30,iterations:5000,learningRate:200,momentum:.5,finalMomentum:.8,switch:250};
@@ -12,7 +23,7 @@ export const snePresets=[
   {label:'Perplexity 50',params:{...standard,perplexity:50}},
   {label:'Perplexity 50 · switch 100',params:{...standard,perplexity:50,switch:100}}
 ];
-export function sneOptions(params: LegacyRecord,options: LegacyRecord){
+export function sneOptions(params: LegacyRecord,options: SNE18Options){
   const {localFit,match,neighbors,ties,compare}=options;
   return {...params,trace:true,localFit,...(options.inspect!=null?{inspect:+options.inspect}:{}),...(options.legacyVp?{legacyVp:true}:{}),
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
@@ -20,7 +31,7 @@ export function sneOptions(params: LegacyRecord,options: LegacyRecord){
 export function SneSettings({labelFor,columns,options,setOptions,preset,rows,ids}: {
   labelFor: (field: string) => string;
   columns: string[];
-  options: LegacyRecord;
+  options: SNE18Options;
   setOptions: (value: LegacyRecord) => void;
   preset: (value: LegacyRecord) => void;
   rows: number;

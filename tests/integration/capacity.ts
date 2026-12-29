@@ -1,5 +1,7 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { mount } from '../../apps/web/app.tsx';
+
+import type {BrowserContext} from '../../apps/web/app.tsx';
+
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 const fail = (e: Error) => post({ error: String(e instanceof Error ? e.stack ?? e.message : e) });
 const expect = (ok: unknown, label: string) => {
@@ -14,7 +16,7 @@ const metrics = (times: number[]) => {
     p95: sorted[Math.ceil(0.95 * times.length) - 1],
   };
 };
-async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: { load: (files: File[]) => Promise<void>; state: () => LegacyRecord; drawn: () => LegacyRecord; boxes: HTMLElement[]; canvas: LegacyRecord; renderer: LegacyRecord; settled: () => Promise<void>; workerInfo: () => LegacyRecord }) {
+async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: BrowserContext) {
   const raw = await (await fetch('./Points.geojson')).blob();
   const start = performance.now();
   await load([new File([raw], 'Points.geojson')]);
@@ -142,4 +144,4 @@ async function run({ load, state, drawn, boxes, canvas, renderer, settled, worke
     capacity,
   });
 }
-mount((ctx) => run(ctx as Parameters<typeof run>[0]).catch(fail)).catch(fail);
+mount((ctx) => run(ctx).catch(fail)).catch(fail);

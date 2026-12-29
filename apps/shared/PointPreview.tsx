@@ -4,6 +4,14 @@ import React, {useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {coordinateError} from './Shape17.mjs';
 
+type PointPreviewResult = {
+  sample: number[][];
+  bounds: number[];
+  count: number;
+  total: number;
+};
+
+
 export function PointPreview({x,y,epsg,skip,request}: {
   x: number;
   y: number;
@@ -13,13 +21,13 @@ export function PointPreview({x,y,epsg,skip,request}: {
 }) {
   const t=usePlotText();
   const [busy,setBusy]=useState(false);
-  const [result,setResult]=useState<LegacyRecord | null>(null);
+  const [result,setResult]=useState<PointPreviewResult | null>(null);
   const [error,setError]=useState('');
   async function preview(){
     if(busy)return;
     setBusy(true);
     try{
-      setResult(await request({op:'pointPreview',x,y}));
+      setResult(await request({op:'pointPreview',x,y}) as PointPreviewResult);
     }catch(e){setError(errorMessage(e));}
     finally{setBusy(false);}
   }

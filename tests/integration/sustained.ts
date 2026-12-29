@@ -1,8 +1,22 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 // Browser-only instrumentation. Exercise React's pointer handlers, the
 // dedicated Worker, Grid and one three-view WebGPU submission per revision.
 import views from './views.json';
 import { mount } from '../../apps/web/app.tsx';
+
+type SustainedState = ReturnType<BrowserContext['state']>;
+type SustainedFrame = Awaited<ReturnType<BrowserContext['read']>>;
+type SustainedTarget = {
+  rect: {kind: number; x: number; y: number; width: number; height: number};
+  view?: number[];
+};
+type SustainedWindows = SustainedTarget & {
+  child: Window & typeof globalThis;
+  canvas: HTMLCanvasElement;
+  label: string;
+};
+type SustainedSamples = Record<string, number | null> & {i: number; dom: number | null};
+type SustainedCurrent = {state: SustainedState; sample: SustainedSamples};
 
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,7 +28,7 @@ const fail = (e: unknown) => post({ error: String(e instanceof Error ? e.stack ?
 window.addEventListener('error', (e) => fail(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
-function geometry(boxes: LegacyRecord) {
+function geometry(boxes: HTMLElement[]) {
   // Match the native test window and exact scatter hit area in logical pixels.
   const board = document.querySelector<HTMLElement>('.board');
   board!.style.flex = '0 0 668px';
@@ -25,12 +39,12 @@ function geometry(boxes: LegacyRecord) {
 const inside = ({ left, top, right, bottom, width, height }: { left: number; top: number; right: number; bottom: number; width: number; height: number }) =>
   left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && width > 0 && height > 0;
 const position = (i: number) => 160 + 3 * Math.abs((i % 200) - 100);
-function fingerprint(slots: number[]) {
+function fingerprint(slots: ArrayLike<number>) {
   let h = 2166136261;
   for (let j = 0; j < slots.length; j++) h = Math.imul(h ^ slots[j], 16777619);
   return h >>> 0;
 }
-function validateTable(body: HTMLTableSectionElement | null, state: LegacyRecord) {
+function validateTable(body: HTMLTableSectionElement | null, state: SustainedState) {
   const { selected, scene } = state;
   check(body!.rows.length === 100 && body!.dataset.start === '0', 'Missing first page');
   let index = 0;
@@ -42,7 +56,7 @@ function validateTable(body: HTMLTableSectionElement | null, state: LegacyRecord
   }
 }
 // Inspect the actual swap-chain textures after the narrow audit stroke.
-function validateHighlight(frame: LegacyRecord, target: LegacyRecord, { scene, selected, bins }: { scene: LegacyRecord; selected: number[]; bins: number[] }) {
+function validateHighlight(frame: SustainedFrame, target: SustainedTarget, { scene, selected, bins }: SustainedState) {
   const [cx, cy, zoom] = scene.project?.camera ?? [.5, .5, 1];
   const standard = [[0, zoom * 100, cx * 100, cy * 100], [1, 2, 3], [2]];
   const [kind, a, b, c] = target.view ?? standard[target.rect.kind];
@@ -79,10 +93,10 @@ function validateHighlight(frame: LegacyRecord, target: LegacyRecord, { scene, s
   }
   check(visible > 100, 'Insufficient visible selected points');
 }
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const { boxes, canvas, state, settled, renderer, workerInfo } = ctx;
   geometry(boxes);
-  const windows: LegacyRecord[] = [];
+  const windows: SustainedWindows[] = [];
   if (GEODA_MULTI) {
     window.resizeTo(1470,960);
     window.moveTo(screen.availLeft+screen.availWidth-1470, screen.availTop+screen.availHeight-960);
@@ -107,14 +121,14 @@ async function run(ctx: LegacyRecord) {
       child!.document.body.append(target);
       const pad = kind === 0 ? 0 : 36 * devicePixelRatio;
       const rect = {kind,x:pad,y:pad,width:target.width-2*pad,height:target.height-2*pad};
-      windows.push({child, canvas:target, rect, label, view});
+      windows.push({child:child! as Window & typeof globalThis, canvas:target, rect, label, view});
     }
     renderer.attachWindows(windows, { capture: GEODA_PIXEL_CHECK });
     canvas.style.opacity = '0';
     // Keep the table in the exposed corner of the controller window.
     Object.assign(document.querySelector<HTMLElement>('.table-host')!.closest<HTMLElement>('.panel')!.style,
       {position:'fixed',right:'0',bottom:'0',width:'584px',height:'328px'})!;
-    for (const el of boxes) el.parentElement.style.opacity = '0';
+    for (const el of boxes) el.parentElement!.style.opacity = '0';
     await wait(900);
   }
   const data = await (await fetch('./Points.geojson')).blob();
@@ -191,7 +205,7 @@ async function run(ctx: LegacyRecord) {
   }
   if (GEODA_MULTI) {
     const {canvas:target, child} = windows[1];
-    for (const type of ['pointerdown','pointermove','pointerup']) {
+    for (const type of ['pointerdown','pointermove','pointerup'] as const) {
       target.addEventListener(type, (e: PointerEvent) => {
         const linked = new PointerEvent(type, {bubbles:true, pointerId:e.pointerId,
           clientX:plotRect.left + e.clientX - 36, clientY:plotRect.top + e.clientY - 36});
@@ -214,7 +228,7 @@ async function run(ctx: LegacyRecord) {
       }
     }
     check(renderer.copied() === (GEODA_HETERO ? 0 : 19), 'Incorrect surface reuse');
-    return frames.map((frame: LegacyRecord, i: number) => {
+    return frames.map((frame, i: number) => {
       if (verify) validateHighlight(frame, windows[i], state());
       if (!GEODA_HETERO) {
         // Independent layout oracle. The large primary scatter is unique.
@@ -256,9 +270,9 @@ async function run(ctx: LegacyRecord) {
   }
   const frames = GEODA_FRAMES;
   const starts = new Array(frames);
-  const samples: LegacyRecord[] = [];
+  const samples: SustainedSamples[] = [];
   let pending = 0, peakGpuPending = 0, maxPending = 0;
-  let current!: LegacyRecord, origin: number;
+  let current!: SustainedCurrent, origin: number;
   const deadline = (i: number) => origin + (i * 1000) / 60;
   // A revision can be drawn before the table worker reply arrives.
   // Never assign the DOM time of a later revision to a superseded one.
@@ -270,10 +284,10 @@ async function run(ctx: LegacyRecord) {
   }
   const table = new MutationObserver(tableReady);
   table.observe(body, { attributes: true, attributeFilter: ['data-rev'] });
-  ctx.observe(({ state, tag: i, completed, depth }: { state: LegacyRecord; tag: number; completed: LegacyRecord; depth: number }) => {
+  ctx.observe(({ state, tag: i, completed, depth }) => {
     check(Number.isInteger(i) && i >= 0 && i < frames && i > (samples.at(-1)?.i ?? -1),
       'Missing or stale input tag ' + i);
-    const sample: Record<string,number | null> = { i, start: starts[i], gpu: null, dom: null, count: state.selected.length };
+    const sample: SustainedSamples = { i, start: starts[i], gpu: null, dom: null, count: state.selected.length };
     if (GEODA_MULTI) { sample.copied = renderer.copied(); sample.layers = renderer.layers(); }
     samples.push(sample);
     current = { state, sample };
@@ -287,7 +301,7 @@ async function run(ctx: LegacyRecord) {
     sample.hash = fingerprint(state.selected);
   });
 
-  const interruptions: LegacyRecord[] = [];
+  const interruptions: [string,number][] = [];
   for (const type of ['blur', 'resize', 'visibilitychange', 'pointercancel', 'lostpointercapture']) {
     window.addEventListener(type, () => interruptions.push([type, samples.length]), true);
   }

@@ -4,6 +4,17 @@ import {MapWindow} from './MapWindow.tsx';
 import {usePlotText} from './locale.tsx';
 import methods from './category18.json';
 
+type RatePair64Result = LegacyRecord & {
+  groups: {label: string; slots: number[]}[];
+  map: LegacyRecord & {legend: (LegacyRecord & {color: string})[]};
+  values: number[];
+};
+
+export type RatePair64Raw = LegacyRecord & {
+  values: number[];
+};
+
+
 export const pairStyle64=`
 .atool .rate-pane{display:grid;grid-template-columns:clamp(174px,27%,260px) minmax(0,1fr);gap:10px;align-items:start}
 .atool .rate-pane .aplot{min-width:0;margin:0;padding:6px}
@@ -38,7 +49,7 @@ export const pairStyle64=`
 .atool .match64 small{font-weight:500;letter-spacing:0;margin-right:auto}
 `;
 export function Band64({result,selected,onSelect,mode,label}: {
-  result: LegacyRecord;
+  result: RatePair64Result;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;
@@ -63,7 +74,7 @@ export function Band64({result,selected,onSelect,mode,label}: {
 // the reference result cross the renderer boundary.
 export function ReferenceRate({title,raw,children,spatial=false,method="rate"}: {
   title: string;
-  raw: LegacyRecord;
+  raw: RatePair64Raw;
   children: React.ReactElement<{data:LegacyRecord; fields:string[]}>;
   spatial?: boolean;
   method?: string;
@@ -76,10 +87,10 @@ export function rateHeading64(classification: string,t: (text: string) => string
   return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification as keyof typeof methods]||'Quantile (legacy)');
 }
 export function RatePair64({raw,kind,classification,result,selected,onSelect,mode,children,label}: {
-  raw: LegacyRecord;
+  raw: RatePair64Raw;
   kind: string;
   classification: string;
-  result: LegacyRecord;
+  result: RatePair64Result;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;

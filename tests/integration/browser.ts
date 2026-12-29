@@ -1,3 +1,4 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {action15,exercise15} from './drive-data15.cjs';
 import {driveCalculator17} from './calculator17.cjs';
@@ -34,7 +35,7 @@ async function until(fn: () => unknown, expectAlert = false) {
   }
   throw Error('loading ' + step);
 }
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const { state, read, boxes, canvas, workerInfo, settled, load } = ctx;
   check(workerInfo().dedicated && workerInfo().wasm, 'missing dedicated Wasm Worker');
   const { features } = await (await fetch('./Guerry.geojson')).json();
@@ -49,7 +50,7 @@ async function run(ctx: LegacyRecord) {
     if (view === 0) {
       const [x, y, w, h] = state().scene.extent;
       const paris = [((2.35 * Math.PI) / 180 - x) / w, (-Math.asinh(Math.tan((48.855 * Math.PI) / 180)) - y) / h];
-      const [fw,fh]=el.fit;
+      const [fw,fh]=el.fit!;
       a=b=[.5+(paris[0]-.5)*fw/r.width,.5+(paris[1]-.5)*fh/r.height];
     }
     const pointer = (type: string, at: number[]) =>
@@ -109,7 +110,7 @@ async function run(ctx: LegacyRecord) {
       ];
     });
     // The basemap spans the viewport. Guerry keeps its projected aspect ratio.
-    const [fw,fh]=boxes[0].fit.map((x: number)=>x*dpi);
+    const [fw,fh]=boxes[0].fit!.map((x: number)=>x*dpi);
     const [mx,my,mw,mh]=panels[0];
     panels[0]=[mx+Math.round((mw-fw)/2),my+Math.round((mh-fh)/2),Math.round(fw),Math.round(fh)];
     function rgb(i: number, u: number, v: number) {
@@ -119,7 +120,7 @@ async function run(ctx: LegacyRecord) {
       return img.pixels.subarray(off, off + 3);
     }
     const paper=document.documentElement.dataset.appearance==='dark'?[20,29,39]:[255,255,255];
-    const orange = ([r, g, b]: number[]) => r > 220 && g < 140 && b < 70;
+    const orange = ([r, g, b]: Uint8Array) => r > 220 && g < 140 && b < 70;
     for (let i = 0; i < 85; i++) {
       const hit = selected.includes(i),
         key = scene.keys[i];
@@ -296,7 +297,7 @@ async function run(ctx: LegacyRecord) {
         links[label as keyof typeof links]={keys,bins:Array.from(bins)};
       },
       upload:async (name: string)=>sqlAction('file',name,await file(name)),
-      async load(name: string,add: LegacyRecord) {
+      async load(name: string,add: boolean|'overlay') {
         const epoch=state().epoch;
         await load([await file(name)],undefined,add);
         if(state().epoch===epoch)throw Error(q('.alert')?.textContent || 'GDAL epoch '+name);

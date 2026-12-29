@@ -10,6 +10,80 @@ import { variableTools, validateVariable } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
 
 import tableMenu from './tableMenu.json';
+
+type SelectionToolTime = {
+  labels: string[];
+  index: number;
+};
+
+type SelectionToolStats = {
+  theme?: {time: SelectionToolTime};
+  project: {weightNames: string[]; undoAssignment?: string; activeWeights: string};
+  selectedSlots: number[] | Uint32Array;
+  epoch: number | string;
+  selected: number;
+  rows: number;
+  rev: number | string;
+  time: SelectionToolTime;
+  name: string;
+};
+
+type SelectionToolClient = {
+  weights22: import('./tableTypes.ts').TableWeights;
+  sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
+  selectionFilter: (request: {
+    epoch: string | number;
+    base: string;
+    options: LegacyRecord;
+  }) => Promise<Pick<SelectionToolRecent, 'before' | 'total' | 'kept' | 'added' | 'removed'>>;
+  apply: import('./tableTypes.ts').ApplyTableEdit;
+};
+
+type SelectionToolRecent = SelectionToolItem & {
+  text: string;
+  before: number;
+  total: number;
+  kept: number;
+  added: number;
+  removed: number;
+};
+
+type SelectionToolBounds = {
+  min: number;
+  max: number;
+  missing: number;
+};
+
+export type SelectionToolPreview = {
+  included: number;
+};
+
+type SelectionToolTableItem = {
+  name: string;
+};
+
+type SelectionToolColumnItem = {
+  name: string;
+  numeric: number;
+};
+
+type SelectionToolFilterItem = {
+  name: string;
+};
+
+type SelectionToolItem = {
+  column: string;
+  low: string;
+  high: string;
+  operation: string;
+};
+
+type SelectionToolViewport = React.RefObject<HTMLElement | null>;
+
+type SelectionToolSignal = {
+  id: string;
+};
+
 const actions = {
   ...tableMenu,
   subset: 'Save Selected As Layer…',
@@ -27,7 +101,7 @@ const format = (n: number) => n.toLocaleString('en-US');
 
 function FieldPeriod({variables,time,value,change,target=false}: {
   variables: string[];
-  time: LegacyRecord;
+  time: SelectionToolTime;
   value: string;
   change: (name: string) => void;
   target?: boolean;
@@ -52,19 +126,19 @@ function FieldPeriod({variables,time,value,change,target=false}: {
 }
 
 function SelectionDialog({stats, client, close, initial, tableAction}: {
-  stats: LegacyRecord;
-  client: LegacyRecord;
+  stats: SelectionToolStats;
+  client: SelectionToolClient;
   close: () => void;
   initial: string;
   tableAction: (name: string) => void;
 }) {
   const t=usePlotText();
-  const [recent,remember]=useState<LegacyRecord[]>([]);
+  const [recent,remember]=useState<SelectionToolRecent[]>([]);
   const { epoch, selected, rows, rev, selectedSlots } = stats;
   const [weights,setWeights]=useState('');
   const [variables, setVariables] = useState<string[]>([]);
   const [column, setColumn] = useState('');
-  const [bounds, setBounds] = useState<LegacyRecord | null>(null);
+  const [bounds, setBounds] = useState<SelectionToolBounds | null>(null);
   const [low, setLow] = useState('0');
   const [high, setHigh] = useState('1');
   const [mode, setMode] = useState('new');
@@ -82,7 +156,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   const undo = stats.project?.undoAssignment;
   const active=stats.project?.activeWeights;
   const [withNeighbors,setWithNeighbors]=useState(false);
-  const [preview,setPreview]=useState<LegacyRecord | null>(null);
+  const [preview,setPreview]=useState<SelectionToolPreview | null>(null);
   const neighborWeights=withNeighbors && active && selected ? active : undefined;
   const included=neighborWeights ? preview?.included : selected;
   const affected = included==null ? 0 : (writeYes?included:0)+(writeNo?rows-included:0);
@@ -115,16 +189,16 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
     setColumn(value);
     setBounds(null);
     if (!value) return;
-    const next = await request({op:'bounds', column:value});
+    const next = await request({op:'bounds', column:value}) as SelectionToolBounds;
     if (!alive.current) return;
     setBounds(next);
   }
   async function load() {
-    const {tables} = await request({op:'catalog'});
+    const {tables} = await request({op:'catalog'}) as {tables:SelectionToolTableItem[]};
     if (!alive.current) return;
-    const columns=sourceFields(tables.find((t: LegacyRecord)=>t.name==='geoda'));
-    setFields(columns.map((c: LegacyRecord)=>c.name));
-    setVariables(columns.filter((c: LegacyRecord)=>c.numeric).map((c: LegacyRecord)=>c.name));
+    const columns=sourceFields(tables.find((t: SelectionToolTableItem)=>t.name==='geoda'));
+    setFields(columns.map((c: SelectionToolColumnItem)=>c.name));
+    setVariables(columns.filter((c: SelectionToolColumnItem)=>c.numeric).map((c: SelectionToolFilterItem)=>c.name));
     setLoaded(true);
   }
   useLayoutEffect(() => {
@@ -164,7 +238,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
       if (dismiss && alive.current) close();
     });
   }
-  function restore(item: LegacyRecord) {
+  function restore(item: SelectionToolItem) {
     run(async()=>{
       await choose(item.column);
       if(!alive.current)return;
@@ -190,7 +264,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
     if(!neighborWeights||panel!=='indicator')return;
     let current=true;
     client.weights22({epoch,options:{action:'selectionCount',name:neighborWeights,base:String(rev)}})
-      .then((result: LegacyRecord)=>{if(current)setPreview(result)})
+      .then(result=>{if(current)setPreview(result)})
       .catch((e: Error)=>{if(current)setError(e.message)});
     return ()=>{current=false};
   },[epoch,rev,neighborWeights,panel]);
@@ -406,11 +480,11 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
 // Keep the table mounted: sorting, scroll position and brush feedback survive
 // the dialog. The menu is clamped to the visible window on either host.
 export function SelectionButton({stats, client, viewport, signal, consume, tableAction}: {
-  stats: LegacyRecord;
-  client: LegacyRecord;
-  viewport: LegacyRecord;
-  signal: LegacyRecord | null;
-  consume: (value: LegacyRecord | null) => void;
+  stats: SelectionToolStats;
+  client: SelectionToolClient;
+  viewport: SelectionToolViewport;
+  signal: SelectionToolSignal | null;
+  consume: (value: null) => void;
   tableAction: (name: string, index?: number) => void;
 }) {
   const t=usePlotText();
@@ -436,18 +510,18 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
     consume(null);
   }, [signal, consume]);
   useEffect(() => {
-    const table = viewport.current;
-    const context = (e: React.MouseEvent<HTMLElement | SVGElement>) => {
+    const table = viewport.current!;
+    const context = (e: MouseEvent) => {
       e.preventDefault();
       if (open) return;
       if((e.target as HTMLElement).closest('tbody th'))return;
       const header=(e.target as HTMLElement).closest<HTMLElement>('th[data-field-index]');
       const cell=(e.target as HTMLElement).closest<HTMLElement>('td[data-cell-index]');
       const index=header?.dataset.fieldIndex??cell?.dataset.cellIndex;
-      const column=header||index!=null&&table.querySelector('th[data-field-index="'+index+'"]');
-      const name=column&&column.querySelector('[data-column]')?.dataset.column;
-      const source=column?.dataset?.source==='true';
-      setPosition([e.clientX,e.clientY,source?Number(index):undefined,source?name:null]);
+      const column=header||index!=null&&table.querySelector<HTMLElement>('th[data-field-index="'+index+'"]');
+      const name=column&&column.querySelector<HTMLElement>('[data-column]')?.dataset.column;
+      const source=column&&column.dataset?.source==='true';
+      setPosition([e.clientX,e.clientY,source?Number(index):undefined,source?name||null:null]);
     };
     table.addEventListener('contextmenu',context);
     return () => {
@@ -499,10 +573,10 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
               {key==='rename'?t(label)+' "'+position[3]+'"':t(label)}
             </button>
           ))}
-        </div>,viewport.current.parentElement
+        </div>,viewport.current!.parentElement!
       )}
       {open && createPortal(
-        <SelectionDialog key={open} {...{stats, client, close, initial:open, tableAction}} />,viewport.current.parentElement
+        <SelectionDialog key={open} {...{stats, client, close, initial:open, tableAction}} />,viewport.current!.parentElement!
       )}
     </>
   );

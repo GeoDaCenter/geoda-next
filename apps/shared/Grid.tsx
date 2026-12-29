@@ -1,3 +1,4 @@
+import type {Variable17Request} from './Variable17.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
@@ -17,7 +18,94 @@ import { SqlEditor } from './SqlEditor.tsx';
 import { templates } from './SqlRows.mjs';
 import { version } from './sql-client.cjs';
 
+type GridCell = LegacyRecord & {
+  value: number | string;
+  field: string;
+  key: string;
+};
+
+export type GridStats = React.ComponentProps<typeof SqlEditor>['stats'] &
+  React.ComponentProps<typeof SelectionButton>['stats'] &
+  React.ComponentProps<typeof VariableDialog>['stats'] &
+  React.ComponentProps<typeof ShapeDialog>['stats'] &
+  React.ComponentProps<typeof EncodeDialog>['stats'] & {
+    project: {
+      tableView?: GridQuery & GridLayout;
+      tableUndo?: {label: string};
+      tableRedo?: {label: string};
+      sourceOrder?: boolean;
+    };
+    theme?: {time: LegacyRecord};
+    epoch: string | number;
+    analysisId?: string | number;
+    rev: string;
+    rows: number;
+    selected: number;
+    name: string;
+    x: string;
+    y: string;
+    time: LegacyRecord;
+  };
+
+export type GridClient = React.ComponentProps<typeof SqlEditor>['client'] &
+  React.ComponentProps<typeof SelectionButton>['client'] &
+  React.ComponentProps<typeof VariableDialog>['client'] &
+  React.ComponentProps<typeof ShapeDialog>['client'] &
+  React.ComponentProps<typeof EncodeDialog>['client'] & {
+    send: (message: GridMessage) => void;
+    onPage: (callback: (next: GridNext) => void) => () => void;
+    encode: () => void;
+  };
+
+export type GridMessage = {epoch: number | string} & (
+  | {op: 'tableview'; view: GridLayout & GridQuery}
+  | {op: 'flags'; request: number; start: number; keys: string[]}
+  | ({op: 'page'; request: number; limit: number} & GridQuery)
+  | {op: 'rows'; base: number | string; mode: string; keys: string[]}
+);
+export type GridSource = {
+  type: 'save-as' | 'merge-source' | 'join-source';
+  source: string;
+  layer: string;
+  stackPlan?: LegacyRecord;
+};
+type GridLocate = {type: 'map-rank'; field: string; epoch: string | number; rank: number};
+type GridId =
+  | GridSource
+  | GridLocate
+  | {type: 'separators'; preset: ReturnType<typeof readSeparators>}
+  | {type: 'grid-reference'};
+type GridOpen = {editor: string | GridSource; stackRequest: GridSource};
+type GridSignal = {id: string; preset?: ReturnType<typeof readSeparators>; reference?: LegacyRecord};
+type GridLayout = {order: number[]; hidden: number[]; widths: Record<number, number>};
+type GridQuery = {start: number; sort: number | null; desc: boolean; front?: string};
+type GridViewport = React.RefObject<HTMLElement | null>;
+type GridPage = Omit<React.ComponentProps<typeof VariableDialog>['page'], 'items'> & {
+  columns: string[];
+  sourceColumns: number;
+  variables: React.ComponentProps<typeof VariableDialog>['page']['variables'];
+  query: GridQuery;
+  items: GridRow[];
+  rev: number | string;
+  request: number;
+  epoch: number | string;
+  start: number;
+};
+
+type GridVariable = Variable17Request;
+
+type GridInline = GridCell &
+  LegacyRecord & {
+    key: string;
+    index: number;
+  };
+
+type PageData = Pick<GridPage, 'items' | 'columns' | 'variables' | 'sourceColumns'>;
+export type GridNext = Pick<GridPage, 'epoch' | 'rev' | 'start' | 'request'> &
+  ({flags: boolean[]; items?: never} | (PageData & {flags?: never}));
+type GridRow = {key: string; selected: boolean; values: (string | number)[]};
 const limit = 100;
+
 // A completed analysis can change columns without changing selection or
 // dataset epoch. Keep requests unique across all table remounts.
 let sequence = 0;
@@ -26,7 +114,7 @@ const format = (value: number) => value.toLocaleString('en-US');
 // Display plot variables and a label beside the key. Keep source column
 // indices for both cell access and server-side sorting. Infer a fallback
 // label once per dataset so paging past nulls cannot reorder the grid.
-function columnOrder({ columns, items, sourceColumns = columns.length }: { columns: string[]; items: {key:string;values:(number|string)[]}[]; sourceColumns?: number }, x: string, y: string, sourceOrder: boolean) {
+function columnOrder({ columns, items, sourceColumns = columns.length }: { columns: string[]; items: {key:string;values:(number|string)[]}[]; sourceColumns?: number }, x: string, y: string, sourceOrder?: boolean) {
   if(sourceOrder)return [...columns.keys()];
   let label = columns.indexOf('Dprtmnt');
   if (label < 0) {
@@ -42,7 +130,7 @@ function columnOrder({ columns, items, sourceColumns = columns.length }: { colum
 }
 
 // Keep the original key and source column even if the visible order changes.
-function CellInput({cell,close,apply}: { cell: LegacyRecord; close: () => void; apply: (value: LegacyRecord) => void }) {
+function CellInput({cell,close,apply}: { cell: GridCell; close: () => void; apply: (value: LegacyRecord) => void }) {
   const input=useRef<HTMLInputElement>(null),pending=useRef(false),cancelled=useRef(false);
   const [error,warn]=useState('');
   useLayoutEffect(()=>{input.current?.focus();input.current?.select()},[]);
@@ -85,8 +173,8 @@ const Cells = memo(
     values: (string | number | boolean | null)[];
     missing: Set<number>;
     order: number[];
-    widths: number[];
-    variables: {format?: string}[];
+    widths: GridLayout["widths"];
+    variables: GridPage["variables"];
     sourceColumns: number;
     editor?: null | {index:number; node: React.ReactNode};
     separators: object;
@@ -115,22 +203,22 @@ const Cells = memo(
   (a, b) => a.digits===b.digits && a.missing===b.missing && a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
-export function Grid({ stats, client }: { stats: LegacyRecord; client: LegacyRecord }) {
+export function Grid({ stats, client }: { stats: GridStats; client: GridClient }) {
   return <Workspace key={stats.epoch} stats={stats} client={client} />;
 }
 
-function Workspace({ stats, client }: { stats: LegacyRecord; client: LegacyRecord }) {
-  const [open, setOpen] = useState<string | LegacyRecord | null>(null);
-  const [signal, setSignal] = useState<LegacyRecord | null>(null);
-  const [locate,finishLocate]=useState<LegacyRecord | null>(null);
+function Workspace({ stats, client }: { stats: GridStats; client: GridClient }) {
+  const [open, setOpen] = useState<string | GridOpen | GridSource | null>(null);
+  const [signal, setSignal] = useState<GridSignal | null>(null);
+  const [locate,finishLocate]=useState<GridLocate | null>(null);
   useLayoutEffect(() => {
     if (!client.apply) return;
-    function launch(id: string | LegacyRecord) {
+    function launch(id: string | GridId) {
       if(typeof id !== 'string' && id?.type==='save-as'&&id.stackPlan){
         // The imported table belongs to this SQL session. Remounting the
         // editor would close it before Save As could read the chosen rows.
         setSignal(null);
-        setOpen(previous=>({editor:typeof previous==='string'?previous:previous?.editor??previous??'merge',stackRequest:id}));
+        setOpen(previous=>({editor:typeof previous==='string'?previous:previous&&'editor' in previous?previous.editor:previous??'merge',stackRequest:id}));
         return;
       }
       if(typeof id !== 'string' && id?.type==='separators'){
@@ -158,7 +246,7 @@ function Workspace({ stats, client }: { stats: LegacyRecord; client: LegacyRecor
         setSignal({id});
       }
     }
-    const listen = (e: LegacyRecord) => launch(e.detail);
+    const listen = (e: Event) => launch((e as CustomEvent<string|GridId>).detail);
     window.addEventListener('geoda-selection', listen);
     const unsubscribe = window.geoTable?.onTool?.(launch);
     return () => {
@@ -169,14 +257,14 @@ function Workspace({ stats, client }: { stats: LegacyRecord; client: LegacyRecor
   const [sql, setSql] = useState(templates.all[1]);
   // Seed once per layer/analysis, then keep local edits through selection updates.
   const seed = React.useMemo(() => stats.project?.tableView, [stats.analysisId]);
-  const firstPage = React.useMemo(() => ({
+  const firstPage = React.useMemo<GridQuery>(() => ({
     start:seed?.start??0, sort:seed?.sort??null, desc:seed?.desc??false
   }), [stats.analysisId]);
-  const [layout, changeLayout] = useState<LegacyRecord | null>(null);
+  const [layout, changeLayout] = useState<{data:GridLayout;firstPage:GridQuery}|null>(null);
   const layoutState = React.useMemo(() => ({order:seed?.order??[],hidden:seed?.hidden??[],widths:seed?.widths??{}}),[firstPage]);
-  const [page, setPage] = useState<LegacyRecord | null>(null);
-  const state = page && page.firstPage === firstPage ? page.query : firstPage;
-  const setState = (query: LegacyRecord) => setPage({ firstPage, query });
+  const [page, setPage] = useState<{firstPage:GridQuery;query:GridQuery}|null>(null);
+  const state:GridQuery = page && page.firstPage === firstPage ? page.query : firstPage;
+  const setState = (query: GridQuery) => setPage({ firstPage, query });
   const currentLayout=layout?.firstPage === firstPage ? layout.data : layoutState;
   useLayoutEffect(()=>{
     // A temporary "selected first" order is tied to a live selection revision.
@@ -187,14 +275,14 @@ function Workspace({ stats, client }: { stats: LegacyRecord; client: LegacyRecor
   if (open)
     return (
       <SqlEditor
-        key={JSON.stringify(typeof open==='string'?open:open.editor??open) + version(stats.epoch, stats.project?.layers || [])}
+        key={JSON.stringify(typeof open==='string'?open:'editor' in open?open.editor:open) + version(stats.epoch, stats.project?.layers || [])}
         stats={{...stats, tableOrder:state}}
         client={client}
         sql={sql}
         change={setSql}
-        initialTool={typeof open==='string'?open:open.editor??open}
-        stackRequest={typeof open==='string'?undefined:open.stackRequest}
-        closeStack={()=>setOpen(typeof open==='string'?open:open.editor)}
+        initialTool={typeof open==='string'?open:'editor' in open?open.editor:open}
+        stackRequest={typeof open==='object'&&'editor' in open?open.stackRequest:undefined}
+        closeStack={()=>setOpen(typeof open==='string'||!('editor' in open)?open:open.editor)}
         close={() => setOpen(null)}
       />
     );
@@ -210,15 +298,15 @@ function Workspace({ stats, client }: { stats: LegacyRecord; client: LegacyRecor
       consume={setSignal}
       query={state}
       setQuery={setState}
-      edit={client.sql ? setOpen : null}
+      edit={typeof client.sql==="function" ? setOpen : null}
     />
   );
 }
 
 function TableHistory({client,stats,viewport,disabled}: {
-  client: LegacyRecord;
-  stats: LegacyRecord;
-  viewport: LegacyRecord;
+  client: GridClient;
+  stats: GridStats;
+  viewport: GridViewport;
   disabled: boolean;
 }){
   const [error,report]=useState(''),[busy,setBusy]=useState(false);
@@ -230,7 +318,7 @@ function TableHistory({client,stats,viewport,disabled}: {
     catch(e){report(errorMessage(e)||String(e));setBusy(false)}
   }
   React.useEffect(()=>{
-    const el=viewport.current;
+    const el=viewport.current!;
     function keys(e: KeyboardEvent){
       if(!(e.metaKey||e.ctrlKey)||e.altKey||(e.target as HTMLElement).closest('input,textarea,select,[contenteditable]'))return;
       const key=e.key.toLowerCase();
@@ -244,7 +332,7 @@ function TableHistory({client,stats,viewport,disabled}: {
   });
   return <>{['undo','redo'].map(key=>{
     const label=key==='undo'?'Undo table edit':'Redo table edit';
-    return <button key={key} type="button" data-table-history={key} title={label+(entries[key as keyof typeof entries]?' · '+entries[key as keyof typeof entries].label:'')}
+    return <button key={key} type="button" data-table-history={key} title={label+(entries[key as keyof typeof entries]?' · '+entries[key as keyof typeof entries]!.label:'')}
       aria-label={label} disabled={disabled||busy||!entries[key as keyof typeof entries]} onClick={()=>step(key)}>
       <svg viewBox="0 0 20 20" aria-hidden="true"><path transform={key==='redo'?'translate(20 0) scale(-1 1)':undefined}
         d="M8 3 3 8l5 5M3 8h9a5 5 0 0 1 5 5v3"/></svg>
@@ -254,32 +342,32 @@ function TableHistory({client,stats,viewport,disabled}: {
 }
 
 function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout, locate, finishLocate }: {
-  stats: LegacyRecord;
-  client: LegacyRecord;
-  query: LegacyRecord;
-  setQuery: (query: LegacyRecord) => void;
+  stats: GridStats;
+  client: GridClient;
+  query: GridQuery;
+  setQuery: (query: GridQuery) => void;
   edit: ((value: string) => void) | null;
-  signal: LegacyRecord | null;
-  consume: (value: LegacyRecord | null) => void;
-  layout: LegacyRecord;
-  setLayout: (value: LegacyRecord) => void;
-  locate: LegacyRecord | null;
-  finishLocate: (value: LegacyRecord | null) => void;
+  signal: GridSignal | null;
+  consume: (value: null) => void;
+  layout: GridLayout;
+  setLayout: (value: GridLayout) => void;
+  locate: GridLocate | null;
+  finishLocate: (value: null) => void;
 }) {
   const t=usePlotText();
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
-  const [page, setPage] = useState<LegacyRecord | null>(null);
-  const displayed = useRef<LegacyRecord>(null);
+  const [page, setPage] = useState<GridPage | null>(null);
+  const displayed = useRef<GridPage>(null);
   const anchor = useRef<number>(null);
   const viewport = useRef<HTMLElement>(null);
   const dragged = useRef<number>(null);
   const digits=useTableDigits();
   const [separators,changeSeparators]=useState(readSeparators);
   const [showSeparators,configure]=useState<false | {initial:typeof separators}>(false);
-  const [variable,setVariable] = useState<LegacyRecord | null>(null);
+  const [variable,setVariable] = useState<GridVariable | null>(null);
   const activeCell = useRef<number>(null);
-  const [inline,editInline]=useState<LegacyRecord | null>(null);
+  const [inline,editInline]=useState<GridInline | null>(null);
   const pickTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
   useLayoutEffect(()=>()=>clearTimeout(pickTimer.current),[query,epoch,rev]);
   const [shape,setShape] = useState<LegacyRecord | null>(null);
@@ -295,22 +383,23 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   useLayoutEffect(() => {
     const request = ++sequence;
     const cached = displayed.current?.query === query ? displayed.current : null;
-    const unsubscribe = client.onPage((next: LegacyRecord) => {
+    const unsubscribe = client.onPage((next: GridNext) => {
       if (next.epoch !== epoch || next.rev !== rev || next.request !== request || next.start !== start)
         return;
       let updated;
       if (cached) {
         if (next.flags?.length !== cached.items.length) return;
-        const items = cached.items.map((item: LegacyRecord, i: number) => ({ ...item, selected: next.flags[i] }));
+        const items = cached.items.map((item: GridRow, i: number) => ({ ...item, selected: next.flags![i] }));
         updated = { ...cached, rev, request, items };
       } else {
+        if (!next.items) return;
         updated = { ...next, query };
       }
       displayed.current = updated;
       setPage(updated);
     });
     if (cached)
-      client.send({ op: 'flags', epoch, request, start, keys: cached.items.map((item: LegacyRecord) => item.key) });
+      client.send({ op: 'flags', epoch, request, start, keys: cached.items.map((item: GridRow) => item.key) });
     else client.send({ op: 'page', epoch, request, limit, ...query });
     return unsubscribe;
   }, [epoch, rev, query, x, y]);
@@ -357,10 +446,10 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     if (key === 'columns') setColumnDialog(index ?? -1);
   }
   const items = page?.items ?? [];
-  const onPage = items.filter((item: LegacyRecord) => item.selected).length;
+  const onPage = items.filter((item: GridRow) => item.selected).length;
 
   const [rankColumn,ranked]=useState<number | null>(null);
-  const rankTarget=useRef<LegacyRecord>(null);
+  const rankTarget=useRef<number>(null);
   useLayoutEffect(()=>{
     if(!locate||!ready)return;
     finishLocate(null);
@@ -398,11 +487,11 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     const mode = event.altKey ? 'subtract' : multiple ? (event.shiftKey ? 'add' : 'toggle') : 'replace';
     const keys = items
       .slice(Math.min(index, anchor.current!), Math.max(index, anchor.current!) + 1)
-      .map((item: LegacyRecord) => item.key);
+      .map((item: GridRow) => item.key);
     client.send({ op: 'rows', epoch, base: page.rev, mode, keys });
   }
   function editCell(row: number, index: number, dialog=false) {
-    if (ready && client.apply && index != null && !grouped.missing.has(index) && index < sourceColumns) {
+    if (ready && typeof client.apply==="function" && index != null && !grouped.missing.has(index) && index < sourceColumns) {
       const item = items[row];
       clearTimeout(pickTimer.current);
       const cell={action:'cell',index,key:item.key,field:columns[index],value:item.values[index]};
@@ -429,7 +518,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
         <h1 title={name}>{name}</h1>
         {edit && (
           <div className="grid-tools" role="group" aria-label="Table tools">
-            {client.apply && (
+            {typeof client.apply==="function" && (
               <>
                 <button
                   id="data-toggle"
@@ -508,7 +597,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
       {showSeparators&&<NumberSeparators key={JSON.stringify(showSeparators)} initial={showSeparators.initial} close={()=>configure(false)}
         apply={next=>{changeSeparators(next);configure(false)}}/>}
       {variable && page?.variables && (variable.action==='recode'
-        ? <EncodeDialog index={variable.index} {...{stats,page,client}} close={()=>setVariable(null)}/>
+        ? <EncodeDialog index={variable.index!} {...{stats,page,client}} close={()=>setVariable(null)}/>
         : <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)}/>)}
       {shape && page && <ShapeDialog key={JSON.stringify(shape)} {...shape as React.ComponentProps<typeof ShapeDialog>} {...{stats,page,client}} close={()=>setShape(null)} />}
       {columnDialog !== null && page && (
@@ -578,7 +667,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                       <span>{grouped.names[index]}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
                     </button>
-                    {client.apply&&!grouped.missing.has(index)&&index<sourceColumns&&page!.variables?.[index]&&<button
+                    {typeof client.apply==="function"&&!grouped.missing.has(index)&&index<sourceColumns&&page!.variables?.[index]&&<button
                       type="button" className="field-type" data-edit-type={field}
                       aria-label={t('Change type of')+' '+field}
                       title={t(typeNames[page!.variables[index].format.kind as keyof typeof typeNames])+' · '+t('Change type or edit properties')}
@@ -608,7 +697,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                 onClick={(event) => {
                   const col=(event.target as HTMLElement).dataset.cellIndex;
                   if(col!=null) activeCell.current=Number(col);
-                  if(col!=null&&client.apply&&event.detail>0&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+                  if(col!=null&&typeof client.apply==="function"&&event.detail>0&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
                     clearTimeout(pickTimer.current);
                     if(event.detail===1)pickTimer.current=setTimeout(()=>choose(event,index),250);
                   }else if(event.detail<2)choose(event,index);

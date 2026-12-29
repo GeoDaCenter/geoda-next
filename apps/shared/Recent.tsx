@@ -5,7 +5,7 @@ import React,{useEffect,useState} from 'react';
 
 export function Recent({action,onClose}: { action: (action: string, id?: string) => Promise<LegacyRecord[]>; onClose: () => void }){
   const t=usePlotText();
-  const [items,setItems]=useState<LegacyRecord[]>([]);
+  const [items,setItems]=useState<{id:string;name:string;rows:number;epsg:number}[]>([]);
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
   async function request(op: string,id?: string){
@@ -13,7 +13,7 @@ export function Recent({action,onClose}: { action: (action: string, id?: string)
     try{
       const next=await action(op,id);
       if(op==='open')onClose();
-      else setItems(next);
+      else setItems(next as typeof items);
     }catch(e){
       setError(errorMessage(e)||String(e));
     }finally{setBusy(false);}

@@ -1,3 +1,15 @@
+import type {Rates19Result} from './Rates19.tsx';
+import type {Medians18Result} from './Medians18.tsx';
+import type {Spectral18Result} from './Spectral18.tsx';
+import type {MDS17Result} from './MDS17.tsx';
+import type {ZoningResult, MedoidSpectralResult, MedoidSpectralReportOptions} from './Partition18.tsx';
+import type {EmbeddingPlotStyle} from './EmbeddingPlot.tsx';
+import type {SNE18Options} from './SNE18.tsx';
+import type {Search59Opts} from './Search59.tsx';
+import type {MDS17Frame} from './MDS17.tsx';
+import type {StudyGeometry} from './types.ts';
+import type {Embedding32Data} from './Embedding32.tsx';
+import type {Medians18Options} from './Medians18.tsx';
 import {runModel, type PcaResult} from './modelResults.ts';
 
 import {errorMessage} from './errorMessage.ts';
@@ -26,7 +38,7 @@ import profiles from './advanced.json';
 import extensions from './extensions.json';
 // Restored analyses share the view with live results.
 function hasPca(result: LegacyRecord): result is PcaResult {
-  return !!result.pca && Array.isArray(result.coordinates) && Array.isArray(result.pca.loadings);
+  return !!result.pca && typeof result.pca==="object" && "loadings" in result.pca && Array.isArray(result.coordinates) && Array.isArray(result.pca.loadings);
 }
 
 const advanced = { ...profiles, ...extensions };
@@ -59,6 +71,182 @@ import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } f
 import {rateLegend,rateRows} from './rates19.cjs';
 import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.tsx';
 import { RateWeights22 } from './Lag22.tsx';
+
+export type AnalysisToolData = Embedding32Data &
+  StudyData & {
+    geometry: StudyGeometry[];
+    x: string;
+  };
+
+export type AnalysisToolAnalysisResult = LegacyRecord & {
+  periods: number[][];
+  metrics: LegacyRecord & {
+    '\u65ad\u70b9': number[];
+    kl: number;
+    sizes: number[];
+    '\u76f8\u5173': number[];
+    rank: number;
+    iterations: number;
+    initialSS: number;
+    withinSS: number;
+    totalSS: number;
+    betweenRatio: number;
+    moves: number;
+    components: number;
+    lowerSums: number[];
+    upperSums: number[];
+    within: number;
+    eigenvalues: number[];
+    ncut: number;
+    isolates: number;
+    cost: number;
+    overlap: number;
+    fdr: number;
+    '\u6700\u5c0f\u53ef\u8fbe p': number;
+  };
+  map: LegacyRecord & {legend: (LegacyRecord & {color: string; label: string})[]; classes: number[]};
+  neighbors?: number[][];
+  frames: AnalysisToolFrameItem[];
+  mds: MDS17Result['mds'];
+  localFit: MDS17Result['localFit'];
+  coordinates: number[][];
+  pca: PcaResult['pca'];
+  trace: {iteration: number; error: number}[];
+  statistics: {
+    centers: number[][];
+    rawCenters: number[][];
+    components: number;
+    within: number[] | number;
+  } & (
+    | ZoningResult['statistics']
+    | MedoidSpectralResult['statistics']
+    | Spectral18Result['statistics']
+  );
+  modes: Spectral18Result['modes'];
+  sampling: Medians18Result['sampling'];
+  pamSteps: Medians18Result['pamSteps'];
+  points: number[][];
+  distances: MedoidSpectralResult['distances'] | Medians18Result['distances'];
+  growth: React.ComponentProps<typeof Growth87>['result']['growth'];
+  searchTrace: React.ComponentProps<typeof Search59>['result']['searchTrace'];
+  groups: (LegacyRecord & {label: string; slots: number[]})[];
+  graphRow: Spectral18Result['graphRow'];
+  medoids: number[];
+  coordinatesOfMedoids: number[][];
+  values: number[];
+  selfNeighborSlots: number[];
+  probabilities: number[];
+  weightsName: string;
+  searchOptions: Partial<
+    ZoningResult['searchOptions'] & React.ComponentProps<typeof Search59>['result']['searchOptions']
+  >;
+  intersection: MDS17Result['intersection'];
+  worksheet: React.ComponentProps<typeof MoveWorksheet33>['w'];
+  inspection: React.ComponentProps<typeof Forces71>['result']['inspection'];
+  rate: Rates19Result['rate'];
+};
+
+type AnalysisToolNetwork = LegacyRecord & {
+  graph?: ReturnType<typeof useMapGraph>['graph'];
+  inspect?: (slot: number | null) => void;
+};
+
+type AnalysisToolViewport = LegacyRecord & {
+  paths: string[];
+  h: number;
+};
+
+type AnalysisToolProps = LegacyRecord & {
+  kind: string;
+  view: LegacyRecord;
+  activeWeights: string;
+  onClose: () => void;
+  title: string;
+};
+
+type AnalysisToolMethod = AnalysisToolRateSetup &
+  LegacyRecord & {
+    id: string;
+  };
+
+type AnalysisToolTime = import('./VariableColumn.tsx').VariableColumnTime;
+
+type AnalysisToolView = LegacyRecord & {
+  options: LegacyRecord & {
+    definition: LegacyRecord & {colors: string[]; title: string; breaks: number[]};
+    angles: number[];
+    axes: number[];
+    axisNames: string[];
+    graphRow: number;
+    modeSolver: string;
+    initialSchc: boolean;
+    referenceRate: string;
+    weightsName: string;
+    classification: string;
+    naturalBreaks: string;
+    syncFields: boolean[];
+    reverse: boolean;
+    searchTrace: boolean;
+    serialSa: boolean;
+    inspectGrowth: boolean;
+    colorField: string;
+    mapGraph: LegacyRecord;
+    captureIteration: number;
+  };
+  fields: string[];
+  kind: string;
+};
+
+type AnalysisToolRateSetup = LegacyRecord & {
+  params: Record<string, string | number>;
+  weightsName: string;
+  classification: string;
+  solver: string;
+  fields: string[];
+  syncFields: boolean[];
+  mapGraph?: LegacyRecord | null;
+};
+
+type AnalysisToolPublication = LegacyRecord & {
+  answer: AnalysisToolAnalysisResult;
+  field: string;
+};
+
+type AnalysisToolPam = ReturnType<typeof pamDefaults> & Partial<Medians18Options>;
+
+type AnalysisToolRatePeriods = LegacyRecord & {
+  fields: string[];
+  missingPeriods: {slot: number; period: number}[];
+  conflicts?: number[];
+};
+
+export type AnalysisToolOptions = LegacyRecord & {
+  classification: string;
+  definition: AnalysisToolView['options']['definition'];
+  scale: number;
+  classes: number;
+  naturalBreaks: string;
+  weightsName: string;
+};
+
+type AnalysisToolSne = SNE18Options;
+
+type AnalysisToolFrameItem = LegacyRecord & {
+  rank?: number;
+  iteration: number;
+  points: number[][];
+};
+
+type AnalysisToolSummary = LegacyRecord & {members?: LegacyRecord; outputs?: LegacyRecord};
+
+type AnalysisClassification = LegacyRecord & {
+  x: string[];
+  classification: string;
+  classes: number;
+};
+
+type AnalysisToolAnswer = AnalysisToolAnalysisResult;
+
 const names = {
   rate: ['Event Variable', 'Base Variable'],
   change: ['First events', 'First base', 'Second events', 'Second base'],
@@ -262,7 +450,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   selected: Set<number>;
   onSelect: SelectSlots;
   axis: string;
-  categories?: LegacyRecord;
+  categories?: number[]|null;
   pointColors: string[] | undefined;
   onPreview: SelectSlots;
   onCancel: () => void;
@@ -317,7 +505,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
           opacity={selected.size && !selected.has(i) ? 0.4 : 0.94}
         >
           <title>
-            {keys[i]} · {coords[i].map(fmt).join(', ')}
+            {keys[i]} · {coords![i].map(fmt).join(', ')}
           </title>
         </circle>
       ))}
@@ -327,9 +515,9 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
-export function rateShapes(geometry: LegacyRecord[]){
-  const rings = geometry.map((g: LegacyRecord) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
-  const points = rings.flat(2).concat(geometry.filter((g: LegacyRecord)=>g?.type==='Point').map((g: LegacyRecord)=>g.coordinates));
+export function rateShapes(geometry: StudyGeometry[]){
+  const rings = geometry.map((g: StudyGeometry) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
+  const points = rings.flat(2).concat(geometry.filter(g=>g?.type==='Point').map(g=>g.coordinates));
   const [w, e] = range(points.map((p: number[]) => p[0])),
     [s, n] = range(points.map((p: number[]) => p[1]));
   const ratio = Math.cos(((n + s) * Math.PI) / 360);
@@ -339,7 +527,7 @@ export function rateShapes(geometry: LegacyRecord[]){
   const project=([x,y]: number[])=>[e===w?240:(x-w)/width*480,s===n?h/2:(n-y)/height*h];
   return {
     h,project,
-    paths: rings.map((parts: LegacyRecord,i) => {
+    paths: rings.map((parts: number[][][],i) => {
       const g=geometry[i];
       if (g?.type==='Point') {
         const [x,y]=project(g.coordinates);
@@ -362,15 +550,15 @@ export function rateShapes(geometry: LegacyRecord[]){
 }
 
 export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel, network, viewport }: {
-  data: LegacyRecord;
-  result: LegacyRecord;
+  data:Pick<AnalysisToolData,'keys'|'geometry'>;
+  result: Pick<AnalysisToolAnalysisResult,'values'|'neighbors'> & Partial<Pick<AnalysisToolAnalysisResult,'map'|'periods'>> & {metrics:{'断点'?:number[]}};
   fields: string[];
   selected: Set<number>;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  network?: LegacyRecord;
-  viewport?: LegacyRecord | null;
+  network?: AnalysisToolNetwork;
+  viewport?: AnalysisToolViewport | null;
 }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
@@ -426,7 +614,7 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
         </div>
       )}
       <svg {...brush.bind} data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
-        {!network?.graph && result.neighbors && data.geometry.every((g: LegacyRecord)=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
+        {!network?.graph && result.neighbors && data.geometry.every((g: StudyGeometry)=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
           {result.neighbors.map((row: number[],i: number)=>row.map((j: number)=>{
             const from=shapes.paths[i].split('L')[0], to=shapes.paths[j].split('L')[0];
             return <path transform="translate(0 4)" key={i+'-'+j} d={from+'L'+to.slice(1)}/>;
@@ -490,8 +678,8 @@ function NoWeights({close}: { close: () => void }){
   </dialog>;
 }
 
-export function AnalysisTool(props: LegacyRecord) {
-  const [method,setMethod]=useState<LegacyRecord | null>(null);
+export function AnalysisTool(props: AnalysisToolProps) {
+  const [method,setMethod]=useState<AnalysisToolMethod | null>(null);
   const kind=method?.id ?? props.kind;
   // Existing project views and explicit automation recipes may use implicit Queen.
   if(!method&&!props.view&&needsWeights(kind)&&!props.activeWeights)
@@ -501,27 +689,27 @@ export function AnalysisTool(props: LegacyRecord) {
 }
 
 function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }: {
-  time: LegacyRecord;
-  owner: string;
-  rateState: LegacyRecord;
+  time: AnalysisToolTime;
+  owner: number;
+  rateState:React.ComponentProps<typeof RateResult>['rateState'];
   pcaLog: LegacyRecord;
-  epoch: number;
+  epoch: number|string;
   kind: string;
-  view: LegacyRecord;
-  initialFit: LegacyRecord;
+  view: AnalysisToolView;
+  initialFit: AnalysisToolAnalysisResult;
   record: RecordView;
   title: string;
   activeWeights: string;
   weightNames: string[];
-  data: StudyData;
+  data: AnalysisToolData;
   run: RunModel;
   onSelect: SelectSlots;
   selected: number[];
   onClose: () => void;
   onPreview: SelectSlots;
   onCancel: () => void;
-  switchRate: (value: LegacyRecord) => void;
-  rateSetup: LegacyRecord | null;
+  switchRate: (value: AnalysisToolMethod) => void;
+  rateSetup: AnalysisToolRateSetup | null;
 }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
@@ -559,10 +747,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const medoid=kind==='pam';
   const classicMap=medoid||spectral||zoning;
   const clusterReport=React.useRef<HTMLElement>(null);
-  const publication=React.useRef<LegacyRecord>(null);
+  const publication=React.useRef<AnalysisToolPublication>(null);
   const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
-  const [pam,setPam]=useState<LegacyRecord>(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
+  const [pam,setPam]=useState<AnalysisToolPam>(()=>kind==='pam'&&restored?restored.settings as AnalysisToolPam:pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
   const multiple=embedding || (extra && kind!=='inference' && !centroids);
   const minimum=embedding||tsne?2:1;
@@ -611,7 +799,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       ])
     );
   const [fields, setFields] = useState(()=>saved&&view.fields.length?view.fields:rateSetup?.fields??init()),
-    [params, setParams] = useState(()=>restored&&Object.keys(restored.params).length?restored.params:rateSetup?.params??defaults());
+    [params, setParams] = useState<AnalysisToolRateSetup['params']>(()=>restored&&Object.keys(restored.params).length?restored.params:rateSetup?.params??defaults());
   const labelFor=(f: string)=>periodLabel(time,f);
   const inputLabels=fields.map(labelFor);
   // Rates is a change of method within the current map. Keep the event,
@@ -619,10 +807,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [revising,revise]=useState(false),[rateVersion,renew]=useState(0);
   const [rateSync,setRateSync]=useState(()=>saved?.syncFields??rateSetup?.syncFields??[true,true]);
   const timedRate=isRate&&fields.some((f: string)=>groupOf(time,f));
-  const ratePeriods: LegacyRecord | null=timedRate?parallelPeriods(time,fields,rateSync):null;
+  const ratePeriods: AnalysisToolRatePeriods | null=timedRate?parallelPeriods(time,fields,rateSync):null;
   const [failedPeriod,setFailedPeriod]=useState<number>();
   const lastRateTime=React.useRef(time?.index);
-  function applyRate(next: LegacyRecord,options: LegacyRecord,fit: LegacyRecord){
+  function applyRate(next: string[],options: AnalysisToolOptions,fit: AnalysisToolAnalysisResult){
     setFailedPeriod(undefined);
     setFields(next);
     setClassification(options.classification);
@@ -643,7 +831,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const rawOptions={classification,definition,naturalBreaks,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
       classification==='unique'?5:Number(params.classes??6)};
-  const [answerData, show] = useState<LegacyRecord | null>(null),
+  const [answerData, show] = useState<AnalysisToolAnalysisResult | null>(null),
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const result=useMemo(()=>rateAppearance(answerData,naturalBreaks),[answerData,naturalBreaks]);
@@ -665,11 +853,11 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     async function refresh(){
       try{
         if(!options)throw Error('Check rate settings.');
-        const fit=await run(analysisSpec({kind,fields:next,options}));
+        const fit=await run(analysisSpec({kind,fields:next,options})) as AnalysisToolAnalysisResult;
         if(!live)return;
         if(fit.values.length!==data.keys.length)throw Error('Row count changed');
         lastRateTime.current=period;
-        setFields(next);show(options.weightsName?{...fit,weightsName:options.weightsName}:fit);
+        setFields(next!);show(options.weightsName?{...fit,weightsName:options.weightsName}:fit);
         setFailedPeriod(undefined);go(0);renew(n=>n+1);
       }catch{
         if(live){lastRateTime.current=period;setFailedPeriod(period)}
@@ -685,7 +873,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [mdsOptions,setMdsOptions]=useState(()=>mds&&restored?
     analysisSpec(view as Parameters<typeof analysisSpec>[0]).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
-  const [sne,setSne]=useState<LegacyRecord>(tsne&&restored?restored.settings:initialSne);
+  const [sne,setSne]=useState<AnalysisToolSne>(tsne&&restored?restored.settings as AnalysisToolSne:initialSne);
   const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
   const [frameIndex,seekFrame]=useState<number | null>(null);
   const pauseReplay=React.useRef<() => void>(null);
@@ -694,8 +882,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const index=frameIndex??(frames?.length??0)-1;
   const frame=frames?.[index];
   const rank=frame&&index===frames.length-1?result!.metrics.rank:frame?.rank;
-  function openFrame(fit: LegacyRecord,iteration?: number){
-    const at=fit.frames.findIndex((f: LegacyRecord)=>f.iteration===iteration);
+  function openFrame(fit: AnalysisToolAnalysisResult,iteration?: number){
+    const at=fit.frames.findIndex((f: AnalysisToolFrameItem)=>f.iteration===iteration);
     seekFrame(at>=0?at:null);
   }
   const [categoryName,setCategory]=useState(saved?.colorField??'');
@@ -706,8 +894,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const axisLabels=mds&&axisNames&&!angles.some(Boolean)?axes.map((i: number)=>axisNames[i]||'V'+(i+1)):
     tsne&&axisNames&&frame?.iteration===sne.axisIteration?axes.map((i: number)=>axisNames[i]||'V'+(i+1)+'tsne'):null;
   const [precision,setPrecision]=useState('');
-  const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','standard','status']
-    .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved[k]])));
+  const [plotStyle,setPlotStyle]=useState<EmbeddingPlotStyle>(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','axisFixed','displayFixed','standard','status']
+    .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved![k]])));
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
   const active = new Set(selected);
@@ -721,17 +909,17 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       fail('Review the saved fields, weights and settings, then press Run.');return;
     }
     let live=true;
-    function accept(fit: LegacyRecord){
+    function accept(fit: AnalysisToolAnalysisResult){
       if(!live)return;
       if(pca)rememberPca(pcaLog,inputLabels,pcaOptions,fit.pca);
-      if(tsne)openFrame(fit,saved.captureIteration);
+      if(tsne)openFrame(fit,saved!.captureIteration);
       if(zoning)fit={...fit,searchOptions:analysisSpec(view as Parameters<typeof analysisSpec>[0]).options};
-      show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
+      show(saved!.weightsName?{...fit,weightsName:saved!.weightsName}:fit);
     }
     if(initialFit)accept(initialFit);
     else {
       wait(true);
-      (tsne?task.fit:run)(analysisSpec(view as Parameters<typeof analysisSpec>[0])).then(accept,e=>{if(live)fail(e.message)}).finally(()=>{if(live)wait(false)});
+      (tsne?task.fit:run)(analysisSpec(view as Parameters<typeof analysisSpec>[0])).then(answer=>accept(answer as AnalysisToolAnalysisResult),e=>{if(live)fail(e.message)}).finally(()=>{if(live)wait(false)});
     }
     return ()=>{live=false};
   },[]);
@@ -756,21 +944,21 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {neighbors:+params.neighbors,seed:+params.seed,starts:+params.starts,iterations:+params.iterations})});
     }catch(e){fail(t(errorMessage(e)))}
   }
-  function selectFields(next: LegacyRecord){
+  function selectFields(next: string[]){
     clear();
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
     if(spectral&&+params.sigma===spectralDefaults(data.keys.length,fields.length).sigma)
       setParams({...params,sigma:spectralDefaults(data.keys.length,next.length).sigma});
     setFields(next);
   }
-  async function compute(e: React.SyntheticEvent | null,swaps: number[]=[],captureIteration?: number) {
+  async function compute(e: React.SyntheticEvent | null,swaps: number[][]=[],captureIteration?: number) {
     e?.preventDefault();
     if (busy || incomplete) return;
     const publish=(e?.nativeEvent as SubmitEvent | undefined)?.submitter?.id==='analysis-publish'&&classicMap;
     clear();
     if(tsne&&captureIteration)setAxisNames(axisNames);
     wait(true);
-    const options = extra
+    const options: LegacyRecord = extra
       ? optionsForRun(params)
       : Object.fromEntries(
           Object.entries<unknown>(params).map(([k, v]) => [
@@ -793,15 +981,15 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           throw Error('Perplexity must be between 1 and floor((rows − 1) / 3).');
         if(captureIteration){
           options.captureIteration=captureIteration;
-          if(result?.metrics.iterations<options.iterations)options.stopIteration=result!.metrics.iterations;
+          if(result && result.metrics.iterations<Number(options.iterations))options.stopIteration=result!.metrics.iterations;
         }
         else if(!searchSettings.seeded){
           options.seed=randomSeed128();
-          setParams((p: LegacyRecord)=>({...p,seed:options.seed}));
+          setParams(p=>({...p,seed:Number(options.seed)}));
         }
       }
       if(spectral&&!searchSettings.seeded){
-        options.seed=randomSeed128();setParams((p: LegacyRecord)=>({...p,seed:options.seed}));
+        options.seed=randomSeed128();setParams(p=>({...p,seed:Number(options.seed)}));
       }
       let medoidOptions=pam;
       if(medoid&&!searchSettings.seeded){
@@ -809,11 +997,11 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         setPam(medoidOptions);
       }
       const useSaved=localRate && weightsName;
-      const zoneOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):
+      const zoneOptions=kind==='azp'?prepareSearch59(options as Search59Opts,data.keys.length,params,schc,searchSettings):
         kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed128(),
           inspectGrowth:!!searchSettings.growth,serialSa:!!searchSettings.serial&&params.search==='sa'}:null;
-      if(zoneOptions&&!searchSettings.seeded)setParams((p: LegacyRecord)=>({...p,seed:zoneOptions.seed}));
-      const answer: LegacyRecord = pca
+      if(zoneOptions&&!searchSettings.seeded)setParams(p=>({...p,seed:Number(zoneOptions.seed)}));
+      const answer = (pca
         ? await runModel(run,{model:'cluster_tool',method:'pca',x:fields,options:pcaOptions})
         : await (tsne?task.fit:run)(useSaved ? {
         model:'weights22',options:{action:'transform',name:weightsName,
@@ -824,12 +1012,12 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         x: centroids ? [] : fields,
         options: zoning ? zoneOptions : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : mds
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
-      });
+      })) as AnalysisToolAnswer;
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
       if(pca)rememberPca(pcaLog,inputLabels,pcaOptions,answer.pca);
       if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
-      const displayed=useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer;
+      const displayed=useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions as AnalysisToolAnalysisResult['searchOptions']}:answer;
       if(publish&&zoning&&answer.metrics.sizes.length>64)fail(t('Unique Values supports up to 64 categories. Save the field without a map.'));
       else if(publish)publication.current={answer:displayed,field:clusterOutput[0]};
       show(displayed);
@@ -844,7 +1032,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     () =>
       (result?.mds?.third && angles.some(Boolean) ? project3D(result,angles) :
         result?.mds?.third ? result.coordinates.map((p: number[],i: number)=>axes.map((j: number)=>j===2?result.mds.third[i]:p[j])) : result?.pca && (axes[0]!==0 || axes[1]!==1)
-        ? result.coordinates.map((pair: LegacyRecord,i: number)=>axes.map((axis: number)=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
+        ? result.coordinates.map((pair: number[],i: number)=>axes.map((axis: number)=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
         : tsne ? frame?.points : result?.coordinates) ||
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f: string) => data.columns[f][i])) : null),
     [result, kind, fields, data, axes, angles, frame]
@@ -854,12 +1042,12 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     t('Final cost')+': '+result.metrics.kl.toFixed(6),
     ...result.trace.slice().reverse().map(({iteration,error}: { iteration: number; error: number })=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
   ].join('\n'):null,[tsne,result,t]);
-  const clusterText=useMemo(()=>zoning&&result?.statistics?.rawCenters?
-    zoningText(data,kind,result,labelFor,t):medoid&&result?.distances?.groupSS||spectral&&result?.statistics?.originalCenters?
-    medoidSpectralText(data,fields,medoid?{...params,...pam}:params,result,labelFor,t):null,[result,time,fields,params,pam,t,data]);
+  const clusterText=useMemo(()=>zoning&&result&&(result.statistics as ZoningResult['statistics'])?.rawCenters?
+    zoningText(data,kind,result as ZoningResult,labelFor,t):medoid&&result?.distances?.groupSS||spectral&&result&&(result.statistics as MedoidSpectralResult['statistics'])?.originalCenters?
+    medoidSpectralText(data,fields,(medoid?{...params,...pam}:params) as MedoidSpectralReportOptions,result as MedoidSpectralResult,labelFor,t):null,[result,time,fields,params,pam,t,data]);
   const reports=useMemo(()=>result?.pca?pcaReports(pcaLog,t):null,[result,pcaLog,t]);
-  const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
-  const displayCoords=useMemo(()=>(mds||tsne)&&plotStyle.standard&&coords?.length<=5000?
+  const coords=useMemo(()=>reverse ? reverseVertical(baseCoords!) : baseCoords,[reverse,baseCoords]);
+  const displayCoords=useMemo(()=>(mds||tsne)&&plotStyle.standard&&coords && coords.length<=5000?
     embeddingDisplay(coords):coords,[mds,tsne,coords,plotStyle.standard]);
   useEffect(()=>{
     if(!result||!record||!methods.includes(kind))return;
@@ -868,16 +1056,16 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       record(null,null);return;
     }
     const x=centroids?[]:fields;
-    const base=extra?optionsForRun(params):{};
+    const base:LegacyRecord=extra?optionsForRun(params):{};
     const values=zoning?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,axisNames,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
-      tsne?{...base,...sne,...plotStyle,axisNames,colorField:categoryName,captureIteration:frame.iteration,
-        stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
+      tsne?{...base,...sne,...plotStyle,axisNames,colorField:categoryName,captureIteration:frame!.iteration,
+        stopIteration:result.metrics.iterations<Number(base.iterations)?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples!,sampling:+pam.sampling!}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
         modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,definition,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
-    const summary: LegacyRecord=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
+    const summary: AnalysisToolSummary=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
       {n:data.keys.length,...(pca?{divisor:result.pca.divisor,offsets:result.pca.offsets,scales:result.pca.scales,
         eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
@@ -908,9 +1096,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(medoid)Object.assign(summary,{cost:result.metrics.cost,distances:result.distances,
       medoids:result.medoids.map((slot: number,i: number)=>({row:slot+1,key:data.keys[slot],cluster:i+1,
         coordinates:result.coordinatesOfMedoids?.[i]??fields.map((f: string)=>data.columns[f][slot])}))});
-    if((mds||tsne)&&coords?.length<=5000)summary.plotAxes=embeddingAxes(displayCoords,plotStyle);
+    if((mds||tsne)&&coords && coords.length<=5000)summary.plotAxes=embeddingAxes(displayCoords!,plotStyle);
     if(tsne)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),kl:result.metrics.kl,iterations:result.metrics.iterations,
-      captureIteration:frame.iteration,rank:rank??null,finalRank:result.metrics.rank??null,finalOverlap:result.metrics.overlap,frames:frames.map((f: LegacyRecord)=>f.iteration),
+      captureIteration:frame!.iteration,rank:rank??null,finalRank:result.metrics.rank??null,finalOverlap:result.metrics.overlap,frames:frames!.map((f: AnalysisToolFrameItem)=>f.iteration),
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(mds)Object.assign(summary,{...(axisLabels?{axisLabels}:{}),...result.metrics,converged:result.mds.converged,
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
@@ -931,14 +1119,14 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
     }else if(!summary.members&&data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
-      if(displayCoords!==coords)summary.outputs.displayCoordinates=displayCoords;
-      if(tsne)summary.outputs.axes=[0,1].map(k=>coords.map((p: number[])=>p[k]));
-      if(mds)summary.outputs.axes=Array.from({length:result.mds.dimensions},(_,k)=>
+      if(displayCoords!==coords)summary.outputs!.displayCoordinates=displayCoords;
+      if(tsne)summary.outputs!.axes=[0,1].map(k=>coords!.map((p: number[])=>p[k]));
+      if(mds)summary.outputs!.axes=Array.from({length:result.mds.dimensions},(_,k)=>
         k===2?result.mds.third:result.coordinates.map((p: number[])=>p[k]));
     }
     if((mds||tsne)&&data.keys.length>1000&&data.keys.length<=5000){
       summary.outputs={embedding:{keys:data.keys,points:mds&&result.mds.third?
-        result.coordinates.map((p: number[],i: number)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame.points}};
+        result.coordinates.map((p: number[],i: number)=>[...p,result.mds.third[i]]):mds?result.coordinates:frame!.points}};
     }
     if(clusterText)summary.outputs={...summary.outputs,partitionReport:clusterText};
     if(iterationLog)summary.outputs={...summary.outputs,iterationLog,trace:result.trace};
@@ -958,7 +1146,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       .catch(error=>fail(error.message)).finally(()=>wait(false));
   },[result]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
-    data.geometry?.some((g: LegacyRecord)=>g?.type==='MultiPolygon' || g?.type==='Point');
+    data.geometry?.some((g: StudyGeometry)=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
     if (!spatialScores || dimension < 0) return null;
     const fit=result?.mds?.intersection || result?.intersection;
@@ -970,13 +1158,13 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     const values = coords.map((pair: number[])=>pair[dimension]);
     const sorted = values.slice().sort((a: number,b: number)=>a-b);
     const breaks = [...new Set([1,2,3,4].map(i=>sorted[Math.ceil(i*sorted.length/5)-1]))]
-      .filter(x=>x<sorted.at(-1));
+      .filter(x=>x<sorted.at(-1)!);
     return {values,metrics:{'断点':breaks}};
   }, [spatialScores,coords,dimension,result]);
   const hasMap=classicMap&&result&&data.geometry?.some(Boolean);
   const visibleGroups=useMemo(()=>{
-    if(!tsne||!frame||index===frames.length-1)return result?.groups;
-    const groups=result!.groups.map(({label}: { label: string })=>({label,slots:[]}));
+    if(!tsne||!frame||index===frames.length-1)return result?.groups??[];
+    const groups=result!.groups.map(({label}: { label: string })=>({label,slots:[] as number[]}));
     frame.points.forEach(([x]: number[],slot: number)=>groups[x>=0?0:1].slots.push(slot));
     return groups;
   },[tsne,result,frame,index]);
@@ -1024,8 +1212,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 exportCSV(data.keys, {
                   model: kind,
                   valueName: smooth || kind === 'inference' ? title : undefined,
-                  labels: tsne ? coords.map((p: number[])=>p[0]) : result.values,
-                  points: tsne ? coords : undefined,
+                  labels: tsne ? coords!.map((p: number[])=>p[0]) : result.values,
+                  points: tsne ? coords! : undefined,
                 })
               }
             >
@@ -1039,7 +1227,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     >
       <style>{style}</style>
       {precision&&plotReady&&<div className="xp-root" style={{display:'contents'}}>
-        <PrecisionDialog axes={precision==='axisDigits'} digits={plotStyle[precision]??(precision==='axisDigits'?2:3)}
+        <PrecisionDialog axes={precision==='axisDigits'} digits={plotStyle[precision as "axisDigits"|"displayDigits"]??(precision==='axisDigits'?2:3)}
           fixed={plotStyle[precision==='axisDigits'?'axisFixed':'displayFixed']??false} close={()=>setPrecision('')}
           apply={(digits,fixed)=>setPlotStyle(s=>({...s,[precision]:digits,
             [precision==='axisDigits'?'axisFixed':'displayFixed']:fixed}))}/>
@@ -1051,7 +1239,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           <small>{data.name} · {data.keys.length.toLocaleString()} {t('rows')}</small></div>:
           zoning?<h2>{t(kind==='azp'?'AZP Settings':'Max-p Settings')}</h2>:spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
-          {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
+          {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam as Medians18Options} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
             {t('Use textbook variables')} ({example.length})
           </button>}
@@ -1078,8 +1266,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           ))}
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification} definition={definition}
-            naturalBreaks={naturalBreaks} setSolver={v=>{clear();setSolver(v)}}
-            preset={(c: LegacyRecord)=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
+            naturalBreaks={naturalBreaks!} setSolver={v=>{clear();setSolver(v)}}
+            preset={(rawC: LegacyRecord)=>{
+    const c = rawC as AnalysisClassification;clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
             change={v=>{clear();if(definition)setParams({...params,classes:4});setSolver("classic");setClassification(v)}}/>}
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
@@ -1093,7 +1282,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           {extra ? (
             <>
               {tsne && <SneSettings labelFor={labelFor} columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
-                setOptions={value=>{clear();setSne(value)}}
+                setOptions={value=>{clear();setSne(value as AnalysisToolSne)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
               {spectral&&data.keys.length<=512&&<label>{t('Inspect graph row')}
                 <select data-graph-focus="" value={graphSlot} onChange={e=>{clear();setGraphSlot(e.target.value)}}>
@@ -1107,17 +1296,17 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
                 change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
-              {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={params.search}
+              {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={String(params.search)}
                 change={patch=>{clear();updateSearch({...searchSettings,...patch})}}/>}
               <Parameters
                 search59={tsne||spectral||zoning?{
-                  ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
+                  ...searchSettings,auto:autoTabu59(data.keys.length,+params.k),
                   change:(setting: LegacyRecord)=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
                 columns={zoning?expandedColumns(columns,time):columns} data={zoning?data:null}
                 labelFor={labelFor} manageWeights={zoning?()=>run({model:'open_weights'}).catch(e=>fail(t(e.message))):undefined}
                 kind={kind}
-                params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries<string>(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries<string>(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
+                params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
                 change={(k, v) => {
                   clear();
                   if(zoning && (k==='initialField' || k==='starts')) setSchc(false);
@@ -1136,7 +1325,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               />
             </>
           ) : (
-            Object.entries<string>(params).map(([k, v]) => (
+            Object.entries(params).map(([k, v]) => (
               <label key={k} hidden={isRate && ((k==='classes' && fixedClasses)||(kind==='risk'&&k==='scale'))}>
                 {isRate ? t(k==='classes'?'Categories':settings[k as keyof typeof settings]) : k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k as keyof typeof settings]}
                 <input
@@ -1230,14 +1419,14 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values,medoids:result.medoids}}/>
             </div>}
             <dl className="asummary" style={summary?undefined:{display:"none"}}>
-              {Object.entries(frameMetrics).map(([key, value]) => (
+              {Object.entries(frameMetrics!).map(([key, value]) => (
                 <div key={key}>
                   <dt>{t(tsne&&key==='overlap'?'Final 5-neighbor overlap':tsne&&key==='kl'?'Final cost':spectral && key==='within'?'Spectral embedding · Within SS':metrics[key as keyof typeof metrics] || key)}</dt>
                   <dd data-metric={key} title={JSON.stringify(value)}>
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
                         {i ? ', ' : ''}
-                        <span style={{ whiteSpace: 'nowrap' }}>{fmt(v)}</span>
+                        <span style={{ whiteSpace: 'nowrap' }}>{fmt(v!)}</span>
                       </React.Fragment>
                     ))}
                   </dd>
@@ -1252,15 +1441,15 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
             {kind==='maxp' && result.worksheet && <Enclaves91 selected={active}
               {...{data,fields,params,run,result,azExample,onSelect,onPreview,onCancel,mode}}/>}
-            {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
+            {kind==='azp' && result.searchTrace && <Search59 {...{result:result as React.ComponentProps<typeof Search59>['result'],data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary labelFor={labelFor} output={clusterOutput} {...{data,run,result,onSelect,kind}} selected={active}/>}
             {clusterText&&<details data-partition-report="">
               <summary>{t('Cluster summary')}</summary>
               <ReportTextArea title={t('Cluster summary')} name={kind+'-report'} text={clusterText} epoch={epoch} height={310}/>
             </details>}
-            {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result,onSelect,params}} selected={active}/>}
-            {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
+            {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result:result as Spectral18Result,onSelect,params}} selected={active}/>}
+            {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result:result as Medians18Result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">{t('Medoid keys')} · {result.medoids.map((i: number) => data.keys[i]).join(' / ')}</p>
             )}
@@ -1292,7 +1481,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               ):null}>
                 {(points: number[][],iteration: number,pause: ()=>void) => points.length<=5000?
                   <EmbeddingWeights {...{run,points,iteration,pause,openWeights,data}} keys={data.keys}>
-                    <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
+                    <EmbeddingPlot fields={inputLabels} coords={displayCoords!} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                       axisLabels={axisLabels} metrics={{kl:result.metrics.kl,rank,iterations:iteration}} keys={data.keys}
                       pointColors={category?.colors} selected={active}/>
                   </EmbeddingWeights>:(
@@ -1308,7 +1497,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 )}
               </Playback>
             )}
-            {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
+            {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result:result as React.ComponentProps<typeof Forces71>['result'],onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {revising&&<RateRevision {...{time,kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
             {isRate && result.map && <RateResult {...{inputLabels,time,rateSync,setRateSync,ratePeriods,failedPeriod}} network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
@@ -1332,7 +1521,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 {['Scatter Plot', ...(kind==='pca' ? axes.map((i: number,j: number)=>(j&&reverse?'−':'')+'PC'+(i+1)+' Map') : axes.map((i: number)=>'Dimension '+(i+1)+' Map'))]
                   .map((name,i)=><button key={name} type="button" data-dimension={i-1}
                     aria-pressed={dimension===i-1} onClick={()=>mapDimension(i-1)}
-                    disabled={i===0 && coords.length>5000}>{i&&mds?t('Dimension {n} Map').replace('{n}',axes[i-1]+1):t(name)}</button>)}
+                    disabled={i===0 && coords.length>5000}>{i&&mds?t('Dimension {n} Map').replace('{n}',String(axes[i-1]+1)):t(name)}</button>)}
                 {mapped && <span>{dimension===2?'Common neighbors':'Quantiles'} · {mapped.metrics['断点'].length+1} classes</span>}
               </div>
             )}
@@ -1343,10 +1532,10 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 <PairedMap enabled={embedding&&data.geometry?.some(Boolean)}
                   {...{data,run,weightNames,activeWeights,onSelect,onPreview,onCancel}} selected={active}>
                 {mds?<EmbeddingWeights {...{openWeights,run,data}} keys={data.keys} points={result.coordinates} third={result.mds.third}>
-                  <EmbeddingPlot fields={inputLabels} coords={displayCoords} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
+                  <EmbeddingPlot fields={inputLabels} coords={displayCoords!} {...{svg,axes,onSelect,onPreview,onCancel}} style={plotStyle}
                     axisLabels={axisLabels} metrics={result.metrics} keys={data.keys} pointColors={category?.colors} selected={active}/>
                 </EmbeddingWeights>:<Scatter
-                  coords={coords}
+                  coords={coords!}
                   keys={data.keys}
                   pointColors={category?.colors}
                   categories={kind === 'dbscan' ? result.values : null}
@@ -1359,7 +1548,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 </PairedMap>
               </div>
             )}
-            {(result.mds || tsne) && <MdsResults owner={owner} labelFor={labelFor} frame={frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults owner={owner} labelFor={labelFor} frame={frame as MDS17Frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords!} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {kind === 'correlogram' && (
               <div className="aplot">
@@ -1378,8 +1567,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                           />
                           <text x={80 + i * 140} y="145" fontSize="11" textAnchor="middle">
                             {i === 2
-                              ? '≥ ' + 2 * params.interval
-                              : i * params.interval + '–' + (i + 1) * params.interval}{' '}
+                              ? '≥ ' + 2 * Number(params.interval)
+                              : i * Number(params.interval) + '–' + (i + 1) * Number(params.interval)}{' '}
                             km
                           </text>
                         </g>
@@ -1412,7 +1601,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                   >
                     <strong>{key}</strong>{' '}
                     {kind === 'tsne'
-                      ? coords[i].map((v: number) => +v.toPrecision(4)).join(', ')
+                      ? coords![i].map((v: number) => +v.toPrecision(4)).join(', ')
                       : result.probabilities
                       ? 'p ' + fmt(result.probabilities[i])
                       : result.values && fmt(result.values[i])}

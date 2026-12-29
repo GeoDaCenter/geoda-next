@@ -1,22 +1,22 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState,useMemo,useEffect} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Plot,style} from './Explore.tsx';
 import {groupOf,availablePeriods,periodLabel} from './time20.mjs';
 import {Save100} from './Save100.tsx';
 
-function differencePair(group: LegacyRecord,periods:number[]=[]){
+function differencePair(group: Moran24Group|undefined,periods:number[]=[]){
   const indices=availablePeriods(group);
-  if(indices.length<2)return [];
+  if(!group||indices.length<2)return [];
   const first=indices.includes(periods[0])?periods[0]:indices[1];
   const second=indices.includes(periods[1])&&periods[1]!==first?periods[1]:indices.find((i: number)=>i!==first);
   return [group.fields[first],group.fields[second]];
 }
-export function initial24(data: StudyData,time: LegacyRecord,kind: string){
+export function initial24(data: Moran24Data,time: Moran24Time,kind: string){
   if(kind==='moranDiff'){
     // Classic starts with the first time group, second period minus first.
-    return differencePair(time?.groups.find((g: number)=>availablePeriods(g).length>=2));
+    return differencePair(time?.groups.find((g)=>availablePeriods(g).length>=2));
   }
   const fields=Object.keys(data.columns);
   return Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,2);
@@ -24,8 +24,59 @@ export function initial24(data: StudyData,time: LegacyRecord,kind: string){
 
 import {VariableColumn} from './VariableColumn.tsx';
 
+type Moran24Group = {
+  fields: string[];
+  name: string;
+};
+
+export type Moran24Data = StudyData & {
+  fields: string[];
+  x: string;
+  y: string;
+};
+
+export type Moran24Time = {
+  groups: Moran24Group[];
+  labels: string[];
+};
+
+type TimeGroup = {
+  fields: string[];
+  name: string;
+};
+
+type Moran24Model = {
+  intercept: {value: number};
+  slope: {value: number; p: number};
+  r2: number;
+};
+
+type SerialModelKey = 'serial' | 'neighbors' | 'space_time';
+type Moran24Value = Record<SerialModelKey, Moran24Model> & {
+  fields: string[];
+  raw: number[][];
+  joint: {
+    beta: number[];
+    se: number[];
+    p: number[];
+    error: string;
+    n: number;
+    r2: number;
+    adjusted: number;
+  };
+};
+
+type Moran24Result = {
+  full: {intercept: number; i: number};
+};
+
+type Moran24Random = {
+  p: number;
+};
+
+
 export function VariableLists({data,single=false,bivariate=false,...props}: {
-  data: StudyData;
+  data: Moran24Data;
   single?: boolean;
   bivariate?: boolean;
   fields: string[];
@@ -50,15 +101,15 @@ export function VariableLists({data,single=false,bivariate=false,...props}: {
 }
 
 export function Moran24({data,time,kind,fields,onChange}: {
-  data: StudyData;
-  time: LegacyRecord;
+  data: Moran24Data;
+  time: Moran24Time;
   kind: string;
   fields: string[];
   onChange: (value: string[]) => void;
 }){
   const t=usePlotText();
   if(kind!=='moranDiff')return <VariableLists bivariate={kind==='moranBi'} {...{data,time,fields,onChange}}/>;
-  const options=(time?.groups??[]).filter((g: number)=>availablePeriods(g).length>=2).map((g: LegacyRecord)=>[g.fields.find(Boolean),g.name]);
+  const options=(time?.groups??[]).filter((g)=>availablePeriods(g).length>=2).map((g: TimeGroup)=>[g.fields.find(Boolean),g.name]);
   if(!options.length){
     return <span role="status">{t('Use Time → Time Editor to group at least two observations of the same variable across time.')}</span>;
   }
@@ -78,7 +129,7 @@ export function Moran24({data,time,kind,fields,onChange}: {
         {i===0&&<label>{t(title)}
           <select aria-label={t(title)} id={'moran24-variable-'+i} value={group?.fields.find(Boolean)||field||''}
             onChange={e=>onChange(differencePair(groupOf(time,e.target.value),fields.map(f=>group?.fields.indexOf(f))))}>
-            {options.map(([key,name]: [string, string])=><option key={key} value={key}>{name}</option>)}
+            {options.map(([key,name])=><option key={key} value={key}>{name}</option>)}
           </select>
         </label>}
         {group&&<label>{t(label)}
@@ -96,12 +147,12 @@ export function Moran24({data,time,kind,fields,onChange}: {
   </>;
 }
 
-const comparisons: [string,string,number,number][]=[
+const comparisons: [SerialModelKey,string,number,number][]=[
   ['serial','Serial correlation',1,0],
   ['neighbors','Correlation of spatial lags',3,2],
   ['space_time','Space-time regression',3,0],
 ];
-function line(model: LegacyRecord){
+function line(model: Moran24Model){
   return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] })=>{
     if(!model)return;
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -112,16 +163,16 @@ function line(model: LegacyRecord){
 }
 const number=(v: number,n=4)=>Number.isFinite(v)?v.toFixed(n):'—';
 function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,result,random,run}: {
-  time: LegacyRecord;
-  data: StudyData;
-  value: LegacyRecord;
+  time: Moran24Time;
+  data: Moran24Data;
+  value: Moran24Value;
   selected: number[];
   onSelect: SelectSlots;
   onCancel: () => void;
   onPreview: SelectSlots;
   close: () => void;
-  result: LegacyRecord;
-  random: LegacyRecord | null;
+  result: Moran24Result;
+  random: Moran24Random | null;
   run: RunModel;
 }){
   const t=usePlotText();
@@ -175,7 +226,7 @@ function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,
     </div>
     <div className="s24-plot xp-root">
       {fit?<Plot options={plot} data={{columns:plot.columns,keys:data.keys}} selected={selected}
-        onSelect={onSelect} onPreview={onPreview} onCancel={onCancel} overlay={line(fit)}/>:<p>{t('Insufficient variation for this fit.')}</p>}
+        onSelect={onSelect} onPreview={onPreview} onCancel={onCancel} overlay={line(fit as Moran24Model)}/>:<p>{t('Insufficient variation for this fit.')}</p>}
     </div>
     <div className="s24-title"><strong>{t('Serial and space-time regression')}</strong>
       {joint.error?<span>{joint.error}</span>:<span data-serial-joint="">
@@ -190,8 +241,8 @@ function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,
 }
 
 export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}: {
-  time: LegacyRecord;
-  data: StudyData;
+  time: Moran24Time;
+  data: Moran24Data;
   fields: string[];
   name: string;
   run: RunModel;
@@ -199,18 +250,18 @@ export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  result: LegacyRecord;
-  random: LegacyRecord | null;
+  result: Moran24Result;
+  random: Moran24Random | null;
 }){
   const t=usePlotText();
-  const [value,set]=useState<LegacyRecord | null>(null),[error,note]=useState(''),[busy,wait]=useState(false);
+  const [value,set]=useState<{key:string;result:Moran24Value}|null>(null),[error,note]=useState(''),[busy,wait]=useState(false);
   const key=JSON.stringify([fields,name]);
   useEffect(()=>{set(null);note('')},[key]);
   async function open(){
     wait(true);note('');
     try{
       const result=await run({model:'weights22',options:{action:'serial',name:name||'',params:{fields}}});
-      set({key,result});
+      set({key,result:result as Moran24Value});
     }catch(e){note(errorMessage(e))}finally{wait(false)}
   }
   return <>

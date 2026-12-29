@@ -1,16 +1,43 @@
-import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
+type LegendDockEvent = {detail: number};
+
+type LegendDockDrag = {
+  next?: number[] | null;
+  id: number;
+  moved?: boolean;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+};
+
+type LegendDockResize = {
+  next?: {width: number; fixed: number; left: boolean};
+  id: number;
+  x: number;
+  left: boolean;
+  fixed: number;
+  width: number;
+};
+
+type LegendDockSizing = {
+  left: boolean;
+  width: number;
+  fixed: number;
+};
+
+
 // A second click opens the editor without first brushing the dataset.
 // Keyboard activation remains immediate.
-export function useLegendClick(scope: string | false){
+export function useLegendClick(scope: string | false | undefined){
   const timer=useRef<number>(undefined);
   const cancel=()=>clearTimeout(timer.current);
   useLayoutEffect(()=>cancel,[scope]);
   return {
     cancel,
-    select(event: LegacyRecord,action: () => void){
+    select(event: LegendDockEvent,action: () => void){
       cancel();
       if(!scope||!event.detail)action();
       else if(event.detail===1)timer.current=window.setTimeout(action,420);
@@ -21,11 +48,11 @@ export function useLegendClick(scope: string | false){
 const clamp=(value: number,min: number,max: number)=>Math.max(min,Math.min(value,max));
 export function LegendDock({title,configure,children,position,onPosition,width,onWidth}: {
   title?:string; configure?:()=>void; children:React.ReactNode;
-  position?:number[]; onPosition?:(point:number[] | null)=>Promise<void> | void; width?:number;
+  position?:number[]|null; onPosition?:(point:number[] | null)=>Promise<void> | void; width?:number;
   onWidth?:(width:number, position?:number[])=>Promise<void> | void;
 }){
   const t=usePlotText();
-  const ref=useRef<HTMLDivElement>(null),drag=useRef<LegacyRecord>(null);
+  const ref=useRef<HTMLDivElement>(null),drag=useRef<LegendDockDrag>(null);
   const [preview,setPreview]=useState<number[] | null>();
   const [travel,measure]=useState({top:0,x:0,y:0,width:0});
   const [pending,setPending]=useState<{task:Promise<unknown>; next:number[] | null}>();
@@ -39,8 +66,8 @@ export function LegendDock({title,configure,children,position,onPosition,width,o
     task.then(finish,finish);
   }
   const floating=!!anchor;
-  const resize=useRef<LegacyRecord>(null);
-  const [sizing,setSizing]=useState<LegacyRecord | null>(null);
+  const resize=useRef<LegendDockResize>(null);
+  const [sizing,setSizing]=useState<LegendDockSizing | null>(null);
   const left=sizing?.left??(floating&&anchor[0]>.5);
   const preferred=sizing?.width??width;
   useLayoutEffect(()=>{
@@ -124,7 +151,7 @@ export function LegendDock({title,configure,children,position,onPosition,width,o
     if(d?.id!==e.pointerId)return;
     if(d.moved){
       const b=bounds();
-      commit(d.next&&d.next.map((v: number,i: number)=>clamp(v/Math.max(1,i?b.y:b.x),0,1)));
+      commit(d.next!&&d.next.map((v: number,i: number)=>clamp(v/Math.max(1,i?b.y:b.x),0,1)));
     }
     cancel();
   }

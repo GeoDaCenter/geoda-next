@@ -1,5 +1,18 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React from 'react';
+
+type Compare34Result = {
+  left: {legend: Compare34LegendItem[]};
+  right: {legend: {label: string; color: string; count: number}[]};
+  cells: number[][][];
+};
+
+type Compare34LegendItem = {
+  count: number;
+  color: string;
+  label: string;
+};
+
 
 // Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
 // the exact intersection of the two classes supplied by the shared core.
@@ -20,9 +33,9 @@ export function Choices({profiles=[],single=false}: {profiles?: {title:string}[]
 }
 
 export function Compare34({x,profiles,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}: {
-  x: number[];
+  x:string[];
   profiles: {title: string}[];
-  result: LegacyRecord;
+  result: Compare34Result;
   selected: Set<number>;
   onSelect: SelectSlots;
   style: string;
@@ -65,11 +78,11 @@ export function Compare34({x,profiles,result,selected,onSelect,style,shade,secon
     {result&&<div className="compare-box">
       <p>Class intersections</p>
       {x[0]===x[1]&&left.legend.length===right.legend.length&&<output data-same73="" style={{display:'block',margin:'5px 0'}}>
-        Same class · {cells.reduce((n: number,row: LegacyRecord,i: number)=>n+row[i].length,0)}
+        Same class · {cells.reduce((n: number,row: number[][],i: number)=>n+row[i].length,0)}
       </output>}
       {style==='octiles'&&other===style&&<output id="compare-preserved" style={{display:'block',padding:'7px 9px',background:'#e7f3f3',borderRadius:5}}>
-        Same class · {cells.reduce((n: number,row: LegacyRecord,i: number)=>n+(i<8?row[i].length:0),0)}
-        <br/>{left.legend.length===right.legend.length&&left.legend.every((a: LegacyRecord,i: number)=>a.count===right.legend[i].count)
+        Same class · {cells.reduce((n: number,row: number[][],i: number)=>n+(i<8?row[i].length:0),0)}
+        <br/>{left.legend.length===right.legend.length&&left.legend.every((a: Compare34LegendItem,i: number)=>a.count===right.legend[i].count)
           ?'Class counts match':'Class counts differ'}
       </output>}
       <small>Rows · {x[0]}<br/>Columns · {x[1]}</small>

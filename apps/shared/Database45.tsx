@@ -5,8 +5,27 @@ import {usePlotText} from './locale.tsx';
 import React,{useRef,useState} from 'react';
 import {spatialFiles} from './DataTools.mjs';
 
+export type Database45LayerItem = {
+  system: boolean;
+  crs: string;
+  tableOnly: boolean;
+  name: string;
+  rows: number;
+  geometry: string;
+};
+
+type Database45Database = {
+  layers: Database45LayerItem[];
+  file: File;
+  bytes: BlobPart;
+  name: string;
+  gdb: number;
+  layer: string;
+};
+
+
 export function LayerChoice({layers,name,choose,list=false,accept}: {
-  layers: LegacyRecord[];
+  layers: Database45LayerItem[];
   name: string;
   choose: (name: string) => void;
   list?: boolean;
@@ -41,8 +60,8 @@ export function LayerChoice({layers,name,choose,list=false,accept}: {
   </div>;
 }
 
-export function initialLayer(layers: LegacyRecord[]){
-  const entry=layers.find((l: LegacyRecord)=>!l.system&&(l.crs||l.tableOnly));
+export function initialLayer(layers: Database45LayerItem[]){
+  const entry=layers.find((l: Database45LayerItem)=>!l.system&&(l.crs||l.tableOnly));
   if(!entry)throw Error('No feature tables with a supported EPSG code.');
   return entry.name;
 }
@@ -52,11 +71,11 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
   onClose: () => void;
   dbPreset?: string;
   onPractice?: (name: string) => Promise<LegacyRecord | ArrayBuffer | undefined> | void;
-  database?: LegacyRecord;
+  database?: Database45Database;
 }){
   const t=usePlotText();
   const input=useRef<HTMLInputElement>(null);
-  const [file,setFile]=useState<File | null>(null),[layers,setLayers]=useState<LegacyRecord[]>([]),[name,choose]=useState('');
+  const [file,setFile]=useState<File | null>(null),[layers,setLayers]=useState<Database45LayerItem[]>([]),[name,choose]=useState('');
   const [busy,work]=useState(false),[error,fail]=useState('');
   React.useEffect(()=>{
     if(!dbPreset&&!database)return;
@@ -78,11 +97,11 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
     try{
       if(layer===null){setLayers([]);setFile(null);choose('');}
       const [{bytes}]=await spatialFiles([source]);
-      const result=layer===null&&database?.layers?database:await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.kml$/i.test(source!.name)?'kml':/\.sqlite$/i.test(source!.name)?'sqlite':'gpkg');
+      const result=(layer===null&&database?.layers?database:await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.kml$/i.test(source!.name)?'kml':/\.sqlite$/i.test(source!.name)?'sqlite':'gpkg')) as {layers: Database45LayerItem[]}|undefined;
       if(layer===null){
         const first=initialLayer(result!.layers);
         const preferred=database?.layer;
-        const found=preferred&&result!.layers.some((l: LegacyRecord)=>l.name===preferred&&(l.crs||l.tableOnly));
+        const found=preferred&&result!.layers.some((l: Database45LayerItem)=>l.name===preferred&&(l.crs||l.tableOnly));
         setFile(source);setLayers(result!.layers);choose(found?preferred:first);
         if(preferred&&!found)fail(t('The requested layer is unavailable. Choose a listed layer.'));
       }else onClose();

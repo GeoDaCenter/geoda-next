@@ -4,6 +4,37 @@ import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {LagFormula69} from './Lag69.tsx';
 
+type Lag22Settings = {
+  name: string;
+  x: string;
+  standard: boolean;
+  diagonal: boolean;
+  median: boolean;
+  binary: boolean;
+};
+
+type Lag22Client = {
+  weights22: import('./tableTypes.ts').TableWeights;
+  openWeights: (epoch: string | number) => void;
+};
+
+type Lag22Project = {
+  weightNames: string[];
+  activeWeights: string;
+};
+
+export type Lag22Catalog = {
+  entries: Lag22EntryItem[];
+};
+
+type Lag22EntryItem = {
+  name: string;
+  params: {method: string; format: string; family: string};
+  summary: {weighted: boolean};
+  kind: string;
+};
+
+
 export function RateWeights22({names=[],value,onChange,required=true,active,open}: {
   names?: string[];
   value: string;
@@ -30,15 +61,15 @@ export function RateWeights22({names=[],value,onChange,required=true,active,open
 
 export function Lag22({field,settings,change,numeric,client,epoch,project}: {
   field: string;
-  settings: LegacyRecord;
+  settings: Lag22Settings;
   change: (value: LegacyRecord) => void;
-  numeric: LegacyRecord[];
-  client: LegacyRecord;
-  epoch: number;
-  project: LegacyRecord;
+  numeric: {name:string}[];
+  client: Lag22Client;
+  epoch: number|string;
+  project: Lag22Project;
 }){
   const t=usePlotText();
-  const [catalog,show]=useState<LegacyRecord | null>(null);
+  const [catalog,show]=useState<Lag22Catalog | null>(null);
   const [error,fail]=useState('');
   const [refresh,reload]=useState(0);
   const version=JSON.stringify([project?.activeWeights,project?.weightNames]);
@@ -46,12 +77,12 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
     let live=true;
     fail('');
     client.weights22({epoch,options:{action:'catalog'}})
-      .then((c: LegacyRecord)=>{if(live)show(c);})
+      .then((c)=>{if(live)show(c);})
       .catch((e: Error)=>{if(live)fail(e.message);});
     return ()=>{live=false;};
   },[epoch,version,refresh,client]);
   const {name,x,standard,diagonal,median=false,binary=false}=settings;
-  const entry=catalog?.entries.find((e: LegacyRecord)=>e.name===name);
+  const entry=catalog?.entries.find((e: Lag22EntryItem)=>e.name===name);
   const kernel=entry?.params.family==='kernel'||entry?.params.format==='kwt';
   const weighted=entry?.summary.weighted && (entry.kind!=='distance'||entry.params.method==='average');
   const locked=kernel||median;
@@ -72,7 +103,7 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
     <label>{t('Weights')}
       <select id="calc-weights" value={entry?name:''} onChange={e=>change({...reset,name:e.target.value})}>
         <option value="">{t('Choose weights…')}</option>
-        {catalog?.entries.map((e: LegacyRecord)=><option key={e.name}>{e.name}</option>)}
+        {catalog?.entries.map((e: Lag22EntryItem)=><option key={e.name}>{e.name}</option>)}
       </select>
     </label>
     <label>{t('Variable')}

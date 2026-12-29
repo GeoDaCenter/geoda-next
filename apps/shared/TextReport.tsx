@@ -3,6 +3,13 @@ import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
+type TextReportMenu = {
+  top: number;
+  left: number;
+  value: string;
+};
+
+
 // CJK labels occupy two cells in the monospace text export.
 export const pad=(s:string,width:number,right=false)=>{
   const cells=Array.from(s).reduce((n,c)=>n+(/[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60]/.test(c)?2:1),0);
@@ -10,7 +17,7 @@ export const pad=(s:string,width:number,right=false)=>{
   return right?spaces+s:s+spaces;
 };
 
-export async function saveReport(text: string,epoch: number,name: string,t: (text: string) => string){
+export async function saveReport(text: string,epoch: number|string,name: string,t: (text: string) => string){
   if(window.study?.saveReport){
     const result=await window.study.saveReport({epoch,name,bytes:new TextEncoder().encode(text),extension:'txt'});
     if(result==='Canceled')return '';
@@ -27,7 +34,7 @@ export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,sav
   title: string;
   name: string;
   text: string;
-  epoch: number;
+  epoch: number|string;
   height?: number | string;
   selectAttrs?: LegacyRecord;
   saveRef?: React.RefObject<HTMLButtonElement | null>;
@@ -63,13 +70,13 @@ export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,sav
 
 export function TextReport({text,epoch,name,saveAttrs,...attrs}: {
   text: string;
-  epoch: number;
+  epoch: number|string;
   name: string;
   saveAttrs?: LegacyRecord;
   [prop: string]: unknown;
 }){
   const t=usePlotText();
-  const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState<LegacyRecord | null>(null);
+  const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState<TextReportMenu | null>(null);
   async function save(){
     setBusy(true);message('');
     try{

@@ -1,6 +1,16 @@
-import type {SelectSlots, LegacyRecord} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useMemo,useState} from 'react';
+
+type Box86Box = {
+  theme: {breaks: number[]; legend: {label: string; color: string; count: number}[]; method: string};
+  counts: number[][];
+  classes: number[];
+  lag: number[];
+  mean: number;
+  pool: number;
+};
+
 
 const fmt=(x: number)=>Number.isFinite(x)?String(+x.toFixed(5)):'—';
 const short=(s: string)=>s.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/gi,(v: string)=>String(+Number(v).toPrecision(5)));
@@ -27,15 +37,14 @@ const style=`
 // whereas a quadrant uses the sign of the standardized value and lag.
 export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}: {
   Panel: typeof import('./Lisa26.tsx').Panel;
-  box: LegacyRecord;
+  box: Box86Box;
   raw: number[];
   request: (name: string, options: LegacyRecord) => Promise<LegacyRecord>;
   execute: (callback: () => void) => void;
   busy: boolean;
   change: (method: string) => void;
   close: () => void;
-  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
-}){
+} & Pick<React.ComponentProps<typeof import('./Lisa26.tsx').Panel>,'geo'|'keys'|'selected'|'onSelect'|'result'|'view'>){
   const {result,view,keys,onSelect,selected}=props;
   const [group,filter]=useState(1);
   const [gap,between]=useState(false);
@@ -44,14 +53,14 @@ export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}
   const median=theme.breaks[2];
   const legend=theme.legend.map(({label,color,count}: { label: string; color: string; count: number },i: number)=>({label:short(label),exact:label,color,n:count,i}));
   const comparison={...view,box:classes,legends:{...view.legends,box:legend}};
-  const rows=useMemo(()=>view.cores.filter((i: number)=>(!group||view.cluster[i]===group)&&
+  const rows=useMemo(()=>view.cores!.filter((i: number)=>(!group||view.cluster![i]===group)&&
     (!gap||(raw[i]>mean)!==(raw[i]>=median))),[group,gap,view,raw,mean,median]);
   const active=new Set(selected);
   const start=Math.min(page,Math.max(0,Math.floor((rows.length-1)/40)*40));
   const slots=rows.slice(start,start+40);
   const quadrants=result.quadrant.reduce((n: number,q: number)=>n+Number(group?q===group:q>0),0);
   const focus=(i: number)=>execute(async()=>{
-    const {neighbors}=await request('lisaSelect',{cores:[i]});
+    const {neighbors}=await request('lisaSelect',{cores:[i]}) as {neighbors:number[]};
     onSelect(neighbors.filter((j: number)=>Number.isFinite(raw[j])),'replace');
   });
   return <>
@@ -69,7 +78,7 @@ export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}
         <span>Mean ({pool}) <b>{fmt(mean)}</b></span><span>Median <b>{fmt(median)}</b></span>
         <label>Quadrant<select id="quadrant86" value={group} onChange={e=>{filter(+e.target.value);skip(0)}}>
           <option value={0}>All</option>
-          {result.labels.slice(1).map((v: number,i: number)=><option key={i} value={i+1}>{v}</option>)}
+          {result.labels.slice(1).map((v: string,i: number)=><option key={i} value={i+1}>{v}</option>)}
         </select></label>
         <label><input id="gap86" type="checkbox" checked={gap} onChange={e=>{between(e.target.checked);skip(0)}}/>
           Opposite sides of mean and median</label>

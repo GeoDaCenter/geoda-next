@@ -1,3 +1,4 @@
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React, {useMemo,useState} from 'react';
@@ -7,11 +8,68 @@ import {usePlotText} from './locale.tsx';
 import {InspectFit} from './InspectFit66.tsx';
 import {neighborsOf} from './mds36.mjs';
 
+type MDS17Options = {
+  compare?: string[] | null;
+  algorithm: string;
+  power: boolean;
+  iterations: number;
+  epsilon: number;
+  distance: string;
+  transform: string;
+  dimensions: number;
+  inspectFit: boolean;
+  localFit: boolean;
+  match: string;
+  neighbors: number;
+  ties: string;
+};
+
+export type MDS17Result = {
+  mds: React.ComponentProps<typeof InspectFit>['result']['mds'] & {
+    third: number[];
+    dimensions: number;
+    localFit: React.ComponentProps<typeof LocalFit>['rows'];
+    diagnostic: boolean;
+    converged: boolean;
+    intersection: MDS17Fit;
+  };
+  coordinates: number[][];
+  intersection: MDS17Fit;
+  localFit: React.ComponentProps<typeof LocalFit>['rows'];
+};
+
+type MDS17Data = StudyData & {
+  geometry: StudyGeometry[];
+};
+
+export type MDS17Frame = {
+  points: number[][];
+  iteration: number;
+};
+
+type MDS17Category = {
+  groups: {label: string; color: string; slots: number[]}[];
+  name: string;
+};
+
+type MDS17Fit = {
+  density: number;
+  coverage: number;
+  card: number[];
+  neighbors: number[][];
+  cpval: number[];
+  k: number;
+  links: number;
+  attribute: string;
+  intersection: string;
+};
+
+
 export {mdsDefaults} from './analysisViews.cjs';
 
 export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryName,setCategory,intFields}: {
   labelFor: (field: string) => string;
-  options: LegacyRecord;
+  options: MDS17Options;
   onOptions: (value: LegacyRecord) => void;
   fields: string[];
   columns: string[];
@@ -72,7 +130,7 @@ export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryN
 export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}: {
   labelFor?: (field: string) => string;
   columns: string[];
-  options: LegacyRecord;
+  options: {compare?:string[]|null; localFit?:boolean; match?:string; neighbors:number; ties:string};
   modify: (value: LegacyRecord) => void;
   label: string;
 }){
@@ -106,7 +164,7 @@ export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}: {
         </select>
       </label>
       {options.compare?.map((name: string,i: number)=><label key={i}>{t('Saved')} {i?'Y':'X'}
-        <select value={name} onChange={e=>modify({compare:options.compare.map((v: number,j: number)=>i===j?e.target.value:v)})}>
+        <select value={name} onChange={e=>modify({compare:options.compare!.map((v: string,j: number)=>i===j?e.target.value:v)})}>
           {columns.map((c: string)=><option key={c} value={c}>{labelFor(c)}</option>)}
         </select>
       </label>)}
@@ -138,8 +196,8 @@ export function LocalFit({rows,n}: { rows: {k:number;links:number;density:number
 }
 
 function InspectNeighborhood({result,data,coords,onSelect,selected}: {
-  result: LegacyRecord;
-  data: StudyData;
+  result: MDS17Result;
+  data: MDS17Data;
   coords: number[][];
   onSelect: SelectSlots;
   selected: Set<number>;
@@ -177,21 +235,21 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}: {
 }
 
 export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}: {
-  owner: string;
+  owner: number;
   labelFor: (field: string) => string;
-  frame: LegacyRecord;
+  frame: MDS17Frame;
   pause: () => void;
   prompt?: boolean;
-  result: LegacyRecord;
+  result: MDS17Result;
   fields: string[];
   transform: string;
   coords: number[][];
   selected: Set<number>;
   run: RunModel;
-  data: StudyData;
-  category: LegacyRecord | null;
+  data: MDS17Data;
+  category: MDS17Category | null;
   setCategory: (name: string) => void;
-  axes: LegacyRecord;
+  axes: number[];
   chooseAxes: (slots: number[]) => void;
   onSelect: SelectSlots;
   showMap: () => void;
@@ -289,7 +347,7 @@ export function MdsResults({owner,labelFor,frame,pause,prompt=false,result,field
   </section>
 }
 
-export function grouped(data: StudyData,name: string){
+export function grouped(data: MDS17Data,name: string){
   if (!name||!Object.hasOwn(data.columns,name)) return null;
   const bins=new Map();
   const colors=data.columns[name].map((label,i)=>{
@@ -310,8 +368,8 @@ function saveGal(filename: string,body: string) {
 }
 
 function NeighborResults({fit,data,run,onSelect,showMap}: {
-  fit: LegacyRecord;
-  data: StudyData;
+  fit: MDS17Fit;
+  data: MDS17Data;
   run: RunModel;
   onSelect: SelectSlots;
   showMap: () => void;
@@ -344,7 +402,7 @@ function NeighborResults({fit,data,run,onSelect,showMap}: {
       })}
     </div>
     <div className="abar">
-      {data.geometry?.some((g: number)=>g) && <button onClick={showMap}>{t('Connectivity Map')}</button>}
+      {data.geometry?.some(Boolean) && <button onClick={showMap}>{t('Connectivity Map')}</button>}
       <button onClick={()=>saveGal('attribute-k'+fit.k+'.gal',fit.attribute)}>{t('Save KNN')}</button>
       <button onClick={()=>saveGal('common-k'+fit.k+'.gal',fit.intersection)}>{t('Save Intersection')}</button>
       <button onClick={()=>setNames(['card','cpval'])}>{t('Save Connectivity to Table')}</button>
@@ -362,7 +420,7 @@ function NeighborResults({fit,data,run,onSelect,showMap}: {
   </>;
 }
 
-export function project3D(result: LegacyRecord,angles: number[]) {
+export function project3D(result: MDS17Result,angles: number[]) {
   const [yaw,pitch]=angles.map((v: number)=>v*Math.PI/180);
   return result.coordinates.map(([x,y]: number[],i: number)=>{
     const z=result.mds.third[i];

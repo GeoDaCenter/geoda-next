@@ -1,15 +1,41 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotPng,plotImage} from './PlotSettings.tsx';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.tsx';
 import {density,legendBox} from './image33.mjs';
 import {darkPaper} from './Appearance.tsx';
 
+type PlotSnapshot = {
+  root: Element | null;
+  width: number;
+  height: number;
+  pixels: number;
+  draw(ctx: CanvasRenderingContext2D, scale: number): void;
+};
+export type PlotExport = {
+  (background?: string): Promise<Blob>;
+  (background: string | undefined, canvas: true): HTMLCanvasElement;
+  snapshot?(): PlotSnapshot | null;
+  layout?(title: string): ReturnType<typeof canvasLayout>;
+};
+export type CanvasImageRef = React.RefObject<PlotExport | null>;
+
+type CanvasImageSize = {
+  width: number;
+  height: number;
+  dpi: number;
+};
+
+type CanvasImageStyle = {
+  background: string;
+};
+
+
 // Snapshot all visible statistics, including cells scrolled out of view.
 // Repeat row headers when a wide table must wrap onto several lines.
-function statistics(root: LegacyRecord,width: number){
-  const lines=[];
+function statistics(root: Element | null,width: number){
+  const lines:string[][]=[];
+  if (!root) return lines;
   function table(rows: string[][]){
     const count=Math.max(0,...rows.map((row)=>row.length));
     const columns=Math.max(1,Math.floor((width-120)/78));
@@ -19,24 +45,24 @@ function statistics(root: LegacyRecord,width: number){
       for(const row of rows)lines.push([row[0],...row.slice(start,end)]);
     }
   }
-  for(const el of root.querySelectorAll('.d19-data table,.s19-stats table')){
-    table([...el.rows].map(row=>[...row.cells].map(cell=>cell.textContent)));
+  for(const el of root.querySelectorAll<HTMLTableElement>('.d19-data table,.s19-stats table')){
+    table([...el.rows].map(row=>[...row.cells].map(cell=>cell.textContent??'')));
   }
   const box=root.querySelector('.box-stats');
-  if(box)table([...box.querySelectorAll('b')].map(b=>[b.previousElementSibling.textContent,b.textContent]));
+  if(box)table([...box.querySelectorAll('b')].map(b=>[b.previousElementSibling?.textContent??'',b.textContent??'']));
   const summary=[...root.querySelectorAll('.xp-foot b,[data-chow]')].map(el=>el.textContent);
   if(summary.length)lines.push([summary.join('    ')]);
   return lines;
 }
 
-function snapshot(ref: LegacyRecord,background: string){
+function snapshot(ref: CanvasImageRef,background: string){
   const source=ref.current?.snapshot?.();
   if(!source)throw Error('Waiting for the plot to be ready.');
   const {root,width}=source;
   const lines=statistics(root,width);
   const height=source.height+(lines.length?lines.length*17+16:0);
   const box={width,height};
-  return {...box,pixels:source.pixels,async png(size: LegacyRecord){
+  return {...box,pixels:source.pixels,async png(size: CanvasImageSize){
     const canvas=document.createElement('canvas');
     canvas.width=size.width;canvas.height=size.height;
     const ctx=canvas.getContext('2d')!;
@@ -62,11 +88,11 @@ function snapshot(ref: LegacyRecord,background: string){
 
 // Capture the active page once. Render at the requested pixel density
 // so enlarging the image does not enlarge the screen's individual pixels.
-export function canvasLayout(ref: LegacyRecord,background: string,title: string,style: LegacyRecord,labels: string[]){
+export function canvasLayout(ref: CanvasImageRef,background: string,title: string,style: CanvasImageStyle,labels: string[]){
   const source=ref.current?.snapshot?.();
   if(!source)throw Error('Waiting for the plot to be ready.');
   const size=plotDimensions(source,{width:Math.min(1592,Math.ceil(5000*source.width/source.height))});
-  function body({width,height}: { width: number; height: number }){
+  const body=({width,height}: { width: number; height: number })=>{
     const canvas=document.createElement('canvas');
     canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d')!;
@@ -82,7 +108,7 @@ export function canvasLayout(ref: LegacyRecord,background: string,title: string,
   return {size,body,legend};
 }
 
-export function useCanvasImage(ref: LegacyRecord,epoch: number,owner: string,ready: boolean,background: string,title: string,warn: (message: string) => void){
+export function useCanvasImage(ref: CanvasImageRef,epoch: number|string,owner: number,ready: boolean,background: string,title: string,warn: (message: string) => void){
   const [image,edit]=useState<ReturnType<typeof snapshot> | null>(null);
   usePlotPng(epoch,owner,ready,(_: unknown,size: {width:number;height:number;dpi:number})=>{
     const frame=snapshot(ref,background);

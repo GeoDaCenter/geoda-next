@@ -1,4 +1,4 @@
-import type {LegacyRecord, RunModel} from '../shared/types.ts';
+import type {LegacyRecord} from '../shared/types.ts';
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {timeWindowBounds} from '../shared/time20.mjs';
 import {usePlotText} from '../shared/locale.tsx';
@@ -20,11 +20,11 @@ import classicMaps from '../shared/classicMaps.cjs';
 
 import {WindowList} from './WindowList.tsx';
 import {menuText,studyTitle} from '../shared/translations.cjs';
-function mapItem(open: (name: string, value: LegacyRecord) => void,t: (label: string) => string,{id,label,children,kind,facet}: LegacyRecord){
+function mapItem(open: (name: string, value?:unknown) => void,t: (label: string) => string,{id,label,children,kind,facet}: StudiesOptions){
   const caption=menuText(t,id,label);
   return children?<details key={id}><summary data-command={id}>{caption}</summary>
-    {children.map((item: LegacyRecord)=>mapItem(open,t,item))}</details>:
-    <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{caption}</button>;
+    {children.map((item)=>mapItem(open,t,item))}</details>:
+    <button key={id} data-command={id} onClick={()=>open(kind!,facet)}>{caption}</button>;
 }
 import {classicSamples,practiceSamples} from '../shared/sample-menu.cjs';
 import { createPortal } from 'react-dom';
@@ -34,17 +34,22 @@ import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.tsx';
 
 function FloatingView({ item, focus, close, z, ...props }: {
-  item: LegacyRecord;
+  item: StudiesItem;
   focus: () => void;
   close: () => void;
   z: number;
-  state: LegacyRecord; [attribute: string]: unknown;
+  state: import('../shared/Study.tsx').StudyState;
+  mapHost: LegacyRecord;
+  openSource: (field:string) => void;
+  mapReady: () => void;
+  query: (spec:LegacyRecord) => Promise<unknown>;
+  send: (brush:LegacyRecord) => void;
 }) {
   const t=usePlotText();
   const drag = useRef<[number, number] | null>(undefined);
   const [hidden, hide] = useState(false);
   const pos = useRef<HTMLDivElement>(null);
-  const [caption,describe]=useState(item.savedView?.fields.join(' × '));
+  const [caption,describe]=useState<string|undefined>(item.savedView?.fields.join(' × '));
   const version=item.version??0;
   const map=item.kind==='mapView';
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
@@ -61,14 +66,14 @@ function FloatingView({ item, focus, close, z, ...props }: {
       const bounds=item.bounds??rect;
       if(item.outline)return {...bounds,outline:item.outline};
       if(item.output?.moran)return {...bounds,...linkedDisplay(item)};
-      return item.role==='referenceRate'?{...bounds,mapGraph:item.mapGraph}:bounds;
+      return item.role==='referenceRate'?{...bounds,mapGraph:item.mapGraph}:bounds!;
     };
     item.snapshot=()=>{
       const view=item.settings??item.savedView;
-      return view?{...view,rect:item.getBounds()}:null;
+      return view?{...view,rect:item.getBounds!()}:null;
     };
     item.minimized=hidden;
-    item.minimize=()=>{item.getBounds();hide(true)};
+    item.minimize=()=>{item.getBounds!();hide(true)};
     item.reveal=()=>hide(false);
     return ()=>{delete item.snapshot;delete item.getBounds;delete item.minimize;delete item.reveal};
   },[item,hidden,rect]);
@@ -113,7 +118,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
         </span>
-        <button type="button" title={t(hidden?'Restore':'Minimize')} aria-label={t(hidden?'Restore':'Minimize')} onClick={()=>hidden?item.reveal():item.minimize()}>
+        <button type="button" title={t(hidden?'Restore':'Minimize')} aria-label={t(hidden?'Restore':'Minimize')} onClick={()=>hidden?item.reveal!():item.minimize!()}>
           {hidden ? '□' : '−'}
         </button>
         <button type="button" title={t('Close window')} aria-label={t('Close window')} onClick={close}>
@@ -121,7 +126,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
         </button>
       </div>
       <div className="study-body">
-        <FloatingControls.Provider value={{close,minimize:()=>item.minimize(),
+        <FloatingControls.Provider value={{close,minimize:()=>item.minimize!(),
           drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
         <Study
           {...props}
@@ -131,7 +136,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
             // A pending calculation can invalidate savedView before its child opens.
             // Keep the independent window positions and display settings through that gap.
             if(item.savedView?.rect)item.restoredRect??=item.savedView.rect;
-            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets);
+            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets) as Outlets;
             if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
           }}
           onClose={close}
@@ -146,6 +151,83 @@ function FloatingView({ item, focus, close, z, ...props }: {
 
 const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Selected As…'};
 import tableMenu from '../shared/tableMenu.json';
+
+type StudiesOptions = {
+  children?: {id: string; label: string}[];
+  id: string;
+  label: string;
+  kind?: string;
+  facet?: unknown;
+  entry?: string;
+};
+
+type Placement = LegacyRecord & {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  closed?: boolean;
+  mapGraph?: LegacyRecord;
+  outline?: LegacyRecord;
+  scatterStyle?: LegacyRecord;
+};
+type Outlets = Record<string, Placement>;
+type SavedStudy = LegacyRecord & {
+  fields: string[];
+  rect?: Placement;
+  outlets?: Outlets | null;
+  resumeWeights?: boolean;
+};
+type StudiesItem = LegacyRecord & {
+  id: number;
+  kind: string;
+  version?: number;
+  facet?: unknown;
+  allowTiles?: boolean;
+  sourceId?: number | null;
+  role?: string;
+  ready?: boolean;
+  draftFields?: string[];
+  savedView?: SavedStudy;
+  settings?: SavedStudy;
+  initialRect?: Placement;
+  restoredRect?: Placement;
+  arranged?: Placement;
+  bounds?: Placement;
+  minimized?: boolean;
+  minimize?: () => void;
+  reveal?: () => void;
+  getBounds?: () => Placement;
+  snapshot?: () => SavedStudy | null;
+  outlets?: Outlets;
+  outline?: LegacyRecord;
+  mapGraph?: LegacyRecord;
+  output?: import('../shared/Study.tsx').StudyState['output'];
+  summary?: {axisLabels?: string[]};
+  lisaRun?: {result: LegacyRecord};
+  onInference?: (action: StudiesAction) => unknown;
+};
+type StudiesState = Omit<import('../shared/Study.tsx').StudyState, 'selectedSlots'> & {
+  selectedSlots: Uint32Array;
+};
+type StudiesSnapshot = React.RefObject<((owner?: string) => LegacyRecord[]) | null | undefined>;
+type StudiesAutomation = React.RefObject<import('./app.tsx').AppAutomation | null | undefined>;
+
+type StudiesAction = LegacyRecord & {
+  conditional: LegacyRecord & {conditionalWindow: boolean};
+};
+
+type StudiesView = SavedStudy & {kind: string};
+type StudiesPopup = {
+  button: HTMLElement;
+  only: string[] | null;
+  id: string;
+  position: React.CSSProperties;
+};
+type StudiesButton = HTMLButtonElement;
+
+
+
 const tableTools = {
   ...Object.fromEntries(Object.entries(tableMenu).filter(([id])=>id!=='rename').map(([id,label])=>['table-'+id,label])),
   'table-format':'Format Variable…', 'table-data':'Data Manager', 'table-columns':'Columns…',
@@ -156,11 +238,11 @@ const menuSamples={...classicSamples,...practiceSamples,...Object.fromEntries(li
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
   files: () => ReturnType<ReturnType<typeof import('../shared/project-files.cjs').projectFiles>['describe']>;
-  snapshot: LegacyRecord;
-  automation: LegacyRecord;
-  restored?: LegacyRecord[];
-  state: LegacyRecord;
-  query: RunModel;
+  snapshot: StudiesSnapshot;
+  automation: StudiesAutomation;
+  restored?: number[][];
+  state: StudiesState;
+  query: (spec:LegacyRecord)=>Promise<unknown>;
   send: (brush: LegacyRecord) => void;
   disabled: boolean;
   onSample: (name: string) => void;
@@ -175,39 +257,41 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   demo: boolean;
 }) {
   const t=usePlotText();
+  const selectedSlots = useMemo(() => Array.from(state.selectedSlots), [state.selectedSlots]);
   const [info,information]=useState(false);
   const serial = useRef(restored.length),
     bar = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<string | null>(null),
-    [views, update] = useState<LegacyRecord[]>(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView: LegacyRecord,i: number)=>({kind:savedView.kind,id:i+1,savedView})));
-  function activate(item?: LegacyRecord){
+    [views, update] = useState<StudiesItem[]>(()=>restoreLayout(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView: StudiesView,i: number)=>({kind:savedView.kind,id:i+1,savedView})));
+  function activate(item?: StudiesItem){
     if(!item)return;
     item.reveal?.();
-    update((all: LegacyRecord[])=>all.includes(item)?[...all.filter((v: LegacyRecord)=>v!==item),item]:all);
+    update((all: StudiesItem[])=>all.includes(item)?[...all.filter((v: StudiesItem)=>v!==item),item]:all);
   }
-  function snapshotView(item: LegacyRecord){
+  function snapshotView(item: StudiesItem){
     const view=item.snapshot?.();
     if(!view)return null;
-    const outlets: LegacyRecord=placements(item.kind,item.outlets??view.outlets);
-    for(const peer of views)if(peer.sourceId===item.id)outlets[peer.role as keyof typeof outlets]=peer.getBounds?.();
+    const outlets:Outlets=placements(item.kind,item.outlets??view.outlets) as Outlets;
+    for(const peer of views)if(peer.sourceId===item.id && peer.role && peer.getBounds)outlets[peer.role]=peer.getBounds();
     return {...view,...(Object.keys(outlets).length?{outlets}:{})};
   }
-  function closeItem(item: LegacyRecord){
-    const source=views.find((v: LegacyRecord)=>v.id===item.sourceId);
-    if(source)source.outlets[item.role]={...item.getBounds?.(),closed:true};
+  function closeItem(item: StudiesItem){
+    const source=views.find((v: StudiesItem)=>v.id===item.sourceId);
+    if(source)source.outlets![item.role!]={...item.getBounds?.(),closed:true};
     for(const peer of views)if(peer.sourceId===item.id)peer.sourceId=null;
-    update((all: LegacyRecord[])=>all.filter((v: LegacyRecord)=>v!==item));
+    update((all: StudiesItem[])=>all.filter((v: StudiesItem)=>v!==item));
   }
-  function publish(source: LegacyRecord,role: string,model: LegacyRecord,reopen: boolean){
+  function publish(source: StudiesItem,role: string,model: LegacyRecord,reopen: boolean){
     if(!validModel(source.kind,role,model,state.rows))return;
-    update((all: LegacyRecord[])=>{
+    update((all: StudiesItem[])=>{
       if(!all.includes(source))return all;
-      const peer=all.find((v: LegacyRecord)=>v.sourceId===source.id&&v.role===role);
-      source.outlets??=placements(source.kind,source.savedView?.outlets);
+      const peer=all.find((v: StudiesItem)=>v.sourceId===source.id&&v.role===role);
+      source.outlets??=placements(source.kind,source.savedView?.outlets) as Outlets;
       if(!model){
         if(!peer)return all;
-        source.outlets[role]=peer.getBounds?.();
-        return all.filter((v: LegacyRecord)=>v!==peer);
+        if(peer.getBounds)source.outlets[role]=peer.getBounds();
+        else delete source.outlets[role];
+        return all.filter((v: StudiesItem)=>v!==peer);
       }
       if(peer){
         peer.output=role==='outline'?{...model,outline:peer.outline}:role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
@@ -220,69 +304,69 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       const plan=position({width:innerWidth,height:innerHeight},source.getBounds?.()??
         source.savedView?.rect??{y:95,height:innerHeight-116},role);
       if(!saved?.width&&!source.arranged)source.arranged=plan.source;
-      const initialRect=saved?.width?saved:plan.map;
+      const initialRect:Placement=saved?.width?saved:plan.map;
       source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
       return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,initialRect,
         outline:saved?.outline,
         output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
     });
   }
-  function infer(peer: LegacyRecord,version: LegacyRecord,action: LegacyRecord){
-    const source=views.find((v: LegacyRecord)=>v.id===peer.sourceId);
-    return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
+  function infer(peer: StudiesItem,version:number,action: StudiesAction){
+    const source=views.find((v: StudiesItem)=>v.id===peer.sourceId);
+    return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output?.renderer==='lisa'&&!!peer.output.colors&&
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{
-    snapshot.current=(owner?: number | string)=>views.map((item: LegacyRecord)=>{
+    snapshot.current=(owner?: number | string)=>views.map((item: StudiesItem)=>{
       const saved=snapshotView(item);
       if(!saved)return null;
       const {resumeWeights,...view}=saved;
       return item.id===owner?{...view,resumeTarget:true}:view;
-    }).filter(Boolean);
+    }).filter(item=>item!==null);
     return ()=>{snapshot.current=null};
   },[views,snapshot]);
   React.useLayoutEffect(()=>{
     if(!automation)return;
-    const describe=(item: LegacyRecord)=>describeWindow(item,state.epoch);
+    const describe=(item: StudiesItem)=>describeWindow(item,state.epoch);
     function lookup(id: string){
-      const found=views.find((v: LegacyRecord)=>describe(v).id===id);
+      const found=views.find((v: StudiesItem)=>describe(v).id===id);
       if(!found)throw Error('Window closed');
       return found;
     }
     automation.current={
       showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
-      windows:(layout: LegacyRecord)=>views.map((item: LegacyRecord)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
+      windows:(layout?: LegacyRecord)=>views.map((item: StudiesItem)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
       windowAction(id: string,action: string){
-        const item=lookup(id);
-        if(action==='minimize')item.minimize();
+        const item=lookup(id) as StudiesItem;
+        if(action==='minimize')item.minimize!();
         else activate(item);
       },
       close(id: string){
         closeItem(lookup(id));
       },
-      outlineDisplay(id: string,version: LegacyRecord,outline: LegacyRecord){
+      outlineDisplay(id: string,version:number,outline: LegacyRecord){
         updateOutline(lookup(id),version,outline);
-        update((all: LegacyRecord)=>all.slice());
+        update((all:StudiesItem[])=>all.slice());
       },
-      scatterDisplay(id: string,version: LegacyRecord,style: LegacyRecord){
+      scatterDisplay(id: string,version:number,style: LegacyRecord){
         updateScatter(lookup(id),version,style);
-        update((all: LegacyRecord)=>all.slice());
+        update((all:StudiesItem[])=>all.slice());
       },
-      referenceGraph(id: string,version: LegacyRecord,graph: LegacyRecord){
+      referenceGraph(id: string,version:number,graph: LegacyRecord){
         referenceGraph(lookup(id),version,graph);
-        update((all: LegacyRecord)=>all.slice());
+        update((all:StudiesItem[])=>all.slice());
       },
       analysisRows:(id: string)=>analysisRows(lookup(id) as Parameters<typeof analysisRows>[0]),
       clusterMembers:(id: string)=>lookup(id).members,
       lisaRun:(id: string)=>lookup(id).lisaRun,
-      infer:(id: string,version: LegacyRecord,action: LegacyRecord)=>infer(lookup(id),version,action),
-      show(view: LegacyRecord,id: string,allowTiles: LegacyRecord,lisaRun: LegacyRecord,movieRevision: LegacyRecord,moviePlay: LegacyRecord){
+      infer:(id: string,version:number,action: StudiesAction)=>infer(lookup(id),version,action),
+      show(view: StudiesView,id:string,allowTiles:boolean,lisaRun:StudiesItem['lisaRun'],movieRevision:number,moviePlay:boolean){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,moviePlay,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
-        update((all: LegacyRecord[])=>prior?all.filter((v: LegacyRecord)=>v.sourceId!==prior.id).map((v: LegacyRecord)=>v===prior?item:v):[...all,item]);
+        update((all: StudiesItem[])=>prior?all.filter((v: StudiesItem)=>v.sourceId!==prior.id).map((v:StudiesItem)=>v===prior?item:v):[...all,item]);
         return describe(item);
       }
     };
@@ -304,7 +388,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     };
   }, []);
   useEffect(()=>{
-    const launch=(e: LegacyRecord)=>{
+    const launch=(event:Event)=>{
+      const e=event as CustomEvent<string>;
       if(!disabled && e.detail==='heat30')open('heat30');
       if(!disabled && e.detail==='weights22')open('weights22');
       if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
@@ -318,7 +403,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
   },[disabled]);
-  function open(kind: string, facet?: unknown, savedView?: unknown) {
+  function open(kind: string, facet?: unknown, savedView?: SavedStudy) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
     if(kind==='table-encode')return onEncode();
@@ -337,21 +422,21 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       const frames=timeWindowBounds(innerWidth,innerHeight);
       const kinds=pair?['timeEditor','timePlayer']:['timeEditor'];
       const targets=kinds.map(kind=>({kind,id:++serial.current,initialRect:pair?frames[kind as keyof typeof frames]:undefined}));
-      const match=(all: LegacyRecord[],kind: string)=>all.find((v: LegacyRecord)=>v.kind===kind&&!v.facet);
+      const match=(all: StudiesItem[],kind: string)=>all.find((v: StudiesItem)=>v.kind===kind&&!v.facet);
       for(const kind of kinds)match(views,kind)?.reveal?.();
-      update((all: LegacyRecord[])=>{
+      update((all: StudiesItem[])=>{
         const front=targets.map(v=>match(all,v.kind)??v);
-        return [...all.filter((v: LegacyRecord)=>!front.includes(v)),...front];
+        return [...all.filter((v: StudiesItem)=>!front.includes(v)),...front];
       });
       return;
     }
     const item = { kind, facet, savedView, id: ++serial.current };
-    update((prev: LegacyRecord[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
+    update((prev: StudiesItem[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
   }
   // Use the same command definitions as the main menus. The icon may
   // narrow the list (e.g. local statistics), but never creates a second view.
-  const [popup,place]=useState<LegacyRecord | null>(null);
-  function shortcut(id: string,button: LegacyRecord){
+  const [popup,place]=useState<StudiesPopup | null>(null);
+  function shortcut(id: string,button: StudiesButton){
     const key=id==='MAP'?'map-menu':id;
     const section=Object.hasOwn(menus.section,key)&&menus.section[key as keyof typeof menus.section];
     const subset=key==='lisa-menu'?lisaKinds:Object.hasOwn(menus.space,key)&&menus.space[key as keyof typeof menus.space];
@@ -421,12 +506,12 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
                 {title==='Window'&&<WindowList t={t}
-                  entries={views.map((v: LegacyRecord)=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
-                  activate={id=>{setMenu(null);activate(views.find((v: LegacyRecord)=>v.id===id))}}/>}
-                {title!=='Map'&&menus.legacy[title as keyof typeof menus.legacy]?.map(({id,label,kind,facet,entry}: LegacyRecord)=>
+                  entries={views.map((v: StudiesItem)=>({id:v.id,title:studyTitle(v,labels,t),minimized:!!v.minimized}))}
+                  activate={id=>{setMenu(null);activate(views.find((v: StudiesItem)=>v.id===id))}}/>}
+                {title!=='Map'&&menus.legacy[title as keyof typeof menus.legacy]?.map(({id,label,kind,facet,entry}: StudiesOptions)=>
                   <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}
-                    else open(kind,facet);
+                    else open(kind!,facet);
                   }}>{menuText(t,id,label)}</button>)}
                 {title==='File' && <>
                   <button disabled={!demo} data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>{t('Open…')}</button>
@@ -466,7 +551,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                   <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
                     onClick={() => setMenu(null)}>{t('Classroom Exercises')} ↗</a>
                 )}
-                {(popup?.only?popup.only.map((id: string)=>[id,items[id as keyof typeof items]]):Object.entries(items)).map(([kind, label]: [string, string]) =>
+                {(popup?.only?popup.only.map((id: string)=>[id,items[id as keyof typeof items]]):Object.entries(items)).map(([kind, label]) =>
                   kind === 'conditional' ? (
                     <details key={kind} open={popup?.id==='conditional'||undefined}>
                       <summary data-command={kind}>{t(label)}</summary>
@@ -493,39 +578,39 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         ))}
       </nav>
       {info&&<ProjectInfo read={async()=>projectDetails(await query({model:'project_info',sourceBounds:true}),files())} close={()=>information(false)}/>}
-      <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
-      {views.map((v: LegacyRecord, i: number) =>
+      <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu?popup?.id:undefined}/>
+      {views.map((v: StudiesItem, i: number) =>
         createPortal(
           <FloatingView
             key={v.id}
             item={v}
             mapHost={{onInference:(fn: () => unknown)=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
-              infer:(action: LegacyRecord)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+              infer:(action: StudiesAction)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
               publish:(role: string,model: LegacyRecord,reopen: boolean)=>publish(v,role,model,reopen)}}
             openSource={(field: string)=>{
               if(v.kind==='colocation'&&v.settings?.fields.includes(field))
                 open('mapView',undefined,{kind:'mapView',fields:[field],options:{style:'unique'}});
             }}
             mapReady={()=>{v.ready=true}}
-            state={state}
+            state={{...state,selectedSlots}}
             query={async (spec: LegacyRecord)=>{
               if(spec.model==='save_reference_rate'){
                 if(!views.includes(v))throw Error('Window closed');
                 return query(referenceEdit(v,spec as Parameters<typeof referenceEdit>[1]));
               }
               if(spec.model==='open_centroids'){
-                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: StudiesItem)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 open('scmeans',centroidDraft(v.kind,spec,state as Parameters<typeof centroidDraft>[2]));
                 return true;
               }
               if(spec.model==='open_rate_variable_map'){
-                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: StudiesItem)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 const view=rateVariableMap(v.kind,spec as Parameters<typeof rateVariableMap>[1],state.theme);
                 if(view)open(view.kind,undefined,view);
                 return true;
               }
               if(v.kind==='weights22'&&spec.model==='open_connectivity'){
-                if(views.filter((item: LegacyRecord)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+                if(views.filter((item: StudiesItem)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
                 open('weights22',undefined,connectivityWindow(spec,state.weightNames));
                 return true;
               }
@@ -534,7 +619,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             send={send}
             z={20 + i}
             focus={() => {
-              if (i !== views.length - 1) update((a: LegacyRecord[]) => [...a.filter((o) => o !== v), v]);
+              if (i !== views.length - 1) update((a: StudiesItem[]) => [...a.filter((o) => o !== v), v]);
             }}
             close={() => closeItem(v)}
           />,

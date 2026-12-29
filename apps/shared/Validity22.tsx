@@ -1,3 +1,4 @@
+import type {Hierarchy18Data} from './Hierarchy18.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
@@ -20,6 +21,109 @@ import {SaveHierarchy} from './Hierarchy18.tsx';
 import {autoRestore} from './view-state.cjs';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {indicatorIds,indicatorSpec,indicatorKeys,column,indicators} from './indicatorViews.cjs';
+
+export type Validity22Result = {
+  origin: Validity22Part;
+  target: Validity22Part;
+  matrix?: {columns: Validity22ColItem[][]; additional: Validity22Part[]};
+  comparison: Validity22ColItem & {
+    counts: number[][];
+    mi: number;
+    entropy: number[];
+    expected: number;
+    pairs: Record<string, number>;
+  };
+};
+
+type Validity22Part = {
+  fit: {totalSS: number; withinSS: number; betweenRatio: number};
+  balance: {
+    mean: number;
+    entropy: number;
+    stdEntropy: number;
+    simpson: number;
+    stdSimpson: number;
+    n: number;
+    min: number;
+    max: number;
+  };
+  detail: Validity22DetailItem[];
+  ids: string[];
+  sizes: number[];
+  values: number[];
+  connected: boolean;
+  ratio: number;
+  joins: number;
+  neighbors: number;
+};
+
+type Validity22DetailItem = {
+  path: number[];
+  components: number[][];
+  area: number;
+  perimeter: number;
+  ipq: number;
+  fragmentation: {
+    n: number;
+    entropy: number;
+    stdEntropy: number;
+    simpson: number;
+    stdSimpson: number;
+    min: number;
+    max: number;
+    mean: number;
+  };
+  neighbors: number;
+  joins: number;
+  ratio: number;
+  diameter: number;
+  stepsPerObservation: number;
+};
+
+type Validity22Data = Hierarchy18Data &
+  StudyData & {
+    fields: string[];
+  };
+
+type Validity22Settings = {
+  origin: string;
+  inspectConnectivity: boolean;
+  target: string;
+};
+
+type ValidationReportOptions = {
+  mapIndex: number;
+  inspectConnectivity: boolean;
+};
+
+type ValidationOptions = {
+  additional: string[];
+  originIndicator: string;
+  targetIndicator: string;
+  mapIndex: number;
+  epsg: number;
+  shape?: string;
+  background?: string;
+  inspectConnectivity: boolean;
+  k: number;
+  weights: string;
+};
+type Validity22View = {
+  fields: string[];
+  options: ValidationOptions;
+  outlets: {validationReport: boolean};
+  kind: string;
+};
+
+type Validity22ColItem = {
+  ari: number;
+  nid: number;
+};
+
+type Validity22Host = {
+  publish: (arg1: string, arg2: unknown, arg3: boolean) => void;
+};
+
 const solutions=indicators;
 const indicatorTitle=(v: string,labelFor=(f: string)=>f)=>solutions[v as keyof typeof solutions]??labelFor(column(v));
 const colors=['#076d73','#264b73'];
@@ -41,10 +145,10 @@ const style=regionStyle+`
 .region21 .legend22{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0 10px}
 .region21 .legend22 button{font-size:12px;padding:3px 6px}`;
 
-export function overlap22(result: LegacyRecord,i: number | null,j: number | null){
+export function overlap22(result: Validity22Result,i: number | null,j: number | null){
   return result.origin.values.flatMap((v: number,id: number)=>(i==null||v===i+1)&&(j==null||result.target.values[id]===j+1)?[id]:[]);
 }
-function ValidityTable({name,part:p,select}: { name: string; part: LegacyRecord; select: (index: number, event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+function ValidityTable({name,part:p,select}: { name: string; part: Validity22Part; select: (index: number, event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const b=p.balance,t=usePlotText();
   return <details open><summary>{name} · {t(p.connected?'Connected regions':'Fragmentation')}</summary>
     <div className="measure22">
@@ -57,7 +161,7 @@ function ValidityTable({name,part:p,select}: { name: string; part: LegacyRecord;
     <div style={{overflowX:'auto'}}>
       <table><thead><tr>{['Cluster','N','Fraction','Neighbors','Joins','Ratio',...(p.connected?
         ['Area','Perimeter','IPQ','Diameter','Steps / N']:['#Sub','Entropy','Std. E','Simpson','Std. S','Min','Max','Mean'])].map(v=><th key={v}>{t(v)}</th>)}</tr></thead>
-        <tbody>{p.detail.map((d: LegacyRecord,i: number)=>{
+        <tbody>{p.detail.map((d: Validity22DetailItem,i: number)=>{
           const f=d.fragmentation;
           return <tr key={i} data-validity-row={i} data-detail={JSON.stringify(d)}>
             <td><button onClick={e=>select(i,e)}>{dot(i)}{p.ids[i]}</button></td>
@@ -77,9 +181,9 @@ function ValidityTable({name,part:p,select}: { name: string; part: LegacyRecord;
 
 export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,selected,onSelect,onPreview,onCancel,run,mapIndex,showMap,mapStyle,hideMap,pooled}: {
   title?: (value: string) => string;
-  data: StudyData;
-  result: LegacyRecord;
-  settings: LegacyRecord;
+  data: Validity22Data;
+  result: Validity22Result;
+  settings: Validity22Settings;
   selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
@@ -154,7 +258,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     <div style={{overflowX:'auto'}}>
       <table className="matrix22">
         <thead><tr><th>{t('Origin ↓')}</th>
-          {b.ids.map((v: number,j: number)=><th key={v}><button onClick={e=>select(null,j,e)}>{dot(j)}{v}</button></th>)}<th>N</th></tr>
+          {b.ids.map((v: string,j: number)=><th key={v}><button onClick={e=>select(null,j,e)}>{dot(j)}{v}</button></th>)}<th>N</th></tr>
         </thead>
         <tbody>{c.counts.map((row: number[],i: number)=><tr key={i}>
           <th><button aria-pressed={checked.includes(i)} onClick={e=>select(i,null,e)}>{dot(i)}{a.ids[i]}</button></th>
@@ -167,15 +271,15 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     </div>
     <h3>{t('Internal Validation')}</h3>
     <ValidityTable name={title(o.origin)} part={a} select={(i,e)=>select(i,null,e)}/>
-    <ValidityTable name={title(o.target)} part={b} select={(j,e)=>select(null,j,e)}/>
+    <ValidityTable name={title(o.target)} part={b as Validity22Part} select={(j,e)=>select(null,j,e)}/>
   </>;
 }
 
 function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   title: (value:string)=>string;
-  r: LegacyRecord;
-  o: LegacyRecord;
-  data: StudyData;
+  r: Validity22Result;
+  o: ValidationReportOptions;
+  data: Validity22Data;
   run: RunModel;
   update: (value: LegacyRecord) => void;
   labels: string[];
@@ -214,48 +318,48 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
 export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,record,initialFit,...link}: {
   time: LegacyRecord;
   kind: string;
-  data: StudyData;
+  data: Validity22Data;
   reportLog?: string[];
   run: RunModel;
   onClose: () => void;
-  epoch: number;
-  view: LegacyRecord;
+  epoch: number|string;
+  view: Validity22View;
   record: RecordView;
-  initialFit: LegacyRecord;
+  initialFit?: LegacyRecord;
   onSelect: SelectSlots; selected: number[]; onPreview?: SelectSlots; onCancel?: () => void;
 }){
   const t=usePlotText(),report=useRef<HTMLElement>(null),cols=expandedColumns(Object.keys(data.columns),time),demo=cearaExample(data);
   const labelFor=(f: string)=>periodLabel(time,f),title=(v: string)=>indicatorTitle(v,labelFor);
   const saved=view?.kind===kind?view:null;
-  const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'ward':'',targetIndicator:demo?'kmeans':'',
+  const [o,set]=useState<ValidationOptions>(()=>saved?.options??{originIndicator:demo?'ward':'',targetIndicator:demo?'kmeans':'',
     k:demo?12:Math.min(3,data.keys.length),weights:data.hasWeights?'active':'queen',
     epsg:demo?32724:3857,additional:[],inspectConnectivity:false,mapIndex:0});
   const [fields,choose]=useState(()=>saved?.fields??(demo?cearaFields:[]));
-  const [busy,wait]=useState(false),[error,fail]=useState(''),[r,show]=useState<LegacyRecord | null>(null);
+  const [busy,wait]=useState(false),[error,fail]=useState(''),[r,show]=useState<Validity22Result | null>(null);
   const {originIndicator:origin,targetIndicator:target}=o;
   const keys=indicatorKeys(o).filter(Boolean),labels=keys.map(title);
   const stored=keys.every(column);
   const [assess,assessFit]=useState(!!saved?.fields.length);
   const inputs=stored&&!target&&!assess?[]:fields;
-  const update=(part: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...part}));
-  function patch(part: LegacyRecord){
+  const update=(part: Partial<ValidationOptions>)=>set((prev)=>({...prev,...part}));
+  function patch(part: Partial<ValidationOptions>){
     if(r)record(null,null);
     show(null);fail('');
     const next={...o,...part,mapIndex:0};
     if(part.originIndicator!==undefined&&!fields.length&&!column(part.originIndicator))choose(demo?cearaFields:cols.slice(0,3));
     if(next.originIndicator===next.targetIndicator)next.targetIndicator='';
-    next.additional=next.targetIndicator?next.additional.filter((k: number)=>k!==next.originIndicator&&k!==next.targetIndicator):[];
+    next.additional=next.targetIndicator?next.additional.filter((k: string)=>k!==next.originIndicator&&k!==next.targetIndicator):[];
     set(next);
   }
   async function submit(e?: React.FormEvent){
     e?.preventDefault();if(busy)return;
     wait(true);fail('');
-    try{show(await run(indicatorSpec({kind,fields:inputs,options:o})));}
+    try{show(await run(indicatorSpec({kind,fields:inputs,options:o})) as Validity22Result);}
     catch(err){fail(errorMessage(err))}finally{wait(false)}
   }
   useEffect(()=>{
     if(!saved)return;
-    if(initialFit)show(initialFit);
+    if(initialFit)show(initialFit as Validity22Result);
     else if(autoRestore(saved,data))submit();
     else fail(t('Review settings and run again.'));
   },[]);
@@ -274,10 +378,10 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
       ids,counts:sizes,connected,balance,joins,neighbors,ratio,fit,detail,
       reportCount:reports.length,outputs:{reports},
       ...(r.comparison?{ari:r.comparison.ari,nid:r.comparison.nid,overlap:r.comparison.counts,
-        comparisons:r.matrix?.columns.map((col: LegacyRecord[])=>col.map(({ari,nid}: LegacyRecord)=>({ari,nid})))}:{}),
+        comparisons:r.matrix?.columns.map((col: Validity22ColItem[])=>col.map(({ari,nid}: Validity22ColItem)=>({ari,nid})))}:{}),
       ...(data.keys.length<=1000?{members:{keys:data.keys,labels:values}}:{})});
   },[r,o,current,time]);
-  const host=React.useContext(MapHost);
+  const host=React.useContext(MapHost) as Validity22Host;
   const openReport=useRef(!!view?.outlets?.validationReport);
   const text=validationReportFile(reports),reportTitle=t('Spatial Validation Summary');
   function publishReport(reopen: boolean){
@@ -291,7 +395,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
     .filter((c: number)=>!Object.hasOwn(data.columns,c)||indicatorIds(data.columns[c])),[data.fields,data.columns,time]);
   const choices={...Object.fromEntries(candidates.map((c: string)=>['field:'+c,t('Table')+' · '+labelFor(c)])),...solutions};
   const settings={...o,origin,target};
-  const {select,numeric}=regionInputs(settings,(part: LegacyRecord)=>{
+  const {select,numeric}=regionInputs(settings,(part: Partial<ValidationOptions> & {origin?:string;target?:string})=>{
     if('origin' in part)patch({originIndicator:part.origin});
     else if('target' in part)patch({targetIndicator:part.target});
     else patch(part);

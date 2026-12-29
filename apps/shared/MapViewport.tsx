@@ -1,29 +1,48 @@
+import type {LisaBaseGeo} from './LisaBase.tsx';
 import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {useSvgNavigation} from './CartogramNavigation.tsx';
 import {useLisaBase} from './LisaBase.tsx';
 import {useLisaLayers} from './LisaLayers.tsx';
 
+export type MapViewportValue = {
+  nav: ReturnType<typeof useSvgNavigation>;
+  base: ReturnType<typeof useLisaBase>;
+  stack: ReturnType<typeof useLisaLayers>;
+  redraw: number;
+  capture: {
+    id: string;
+    images?: LegacyRecord;
+    camera: number[];
+    setCamera: React.Dispatch<React.SetStateAction<number[]>>;
+    ready: boolean;
+  };
+};
+type MapViewportSettings = {
+  camera?: number[];
+};
+
+
 export function MapViewport({children,settings,allowTiles,onNavigation,geo,epoch,owner,run,warn,keys,selected,onSelect,images,ready=true}: {
-  children: (viewport: LegacyRecord) => React.ReactNode;
-  settings?: LegacyRecord;
+  children:(viewport:MapViewportValue) => React.ReactNode;
+  settings?: MapViewportSettings;
   allowTiles?: boolean;
   onNavigation?: (value: LegacyRecord) => void;
   geo: LegacyRecord;
-  epoch: number;
-  owner: string;
+  epoch: number|string;
+  owner: number;
   run: RunModel;
-  warn: LegacyRecord;
+  warn:(message:string)=>void;
   keys: string[];
   selected: number[];
   onSelect: SelectSlots;
-  images: LegacyRecord;
+  images?: LegacyRecord;
   ready?: boolean;
 }){
   const [camera,setCamera]=useState(settings?.camera??[.5,.5,1]);
   const [redraw,refresh]=useState(0);
   const stack=useLisaLayers({geo},{epoch,run,warn},camera[2]);
-  const base=useLisaBase(geo,camera,epoch,run,false,redraw,{settings,allowTiles});
+  const base=useLisaBase(geo as LisaBaseGeo,camera,epoch,run,false,redraw,{settings,allowTiles});
   const style=JSON.stringify(base.options);
   useEffect(()=>{onNavigation?.({camera,...base.options})},[camera,style,onNavigation]);
   const nav=useSvgNavigation(camera,setCamera,owner,()=>{

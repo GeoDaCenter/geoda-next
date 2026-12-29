@@ -1,34 +1,69 @@
-import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 
+type Replace121Time = {
+  groups: Replace121GroupItem[];
+  labels: string[];
+};
+
+type Replace121GroupItem = {
+  fields: string[];
+  name: string;
+};
+
+export type Replace121ColumnItem = {
+  name: string;
+  numeric: boolean;
+};
+
+type TimeGroup = {
+  fields: string[];
+  name: string;
+};
+
+type Replace121FilterItem = {
+  name: string;
+};
+
+type Replace121Review = {
+  changed: number;
+  cleared: number;
+  filled: number;
+  missing: number;
+  field: string;
+  group?: number;
+  before: number[];
+  integer: boolean;
+};
+
+
 export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
-  columns: LegacyRecord[];
+  columns: Replace121ColumnItem[];
   value: string;
   onChange: (name: string) => void;
-  undo: string;
+  undo?: string;
   restore: () => void;
-  time: LegacyRecord;
+  time: Replace121Time|null;
 }){
   const t=usePlotText();
-  const groups=time?.groups.filter((g: LegacyRecord)=>g.fields.every((f: string)=>!f||columns.some((c: LegacyRecord)=>c.name===f&&c.numeric)))||[];
-  const group=groups.find((g: LegacyRecord)=>g.name===value||g.fields.includes(value)&&value);
-  const label=(g: LegacyRecord)=>g.name+' ('+(g.name===value||group!==g?t('All Times'):time.labels[g.fields.indexOf(value)])+')';
+  const groups=time?.groups.filter((g: Replace121GroupItem)=>g.fields.every((f: string)=>!f||columns.some((c: Replace121ColumnItem)=>c.name===f&&c.numeric)))||[];
+  const group=groups.find((g: Replace121GroupItem)=>g.name===value||g.fields.includes(value)&&value);
+  const label=(g: TimeGroup)=>g.name+' ('+(g.name===value||group!==g?t('All Times'):time!.labels[g.fields.indexOf(value)])+')';
   return <div className="tool-wide" style={{display:'flex',gap:8,alignItems:'flex-end',flexWrap:'wrap'}}>
     <label style={{flex:1}}>{t('Result')}
       <select id="calc-target" value={group?.name??value} onChange={e=>onChange(e.target.value)}>
         <option value="">{t('New variable')}</option>
         {!!groups.length&&<optgroup label={t('Time groups')}>
-          {groups.map((g: LegacyRecord)=><option key={g.name} value={g.name}>{label(g)}</option>)}
+          {groups.map((g: Replace121GroupItem)=><option key={g.name} value={g.name}>{label(g)}</option>)}
         </optgroup>}
         <optgroup label={t('Existing numeric variables')}>
-          {columns.filter((c: LegacyRecord)=>c.numeric&&!groups.some((g: LegacyRecord)=>g.fields.includes(c.name))).map((c: LegacyRecord)=><option key={c.name}>{c.name}</option>)}
+          {columns.filter((c: Replace121ColumnItem)=>c.numeric&&!groups.some((g: Replace121GroupItem)=>g.fields.includes(c.name))).map((c: Replace121FilterItem)=><option key={c.name}>{c.name}</option>)}
         </optgroup>
       </select>
     </label>
     {group&&<label>{t('Target period')}
       <select id="calc-target-time" value={value} onChange={e=>onChange(e.target.value)}>
-        {group.fields.map((f: string,i: number)=><option key={i} value={f} disabled={!f}>{time.labels[i]}</option>)}
+        {group.fields.map((f: string,i: number)=><option key={i} value={f} disabled={!f}>{time!.labels[i]}</option>)}
         <option value={group.name}>{t('All Times')}</option>
       </select>
       {group.fields.includes('')&&<small>{t('Empty periods are skipped.')}</small>}
@@ -38,7 +73,7 @@ export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
 }
 
 export function Confirm121({review,confirm,setConfirm,busy}: {
-  review: LegacyRecord;
+  review: Replace121Review;
   confirm: string;
   setConfirm: (name: string) => void;
   busy: boolean;

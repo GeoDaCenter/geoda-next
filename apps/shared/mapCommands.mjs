@@ -54,6 +54,7 @@ export function clampCenter(project,axis,value){
   const [lo,hi]=project.cameraBounds?.[axis]??[0,1];
   return Math.max(lo,Math.min(hi,value));
 }
+/** @param {{project: object, theme: object, epoch: string|number, tiles?: string, mapAlphaDefault?: number, associationCounts?: {target:number;related:number;pairs:number}[]}} state */
 export function mapState({project:p,theme:t,epoch,tiles,mapAlphaDefault,associationCounts=[]}){
   const ids=coloredClasses(t);
   const active=p.layers.find(l=>l.active);

@@ -1,3 +1,6 @@
+import type {CanvasImageRef, PlotExport} from './CanvasImage.tsx';
+import type {Map33Theme} from './Map33.tsx';
+import type {Map33Hex} from './Map33.tsx';
 import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {plotDimensions} from './ImageDimensions.tsx';
 import {periodLabel} from './time20.mjs';
@@ -8,13 +11,49 @@ import {brushCenter,useMapBrush} from './Brush.tsx';
 import {usePlotText} from './locale.tsx';
 import {conditionTicks,shortLabel,swatch} from './multiview20.mjs';
 
+type ConditionalMap20Result = import('./Multi20.tsx').Multi20Result;
+
+type ConditionalMap20GeometryItem = import('./types.ts').StudyGeometry;
+
+type ConditionalMap20Layout = ReturnType<typeof conditionalPaths>;
+
+type ConditionalMap20Options = LegacyRecord & {
+  digits: number;
+  displayFixed: boolean;
+  background: string;
+  boundary: boolean;
+  outlines: boolean;
+};
+
+
+type ConditionalMap20Spec = LegacyRecord & {
+  theme: LegacyRecord & {legend: ConditionalMap20LegendItem[]; field: string};
+  style: LegacyRecord & {background: Map33Hex};
+};
+
+type ConditionalMap20Theme = LegacyRecord & {
+  method: string;
+  field: string;
+};
+
+type ConditionalMap20LegendItem = LegacyRecord & {
+  label: string;
+  count: number;
+};
+
+type ConditionalMap20Out = LegacyRecord & {
+  width: number;
+  height: number;
+};
+
+
 // Keep the same geographic extent and category thresholds in every cell.
-export function conditionalPaths(geometry: LegacyRecord[],result: LegacyRecord){
+export function conditionalPaths(geometry: ConditionalMap20GeometryItem[],result: ConditionalMap20Result){
   const {panels,cols,rows}=result;
   const cell=340,h=245,pad=18;
   const X=(j: number)=>66+j*cell,Y=(i: number)=>10+i*h;
   const extent=[Infinity,Infinity,-Infinity,-Infinity];
-  const rings=geometry.map((g: LegacyRecord)=>g?.type==='MultiPolygon'?g.coordinates.flat():g?.type==='Point'?[[g.coordinates]]:[]);
+  const rings=geometry.map((g: ConditionalMap20GeometryItem)=>g?.type==='MultiPolygon'?g.coordinates.flat():g?.type==='Point'?[[g.coordinates]]:[]);
   for(const parts of rings)for(const ring of parts)for(const [x,y] of ring){
     extent[0]=Math.min(x,extent[0]);extent[1]=Math.min(y,extent[1]);
     extent[2]=Math.max(x,extent[2]);extent[3]=Math.max(y,extent[3]);
@@ -44,21 +83,21 @@ export function conditionalPaths(geometry: LegacyRecord[],result: LegacyRecord){
 }
 export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}: {
   time: LegacyRecord;
-  layout: LegacyRecord;
+  layout: ConditionalMap20Layout;
   data: StudyData;
-  result: LegacyRecord;
+  result: ConditionalMap20Result;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
   shape: string;
-  options: LegacyRecord;
-  exportPlot: LegacyRecord;
-  spec: LegacyRecord;
-  point: LegacyRecord;
+  options: ConditionalMap20Options;
+  exportPlot: CanvasImageRef;
+  spec: ConditionalMap20Spec;
+  point: string;
 }){
   const t=usePlotText();
-  function title({theme:{method,field}}: { theme: LegacyRecord }){
+  function title({theme:{method,field}}: { theme: ConditionalMap20Theme }){
     const label=({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks',
       unique:'Unique Values',box15:'Hinge=1.5',box30:'Hinge=3.0',percentile:'Percentile',stddev:'Standard Deviation'} as Record<string, string>)[method];
     return (label?t(label):method.replace(/^custom:/,''))+': '+periodLabel(time,field);
@@ -79,21 +118,21 @@ export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPr
       (node as HTMLElement).querySelectorAll('title,[data-brush]').forEach((el)=>el.remove());
       return new XMLSerializer().serializeToString(node);
     }
-    exportPlot.current=()=>{
+    exportPlot.current=(()=>{
       const xml=capture(),{theme,style}=spec;
-      const legend=legendBox({...theme,field:periodLabel(time,theme.field)},style,theme.legend.map((c: LegacyRecord)=>legendLabel(theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
+      const legend=legendBox({...theme,field:periodLabel(time,theme.field)},style,theme.legend.map((c: ConditionalMap20LegendItem)=>legendLabel(theme as Map33Theme,c.label,shortLabel,style)+' ('+c.count+')'),ink(style.background));
       const w=width+legend.width,h=Math.max(height,legend.height);
       const body='<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale(2)">'+legend.body+
         '<g transform="translate('+legend.width+' 0)">'+xml+'</g></g>';
       return encodeImage(body,legend,{width:w*2,height:h*2,dpi:144,show:false,x:0,y:0,scale:1},'png');
-    };
+    }) as PlotExport;
     exportPlot.current.layout=(field: string)=>{
       const xml=capture(),{theme,style}=spec;
-      const labels=theme.legend.map((c: LegacyRecord)=>(c.label?legendLabel(theme,c.label,shortLabel,style)+' ':'')+'('+c.count+')');
-      const legend=(transparent: LegacyRecord)=>legendBox({...theme,field},
+      const labels=theme.legend.map((c: ConditionalMap20LegendItem)=>(c.label?legendLabel(theme as Map33Theme,c.label,shortLabel,style)+' ':'')+'('+c.count+')');
+      const legend=(transparent: boolean)=>legendBox({...theme,field},
         {...style,background:transparent?'none':style.background},labels,ink(transparent?paper:style.background));
       const size=plotDimensions({width,height},{width:Math.min(1592,Math.floor(5000*width/height))});
-      const body=(out: LegacyRecord)=>'<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale('+
+      const body=(out: ConditionalMap20Out)=>'<rect width="100%" height="100%" fill="'+paper+'"/><g transform="scale('+
         out.width/width+' '+out.height/height+')">'+xml+'</g>';
       return {size,body,legend};
     };

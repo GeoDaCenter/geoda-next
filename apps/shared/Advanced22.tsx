@@ -1,13 +1,16 @@
-import type {StudyData, LegacyRecord} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import { Distance22 } from './Distance22.tsx';
+
+type Advanced22Params = import('./Distance22.tsx').Distance22Params;
+
 
 const shapes={
   uniform:['Uniform','½'],triangular:['Triangular','1 − z'],
   epanechnikov:['Epanechnikov','¾ (1 − z²)'],quartic:['Quartic','15/16 (1 − z²)²'],
   gaussian:['Gaussian','exp(−z² / 2) / √(2π)']
 };
-export function Advanced22({params,onChange,...props}: { params: LegacyRecord; onChange: (value: LegacyRecord) => void; data: StudyData; [attribute: string]: unknown }){
+export function Advanced22({params,onChange,...props}: { params: Advanced22Params; onChange: (value: LegacyRecord) => void; data: React.ComponentProps<typeof Distance22>["data"]; [attribute: string]: unknown }){
   const {data}=props;
   const {family='inverse',kernel='epanechnikov',bandwidth='manual',diagonal=false,power=1}=params;
   const inverse=family==='inverse';
@@ -16,7 +19,7 @@ export function Advanced22({params,onChange,...props}: { params: LegacyRecord; o
   function switchBand(value: string){
     patch({bandwidth:value,method:value==='manual'?'band':'knn',k:params.k??k});
   }
-  const banks=['XKM','YKM','COORD_X','COORD_Y'].every(x=>x in data.columns);
+  const banks=['XKM','YKM','COORD_X','COORD_Y'].every(x=>x in data.columns!);
   return <div style={{display:'grid',gap:9}}>
     <label>Distance function
       <select id="advanced22-family" value={family} onChange={e=>{

@@ -1,7 +1,15 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit142} from './visit142.cjs';
-exercise(async (h: LegacyRecord)=>{
+
+type MapTestHarness = {
+  mapFrame: () => Promise<{
+    r: DOMRect;
+    box: DOMRect;
+    img: {pixels: Uint8Array; width: number; height: number};
+  }>;
+};
+
+exercise(async (h: MapTestHarness)=>{
   const result=await visit142(h);
   const {img,box,r}=await h.mapFrame(), dpi=devicePixelRatio;
   const counts=new Map();

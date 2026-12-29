@@ -6,6 +6,20 @@ import {onlineThemes} from './mapCommands.mjs';
 import {defaultBase} from './baseMenu.cjs';
 import {createPortal} from 'react-dom';
 
+export type BaseMap36Project = LegacyRecord & {
+  baseMap: (LegacyRecord & {source: string; transparency: number}) | null;
+  layers: BaseMap36LayerItem[];
+  mapLibreCoverage: boolean;
+  coverage: boolean;
+  background: boolean;
+};
+
+type BaseMap36LayerItem = LegacyRecord & {
+  active: boolean;
+  opacity: number;
+};
+
+
 // Schematic previews keep the picker usable without contacting a tile server.
 const previews={
   positron:['#eff0ee','#ccdde4','#ffffff','#d3d8d6'],
@@ -27,7 +41,7 @@ function Preview({id}: { id: string }){
 }
 
 export function BaseMap36({project,change,close,live=false,local=false}: {
-  project: LegacyRecord;
+  project: BaseMap36Project;
   change: (action: string, value: unknown) => void;
   close: () => void;
   local?: boolean;
@@ -40,14 +54,14 @@ export function BaseMap36({project,change,close,live=false,local=false}: {
   const initial=local?{...defaultBase,source:'earth',transparency:69}:defaultBase;
   const [base,update]=useState(()=>project.baseMap??(supported?{...initial,source:'maplibre'}:initial));
   const [visible,show]=useState(project.background&&project.coverage);
-  const patch=(value: LegacyRecord)=>update((previous: LegacyRecord)=>({...previous,...value}));
+  const patch=(value: LegacyRecord)=>update(previous=>({...previous,...value}));
   const source=visible?base.source:'none';
   const choose=(next: string)=>{
     show(next!=='none');
     if(next!=='none')patch({source:next});
   };
-  const active=project.layers.find((l: LegacyRecord)=>l.active);
-  const opacity=active.opacity*(visible?1-base.transparency/100:1);
+  const active=project.layers.find((l: BaseMap36LayerItem)=>l.active);
+  const opacity=active!.opacity*(visible?1-base.transparency/100:1);
   useLayoutEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -119,7 +133,7 @@ export function BaseMap36({project,change,close,live=false,local=false}: {
       <fieldset disabled={!visible}>
         {!live&&<div className="base36-row">
           {[['labels','Place names'],['rivers','Rivers'],['monochrome','Monochrome']].map(([key,label])=>
-            <label key={key}><input type="checkbox" id={'base36-'+key} checked={base[key]}
+            <label key={key}><input type="checkbox" id={'base36-'+key} checked={base[key as keyof typeof base] as boolean}
               onChange={e=>patch({[key]:e.target.checked})}/>{t(label)}</label>)}
         </div>}
         <label htmlFor="base36-slider">{t(live?'Current Transparency':'Change Map Transparency')}

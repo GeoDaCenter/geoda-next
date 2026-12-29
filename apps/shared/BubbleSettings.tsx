@@ -1,18 +1,51 @@
+import type {Map33Theme} from './Map33.tsx';
 import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
 import {legendImage,legendLabel} from './Map33.tsx';
 import {usePlotText} from './locale.tsx';
 
-export function categoryCodes(color: LegacyRecord){
+type BubbleSettingsColor = {
+  classes: number[];
+  theme: {legend: BubbleSettingsLegendItem[]; method: string; field: string};
+};
+
+type BubbleSettingsOptions = {
+  legendBackground?: string;
+  displayDigits: number;
+  scientific: boolean;
+};
+
+type BubbleSettingsLegendItem = {
+  count: number;
+  label: string;
+  color: string;
+};
+
+type BubbleSettingsSpec = {
+  theme: {field: string; legend: BubbleSettingsLegendItem[]};
+  style: LegacyRecord;
+};
+
+type BubbleSettingsStyle = {
+  axisDigits: number;
+  axisFixed: boolean;
+  displayDigits: number;
+  legendFixed?: boolean;
+  scientific: boolean;
+  legendBackground?: string;
+};
+
+
+export function categoryCodes(color: BubbleSettingsColor){
   return color.classes.map((i: number)=>color.theme.legend[i].label==='No data'?null:i+1);
 }
 
-export function legendSpec(color: LegacyRecord,options: LegacyRecord,background: string,t: (text: string) => string){
+export function legendSpec(color: Pick<BubbleSettingsColor,"theme">,options: BubbleSettingsOptions,background: string,t: (text: string) => string){
   const {theme}=color;
-  const style={colors:theme.legend.map((c: LegacyRecord)=>c.color),background:options.legendBackground??background,
+  const style={colors:theme.legend.map((c: BubbleSettingsLegendItem)=>c.color),background:options.legendBackground??background,
     precision:options.displayDigits,scientific:options.scientific};
-  const legend=theme.legend.map((c: LegacyRecord)=>{
+  const legend=theme.legend.map((c: BubbleSettingsLegendItem)=>{
     const at=c.label.indexOf(' · ');
     const label=theme.method==='stddev'&&at>0?t(c.label.slice(0,at))+c.label.slice(at):c.label==='No data'?t(c.label):c.label;
     if(['box15','box30'].includes(theme.method))
@@ -21,11 +54,11 @@ export function legendSpec(color: LegacyRecord,options: LegacyRecord,background:
   });
   return {theme:{...theme,legend,mapStyle:style},style};
 }
-export function formattedLabel(spec: LegacyRecord,label: string){
-  return legendLabel(spec.theme,label,undefined,spec.style);
+export function formattedLabel(spec: BubbleSettingsSpec,label: string){
+  return legendLabel(spec.theme as Map33Theme,label,undefined,spec.style);
 }
 
-export function legendPng(spec: LegacyRecord,title: string){
+export function legendPng(spec: BubbleSettingsSpec,title: string){
   const canvas=legendImage({...spec.theme,field:title||spec.theme.field},spec.style);
   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
 }
@@ -33,7 +66,7 @@ export function legendPng(spec: LegacyRecord,title: string){
 export function BubbleSettings({panel,close,style,set,scale,resize,field,rename,save,copy,background}: {
   panel: string;
   close: () => void;
-  style: LegacyRecord;
+  style: BubbleSettingsStyle;
   set: (patch: LegacyRecord) => void;
   scale: number;
   resize: (index: number) => void;

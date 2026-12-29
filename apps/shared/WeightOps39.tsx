@@ -3,13 +3,28 @@ import {matrixOperation} from './matrixOps.mjs';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
+type WeightOps39Entry = LegacyRecord & {
+  id: string;
+  name: string;
+};
+
+type WeightOps39Entries = LegacyRecord & {
+  id: string;
+};
+
+type WeightOps39Params = LegacyRecord & {
+  ties?: string;
+  tieSeed?: number;
+};
+
+
 const names={intersection:'Intersection',union:'Union',inclusive:'Make Symmetric',mutual:'Make Symmetric'};
 
 // Mirror Weights Manager's selected-row operations without changing the
 // active weights when a second (or subsequent) matrix is checked.
 export function WeightOperations({entry,entries,busy,create,selected}: {
-  entry: LegacyRecord;
-  entries: LegacyRecord[];
+  entry: WeightOps39Entry;
+  entries: WeightOps39Entries[];
   busy: boolean;
   create: (value: LegacyRecord) => void;
   selected: string[];
@@ -51,7 +66,7 @@ export function WeightOperations({entry,entries,busy,create,selected}: {
   </fieldset>;
 }
 
-export function TieSettings({params,edit}: { params: LegacyRecord; edit: (value: LegacyRecord) => void }){
+export function TieSettings({params,edit}: { params: WeightOps39Params; edit: (value: LegacyRecord) => void }){
   const t=usePlotText();
   return <>
     <label>{t('Ties at k')}<select id="ties39" value={params.ties||'source'} onChange={e=>edit({ties:e.target.value})}>

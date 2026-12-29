@@ -5,7 +5,40 @@ import {usePlotText} from './locale.tsx';
 import {quantileOptions} from './view-state.cjs';
 import {expandedColumns,groupOf,periodLabel} from './time20.mjs';
 
-export function joinWarning(kind: string,fields: string[],columns: LegacyRecord){
+export type Lisa29Data = StudyData & {
+  x: string;
+  y: string;
+};
+
+type Lisa29Options = {
+  quantiles: Lisa29BinItem[];
+  noColocation: boolean;
+  upperTail: boolean;
+};
+
+type Lisa29Time = {
+  labels: string[];
+  groups: Lisa29GroupItem[];
+  index: number;
+};
+
+type Lisa29GroupItem = {
+  fields: string[];
+};
+
+type Lisa29Warning = {
+  message: string;
+  n?: number;
+};
+
+type Lisa29BinItem = {
+  field: string;
+  k: number;
+  at: number;
+};
+
+
+export function joinWarning(kind: string,fields: string[],columns: Record<string, number[]>){
   if(kind!=='joinBi'||fields.length!==2)return null;
   const [x,y]=fields;
   if(x===y)return {message:'Choose two different binary variables.'};
@@ -15,16 +48,16 @@ export function joinWarning(kind: string,fields: string[],columns: LegacyRecord)
   for(let i=0;i<a.length;i++)if(a[i]===1&&b[i]===1)n++;
   return n?{n,message:'{n} locations overlap. Choose Co-location Join Count or two non-overlapping variables.'}:null;
 }
-function choices(data: StudyData,quantile: boolean){
+function choices(data: Lisa29Data,quantile: boolean){
   return Object.keys(data.columns).filter(f=>quantile||data.columns[f].every((v)=>v==null||v===0||v===1));
 }
-export function initial29(data: StudyData,time: unknown,kind: string){
+export function initial29(data: Lisa29Data,time: unknown,kind: string){
   if(kind==='joinCo'||kind==='quantileMulti')return [];
   const names=choices(data,kind==='quantileLocal');
   const ordered=[...new Set([data.x,data.y,...names].filter(k=>names.includes(k)))];
   return ordered.slice(0,kind==='joinBi'?2:1);
 }
-export function ready29(kind: string,fields: string[],options: LegacyRecord){
+export function ready29(kind: string,fields: string[],options: Lisa29Options){
   if(kind==='joinBi')return fields.length===2&&fields[0]!==fields[1];
   if(kind.startsWith('quantile'))return !!quantileOptions(kind,fields,options as Parameters<typeof quantileOptions>[2]);
   if(kind==='joinCo')return fields.length>=2;
@@ -35,7 +68,7 @@ export function ready29(kind: string,fields: string[],options: LegacyRecord){
 function BinaryColumn({names,field,time,index,onChange}: {
   names: string[];
   field: string;
-  time: LegacyRecord;
+  time: Lisa29Time;
   index: number;
   onChange: (v: string) => void;
 }){
@@ -56,7 +89,7 @@ function BinaryColumn({names,field,time,index,onChange}: {
         {options.map(f=><option key={f} value={f}>{periodLabel(time,f)}</option>)}
       </select>
     </label>
-    {!!time?.groups.some((g: LegacyRecord)=>g.fields.some((f: string)=>allowed.has(f)))&&<label>{t('Time')}
+    {!!time?.groups.some((g: Lisa29GroupItem)=>g.fields.some((f: string)=>allowed.has(f)))&&<label>{t('Time')}
       <select data-join-period={index} value={at} onChange={e=>{
         const period=+e.target.value;
         if(group&&!allowed.has(group.fields[period]))return;
@@ -114,14 +147,14 @@ const css=`
 }
 `;
 export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: {
-  data: StudyData;
-  time: LegacyRecord;
+  data: Lisa29Data;
+  time: Lisa29Time;
   kind: string;
   fields: string[];
   onChange: (v: string[]) => void;
-  options: LegacyRecord;
+  options: Lisa29Options;
   update: (value: LegacyRecord) => void;
-  warning: LegacyRecord | null;
+  warning: Lisa29Warning | null;
 }){
   const t=usePlotText();
   const quantile=kind.startsWith('quantile');
@@ -136,7 +169,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: 
   const label=(f: string)=>periodLabel(time,f);
   const valid=Number.isInteger(bin.k)&&bin.k>=2&&bin.k<=100&&bin.at>=1&&bin.at<=bin.k;
   const duplicate=fields.some((f,i)=>f===source&&(!quantile||(bins[i].k===bin.k&&bins[i].at===bin.at)));
-  const conflict=quantile&&(!bin.field?.trim()||/^(JC|NN|PP_VAL)$/i.test(bin.field.trim())||multi&&bins.some((q: LegacyRecord)=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
+  const conflict=quantile&&(!bin.field?.trim()||/^(JC|NN|PP_VAL)$/i.test(bin.field.trim())||multi&&bins.some((q: Lisa29BinItem)=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
   function add(){
     if(quantile){
       const next=[...bins,{...bin,field:bin.field.trim()}];
@@ -193,7 +226,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: 
     </label>:fields.map((field,i)=><BinaryColumn key={i} {...{field,names,time}} index={i}
       onChange={name=>onChange(fields.map((v,j)=>i===j?name:v))}/> )}
     {kind==='joinBi'&&<button id="swap88" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>}
-    {warning&&<div role="status" data-join-warning="">{t(warning.message).replace('{n}',warning.n)}</div>}
+    {warning&&<div role="status" data-join-warning="">{t(warning.message).replace('{n}',String(warning.n))}</div>}
     {quantile&&<div className="lisa29-quantiles">
       <label>{t("Number of Quantiles")}<input id="lisa29-k" type="number" min={2} max={100} value={bin.k||''} onChange={e=>{
         const k=+e.target.value;

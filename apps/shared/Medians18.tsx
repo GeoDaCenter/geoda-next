@@ -7,19 +7,51 @@ import { SaveHierarchy } from './Hierarchy18.tsx';
 export const pamDefaults=(sdoh: boolean)=>({
   method:'pam',centroid:sdoh?3435:0, initialization:'lab', seed:123456789
 });
-export const pamInput=(base: LegacyRecord,params: LegacyRecord)=>({
+export const pamInput=(base: LegacyRecord,params: Partial<Medians18Options>)=>({
   ...base,...(params.method==='classic'?{explain:true,seedRows:params.seedRows||[],fastSwap:'off'}:{}),
   ...(params.method==='clarans'?{}:{initialization:params.initialization}),
-  ...(params.method==='clara'||params.method==='clarans'?{method:params.method,samples:+params.samples,sampling:+params.sampling,seed:params.seed}:{}),
+  ...(params.method==='clara'||params.method==='clarans'?{method:params.method,samples:+params.samples!,sampling:+params.sampling!,seed:params.seed}:{}),
   ...(params.method==='clara'?{keepMedoids:params.keepMedoids}:{}),
   ...(params.centroid?{centroid:params.centroid}:{}),
   ...(params.initialization==='lab'?{seed:params.seed}:{})
 });
 import {samplingDefaults} from './analysisViews.cjs';
+
+
+export type Medians18Options = {
+  seedRows: number[];
+  method: string;
+  centroid: number;
+  samples: number;
+  sampling: number;
+  keepMedoids: boolean;
+  initialization: string;
+  seed: number;
+};
+
+type MedianDistances = {
+  groupSS?: number[];
+  groups: number[];
+  betweenRatio?: number;
+  ratio: number;
+  within: number;
+  total: number;
+};
+
+export type Medians18Result = {
+  sampling: {scores: number[]; method: string; samples: number};
+  metrics: {sizes: number[]};
+  pamSteps: React.ComponentProps<typeof PamTrace48>['trace'];
+  values: number[];
+  distances: MedianDistances;
+  medoids: number[];
+  coordinatesOfMedoids: number[][];
+};
+
 export {samplingDefaults};
 export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
-  options: LegacyRecord;
-  change: (value: LegacyRecord) => void;
+  options: Medians18Options;
+  change: (value: Medians18Options) => void;
   n: number;
   k: number;
   keys: string[];
@@ -84,9 +116,9 @@ export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
 }
 
 export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,points}: {
-  d: LegacyRecord;
+  d: MedianDistances;
   sizes: number[];
-  labels: string[];
+  labels: number[];
   selected: Set<number>;
   onSelect: SelectSlots;
   medoids?: number[];
@@ -121,11 +153,11 @@ export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,p
 }
 export function PamSummary({data,result:r,run,selected,onSelect,compute,output}: {
   data: StudyData;
-  result: LegacyRecord;
+  result: Medians18Result;
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;
-  compute: (event: React.MouseEvent<HTMLButtonElement>, slots: number[]) => void;
+  compute: (event: React.MouseEvent<HTMLButtonElement>, slots: number[][]) => void;
   output: [string, (value: string) => void];
 }){
   const t=usePlotText();

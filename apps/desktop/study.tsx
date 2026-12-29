@@ -1,13 +1,24 @@
+import type {StudyState} from '../shared/Study.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/appearance.mjs';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Study } from '../shared/Study.tsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
+
+export type StudySnapshot = StudyState & {
+  kind: string;
+  output?: StudyState['output'];
+  epoch: number;
+  version: number;
+  owner: number;
+  closedMaps: string[];
+};
+
 window.study.onLisaMap(readLisaMap);
 function View() {
-  const [s, set] = useState<LegacyRecord | null>(null);
-  useEffect(() => window.study.subscribe((next: LegacyRecord)=>set(prev=>next.kind==='mapOutput'&&!next.output?
+  const [s, set] = useState<StudySnapshot | null>(null);
+  useEffect(() => window.study.subscribe((next: StudySnapshot)=>set(prev=>next.kind==='mapOutput'&&!next.output?
     {...next,output:prev?.output}:next)), []);
   if (!s) return null;
   return (
@@ -21,7 +32,7 @@ function View() {
       mapReady={()=>window.study.mapReady(s.epoch,s.version)}
       record={(...[fields,options,summary])=>window.study.record(s.epoch,s.version,fields,options,summary)}
       state={s}
-      send={(b: number) => window.study.brush(s.epoch, b)}
+      send={(b: LegacyRecord) => window.study.brush(s.epoch, b)}
       query={(spec: LegacyRecord) => window.study.query(s.epoch, spec)}
       onClose={() => window.close()}
     />

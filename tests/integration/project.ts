@@ -10,7 +10,7 @@ async function run() {
   const { scene, epoch } = await core.open([new File([blob], 'joined.geojson')]);
   const { x, y, field, method, k } = fixture.theme;
   const themed = await core.command({ op: 'theme', x, y, field, method, k, epoch });
-  const slots = fixture.selected.map((key: number) => scene.keys.indexOf(key)).sort((a: number,b: number) => a-b);
+  const slots = fixture.selected.map((key: string) => scene.keys.indexOf(key)).sort((a: number,b: number) => a-b);
   const state = await core.command({ op: 'restore', slots, epoch });
   const keys = Array.from(state.selected, (i) => scene.keys[i]).sort();
   function same(actual: unknown, expected: unknown, field: string) {

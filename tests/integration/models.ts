@@ -1,3 +1,4 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {PartitionResult} from '../../apps/shared/modelResults.ts';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import gmmModels from '../../apps/shared/gmm.json';
@@ -5,6 +6,14 @@ import { mount } from '../../apps/web/app.tsx';
 import { witnesses } from '../../tools/witness.cjs';
 import drive from './drive-models.cjs';
 import { checkControls } from './plot-controls.ts';
+
+
+type ModelsSpec = LegacyRecord & {
+  options: LegacyRecord & {robust: number};
+  model: string;
+};
+
+
 const post = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 let step = 'open';
 const fail = (e: Error) => post({ error: step + ' ' + String(e.stack || e) });
@@ -22,7 +31,7 @@ async function wait(fn: () => unknown, label: string) {
   }
   throw Error('Timed out ' + label);
 }
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const response = await (await fetch('./Chicago.geojson')).blob();
   const { features } = JSON.parse(await response.text());
   const places = witnesses(features);
@@ -79,8 +88,9 @@ async function run(ctx: LegacyRecord) {
   await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
   await ctx.settled();
   check(ctx.boxes.length === 6, 'LISA workspace');
-  const report: {plots: LegacyRecord; links: LegacyRecord; existingViews: number; teaching: typeof teaching; translations?: LegacyRecord; advanced?: LegacyRecord; phase2?: LegacyRecord; [key: string]: unknown} = { plots: {}, links: {}, existingViews: 7, teaching };
-  ctx.observeStudy((spec: LegacyRecord, result: LegacyRecord) => {
+  const report: {plots: Record<string, LegacyRecord>; links: Record<string, unknown[]>; existingViews: number; teaching: typeof teaching; translations?: Record<string, number>; advanced?: Record<string, number>; phase2?: LegacyRecord; [key: string]: unknown} = { plots: {}, links: {}, existingViews: 7, teaching };
+  ctx.observeStudy((request, result) => {
+    const spec=request as ModelsSpec;
     report[spec.options?.robust ? spec.model + '_' + spec.options.robust : spec.model] = result;
   });
   check(ctx.state().scene.keys.join() === features.map((f: LegacyRecord) => f.id).join(), 'Chicago rows');
@@ -101,7 +111,7 @@ async function run(ctx: LegacyRecord) {
     check(image.width===baseline.width&&image.height===baseline.height,"map dimensions changed");
     const paper=document.documentElement.dataset.appearance==='dark'?[20,29,39]:[255,255,255];
     for (const view of [0, 4, 5]) {
-      const [width,height]=ctx.boxes[view].fit.map((n:number)=>n*devicePixelRatio);
+      const [width,height]=ctx.boxes[view].fit!.map((n:number)=>n*devicePixelRatio);
       const map = ctx.boxes[view].getBoundingClientRect();
       for (const [i, [u, v]] of places.entries()) {
         const x =
@@ -146,7 +156,7 @@ async function run(ctx: LegacyRecord) {
     for (const model of models) {
       // Keep the original classroom witness independent of the new estimators.
       const extra = kind === 'regression' && !['ols', 'lag', 'error'].includes(model);
-      const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons;
+      const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons as Record<string, number>;
       lessons[model] = await drive(kind, 'run', model);
       if (kind === 'regression' && !extra && model !== 'error') {
         await drive(kind, 'select');

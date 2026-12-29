@@ -1,14 +1,28 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState} from 'react';
+
+type Histograms108Matrix = Histograms108Result['matrix'];
+
+type Histograms108Result = import('./Weights22.tsx').Weights22Result;
+
+type Histograms108Compare = {
+  base: Histograms108Result;
+  other?: Histograms108Result;
+  busy?: boolean;
+  error?: string;
+};
+
+type Histograms108Other = Histograms108Result;
+
 
 const label=(k: string)=>k.slice(0,1).toUpperCase()+k.slice(1);
 const fmt=(n: number)=>n.toLocaleString('en-US',{maximumFractionDigits:2});
 
-function summary(matrix: LegacyRecord){
+function summary(matrix: Histograms108Matrix){
   const frequency=new Map(),sparse: number[]=[];
-  matrix.neighbors.forEach((row: LegacyRecord,i: number)=>{
+  matrix.neighbors.forEach((row: number[],i: number)=>{
     const k=row.length;
     frequency.set(k,(frequency.get(k)||0)+1);
     if(k<=1)sparse.push(i);
@@ -19,7 +33,7 @@ function summary(matrix: LegacyRecord){
   return {sparse,modes};
 }
 
-function Stats({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
+function Stats({result,onSelect}: { result: Histograms108Result; onSelect: SelectSlots }){
   const t=usePlotText();
   const {matrix,entry}=result;
   const s=entry.summary;
@@ -33,10 +47,10 @@ function Stats({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots 
   </div>;
 }
 
-function Difference({pair,selected,onSelect}: { pair: LegacyRecord[]; selected: number[]; onSelect: SelectSlots }){
+function Difference({pair,selected,onSelect}: { pair: Histograms108Result[]; selected: number[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const [rook,queen]=pair.map(p=>p.matrix.neighbors);
-  const changed=useMemo(()=>rook.flatMap((row: LegacyRecord,i: number)=>row.length===queen[i].length?[]:[i]),[rook,queen]);
+  const changed=useMemo(()=>rook.flatMap((row: number[],i: number)=>row.length===queen[i].length?[]:[i]),[rook,queen]);
   const cells=new Map();
   for(const i of selected){
     const key=rook[i].length+' / '+queen[i].length;
@@ -62,25 +76,11 @@ function Difference({pair,selected,onSelect}: { pair: LegacyRecord[]; selected: 
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
 export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context,paper}: {
-  Chart: React.ComponentType<LegacyRecord>;
-  query: RunModel;
-  canPreview: boolean;
-  standalone: boolean;
-  result: LegacyRecord;
-  selected: number[];
-  onSelect: SelectSlots;
-  onPreview: SelectSlots;
-  onCancel: () => void;
-  stats: boolean;
-  show: (enabled: boolean) => void;
-  axes: LegacyRecord;
-  barColor: string;
-  intervals: LegacyRecord;
-  context: LegacyRecord;
-  paper: LegacyRecord;
-}){
+  Chart:React.ComponentType<import('./Connectivity22.tsx').HistogramProps>;
+  canPreview:boolean;standalone:boolean;show:(enabled:boolean)=>void;
+} & import('./Connectivity22.tsx').HistogramProps){
   const t=usePlotText();
-  const [compare,set]=useState<LegacyRecord | null>(null);
+  const [compare,set]=useState<Histograms108Compare | null>(null);
   const {entry}=result;
   const paired=compare?.base===result;
   const other=paired?compare.other:null;
@@ -91,8 +91,8 @@ export function Histograms108({Chart,query,canPreview,standalone,result,selected
     set({base:result,busy:true});
     try{
       const kind=entry.kind==='rook'?'queen':'rook';
-      const other=await query({action:'preview',name:label(kind)+' preview',id:entry.id,params:entry.params,kind});
-      if(other.ids.length!==result.ids.length||other.ids.some((v: number,i: number)=>v!==result.ids[i]))throw Error('Record order changed.');
+      const other=await query({action:'preview',name:label(kind)+' preview',id:entry.id,params:entry.params,kind}) as Histograms108Other;
+      if(other.ids.length!==result.ids.length||other.ids.some((v: string,i: number)=>v!==result.ids[i]))throw Error('Record order changed.');
       set({base:result,other});
     }catch(e){set({base:result,error:errorMessage(e)});}
   }

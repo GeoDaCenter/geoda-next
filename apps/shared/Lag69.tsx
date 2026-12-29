@@ -1,9 +1,63 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {calculatorSpec} from './rates19.cjs';
 
-export function LagFormula69({settings,entry,field}: { settings: LegacyRecord; entry: LegacyRecord; field: string }){
+type Lag69Settings = {
+  name: string;
+  x: string;
+  binary: boolean;
+  median: boolean;
+  xAll?: boolean;
+  standard: boolean;
+  diagonal: boolean;
+};
+
+type Lag69Entry = {
+  summary: {weighted: boolean};
+  params: {method: string; family: string; format: string};
+  kind: string;
+};
+
+type Lag69Apply = {
+  fields: {values: number[]; integer: boolean; field: string}[];
+  keys: string[];
+};
+
+type Lag69Client = {
+  weights22: import('./tableTypes.ts').TableWeights;
+};
+
+export type Lag69Data = {
+  terms: Lag69TermItem[];
+  slot: number;
+  id: string;
+  result: number;
+  normalizer: number;
+  idField: string;
+  value: number;
+  reason: string;
+  median: number;
+  standard: boolean;
+  key: string;
+};
+
+
+type Lag69TermItem = {
+  slot: number;
+  key: string;
+  id: string;
+  weight: number;
+  effective: number;
+  value: number;
+  contribution: number;
+};
+
+type Lag69FilterItem = {
+  slot: number;
+};
+
+
+export function LagFormula69({settings,entry,field}: { settings: Lag69Settings; entry: Lag69Entry; field: string }){
   const t=usePlotText();
   const {name,x,binary=false,median=false,xAll=false}=settings;
   const weighted=entry.summary.weighted && (entry.kind!=='distance'||entry.params.method==='average')&&!binary;
@@ -27,11 +81,11 @@ export function LagFormula69({settings,entry,field}: { settings: LegacyRecord; e
 }
 const fmt=(v: number)=>v==null?'—':String(Number(v.toPrecision(8)));
 export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
-  steps: (LegacyRecord & {label:string})[];
-  apply: LegacyRecord;
-  epoch: number;
-  client: LegacyRecord;
-  active: LegacyRecord;
+  steps: {settings:import('./Calculator17.tsx').Calculator17Settings;label:string}[];
+  apply: Lag69Apply;
+  epoch: number|string;
+  client: Lag69Client;
+  active: Set<number>;
   ready: boolean;
   select: (slots: number[]) => void;
 }){
@@ -40,7 +94,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
   const [index,period]=useState(0);
   const [request,inspect]=useState<{slot:number} | {weightId:string}>({slot:0});
   const [input,setInput]=useState('');
-  const [data,setData]=useState<LegacyRecord | null>(null);
+  const [data,setData]=useState<Lag69Data | null>(null);
   const [error,fail]=useState('');
   const [page,setPage]=useState(0);
   const step=steps[index];
@@ -50,17 +104,17 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
     if(!expanded)return;
     let live=true;
     setData(null);fail('');setPage(0);
-    const options={...calculatorSpec(step.settings).options,action:'lagdetail',...request};
-    client.weights22({epoch,options}).then((d: LegacyRecord)=>{
+    const options={...calculatorSpec(step.settings).options,action:'lagdetail' as const,...request};
+    client.weights22({epoch,options}).then((d)=>{
       if(!live)return;
-      if(apply.keys[d.slot]!==d.key||d.terms.some((t: LegacyRecord)=>apply.keys[t.slot]!==t.key)||
+      if(apply.keys[d.slot]!==d.key||d.terms.some((t: Lag69TermItem)=>apply.keys[t.slot]!==t.key)||
           target.values[d.slot]!== (target.integer&&d.result!=null?Math.trunc(d.result):d.result))throw Error('The active data changed. Refresh the preview.');
       setData(d);setInput(d.id);
     }).catch((e: Error)=>{if(live)fail(e.message||String(e));});
     return ()=>{live=false;};
   },[expanded,epoch,step,request,apply]);
-  const neighbors=data?.terms.filter((t: LegacyRecord)=>t.slot!==data.slot).map((t: LegacyRecord)=>t.slot)??[];
-  const terms=data?.terms.slice(page*50,page*50+50);
+  const neighbors=data?.terms.filter((t: Lag69TermItem)=>t.slot!==data.slot).map((t: Lag69FilterItem)=>t.slot)??[];
+  const terms=data?.terms.slice(page*50,page*50+50)??[];
   const find=()=>inspect({weightId:input.trim()});
   return <section className="lag69">
     <div className="controls">
@@ -68,7 +122,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
         {expanded?'▾':'▸'} {tr('Show calculation')}</button>
       {expanded&&steps.length>1&&<select aria-label="Calculation period" id="lag69-period" value={index}
         onChange={e=>period(+e.target.value)}>{steps.map(({label}: { label: string },i)=><option key={i} value={i}>{label}</option>)}</select>}
-      {expanded&&<button type="button" id="lag69-current" disabled={first==null} onClick={()=>inspect({slot:first})}>
+      {expanded&&<button type="button" id="lag69-current" disabled={first==null} onClick={()=>inspect({slot:first!})}>
         {tr('Use selected row')}</button>}
     </div>
     {expanded&&<>
@@ -93,7 +147,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
               <span role="columnheader">{step.settings.x}</span>
               {!data.median&&<><span role="columnheader">{tr('Weight')}</span>{data.standard&&<span role="columnheader">{tr('Effective')}</span>}<span role="columnheader">{tr('Product')}</span></>}
             </div>
-            {terms.map((t: LegacyRecord)=><div role="row" key={t.slot} data-focal={t.slot===data.slot} data-term69={t.id}
+            {terms.map((t: Lag69TermItem)=><div role="row" key={t.slot} data-focal={t.slot===data.slot} data-term69={t.id}
                 data-weight={t.weight??''} data-effective={t.effective??''}
                 data-value={t.value??''} data-product={t.contribution??''}>
               <span role="cell"><button type="button" disabled={!ready} aria-pressed={active.has(t.slot)}

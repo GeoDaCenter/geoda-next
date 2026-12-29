@@ -1,9 +1,21 @@
+import type {RatePair64Raw} from './RatePair64.tsx';
 import type {SelectionMode, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {Band64,ReferenceRate,rateHeading64} from './RatePair64.tsx';
 import {compare124} from './rates124.mjs';
 import {rateTools} from './rates19.cjs';
 import {usePlotText} from './locale.tsx';
+
+type Pair124Result = PairMap & {
+  groups: {label: string; slots: number[]}[];
+  values: number[];
+  weightsName: string;
+};
+
+type PairMap = {
+  map: {legend: {label: string; color: string}[]};
+};
+
 
 export function PairControls124({weightNames=[],kind,source,choose,current,busy,reset,compare}: {
   weightNames?: string[];
@@ -37,7 +49,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
   raw: LegacyRecord;
   kind: string;
   source: string;
-  result: LegacyRecord;
+  result: Pair124Result;
   classification: string;
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -52,7 +64,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
   const right=result.weightsName||queen;
   const box=['box15','box30'].includes(classification);
   const names=['Lower outlier','Q1','Q2','Q3','Q4','Upper outlier'];
-  const band=(m: LegacyRecord,k: number)=>box?t(names[k]):label(m.map.legend[k].label);
+  const band=(m: PairMap,k: number)=>box?t(names[k]):label(m.map.legend[k].label);
   const added=box?transitions.filter(t=>t.to===5).flatMap(t=>t.slots):[];
   return <div data-pair124="" data-source={source}>
     <div className="match64">
@@ -64,7 +76,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         onClick={e=>onSelect?.(added,mode(e))}>{t('New upper outliers')} · {added.length}</button>}
     </div>
     <div className="pair64">
-      <ReferenceRate method={['rate','eb'].includes(source)?source:kind} title={left+' · '+heading} raw={raw} spatial>{children}</ReferenceRate>
+      <ReferenceRate method={['rate','eb'].includes(source)?source:kind} title={left+' · '+heading} raw={raw as RatePair64Raw} spatial>{children}</ReferenceRate>
       <section data-side124="1" aria-label={right}>
         <h3>{right} <small>· {heading}</small></h3>
         <div className="rate-pane">
@@ -79,7 +91,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         {transitions.map(({from,to,slots})=><button type="button" key={from+'-'+to}
           data-shift124={from+'-'+to} data-n={slots.length}
           aria-pressed={slots.every((i: number)=>selected.has(i))} onClick={e=>onSelect?.(slots,mode(e))}>
-          {band(raw,from)} → {band(result,to)} · {slots.length}
+          {band(raw as PairMap,from)} → {band(result,to)} · {slots.length}
         </button>)}
       </div>
     </details>}

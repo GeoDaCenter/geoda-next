@@ -1,10 +1,19 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {components120,units120} from './components120.mjs';
 
+type Threshold120Warning = {
+  summary: {links: number; islands: number; n: number};
+  edit: {params: {threshold: number}};
+  minimum: number;
+};
+
+type Threshold120Result = import('./Weights22.tsx').Weights22Result;
+
+
 export function Threshold120({warning,epsg,onClose,onCreate}: {
-  warning: LegacyRecord;
+  warning: Threshold120Warning;
   epsg: number;
   onClose: () => void;
   onCreate: () => void;
@@ -34,7 +43,7 @@ export function Threshold120({warning,epsg,onClose,onCreate}: {
   </dialog>;
 }
 
-export function Components120({result,selected,onSelect}: { result: LegacyRecord; selected: number[]; onSelect: SelectSlots }){
+export function Components120({result,selected,onSelect}: { result: Threshold120Result; selected: number[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const {matrix,entry,ids}=result;
   const components=useMemo(()=>components120(matrix.neighbors),[matrix]);

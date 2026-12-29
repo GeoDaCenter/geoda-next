@@ -1,9 +1,17 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import {selectionPixels} from './plot-pixels.cjs';
 import drive from './drive-models.cjs';
-import type {LegacyRecord} from '../../apps/shared/types.ts';
 // One real browser workspace, six heterogeneous views open at the same time.
 // This extra probe is independent of the frozen 24-window workload.
 import { mount } from '../../apps/web/app.tsx';
+
+
+type PlotWorkspaceWorker = {
+  restarts: number;
+  dedicated: boolean;
+  wasm: boolean;
+};
+
 
 const kinds = ['box', 'pcp', 'matrix', 'conditional', '3d', 'lowess'];
 const rows = DENSE_PLOTS ? 100000 : 77;
@@ -28,7 +36,7 @@ async function wait(fn: () => unknown, label: string) {
       kinds.map((k) => k + '=' + plot(k)?.dataset.renderer + ':' + plot(k)?.dataset.selected).join(' ')
   );
 }
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const name = DENSE_PLOTS ? 'Points' : 'Chicago';
   const data = await (await fetch('./' + name + '.geojson')).json();
   // Expose coordinates as two additional numeric columns for 3D/facets.
@@ -79,7 +87,7 @@ async function run(ctx: LegacyRecord) {
   }
   await select(5);
   const selected = await read();
-  const plots: Record<string,LegacyRecord> = {};
+  const plots: Record<string,Record<string, number>> = {};
   for (const k of kinds) {
     const a = before[k],
       b = selected[k];
@@ -92,7 +100,7 @@ async function run(ctx: LegacyRecord) {
     plots[k as keyof typeof plots] = { primitives: a.primitives, ink: a.ink, orange: b.orange, highlights, uploads: b.uploads };
   }
   const report: {
-    rows: number; setupMs: number; plots: typeof plots; devices: number; worker: LegacyRecord;
+    rows: number; setupMs: number; plots: typeof plots; devices: number; worker: PlotWorkspaceWorker;
     brushes?: {slot: number; hashes: Record<string, number>}[];
     fallback?: {views: number; slot: number};
   } = { rows, setupMs, plots, devices: devices.size, worker: ctx.workerInfo() };

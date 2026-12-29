@@ -1,3 +1,4 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Exercise the actual React workspace under adapter unavailability, followed
 // by a real device retry. Fault injection is confined to this test bundle.
@@ -14,7 +15,7 @@ async function until(predicate: () => unknown, label: string) {
 }
 async function run() {
   Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
-  let ctx!: LegacyRecord;
+  let ctx!: BrowserContext;
   await mount((session) => { ctx = session; });
   await until(() => find('.alert')?.textContent.includes('Table and statistics') &&
     (find('tbody') as HTMLTableElement)?.rows.length === 85, 'table mode');

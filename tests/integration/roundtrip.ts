@@ -1,6 +1,9 @@
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
+
+
 // This runs inside the same app and uses the same GPU/table probes as browser.ts.
-export async function roundtrip(ctx: LegacyRecord, { check, until, q, frame, test, brush, records, report }: {
+export async function roundtrip(ctx: BrowserContext, { check, until, q, frame, test, brush, records, report }: {
   check(condition: unknown, label: string): void;
   until(test: () => unknown): Promise<void>;
   q(selector: string): HTMLElement & {value?: string | number};

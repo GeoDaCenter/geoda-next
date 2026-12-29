@@ -1,3 +1,6 @@
+import type {Lisa26Time} from './Lisa26.tsx';
+import type {StudyGeometry} from './types.ts';
+import type {Neighbor28Result} from './Neighbor28.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useLayoutEffect,useState} from 'react';
@@ -28,7 +31,99 @@ import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.tsx';
 import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {InferenceSettings} from './InferenceSettings.tsx';
 
-function SaveLinked({model,host,close}: { model: LegacyRecord; host: LegacyRecord; close: () => void }){
+type LisaOutput = {
+  renderer: 'lisa';
+  keys: string[];
+  result: React.ComponentProps<typeof Panel>['result'];
+  geo: React.ComponentProps<typeof Panel>['geo'];
+  view: React.ComponentProps<typeof Panel>['view'] & {
+    cores: number[];
+    cutoff: number;
+    floor: number;
+    neighborless: number;
+  };
+  saveInfo: {
+    choices: React.ComponentProps<typeof LisaSaveFields>['save'];
+    title: string;
+    join: boolean;
+    columns: string[];
+  };
+  variables: React.ComponentProps<typeof ConditionalVariables>['variables'];
+  split: React.ComponentProps<typeof AxisEditor>['split'] & {
+    recipe: React.ComponentProps<typeof Precision>['recipe'] & {conditionalWindow?: boolean};
+    axes: React.ComponentProps<typeof BreakOptions>['axes'];
+  };
+  type: string;
+  paired: boolean;
+  weightsLabel?: string;
+  graphSpec: import('./LisaConnectivity.tsx').LisaConnectivityDisplay['graphSpec'];
+  periodIssue: React.ComponentProps<typeof LisaPeriodNotice>['issue'];
+  syncFields: boolean[];
+  sync: boolean;
+  syncSecond: boolean;
+  correction: React.ComponentProps<typeof InferenceSettings>['correction'];
+  colors?: {cluster: string[]; significance: string[]};
+};
+type StatOutput = {renderer: 'stat'} & React.ComponentProps<typeof CartogramOutline>['model'];
+type MapOutput = LegacyRecord & {
+  keys: string[];
+  title: string;
+  shape?: string;
+  status?: boolean;
+  mapGraph?: LegacyRecord;
+} & (
+    | LisaOutput
+    | StatOutput
+    | {renderer: 'validationReport'; text: string}
+    | {renderer: 'regressionReport'; text: string}
+    | ({renderer: 'averagesReport'} & React.ComponentProps<typeof AverageReport>['model'])
+    | ({renderer: 'localParallel'; probe: boolean; columns: StudyData['columns']} & Neighbor28Result)
+    | {renderer: 'localScatter'; probe: boolean; result: React.ComponentProps<typeof Scatter>['result']}
+    | {
+        renderer: 'rate';
+        result: React.ComponentProps<typeof RateMap>['result'] &
+          React.ComponentProps<typeof Band64>['result'];
+        method: string;
+        fields: string[];
+        spatial: boolean;
+        geometry: StudyGeometry[];
+      }
+    | ({renderer: 'neighbor'} & Pick<
+        React.ComponentProps<typeof MatchMap>,
+        'geo' | 'network' | 'result'
+      >)
+  );
+export type OutputMapModel = MapOutput;
+
+
+type OutputMapHost = LegacyRecord & {
+  infer: (arg1: LegacyRecord) => Promise<unknown>;
+};
+
+type OutputMapState = import('./Study.tsx').StudyState;
+
+type OutputMapDialog = LegacyRecord & {
+  page: string;
+  model: OutputMapModel;
+  axis?: string;
+};
+
+type OutputMapControls = LegacyRecord & {
+  save: (arg1: string) => void;
+  colors: () => void;
+};
+
+type OutputMapPanel = LegacyRecord & {
+  view?: LegacyRecord;
+};
+
+type OutputMapRow = LegacyRecord & {
+  i: number;
+  paletteIndex?: number;
+};
+
+
+function SaveLinked({model,host,close}: { model:LisaOutput; host: OutputMapHost; close: () => void }){
   const t=usePlotText();
   const {title,choices,join,columns}=model.saveInfo;
   const heading=['getis','getisStar'].includes(model.result.kind)?getisSaveTitle(model.result,t):t(title);
@@ -64,12 +159,12 @@ function SaveLinked({model,host,close}: { model: LegacyRecord; host: LegacyRecor
 }
 
 export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}: {
-  model: LegacyRecord;
-  state: LegacyRecord;
+  model: OutputMapModel;
+  state: OutputMapState;
   record: RecordView;
   outputVersion: number;
-  owner: string;
-  epoch: number;
+  owner: number;
+  epoch: number|string;
   run: RunModel;
   selected: number[];
   onSelect: SelectSlots;
@@ -78,24 +173,25 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   mapReady: () => void;
 }){
   const t=usePlotText();
-  const host=React.useContext(MapHost);
+  const host=React.useContext(MapHost) as OutputMapHost;
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
   const [pending,wait]=useState(false);
-  const [dialog,show]=useState<LegacyRecord | null>(null);
+  const [dialog,show]=useState<OutputMapDialog | null>(null);
   const opened=dialog?.model===m?dialog.page:null;
   const close=()=>show(null);
   const links={onSelect,onPreview,onCancel};
   const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(!!opened||pending,undefined,undefined,t);
-  const controls=React.useRef<LegacyRecord>(null);
+  const controls=React.useRef<OutputMapControls>(null);
   const connectivity=useLisaConnectivity();
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
   const appearance=useLisaAppearance(shape,setShape,status,setStatus);
-  const [colors,changeColors]=useState(m.colors);
+  const [colors,changeColors]=useState(()=>m.renderer==='lisa'?m.colors:undefined);
+  const [statColors,changeStatColors]=useState<Record<number,string>>(()=>m.renderer==='stat'?m.colors:{});
   const [error,warn]=useState('');
   const images=useMatchImages(epoch,warn);
   const id=epoch+'/'+owner;
-  const panel: LegacyRecord={...m,caption:m.title,status,selected,shape,setShape,...links};
+  const panel: OutputMapPanel={...m,caption:m.title,status,selected,shape,setShape,...links};
   useLayoutEffect(()=>{
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
@@ -112,14 +208,14 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     <ReportTextArea title={m.title} name="Spatial-Validation" text={m.text} epoch={epoch} height="calc(100% - 50px)"/>
   </section>;
   if(m.renderer==='regressionReport')return <RegressionReport text={m.text} epoch={epoch}/>;
-  if(m.renderer==='averagesReport')return <AverageReport model={m as React.ComponentProps<typeof AverageReport>['model']} epoch={epoch}/>;
+  if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>
-    <Parallel28 data={m as StudyData} result={m} probe={m.probe} selected={selected} {...links}/>
+    <Parallel28 data={m} result={m} probe={m.probe} selected={selected} {...links}/>
   </section>;
   if(m.renderer==='localScatter')return <section className="xp-root lisa-root" data-linked-scatter="">
     <style>{style+lisaCss}</style>
-    <Scatter {...m as React.ComponentProps<typeof Scatter>} selected={selected} {...links}/>
+    <Scatter {...m} selected={selected} {...links}/>
   </section>;
   if(m.renderer==='rate'){
     const active=new Set(selected);
@@ -148,12 +244,12 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   }
   if(m.renderer==='stat'&&m.style.cartogram)return <>
     <style>{statCss}</style>
-    <CartogramOutline {...{state,run,record}} model={m} Panel={StatPanel} {...{selected,links,epoch,owner}}/>
+    <CartogramOutline {...{state:state as React.ComponentProps<typeof CartogramOutline>["state"],run,record}} model={m} Panel={StatPanel} {...{selected,links,epoch,owner}}/>
   </>;
   if(m.renderer==='stat')return <div className="stat-view" data-compact="true">
     <style>{statCss}</style><section>
-      <StatPanel {...m as React.ComponentProps<typeof StatPanel>} selected={new Set(selected)} links={links} values={m.style.values} compare
-        sharedColors={colors?[colors,changeColors]:undefined}/>
+      <StatPanel {...m} selected={new Set(selected)} links={links} values={m.style.values} compare
+        sharedColors={statColors?[statColors,changeStatColors]:undefined}/>
     </section>
   </div>;
   if(m.renderer==='neighbor')return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
@@ -167,12 +263,12 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     <style>{style+matchCss}</style>
     {error&&<div role="alert">{error}</div>}
     <MatchViewport images={images} geo={m.geo} keys={m.keys} {...{epoch,owner,run,warn,selected,onSelect}}>{viewport=>
-      <div className="nm-work"><MatchMap time={state.theme?.time} viewport={viewport} {...m as Omit<React.ComponentProps<typeof MatchMap>,'time'|'viewport'>} data={{keys:m.keys}} selected={selected} {...links}/></div>}
+      <div className="nm-work"><MatchMap time={state.theme?.time} viewport={viewport} {...m} data={{keys:m.keys}} selected={selected} {...links}/></div>}
     </MatchViewport>
   </WindowFrame>;
-  const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
+  const display=colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
-    [m.type]:m.view.legends[m.type].map((row: LegacyRecord)=>row.i<0?row:{...row,color:colors[m.type][row.paletteIndex??row.i]})}};
+    [m.type]:m.view.legends[m.type].map((row: OutputMapRow)=>row.i<0?row:{...row,color:colors![m.type as keyof NonNullable<typeof colors>][row.paletteIndex??row.i]})}};
   const title=m.split||m.syncFields||['diffLocal','ebLocal','localBi'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action: LegacyRecord){
     dismiss();wait(true);warn('');
@@ -188,7 +284,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   const secondGroup=linked&&typeof m.syncSecond==='boolean'&&groupOf(time,m.result.fields[1]);
   const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
   const apply=(conditional: LegacyRecord)=>{close();infer({conditional})};
-  const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
+  const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu:value=>setMenu({...menu!,...value}),apply}} recipe={m.split.recipe} axes={m.split.axes}
     profiles={state.theme?.profiles} create={axis=>show({page:'editor',axis,model:m})}/>;
   function submitRandomization(e: React.SubmitEvent<HTMLFormElement>){
     e.preventDefault();
@@ -211,7 +307,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     <LisaMenu anchor={menu} close={dismiss}>
       {(bins||sourceGroup||secondGroup||multiTime)&&menu?.page==='time'?<>
         {back('Time Variable Options')}
-        {multiTime&&<FieldTimeOptions time={time} fields={m.result.fields} flags={m.syncFields} update={syncFields=>infer({syncFields})}/>}
+        {multiTime&&<FieldTimeOptions time={time as Lisa26Time} fields={m.result.fields} flags={m.syncFields} update={syncFields=>infer({syncFields})}/>}
         {sourceGroup&&<label><input type="checkbox" data-lisa-sync="" checked={m.sync}
           onChange={e=>infer({sync:e.target.checked})}/>{t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
         {secondGroup&&<label><input type="checkbox" data-lisa-sync-second="" checked={m.syncSecond}
@@ -281,19 +377,19 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
         </>}
       </>}
     </LisaMenu>
-    {opened==='editor'&&<AxisEditor axis={dialog!.axis} split={m.split}
-      {...{state,owner,onSelect,run,apply,close}}/>}
+    {opened==='editor'&&<AxisEditor axis={dialog!.axis!} split={m.split}
+      {...{state:state as React.ComponentProps<typeof AxisEditor>["state"],owner,onSelect,run,apply,close}}/>}
     {opened==='precision'&&<Precision {...{apply,close}} recipe={m.split.recipe}/>}
     {opened==='conditional'&&<ConditionalVariables variables={m.variables} field={m.result.fields[0]}
       close={close} apply={(conditional: LegacyRecord)=>{close();infer({conditional})}}/>}
     {opened==='save'&&host&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings linked t={t} result={m.result} correction={m.correction} close={close} apply={action=>{close();infer(action)}}/>}
-    <LisaPeriodNotice issue={m.periodIssue} time={time}/>
+    <LisaPeriodNotice issue={m.periodIssue} time={time as Lisa26Time}/>
     {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}
     <div className="lisa-work">
-      {m.paired?<PairMap type={m.type} panel={panel as React.ComponentProps<typeof PairMap>['panel']}/>:<Panel {...panel as React.ComponentProps<typeof Panel>} display={display}/>}
+      {m.paired?<PairMap type={m.type} panel={panel as React.ComponentProps<typeof PairMap>['panel']}/>:<Panel {...panel as React.ComponentProps<typeof Panel>} display={display as React.ComponentProps<typeof Panel>["display"]}/>}
     </div>
     {status&&(m.paired||display)&&<div className="lisa-summary" role="status">
       {m.result.inference.tested?<b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>:

@@ -1,9 +1,37 @@
+import type {MapTheme} from './Theme.tsx';
+import type {Neighbors32Project} from './Neighbors32.tsx';
 import type {LegacyRecord} from './types.ts';
 import React, { useRef, useState } from 'react';
 import {LayerSettings,Opacity} from './Association18.tsx';
 import {NeighborControls} from './Neighbors32.tsx';
 import {ThemeControls} from './Theme.tsx';
 import {MapTools} from './MapTools33.tsx';
+
+export type LayersProject = Neighbors32Project &
+  import('./Association18.tsx').Association18Project &
+  React.ComponentProps<typeof MapTools>['project'] &
+  LegacyRecord & {
+    layers: LayersLayerItem[];
+    baseMap: LegacyRecord & {source: string};
+    coverage: boolean;
+    background: boolean;
+    camera: number[];
+    activeWeights: string;
+    mapExtent: number[];
+  };
+
+type LayerEvent = CustomEvent<string>;
+
+type LayersLayerItem = LegacyRecord & {
+  appearance: LegacyRecord & {radius: number; boundary: boolean};
+  active: boolean;
+  epsg: number;
+  name: string;
+  visible: boolean;
+  rows: number;
+  opacity: number;
+};
+
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
@@ -12,13 +40,13 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
   settingsShown?: () => void;
   standalone?: boolean;
   children?: React.ReactNode;
-  project: LegacyRecord;
+  project: LayersProject;
   theme: LegacyRecord;
   onTheme: (settings: LegacyRecord) => void;
   onEdit: (facet: string) => void;
-  counts: LegacyRecord[];
+  counts:React.ComponentProps<typeof LayerSettings>["counts"];
   neighborCount: number;
-  onChange: (edit: LegacyRecord) => void;
+  onChange: (edit: LegacyRecord & {action:string}) => void;
   onAdd: () => void;
   onInvert: () => void;
   mapStatus: number | null;
@@ -34,16 +62,16 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
   React.useEffect(()=>{
     const node=drawer.current;
     if(!node)return;
-    const show=(e: LegacyRecord)=>{if(e.detail==='layers')open()};
+    const show=(e: LayerEvent)=>{if(e.detail==='layers')open()};
     window.addEventListener('geoda-map-options',show);
     return ()=>window.removeEventListener('geoda-map-options',show);
   },[standalone]);
   if (!project?.layers.length) return null;
   const { layers, coverage, background, camera } = project;
-  const index = layers.findIndex((l: LegacyRecord) => l.active);
+  const index = layers.findIndex((l: LayersLayerItem) => l.active);
   const current = layers[index];
   if (!current) return null;
-  const spatial = layers.some((l: LegacyRecord) => l.epsg);
+  const spatial = layers.some((l: LayersLayerItem) => l.epsg);
   const change = (action: string, value: unknown = null, at = index) => onChange({ action, index: at, value });
   const [cx, cy, z] = camera;
   const zoom = (factor: number) => {
@@ -99,7 +127,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
       <div ref={drawer} className="map-panel" data-standalone={standalone} popover={standalone?undefined:"auto"} id="map-panel" aria-label="Layers and style">
       <div className="map-head">Layers &amp; style<button type="button" onClick={()=>standalone?window.geo.close():drawer.current!.hidePopover()}>Done</button></div>
       {desktop&&toolbar}
-      <ThemeControls part="map" theme={theme} onChange={onTheme} onEdit={onEdit}/>
+      <ThemeControls part="map" theme={theme as MapTheme} onChange={onTheme} onEdit={onEdit}/>
       {children}
       {current.epsg>0&&project.activeWeights&&<NeighborControls key={index+':'+project.activeWeights}
         project={project} count={neighborCount} change={change}/>}
@@ -113,7 +141,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
         onChange={(e) => change('activate', null, Number(e.target.value))}
       >
         {layers
-          .map((layer: LegacyRecord, i: number) => (
+          .map((layer: LayersLayerItem, i: number) => (
             <option key={i} value={i} data-radius={layer.appearance?.radius} data-boundary={layer.appearance?.boundary}>
               {i + 1} · {layer.name} {layer.epsg ? '(EPSG:' + layer.epsg + ')' : '(table)'}
               {layer.visible ? '' : ' · hidden'}

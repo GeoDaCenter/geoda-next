@@ -1,6 +1,19 @@
-import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
+import type {SelectSlots, SelectionMode} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, {useEffect, useRef, useState} from 'react';
+
+export type Scores78Hierarchy = {
+  membership: number[];
+  outlier: number[];
+  scoreBreaks: Record<string, number[]>;
+};
+
+type Scores78Score = {
+  bins: {max: number; slots: number[]; color: string}[];
+  name: string;
+  values: number[];
+};
+
 
 const palettes={
   membership:['#e2f4ef','#b4e3d8','#6ec8c4','#319ba7','#146887','#103a60'],
@@ -8,7 +21,8 @@ const palettes={
 };
 const labels={membership:'Membership probability',outlier:'GLOSH outlier score'};
 
-export function scoreMap(hierarchy: LegacyRecord,layer: keyof typeof labels){
+export function scoreMap(hierarchy: Scores78Hierarchy,layer?: string){
+  if(layer!=="outlier" && layer!=="membership")return null;
   const cuts=hierarchy?.scoreBreaks?.[layer];
   if(!cuts)return null;
   const values=hierarchy[layer],steps=palettes[layer];
@@ -24,7 +38,7 @@ export function scoreMap(hierarchy: LegacyRecord,layer: keyof typeof labels){
 }
 
 export function ScoreLegend({score,selected,onSelect,mode}: {
-  score: LegacyRecord;
+  score: Scores78Score;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;

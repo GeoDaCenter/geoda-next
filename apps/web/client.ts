@@ -104,14 +104,14 @@ async function transport(onFatal: (error: Error) => void) {
     command,
     terminate,
     depth,
-    workerInfo: () => ({ ...info, maxDepth }),
+    workerInfo: () => ({ ...info!, maxDepth }),
   };
 }
 
 // Recreate from a local File snapshot and the last acknowledged selection.
 // Never replay an unfinished gesture or apply an old-page request to a new
 // Worker whose internal Rust epoch might otherwise collide with an old one.
-export async function connect(initialEpoch=0) {
+export async function connect<Snapshot extends {epoch:string;scene:Scene} = {epoch:string;scene:Scene}>(initialEpoch=0) {
   let source: Command | null,
     scene: Scene,
     committed: Uint32Array,
@@ -126,11 +126,14 @@ export async function connect(initialEpoch=0) {
   let channel = await transport(fail);
   // Rust acknowledges Begin with null. The queue may also drop previews.
   // Operations that require a payload expose a non-null reply to callers.
-  function command(message: Command & {op: 'open' | 'theme'}): Promise<Reply & {scene: Scene}>;
-  function command(message: Command & {op: 'restore'}): Promise<Reply & {selected: Uint32Array}>;
+  function command(message: Command & {op:'open'|'theme'}): Promise<Reply & Snapshot>;
+  function command(message: Command & {op:'arrow'}):Promise<Reply & {bytes:Uint8Array;rows:number}>;
+  function command(message: Command & {op: 'restore'}): Promise<Reply & Partial<Snapshot> & {selected: Uint32Array}>;
   function command(message: Command & {op: 'study' | 'ols' | 'weights'}): Promise<Reply & {result: NonNullable<Reply['result']>}>;
   function command(message: Command & {op: 'save'}): Promise<Reply & {text: string}>;
-  function command(message: Command): Promise<Reply | null>;
+  function command(message:Command & {op:'time'|'categories'|'applydata'}):Promise<Snapshot>;
+  function command(message:Command & {op:'layer'|'weights22'|'analyze'|'selectionfilter'}):Promise<Snapshot & {result:import('../shared/types.ts').LegacyRecord}>;
+  function command(message: Command): Promise<(Reply & Partial<Snapshot>) | null>;
   async function command(message: Command) {
     if (recovering) throw Error('Restoring the workspace.');
     if (message.epoch !== undefined && message.epoch !== String(epoch)) throw Error('StaleEpoch');
@@ -165,6 +168,7 @@ export async function connect(initialEpoch=0) {
     result.epoch = String(epoch);
     return result;
   }
+  function restore(): Promise<Snapshot>;
   async function restore() {
     if (recovering || !source) throw Error('Cannot restore the workspace.');
     recovering = true;

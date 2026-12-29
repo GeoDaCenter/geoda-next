@@ -1,14 +1,27 @@
-import type {SelectionMode, StudyData, LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectionMode, StudyData, SelectSlots} from './types.ts';
 import React from 'react';
 
 import {usePlotText} from './locale.tsx';
+
+type RateSteps32Result = {
+  rate: {
+    weights: number[];
+    reference: number;
+    variance: number;
+    dispersion: number;
+    correction: number;
+    scale: number;
+  };
+  values: number[];
+};
+
 
 // The posterior uses the rate parameterization of Gamma(α, β).
 export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
   data: StudyData;
   kind: string;
   fields: string[];
-  result: LegacyRecord;
+  result: RateSteps32Result;
   onSelect?: SelectSlots;
   selected: Set<number>;
   mode: SelectionMode;

@@ -1,7 +1,18 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {groupOf,availablePeriods} from './time20.mjs';
+
+export type VariableColumnTime = {
+  groups: VariableColumnGroupItem[];
+  labels: string[];
+  index: number;
+};
+
+type VariableColumnGroupItem = {
+  fields: string[];
+  name: string;
+};
+
 
 // Each list has its own clock. Keep it even when a static field is selected.
 export function VariableColumn({roleIndex,index,label,fields,columns,time,onChange,single,variableId,periodId}: {
@@ -10,7 +21,7 @@ export function VariableColumn({roleIndex,index,label,fields,columns,time,onChan
   label: string;
   fields: string[];
   columns: string[];
-  time?: LegacyRecord;
+  time?: VariableColumnTime;
   onChange?: (value: string[]) => void;
   single?: boolean;
   variableId?: string;
@@ -36,7 +47,7 @@ export function VariableColumn({roleIndex,index,label,fields,columns,time,onChan
           setClock(at);set(groupOf(time,key)?.fields[at]||key);
         }}>
         {columns.map((key: string)=><option key={key}>{key}</option>)}
-        {time?.groups?.map((g: LegacyRecord)=>{
+        {time?.groups?.map((g: VariableColumnGroupItem)=>{
           const first=availablePeriods(g)[0];
           return first!=null&&<option key={g.name} value={g.fields[first]}>{g.name} ({time.labels[g.fields[at]?at:first]})</option>;
         })}

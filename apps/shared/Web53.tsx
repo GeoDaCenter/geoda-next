@@ -1,8 +1,25 @@
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord} from './types.ts';
 import {HttpTimeout,readHttpTimeout,timeoutSeconds} from './DataPreferences.tsx';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
+
+type Web53Entry = {
+  address: string;
+  layer: string;
+  source: string;
+  version: string;
+  timeoutSeconds: number;
+};
+
+type Web53Result = {
+  rows: number;
+  geometry: StudyGeometry[];
+  fields: string[];
+  bytes: BlobPart;
+  numeric: boolean;
+};
+
 
 // Never follow service-provided links. GetFeature always targets the origin
 // entered by the user. Read names and titles as text, not markup.
@@ -23,11 +40,11 @@ export function wfsLayers(xml: string){
   return [...entries.values()];
 }
 
-export function Web53({onWeb,onClose,entry}: { onWeb: (bytes: BlobPart) => void; onClose: () => void; entry: LegacyRecord | undefined }){
+export function Web53({onWeb,onClose,entry}: { onWeb: (bytes: BlobPart) => void; onClose: () => void; entry: Partial<Web53Entry> | undefined }){
   const t=usePlotText();
   const [kind,choose]=useState(entry?.source==='wfs'?'wfs':'geojson'),[address,edit]=useState(entry?.address??'');
-  const [layers,list]=useState<LegacyRecord[]>([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
-  const [result,preview]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const [layers,list]=useState<{name:string;title:string}[]>([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');
+  const [result,preview]=useState<Web53Result | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [http,setHttp]=useState(()=>String(entry?.timeoutSeconds??readHttpTimeout()));
   const seconds=timeoutSeconds(http);
   const pending=useRef<() => void>(null);

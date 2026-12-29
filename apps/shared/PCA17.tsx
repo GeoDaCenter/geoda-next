@@ -87,7 +87,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
 import {ScoreDialog} from './ScoreDialog.tsx';
 
 export function PcaResults({epoch,reports,fields,labelFor=f=>f,options,run,fit,reversed,data,result,onSelect}: {
-  epoch: number;
+  epoch: number|string;
   reports: string[];
   fields: string[];
   labelFor?: (field: string) => string;

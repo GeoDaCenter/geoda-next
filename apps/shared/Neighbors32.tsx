@@ -2,15 +2,26 @@ import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
 
+export type Neighbors32Project = {
+  neighbors?: {fill: number[]; outline: number[]};
+  activeWeights: string;
+};
+
+type Neighbors32Result = {
+  isolates: number[];
+  ids: string[];
+};
+
+
 // On the map this is an overlay. Only Add Neighbors to Selection in the
 // table promotes the neighbors to actual selected observations.
 const initial={fill:[47,189,177],outline:[13,73,104]};
 const color=(rgb: number[])=>'#'+rgb.map((c: number)=>c.toString(16).padStart(2,'0')).join('');
 const read=(hex: string)=>hex.slice(1).match(/../g)!.map((v)=>parseInt(v,16));
 
-export function NeighborControls({project,count,change}: { project: LegacyRecord; count: number; change: (name: string, value: LegacyRecord | null) => void }){
+export function NeighborControls({project,count,change}: { project: Neighbors32Project; count: number; change: (name: string, value: LegacyRecord | null) => void }){
   const {activeWeights:name,neighbors}=project;
-  const [draft,setDraft]=useState<LegacyRecord | null>(null);
+  const [draft,setDraft]=useState<Record<string, number[]> | null>(null);
   const box=useRef<HTMLDialogElement>(null);
   const apply=(value: LegacyRecord | null)=>change('neighbors',value);
   const toggle=()=>apply(neighbors?null:initial);
@@ -55,7 +66,7 @@ export function NeighborControls({project,count,change}: { project: LegacyRecord
   </>;
 }
 
-export function Isolates({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
+export function Isolates({result,onSelect}: { result: Neighbors32Result; onSelect: SelectSlots }){
   const t=usePlotText();
   const isolated=result.isolates;
   if(!isolated?.length)return null;

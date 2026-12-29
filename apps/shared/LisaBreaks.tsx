@@ -4,15 +4,37 @@ import {MapCategoryDialog} from './Category18.tsx';
 import {usePlotText} from './locale.tsx';
 import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.cjs';
 
+type LisaBreaksMenu = LegacyRecord & {
+  axis?: string;
+  method?: string;
+};
+
+type LisaBreaksRecipe = LegacyRecord & {
+  horizontalField?: string;
+  axisDigits?: number;
+};
+
+type LisaBreaksSplit = LegacyRecord & {
+  recipe: LegacyRecord & {horizontalField?: string; verticalField?: string};
+  axes: (LegacyRecord & {labels: string[]; method: string; breaks: number[]; ticks: number[]})[];
+  legends: Record<string, {label?: string; color?: string}[]>;
+};
+
+type LisaBreaksDefinition = LegacyRecord & {
+  breaks: number[];
+  title: string;
+};
+
+
 const title={h:'Horizontal Bins Breaks',v:'Vertical Bins Breaks'};
 export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}: {
-  menu: LegacyRecord;
+  menu: LisaBreaksMenu;
   setMenu: (value: LegacyRecord) => void;
-  recipe: LegacyRecord;
-  axes: LegacyRecord;
+  recipe: LisaBreaksRecipe;
+  axes: (LegacyRecord & { text: boolean })[];
   apply: (value: LegacyRecord) => void;
-  profiles?: LegacyRecord[];
-  create: (value: LegacyRecord) => void;
+  profiles?:{title:string;colors:string[];breaks:number[]}[];
+  create: (value:string) => void;
 }){
   const t=usePlotText();
   const {axis,method}=menu;
@@ -41,9 +63,9 @@ export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}
 
 export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
   axis: string;
-  split: LegacyRecord;
-  state: LegacyRecord;
-  owner: string;
+  split: LisaBreaksSplit;
+  state: React.ComponentProps<typeof MapCategoryDialog>['state'];
+  owner: number;
   onSelect: SelectSlots;
   run: RunModel;
   apply: (value: LegacyRecord) => void;
@@ -54,16 +76,16 @@ export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
   const {method,breaks,labels,ticks}=split.axes[axis==='h'||!recipe.horizontalField?0:1];
   const values=labels?.map(Number).filter(Number.isFinite);
   const cuts=method==='unique'?values.slice(1).map((v: number,i: number)=>values[i]/2+v/2):ticks??breaks;
-  return <MapCategoryDialog {...{state,owner,field,close}} method={method==='unique'?'geoquantile':method}
+  return <MapCategoryDialog {...{state,owner,field:field!,close}} method={method==='unique'?'geoquantile':method}
     send={({slots,mode}: { slots: number[]; mode: string })=>onSelect(slots,mode)} query={run} target="Conditional Map"
     data={{breaks:cuts,legend:split.legends[axis]}}
-    onStore={async(definition: LegacyRecord,next: LegacyRecord)=>{
+    onStore={async(definition: LisaBreaksDefinition,next: LegacyRecord)=>{
       await apply({...recipe,[axis==='h'?'horizontalField':'verticalField']:next,
         [axis+'m']:'custom:'+definition.title,[axis+'k']:definition.breaks.length+1});
     }}/>;
 }
 
-export function Precision({recipe,apply,close}: { recipe: LegacyRecord; apply: (value: LegacyRecord) => void; close: () => void }){
+export function Precision({recipe,apply,close}: { recipe: LisaBreaksRecipe; apply: (value: LegacyRecord) => void; close: () => void }){
   const t=usePlotText();
   const [digits,set]=useState(String(recipe.axisDigits??3));
   return <form role="dialog" className="lisa-popup" aria-label={t('Set Display Precision')}

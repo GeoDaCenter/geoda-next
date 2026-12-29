@@ -3,12 +3,30 @@ import React,{createContext,useContext,useLayoutEffect} from 'react';
 
 import {usePlotText} from './locale.tsx';
 
+type MapWindowModel = LegacyRecord & {
+  title: string;
+};
+
+type MapWindowDisplay = LegacyRecord & {
+  periodIssue?: LegacyRecord | null;
+  colors: Record<string, string[]>;
+  status: boolean;
+  graphSpec: LegacyRecord;
+  weightsLabel?: string;
+};
+
+type MapWindowHost = LegacyRecord & {
+  closed: string[];
+  publish: (arg1: string, model: LegacyRecord | null, reopen?: boolean) => void;
+};
+
+
 export const MapHost=createContext<LegacyRecord | null>(null);
 
 // Publish only on a change in map content. The window receives brushes
 // directly from the layer, so pointer motion never republishes geometry.
-export function MapWindow({role,model,track}: { role: string; model: LegacyRecord; track: unknown[] }){
-  const host=useContext(MapHost),t=usePlotText();
+export function MapWindow({role,model,track}: { role: string; model: MapWindowModel; track: unknown[] }){
+  const host=useContext(MapHost) as MapWindowHost,t=usePlotText();
   const closed=host?.closed?.includes(role);
   useLayoutEffect(()=>{
     if(!closed)host?.publish(role,model);
@@ -25,8 +43,8 @@ export function LinkedStat({role,title,keys,layout,style,method,colors}: {
   keys: string[];
   layout: LegacyRecord;
   style: LegacyRecord;
-  method?: string;
-  colors?: string[];
+  method?: string|null;
+  colors?:Record<number,string>;
 }){
   return <MapWindow role={role} model={{renderer:'stat',title,keys,layout,style,method,colors}}
     track={[title,style,method,colors]}/>;
@@ -35,22 +53,22 @@ export function LinkedStat({role,title,keys,layout,style,method,colors}: {
 export function LinkedLisa({role,type,sync,syncSecond,syncFields,correction,saveInfo,variables,caption,geo,keys,result,view,shape,boxValues,paired,display,split}: {
   role: string;
   type: string;
-  sync?: LegacyRecord;
-  syncSecond?: LegacyRecord;
-  syncFields?: LegacyRecord;
-  correction?: LegacyRecord;
+  sync?:boolean;
+  syncSecond?:boolean;
+  syncFields?:boolean[];
+  correction?:string;
   saveInfo?: LegacyRecord | null;
   variables?: LegacyRecord;
   caption: string;
   geo?: LegacyRecord;
   keys?: string[];
   result?: LegacyRecord | null;
-  view: LegacyRecord;
+  view:LegacyRecord;
   shape?: string;
-  boxValues?: LegacyRecord;
+  boxValues?: number[];
   paired?: boolean;
-  display?: LegacyRecord | null;
-  split?: LegacyRecord;
+  display?: MapWindowDisplay | null;
+  split?:LegacyRecord|null;
 }){
   return <MapWindow role={role} model={{renderer:'lisa',periodIssue:display?.periodIssue,type,sync,syncSecond,syncFields,correction,saveInfo,variables,title:caption,keys,geo,result,view,shape,boxValues,paired,split,
       colors:display?.colors,status:display?.status,graphSpec:display?.graphSpec,weightsLabel:display?.weightsLabel}}

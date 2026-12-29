@@ -1,14 +1,19 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, RunModel} from './types.ts';
+import type {StudyData, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
+
+type Save100Data = StudyData & {
+  fields: string[];
+};
+
 
 // Save the four columns that are actually plotted, in one table edit. A
 // spatial lag of a standardized variable is not a new standardized score.
 export function Save100({data,labels,raw,run,cancel}: {
-  data: StudyData;
+  data: Save100Data;
   labels: string[];
-  raw: LegacyRecord;
+  raw:number[][];
   run: RunModel;
   cancel: () => void;
 }) {

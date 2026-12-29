@@ -7,23 +7,40 @@ import {placeLegend,svg,uri} from './image33.mjs';
 import {layoutDefaults,layoutImage} from './lisa-layout.mjs';
 import {usePlotText} from './locale.tsx';
 
+export type LisaLayoutPreviewScene = {
+  legend: (arg1: unknown) => {width: number; height: number; body: number};
+  body: (arg1: unknown) => void;
+  size: LegacyRecord;
+};
+
+type LisaLayoutPreviewDrag = {
+  id: number;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  dx: number;
+  dy: number;
+};
+
+
 const clamp=(n: number)=>Math.max(0,Math.min(1,n));
 export function LisaLayoutPreview({scene,close,epoch,type,plotTitle,vector=false,mapTitle=false}: {
-  scene: LegacyRecord;
+  scene: LisaLayoutPreviewScene;
   close: () => void;
-  epoch: number;
+  epoch: number|string;
   type?: string;
   plotTitle?: string | null;
   vector?: boolean;
   mapTitle?: boolean;
 }){
-  const t=usePlotText(),drag=useRef<LegacyRecord>(null);
+  const t=usePlotText(),drag=useRef<LisaLayoutPreviewDrag>(null);
   const [o,edit]=useState(()=>({...layoutDefaults,...scene.size}));
   const [format,select]=useState('png');
   const [size,resize]=useState(false);
   const [busy,wait]=useState(false);
   const [error,warn]=useState('');
-  const update=(next: LegacyRecord)=>edit((prev: LegacyRecord)=>({...prev,...next}));
+  const update=(next: LegacyRecord)=>edit((prev)=>({...prev,...next}));
   const preview=useMemo(()=>uri(svg(o.width,o.height,scene.body(o))),[scene,o.width,o.height]);
   const legend=scene.legend(o.transparent);
   const {left,top,w,h}=placeLegend(legend,o);

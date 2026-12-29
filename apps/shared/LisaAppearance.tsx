@@ -1,12 +1,22 @@
-import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {perimeter} from './LisaLayers.tsx';
 import {usePlotText} from './locale.tsx';
 
+type LisaAppearanceGeo = {
+  paths?: string[];
+  areas?: string[];
+};
+
+type LisaAppearanceAppearance = {
+  summary: {boundary?: boolean; outlines?: boolean; background?: string | null};
+  configure: (settings: {boundary?: boolean; outlines?: boolean; background?: string | null}) => void;
+};
+
+
 const defaults={outlines:true,boundary:false,background:null};
-export function useLisaAppearance(shape: LegacyRecord,setShape: (value: {} | null) => void,status: LegacyRecord,setStatus: (value: {} | null) => void){
-  const [options,update]=useState(defaults);
-  function configure({shape,status,...style}: { shape: string; status: string; [attribute: string]: unknown }){
+export function useLisaAppearance(shape:string,setShape:(value:string)=>void,status:boolean,setStatus:(value:boolean)=>void){
+  const [options,update]=useState<{outlines:boolean;boundary:boolean;background:string|null}>(defaults);
+  function configure({shape,status,...style}: { shape?:string;status?:boolean;outlines?:boolean;boundary?:boolean;background?:string|null }){
     if(shape!==undefined)setShape(shape);
     if(status!==undefined)setStatus(status);
     if(Object.keys(style).length)update(previous=>{
@@ -19,16 +29,16 @@ export function useLisaAppearance(shape: LegacyRecord,setShape: (value: {} | nul
   return {summary:{...options,shape,status},configure};
 }
 
-export function useLisaPerimeter(geo: LegacyRecord,appearance: LegacyRecord,z: number,enabled: boolean){
+export function useLisaPerimeter(geo: LisaAppearanceGeo,appearance: LisaAppearanceAppearance,z: number,enabled: boolean){
   const id=React.useId();
   const visible=enabled&&appearance.summary.boundary;
   const paths=geo.paths??geo.areas;
-  return useMemo(()=>visible?perimeter(paths.flatMap((d: number,i: number)=>d?[[i,d]]:[]),[118,118,118],id,z):null,
+  return useMemo(()=>visible?perimeter(paths!.flatMap((d: string,i: number)=>d?[[i,d]]:[]),[118,118,118],id,z):null,
     [visible,paths,z,id]);
 }
 
 export function MapColors({appearance:{summary:o,configure},edit,areas=true}: {
-  appearance: LegacyRecord;
+  appearance: LisaAppearanceAppearance;
   edit?: () => void;
   areas?: boolean;
 }){

@@ -1,3 +1,5 @@
+import type {TableWeightsResult} from '../shared/tableTypes.ts';
+import type {Shape17Preset} from '../shared/Shape17.tsx';
 import {errorMessage} from '../shared/errorMessage.ts';
 import type {LegacyRecord} from '../shared/types.ts';
 import {shapePreset} from '../shared/geometry-outputs.cjs';
@@ -38,7 +40,7 @@ import { createRoot } from 'react-dom/client';
 import { CsvDialog } from '../shared/Csv.tsx';
 import { Layers } from '../shared/Layers.tsx';
 import { Spatial } from '../shared/Spatial.tsx';
-import { Grid } from '../shared/Grid.tsx';
+import { Grid, type GridClient, type GridMessage, type GridNext } from '../shared/Grid.tsx';
 import { Legend, OverviewVariables } from '../shared/Theme.tsx';
 import {mapEdit} from '../shared/Map33.tsx';
 import {MapImage33} from '../shared/MapImage33.tsx';
@@ -70,14 +72,14 @@ function axes(lo: number, hi: number, axis: string) {
 function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
-function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: LegacyRecord; opening: LegacyRecord; setLoading: (enabled: boolean) => void; setError: (name: string) => void; report: (value: unknown) => void; apply: (result: LegacyRecord, inputSeq?: unknown, views?: LegacyRecord[], file?: string) => void; cancel: () => void; showTable: (value: boolean) => void; canOpen: boolean }){
+function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: AppCore; opening: AppOpening; setLoading: (enabled: boolean) => void; setError: (name: string) => void; report: (value: unknown) => void; apply: (result: WebSnapshot, inputSeq?: number, views?: number[][], file?: string) => void; cancel: () => void; showTable: (value: boolean) => void; canOpen: boolean }){
   const input=useRef<HTMLInputElement>(null),adding=useRef<boolean | 'overlay'>(false),preferred=useRef<string>(undefined);
-  const [csv,setCsv]=useState<LegacyRecord | null>(null);
+  const [csv,setCsv]=useState<AppCsv | null>(null);
   type SourceEntry = {overlay?:boolean; layer?:string; database?: {file:File; add:boolean | 'overlay'; layer?:string; layers?:unknown[]}};
   const [picker,setPicker]=useState<false | string | SourceEntry>(false);
   const sourceOptions=typeof picker==='object'?picker:undefined;
   const overlay=sourceOptions?.overlay?'overlay':false;
-  const [settingsEpoch,setSettingsEpoch]=useState<number | null>(null);
+  const [settingsEpoch,setSettingsEpoch]=useState<string|null>(null);
   function openSource(entry: string | SourceEntry='sample'){
     if(!canOpen&&!(typeof entry==='object' && entry?.overlay))return;
     if(entry==='project')choose(false,'project');
@@ -161,7 +163,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       report(e);
     }
   }
-  async function load(files: File[], options?: unknown, add: boolean | 'overlay' = false, source?: LegacyRecord | null, classic?: unknown, sampleViews: LegacyRecord[]=[],dialogImport=false,layer?: string) {
+  async function load(files: File[], options?: object, add: boolean | 'overlay' = false, source?: AppSource | null, classic?: object|null, sampleViews: number[][]=[],dialogImport=false,layer?: string) {
     const original=source?.name??sourceOptions?.database?.file?.name??browserSource(files??[])?.name;
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
@@ -171,8 +173,8 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     opening.current = true;
     setLoading(true);
     try {
-      if(add&&files.some((f: LegacyRecord)=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
-      if(files.some((f: LegacyRecord)=>mapInfo.match(f.name))){
+      if(add&&files.some((f)=>/\.gdan?$/i.test(f.name)))throw Error('Open projects separately.');
+      if(files.some((f)=>mapInfo.match(f.name))){
         const converted=await convertSpatial(mapInfo.group(files));
         if (!(converted instanceof File)) throw Error('Expected a converted MapInfo file.');
         files=[converted];
@@ -195,8 +197,8 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         const workspace=await projectFile({file:files[0]});
         files=[workspace.file];views=workspace.views;
       }
-      const opened=await core.open(files, options, add, classic);
-      if(!add)showTable(opened.scene.project.layers.every((l: LegacyRecord)=>!l.epsg));
+      const opened=await core.open(files, options, add, classic??undefined);
+      if(!add)showTable(opened.scene.project.layers.every((l: AppLayerItem)=>!l.epsg));
       apply(opened,undefined,add?undefined:views,original);
       if(add==='overlay'&&!dialogImport)setSettingsEpoch(opened.epoch);
       if(source)recent.remember(source,opened.scene.project);
@@ -215,13 +217,13 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       {csv && (
         <CsvDialog
           book={csv.book}
-          onRead={(sheet: LegacyRecord)=>readTable(csv.files[0],sheet)}
+          onRead={(sheet:string)=>readTable(csv.files[0],sheet)}
           prefix={csv.prefix}
           truncated={csv.files[0].size>65536}
           adding={csv.add}
           name={csv.files[0].name}
           onCancel={() => setCsv(null)}
-          onImport={(options: LegacyRecord,preview: LegacyRecord) => {
+          onImport={(options,preview) => {
             setCsv(null);
             load(preview?[preview.file]:csv.files, preview?.dbf?{...options,dbf:preview.dbf}:options, csv.add, csv.source);
           }}
@@ -236,7 +238,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         if(layer===null)return result;
         const add=overlay||sourceOptions?.database?.add;
         const version=await load([result.file??result],result.options,add,undefined,undefined,[],true);
-        if(add==='overlay')setSettingsEpoch(version);
+        if(add==='overlay'&&version)setSettingsEpoch(version);
       }} onBrowse={(type,receive)=>choose(false,type,receive)}
         onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
         onSample={overlay?name=>sample(name).then(files=>load(files,undefined,overlay)).catch(report):openSample} />}
@@ -264,12 +266,12 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch};
 }
 
-function EmptyWorkspace({core,activate}: { core: LegacyRecord; activate: (initial: LegacyRecord, views?: LegacyRecord[], file?: string) => void }){
+function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: WebSnapshot, views?: number[][], file?: string) => void }){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [menu,toggle]=useState<false | 'file' | 'tools'>(false);
   const t=usePlotText();
   const [grid,showGrid]=useState<LegacyRecord | null>(null);
-  const generate=async({shape,epsg,name}: { shape: string; epsg: number; name: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
+  const generate=async({shape,epsg,name}: { shape?: LegacyRecord; epsg: number; name: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
   const gridClient={
     sql:gridFile,shapeOutput:generate,
     exportProject:async({spec}: { spec: Parameters<typeof generate>[0] })=>projectFile({text:await generate(spec),views:[]})
@@ -279,7 +281,7 @@ function EmptyWorkspace({core,activate}: { core: LegacyRecord; activate: (initia
     core,opening,setLoading,setError,report:e=>setError((e as Error).message||String(e)),
     apply:(data,_,views,file)=>activate(data,views,file),cancel:()=>{},showTable:()=>{},canOpen:true
   });
-  useLayoutEffect(()=>registerWebMaps((name: string,args: LegacyRecord)=>workspaceCommand(name,args,{
+  useLayoutEffect(()=>registerWebMaps((name: string,args: AppArgs)=>workspaceCommand(name,args,{
     state:()=>({empty:true}),
     emptyGrid(preset: LegacyRecord){
       if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish the current dialog first.');
@@ -309,7 +311,7 @@ function EmptyWorkspace({core,activate}: { core: LegacyRecord; activate: (initia
   const open=(entry: string)=>{toggle(false);openSource(entry)};
   return <>
     {dialogs}
-    {grid&&<StandaloneGrid preset={grid} client={gridClient} close={()=>showGrid(null)}/>}
+    {grid&&<StandaloneGrid preset={grid as Shape17Preset} client={gridClient} close={()=>showGrid(null)}/>}
     <div className="bar" data-empty-project="" inert={!!csv}>
       <h1>GeoDa <span>Next</span></h1>
       {fileInput}
@@ -341,14 +343,173 @@ function EmptyWorkspace({core,activate}: { core: LegacyRecord; activate: (initia
 
 import {usePlotText} from '../shared/locale.tsx';
 
+type AppCore = Awaited<ReturnType<typeof connect<WebSnapshot>>>;
+type AppOpening = React.RefObject<boolean>;
+type AppCsv = {
+  files: File[];
+  book?: React.ComponentProps<typeof CsvDialog>['book'];
+  prefix?: Uint8Array;
+  add: boolean | 'overlay';
+  source?: AppSource | null;
+};
+type AppSource = {name: string};
+type TableReply<K extends 'calculator' | 'rates' | 'textColumn' | 'conversion' | 'selectionFilter'> =
+  Awaited<ReturnType<GridClient[K]>>;
+
+type AppLayerItem = LegacyRecord &
+  import('./renderer.ts').RendererLayerItem & {rows: number; name: string; id: string};
+
+export type BrowserContext = {
+  state(): WebSnapshot;
+  drawn(): WebSnapshot | null | undefined;
+  canvas: HTMLCanvasElement;
+  boxes: PlotBox[];
+  renderer: Awaited<ReturnType<typeof createRenderer>>;
+  workerInfo(): {dedicated: boolean; wasm: boolean; restarts: number; maxDepth: number};
+  read(): Promise<{pixels: Uint8Array; width: number; height: number}>;
+  settled(): Promise<void>;
+  saveProject(): Promise<string>;
+  terminateWorker(): void;
+  load(files: File[], options?: unknown, add?: boolean | 'overlay'): Promise<unknown>;
+  pick(files: File[], add: boolean): Promise<unknown>;
+  editLayer(edit: LegacyRecord & {action: string}): Promise<unknown>;
+  analyze(config: LegacyRecord, signal?: AbortSignal): Promise<unknown>;
+  clearAnalysis(): Promise<unknown>;
+  observeStudy(fn: (spec: LegacyRecord, result: LegacyRecord) => void): void;
+  observe(fn: (frame: DrawFrame) => void): () => void;
+};
+
+type DrawFrame = {tag: number; state: WebSnapshot; completed: Promise<unknown>; depth: number};
+type LegendEntry = LegacyRecord & {code: number; color: string; label: string; count: number};
+type SpatialAnalysis = LegacyRecord & {
+  summary: import('../shared/Spatial.tsx').SpatialAnalysis & {
+    config: LegacyRecord & {field: string; alpha: number};
+    stats: LegacyRecord & {
+      moran: number;
+      global_p: number;
+      cluster: number[];
+      local: number[];
+      p: number[];
+      significance: number[];
+      z: number[];
+      lag: number[];
+    };
+    id: string;
+    keys: string[];
+    weights: LegacyRecord & {gal: string; links: number};
+    range: number;
+    cluster_legend: LegendEntry[];
+    significance_legend: LegendEntry[];
+  };
+  moran_rows: number[][];
+  cluster_colors: number[][];
+  significance_colors: number[][];
+};
+
+export type WebSnapshot = {
+  epoch: string;
+  rev: string;
+  scene: {
+    analysis: SpatialAnalysis;
+    project: {
+      layers: AppLayerItem[];
+      mapSelectable: boolean;
+      pointLayer: boolean;
+      activeWeights: string;
+      mapTool: string;
+      minZoom: number;
+      weightNames: string[];
+      legendPosition: number[];
+      legendWidth: number;
+    } & import('../shared/Layers.tsx').LayersProject;
+    keys: string[];
+    theme: import('../shared/Theme.tsx').MapTheme & {mapStyle: {hide_status: boolean}};
+    name: string;
+    extent: [number, number, number, number];
+  } & import('./renderer.ts').RendererScene;
+  selected: Uint32Array;
+  statistics: number[];
+  bins: number[];
+  neighbors: Uint32Array;
+  association: Uint32Array<ArrayBuffer>;
+  associationCounts: React.ComponentProps<typeof LayerSettings>['counts'];
+  inputSeq?: number;
+  undo: boolean;
+  legendCounts: number[];
+};
+
+type AppArgs = LegacyRecord & {
+  visible: boolean;
+  online: number;
+};
+
+type PlotElement = (HTMLElement | SVGElement) & {fit?: number[]};
+type AppGesture = {
+  el: PlotElement;
+  r: DOMRect;
+  anchor: number[];
+  size: number[];
+  tool?: string;
+  shape: string;
+  id: number;
+  prior?: number[];
+  shortcut: boolean;
+  view: number;
+  moved: boolean;
+  mode: string;
+  moving: boolean;
+  camera: number[];
+};
+
+type AppSpec = LegacyRecord & {
+  selectedOnly: boolean;
+};
+
+export type AppAutomation = LegacyRecord & {
+  windows: (arg1?: LegacyRecord) => void;
+  close: (arg1: string) => void;
+  outlineDisplay(...args: unknown[]): void;
+  scatterDisplay(...args: unknown[]): void;
+  referenceGraph(...args: unknown[]): void;
+  analysisRows: (arg1: string) => void;
+  clusterMembers: (arg1: string) => void;
+  lisaRun: (arg1: string) => void;
+  infer(...args: unknown[]): void;
+  windowAction: (arg1: string, arg2: string) => void;
+  showPlayer: () => void;
+  timeExport: () => void;
+  show(...args: unknown[]): void;
+};
+
+type AppEdit = LegacyRecord & {
+  action: string;
+};
+
+type AppCached = {epoch: string; slots: Map<string, number>};
+
+type AppResultView = LegacyRecord & {
+  owner: string;
+};
+
+type AppResumeWeights = LegacyRecord & {
+  owner: string;
+};
+
+type AppSavePrompt = LegacyRecord & {
+  epoch: string;
+  filename: string;
+};
+
+type AppBrushMenu = LegacyRecord & {el: PlotElement; map: boolean; x: number; y: number};
+
 type PlotBox = HTMLDivElement & {fit?: number[]};
 function Workspace({ core, initial, ready, initialViews, initialFile, close, demo }: {
-  core: LegacyRecord;
-  initial: LegacyRecord;
-  ready?: (context: LegacyRecord) => void;
-  initialViews: LegacyRecord[];
+  core: AppCore;
+  initial: WebSnapshot;
+  ready?: (context: BrowserContext) => void;
+  initialViews: number[][];
   initialFile?: string | LegacyRecord;
-  close: (epoch: number) => void;
+  close: (epoch: string) => void;
   demo: boolean;
 }) {
   const [origins]=useState(()=>{
@@ -381,7 +542,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     });
   }
   const [running, setRunning] = useState(false);
-  const active = project.layers.find((layer: LegacyRecord) => layer.active);
+  const active = project.layers.find((layer: AppLayerItem) => layer.active)!;
   const mapDisabled =
     !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
       ? 'No geometry on active layer'
@@ -391,7 +552,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   const canvas = useRef<HTMLCanvasElement>(null),
     gpu = useRef<Awaited<ReturnType<typeof createRenderer>>>(undefined),
     boxes = useRef<(PlotBox | null)[]>([]),
-    gesture = useRef<LegacyRecord | null>(undefined),
+    gesture = useRef<AppGesture | null>(undefined),
     panCamera = useRef<number[] | null>(undefined),
     panFrame = useRef(0),
     space = useRef(false),
@@ -403,14 +564,14 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   const [workerError, setWorkerError] = useState('');
   const opening = useRef(false),
     notified = useRef(false),
-    observer = useRef<(frame:unknown)=>void>(undefined);
+    observer = useRef<(frame:DrawFrame)=>void>(undefined);
   const recoveries = useRef(0);
-  const drawn = useRef<LegacyRecord | null>(undefined);
-  const studyProbe = useRef<((spec: LegacyRecord,result: LegacyRecord)=>void) | null>(undefined);
-  const studyWindows=useRef<((owner?: string)=>LegacyRecord[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<LegacyRecord | null>(undefined),toolBusy=useRef(false);
+  const drawn = useRef<WebSnapshot | null>(undefined);
+  const studyProbe = useRef<((spec: AppSpec,result: LegacyRecord)=>void) | null>(undefined);
+  const studyWindows=useRef<((owner?: string)=>LegacyRecord[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<AppAutomation | null>(undefined),toolBusy=useRef(false);
   const report = (e: unknown) => setError(errorMessage(e));
   const layerWindows=React.useMemo(()=>layerViews(),[]);
-  async function changeWeights(epoch: number,edit: LegacyRecord){
+  async function changeWeights(epoch: string,edit: AppEdit){
     const next=await core.command({op:'weights22',epoch,edit});
     if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
     apply(next);
@@ -421,9 +582,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     close:(id: string)=>automation.current!.close(id),
     weights:changeWeights
   };
-  function apply(result: LegacyRecord, inputSeq?: unknown, archive?: unknown[], file?: unknown) {
+  function apply(result:Partial<WebSnapshot>|null, inputSeq?: number, archive?: unknown[], file?: unknown) {
     if (!result) return;
-    const next: LegacyRecord = { ...result, inputSeq, scene: result.scene || latest.current.scene };
+    const next = { ...result, inputSeq, scene: result.scene || latest.current.scene } as WebSnapshot;
     const before=latest.current;
     if(file||archive!==undefined)origins.opened(next.scene.project,file,archive===undefined?before.scene.project:null);
     if(archive!==undefined)showMap(true);
@@ -439,7 +600,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     if(toolBusy.current&&next.epoch!==before.epoch)flushSync(()=>setData(next));
     else setData(next);
   }
-  async function command(message: LegacyRecord, inputSeq?: unknown) {
+  async function command(message: LegacyRecord & {op:string}, inputSeq?: number) {
     if (opening.current) return;
     try {
       apply(await core.command({ epoch: latest.current.epoch, ...message }), inputSeq);
@@ -451,11 +612,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   useLayoutEffect(() => { sql.refresh(); }, [sql, epoch, project.layers]);
   useEffect(() => () => sql.close(), [sql]);
   const table = React.useMemo(() => {
-    const listeners = new Set<(event: unknown) => void>();
+    const listeners = new Set<(event: GridNext) => void>();
     // Keep only a page worth of key-to-slot mappings. Worker selection
     // buffers are sorted, so flags never need a full scan or a second RPC.
-    let cached: LegacyRecord;
-    const contains = (selected: number[], slot: number) => {
+    let cached: AppCached;
+    const contains = (selected:Uint32Array, slot: number) => {
       let lo = 0,
         hi = selected.length;
       while (lo < hi) {
@@ -468,43 +629,43 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     return {
       encode:()=>choose(true,'csv'),
       sql: sql.invoke,
-      openWeights(epoch: number){
+      openWeights(epoch: string|number){
         if(epoch===latest.current.epoch)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
       },
-      async weights22({epoch,options}: { epoch: number; options: LegacyRecord }) {
-        return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
+      async weights22<A extends keyof TableWeightsResult>({epoch,options}: { epoch: string|number; options: LegacyRecord & {action:A} }) {
+        return (await core.command({op:'study',epoch:String(epoch),spec:{model:'weights22',options}})).result as TableWeightsResult[A];
       },
-      async rates({epoch,settings}: { epoch: number; settings: LegacyRecord }) {
-        return (await core.command({op:'study',epoch,spec:calculatorSpec(settings as Parameters<typeof calculatorSpec>[0])})).result;
+      async rates({epoch,settings}: { epoch: string|number; settings: LegacyRecord }) {
+        return (await core.command({op:'study',epoch:String(epoch),spec:calculatorSpec(settings as Parameters<typeof calculatorSpec>[0])})).result as TableReply<'rates'>;
       },
-      async shapeOutput({epoch,shape,epsg}: { epoch: number; shape: string; epsg: number }){
-        return (await core.command({op:'study',epoch,spec:{model:'shape_output',shape,epsg}})).result;
+      async shapeOutput({epoch,shape,epsg}: { epoch: string|number; shape: string; epsg: number }){
+        return (await core.command({op:'study',epoch:String(epoch),spec:{model:'shape_output',shape,epsg}})).result;
       },
-      async exportProject({epoch,rev,spec}: { epoch: number; rev: number; spec: LegacyRecord }){
+      async exportProject({epoch,rev,spec}: { epoch: string|number; rev: string|number|null; spec: AppSpec }){
         const valid=()=>latest.current.epoch===epoch&&(!spec.selectedOnly||rev===latest.current.rev);
         if(!valid())throw Error('Selection or dataset changed. Try again.');
-        const {result:text}=await core.command({op:'study',epoch,spec});
+        const {result:text}=await core.command({op:'study',epoch:String(epoch),spec});
         const bytes=await projectFile({text,views:[]});
         if(!valid())throw Error('Selection or dataset changed. Try again.');
         return bytes;
       },
-      async selectionFilter({epoch,base,options}: { epoch: number; base: LegacyRecord; options: LegacyRecord }){
-        const reply=await core.command({op:'selectionfilter',epoch,base,options});
+      async selectionFilter({epoch,base,options}: { epoch: string|number; base: string; options: LegacyRecord }){
+        const reply=await core.command({op:'selectionfilter',epoch:String(epoch),base,options});
         if(epoch!==latest.current.epoch)throw Error('Workspace changed');
         apply(reply);
-        return reply.result;
+        return reply.result as TableReply<'selectionFilter'>;
       },
-      async calculator({epoch,options}: { epoch: number; options: LegacyRecord }){
-        return (await core.command({op:'study',epoch,spec:{model:'calculator',options}})).result;
+      async calculator({epoch,options}: { epoch: string|number; options: LegacyRecord }){
+        return (await core.command({op:'study',epoch:String(epoch),spec:{model:'calculator',options}})).result as TableReply<'calculator'>;
       },
-      async textColumn({epoch,field}: { epoch: number; field: string }){
-        return (await core.command({op:'study',epoch,spec:{model:'text_column',x:[field]}})).result;
+      async textColumn({epoch,field}: { epoch: string|number; field: string }){
+        return (await core.command({op:'study',epoch:String(epoch),spec:{model:'text_column',x:[field]}})).result as TableReply<'textColumn'>;
       },
-      async conversion({epoch,options}: { epoch: number; options: LegacyRecord }){
-        return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
+      async conversion({epoch,options}: { epoch: string|number; options: LegacyRecord }){
+        return (await core.command({op:'study',epoch:String(epoch),spec:{model:'conversion_preview',options}})).result as TableReply<'conversion'>;
       },
       async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit}: { epoch: number; [attribute: string]: unknown },resultView?: LegacyRecord,resumeWeights?: LegacyRecord) {
+      async apply({epoch, ...edit}: { epoch: string|number; [attribute: string]: unknown },resultView?: AppResultView,resumeWeights?: AppResumeWeights) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
         if (edit.geojson && typeof edit.geojson === 'object') {
@@ -522,25 +683,25 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         apply(result);
         return result.epoch;
       },
-      selectSlots({epoch, base, mode, slots}: { epoch: number; base: LegacyRecord; mode: string; slots: number[] }) {
+      selectSlots({epoch, base, mode, slots}: { epoch: string|number; base:string|number; mode: string; slots: number[] }) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
         return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});
       },
-      onPage(fn: () => unknown) {
+      onPage(fn: (page:GridNext) => void) {
         listeners.add(fn);
         return () => listeners.delete(fn);
       },
-      async send(m: LegacyRecord) {
+      async send(m: GridMessage) {
         if (m.op === 'rows') return command(m);
         try {
           const { epoch, selected, rev } = latest.current;
           if (m.epoch !== epoch) return;
           if (m.op === 'flags' && cached?.epoch === epoch && m.keys.every((k: string) => cached.slots.has(k))) {
-            const flags = m.keys.map((k: string) => contains(selected, cached.slots.get(k)));
+            const flags = m.keys.map((k: string) => contains(selected, cached.slots.get(k)!));
             listeners.forEach((f) => f({ ...m, rev, flags }));
             return;
           }
-          const result = await core.command(m);
+          const result = await core.command({...m,epoch}) as GridNext & {epoch:string;items?:{key:string}[];slots:number[]};
           if(m.op==='tableview')return;
           if (result.epoch !== latest.current.epoch) return;
           if (result.items)
@@ -552,7 +713,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       },
     };
   }, [core]);
-  async function analyze(config: LegacyRecord, signal: LegacyRecord) {
+  async function analyze(config: LegacyRecord, signal?: AbortSignal) {
     if (opening.current) throw Error('Wait for the current file to load.');
     cancel();
     signal?.throwIfAborted();
@@ -571,7 +732,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     }
   }
   const clearAnalysis = () => command({ op: 'clear_analysis' });
-  useLayoutEffect(()=>registerWebMaps(async(name: string,args: LegacyRecord)=>{
+  useLayoutEffect(()=>registerWebMaps(async(name: string,args: AppArgs)=>{
     if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
     if(name==='geoda_map_window'){
       if(args.visible!=null)flushSync(()=>setMapWindow(args.visible));
@@ -612,11 +773,11 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           tableTool(detail: LegacyRecord){
             flushSync(()=>window.dispatchEvent(new CustomEvent('geoda-selection',{detail})));
           },
-          dissolve:(epoch: number,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
-          join:(epoch: number,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
-          merge:(epoch: number,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
-          encodeTime:(epoch: number,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'timeFile'}}),
-          aggregate:(epoch: number,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
+          dissolve:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
+          join:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
+          merge:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
+          encodeTime:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'timeFile'}}),
+          aggregate:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,
           outlineDisplay:(...args: unknown[])=>automation.current!.outlineDisplay(...args),
@@ -624,7 +785,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           referenceGraph:(...args: unknown[])=>automation.current!.referenceGraph(...args),
           analysisRows:(id: string)=>automation.current!.analysisRows(id),
           clusterMembers:(id: string)=>automation.current!.clusterMembers(id),
-          async categories(epoch: number,edit: LegacyRecord){
+          async categories(epoch: string,edit: AppEdit){
             const result=await core.command({op:'categories',epoch,edit});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed during category edit');
             apply(result);
@@ -642,15 +803,15 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           timeExport:()=>automation.current!.timeExport(),
           show:(...args: unknown[])=>automation.current!.show(...args),
           close:(id: string)=>automation.current!.close(id),
-          query:async(epoch: number,spec: LegacyRecord)=>(await core.command({op:'study',epoch,spec})).result,
-          edit:(epoch: number,edit: LegacyRecord,resultView: LegacyRecord)=>table.apply({epoch,...edit},resultView),
+          query:async(epoch: string,spec: AppSpec)=>(await core.command({op:'study',epoch,spec})).result,
+          edit:(epoch: string,edit: AppEdit,resultView: AppResultView)=>table.apply({epoch,...edit},resultView),
           selectionFilter:table.selectionFilter,
-          async select(epoch: number,changes: LegacyRecord){
+          async select(epoch: string,changes: LegacyRecord){
             const result=await core.command({op:'rows',epoch,...changes});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed');
             apply(result);
           },
-          async time(epoch: number,edit: LegacyRecord){
+          async time(epoch: string,edit: AppEdit){
             const result=await core.command({op:'time',epoch,edit});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed');
             apply(result);
@@ -672,7 +833,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     const tiles=currentFrame(current.project)?'ready':edit?'loading':document.querySelector<HTMLElement>('[data-online-map]')?.dataset.onlineMap;
     return mapState({...current,epoch,tiles,associationCounts:latest.current.associationCounts});
   }),[core]);
-  function editLayer(edit: LegacyRecord) {
+  function editLayer(edit: AppEdit) {
     if(edit.action==='basemap')enableTiles(latest.current.epoch);
     return command({ op: 'layer', edit });
   }
@@ -681,7 +842,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     return result.text;
   }
   const [saving,setSaving]=useState(false);
-  const [savePrompt,setSavePrompt]=useState<LegacyRecord | null>(null);
+  const [savePrompt,setSavePrompt]=useState<AppSavePrompt | null>(null);
   const suggested=()=>projectName(origins.describe(project).projectFile||name)||'Project.gda';
   async function download(filename=suggested()) {
     if(saving||opening.current)return;
@@ -910,14 +1071,14 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       notified.current = true;
       ready({
         get renderer() {
-          return gpu.current;
+          return gpu.current!;
         },
-        observeStudy(fn: () => unknown) {
+        observeStudy(fn: (spec: LegacyRecord, result: LegacyRecord) => void) {
           studyProbe.current = fn;
         },
         workerInfo: core.workerInfo,
         terminateWorker: core.terminate,
-        observe(fn: () => unknown) {
+        observe(fn: (frame: DrawFrame) => void) {
           observer.current = fn;
           return () => {
             observer.current = undefined;
@@ -961,12 +1122,12 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         analyze,
         clearAnalysis,
         saveProject,
-        boxes: boxes.current,
-        canvas: canvas.current,
+        boxes: boxes.current as HTMLDivElement[],
+        canvas: canvas.current!,
       });
     }
   }, [online]);
-  const [brushMenu,setBrushMenu]=useState<LegacyRecord | null>(null);
+  const [brushMenu,setBrushMenu]=useState<AppBrushMenu | null>(null);
   function options(e: React.MouseEvent<HTMLElement | SVGElement>,view: number) {
     e.preventDefault();
     const el=e.currentTarget;
@@ -999,7 +1160,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
-  function showBox(el: LegacyRecord, box: number[] | null) {
+  function showBox(el:PlotElement,box:number[]|null|undefined) {
     let node = retained.current.get(el)?.node;
     if (!box) {
       node?.remove();
@@ -1030,7 +1191,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     showBox(g.el, g.prior);
     if(!g.tool&&!g.shortcut)command({ op: 'cancel' });
   }
-  function dismiss(el: Element) {
+  function dismiss(el: PlotElement) {
     if (gesture.current?.el === el) cancel();
     showBox(el, null);
   }
@@ -1075,7 +1236,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     const wheel = (e: WheelEvent) => {
       if (!(e.currentTarget instanceof HTMLDivElement)) return;
       const { project } = latest.current.scene;
-      if (opening.current || !gpu.current || !project.layers.some((l: LegacyRecord) => l.epsg)) return;
+      if (opening.current || !gpu.current || !project.layers.some((l: AppLayerItem) => l.epsg)) return;
       e.preventDefault();
       if (gesture.current || !e.deltaY) return;
       const r = e.currentTarget.getBoundingClientRect();
@@ -1258,9 +1419,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           }}
           onSample={openSample}
           disabled={loading || running}
-          query={async (spec) => {
+          query={async (spec:LegacyRecord & {edit?:AppEdit;draft?:AppResumeWeights;params?:LegacyRecord;resultView?:AppResultView & {kind:string}}) => {
             if(spec.model==='lisa_layers'){
-              if(spec.action==='snapshot')return overlayShapes((await core.command({op:'study',epoch,spec:{model:'map_image'}})).result);
+              if(spec.action==='snapshot')return overlayShapes((await core.command({op:'study',epoch,spec:{model:'map_image'}})).result as Parameters<typeof overlayShapes>[0]);
               if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
               if(spec.action==='add')return openSource({overlay:true});
               if(spec.action==='settings')return setSettingsEpoch(epoch);
@@ -1277,7 +1438,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             if(spec.model==='weights_removal')return weightsRemoval({...spec,epoch,name:spec.name,closeWindows:spec.closeWindows},{...matrixHost,owner:spec.owner});
             if(spec.model==='weights_edit'){
               if(spec.edit?.action==='remove')throw Error('Review weights removal first.');
-              await changeWeights(epoch,spec.edit);
+              await changeWeights(epoch,spec.edit!);
               return true;
             }
             if(spec.model==='save_study_selection'){
@@ -1313,7 +1474,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_mds'&&['clusterMap','mds','tsne'].includes(spec.resultView?.kind))
+            if (spec.model==='save_mds'&&['clusterMap','mds','tsne'].includes(spec.resultView?.kind!))
               return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_lisa')return table.apply({epoch,keys:spec.keys,fields:spec.fields},spec.resultView);
             if (spec.model==='save_regression'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
@@ -1323,7 +1484,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
               return table.apply({epoch,components,x,options});
             }
             const { result } = await core.command({ op: 'study', epoch, spec });
-            if (spec.model !== 'data') studyProbe.current?.(spec, result);
+            if (spec.model !== 'data') studyProbe.current?.(spec as AppSpec, result);
             return result;
           }}
           send={(brush) => command({ op: 'brush', epoch, brush })}
@@ -1404,8 +1565,8 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
                   options={id=>setLayerOptions({id,epoch})} settings={()=>setSettingsEpoch(epoch)}
                   selectionCount={selected.length} onChange={editLayer}/>}
                   position={project.legendPosition} width={project.legendWidth}
-                  onWidth={(width,position)=>editLayer({action:'legend',index:project.layers.findIndex((l: LegacyRecord)=>l.active),value:{width,position}})}
-                  onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex((l: LegacyRecord)=>l.active),value:{position}})}
+                  onWidth={(width,position)=>editLayer({action:'legend',index:project.layers.findIndex((l: AppLayerItem)=>l.active),value:{width,position}})}
+                  onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex((l: AppLayerItem)=>l.active),value:{position}})}
                   theme={theme}
                   selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
                   onSelect={async(index,rank) => {
@@ -1503,15 +1664,15 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     </>
   );
 }
-export async function mount(ready?: (context: LegacyRecord) => void) {
+export async function mount(ready?: (context: BrowserContext) => void) {
   const root=createRoot(document.getElementById('app')!);
   const params=new URLSearchParams(location.search);
   const example=lisaExample.find(params.get('example'));
   async function session(base=0,demo=false){
-    const core=await connect(base);
-    function activate(initial: LegacyRecord | null,initialViews: LegacyRecord[]=[],initialFile?: string | LegacyRecord){
+    const core=await connect<WebSnapshot>(base);
+    function activate(initial: WebSnapshot | null,initialViews: number[][]=[],initialFile?: string | LegacyRecord){
       if (!initial) throw Error("The workspace did not load.");
-      root.render(<Workspace {...{core,initial,initialViews,initialFile,ready,demo}} close={(epoch: number)=>{
+      root.render(<Workspace {...{core,initial,initialViews,initialFile,ready,demo}} close={(epoch: string)=>{
         // Invalidate all clients of this worker before publishing the next project.
         core.onFailure(null);
         root.render(null);

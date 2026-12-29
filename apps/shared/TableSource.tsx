@@ -6,7 +6,7 @@ import {Web53} from './Web53.tsx';
 
 export function TableSource({source,epoch,upload,close}: {
   source: string;
-  epoch: number;
+  epoch: number|string;
   upload: (value: File[]) => void;
   close: () => void;
 }){

@@ -1,10 +1,16 @@
-import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 
+type Acceptance83Audit = {
+  tests: number;
+  accepted: number;
+  direct: number;
+};
+
+
 // The serial solver tries to improve the incumbent first. Only proposals
 // that did not beat it consume a random draw.
-export function Acceptance83({steps,index,pick}: { steps: {temperature:number; audit:LegacyRecord}[]; index: number; pick: (index: number) => void }){
+export function Acceptance83({steps,index,pick}: { steps: {temperature:number; audit:Acceptance83Audit}[]; index: number; pick: (index: number) => void }){
   const tr=usePlotText();
   const {audit,temperature}=steps[index];
   const {direct,accepted,tests}=audit;
@@ -12,7 +18,7 @@ export function Acceptance83({steps,index,pick}: { steps: {temperature:number; a
     <strong>{tr('GeoDa serial search · Acceptance by temperature')}</strong>
     <p>{tr('Teal shows the fraction of random tests accepted. Click a bar to inspect that temperature.')}</p>
     <div style={{display:'flex',alignItems:'end',height:80,gap:2,borderBottom:'1px solid #7896af',overflowX:'auto'}}>
-      {steps.map(({temperature:t,audit:a}: { temperature: number; audit: LegacyRecord },j)=>{
+      {steps.map(({temperature:t,audit:a}: { temperature: number; audit: Acceptance83Audit },j)=>{
         const rate=a.tests?a.accepted/a.tests:0;
         return <button key={j} aria-label={'Step '+(j+1)+' · '+(100*rate).toFixed(1)+'% accepted'} aria-pressed={j===index}
           type="button" data-temperature-step={j+1} data-draws={a.tests} data-accepted={a.accepted} data-direct={a.direct}

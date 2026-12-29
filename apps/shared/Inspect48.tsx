@@ -1,27 +1,72 @@
 import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 
+type Inspect48Trace = LegacyRecord & {
+  steps: MedoidTrial[];
+  distances: number[][];
+  build: {trials: Inspect48Trials[]; chosen: number; minimum: number}[];
+};
+
+type MedoidTrial = LegacyRecord & {
+  trials: Inspect48TrialItem[];
+  choice: number;
+  medoids: number[];
+  cost: number;
+  minimum: number;
+};
+
+type Inspect48Action = LegacyRecord & {
+  remove: number;
+  insert: number;
+  delta: number;
+};
+
+type Inspect48Trials = LegacyRecord & {
+  objective: number;
+};
+
+type Inspect48TrialItem = LegacyRecord & {
+  remove: number;
+  insert: number;
+  gain: number;
+  penalty: number;
+  delta: number;
+};
+
+type Inspect48Result = LegacyRecord & {
+  graphRow: LegacyRecord & {
+    weights: number[];
+    degrees: number[];
+    embedding: number[][];
+    raw: number[];
+    normalized: number[];
+    slot: number;
+  };
+  values: number[];
+};
+
+
 const fixed=(x: number)=>+x.toFixed(6);
 const pick=(select: (slots: number[], name: string) => void,ids: number[])=>select(ids,'replace');
 
 export function PamTrace48({trace,keys,onSelect,compute}: {
-  trace: LegacyRecord;
+  trace: Inspect48Trace;
   keys: string[];
   onSelect: SelectSlots;
-  compute: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, slots: number[]) => void;
+  compute: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, slots: number[][]) => void;
 }){
   const {distances,build,steps}=trace;
   const [idx,setIndex]=useState(0);
   const step=steps[idx]||steps[0];
   const label=(ids: number[])=>ids.map((slot)=>keys[slot]).join(', ');
   const choose=(slot: number)=><button type="button" onClick={()=>pick(onSelect,[slot])}>{keys[slot]}</button>;
-  const pairs=steps.slice(0,idx).map((t: LegacyRecord)=>{
+  const pairs=steps.slice(0,idx).map((t: MedoidTrial)=>{
     const action=t.trials[t.choice];
     return [action.remove,action.insert];
   });
   const optimal=step.trials[step.minimum];
   const actual=step.trials[step.choice];
-  const caption=(action: LegacyRecord)=>keys[action.remove]+' → '+keys[action.insert]+' ('+fixed(action.delta)+')';
+  const caption=(action: Inspect48Action)=>keys[action.remove]+' → '+keys[action.insert]+' ('+fixed(action.delta)+')';
   return <section className="region-audit" data-pam-trace="">
     <strong>Classic PAM · BUILD and SWAP</strong>
     <details><summary>Pairwise distances</summary>
@@ -38,7 +83,7 @@ export function PamTrace48({trace,keys,onSelect,compute}: {
       <div style={{overflow:'auto'}}><table><thead><tr><th>Candidate</th>
         {build.map((b: unknown,i: number)=><th key={i}>Add {i+1}</th>)}</tr></thead>
         <tbody>{keys.map((key,i)=><tr key={key}><th>{choose(i)}</th>
-          {build.map(({trials,chosen,minimum}: { trials: LegacyRecord[]; chosen: number; minimum: number },g: number)=>{
+          {build.map(({trials,chosen,minimum}: { trials: Inspect48Trials[]; chosen: number; minimum: number },g: number)=>{
             const trial=trials.find(v=>v.slot===i);
             return <td key={g} style={{background:i===minimum?'#cbf0ec':''}}>{trial?fixed(trial.objective):'—'} {chosen===i?'✓':''}</td>;
           })}</tr>)}</tbody></table></div>
@@ -55,7 +100,7 @@ export function PamTrace48({trace,keys,onSelect,compute}: {
       Select another improving swap to recompute the remaining steps.</p>}
     <div style={{maxHeight:240,overflow:'auto'}}>
       <table><thead><tr><th>Out → In</th><th>Add</th><th>Remove</th><th>Net change</th><th>Action</th></tr></thead>
-        <tbody>{step.trials.map((action: LegacyRecord,i: number)=><tr key={i} style={{background:action===actual?'#cbf0ec':''}}>
+        <tbody>{step.trials.map((action: Inspect48TrialItem,i: number)=><tr key={i} style={{background:action===actual?'#cbf0ec':''}}>
           <th><button type="button" onClick={()=>pick(onSelect,[action.remove,action.insert])}>
             {keys[action.remove]} → {keys[action.insert]}</button></th>
           <td>{fixed(action.gain)}</td><td>{fixed(action.penalty)}</td><td>{fixed(action.delta)}</td>
@@ -69,7 +114,7 @@ export function PamTrace48({trace,keys,onSelect,compute}: {
   </section>;
 }
 
-export function SpectralGraph48({result,keys,onSelect}: { result: LegacyRecord; keys: string[]; onSelect: SelectSlots }){
+export function SpectralGraph48({result,keys,onSelect}: { result: Inspect48Result; keys: string[]; onSelect: SelectSlots }){
   const g=result.graphRow;
   const items=g.weights.map((w: unknown,j: number)=>j).filter((j: number)=>j!==g.slot&&g.weights[j]>0)
     .sort((a: number,b: number)=>g.weights[b]-g.weights[a]||a-b);

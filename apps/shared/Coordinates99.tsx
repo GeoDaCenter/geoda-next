@@ -1,13 +1,23 @@
-import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
+import type {RegionData, RegionFit} from './Spatial21.tsx';
+import type {SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {Regions,swatch} from './Advanced.tsx';
+
+type Coordinates99Result = RegionFit & {
+  scaled: RegionFit & {scales: number[]; rawRatio: number};
+};
+
+type Coordinates99GroupItem = {
+  slots: number[];
+};
+
 
 const fmt=(x: number)=>x.toFixed(6);
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function Coordinates99({data,result,selected,onSelect,onPreview,onCancel,unit,show,view}: {
-  data: StudyData;
-  result: LegacyRecord;
+  data: RegionData;
+  result: Coordinates99Result;
   selected: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
@@ -19,7 +29,7 @@ export function Coordinates99({data,result,selected,onSelect,onPreview,onCancel,
   const active=new Set(selected),z=result.scaled;
   const [origin,set]=useState(0);
   const slots=result.groups[origin].slots;
-  const related=z.groups.map((g: LegacyRecord)=>g.slots.filter((i: number)=>result.values[i]===origin+1));
+  const related=z.groups.map((g: Coordinates99GroupItem)=>g.slots.filter((i: number)=>result.values[i]===origin+1));
   const match=related.reduce((best: number,g: number[],i: number)=>g.length>related[best].length?i:best,0);
   return <section data-scales="" data-sd={z.scales.join(',')}>
     <h3>Centroids · Raw and Standardize (Z)</h3>
@@ -30,7 +40,7 @@ export function Coordinates99({data,result,selected,onSelect,onPreview,onCancel,
         <strong>{j?'Standardize (Z)':'Raw'} · BSS / TSS {fmt(r.metrics.betweenRatio)}</strong>
         <Regions values={r.values} selected={active} {...{data,onSelect,onPreview,onCancel,mode}}/>
         <div className="top21">
-          {r.groups.map((g: LegacyRecord,k: number)=><button key={k} type="button" data-scale-group={k} style={{borderLeft:'4px solid '+swatch(k)}}
+          {r.groups.map((g: Coordinates99GroupItem,k: number)=><button key={k} type="button" data-scale-group={k} style={{borderLeft:'4px solid '+swatch(k)}}
             onClick={()=>{if(!j)set(k);onSelect?.(g.slots,'replace')}}>{k+1} ({g.slots.length})</button>)}
         </div>
       </div>)}
@@ -39,7 +49,7 @@ export function Coordinates99({data,result,selected,onSelect,onPreview,onCancel,
       Cluster IDs are local to each solution.</p>
     <div className="top21">
       <label>Raw cluster <select data-origin99="" value={origin} onChange={e=>set(+e.target.value)}>
-        {result.groups.map((g: LegacyRecord,i: number)=><option key={i} value={i}>{i+1} ({g.slots.length})</option>)}
+        {result.groups.map((g: Coordinates99GroupItem,i: number)=><option key={i} value={i}>{i+1} ({g.slots.length})</option>)}
       </select></label>
       <strong>Shared members with Z clusters</strong>
       {related.map((part: number[],i: number)=>part.length>0&&<button type="button" data-shared={i} data-members={part.length}

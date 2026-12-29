@@ -8,6 +8,10 @@ type DesktopMessage = import('./shared/types.ts').LegacyRecord;
 type ReceiveMessage = (message: DesktopMessage) => void;
 type Unsubscribe = () => void;
 
+interface WindowEventMap {
+  'geoda-map-options': CustomEvent<string>;
+}
+
 interface Window {
   geo: {
     rememberLesson?(index: number): void;
@@ -25,7 +29,7 @@ interface Window {
     connect(entry: unknown): void;
     projectInfo(epoch: unknown): Promise<DesktopMessage>;
     onConnect(callback: (entry: boolean) => void): void;
-    onSelection(callback: ReceiveMessage): void;
+    onSelection(callback: (snapshot:import('./desktop/toolbar.tsx').ToolbarSnapshot)=>void): void;
     onColors(callback: () => void): void;
     onSaving(callback: (busy: boolean) => void): void;
     onSaved(callback: () => void): void;
@@ -54,12 +58,12 @@ interface Window {
     readSheet(sheet: unknown): Promise<DesktopMessage>;
     confirmCsv(options: DesktopMessage | null): void;
   };
-  geoTable: {
+  geoTable: import('./shared/Grid.tsx').GridClient & {
     onTool(callback: (id: string) => void): Unsubscribe;
     gridInit(): Promise<DesktopMessage | null>;
     closeGrid(): void;
     onReview(callback: typeof import('./shared/DataTools.mjs').readTablePreview): void;
-    onStats(callback: ReceiveMessage): Unsubscribe;
+    onStats(callback: (snapshot:import('./desktop/table.tsx').TableSnapshot)=>void): Unsubscribe;
     onPage(callback: ReceiveMessage): Unsubscribe;
     send(message: DesktopMessage): void;
     verify: boolean;
@@ -68,7 +72,7 @@ interface Window {
     createTable(message: DesktopMessage): Promise<string>;
   };
   study: {
-    subscribe(callback: ReceiveMessage): void;
+    subscribe(callback: (snapshot:import('./desktop/study.tsx').StudySnapshot)=>void): void;
     onInference(callback: (action: string) => unknown): Unsubscribe;
     onLisaMap(callback: ReceiveMessage): void;
     sourceMap(epoch: unknown, version: number, field: string): void;

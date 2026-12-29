@@ -2,6 +2,48 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+type SpatialConfig = LegacyRecord & {
+  field: string;
+  method: string;
+  k?: number;
+  distance?: number;
+  permutations: number;
+  seed: number;
+  alpha: number;
+  gal?: string | null;
+};
+
+type SpatialStats = LegacyRecord & {
+  cluster: number[];
+  significance: number[];
+  z: number[];
+  lag: number[];
+  local: number[];
+  p: number[];
+  moran: number;
+  global_p: number;
+};
+
+export type SpatialAnalysis = LegacyRecord & {
+  config: SpatialConfig;
+  inference: LegacyRecord & {bonferroni: number; fdr: number; tested: number};
+  stats: SpatialStats;
+  significance_legend: Parameters<typeof labels>[0];
+  keys: string[];
+  weights: LegacyRecord & {min: number; max: number; links: number; islands: number; gal: string};
+  cluster_legend: {code: number; label: string; color: string}[];
+};
+
+type SpatialTheme = LegacyRecord & {
+  columns: string[];
+  field: string;
+};
+
+type SpatialRecentItem = LegacyRecord & {
+  config: SpatialConfig;
+  links: number;
+};
+
 const methods = {
   queen: 'Queen contiguity',
   rook: 'Rook contiguity',
@@ -24,11 +66,11 @@ function download(name: string, text: string) {
 }
 
 const labels = (legend: {code: number; label: string}[]) => new Map<number,string>(legend.map(({ code, label }: { code: number; label: string }) => [code, label]));
-function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: LegacyRecord; stats: LegacyRecord; keys: string[]; cluster_legend: Parameters<typeof labels>[0]; significance_legend: Parameters<typeof labels>[0] }, selected: number[]) {
+function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: SpatialConfig; stats: SpatialStats; keys: string[]; cluster_legend: Parameters<typeof labels>[0]; significance_legend: Parameters<typeof labels>[0] }, selected: number[]|Uint32Array) {
   const clusters = labels(cluster_legend),
     significance = labels(significance_legend);
   // IDs are untrusted text. Protect formulas when opened with a spreadsheet.
-  const quote = (v: string) => {
+  const quote = (v: string|number|undefined) => {
     if (typeof v !== 'string') return v;
     const text = /^\s*[=+@-]/.test(v) ? "'" + v : v;
     return '"' + text.replaceAll('"', '""') + '"';
@@ -168,16 +210,16 @@ function Neighbors({ keys, gal, first }: { keys: string[]; gal: string; first: n
     </details>
   );
 }
-function sameWeights(a: LegacyRecord, b: LegacyRecord) {
+function sameWeights(a:SpatialConfig,b:SpatialConfig) {
   return ['method', 'k', 'distance', 'gal'].every((key) => a[key] === b[key]);
 }
-function SignificanceFilter({ analysis, apply }: { analysis: LegacyRecord; apply: (value: LegacyRecord) => void }) {
+function SignificanceFilter({ analysis, apply }: { analysis: SpatialAnalysis; apply: (value: SpatialConfig) => void }) {
   const { config, inference } = analysis;
   const [kind, set] = useState('fdr');
   const [custom, edit] = useState(String(config.alpha));
   const [error, fail] = useState('');
   if (!inference) return null;
-  const cutoff = kind === 'custom' ? +custom : inference[kind];
+  const cutoff = kind === 'custom' ? +custom : inference[kind as 'bonferroni'|'fdr'];
   const valid = cutoff > 0 && cutoff <= 0.05;
   return (
     <details style={{margin: '10px 0'}}>
@@ -208,12 +250,12 @@ function SignificanceFilter({ analysis, apply }: { analysis: LegacyRecord; apply
 }
 
 function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: {
-  analysis: LegacyRecord;
-  selected: number[];
+  analysis: SpatialAnalysis;
+  selected: number[]|Uint32Array;
   onDownload: (name: string, text: string) => void;
   onViews?: (() => void) | null;
   onClear: () => void;
-  onApply: (config: LegacyRecord) => Promise<void>;
+  onApply: (config: SpatialConfig) => Promise<void>;
 }) {
   const { config, stats, keys, weights } = analysis;
   const clusters = labels(analysis.cluster_legend);
@@ -318,10 +360,10 @@ function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: 
 }
 
 function Form({ theme, analysis, onRun, recent, forget }: {
-  theme: LegacyRecord;
-  analysis: LegacyRecord;
-  onRun: (config: LegacyRecord) => Promise<void>;
-  recent: LegacyRecord[];
+  theme: SpatialTheme;
+  analysis: SpatialAnalysis|null;
+  onRun: (config: SpatialConfig) => Promise<void>;
+  recent: SpatialRecentItem[];
   forget: () => void;
 }) {
   const [fields, setFields] = useState({
@@ -339,7 +381,7 @@ function Form({ theme, analysis, onRun, recent, forget }: {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  function control(key: string) {
+  function control(key: 'field'|'method'|'k'|'distance'|'permutations'|'alpha'|'seed') {
     return {
       id: 'spatial-' + key,
       value: fields[key],
@@ -350,7 +392,7 @@ function Form({ theme, analysis, onRun, recent, forget }: {
       },
     };
   }
-  const reuse = fields.gal || (analysis?.config.method === method && analysis?.config.gal);
+  const reuse = fields.gal || (analysis?.config.method === method ? analysis.config.gal : undefined);
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -368,7 +410,7 @@ function Form({ theme, analysis, onRun, recent, forget }: {
         if (file && file.size > 8 * 1024 * 1024) throw Error('Weights file exceeds 8 MiB.');
         config.gal = file
           ? new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-          : reuse;
+          : reuse??undefined;
         if (!config.gal) throw Error('Choose a weights file.');
       }
       await onRun(config);
@@ -414,7 +456,7 @@ function Form({ theme, analysis, onRun, recent, forget }: {
               }}
             >
               <option value="">Reuse recent weights…</option>
-              {recent.map(({ config, links }: LegacyRecord, i) => (
+              {recent.map(({ config, links }: SpatialRecentItem, i) => (
                 <option key={i} value={i}>
                   {methods[config.method as keyof typeof methods]}
                   {config.k
@@ -513,10 +555,10 @@ export function Spatial({
   onDownload = download,
   disabled = false,
 }: {
-  theme: LegacyRecord;
-  analysis: LegacyRecord | null;
-  selected?: number[];
-  onRun: (config: LegacyRecord, signal: LegacyRecord) => Promise<void>;
+  theme: SpatialTheme;
+  analysis: SpatialAnalysis | null;
+  selected?:number[]|Uint32Array;
+  onRun: (config: SpatialConfig, signal: AbortSignal) => Promise<void>;
   onCancel?: () => void;
   canCancel?: boolean;
   progress?: number;
@@ -528,8 +570,8 @@ export function Spatial({
   disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [recent, remember] = useState<LegacyRecord[]>([]);
-  const [task, setTask] = useState<LegacyRecord | null>(null);
+  const [recent, remember] = useState<SpatialRecentItem[]>([]);
+  const [task, setTask] = useState<AbortController|null>(null);
   useEffect(() => {
     if (!analysis) return;
     const { config, weights } = analysis;
@@ -544,7 +586,7 @@ export function Spatial({
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
-  async function start(config: LegacyRecord) {
+  async function start(config: SpatialConfig) {
     if (!dialog.current?.open) return;
     const controller = new AbortController();
     setTask(controller);

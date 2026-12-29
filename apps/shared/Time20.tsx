@@ -7,6 +7,40 @@ import {periodDelay,playbackStep,suggestedGroup} from './time20.mjs';
 import {readTimeGroups,maxXmlBytes} from './project98.mjs';
 import {SpaceTime32} from './WeightsFile32.tsx';
 
+type Time20State = {
+  theme: {time: {groups: Time20GroupItem[]; labels: string[]; index: number}; columns: string[]};
+  selectedSlots: number[];
+  hasAnalysis: boolean;
+  facet: string;
+  activeWeights: string;
+  rows: number;
+  name: string;
+  epoch: number | string;
+  rev: number | string;
+};
+
+type Time20Dialog =
+  | {operation: 'load'; labels: string[]; groups: Time20GroupItem[]}
+  | {operation: 'add'; label: string; fields: (string | null)[]}
+  | {operation: 'remove'; index: number};
+
+type Time20GroupItem = {
+  fields: (string | null)[];
+  name: string;
+};
+
+type Time20FilterItem = {
+  fields: (string | null)[];
+  name: string;
+};
+
+type Time20Input = HTMLInputElement;
+
+type Time20Next = {
+  time: {labels: string[]};
+};
+
+
 const style=`
 .time20{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;font:13px system-ui;
  color:#193f60;background:#f6f9fb;gap:12px;padding:14px;-webkit-app-region:no-drag;font-variant-numeric:tabular-nums}
@@ -59,12 +93,12 @@ const style=`
 .time20 .t20-end{margin-left:auto}
 `;
 
-function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; onSelect: SelectSlots }){
+function Editor({state,query,onSelect}: { state: Time20State; query: RunModel; onSelect: SelectSlots }){
   const t=usePlotText();
-  const [dialog,prompt]=useState<LegacyRecord | null>(null),[menu,setMenu]=useState(false);
+  const [dialog,prompt]=useState<Time20Dialog | null>(null),[menu,setMenu]=useState(false);
   const file=useRef<HTMLInputElement>(null);
   const {theme:{time,columns},hasAnalysis}=state;
-  const [name,rename]=useState(''),[draft,setDraft]=useState<string[]>([]);
+  const [name,rename]=useState(''),[draft,setDraft]=useState<(string|null)[]>([]);
   const [labels,setLabels]=useState(time?.labels||[]);
   const [left,select]=useState<string[]>([]),[row,mark]=useState(0),[group,pick]=useState('');
   const [editing,editGroup]=useState('');
@@ -72,14 +106,14 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
   const [busy,wait]=useState(false),[error,warn]=useState(''),[notice,info]=useState('');
   const [exporting,setExporting]=useState(state.facet==='postgis'?'postgis':false);
   const groups=time?.groups||[];
-  const used=new Set([...groups.filter((g: LegacyRecord)=>g.name!==editing).flatMap((g: LegacyRecord)=>g.fields),...draft]);
+  const used=new Set([...groups.filter((g: Time20GroupItem)=>g.name!==editing).flatMap((g: Time20FilterItem)=>g.fields),...draft]);
   const available=columns.filter((c: string)=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
-  const current=groups.find((g: LegacyRecord)=>g.name===group);
+  const current=groups.find((g: Time20GroupItem)=>g.name===group);
   const count=draft.filter(Boolean).length;
   // null = unfinished draft, '' = a deliberate, persistable placeholder.
   const slots=labels.map((_: unknown,i: number)=>draft[i]??null);
-  const filled=slots.filter((f: number)=>f!==null).length;
-  const show=(f: string)=>f===''?t('<placeholder>'):f;
+  const filled=slots.filter((f)=>f!==null).length;
+  const show=(f: string|null)=>f===''?t('<placeholder>'):f;
   const canGroup=!busy && count>0 && labels.length>=2 && filled===labels.length && name.trim();
   const changed=time&&JSON.stringify(labels)!==JSON.stringify(time.labels);
   function add(fields: string[]){
@@ -93,7 +127,7 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
     if(!name)rename(suggestedGroup(next[0]));
     // Prefer the selected slot if enough empty periods follow it.
     const values=slots.slice(),periods=labels.slice();
-    let pos=values.slice(row).filter((f: string)=>!f).length>=next.length?row:0;
+    let pos=values.slice(row).filter((f)=>!f).length>=next.length?row:0;
     for(const field of next){
       while(values[pos])pos++;
       if(pos===periods.length)periods.push(newLabel(periods));
@@ -101,14 +135,14 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
     }
     setLabels(periods);setDraft(values);select([]);mark(pos-1);
   }
-  function newLabel(periods: LegacyRecord){
+  function newLabel(periods: string[]){
     let n=0;
     while(periods.includes('time '+n))n++;
     return 'time '+n;
   }
   function remove(){
     if(slots[row]==null)return;
-    setDraft(slots.map((v: number,i: number)=>i===row?null:v));
+    setDraft(slots.map((v,i: number)=>i===row?null:v));
   }
   function move(d: number){
     [slots[row+d],slots[row]]=[slots[row],slots[row+d]];
@@ -119,23 +153,23 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
     warn('');setMenu(false);
   }
   function ungroup(){
-    const remaining=groups.filter((g: number)=>g!==current);
+    const remaining=groups.filter((g)=>g!==current);
     return define(remaining,()=>{
-      pick('');rename(current.name);setDraft(current.fields.slice());setLabels(labels);mark(0);select([]);
+      pick('');rename(current!.name);setDraft(current!.fields.slice());setLabels(labels);mark(0);select([]);
     });
   }
   function commitGroup(){
     const next={name:name.trim(),fields:slots};
-    return define(editing?groups.map((g: LegacyRecord)=>g.name===editing?next:g):[...groups,next],()=>{
+    return define(editing?groups.map((g: Time20GroupItem)=>g.name===editing?next:g):[...groups,next],()=>{
       pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
     });
   }
-  async function define(nextGroups: LegacyRecord,after: () => void,periods=labels,change: LegacyRecord | null=null){
+  async function define(nextGroups: Time20GroupItem[],after: () => void,periods=labels,change: LegacyRecord | null=null){
     wait(true);warn('');info('');
     try{
       const edit=change?{action:'period',before:time,change}:
         {action:'define',before:time,groups:nextGroups,labels:nextGroups.length?periods.map((v: string)=>v.trim()):[]};
-      const next=await query({model:'time_edit',edit});
+      const next=await query({model:'time_edit',edit}) as Time20Next;
       const afterTime=next.time;
       setLabels(afterTime?.labels||[]);
       after();
@@ -144,19 +178,19 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
   }
   const editingDefinition=busy||!!editing||!!count||!!dialog;
   const reset=()=>{prompt(null);select([]);mark(0);pick('');rename('');search('')};
-  async function loadTime(input: LegacyRecord){
-    const source=input.files[0];input.value='';
+  async function loadTime(input: Time20Input){
+    const source=input.files![0];input.value='';
     if(!source)return;
     wait(true);warn('');info('');
     try{
       if(source.size>maxXmlBytes)throw Error('Use a classic XML project up to 2 MiB.');
       const incoming=readTimeGroups(await source.text());
-      const missing=incoming!.groups.flatMap(g=>g.fields).filter(f=>f&&!columns.includes(f));
+      const missing=incoming.groups.flatMap(g=>g.fields).filter(f=>f&&!columns.includes(f));
       if(missing.length)throw Error(t('Choose existing numeric fields')+' · '+missing.slice(0,5).join(', '));
       prompt({operation:'load',...incoming});
     }catch(e){warn(t(errorMessage(e)))}finally{wait(false)}
   }
-  function period(operation: string){
+  function period(operation: 'add'|'remove'){
     setMenu(false);warn('');info('');
     if(!time){
       if(operation==='add'){
@@ -167,17 +201,21 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
       }
       return;
     }
-    prompt({operation,index:row,label:newLabel(labels),fields:groups.map(()=>null)});
+    prompt(operation==='remove' ? {operation,index:row} :
+      {operation,label:newLabel(labels),fields:groups.map(()=>null)});
   }
-  const confirm=()=>dialog!.operation==='load'?define(dialog!.groups,reset,dialog!.labels):
-    define(groups,()=>{
+  function confirm(){
+    if(!dialog)return;
+    if(dialog.operation==='load')return define(dialog.groups,reset,dialog.labels);
+    return define(groups,()=>{
       prompt(null);select([]);info('');
-      if(dialog!.operation==='remove'){
-        setDraft(count?slots.filter((_: unknown,i: number)=>i!==dialog!.index):[]);
-        mark(Math.max(0,dialog!.index-1));
+      if(dialog.operation==='remove'){
+        setDraft(count?slots.filter((_: unknown,i: number)=>i!==dialog.index):[]);
+        mark(Math.max(0,dialog.index-1));
       }else mark(labels.length);
-    },labels,dialog!.operation==='remove'?{operation:'remove',index:dialog!.index}:
-      {operation:'add',label:dialog!.label.trim(),fields:dialog!.fields});
+    },labels,dialog.operation==='remove'?{operation:'remove',index:dialog.index}:
+      {operation:'add',label:dialog.label.trim(),fields:dialog.fields});
+  }
   return <>
     <div className="t20-columns" inert={!!dialog||!!exporting}>
       <section>
@@ -237,35 +275,35 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
         <button id="time-load" title={t('Load time definition from project file.')} disabled={editingDefinition}
           onClick={()=>file.current?.click()}>{t('Load time definition…')}</button>
         <select size={7} aria-label={t('Grouped Variables')} disabled={!!editing} value={group} onChange={e=>pick(e.target.value)}>
-          {groups.map((g: LegacyRecord)=><option key={g.name}>{g.name}</option>)}
+          {groups.map((g: Time20GroupItem)=><option key={g.name}>{g.name}</option>)}
         </select>
         {editing?<div className="t20-row">
           <button disabled={!canGroup} onClick={commitGroup}>{t('Apply changes')}</button>
           <button disabled={busy} onClick={discard}>{t('Cancel')}</button>
         </div>:<button disabled={!current||busy||!!count} onClick={()=>{
-          editGroup(current.name);rename(current.name);setDraft(current.fields.slice());select([]);mark(0);
+          editGroup(current!.name);rename(current!.name);setDraft(current!.fields.slice());select([]);mark(0);
         }}>{t('Edit group…')}</button>}
         {current && <div className="t20-list">
-          {current.fields.map((f: string,i: number)=><p key={i}><b>{time.labels[i]}</b> · {show(f)}</p>)}
+          {current!.fields.map((f,i: number)=><p key={i}><b>{time.labels[i]}</b> · {show(f)}</p>)}
         </div>}
       </section>
     </div>
     {dialog&&<div className="t20-dialog" role="dialog" aria-label={t('Time definition')} onKeyDown={e=>{if(e.key==='Escape'&&!busy)prompt(null)}}>
       {dialog.operation==='load'?<>
         <strong>{t(time?'Replace time groups':'Use these time groups')} · {dialog.labels.join(' / ')}</strong>
-        {dialog.groups.map((g: LegacyRecord,i: number)=><div key={i}><b>{g.name}</b> · {g.fields.map(show).join(' / ')}</div>)}
+        {dialog.groups.map((g: Time20GroupItem,i: number)=><div key={i}><b>{g.name}</b> · {g.fields.map(show).join(' / ')}</div>)}
       </>:dialog.operation==='remove'?<strong>{t('Remove Time')} · {labels[dialog.index]}</strong>:<>
         <label>{t('Time label')}<input type="text" id="time-new-label" value={dialog.label}
           onChange={e=>prompt({...dialog,label:e.target.value})}/></label>
         {groups.map(({name}: { name: string },i: number)=><label key={name}>{name}<select data-add-field={i} value={dialog.fields[i]===null?'':dialog.fields[i]||' '}
-          onChange={e=>prompt({...dialog,fields:dialog.fields.map((v: string,j: number)=>j===i?(e.target.value===''?null:e.target.value.trim()):v)})}>
+          onChange={e=>prompt({...dialog,fields:dialog.fields.map((v,j: number)=>j===i?(e.target.value===''?null:e.target.value.trim()):v)})}>
           <option value="">{t('Choose a variable')}</option>
           <option value=" ">{t('<placeholder>')}</option>
           {columns.filter((f: string)=>!used.has(f)).map((f: string)=><option key={f} disabled={dialog.fields.includes(f)&&dialog.fields[i]!==f}>{f}</option>)}
         </select></label>)}
         <div className="t20-actions">
           <button id="time-blanks" disabled={!dialog.fields.includes(null)}
-            onClick={()=>prompt({...dialog,fields:dialog.fields.map((f: string)=>f??'')})}>{t('Use placeholders')}</button>
+            onClick={()=>prompt({...dialog,fields:dialog.fields.map((f)=>f??'')})}>{t('Use placeholders')}</button>
           <small>{t('Empty periods have no values. Choose a variable later in Edit group.')}</small>
         </div>
       </>}
@@ -287,7 +325,7 @@ function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; 
   </>;
 }
 
-function Player({state,query}: { state: LegacyRecord; query: RunModel }){
+function Player({state,query}: { state: Time20State; query: RunModel }){
   const t=usePlotText();
   const time=state.theme.time;
   const [playing,play]=useState(false),[reverse,invert]=useState(false),[loop,repeat]=useState(true);
@@ -330,7 +368,7 @@ function Player({state,query}: { state: LegacyRecord; query: RunModel }){
         {time.labels.map((label: string,i: number)=><option key={i} value={i}>{label}</option>)}
       </select>
     </label>
-    {time.groups.some((g: LegacyRecord)=>!g.fields[time.index])&&<small role="status">{t('No variable for this period')} · {time.groups.filter((g: LegacyRecord)=>!g.fields[time.index]).map((g: LegacyRecord)=>g.name).join(', ')}</small>}
+    {time.groups.some((g: Time20GroupItem)=>!g.fields[time.index])&&<small role="status">{t('No variable for this period')} · {time.groups.filter((g: Time20GroupItem)=>!g.fields[time.index]).map((g: Time20FilterItem)=>g.name).join(', ')}</small>}
     <input id="time-track" className="t20-track" type="range" aria-label={t('Time period')} aria-valuetext={time.labels[time.index]}
       min="0" max={length-1} value={time.index} disabled={busy} onChange={e=>manual(+e.target.value)}/>
     <div className="t20-row">
@@ -349,10 +387,10 @@ function Player({state,query}: { state: LegacyRecord; query: RunModel }){
 
 export function Time20({kind,state,query,onClose,owner,send}: {
   kind: string;
-  state: LegacyRecord;
+  state: Time20State;
   query: RunModel;
   onClose: () => void;
-  owner: string;
+  owner: number;
   send: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();

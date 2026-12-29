@@ -1,9 +1,30 @@
-import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
+import type {StudyData, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
+
+type Information90Examples = {
+  kl: number[];
+  values: number[];
+  nats: number;
+  bits: number;
+  power: number;
+  effective: number;
+};
+
+export type Information90Inspection = {
+  conditional: {
+    input: {rows: [number, number, number][]; beta: number; effective: number; nats: number};
+    gaussian: {rows: [number, number, number][]; beta: number; effective: number; nats: number};
+    examples: Information90Examples[];
+    target: number;
+    unavailable: boolean;
+  };
+  slot: number;
+};
+
 
 // Vol. II §4.2. All weights come from the Rust run before symmetrization.
 const number=(x: number)=>x.toFixed(4);
-function Divergence({examples}: { examples: LegacyRecord[] }){
+function Divergence({examples}: { examples: Information90Examples[] }){
   const [p,source]=useState(0),[q,target]=useState(2);
   const list=examples.map((_,i)=><option key={i} value={i}>P{i+1}</option>);
   return <>
@@ -32,14 +53,14 @@ function Divergence({examples}: { examples: LegacyRecord[] }){
 }
 
 export function Information90({inspection:{conditional:d,slot},data,selected,onSelect}: {
-  inspection: LegacyRecord;
+  inspection: Information90Inspection;
   data: StudyData;
   selected: Set<number>;
   onSelect: SelectSlots;
 }){
   const [mode,switchTo]=useState('input');
   if(!d)return null;
-  const profile=d[mode]||d.input;
+  const profile=d[mode as "input"|"gaussian"]||d.input;
   const rows=profile.rows.slice().sort((a: number[],b: number[])=>b[2]-a[2]||a[0]-b[0]);
   let mass=0;
   const cdf=rows.map((r: number[])=>mass+=r[2]);

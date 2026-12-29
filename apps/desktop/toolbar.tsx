@@ -1,3 +1,6 @@
+import type {LayersProject} from '../shared/Layers.tsx';
+import type {OnlineMapProject} from '../shared/onlineMap.tsx';
+import type {BaseMap36Project} from '../shared/BaseMap36.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/appearance.mjs';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.tsx';
@@ -27,13 +30,62 @@ import {observeMapAlpha,mapAlphaProfile} from '../shared/palette106.mjs';
 import {useTableDigits} from '../shared/DataPreferences.tsx';
 import {useLanguage} from '../shared/locale.tsx';
 
+export type ToolbarSnapshot = ToolbarState &
+  LegacyRecord & {
+    selected: number;
+    rows: number;
+    slope: number;
+    empty: boolean;
+    showLayers: boolean;
+    name: string;
+    rev: number;
+    bench: boolean;
+    undo: boolean;
+    epoch: number;
+    selectionRev: number;
+    demo: boolean;
+    showTheme: boolean;
+    project: OnlineMapProject;
+    associationCounts: React.ComponentProps<typeof LayerSettings>['counts'];
+    neighborCount: number;
+    legendCounts: number[];
+    mapViewport: number[];
+    hasAnalysis: boolean;
+  };
+
+type ToolbarEntry = import('../shared/Connect.tsx').ConnectEntry;
+
+type ToolbarTheme = import('../shared/Theme.tsx').MapTheme;
+
+type ToolbarState = LegacyRecord & {
+  theme: ToolbarTheme;
+  epoch: number;
+  selectedSlots: number[];
+  project: LayersProject;
+  associationCounts: React.ComponentProps<typeof LayerSettings>['counts'];
+  selected: number;
+  neighborCount: number;
+  rev: number;
+  legendCounts: number[];
+};
+
+type ToolbarProject = BaseMap36Project &
+  LegacyRecord & {
+    layers: ToolbarLayerItem[];
+  };
+
+type ToolbarLayerItem = LegacyRecord & {
+  active: boolean;
+};
+
+
 function Toolbar() {
   const language=useLanguage(),digits=useTableDigits();
   const alpha=React.useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
   useLayoutEffect(()=>window.geo.mapAlpha(alpha),[alpha]);
   useLayoutEffect(()=>window.geo.tableDigits(digits),[digits]);
   useLayoutEffect(()=>window.geo.mapLanguage(language),[language]);
-  const [s, set] = useState<LegacyRecord | null>(null);
+  const [s, set] = useState<ToolbarSnapshot | null>(null);
   function showConnect(entry: boolean) {
     if(entry)window.geo.connect(entry);
   }
@@ -42,7 +94,7 @@ function Toolbar() {
   useLayoutEffect(() => {
     window.geo.onTiles(enableTiles);
     window.geo.onConnect(showConnect);
-    window.geo.onSelection((next: LegacyRecord) => {
+    window.geo.onSelection((next: ToolbarSnapshot) => {
       if(next.empty)setSaved(false);
       if(next.showLayers)document.title=next.empty?'GeoDa Next':next.name||'GeoDa Next';
       set(next);
@@ -129,17 +181,17 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   kind: string;
   epoch: number;
   live: boolean;
-  entry: string | LegacyRecord;
-  preview: LegacyRecord;
-  theme: LegacyRecord;
+  entry: string | ToolbarEntry;
+  preview: Pick<React.ComponentProps<typeof CsvDialog>,'name'|'truncated'|'book'|'adding'|'text'|'prefix'>;
+  theme: ToolbarTheme;
   index: number;
   layerId?: string | number;
   layer: number;
-  state: LegacyRecord;
-  project: LegacyRecord;
+  state: ToolbarState;
+  project: ToolbarProject;
   view: LegacyRecord;
   neighbors: LegacyRecord;
-  analysis: LegacyRecord | null;
+  analysis: React.ComponentProps<typeof Spatial>["analysis"];
 }){
   const [s,set]=useState(state);
   const [progress,setProgress]=useState(0);
@@ -150,9 +202,10 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   const close=()=>queueMicrotask(api.close);
   React.useEffect(()=>{
     if(!state)return;
-    api.onSelection((next: LegacyRecord)=>{set(next);if(!next.hasAnalysis)setAnalysis(null)});
+    api.onSelection((rawNext: LegacyRecord)=>{
+    const next = rawNext as ToolbarSnapshot;set(next);if(!next.hasAnalysis)setAnalysis(null)});
     if(kind==='spatial'){
-      api.onAnalysis(setAnalysis);
+      api.onAnalysis(value=>setAnalysis(value as typeof prior));
       api.onProgress(setProgress);
     }
     if(kind==='layers'){
@@ -162,7 +215,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
     }
   },[]);
   if(kind==='basemap')return <BaseMap36 live={live} project={project} close={close}
-    change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex((l: LegacyRecord)=>l.active),value})}/>;
+    change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex((l: ToolbarLayerItem)=>l.active),value})}/>;
   if(kind==='saveProject')return <SaveProject filename={entry as string} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
   if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;
@@ -219,7 +272,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
       if(selected)await receive(selected.map(({name,bytes})=>new File([bytes],name)));
     }}
     onClose={close} onFiles={files=>api.drop!(files[0],epoch)}
-    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,(entry as LegacyRecord)?.layer)}/>;
+    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,typeof entry==='string'?undefined:entry.layer)}/>;
 }
 
 const root=createRoot(document.querySelector('main')!);

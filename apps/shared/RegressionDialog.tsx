@@ -11,6 +11,16 @@ import {classicOptions,classicSpec,defaults,estimators,outputs,saveColumns} from
 import {saveReport} from './TextReport.tsx';
 import {regressionText} from './RegressionReport.tsx';
 
+
+type RegressionDialogProps = Omit<React.ComponentProps<typeof Models>, 'view'> & {
+  view?:
+    | {fields: string[]; options: ClassicOptions & {classic?: boolean}}
+    | React.ComponentProps<typeof Models>['view'];
+  fieldOrder: string[];
+  activeWeights: string;
+  reportLog: string[];
+};
+
 function SaveResults({fit,columns,submit,cancel,t}: {
   fit: ClassicResult;
   columns: string[];
@@ -38,12 +48,12 @@ function SaveResults({fit,columns,submit,cancel,t}: {
   </dialog>;
 }
 
-export function RegressionDialog(props: LegacyRecord){
+export function RegressionDialog(props: RegressionDialogProps){
   const {view,initialFit,data,run,record,onClose,activeWeights}=props;
   const [advanced,expand]=useState(!!view&&!view.options?.classic);
-  const t=usePlotText(),host=useContext(MapHost);
+  const t=usePlotText(),host=useContext(MapHost) as {publish:(role:string,model:LegacyRecord,reopen:boolean)=>void}|null;
   const [fields,select]=useState<string[]>(()=>view?.options?.classic?view.fields:[]);
-  const [o,set]=useState<ClassicOptions>(()=>view?.options?.classic?view.options:defaults);
+  const [o,set]=useState<ClassicOptions>(()=>view?.options?.classic?view.options as ClassicOptions:defaults);
   const [y,...x]=fields;
   const fieldLabel=(f: string)=>periodLabel(props.time,f);
   const numeric=(props.fieldOrder??Object.keys(data.columns)).filter((f: string)=>Object.hasOwn(data.columns,f));
@@ -66,7 +76,7 @@ export function RegressionDialog(props: LegacyRecord){
   const weights={none:t('None'),queen:t('queen'),rook:t('rook'),active:activeWeights||t('Active weights')};
   function clear(){
     warn('');message('');
-    if(current)record?.(null,null,null);
+    if(current)record?.(null,null);
   }
   function settings(patch: Partial<ClassicOptions>){clear();set({...o,...patch})}
   function move(next: string[]){
@@ -110,7 +120,7 @@ export function RegressionDialog(props: LegacyRecord){
     finally{pending.current=false;working(false)}
   }
   useEffect(()=>{
-    if(view?.options?.classic&&(initialFit||data.keys.length<=5000))execute(initialFit,false);
+    if(view?.options?.classic&&(initialFit||data.keys.length<=5000))execute(initialFit as ClassicResult|undefined,false);
   },[]);
   async function saveFile(){
     working(true);message('');warn('');
@@ -125,7 +135,7 @@ export function RegressionDialog(props: LegacyRecord){
     catch(e){warn(errorMessage(e))}
     finally{working(false)}
   }
-  if(advanced)return <Models {...props as React.ComponentProps<typeof Models>} view={view?.options?.classic?undefined:view} initialFit={view?.options?.classic?undefined:initialFit}/>;
+  if(advanced)return <Models {...props as React.ComponentProps<typeof Models>} view={view?.options?.classic?undefined:view as React.ComponentProps<typeof Models>['view']} initialFit={view?.options?.classic?undefined:initialFit}/>;
   const check=(k: 'predictions' | 'coefficientMatrix' | 'whiteTest',label: string,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
     onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
   return <main className="reg-classic" aria-busy={busy}>

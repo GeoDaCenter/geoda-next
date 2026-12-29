@@ -1,7 +1,53 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useMapBrush} from './Brush.tsx';
 import {layout51} from './Reachability51.tsx';
+
+export type Hierarchy56Result = {
+  points: number[][];
+  pruning: {components: number[][][]; direct: number[]};
+  hierarchy: BranchHierarchy;
+  edges: [number, number, number][];
+  core: number[];
+};
+
+type Hierarchy56Data = {
+  keys: string[];
+};
+
+type PruningOptions = {
+  alpha: number;
+};
+
+type BranchHierarchy = {
+  branches: DensityBranch[];
+  parent: number[];
+  exit: number[];
+};
+
+export type DensityBranch = {
+  size: number;
+  id: number;
+  display?: {birth: number; sum: number; reciprocalSum: number};
+  contributions?: {slot: number; leave: number; delta: number; rounded: number[]}[];
+  parent: number;
+  birth: number;
+  selected: boolean;
+  children: number[];
+  stability: number;
+  childMass: number;
+  death: number;
+};
+
+type StabilityOptions = {
+  allowSingle: boolean;
+  selection: string;
+};
+
+type Hierarchy56RowItem = {
+  slot: number;
+};
+
 
 const fixed=(a: number,d=6)=>Number.isFinite(a)?(a!==0&&Math.abs(a)<10**(-d)?a.toExponential(3):
   Math.abs(a)>1e9?a.toExponential(4):a.toFixed(d)):'∞';
@@ -80,9 +126,9 @@ function LevelSet(){
 }
 
 function Pruning({r,data,o,palette,selected,...link}: {
-  r: LegacyRecord;
-  data: LegacyRecord;
-  o: LegacyRecord;
+  r: Hierarchy56Result;
+  data: Hierarchy56Data;
+  o: PruningOptions;
   palette: (index: number) => string;
   selected: Set<number>;
   onSelect: SelectSlots; [prop: string]: unknown;
@@ -96,7 +142,7 @@ function Pruning({r,data,o,palette,selected,...link}: {
   groups.forEach((g: number[],j: number)=>g.forEach((i: number)=>{component[i]=g.length>1?j+1:0}));
   const index=Math.max(0,step-1);
   const [i,j,d]=edges[index],actual=r.pruning.direct[index],alpha=o.alpha??1;
-  const which=edges.filter((e: LegacyRecord)=>e[2]===d).length;
+  const which=edges.filter(e=>e[2]===d).length;
   const short=data.keys.length<=15;
   const pick=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>,ids: number[])=>link.onSelect(ids,mode(e));
   return <>
@@ -144,11 +190,11 @@ function Pruning({r,data,o,palette,selected,...link}: {
 
 // For large trees derive the requested branch in linear space. A point
 // leaves an ancestor when its child branch forms, not at its final exit.
-function contributions(h: LegacyRecord,id: number){
+function contributions(h: BranchHierarchy,id: number): {slot:number; leave:number; delta:number; rounded?:number[]}[]{
   const b=h.branches[id];
   if(b.contributions)return b.contributions;
   const exit: number[]=[];
-  h.branches.forEach((v: LegacyRecord,i: number)=>{
+  h.branches.forEach((v: DensityBranch,i: number)=>{
     if(i!==id&&i!==0)exit[i]=v.parent===id?v.birth:exit[v.parent];
   });
   return h.parent.flatMap((owner: number,slot: number)=>{
@@ -158,23 +204,23 @@ function contributions(h: LegacyRecord,id: number){
 }
 
 function Stability({r,o,data,selected,onSelect}: {
-  r: LegacyRecord;
-  o: LegacyRecord;
-  data: LegacyRecord;
+  r: Hierarchy56Result;
+  o: StabilityOptions;
+  data: Hierarchy56Data;
   selected: Set<number>;
   onSelect?: SelectSlots;
 }){
   const [id,choose]=useState(0),[rounded,round]=useState(false),[page,setPage]=useState(0);
   const h=r.hierarchy,b=h.branches[id];
-  const rows=useMemo(()=>contributions(h,id),[h,id]);
+  const rows=useMemo(()=>contributions(h as BranchHierarchy,id),[h,id]);
   const pick=(next: number)=>{choose(next);setPage(0)};
   const display=rounded&&b.display;
-  const slots=rows.map((v: LegacyRecord)=>v.slot);
+  const slots=rows.map((v: Hierarchy56RowItem)=>v.slot);
   const full=slots.length===selected.size&&slots.every((i: number)=>selected.has(i));
   return <>
     <div className="h56-tools">
       <select aria-label="Condensed tree branch" value={id} onChange={e=>pick(+e.target.value)}>
-        {h.branches.map((v: LegacyRecord,i: number)=><option key={i} value={i}>C{i+1} · {v.size} points
+        {h.branches.map((v: DensityBranch,i: number)=><option key={i} value={i}>C{i+1} · {v.size} points
           {i===0?' · root':''}{v.selected?' · retained':''}</option>)}
       </select>
       <button data-select-branch="" aria-pressed={full} onClick={e=>onSelect?.(slots,mode(e))}>Select members</button>
@@ -196,9 +242,9 @@ function Stability({r,o,data,selected,onSelect}: {
     <div className="h56-rows" key={id+':'+page}>
       <table aria-label="Point contributions to cluster stability">
         <thead><tr><th>Point</th><th>Core d</th><th>1 / Core d</th><th>λ exit</th><th>λ birth</th><th>Contribution</th></tr></thead>
-        <tbody>{rows.slice(100*page,100*(page+1)).map(({slot,leave,delta,rounded:pair}: { slot: number; leave: LegacyRecord; delta: number; rounded: LegacyRecord })=>{
+        <tbody>{rows.slice(100*page,100*(page+1)).map(({slot,leave,delta,rounded:pair}: { slot: number; leave: number; delta: number; rounded?: number[] })=>{
           const core=r.core[slot],shown=display?Math.round(100*core)/100:core;
-          const end=display?pair[0]:leave,birth=display?display.birth:b.birth,value=display?pair[1]:delta;
+          const end=display&&pair?pair[0]:leave,birth=display?display.birth:b.birth,value=display&&pair?pair[1]:delta;
           return <tr key={slot} data-member={slot} data-mark={selected.has(slot)} data-core={core}
             data-leave={end} data-delta={value}>
             <td><button onClick={e=>onSelect?.([slot],mode(e))}>{data.keys[slot]}</button></td>
@@ -218,7 +264,7 @@ function Stability({r,o,data,selected,onSelect}: {
   </>;
 }
 
-export function Hierarchy56({result:r,...props}: { result: LegacyRecord; o: LegacyRecord; data: LegacyRecord; selected: Set<number>; palette: (index: number) => string; onSelect: SelectSlots; [attribute: string]: unknown }){
+export function Hierarchy56({result:r,...props}: { result: Hierarchy56Result; o: PruningOptions & StabilityOptions; data: Hierarchy56Data; selected: Set<number>; palette: (index: number) => string; onSelect: SelectSlots; [attribute: string]: unknown }){
   const [tab,switchTab]=useState(r.pruning?'tree':'mass');
   const buttons=[...(r.pruning?[['tree','MST cuts']]:[]),
     ...(r.hierarchy?[['mass','Cluster stability'],['level','Level sets']]:[])];

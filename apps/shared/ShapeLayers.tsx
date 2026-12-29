@@ -6,12 +6,45 @@ import {shapeFields} from './geometry-outputs.cjs';
 import menu from './geometry18.json';
 import {usePlotText} from './locale.tsx';
 
-const layers={mean:'meanCenters',centroid:'centroids',tree:'spanningTree',thiessen:'thiessen'};
+type ShapeLayersResult = {
+  points: number[][];
+  edges: number[][];
+  rings: number[][][];
+  method: string;
+};
+
+type ShapeLayersOptions = {
+  projection?: {mercator: boolean; middleX: number; middleY: number; z: number};
+  extent?: number[];
+};
+
+type ShapeLayersTree = {
+  columns: string[];
+  keys: string[];
+  identifiers: [string][];
+};
+
+type ShapeLayersGeo = {
+  extent?: number[];
+  projection?: {mercator: boolean; middleX: number; middleY: number; z: number};
+};
+
+type ShapeLayersDisplay = {
+  meanCenters: boolean;
+  meanBorder: string;
+  treeWidth: string;
+  treeColor: string;
+  centroids: boolean;
+  spanningTree: boolean;
+  thiessen: boolean;
+};
+
+const layers={mean:'meanCenters',centroid:'centroids',tree:'spanningTree',thiessen:'thiessen'} as const;
 const widths={light:.5,normal:1,strong:2};
 
 // Output from the Rust geometry model is in degrees. Use the exact Mercator
 // transform of the owning map. Refitting an overlay would shift its features.
-function artwork(result: LegacyRecord,{projection,extent}: LegacyRecord,zoom: number){
+function artwork(result: ShapeLayersResult,{projection,extent}: ShapeLayersOptions,zoom: number){
   const [left,top,w,h]=extent??[],rad=Math.PI/180;
   const project=projection?(point: number[])=>layoutPoint(projection,point):([x,y]: number[])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
   const points=result.points.map(project);
@@ -29,13 +62,13 @@ function TreeFile({request,run,close,layer}: {
   layer: string;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
-  const [tree,set]=useState<LegacyRecord | null>(null),[field,select]=useState(''),[adding,add]=useState(false);
+  const [tree,set]=useState<ShapeLayersTree | null>(null),[field,select]=useState(''),[adding,add]=useState(false);
   const [error,warn]=useState(''),[busy,wait]=useState(false),[name,rename]=useState('POLY_ID');
   useEffect(()=>{
     const el=dialog.current!;
     let live=true;
     el.showModal();
-    request('tree').then((data: LegacyRecord)=>{if(live)set(data)},(e: Error)=>{if(live)warn(e.message)});
+    request('tree').then((data: LegacyRecord)=>{if(live)set(data as ShapeLayersTree)},(e: Error)=>{if(live)warn(e.message)});
     return ()=>{live=false;el.close()};
   },[]);
   async function submit(e: React.SubmitEvent<HTMLFormElement>){
@@ -128,17 +161,17 @@ function ShapeFields({method,request,close,run}: {
   </dialog>;
 }
 
-export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}: {
+export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}: {
   epoch: string | number;
-  data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: LegacyRecord[]};
-  geo: LegacyRecord;
+  data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: {type:string}[]};
+  geo: ShapeLayersGeo;
   run: RunModel;
-  display: LegacyRecord;
-  setDisplay: React.Dispatch<React.SetStateAction<LegacyRecord>>;
+  display: D;
+  setDisplay: React.Dispatch<React.SetStateAction<D>>;
   enabled:boolean; treeResult?:LegacyRecord; zoom?:number;
 }){
   const t=usePlotText();
-  const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g: LegacyRecord)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
+  const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
   const [ready,setReady]=useState<LegacyRecord>({});
   const [error,report]=useState('');
   const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);
@@ -149,7 +182,7 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
     const key=epoch+'/'+method;
     if(!pending.current.has(key)){
       const job=queue.current.then(()=>query.current({model:'geometry',method,options:{epsg:4326,precise:true,trace:method==='tree'}})).then(result=>{
-        if(result.keys.length!==data.keys.length||result.keys.some((key: string,i: number)=>key!==data.keys[i]))throw Error(t('Refresh the map before continuing.'));
+        if(!Array.isArray(result.keys)||result.keys.length!==data.keys.length||result.keys.some((key: string,i: number)=>key!==data.keys[i]))throw Error(t('Refresh the map before continuing.'));
         return result;
       });
       pending.current.set(key,job);
@@ -173,8 +206,8 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,tr
     return ()=>{stale=true};
   },[active,epoch,supported,points]);
   const shapes=useMemo(()=>geo.extent||geo.projection?Object.fromEntries(Object.entries(ready).map(([method,result])=>
-    [method,artwork(result,geo,zoom)])):{},[ready,geo,zoom]);
-  const update=(patch: LegacyRecord)=>setDisplay((prev: LegacyRecord)=>({...prev,...patch}));
+    [method,artwork(result as ShapeLayersResult,geo,zoom)])):{},[ready,geo,zoom]);
+  const update=(patch: LegacyRecord)=>setDisplay(prev=>({...prev,...patch}));
   function toggle(method: string,label: string){
     const key=layers[method as keyof typeof layers];
     return <label><input type="checkbox" data-shape-layer={method} checked={display[key]}

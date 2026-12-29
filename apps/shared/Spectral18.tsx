@@ -10,10 +10,10 @@ export const isSpirals=(data: StudyData)=>data.keys.length===300 && ['x','y','cl
 export const spiralDefaults=(base: LegacyRecord)=>({...base,k:2,neighbors:3,sigma:.707107,iterations:300});
 export function SpectralChoices({spirals,params,fields,rows,change}: {
   spirals: boolean;
-  params: LegacyRecord;
+  params: Record<string,string|number>;
   fields: string[];
   rows: number;
-  change: (value: LegacyRecord) => void;
+  change: (value: Record<string,string|number>) => void;
 }){
   const t=usePlotText();
   const key=params.affinity==='gaussian'?'sigma':'neighbors';
@@ -29,7 +29,7 @@ export function SpectralChoices({spirals,params,fields,rows,change}: {
   </section>
 }
 
-export function crossTab(truth: LegacyRecord,labels: number[],k: number){
+export function crossTab(truth: number[],labels: number[],k: number){
   const groups=new Map();
   const counts=new Array(k).fill(0);
   labels.forEach((g,i)=>{
@@ -52,7 +52,7 @@ export function crossTab(truth: LegacyRecord,labels: number[],k: number){
 }
 function Comparison({data,result:r,onSelect,selected}: {
   data: StudyData;
-  result: LegacyRecord;
+  result: Spectral18Result;
   onSelect: SelectSlots;
   selected: Set<number>;
 }){
@@ -96,13 +96,32 @@ function Comparison({data,result:r,onSelect,selected}: {
 
 import {SpectralGraph48} from './Inspect48.tsx';
 import {Modes79} from './Modes79.tsx';
+
+
+export type Spectral18Result = React.ComponentProps<typeof Modes79>['result'] &
+  React.ComponentProps<typeof SpectralGraph48>['result'] & {
+    groups: {slots: number[]}[];
+    statistics: {
+      edges: number;
+      fields: string[];
+      centers: number[][];
+      groups: number[];
+      components: number;
+      ratio: number;
+      within: number;
+      between: number;
+      total: number;
+    };
+    values: number[];
+  };
+
 export function SpectralSummary({data,result:r,run,onSelect,selected,params,output}: {
   data: StudyData;
-  result: LegacyRecord;
+  result: Spectral18Result;
   run: RunModel;
   onSelect: SelectSlots;
   selected: Set<number>;
-  params: LegacyRecord;
+  params: Record<string,string|number>;
   output: [string, (value: string) => void];
 }){
   const t=usePlotText();
@@ -116,7 +135,7 @@ export function SpectralSummary({data,result:r,run,onSelect,selected,params,outp
     <SaveHierarchy {...{data,run,output}} result={{labels:r.values,model:'spectral'}}/>
     <p>{s.edges.toLocaleString()} {t('affinity edges')} · {s.components} {t('connected components excluding isolates')}</p>
     {s.components>r.groups.length && <p role="status" data-spectral-degenerate="">
-      {t('More components than clusters. The zero eigenvalue has multiplicity {n}, so assignments can vary across eigensolvers. Try increasing Neighbors.').replace('{n}',s.components)}
+      {t('More components than clusters. The zero eigenvalue has multiplicity {n}, so assignments can vary across eigensolvers. Try increasing Neighbors.').replace('{n}',String(s.components))}
     </p>}
     <p>{t('Between / Total SS')} · <strong data-spectral-ratio="">{fmt(s.ratio)}</strong></p>
     <details open>

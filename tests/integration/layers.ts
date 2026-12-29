@@ -1,8 +1,12 @@
+import type {RendererLayerItem} from '../../apps/web/renderer.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Run via node tests/integration/chrome.cjs <report.json> --layers after build:web.
 // Pin the compositing contract independently of the Rust thematic palettes.
 import { createRenderer } from '../../apps/web/renderer.ts';
 import { mount } from '../../apps/web/app.tsx';
+
+type LayersLayerItem = RendererLayerItem;
 
 const send = (data: LegacyRecord) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(data) });
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
@@ -37,15 +41,15 @@ export async function pixels() {
   };
   const project = { camera: [0.5, 0.5, 1], background: true, coverage: true };
   const results: Record<string, number[]> = {};
-  async function test(id: string, expected: number[], layers: LegacyRecord[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
+  async function test(id: string, expected: number[], layers: LayersLayerItem[], options = {}, extra = {}, selected: number[] = [], pt = 64) {
     renderer.draw(
       {
         ...scene,
-        project: { ...project, ...options, layers },
-        overlays: layers.map((l: LegacyRecord) => (l.active ? null : blue)),
+        project: { baseMap:null,mapOpacity:1,associations:false,...project, ...options, layers },
+        overlays: layers.map((l: LayersLayerItem) => (l.active ? null : blue)),
         ...extra,
       },
-      { selected, bins: Array(8).fill(0) },
+      { selected:new Uint32Array(selected), bins: Array(8).fill(0) },
       [{ x: 0, y: 0, width: 128, height: 128 }]
     );
     const { pixels } = await renderer.readback();
@@ -104,7 +108,7 @@ async function until(condition: () => unknown, label: string) {
 }
 
 async function controls() {
-  let ctx!: LegacyRecord;
+  let ctx!: BrowserContext;
   await mount((value) => {
     ctx = value;
   });
@@ -197,7 +201,7 @@ async function controls() {
     selected = selection();
   const digest = async () => {
     const { pixels } = await ctx.read();
-    const sha = await crypto.subtle.digest('SHA-256', pixels);
+    const sha = await crypto.subtle.digest('SHA-256', pixels.slice());
     return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join('');
   };
   const before = await digest();

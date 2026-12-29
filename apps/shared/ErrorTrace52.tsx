@@ -1,12 +1,16 @@
-import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
+
+type ErrorTrace52Frames = {
+  iteration: number;
+};
+
 
 // Trace entries are pre-update KL estimates. Mark only sampled coordinates as
 // seekable. Larger data sets intentionally keep fewer replay frames.
 export function ErrorTrace52({trace,frames,index,limit,seek,final}: {
   trace: {iteration:number;error:number}[];
-  frames: LegacyRecord[];
+  frames: ErrorTrace52Frames[];
   index: number;
   limit: number;
   seek: (i: number) => void;

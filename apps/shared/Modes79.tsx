@@ -1,8 +1,26 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {swatch} from './Advanced.tsx';
+
+type Modes79Result = {
+  modes: {
+    groups: number[][];
+    minimum: number[];
+    ranks: number[];
+    multiplicity: number[];
+    residual: number[];
+    isolates: number[];
+    single: boolean;
+    embedding: number[][];
+  };
+  metrics: {eigenvalues: number[]; ncut: number};
+  statistics: {ratio: number};
+  groups: {slots: number[]}[];
+  values: number[];
+};
+
 
 export function ModeControls79({choice,change}: { choice: string; change: (name: string) => void }) {
   const t=usePlotText();
@@ -20,17 +38,17 @@ export function ModeControls79({choice,change}: { choice: string; change: (name:
 
 export {modeOptions79} from './spectralOptions.cjs';
 
-export function modeFields79(r: LegacyRecord,prefix: string){
+export function modeFields79(r: Modes79Result,prefix: string){
   const {groups,embedding}=r.modes;
   const components=Array(r.values.length).fill(0);
   groups.forEach((ids: number[],i: number)=>ids.forEach((id)=>components[id]=i+1));
   return [{field:prefix+'Comp',values:components},
-    ...r.groups.map((_: unknown,j: number)=>({field:prefix+(j+1),values:embedding.map((row: LegacyRecord)=>row[j])}))];
+    ...r.groups.map((_: unknown,j: number)=>({field:prefix+(j+1),values:embedding.map((row: number[])=>row[j])}))];
 }
 
 export function Modes79({data,result:r,run,selected,onSelect}: {
   data: StudyData;
-  result: LegacyRecord;
+  result: Modes79Result;
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -65,7 +83,7 @@ export function Modes79({data,result:r,run,selected,onSelect}: {
     <p>Normalized cut {fmt(r.metrics.ncut)} · Between / Total SS {fmt(r.statistics.ratio)}<br/>
       Each bar shows one component. Click its number for all members or a colored segment for one map cluster.</p>
     <div style={{maxHeight:260,overflow:'auto'}}>{groups.map((ids: number[],j: number)=>{
-      const sets=r.groups.map(()=>[]);
+      const sets=r.groups.map(():number[]=>[]);
       ids.forEach((i)=>sets[r.values[i]-1].push(i));
       return <div key={j} style={{display:'grid',gridTemplateColumns:'94px 1fr',alignItems:'center',gap:8,marginBottom:3}}>
         <button type="button" data-mode-group={j+1} data-members={ids.length} onClick={()=>pick(ids)}

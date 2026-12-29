@@ -5,13 +5,16 @@ import {outputTypes} from './time-export.mjs';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
+type Save116Panel = import('./Averages20.tsx').AveragesPanel;
+
+
 export function Save116({preset,panel,results,close,epoch,revision,write}: {
-  preset: LegacyRecord;
-  panel: LegacyRecord;
-  results: LegacyRecord;
+  preset?: boolean;
+  panel: Save116Panel;
+  results: boolean;
   close: () => void;
-  epoch: number;
-  revision: number;
+  epoch: number|string;
+  revision: number|string;
   write: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();
@@ -84,8 +87,8 @@ export function Save116({preset,panel,results,close,epoch,revision,write}: {
       <b>{panel.n.toLocaleString()} {t('observations')} · {panel.columns.length} {t('columns')}</b>
       <div style={{overflow:'auto',maxHeight:210}}>
         <table aria-label={t("Preview")}><thead><tr>{panel.columns.map((c: string)=><th key={c}>{c}</th>)}</tr></thead>
-          <tbody>{panel.preview.map((row: number[])=><tr key={row[0]}>
-            {row.map((v: number,i)=><td key={i}>{Number.isFinite(v)&&!Number.isInteger(v)?v.toFixed(5):v}</td>)}
+          <tbody>{panel.preview.map((row)=><tr key={row[0]}>
+            {row.map((v,i)=><td key={i}>{typeof v==='number'&&Number.isFinite(v)&&!Number.isInteger(v)?v.toFixed(5):v}</td>)}
           </tr>)}</tbody></table>
       </div>
       <small>{t('STID identifies a panel row. KEY identifies the original observation. The file keeps full precision.')}</small>

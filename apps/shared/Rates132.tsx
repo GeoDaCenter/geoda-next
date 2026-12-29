@@ -1,5 +1,38 @@
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {Moran23Fit} from './Moran23.tsx';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useState} from 'react';
+
+type Rates132Settings = React.ComponentProps<typeof import('./Moran23.tsx').Panel>['settings'];
+
+type Rates132Result = {
+  save: [string, number[]];
+  full: Moran23Fit;
+};
+
+type Rates132Random = {
+  z: number;
+  p: number;
+  mean: number;
+  sd: number;
+};
+
+type Rates132Pair = {
+  panels: {full: Moran23Fit; random: Rates132Random; extent: number[]; high: number[]}[];
+  changed: number[];
+  moments: {beta: number; alpha: number; n: number};
+};
+
+type Rates132Raw = {
+  full: Moran23Fit;
+  rateMoments: Rates132Pair['moments'];
+  random: Rates132Random;
+};
+
+type Rates132Adjusted = {
+  full: Moran23Fit;
+  random: Rates132Random;
+};
+
 
 function extent(v: number[]){
   let lo=Infinity,hi=-Infinity;
@@ -12,14 +45,14 @@ const move=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=
 
 export function Rates132({data,fields,name,run,settings,Panel,result,random,seed,permutations,
   selected,onSelect,onPreview,onCancel,probe}: {
-  data: StudyData;
+  data: React.ComponentProps<typeof Panel>['data'];
   fields: string[];
   name: string;
   run: RunModel;
-  settings: LegacyRecord;
+  settings: Rates132Settings;
   Panel: typeof import('./Moran23.tsx').Panel;
-  result: LegacyRecord;
-  random: LegacyRecord | null;
+  result: Rates132Result;
+  random: Rates132Random | null;
   seed: number;
   permutations: number;
   selected: number[];
@@ -28,7 +61,7 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
   onCancel: () => void;
   probe: boolean;
 }){
-  const [pair,show]=useState<LegacyRecord | null>(null),[error,warn]=useState('');
+  const [pair,show]=useState<Rates132Pair | null>(null),[error,warn]=useState('');
   const axes=useMemo(()=>{
     const raw=fields.join(' / ');
     return [raw,'EB · '+raw].map(x=>[x,'Lagged '+x]);
@@ -39,9 +72,9 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
     async function compare(){
       const fit=(kind: string)=>run({model:'weights22',options:{action:'moran',name,
         params:{kind,fields,permutations,seed,lowess,span,iterations,delta}}});
-      const raw=await fit('moranRaw');
+      const raw=await fit('moranRaw') as Rates132Raw;
       if(stale)return;
-      const adjusted=random?{full:result.full,random}:await fit('moranEB');
+      const adjusted=random?{full:result.full,random}:await fit('moranEB') as Rates132Adjusted;
       if(stale)return;
       const panels=[raw,adjusted].map(({full,random})=>({
         full,random,extent:extent(full.z),high:full.slots.filter((i: number)=>full.quadrant[i]===1)
@@ -67,13 +100,13 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
       <small>{selected.length} selected</small>
     </div>
     <div className="rate-panels">
-      {panels.map(({full,random,extent,high}: { full: LegacyRecord; random: LegacyRecord | null; extent: LegacyRecord[]; high: number[] },index: number)=>{
+      {panels.map(({full,random,extent,high}: { full: LegacyRecord; random: Rates132Random | null; extent:number[]; high: number[] },index: number)=>{
         const {p,z,mean,sd}=random!;
         return <section key={index} data-rate132={index?'eb':'raw'}
             data-summary132={JSON.stringify({p,z,mean,sd,extent,high:high.length})}>
           <header><b>{index?'EB standardized rate':'Crude rate'}</b>
           <button disabled={!high.length} onClick={e=>onSelect(high,move(e))}>High–High · {high.length}</button></header>
-          <Panel panel="full" fit={full} axis={axes[index]} {...{settings,data,selected,onSelect,onPreview,onCancel,probe}}/>
+          <Panel panel="full" fit={full as Moran23Fit} axis={axes[index]} {...{settings,data,selected,onSelect,onPreview,onCancel,probe}}/>
           <div className="mor-summary"><span>Pseudo p = <b>{p}</b></span>
             <span>z = <b>{z?.toFixed(3)??'—'}</b></span>
             <span>X range {extent.map(x=>x.toFixed(2)).join(' to ')}</span>

@@ -16,9 +16,37 @@ import fit from '../../assets/icons/24x24/33.png';
 import basemap from '../../assets/icons/24x24/34.png';
 import refresh from '../../assets/icons/24x24/36.png';
 
+type MapTools33Project = React.ComponentProps<typeof BaseMap36>['project'] & {
+  layers: MapTools33LayerItem[];
+  mapTool: string;
+  camera: number[];
+  coverage: boolean;
+  background: boolean;
+  mapSelectable: boolean;
+  mapOpacity: number;
+};
+
+type MapTools33LayerItem = LegacyRecord & {
+  epsg: number;
+  active: boolean;
+};
+
+type MapTools33Item = LegacyRecord & {
+  submenu?: MapTools33Item[];
+  type?: string;
+  label?: string;
+  id?: string;
+  enabled?: boolean;
+  checked?: boolean;
+  click?: React.MouseEventHandler<HTMLButtonElement>;
+};
+
+type MapToolEvent = CustomEvent<string>;
+
+
 export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
-  project: LegacyRecord;
-  counts: LegacyRecord[];
+  project: MapTools33Project;
+  counts:{related:number}[];
   onAdd: () => void;
   onInvert: () => void;
   settings: () => void;
@@ -27,8 +55,8 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
 }){
   const t=usePlotText();
   const {mapTool='select',camera,coverage,background}=project;
-  const spatial=project.layers.some((l: LegacyRecord)=>l.epsg);
-  const active=project.layers.find((l: LegacyRecord)=>l.active);
+  const spatial=project.layers.some((l: MapTools33LayerItem)=>l.epsg);
+  const active=project.layers.find((l: MapTools33LayerItem)=>l.active);
   const disabled=!(project.mapSelectable??(active?.epsg&&active.visible&&(project.mapOpacity??active.opacity)));
   const [base,setBase]=useState<boolean | string>(false);
   const popup=React.useRef<HTMLDivElement>(null);
@@ -45,12 +73,12 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
     el.style.top=Math.max(4,Math.min(anchor.bottom+2,innerHeight-el.offsetHeight-6))+'px';
     el.querySelector('button')?.focus();
   };
-  const entry=(item: LegacyRecord)=>item.type==='separator'?<hr key="sources"/>:
+  const entry=(item: MapTools33Item):React.ReactNode=>item.type==='separator'?<hr key="sources"/>:
     item.submenu?<div key={item.label}><strong>{item.label}</strong>{item.submenu.map(entry)}</div>:
     <button type="button" key={item.id} id={item.id} disabled={!item.enabled}
       aria-pressed={item.checked} onClick={item.click}>{item.label}</button>;
   useEffect(()=>{
-    const open=(e: LegacyRecord)=>{
+    const open=(e: MapToolEvent)=>{
       if(spatial&&['baseOptions','transparency'].includes(e.detail))setBase(e.detail);
     };
     window.addEventListener('geoda-map-options',open);

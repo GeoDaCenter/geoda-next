@@ -1,7 +1,10 @@
-import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState,useRef,useLayoutEffect} from 'react';
 import {palette,presets} from './palette106.mjs';
+
+type ColorRamp = {
+  ramp: string[];
+};
 
 function Strip({colors}: { colors: string[] }){
   return <span className="pal-strip" aria-hidden="true">
@@ -9,7 +12,7 @@ function Strip({colors}: { colors: string[] }){
   </span>;
 }
 
-export function PalettePicker({colors,onChange,embedded=false}: { colors: string[]; onChange: (ramp: LegacyRecord) => void; embedded?: boolean }){
+export function PalettePicker({colors,onChange,embedded=false}: { colors: string[]; onChange: (ramp: string[]) => void; embedded?: boolean }){
   // Multiple independent study windows can share one Web document.
   const t=usePlotText();
   const uid=React.useId().replace(/[^a-z0-9]/gi,'');
@@ -31,12 +34,12 @@ export function PalettePicker({colors,onChange,embedded=false}: { colors: string
       menu.current!.querySelector('[data-active=true]')?.scrollIntoView({block:'nearest'});
     }
   },[open,cursor,query]);
-  function choose(p: LegacyRecord | null){
+  function choose(p: ColorRamp | null){
     if(p)onChange(p.ramp);
     menu.current!.hidePopover();
     trigger.current?.focus({preventScroll:true});
   }
-  function key(e: LegacyRecord){
+  function key(e: React.KeyboardEvent<HTMLInputElement>){
     if(e.nativeEvent.isComposing)return;
     if(e.key==='Tab'){menu.current!.hidePopover();return}
     if(e.key==='Enter'){if(active)choose(active)}

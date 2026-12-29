@@ -1,18 +1,41 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
+import type {StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {inspectCuts119} from './bounds119.mjs';
 
+type FurtherCuts119Result = {
+  n: number;
+  k: number;
+};
+
+type FurtherCuts119Options = {
+  bound: number;
+  minSize: number;
+  boundField: string;
+};
+
+type FurtherCuts119Report = {
+  cuts: {
+    edge: number[];
+    valid: boolean;
+    group: number;
+    children: {slots: number[]; size: number; sum: number; short: number; deficit: number}[];
+  }[];
+  eligible: number;
+  blocked: number;
+};
+
+
 export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
   data: StudyData;
-  result: LegacyRecord;
-  options: LegacyRecord;
+  result: FurtherCuts119Result;
+  options: FurtherCuts119Options;
   onSelect: SelectSlots;
   onEdge: (value: number[] | null) => void;
 }){
   const t=usePlotText();
-  const [report,show]=useState<LegacyRecord | null>(null),[index,move]=useState(0),[error,fail]=useState('');
+  const [report,show]=useState<FurtherCuts119Report | null>(null),[index,move]=useState(0),[error,fail]=useState('');
   if(!o||r.n>512||r.k>=r.n||!(o.bound>0||o.minSize>1))return null;
   const cur=report?.cuts[index];
   function inspect(){
@@ -43,7 +66,7 @@ export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
         <thead><tr><th>{t('Select')}</th><th>{t('Rows')} ≥ {o.minSize}</th>
           {o.bound>0&&<th>{o.boundField} ≥ {Number(o.bound).toLocaleString()}</th>}
           <th>{t('Still needed')}</th></tr></thead>
-        <tbody>{cur.children.map(({slots,size,sum,short,deficit}: { slots: number[]; size: number; sum: LegacyRecord; short: number; deficit: number },i: number)=><tr key={i} data-count={size}
+        <tbody>{cur.children.map(({slots,size,sum,short,deficit}: { slots: number[]; size: number; sum: number; short: number; deficit: number },i: number)=><tr key={i} data-count={size}
           data-sum={sum} data-short={short} data-deficit={deficit}>
           <td><button type="button" data-child119={i} onClick={()=>onSelect(slots,'replace')}>{t('Side')} {i+1}</button></td>
           <td>{size}</td>{o.bound>0&&<td>{sum.toLocaleString()}</td>}

@@ -1,10 +1,61 @@
+import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {SelectionMode, LegacyRecord, SelectSlots, RunModel} from './types.ts';
+import type {SelectionMode, SelectSlots, RunModel} from './types.ts';
 import React, { useMemo, useRef, useState } from 'react';
 import {clusterMapKinds} from './clusterViews.cjs';
 import {usePlotText} from './locale.tsx';
 import { useBrush } from './Brush.tsx';
 import { wardTree } from './ward-tree.mjs';
+
+export type HierarchyOptions = ReturnType<typeof hierarchyDefaults> & {
+  dissimilarity?: boolean;
+  explain?: boolean;
+  legacy_ward?: boolean;
+};
+type Membership = {model: string; labels: number[]; k?: number; options?: {linkage?: string}};
+type Hierarchy18Result = {
+  labels: number[];
+  options?: object;
+  merges: number[][];
+  cuts?: {k: number}[];
+  k: number;
+  n: number;
+};
+
+
+export type Hierarchy18Data = {
+  geometry: StudyGeometry[];
+  keys: string[];
+};
+
+type Hierarchy18Tree = {
+  order: (number | undefined)[];
+  bucket: Uint8Array;
+  leaves: number;
+};
+
+export type Hierarchy18Display = {
+  orientation: string;
+  page: string;
+  orient: (arg1: string) => void;
+  leafIds?: boolean;
+};
+
+type Hierarchy18Drag = {
+  id: number;
+  k: number;
+};
+
+type Hierarchy18Node = {
+  x: number;
+  after: number;
+  first: number;
+  y: number;
+  label: number;
+  start: number;
+  end: number;
+};
+
 
 export const communityFields='INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng'.split(' ');
 export const hierarchyDefaults=(chapter: boolean)=>({linkage:'ward',distance:'euclidean',transform:'zscore',order:chapter?'size':'source'});
@@ -13,9 +64,9 @@ export const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'R
 export const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
 export const describe=({linkage,transform,distance}: { linkage: string; transform: string; distance: string })=>[links[linkage as keyof typeof links],transforms[transform as keyof typeof transforms],distances[distance as keyof typeof distances]];
 
-export function HierarchySettings({options,change,rows}: { options: LegacyRecord; change: (value: LegacyRecord) => void; rows: number }){
+export function HierarchySettings({options,change,rows}: { options: HierarchyOptions; change: (value: HierarchyOptions) => void; rows: number }){
   const t=usePlotText();
-  const select=(field: string,title: string,values: LegacyRecord,disabled=false)=><div>
+  const select=(field: "linkage"|"transform"|"order"|"distance",title: string,values: Record<string,string>,disabled=false)=><div>
     <span id={'hierarchy-'+field+'-label'}>{t(title)}</span>
     <select id={'hierarchy-'+field} aria-labelledby={'hierarchy-'+field+'-label'} value={options[field]} disabled={disabled}
       onChange={e=>change({...options,[field]:e.target.value,...(field==='linkage' && e.target.value==='ward'?{distance:'euclidean'}:field==='linkage'?{legacy_ward:false}:{})})}>
@@ -38,15 +89,15 @@ export function HierarchySettings({options,change,rows}: { options: LegacyRecord
   </section>
 }
 
-export function saveMembership(keys: string[],result: LegacyRecord,field: string,show=false){
+export function saveMembership(keys: string[],result: Membership,field: string,show=false){
   const name=field.trim(),save: {model:string; keys:string[]; fields:unknown[]; resultView?:object}={model:'save_mds',keys,fields:[{field:name,values:result.labels}]};
   if(show&&clusterMapKinds.includes(result.model))save.resultView={kind:'clusterMap',method:result.model,
     field:name,...(result.model==='ward'?{k:result.k}:{})};
   return save;
 }
 export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}: {
-  data: LegacyRecord;
-  result: LegacyRecord;
+  data: {keys:string[];geometry?:StudyGeometry[]};
+  result: Membership;
   run: RunModel;
   output?: [string, (value: string) => void];
   onSaved?: () => void;
@@ -86,33 +137,34 @@ export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}: {
 // The shared tree lays out merge heights vertically. GeoDa draws leaves
 // on the right, so rotate the distances and keep the same slot order.
 const horizontal=(y: number)=>20+2.7*(y-12);
-export function cutPosition(merges: LegacyRecord,n: number,k: number){
-  const max=merges.at(-1)[2] || 1;
+export function cutPosition(merges: number[][],n: number,k: number){
+  const max=merges.at(-1)![2] || 1;
   const x=(index: number)=>452-432*Math.sqrt((merges[index]?.[2]||0)/max);
   return (x(n-k-1)+x(n-k))/2;
 }
-export function cutFromPosition(result: LegacyRecord,x: number){
+export function cutFromPosition(result: Hierarchy18Result,x: number){
   let best=result.k;
   const distance=(k: number)=>Math.abs(cutPosition(result.merges,result.n,k)-x);
-  for (const {k} of result.cuts) if(distance(k)<distance(best))best=k;
+  for (const {k} of result.cuts!) if(distance(k)<distance(best))best=k;
   return best;
 }
-export function recut(latest: LegacyRecord | null,k: number){
-  const row=latest!.result.cuts?.find((c: LegacyRecord)=>c.k===k);
+export function recut<C extends object, R extends {cuts: {k:number}[]}>(latest: {config:C; result:R} | null,k: number){
+  const row=latest?.result.cuts?.find((c)=>c.k===k);
   if(!row)return latest;
   return {config:{...latest!.config,k},result:{...latest!.result,...row}};
 }
-export function leafSlots(tree: LegacyRecord,[left,top,right,bottom]: number[],height: number){
+export function leafSlots(tree: Hierarchy18Tree,[left,top,right,bottom]: number[],height: number){
   if(left>486 || right<454)return [];
   const step=height/(tree.leaves-1);
-  return tree.order.filter((slot: number)=>{
+  return tree.order.filter((slot):slot is number=>{
+    if(slot==null)return false;
     const y=10+step*tree.bucket[slot];
     return y>=top && y<=bottom;
   });
 }
 export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}: {
-  display?: LegacyRecord | false | null;
-  result: LegacyRecord;
+  display?: Hierarchy18Display | false | null;
+  result: Hierarchy18Result;
   keys: string[];
   selected: Set<number>;
   onSelect?: SelectSlots;
@@ -131,23 +183,23 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
   const [expanded,expand]=useState(false),[summary,summarize]=useState(false);
   const membership=useMemo(()=>{
     const groups=new Map();
-    labels.forEach((id: string,i: number)=>{if(!groups.has(id))groups.set(id,[]);groups.get(id).push(i)});
+    labels.forEach((id: number,i: number)=>{if(!groups.has(id))groups.set(id,[]);groups.get(id).push(i)});
     return [...groups].sort(([a],[b])=>a-b);
   },[labels]);
   const tree=useMemo(()=>wardTree({n,merges,labels,linear:Number.isFinite(distanceCut)}),[n,merges,labels,Number.isFinite(distanceCut)]);
-  const drag=useRef<LegacyRecord>(null);
+  const drag=useRef<Hierarchy18Drag>(null);
   const height=Math.max(215,tree.leaves*5.5);
-  const y=(node: LegacyRecord)=>10+height*(node.x-8)/484;
+  const y=(node: Hierarchy18Node)=>10+height*(node.x-8)/484;
   const prefix=new Uint32Array(tree.leaves+1);
   const bins:number[][]=Array.from({length:tree.leaves},()=>[]);
   for(const id of tree.order)if(id!=null)bins[tree.bucket[id]].push(id);
   for(const id of selected)prefix[tree.bucket[id]+1]++;
   for(let j=1;j<prefix.length;j++)prefix[j]+=prefix[j-1];
   const brush=useBrush(tree,(area: number[])=>leafSlots(tree,area,height),{onSelect,onPreview,onCancel},
-    (_: unknown,i: number)=>i===undefined?[]:bins[tree.bucket[+i]]);
+    (_: unknown,i?: string)=>i===undefined?[]:bins[tree.bucket[+i]]);
   const [dragDistance,moveDistance]=useState<number | null>(null);
   const distance=Number.isFinite(distanceCut)&&!!onDistance;
-  const limit=merges.at(-1)[2]||1;
+  const limit=merges.at(-1)![2]||1;
   const current=dragDistance??distanceCut!;
   const x=distance?452-432*Math.min(current/limit,1):cutPosition(merges,n,r.k);
   const interactive=!!r.cuts?.length && !!onCut;
@@ -195,7 +247,7 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
       <g {...(top?brush.bind:{})} transform={top?'translate(0 500) rotate(-90)':undefined}>
       {top&&<rect width={500} height={height+20} fill="transparent"/>}
       {tree.edges.map(({left,right,parent},i)=>{
-        const edge=(node: LegacyRecord)=>{
+        const edge=(node: Hierarchy18Node)=>{
           const active=prefix[node.after]>prefix[node.first];
           return <path d={'M'+horizontal(node.y)+' '+y(node)+'H'+horizontal(parent.y)+'V'+y(parent)}
             strokeWidth={active?2:1.2} stroke={active?highlight:node.label?dot(node.label):'#7b91a1'}
@@ -227,10 +279,10 @@ export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,on
       </g>}
       {brush.overlay}
       {(interactive||distance) && <g role="slider" data-cut={distance?current:r.k} tabIndex={0} aria-label={t('Dendrogram cut')} aria-orientation={top?'vertical':'horizontal'}
-        aria-valuenow={distance?current:r.k} aria-valuemin={distance?0:2} aria-valuemax={distance?Math.max(limit,current):r.cuts.at(-1).k}
+        aria-valuenow={distance?current:r.k} aria-valuemin={distance?0:2} aria-valuemax={distance?Math.max(limit,current):r.cuts!.at(-1)!.k}
         onKeyDown={e=>{
           const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
-          if(delta){e.preventDefault();e.stopPropagation();if(distance){onDistance(Math.max(0,Math.min(limit,current-delta*limit/100)));return;}onCut?.(Math.min(r.cuts.at(-1).k,Math.max(2,r.k+delta)));}
+          if(delta){e.preventDefault();e.stopPropagation();if(distance){onDistance(Math.max(0,Math.min(limit,current-delta*limit/100)));return;}onCut?.(Math.min(r.cuts!.at(-1)!.k,Math.max(2,r.k+delta)));}
         }}
         onPointerDown={e=>{e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,k:r.k}}}
         onPointerMove={shift}

@@ -5,6 +5,8 @@ import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { LIMIT, literal, value, settings, engine } from './common.cjs';
 
+type WebConn = duckdb.AsyncDuckDBConnection;
+
 // The SQL service receives a transferred snapshot. DuckDB-Wasm in turn
 // transfers the backing store to its own Worker. Avoid a redundant slice
 // for standalone arrays. Never expose trailing bytes in a pooled view.
@@ -27,7 +29,7 @@ export async function createEngine() {
   const base = new URL('./sql/', self.location.href);
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-  let conn: LegacyRecord;
+  let conn: WebConn;
   async function close() {
     try {
       if (conn) await conn.close();
@@ -91,10 +93,10 @@ export async function createEngine() {
         const cols = t.schema.fields;
         const vectors = cols.map((_: unknown, j: number) => t.getChildAt(j));
         return {
-          columns: cols.map((f: LegacyRecord) => f.name),
-          types: cols.map((f: LegacyRecord) => String(f.type)),
+          columns: cols.map((f) => f.name),
+          types: cols.map((f) => String(f.type)),
           rows: Array.from({ length: Math.min(t.numRows, limit) }, (_, i) =>
-            vectors.map((v: LegacyRecord) => value(v.get(i)))
+            vectors.map((v) => value(v!.get(i)))
           ),
           truncated: t.numRows > limit,
         };

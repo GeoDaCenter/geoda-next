@@ -2,7 +2,27 @@ import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
-export function GrowthControls87({settings,change,search}: { settings: LegacyRecord; change: (value: LegacyRecord) => void; search: string }){
+type Growth87Settings = {
+  growth?: boolean;
+  serial?: boolean;
+};
+
+type Growth87Result = {
+  growth: {finalists: Growth87RowItem[]; counts: number[]; best: number; serial: number; bound: number};
+  groups: {slots: number[]}[];
+};
+
+type Growth87RowItem = {
+  seed: number;
+  searchSeed: number;
+  initialSS: number;
+  withinSS: number;
+  final: number[];
+  initial: number[];
+};
+
+
+export function GrowthControls87({settings,change,search}: { settings: Growth87Settings; change: (value: LegacyRecord) => void; search: string }){
   const t=usePlotText();
   return <section>
     <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}
@@ -14,7 +34,7 @@ export function GrowthControls87({settings,change,search}: { settings: LegacyRec
   </section>;
 }
 
-export function Growth87({result:r,onSelect,selected}: { result: LegacyRecord; onSelect: SelectSlots; selected: Set<number> }){
+export function Growth87({result:r,onSelect,selected}: { result: Growth87Result; onSelect: SelectSlots; selected: Set<number> }){
   const t=usePlotText();
   const g=r.growth,rows=g.finalists;
   const [chosen,pick]=useState<number | null>(null);
@@ -41,7 +61,7 @@ export function Growth87({result:r,onSelect,selected}: { result: LegacyRecord; o
     <p>{t('Finalists are sorted by initial within SS. The map shows the lowest final within SS.')}</p>
     <label>{t('Inspect finalist')}
       <select data-pick-finalist="" value={index} onChange={e=>pick(+e.target.value)}>
-        {rows.map((v: LegacyRecord,i: number)=><option key={i} value={i}>
+        {rows.map((v: Growth87RowItem,i: number)=><option key={i} value={i}>
           {i+1} · {num(v.initialSS)} → {num(v.withinSS)}{i===g.best?' · '+t('Winner'):''}
         </option>)}
       </select>
@@ -60,7 +80,7 @@ export function Growth87({result:r,onSelect,selected}: { result: LegacyRecord; o
     <p>{moved.filter((i: number)=>selected.has(i)).length} / {moved.length} {t('reassigned observations selected. Region IDs follow construction order during search.')}</p>
     <details>
       <summary>{t('Compare the legacy initial value')}</summary>
-      <p>{t('The serial C++ report uses the last candidate’s initial SS')} ({num(rows.at(-1).initialSS)}).
+      <p>{t('The serial C++ report uses the last candidate’s initial SS')} ({num(rows.at(-1)!.initialSS)}).
         {t('The winning candidate started at')} {num(rows[g.best].initialSS)}.</p>
     </details>
   </section>;

@@ -7,10 +7,56 @@ import {BaseMap36} from './BaseMap36.tsx';
 import {OnlineMap,keyFor} from './onlineMap.tsx';
 import {onlineThemes} from './view-state.cjs';
 
-const rgb=(c: LegacyRecord[])=>'rgb('+c.join(',')+')';
+type WindowBaseTiles = {
+  palette: {water: number[]; land: number[]; river: number[]};
+  land: number[][][][];
+  transport: number[][];
+  cities: [number[], string][];
+  rivers: number[][][];
+  roads: number[][][];
+  borders: number[][][];
+};
+
+type WindowBaseOpts = {
+  basemap: string;
+  labels: boolean;
+  rivers: boolean;
+  monochrome: boolean;
+  transparency: number;
+};
+
+export type WindowBaseState = {
+  allowTiles: boolean;
+  epoch: number | string;
+};
+
+type WindowBaseLive = {
+  query: import('./types.ts').RunModel;
+};
+
+type WindowBaseStyle = Omit<WindowBaseOpts, 'basemap'> & {
+  source: string;
+  labels: boolean;
+  rivers: boolean;
+  monochrome: boolean;
+  transparency: number;
+};
+
+type WindowBaseFrame = {
+  key: string;
+  bounds: number[];
+  url: string;
+};
+
+type WindowBaseBase = {
+  source: string;
+};
+
+
+const rgb=(c: number[])=>'rgb('+c.join(',')+')';
 const pos=([x,y]: number[])=>(x*620).toFixed(2)+','+(y*500).toFixed(2);
 const path=(ring: number[][])=>'M'+ring.map(pos).join('L');
-const Offline=React.memo(function Offline({tiles}: {tiles:LegacyRecord}){
+const Offline=React.memo(function Offline({tiles}: {tiles:WindowBaseTiles}){
   const {palette,land,rivers,roads,borders,cities,transport}=tiles;
   return <g data-local-base="" pointerEvents="none">
     <rect width={620} height={500} fill={rgb(palette.water)}/>
@@ -25,18 +71,18 @@ const Offline=React.memo(function Offline({tiles}: {tiles:LegacyRecord}){
 });
 
 export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}: {
-  single:boolean; outline?:LegacyRecord; opts:LegacyRecord; state:LegacyRecord; queue:React.RefObject<Promise<void>>;
-  live:React.RefObject<LegacyRecord | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]; ratio?:number|null; overlays?:boolean;
+  single:boolean; outline?:LegacyRecord; opts?:WindowBaseOpts; state:WindowBaseState; queue:React.RefObject<Promise<void>>;
+  live:React.RefObject<WindowBaseLive | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]|null; ratio?:number|null; overlays?:boolean;
 }){
   const t=usePlotText();
-  const [style,setStyle]=useState<LegacyRecord>(()=>({
+  const [style,setStyle]=useState<WindowBaseStyle>(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
     monochrome:opts?.monochrome??false,transparency:opts?.transparency??35
   }));
   const [dialog,show]=useState(false);
   const [allowed,allow]=useState(state.allowTiles===true);
-  const [frame,receive]=useState<LegacyRecord | null>(null);
-  const [answer,save]=useState<{project:typeof project; tiles?:LegacyRecord; frameBox?:typeof frameBox; error?:string}>();
+  const [frame,receive]=useState<WindowBaseFrame | null>(null);
+  const [answer,save]=useState<{project:typeof project; tiles?:WindowBaseTiles; frameBox?:typeof frameBox; error?:string}>();
   const {source,...rest}=style;
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
@@ -66,7 +112,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const tiles=await live.current!.query({model:'statmap',method:'basemap',options:{extent,style}});
+        const tiles=await live.current!.query({model:'statmap',method:'basemap',options:{extent,style}}) as WindowBaseTiles;
         if(!stale)save({project,tiles,frameBox});
       }catch(e){if(!stale)save({project,error:errorMessage(e)});}
     });
@@ -74,9 +120,9 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   },[project]);
   if(!single)return {layout};
   const apply=(action: string,next: unknown)=>{
-    const base=action==='basemap'?next as LegacyRecord:{...style,source:'none'};
+    const base=action==='basemap'?next as WindowBaseStyle:{...style,source:'none'} as WindowBaseBase;
     allow(Object.hasOwn(onlineThemes,base.source));
-    setStyle(base);
+    setStyle(base as WindowBaseStyle);
   };
   const ready=enabled&&answer?.project===project;
   // During pan and resize keep the old tiles at their original coordinates.
@@ -96,7 +142,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
   const artwork=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
     {image?<image href={image.url} x={left*620} y={top*500} width={width*620} height={height*500}
-    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles as LegacyRecord}/>}
+    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles as WindowBaseTiles}/>}
   </svg>:null;
   const bounds=image?frameBox:previous||frameBox;
   const underlay=artwork&&bounds?<g data-map-background="" pointerEvents="none"

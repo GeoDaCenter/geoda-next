@@ -1,9 +1,19 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
+
+type SelectionTestHarness = {
+  mapFrame: () => Promise<{
+    r: DOMRect;
+    box: DOMRect;
+    img: {pixels: Uint8Array; width: number; height: number};
+  }>;
+  load: (arg1: string, arg2: number) => Promise<void>;
+  selected: (arg1: number) => Promise<string[]>;
+};
+
 
 // The real Chicago sample exceeds the 1,000-row threshold for batched points.
 // Verify the selected GPU colors independently of legend rendering.
-exercise(async (h: LegacyRecord)=>{
+exercise(async (h: SelectionTestHarness)=>{
   await h.load('Carjackings',1412);
   const items=Array.from(document.querySelectorAll<HTMLElement>('.map-window .gda-legend [data-legend-item]'));
   const item=items.at(-1);

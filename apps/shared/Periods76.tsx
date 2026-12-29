@@ -1,18 +1,37 @@
+import type {Moran23Fit} from './Moran23.tsx';
+import type {StatMap19Layout, StatMap19Style} from './StatMap19.tsx';
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {LinkedStat} from './MapWindow.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Panel as MapPanel,css as mapStyle} from './StatMap19.tsx';
 import {mapLayout} from './geometry18.mjs';
 
+type Periods76Maps = {
+  entries: Periods76EntryItem[];
+  layout: StatMap19Layout;
+};
+
+type Periods76EntryItem = StatMap19Style & {
+  values: number[];
+  mean: number;
+  n: number;
+};
+
+type Periods76Random = {
+  z: number;
+  p: number;
+};
+
+
 // Differential Moran uses Time 1 minus Time 2. Display the baseline on
 // the left so a positive change reads left to right (vol. I, Fig. 14.1).
 export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect,onPreview,onCancel,seed,permutations}: {
-  data: StudyData;
+  data: React.ComponentProps<typeof import('./Moran23.tsx').Panel>['data'];
   fields: string[];
   name: string;
   run: RunModel;
-  settings: LegacyRecord;
+  settings:React.ComponentProps<typeof import('./Moran23.tsx').Panel>['settings'];
   Panel: typeof import('./Moran23.tsx').Panel;
   selected: number[];
   onSelect: SelectSlots;
@@ -21,7 +40,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
   seed: number;
   permutations: number;
 }){
-  const [maps,load]=useState<LegacyRecord | null>(null),[plots,display]=useState<LegacyRecord | null>(null);
+  const [maps,load]=useState<Periods76Maps | null>(null),[plots,display]=useState<{full:Moran23Fit;random:Periods76Random}[]|null>(null);
   const [busy,setBusy]=useState(false),[error,warn]=useState('');
   const [view,setView]=useState('map');
   const names=useMemo(()=>fields.slice().reverse(),[fields]);
@@ -32,7 +51,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
     async function draw(){
       const outline=await run({model:'statmap',method:'outlines'});
       if(stale)return;
-      const {left,right}=await run({model:'statmap',method:'compare',x:names,options:{style:'box15'}});
+      const {left,right}=await run({model:'statmap',method:'compare',x:names,options:{style:'box15'}}) as {left:Periods76EntryItem;right:Periods76EntryItem};
       if(stale)return;
       load({layout:mapLayout(outline as Parameters<typeof mapLayout>[0]),entries:[left,right].map(v=>{
         const values=v.values.filter(Number.isFinite);
@@ -50,7 +69,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
       for(const f of names){
         const {full,random}=await run({model:'weights22',options:{action:'moran',name,
           params:{kind:'moran',fields:[f],seed,permutations}}});
-        next.push({full,random});
+        next.push({full:full as Moran23Fit,random:random as Periods76Random});
       }
       display(next);setView('scatter');
     }catch(e){warn(errorMessage(e))}finally{setBusy(false)}
@@ -73,15 +92,15 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
       {view==='map'?<>
         <p>Each period uses its own quartiles. Select a class to locate the same records in both periods.</p>
         <div className="periods76" style={{gridTemplateColumns:'1fr'}}>
-          {maps.entries.map((entry: LegacyRecord,i: number)=>i?<LinkedStat key={i} role="period" title={names[i]} keys={data.keys}
+          {maps.entries.map((entry: Periods76EntryItem,i: number)=>i?<LinkedStat key={i} role="period" title={names[i]} keys={data.keys}
             layout={maps.layout} style={entry}/>:<MapPanel key={i} title={names[i]} keys={data.keys}
             layout={maps.layout} selected={new Set(selected)} links={links} compare
             style={entry} values={entry.values}/>)}
         </div>
       </>:<div className="periods76">
-        {plots!.map(({full,random}: { full: LegacyRecord; random: LegacyRecord },i: number)=><section key={i} data-period76={names[i]}>
+        {plots!.map(({full,random}: { full: LegacyRecord; random: Periods76Random },i: number)=><section key={i} data-period76={names[i]}>
           <b>{names[i]}</b>
-          <Panel panel="full" fit={full} axis={axes[i]} {...{settings,data,selected,...links}}/>
+          <Panel panel="full" fit={full as Moran23Fit} axis={axes[i]} {...{settings,data,selected,...links}}/>
           <div className="mor-summary" data-p76={random.p} data-z76={random.z}>
             <span>Pseudo p-value <b>{random.p}</b></span>
             <span>z = {Number.isFinite(random.z)?random.z.toFixed(3):'—'}</span>

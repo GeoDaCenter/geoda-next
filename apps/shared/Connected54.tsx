@@ -1,6 +1,30 @@
-import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
+import type {StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {standardAxes} from './plots32.mjs';
+
+export type Connected54Summary = {
+  groups: number[][];
+  mutual: number;
+};
+
+type Connected54View = {
+  legends: Record<string, Connected54ClusterItem[]>;
+  cluster: number[];
+  cores: number[];
+};
+
+type Connected54Result = {
+  fields: string[];
+  local: number[];
+  p: number[];
+  kind: string;
+};
+
+type Connected54ClusterItem = {
+  i: number;
+  label: string;
+};
+
 
 const css=`
 .connected54{background:#f7fbfc;border-top:1px solid #d9e6ee;flex:0 0 auto;color:#284c63}
@@ -18,9 +42,9 @@ const css=`
 
 // Keep the original observation slots for both directions of brushing.
 export function Connected54({summary,view,result,data,selected,onSelect,change,close,busy}: {
-  summary: LegacyRecord;
-  view: LegacyRecord;
-  result: LegacyRecord;
+  summary: Connected54Summary;
+  view: Connected54View;
+  result: Connected54Result;
   data: StudyData;
   selected: number[];
   onSelect: SelectSlots;
@@ -32,7 +56,7 @@ export function Connected54({summary,view,result,data,selected,onSelect,change,c
   const [index,jump]=useState(0),[start,page]=useState(0);
   const [standard,scale]=useState(result.kind==='gearyMulti');
   const slots=groups[index]||[];
-  const labels=new Map<number,string>(view.legends.cluster.map((d: LegacyRecord)=>[d.i,d.label]));
+  const labels=new Map<number,string>(view.legends.cluster.map((d: Connected54ClusterItem)=>[d.i,d.label]));
   const transforms=useMemo(()=>{
     if(!standard)return [];
     const vars=result.fields.map((k: string)=>data.columns[k]);

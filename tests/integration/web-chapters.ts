@@ -1,6 +1,8 @@
-import type {LegacyRecord} from '../../apps/shared/types.ts';
+import type {BrowserContext} from '../../apps/web/app.tsx';
 import { mount } from '../../apps/web/app.tsx';
 import { inspect, exercise } from './chapters.cjs';
+
+
 const post = (result: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(result) });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
 const frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -34,10 +36,10 @@ async function click(menu: string, kind: string) {
   await frame();
   return title;
 }
-async function run(ctx: LegacyRecord) {
+async function run(ctx: BrowserContext) {
   const result = await exercise(
     {
-      async load(name: string, rows: LegacyRecord) {
+      async load(name: string, rows: number) {
         if (name !== 'Guerry') await click('Sample Data', name);
         await until(() => ctx.state().scene.rowCount === rows, name);
         await ctx.settled();

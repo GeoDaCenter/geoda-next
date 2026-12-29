@@ -1,9 +1,50 @@
+import type {Information90Inspection} from './Information90.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {Information90} from './Information90.tsx';
 import {coverage71} from './coverage71.mjs';
 import {snePresets} from './SNE18.tsx';
+
+
+export type Forces71Result = {
+  metrics: {rank: number};
+  mds: {localFit: Forces71LocalFitItem[]};
+  inspection: Information90Inspection & {
+    theta: number;
+    edges: number[][];
+    angles: Forces71AngleItem[];
+    exact: {kl: number; z: number; terms: number};
+    attraction: number[];
+  };
+  points: number[][];
+  localFit: Forces71LocalFitItem[];
+};
+
+type Forces71Data = {
+  rows: {name: string; fit: Forces71LocalFitItem[]; rank: number}[];
+  between?: ReturnType<typeof coverage71>;
+};
+type Forces71LocalFitItem = {k: number; links: number; coverage: number};
+type ForceCell = {center: number[]; half: number[]; mass: number[]; count: number; slots: number[]};
+
+type Forces71AngleItem = {
+  theta: number;
+  kl: number;
+  z: number;
+  rms: number;
+  terms: number;
+  cells: ForceCell[];
+  force: number[];
+  stepGradient: number[];
+};
+
+type Forces71Other = {
+  metrics: {rank: number};
+  localFit: Forces71LocalFitItem[];
+  points: number[][];
+};
+
 
 const fmt=(x: number)=>x.toFixed(6);
 const sci=(x: number)=>x.toExponential(4);
@@ -12,12 +53,12 @@ const vector=(x: number[])=>x.map(sci).join(', ');
 function Coverage71({run,fields,settings,legacy,result,onSelect}: {
   run: RunModel;
   fields: string[];
-  settings: LegacyRecord;
-  legacy: LegacyRecord;
-  result: LegacyRecord;
+  settings: Record<string,string|number>;
+  legacy?: boolean;
+  result: Forces71Result;
   onSelect: SelectSlots;
 }){
-  const [data,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [data,show]=useState<Forces71Data | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const slot=result.inspection.slot;
   const preset=+settings.perplexity===50&&+settings.switch===100?0:3;
   const alternate=snePresets[preset];
@@ -27,12 +68,12 @@ function Coverage71({run,fields,settings,legacy,result,onSelect}: {
       const calculate=(method: string,options: LegacyRecord)=>run({model:'cluster_tool',method,x:fields,options:{...options,localFit:true}});
       const rows=[{name:'Current t-SNE',fit:result.localFit,rank:result.metrics.rank}];
       for(const algorithm of ['classic','smacof']){
-        const r=await calculate('mds',{algorithm});
+        const r=await calculate('mds',{algorithm}) as Forces71Result;
         rows.push({name:algorithm==='classic'?'Classic MDS':'SMACOF',fit:r.mds.localFit,rank:r.metrics.rank});
       }
       let between;
       if(3*alternate.params.perplexity<result.points.length){
-        const other=await calculate('tsne',{...alternate.params,seed:+settings.seed,legacyVp:!!legacy});
+        const other=await calculate('tsne',{...alternate.params,seed:+settings.seed,legacyVp:!!legacy}) as Forces71Other;
         rows.push({name:alternate.label,fit:other.localFit,rank:other.metrics.rank});
         between=coverage71(result.points,other.points);
       }
@@ -48,8 +89,8 @@ function Coverage71({run,fields,settings,legacy,result,onSelect}: {
     {error&&<p role="alert">{error}</p>}
     {data&&<>
       <div style={{overflowX:'auto'}}><table data-fit-comparison="">
-        <thead><tr><th>Method</th><th>Rank</th>{result.localFit.map((v: LegacyRecord)=><th key={v.k}>k = {v.k}</th>)}</tr></thead>
-        <tbody>{data.rows.map(({name,fit,rank}: { name: string; fit: LegacyRecord[]; rank: number },i: number)=><tr key={name} data-fit-series={i} data-rank={rank}>
+        <thead><tr><th>Method</th><th>Rank</th>{result.localFit.map((v: Forces71LocalFitItem)=><th key={v.k}>k = {v.k}</th>)}</tr></thead>
+        <tbody>{data.rows.map(({name,fit,rank}: { name: string; fit: Forces71LocalFitItem[]; rank: number },i: number)=><tr key={name} data-fit-series={i} data-rank={rank}>
           <th>{name}</th><td>{rank?.toFixed(3)??'—'}</td>
           {fit.map(v=><td key={v.k} data-common={v.links} title={v.links+' of '+v.k*result.points.length+' directed links'}
             style={{background:'linear-gradient(90deg,#c6ecea '+v.coverage+'%, transparent '+v.coverage+'%)'}}>{v.coverage.toFixed(2)}%</td>)}
@@ -57,33 +98,33 @@ function Coverage71({run,fields,settings,legacy,result,onSelect}: {
       </table></div>
       {data.between&&<p>Between the two t-SNE layouts, k = 6 · <strong data-between={data.between.links}>
         {data.between.links} links ({data.between.coverage.toFixed(2)}%)</strong>{' '}
-        <button type="button" data-common-select="" onClick={()=>onSelect([slot,...data.between.neighbors[slot]],'replace')}>
+        <button type="button" data-common-select="" onClick={()=>onSelect([slot,...data.between!.neighbors[slot]],'replace')}>
           Select focal row and {data.between.neighbors[slot].length} common neighbors</button></p>}
     </>}
   </section>;
 }
 
 export function Forces71({result,data,selected,onSelect,run,fields,settings,legacy}: {
-  result: LegacyRecord;
+  result: Forces71Result;
   data: StudyData;
   selected: Set<number>;
   onSelect: SelectSlots;
   run: RunModel;
   fields: string[];
-  settings: LegacyRecord;
-  legacy: LegacyRecord;
+  settings: Record<string,string|number>;
+  legacy?: boolean;
 }){
   const {points,inspection:d}=result;
   const [angle,setAngle]=useState(d.theta),[cell,pick]=useState(0),[edge,choose]=useState(0);
   const [j,p]=d.edges[edge],i=d.slot;
-  const view=d.angles.find((v: LegacyRecord)=>v.theta===angle);
-  const cells=view.cells.slice().sort((a: LegacyRecord,b: LegacyRecord)=>b.count-a.count);
+  const view=d.angles.find((v: Forces71AngleItem)=>v.theta===angle)!;
+  const cells=view.cells.slice().sort((a,b)=>b.count-a.count);
   const current=cells[cell];
   const delta=points[i].map((v: number,dim: number)=>v-points[j][dim]);
   const q=1/((1+delta[0]**2+delta[1]**2)*view.z);
   const eps=1.1754943508222875e-38;
   const term=p*Math.log((p+eps)/(q+eps));
-  const all=points.concat(cells.flatMap(({center,half}: { center: LegacyRecord; half: LegacyRecord })=>[[center[0]-half[0],center[1]-half[1]],[center[0]+half[0],center[1]+half[1]]]));
+  const all=points.concat(cells.flatMap(({center,half}: { center: number[]; half: number[] })=>[[center[0]-half[0],center[1]-half[1]],[center[0]+half[0],center[1]+half[1]]]));
   const extent=[0,1].map(dim=>{
     const values=all.map((t: number[])=>t[dim]);
     return [Math.min(...values),Math.max(...values)];
@@ -95,7 +136,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
     pick(k);
     onSelect(cells[k].slots,'replace');
   }
-  const heading=(theta: LegacyRecord)=>theta===d.theta?'θ '+theta+' · run':'θ '+theta;
+  const heading=(theta: number)=>theta===d.theta?'θ '+theta+' · run':'θ '+theta;
   return <section className="region-audit" data-forces={i}>
     <Information90 inspection={d} {...{data,selected,onSelect}}/>
     <h3>Cost and Barnes–Hut approximation · ID {data.keys[i]}</h3>
@@ -105,7 +146,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
       <thead><tr><th>Evaluation</th><th>Terms</th><th>Q normalizer</th><th>KL</th><th>Δ KL</th><th>Force RMS error</th></tr></thead>
       <tbody>
         <tr><th>Direct pairs</th><td>{d.exact.terms}</td><td>{fmt(d.exact.z)}</td><td data-direct-kl={d.exact.kl}>{fmt(d.exact.kl)}</td><td>0</td><td>0</td></tr>
-        {d.angles.map((v: LegacyRecord)=><tr key={v.theta} data-cost={v.kl} data-normalizer={v.z} data-rms={v.rms} data-terms={v.terms}
+        {d.angles.map((v: Forces71AngleItem)=><tr key={v.theta} data-cost={v.kl} data-normalizer={v.z} data-rms={v.rms} data-terms={v.terms}
           style={{background:angle===v.theta?'#daf0ee':'white'}}>
           <th><button type="button" data-angle={v.theta} aria-pressed={angle===v.theta}
             onClick={()=>{setAngle(v.theta);pick(0)}}>{heading(v.theta)}</button></th>
@@ -117,7 +158,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
       θ = 0 opens all internal cells. Coincident points may occupy one leaf.</p>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:10}}>
       <svg data-boxes={angle} viewBox="0 0 420 320" style={{width:'100%',maxHeight:360,background:'#f8fbff'}} aria-label="Barnes–Hut cells">
-        {cells.map(({center:c,half:h,count,slots}: { center: LegacyRecord; half: LegacyRecord; count: number; slots: number[] },k: number)=>
+        {cells.map(({center:c,half:h,count,slots}: { center: number[]; half: number[]; count: number; slots: number[] },k: number)=>
           <rect key={k} x={px(c[0]-h[0],0)} y={px(c[1]+h[1],1)} width={2*scale*h[0]} height={2*scale*h[1]}
             fill={cell===k?'#a8e2dd':count>1?'#dcebf7':'white'} stroke={cell===k?'#007579':'#84abc7'} strokeWidth=".7"
             style={{cursor:'pointer'}} data-box={k} data-mass={count} onClick={()=>select(k)}>
@@ -133,7 +174,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
         {current&&<>
           <label>Accepted cell
             <select data-cell-index="" value={cell} onChange={e=>select(+e.target.value)}>
-              {cells.map((c: LegacyRecord,k: number)=><option key={k} value={k}>{k+1} · {c.count} {c.count===1?'point':'points'}</option>)}
+              {cells.map((c,k)=><option key={k} value={k}>{k+1} · {c.count} {c.count===1?'point':'points'}</option>)}
             </select>
           </label>
           <button data-select-box="" type="button" onClick={()=>select(cell)}>Select {current.slots.length} observations</button>

@@ -27,11 +27,7 @@ function checkTypeScript(root) {
     missed.map(file => path.relative(root, file)).join('\n'));
   const unchecked = files.filter(file => /^\s*\/\/\/?\s*@ts-nocheck\b/m.test(ts.sys.readFile(file)));
   if (unchecked.length) throw Error('File-level type checking disabled: ' + unchecked.join(', '));
-  // Track the existing legacy record separately so every new occurrence
-  // fails, including another annotation in the shared declaration file.
   const explicit = [];
-  let legacyIndex;
-
   for (const file of fileNames) {
     if (!/\.[cm]?tsx?$/.test(file)) continue;
     const source = ts.createSourceFile(file, ts.sys.readFile(file), ts.ScriptTarget.Latest, true);
@@ -39,20 +35,12 @@ function checkTypeScript(root) {
       if (node.kind === ts.SyntaxKind.AnyKeyword) {
         const {line, character} = source.getLineAndCharacterOfPosition(node.getStart(source));
         const location = path.relative(root, file) + ':' + (line + 1) + ':' + (character + 1);
-        const index = node.parent;
-        if (!legacyIndex && file === path.join(root, 'apps/shared/types.ts') &&
-            ts.isIndexSignatureDeclaration(index) && index.type === node &&
-            ts.isInterfaceDeclaration(index.parent) && index.parent.name.text === 'LegacyRecord') {
-          legacyIndex = location;
-        } else {
-          explicit.push(location);
-        }
+        explicit.push(location);
       }
       ts.forEachChild(node, visit);
     }
     visit(source);
   }
-  if (legacyIndex) console.warn('Remaining explicit any on the dynamic LegacyRecord index at ' + legacyIndex);
   if (explicit.length) throw Error('Explicit any types at\n' + explicit.join('\n'));
   return files.length;
 }

@@ -1,9 +1,27 @@
-import type {LegacyRecord} from './types.ts';
 import React from 'react';
+
+type NullModel = {variance: number; z: number; lower: number; upper: number; twoSided: number};
+type Inference34Value = {
+  pairs: {slots: number[]; product: number; weight: number; gap: number; values: number[]}[];
+  i: number;
+  c: number;
+  n: number;
+  meanGap: number;
+  expected: number;
+  s0: number;
+  s1: number;
+  s2: number;
+  b2: number;
+  signs: Record<string, number>[];
+  incidence: number[];
+  normal: NullModel;
+  random: NullModel;
+};
+
 
 const number=(x: number,places=5)=>Number.isFinite(x)?x.toFixed(places):'—';
 const tail=(x: number)=>x>0&&x<.00001?x.toExponential(4):number(x,6);
-function Signs122({signs,incidence,select}: { signs: LegacyRecord[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+function Signs122({signs,incidence,select}: { signs: Record<string,number>[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const [scope,set]=React.useState('both');
   const [filter,choose]=React.useState(31);
   const slots=React.useMemo(()=>{
@@ -14,7 +32,7 @@ function Signs122({signs,incidence,select}: { signs: LegacyRecord[]; incidence: 
   },[incidence,filter,scope]);
   const stats=['weight','moran','geary','gap'];
   const sum=(key: string)=>signs.reduce((n,row,i)=>n+((filter&(1<<i))?row[key]:0),0);
-  const cells=(row: LegacyRecord)=>stats.map(key=><td key={key}>{number(row[key],key==='gap'?2:5)}</td>);
+  const cells=(row: Record<string, number>)=>stats.map(key=><td key={key}>{number(row[key],key==='gap'?2:5)}</td>);
   return <details data-signs122>
     <summary style={{cursor:'pointer',color:'#046e72',fontWeight:600}}>Contributions by high and low neighbors</summary>
     <p>Each row describes directed links relative to the overall mean. This is a decomposition of global statistics, not a LISA significance test.</p>
@@ -41,7 +59,7 @@ function Signs122({signs,incidence,select}: { signs: LegacyRecord[]; incidence: 
   </details>;
 }
 
-export function Inference34({value,keys,select}: { value: LegacyRecord; keys: string[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+export function Inference34({value,keys,select}: { value: Inference34Value; keys: string[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   if(!value)return null;
   const {i,c,n,meanGap,expected,s0,s1,s2,b2,pairs}=value;
   return <div id="inference34">
@@ -69,7 +87,7 @@ export function Inference34({value,keys,select}: { value: LegacyRecord; keys: st
     <table aria-label="Normal approximation">
       <thead><tr><th>Assumption</th><th>Var(I)</th><th>z</th><th>p (lower)</th><th>p (upper)</th><th>p (two tails)</th></tr></thead>
       <tbody>{[['normal','Normality'],['random','Randomization']].map(([key,label])=>{
-        const model=value[key];
+        const model=value[key as "normal"|"random"];
         return <tr key={key} data-null-model={key}>
           <th>{label}</th>{model?<>
             <td>{number(model.variance,7)}</td><td data-z={model.z}>{number(model.z,4)}</td>
