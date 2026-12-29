@@ -43,10 +43,11 @@ pub mod weights22;
 pub mod neighbors32;
 pub mod distance22;
 pub mod advanced22;
-pub mod lisa26;
-pub mod lisa27;
-pub mod lisa28;
-pub mod lisa29;
+// Keep existing Rust imports working while callers move to descriptive names.
+#[doc(hidden)]
+pub use lisa::{
+    actions as lisa26, local_statistics as lisa27, neighbor_match as lisa28, join_counts as lisa29,
+};
 pub mod moran23;
 pub mod moran24;
 #[cfg(target_arch = "wasm32")]

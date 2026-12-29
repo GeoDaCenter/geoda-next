@@ -22,6 +22,7 @@ impl Geographic {
         )
     }
 }
+/// Build geographic k-nearest-neighbor weights in dataset order.
 pub fn geographic(ds: &Dataset, params: &Value) -> Result<Weights, String> {
     let spec: Geographic = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
     Ok(Weights {
@@ -43,7 +44,7 @@ fn knn(ds: &Dataset, params: &Value) -> Result<Vec<Vec<usize>>, String> {
 
 // Hypergeometric mass, not a cumulative tail. Normalize around the mode
 // to avoid overflowing factorials. The full-match endpoint is attainable.
-fn mass(n: usize, k: usize) -> Vec<f64> {
+fn overlap_probabilities(n: usize, k: usize) -> Vec<f64> {
     let m = n - 1;
     let lo = k.saturating_sub(m - k);
     let mode = (((k + 1) as u128 * (k + 1) as u128) / (m as u128 + 2)) as usize;
@@ -80,20 +81,21 @@ fn boundary_tie(order: &[(usize, f64)], k: usize) -> bool {
     k < order.len() && order[k - 1].1 == order[k].1
 }
 
-fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
+fn inspect(ds: &Dataset, config: &Config, slot: usize) -> Result<Value, String> {
     use crate::distance22::Search;
-    let k = c.geographic.k;
-    let supports_geary =
-        c.transform == "standardize" && c.distance == "euclidean" && c.fields.len() >= 2;
+    let k = config.geographic.k;
+    let supports_geary = config.transform == "standardize"
+        && config.distance == "euclidean"
+        && config.fields.len() >= 2;
     let (geo, spatial) = Search::focal_order(
         ds,
-        &json!({"metric":c.geographic.metric,"epsg":c.geographic.epsg}),
+        &json!({"metric":config.geographic.metric,"epsg":config.geographic.epsg}),
         slot,
         k,
     )?;
     let (attributes, attribute) = Search::focal_order(
         ds,
-        &json!({"fields":c.fields,"transform":c.transform,"metric":c.distance}),
+        &json!({"fields":config.fields,"transform":config.transform,"metric":config.distance}),
         slot,
         k,
     )?;
@@ -115,17 +117,29 @@ fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
     let rows: Vec<_> = rows
         .iter()
         .map(|&(i, ranks)| {
-            json!({"slot":i,"ranks":ranks,"overallRanks":overall[i],
-        "geographic":geo.distance(slot,i),"attributeDistance":attributes.distance(slot,i),
-            "squared":attributes.distance(slot,i).powi(2)})
+            let distance = attributes.distance(slot, i);
+            json!({
+                "slot": i,
+                "ranks": ranks,
+                "overallRanks": overall[i],
+                "geographic": geo.distance(slot, i),
+                "attributeDistance": distance,
+                "squared": distance.powi(2),
+            })
         })
         .collect();
-    Ok(json!({"slot":slot,"rows":rows,"units":geo.units,"k":k,
-        "candidates":spatial.len(),"boundaryTies":[boundary_tie(&spatial,k),boundary_tie(&attribute,k)],
-        "spatial":sums[0]/k as f64,"attribute":sums[1]/k as f64,
-        "geary":supports_geary.then(|| sums[0]/(k*c.fields.len()) as f64)}))
+    Ok(json!({
+        "slot": slot, "rows": rows, "units": geo.units, "k": k,
+        "candidates": spatial.len(),
+        "boundaryTies": [boundary_tie(&spatial, k), boundary_tie(&attribute, k)],
+        "spatial": sums[0] / k as f64,
+        "attribute": sums[1] / k as f64,
+        "geary": supports_geary.then(|| sums[0] / (k * config.fields.len()) as f64),
+    }))
 }
 
+/// Compare geographic and attribute neighbors for all rows, or inspect
+/// distances and ranks for one requested row.
 pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
     let config: Config = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
     let k = config.geographic.k;
@@ -141,7 +155,7 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
         &json!({"method":"knn","k":k,"metric":config.distance,
         "fields":config.fields,"transform":config.transform}),
     )?;
-    let probabilities = mass(ds.keys.len(), k);
+    let probabilities = overlap_probabilities(ds.keys.len(), k);
     let matches: Vec<Vec<_>> = spatial
         .iter()
         .zip(&attribute)
@@ -152,8 +166,8 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
                 .collect()
         })
         .collect();
-    let card: Vec<_> = matches.iter().map(Vec::len).collect();
-    let p: Vec<_> = card
+    let match_counts: Vec<_> = matches.iter().map(Vec::len).collect();
+    let p: Vec<_> = match_counts
         .iter()
         .map(|&v| (v > 0).then(|| probabilities[v]))
         .collect();
@@ -164,7 +178,7 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
     };
     let gal = graph.to_gal("Intersection", "__key__")?;
     Ok(
-        json!({"spatial":spatial,"attribute":attribute,"matches":graph.neighbors,"card":card,"p":p,
+        json!({"spatial":spatial,"attribute":attribute,"matches":graph.neighbors,"card":match_counts,"p":p,
         "gal":gal,"fields":config.fields,"k":k,"keys":ds.keys}),
     )
 }
@@ -174,8 +188,10 @@ mod tests {
     use super::*;
     #[test]
     fn inspect_match_and_multivariate_geary() {
-        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ChicagoSDOH.geojson"))
-            .unwrap();
+        let ds = Dataset::from_geojson(include_bytes!(
+            "../../../../assets/demo/ChicagoSDOH.geojson"
+        ))
+        .unwrap();
         let mut spec = json!({"fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"geographic":{"k":6,"metric":"euclidean","epsg":3435},
             "distance":"euclidean","transform":"standardize","inspect":285});
         let row = run(&ds, &spec).unwrap();
@@ -201,8 +217,10 @@ mod tests {
     }
     #[test]
     fn inspect_single_raw_manhattan_without_geary() {
-        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ChicagoSDOH.geojson"))
-            .unwrap();
+        let ds = Dataset::from_geojson(include_bytes!(
+            "../../../../assets/demo/ChicagoSDOH.geojson"
+        ))
+        .unwrap();
         let mut spec = json!({"fields":["EP_CROWD"],"geographic":{"k":6,"metric":"km"},
             "distance":"manhattan","transform":"raw"});
         let map = run(&ds, &spec).unwrap();
@@ -246,11 +264,11 @@ mod tests {
 
     #[test]
     fn probability_includes_perfect_match_and_dense_graphs() {
-        assert_eq!(mass(4, 3), vec![0., 0., 0., 1.]);
-        assert!((mass(5, 2)[2] - 1. / 6.).abs() < 1e-14);
-        assert!((mass(6, 4)[3] - 0.8).abs() < 1e-14);
+        assert_eq!(overlap_probabilities(4, 3), vec![0., 0., 0., 1.]);
+        assert!((overlap_probabilities(5, 2)[2] - 1. / 6.).abs() < 1e-14);
+        assert!((overlap_probabilities(6, 4)[3] - 0.8).abs() < 1e-14);
         for (n, k) in [(791, 6), (3000, 1500), (2000, 1900)] {
-            let p = mass(n, k);
+            let p = overlap_probabilities(n, k);
             assert!((p.iter().sum::<f64>() - 1.).abs() < 1e-12);
             assert!(
                 (p.iter()

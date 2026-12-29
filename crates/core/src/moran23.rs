@@ -35,7 +35,7 @@ pub fn analysis_weights(
 ) -> Result<Weights, String> {
     match knn {
         None => weights(ds, manager, name),
-        Some(spec) if name.is_empty() => crate::lisa28::geographic(ds, spec),
+        Some(spec) if name.is_empty() => crate::lisa::neighbor_match::geographic(ds, spec),
         Some(_) => Err("Specify a named matrix or geographic neighbors.".into()),
     }
 }

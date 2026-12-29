@@ -1,14 +1,16 @@
-//! GeoDa I Chapter 19. Local joins use binary adjacency and a conditional
+//! Local join counts for binary and quantile indicators (GeoDa I Chapter 19).
+//! Local joins use binary adjacency and a conditional
 //! sample of rows, preserving co-occurrence of the input attributes.
 use crate::{
     category18::quantile,
     dataset::Dataset,
-    lisa::{draw, pseudo_p, range_start},
+    lisa::{permutations::ConditionalSampler, pseudo_p},
     weights::Weights,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+/// Return whether a saved analysis kind uses the join count engine.
 pub fn handles(kind: &str) -> bool {
     matches!(
         kind,
@@ -49,6 +51,8 @@ fn indicator(x: &mut [f64], bin: &Bin) -> Result<Value, String> {
     )
 }
 
+/// Count links from each core to the target group, then test those counts
+/// against random neighbors drawn from valid observations.
 pub fn run(
     ds: &Dataset,
     w: &Weights,
@@ -110,6 +114,8 @@ pub fn run(
     let mut breaks = Vec::new();
     let mut valid = vec![true; n];
     let mut join_population = 0;
+    // In a bivariate test the first field marks cores and the second marks
+    // targets. Co-location requires all indicators at the same location.
     let mut core = vec![true; n];
     let mut target = vec![true; n];
     for (a, field) in fields.iter().enumerate() {
@@ -196,17 +202,12 @@ pub fn run(
         return Err("Use an indicator with both zero and one values.".into());
     }
     let mut local = vec![None; n];
-    let mut nn = vec![None; n];
+    let mut neighbor_counts = vec![None; n];
     let mut p = vec![None; n];
     let mut cluster = vec![-2i8; n];
-    let mut seen = vec![false; n];
-    let mut sample = Vec::new();
-    let mut budget = 600_000_000usize;
-    let mut counter = seed;
+    let mut sampler = ConditionalSampler::new(&valid, seed, ranges);
     for i in 0..n {
-        if range_start(i, n, ranges) {
-            counter = seed.wrapping_add(i as u64)
-        }
+        sampler.begin_row(i);
         if !valid[i] {
             continue;
         }
@@ -219,7 +220,7 @@ pub fn run(
             }
         }
         local[i] = Some(count);
-        nn[i] = Some(degree);
+        neighbor_counts[i] = Some(degree);
         if degree == 0 {
             cluster[i] = -1;
             continue;
@@ -229,41 +230,35 @@ pub fn run(
             continue;
         }
         cluster[i] = 1;
-        let mut larger = 0;
+        let mut at_least_observed = 0;
         for _ in 0..permutations {
-            let mut hits = 0;
-            while sample.len() < degree {
-                budget=budget.checked_sub(1).ok_or("Too many random draws. Reduce the permutation count or choose sparser weights.")?;
-                let j = draw(counter, n);
-                counter = counter.wrapping_add(1);
-                if j != i && !seen[j] && valid[j] {
-                    seen[j] = true;
-                    sample.push(j);
-                    hits += usize::from(target[j]);
-                }
-            }
-            for j in sample.drain(..) {
-                seen[j] = false
-            }
-            larger += usize::from(hits >= count);
+            let sample = sampler.sample(i, degree).ok_or(
+                "Too many random draws. Reduce the permutation count or choose sparser weights.",
+            )?;
+            let hits = sample.iter().filter(|&&j| target[j]).count();
+            at_least_observed += usize::from(hits >= count);
         }
         // Match GeoDa MLJCCoordinator::CalcPseudoP_range, including ties.
         // The textbook's excess-join alternative uses the upper tail alone.
         p[i] = Some(if upper_tail {
-            (larger + 1) as f64 / (permutations + 1) as f64
+            (at_least_observed + 1) as f64 / (permutations + 1) as f64
         } else {
-            pseudo_p(larger, permutations)
+            pseudo_p(at_least_observed, permutations)
         });
     }
     extra.insert(
         0,
-        json!({"field":"NN","label":"Number of Neighbors","values":nn}),
+        json!({"field":"NN","label":"Number of Neighbors","values":neighbor_counts}),
     );
     Ok(json!({
-        "local":local,"p":p,"quadrant":cluster,"labels":["Not Significant","Significant"],
-        "colors":["#dedede","#25804a"],"save":["JC",null,"PP_VAL"],"extra":extra,
-        "ranges":ranges,"sites":sites,"joinPopulation":join_population,"breaks":breaks,"noColocation":separate,
-        "upperTail":upper_tail,"targetCount":positives,"population":population
+        "local": local, "p": p, "quadrant": cluster,
+        "labels": ["Not Significant", "Significant"],
+        "colors": ["#dedede", "#25804a"],
+        "save": ["JC", null, "PP_VAL"],
+        "extra": extra, "ranges": ranges, "sites": sites,
+        "joinPopulation": join_population, "breaks": breaks,
+        "noColocation": separate, "upperTail": upper_tail,
+        "targetCount": positives, "population": population,
     }))
 }
 

@@ -1,12 +1,14 @@
 use geoda_plot_core::{
     dataset::Dataset,
-    lisa27::run,
+    lisa::local_statistics::run,
     weights::{Contiguity, Weights},
 };
 use serde_json::{json, Value};
+
 fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
+
 fn oaxaca() -> (Dataset, Weights) {
     let bytes = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -17,7 +19,8 @@ fn oaxaca() -> (Dataset, Weights) {
     let weights = Weights::build(&ds, Contiguity::Queen).unwrap();
     (ds, weights)
 }
-fn class(v: &Value) -> Vec<usize> {
+
+fn cluster_counts(v: &Value) -> Vec<usize> {
     let mut counts = vec![0; 5];
     for i in 0..570 {
         let k = if v["p"][i].as_f64().unwrap() <= 0.05 {
@@ -29,8 +32,9 @@ fn class(v: &Value) -> Vec<usize> {
     }
     counts
 }
+
 #[test]
-fn legacy_rows() {
+fn oaxaca_rows_match_classic_geoda() {
     let (ds, w) = oaxaca();
     let bytes = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -51,7 +55,7 @@ fn legacy_rows() {
         )
         .unwrap();
         let expected = &reference["cases"][kind];
-        eprintln!("{kind} {:?} {}", class(&r), r["center"]);
+        eprintln!("{kind} {:?} {}", cluster_counts(&r), r["center"]);
         for field in ["local", "p", "quadrant"] {
             for i in 0..570 {
                 let a = r[field][i].as_f64().unwrap();
@@ -61,9 +65,10 @@ fn legacy_rows() {
         }
     }
 }
+
 #[test]
-fn bad_inputs_and_missing_cases() {
-    let ds=Dataset::from_geojson(br#"{"type":"FeatureCollection","features":[
+fn rejects_invalid_inputs_and_distinguishes_islands_from_missing_values() {
+    let ds = Dataset::from_geojson(br#"{"type":"FeatureCollection","features":[
     {"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"x":1,"y":2,"zero":0}},
     {"type":"Feature","geometry":{"type":"Point","coordinates":[1,0]},"properties":{"x":3,"y":4,"zero":0}},
     {"type":"Feature","geometry":{"type":"Point","coordinates":[2,0]},"properties":{"x":5,"y":2,"zero":0}},

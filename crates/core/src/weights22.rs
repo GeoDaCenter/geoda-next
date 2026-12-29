@@ -623,8 +623,10 @@ impl Manager {
         let name = options["name"].as_str();
         let preview;
         let e = match options["action"].as_str().unwrap_or("catalog") {
-            "neighborMatch" => return crate::lisa28::run(ds,&options["params"]),
-            "lisa" | "lisaGraph" | "lisaSelect" | "lisaFilter" | "lisaGroups" | "lisaBox" => return crate::lisa26::run(ds,self,options),
+            "neighborMatch" => return crate::lisa::neighbor_match::run(ds, &options["params"]),
+            "lisa" | "lisaGraph" | "lisaSelect" | "lisaFilter" | "lisaGroups" | "lisaBox" => {
+                return crate::lisa::actions::run(ds, self, options);
+            }
             "moran" => return crate::moran23::run(ds,self,name.unwrap_or_default(),&options["params"]),
             "lagdetail" => return crate::advanced22::lag_detail(ds, self.entry(name)?, options),
             "transform" => {

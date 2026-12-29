@@ -1,10 +1,11 @@
-//! GeoDa I Chapters 16–18. Conditional randomization in immutable row order.
+//! Local Moran, median, Geary and Getis–Ord statistics (GeoDa I Chapters 16–18).
+//!
 //! Keep the observed weights separate from the sampling pool. Each trial
 //! samples without replacement, excludes the focal observation, and uses
 //! the same last-in, first-out order as GeoDaSet.
 use crate::{
     dataset::Dataset,
-    lisa::{draw, pseudo_p, quadrant},
+    lisa::{permutations::ConditionalSampler, pseudo_p, quadrant},
     weights::Weights,
 };
 use serde_json::{json, Value};
@@ -45,7 +46,7 @@ fn geary_score(z: f64, sum: f64, square: f64, k: f64, permutation: bool) -> f64 
     base + square / k
 }
 
-struct Focal {
+struct FocalSite {
     statistic: Statistic,
     x: f64,
     z: f64,
@@ -53,7 +54,44 @@ struct Focal {
     total: f64,
     standard: bool,
 }
-impl Focal {
+impl FocalSite {
+    fn permuted_score(&self, values: &[f64], sample: &[usize], buffer: &mut Vec<f64>) -> f64 {
+        let mut sum = 0.;
+        let mut sum_of_squares = 0.;
+        buffer.clear();
+        for &slot in sample.iter().rev() {
+            let value = values[slot];
+            if self.statistic == Statistic::Median {
+                buffer.push(value);
+            } else {
+                sum += value;
+                if self.statistic == Statistic::Geary {
+                    sum_of_squares += value * value;
+                }
+            }
+        }
+        self.score(sum, sum_of_squares, buffer, true)
+    }
+
+    fn getis_cluster(&self, observed: f64, pool: usize) -> i8 {
+        // G* includes the focal observation in both the row and the population.
+        let include_self = self.statistic == Statistic::GStar;
+        let weight_sum = if self.standard {
+            1.
+        } else if include_self {
+            self.k + 1.
+        } else {
+            self.k
+        };
+        let population = if include_self { pool } else { pool - 1 };
+        let expected = weight_sum / population as f64;
+        if observed > expected {
+            1
+        } else {
+            2
+        }
+    }
+
     fn score(&self, sum: f64, square: f64, sample: &mut [f64], permutation: bool) -> f64 {
         match self.statistic {
             Statistic::Moran => self.z * (sum / self.k),
@@ -113,13 +151,13 @@ fn multivariate(
     i: usize,
     row: &[usize],
     first: &[f64],
-    others: &[Vec<f64>],
+    other_columns: &[Vec<f64>],
     permutation: bool,
 ) -> (f64, f64) {
     let mut score = 0.;
     let mut lag = 0.;
     let k = row.len() as f64;
-    for column in std::iter::once(first).chain(others.iter().map(Vec::as_slice)) {
+    for column in std::iter::once(first).chain(other_columns.iter().map(Vec::as_slice)) {
         let mut sum = 0.;
         let mut square = 0.;
         for &j in row {
@@ -130,7 +168,7 @@ fn multivariate(
         score += geary_score(column[i], sum, square, k, permutation);
         lag += sum / k;
     }
-    let p = (others.len() + 1) as f64;
+    let p = (other_columns.len() + 1) as f64;
     (score / p, lag / p)
 }
 
@@ -160,7 +198,7 @@ fn graph(w: &Weights, raw: &[f64]) -> (Vec<Vec<usize>>, Vec<bool>) {
 
 /// Use the Local Moran graph (including asymmetric links and missing-value
 /// exclusions) for the lag, but the full finite map column for box hinges.
-pub(crate) fn box_map(ds: &Dataset, w: &Weights, params: &Value) -> Result<Value,String> {
+pub(crate) fn box_map(ds: &Dataset, w: &Weights, params: &Value) -> Result<Value, String> {
     let field = params["field"].as_str().ok_or("Choose a field.")?;
     let style = match params["method"].as_str() {
         Some("box15") => "box15",
@@ -175,50 +213,48 @@ pub(crate) fn box_map(ds: &Dataset, w: &Weights, params: &Value) -> Result<Value
     if pool < 2 {
         return Err("At least two locations with valid neighbors are required.".into());
     }
-    let avg = raw.iter().zip(eligible).filter(|(_,ok)| *ok).map(|(&v,_)| v).sum::<f64>() / pool as f64;
+    let avg = raw
+        .iter()
+        .zip(eligible)
+        .filter(|(_, ok)| *ok)
+        .map(|(&v, _)| v)
+        .sum::<f64>()
+        / pool as f64;
     let mut counts = Vec::with_capacity(raw.len());
     let mut lag = Vec::with_capacity(raw.len());
     for row in &rows {
-        let mut bins = [0u32;6];
+        let mut bins = [0u32; 6];
         for &j in row {
             bins[classes[j] as usize] += 1;
         }
         counts.push(bins);
-        lag.push((!row.is_empty()).then(|| row.iter().map(|&j| raw[j]).sum::<f64>() / row.len() as f64));
-    }
-    Ok(json!({"theme":theme.metadata(),"classes":classes,"lag":lag,"counts":counts,"mean":avg,"pool":pool}))
-}
-
-pub fn run(
-    ds: &Dataset,
-    w: &Weights,
-    kind: &str,
-    fields: &[String],
-    permutations: usize,
-    seed: u64,
-    alpha: f64,
-    options: &Value,
-) -> Result<Value, String> {
-    if !(9..=99_999).contains(&permutations)
-        || seed > 9_007_199_254_740_991
-        || !(alpha > 0. && alpha <= 1.)
-    {
-        return Err(
-            "Use 9–99,999 permutations, a safe seed, and a valid significance level".into(),
+        lag.push(
+            (!row.is_empty()).then(|| row.iter().map(|&j| raw[j]).sum::<f64>() / row.len() as f64),
         );
     }
-    let n = ds.keys.len();
-    if w.keys != ds.keys || w.neighbors.len() != n {
-        return Err("The spatial weights do not match this layer".into());
-    }
+    Ok(
+        json!({"theme":theme.metadata(),"classes":classes,"lag":lag,"counts":counts,"mean":avg,"pool":pool}),
+    )
+}
+
+/// The first column carries the joint missing-value mask. Additional columns
+/// use that same mask when standardized and sampled.
+struct Input {
+    statistic: Statistic,
+    raw: Vec<f64>,
+    other_columns: Vec<Vec<f64>>,
+    extra: Vec<Value>,
+}
+
+fn prepare_input(ds: &Dataset, kind: &str, fields: &[String]) -> Result<Input, String> {
     let mut extra = vec![];
-    let mut others = Vec::new();
-    let multi = kind == "gearyMulti";
-    let bi = kind == "localBi";
+    let mut other_columns = Vec::new();
+    let multivariate_geary = kind == "gearyMulti";
+    let bivariate_moran = kind == "localBi";
     let (statistic, raw) = match kind {
         "gearyMulti" | "localBi" => {
             if fields.len() < 2
-                || (bi && fields.len() != 2)
+                || (bivariate_moran && fields.len() != 2)
                 || fields
                     .iter()
                     .collect::<std::collections::HashSet<_>>()
@@ -238,10 +274,10 @@ pub fn run(
                         *x = f64::NAN
                     }
                 }
-                others.push(column);
+                other_columns.push(column);
             }
             (
-                if multi {
+                if multivariate_geary {
                     Statistic::Geary
                 } else {
                     Statistic::Moran
@@ -274,6 +310,46 @@ pub fn run(
         }
         _ => return Err("Unknown local statistic".into()),
     };
+    Ok(Input {
+        statistic,
+        raw,
+        other_columns,
+        extra,
+    })
+}
+
+/// Compute per-row statistics and permutation probabilities. Significance
+/// thresholds are applied separately so users can refilter the same result.
+pub fn run(
+    ds: &Dataset,
+    w: &Weights,
+    kind: &str,
+    fields: &[String],
+    permutations: usize,
+    seed: u64,
+    alpha: f64,
+    options: &Value,
+) -> Result<Value, String> {
+    if !(9..=99_999).contains(&permutations)
+        || seed > 9_007_199_254_740_991
+        || !(alpha > 0. && alpha <= 1.)
+    {
+        return Err(
+            "Use 9–99,999 permutations, a safe seed, and a valid significance level".into(),
+        );
+    }
+    let n = ds.keys.len();
+    if w.keys != ds.keys || w.neighbors.len() != n {
+        return Err("The spatial weights do not match this layer".into());
+    }
+    let Input {
+        statistic,
+        raw,
+        other_columns,
+        extra,
+    } = prepare_input(ds, kind, fields)?;
+    let multivariate_geary = statistic == Statistic::Geary && !other_columns.is_empty();
+    let bivariate_moran = statistic == Statistic::Moran && !other_columns.is_empty();
     let getis = matches!(statistic, Statistic::G | Statistic::GStar);
     let standard = options
         .get("standard")
@@ -288,7 +364,7 @@ pub fn run(
     let draws = rows.iter().map(Vec::len).sum::<usize>();
     // Chicago SDOH Queen, 5,186 links × 99,999 draws. Keep the rejection
     // budget above this limit, and cap the additional multivariate work.
-    let width = if multi { fields.len() } else { 1 };
+    let width = if multivariate_geary { fields.len() } else { 1 };
     if draws > 530_000_000 / permutations || draws > 1_590_000_000 / width / permutations {
         return Err("Reduce the permutation count or use sparser weights".into());
     }
@@ -306,7 +382,7 @@ pub fn run(
     }
     let z = standardize(&raw, &eligible, pool, total)?;
     let mut standardized = Vec::new();
-    for column in others {
+    for column in other_columns {
         let total = column
             .iter()
             .zip(&eligible)
@@ -314,14 +390,19 @@ pub fn run(
             .sum();
         standardized.push(standardize(&column, &eligible, pool, total)?);
     }
+    // A bivariate lag uses the second field. Getis–Ord uses raw values.
+    let values = if getis {
+        &raw
+    } else if bivariate_moran {
+        &standardized[0]
+    } else {
+        &z
+    };
     let mut local = vec![f64::NAN; n];
     let mut p = local.clone();
     let mut lag = local.clone();
     let mut cluster = vec![-2i8; n];
-    let mut seen = vec![false; n];
-    let mut sample = Vec::new();
     let mut buffer = Vec::new();
-    let mut budget = 600_000_000usize;
     let ranges = options
         .get("ranges")
         .map(|n| {
@@ -331,13 +412,11 @@ pub fn run(
         })
         .transpose()?
         .unwrap_or(6) as usize;
-    let mut counter = seed;
-    let mid = statistic == Statistic::Median;
+    let mut sampler = ConditionalSampler::new(&eligible, seed, ranges);
+    let use_median = statistic == Statistic::Median;
     let geary = statistic == Statistic::Geary;
     for (i, row) in rows.iter().enumerate() {
-        if crate::lisa::range_start(i, n, ranges) {
-            counter = seed.wrapping_add(i as u64)
-        }
+        sampler.begin_row(i);
         if !raw[i].is_finite() {
             continue;
         }
@@ -349,7 +428,7 @@ pub fn run(
             return Err("Too few eligible locations for conditional permutation".into());
         }
         let k = row.len() as f64;
-        let site = Focal {
+        let site = FocalSite {
             statistic,
             x: raw[i],
             z: z[i],
@@ -357,24 +436,17 @@ pub fn run(
             total,
             standard,
         };
-        let values = if getis {
-            &raw
-        } else if bi {
-            &standardized[0]
-        } else {
-            &z
-        };
         let sum = row.iter().map(|&j| values[j]).sum::<f64>();
         let square = row.iter().map(|&j| values[j] * values[j]).sum::<f64>();
         buffer.clear();
-        if mid {
+        if use_median {
             buffer.extend(row.iter().map(|&j| values[j]))
         }
-        if multi {
+        if multivariate_geary {
             (local[i], lag[i]) = multivariate(i, row, &z, &standardized, false);
         } else {
             local[i] = site.score(sum, square, &mut buffer, false);
-            lag[i] = if mid {
+            lag[i] = if use_median {
                 median(&mut buffer)
             } else if getis {
                 row.iter().map(|&j| z[j]).sum::<f64>() / k
@@ -385,120 +457,88 @@ pub fn run(
         if !local[i].is_finite() {
             continue;
         }
-        let mut larger = 0usize;
+        let mut tail_count = 0usize;
         let mut score_sum = 0.;
         for _ in 0..permutations {
-            while sample.len() < row.len() {
-                budget = budget
-                    .checked_sub(1)
-                    .ok_or("Too many rejected samples. Reduce the permutation count.")?;
-                let j = draw(counter, n);
-                counter = counter.wrapping_add(1);
-                if i != j && !seen[j] && eligible[j] {
-                    seen[j] = true;
-                    sample.push(j)
-                }
-            }
-            if multi {
+            let sample = sampler
+                .sample(i, row.len())
+                .ok_or("Too many rejected samples. Reduce the permutation count.")?;
+            let score = if multivariate_geary {
+                // All columns must consume the same GeoDaSet pop order.
                 sample.reverse();
-                let (score, _) = multivariate(i, &sample, &z, &standardized, true);
-                for &j in &sample {
-                    seen[j] = false
-                }
-                sample.clear();
-                score_sum += score;
-                larger += usize::from(score <= local[i]);
-                continue;
-            }
-            let mut sum = 0.;
-            let mut square = 0.;
-            buffer.clear();
-            while let Some(j) = sample.pop() {
-                seen[j] = false;
-                let v = values[j];
-                if mid {
-                    buffer.push(v)
-                } else {
-                    sum += v;
-                    if geary {
-                        square += v * v
-                    }
-                }
-            }
-            let score = site.score(sum, square, &mut buffer, true);
+                multivariate(i, sample, &z, &standardized, true).0
+            } else {
+                site.permuted_score(values, sample, &mut buffer)
+            };
             if geary {
                 score_sum += score;
-                larger += usize::from(score <= local[i]);
+                tail_count += usize::from(score <= local[i]);
             } else {
-                larger += usize::from(score >= local[i]);
+                tail_count += usize::from(score >= local[i]);
             }
         }
         if geary {
-            // Geary uses the side of the simulated mean, not the smaller
-            // tail of the distribution. Ties belong to the positive side.
+            // Geary chooses the tail relative to the simulated mean.
+            // An exact tie is classified as positive.
             let positive = local[i] <= score_sum / permutations as f64;
             let count = if positive {
-                larger
+                tail_count
             } else {
-                permutations - larger
+                permutations - tail_count
             };
             p[i] = (count + 1) as f64 / (permutations + 1) as f64;
-            cluster[i] = if multi {
-                if positive {
-                    1
-                } else {
-                    2
-                }
-            } else if !positive {
-                4
-            } else if z[i] > 0. && lag[i] > 0. {
-                1
-            } else if z[i] < 0. && lag[i] < 0. {
-                2
-            } else {
-                3
-            };
+            cluster[i] = geary_cluster(multivariate_geary, positive, z[i], lag[i]);
         } else {
-            p[i] = pseudo_p(larger, permutations);
+            p[i] = pseudo_p(tail_count, permutations);
             cluster[i] = if getis {
-                let star = statistic == Statistic::GStar;
-                let wi = if standard {
-                    1.
-                } else if star {
-                    k + 1.
-                } else {
-                    k
-                };
-                let expected = wi / if star { pool as f64 } else { (pool - 1) as f64 };
-                if local[i] > expected {
-                    1
-                } else {
-                    2
-                }
+                site.getis_cluster(local[i], pool)
             } else {
                 quadrant(z[i], lag[i]) as i8
             };
         }
     }
-    let mut center = Value::Null;
-    if mid {
-        let a = finite_median(&z);
-        let b = finite_median(&lag);
-        // GeoDa's LisaCoordinator uses a as the threshold for both axes.
-        // The separate lag median is what is shown in the textbook plot.
-        let y = if options["medianAxes"] == "separate" {
-            b
-        } else {
-            a
-        };
-        for i in 0..n {
-            if cluster[i] > 0 {
-                cluster[i] = quadrant(z[i] - a, lag[i] - y) as i8
-            }
-        }
-        center = json!({"z":a,"lag":b,"reference":[a,y]});
+
+    let center = if use_median {
+        median_quadrants(&z, &lag, &mut cluster, options["medianAxes"] == "separate")
+    } else {
+        Value::Null
+    };
+    let (labels, colors, save) = legend_and_fields(statistic, multivariate_geary);
+    Ok(json!({
+        "local": local, "p": p, "quadrant": cluster,
+        "labels": labels, "colors": colors, "save": save,
+        "z": z, "lag": lag, "extra": extra, "center": center, "ranges": ranges,
+    }))
+}
+
+// These codes index the labels and colors returned by legend_and_fields.
+fn geary_cluster(multivariate: bool, positive: bool, z: f64, lag: f64) -> i8 {
+    match (multivariate, positive) {
+        (true, true) => 1,
+        (true, false) => 2,
+        (false, false) => 4,
+        (false, true) if z > 0. && lag > 0. => 1,
+        (false, true) if z < 0. && lag < 0. => 2,
+        (false, true) => 3,
     }
-    let (labels, colors, save) = if getis {
+}
+
+fn median_quadrants(z: &[f64], lag: &[f64], cluster: &mut [i8], separate_axes: bool) -> Value {
+    let median_z = finite_median(z);
+    let median_lag = finite_median(lag);
+    // Classic GeoDa centers both axes on the value median. The textbook
+    // plot can instead center the second axis on the lag median.
+    let y = if separate_axes { median_lag } else { median_z };
+    for (i, code) in cluster.iter_mut().enumerate() {
+        if *code > 0 {
+            *code = quadrant(z[i] - median_z, lag[i] - y) as i8;
+        }
+    }
+    json!({"z": median_z, "lag": median_lag, "reference": [median_z, y]})
+}
+
+fn legend_and_fields(statistic: Statistic, multivariate_geary: bool) -> (Value, Value, Value) {
+    if matches!(statistic, Statistic::G | Statistic::GStar) {
         (
             json!(["Not Significant", "High-High", "Low-Low"]),
             json!(["#dedede", "#e83e31", "#2767ba"]),
@@ -512,13 +552,13 @@ pub fn run(
                 "PP_VAL"
             ]),
         )
-    } else if multi {
+    } else if multivariate_geary {
         (
             json!(["Not Significant", "Positive", "Negative"]),
             json!(["#dedede", "#bf412f", "#2767ba"]),
             json!(["Geary_I", "Geary_CL", "Geary_P"]),
         )
-    } else if geary {
+    } else if statistic == Statistic::Geary {
         (
             json!([
                 "Not Significant",
@@ -542,9 +582,5 @@ pub fn run(
             json!(["#dedede", "#e83e31", "#2767ba", "#95c0ed", "#f4aca4"]),
             json!(["LISA_I", "LISA_CL", "LISA_P"]),
         )
-    };
-    Ok(
-        json!({"local":local,"p":p,"quadrant":cluster,"labels":labels,"colors":colors,"save":save,
-         "z":z,"lag":lag,"extra":extra,"center":center,"ranges":ranges}),
-    )
+    }
 }
