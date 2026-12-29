@@ -1,3 +1,4 @@
+import type {InferenceAction, InferenceHandler} from '../shared/Lisa26.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
 import {details as projectDetails} from '../shared/project-files.cjs';
 import {timeWindowBounds} from '../shared/time20.mjs';
@@ -205,17 +206,36 @@ type StudiesItem = LegacyRecord & {
   output?: import('../shared/Study.tsx').StudyState['output'];
   summary?: {axisLabels?: string[]};
   lisaRun?: {result: LegacyRecord};
-  onInference?: (action: StudiesAction) => unknown;
+  members?: LegacyRecord;
+  onInference?: InferenceHandler;
 };
 type StudiesState = Omit<import('../shared/Study.tsx').StudyState, 'selectedSlots'> & {
   selectedSlots: Uint32Array;
 };
-type StudiesSnapshot = React.RefObject<((owner?: string) => LegacyRecord[]) | null | undefined>;
-type StudiesAutomation = React.RefObject<import('./app.tsx').AppAutomation | null | undefined>;
+type StudiesSnapshot = React.RefObject<((owner?: number) => LegacyRecord[]) | null | undefined>;
+type StudyWindow = LegacyRecord & {id: string; kind: string; version: number};
+type UpdateDisplay = (id: string, version: number, options: LegacyRecord) => void;
 
-type StudiesAction = LegacyRecord & {
-  conditional: LegacyRecord & {conditionalWindow: boolean};
+export type StudyAutomation = {
+  windows: (layout?: boolean) => StudyWindow[];
+  close: (id: string) => void;
+  outlineDisplay: UpdateDisplay;
+  scatterDisplay: UpdateDisplay;
+  referenceGraph: UpdateDisplay;
+  analysisRows: (id: string) => LegacyRecord | undefined;
+  clusterMembers: (id: string) => StudiesItem['members'];
+  lisaRun: (id: string) => StudiesItem['lisaRun'];
+  infer: (id: string, version: number, action: InferenceAction) => ReturnType<InferenceHandler> | false | undefined;
+  windowAction: (id: string, action: string) => void;
+  showPlayer: () => boolean;
+  timeExport: () => boolean;
+  show: (
+    view: StudiesView, id?: string, allowTiles?: boolean, lisaRun?: StudiesItem['lisaRun'],
+    movieRevision?: number, moviePlay?: boolean
+  ) => StudyWindow;
 };
+
+type StudiesAutomation = React.RefObject<StudyAutomation | null | undefined>;
 
 type StudiesView = SavedStudy & {kind: string};
 type StudiesPopup = {
@@ -311,13 +331,13 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
     });
   }
-  function infer(peer: StudiesItem,version:number,action: StudiesAction){
+  function infer(peer: StudiesItem,version:number,action: InferenceAction){
     const source=views.find((v: StudiesItem)=>v.id===peer.sourceId);
     return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output?.renderer==='lisa'&&!!peer.output.colors&&
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{
-    snapshot.current=(owner?: number | string)=>views.map((item: StudiesItem)=>{
+    snapshot.current=(owner?: number)=>views.map((item: StudiesItem)=>{
       const saved=snapshotView(item);
       if(!saved)return null;
       const {resumeWeights,...view}=saved;
@@ -336,9 +356,9 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     automation.current={
       showPlayer(){open('timePlayer');return true},
       timeExport(){open('timeEditor','postgis');return true},
-      windows:(layout?: LegacyRecord)=>views.map((item: StudiesItem)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
+      windows:(layout?: boolean)=>views.map((item: StudiesItem)=>({...describe(item),...(layout&&{rect:windowGeometry(item.getBounds?.()),minimized:!!item.minimized,windowTitle:studyTitle(item,labels,t)})})),
       windowAction(id: string,action: string){
-        const item=lookup(id) as StudiesItem;
+        const item=lookup(id);
         if(action==='minimize')item.minimize!();
         else activate(item);
       },
@@ -360,8 +380,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       analysisRows:(id: string)=>analysisRows(lookup(id) as Parameters<typeof analysisRows>[0]),
       clusterMembers:(id: string)=>lookup(id).members,
       lisaRun:(id: string)=>lookup(id).lisaRun,
-      infer:(id: string,version:number,action: StudiesAction)=>infer(lookup(id),version,action),
-      show(view: StudiesView,id:string,allowTiles:boolean,lisaRun:StudiesItem['lisaRun'],movieRevision:number,moviePlay:boolean){
+      infer:(id: string,version:number,action: InferenceAction)=>infer(lookup(id),version,action),
+      show(view: StudiesView,id?:string,allowTiles?:boolean,lisaRun?:StudiesItem['lisaRun'],movieRevision?:number,moviePlay?:boolean){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,moviePlay,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
@@ -584,8 +604,8 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
           <FloatingView
             key={v.id}
             item={v}
-            mapHost={{onInference:(fn: () => unknown)=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
-              infer:(action: StudiesAction)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+            mapHost={{onInference:(fn: InferenceHandler)=>{v.onInference=fn;return ()=>{if(v.onInference===fn)delete v.onInference}},
+              infer:(action: InferenceAction)=>infer(v,v.version??0,action),closed:Object.entries<{closed?:boolean}>(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
               publish:(role: string,model: LegacyRecord,reopen: boolean)=>publish(v,role,model,reopen)}}
             openSource={(field: string)=>{
               if(v.kind==='colocation'&&v.settings?.fields.includes(field))

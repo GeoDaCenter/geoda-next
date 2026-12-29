@@ -358,8 +358,8 @@ type Lisa26GroupItem = LegacyRecord & {
   slots: number[];
 };
 
-type Lisa26Action = LegacyRecord & {
-  conditional: LegacyRecord & {conditionalWindow: boolean};
+export type InferenceAction = LegacyRecord & Partial<{
+  conditional: Lisa26Recipe;
   save: Lisa26SaveItem[];
   syncFields: boolean[];
   scope: string;
@@ -371,7 +371,9 @@ type Lisa26Action = LegacyRecord & {
   permutations: number;
   seed: number;
   ranges: number;
-};
+}>;
+
+export type InferenceHandler = (action: InferenceAction) => Promise<boolean | 'unchanged' | void>;
 
 type Lisa26SaveItem = LegacyRecord & {
   field: string;
@@ -390,7 +392,9 @@ type Lisa26Axes = LegacyRecord & {
   options: Lisa26Split['recipe'];
 };
 
-type Lisa26ValuesToSaveItem = LegacyRecord & {
+type Lisa26ValuesToSaveItem = {
+  field: string;
+  label: string;
   values: (number | null)[];
 };
 
@@ -400,7 +404,7 @@ type Lisa26AxeItem = LegacyRecord & {
 
 type Lisa26Host = LegacyRecord & {
   closed: string[];
-  onInference: (arg1: unknown) => void;
+  onInference: (handler: InferenceHandler) => () => void;
 };
 
 type Lisa26Next = Lisa26Result;
@@ -983,7 +987,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const [groups,setGroups]=useState<Lisa26Groups | null>(null);
   const [reference,referenceField]=useState('');
   const [secondRef,setSecondRef]=useState('');
-  const [rankFields,prepareRanks]=useState<number[][] | null>(null);
+  const [rankFields,prepareRanks]=useState<Lisa26ValuesToSaveItem[] | null>(null);
   const [cross,inspectQuantiles]=useState(false);
   const [binary,displayBinary]=useState(false),[focalOnly,limitRows]=useState(false);
 
@@ -1184,11 +1188,11 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   }
   React.useLayoutEffect(()=>{
     if(!portable||!result||(!visible.significance&&!detached))return;
-    return host?.onInference?.(async (action: Lisa26Action)=>{
+    return host?.onInference?.(async (action: InferenceAction)=>{
       if(editing||popup||busy||running.current)return false;
       if(action?.conditional?.conditionalWindow===true&&Object.keys(action).length===1&&!join)
         return conditional(action.conditional);
-      if(['cores','neighbors','both'].includes(action?.scope)&&Object.keys(action).length===1)
+      if(action?.scope&&['cores','neighbors','both'].includes(action.scope)&&Object.keys(action).length===1)
         return expand(action.scope);
       if(Array.isArray(action?.save)&&Object.keys(action).every(key=>['save','focalOnly'].includes(key))){
         const prepared=saveColumns();
@@ -1206,6 +1210,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       const second=typeof action?.syncSecond==='boolean';
       if((second?secondGroup:typeof action?.sync==='boolean'&&sourceGroup)&&Object.keys(action).length===1){
         const value=second?action.syncSecond:action.sync;
+        if(typeof value!=='boolean')return false;
         if((second?syncSecond:sync)===value)return 'unchanged';
         pendingTime.current=value;
         if(second)followSecond(value);
@@ -1219,6 +1224,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         return filter(action.threshold,correction);
       }
       const {permutations,seed:nextSeed=result.seed,ranges:nextRanges=result.ranges}=action;
+      if(permutations===undefined)return false;
       if(!await calculate({permutations,seed:nextSeed,ranges:nextRanges}))return false;
       setCount(repeats.includes(permutations)?String(permutations):'other');
       setCustom(String(permutations));
@@ -1335,7 +1341,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     return quantile?all.filter(({field,values}: { field: string; values: number[] },i: number)=>i<3||!data.columns[field]||
       !values.every((v,j)=>v===data.columns[field][j])):all;
   }
-  function saveChoices(items: number[][] | null){
+  function saveChoices(items: Lisa26ValuesToSaveItem[] | null){
     const taken=new Set(variables.columns.map(f=>f.toLowerCase()));
     return (items||saveColumns()).map(({field,label}: { field: string; label: string },i: number)=>{
       let name=field;
@@ -1357,7 +1363,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     if(!result)return;
     return execute(async()=>{
       const valuesToSave=limit?focalFields88(prepared,result,data.columns):prepared;
-      const fields=valuesToSave.flatMap(({values}: Lisa26ValuesToSaveItem,i: number)=>choices[i].enabled?[{field:choices[i].field.trim(),values}]:[]);
+      const fields=valuesToSave.flatMap(({values},i)=>choices[i].enabled?[{field:choices[i].field.trim(),values}]:[]);
       if(!validateLisaFields(choices,variables.columns).valid)
         throw Error('Choose distinct new field names.');
       await run({model:'save_lisa',keys:data.keys,fields});

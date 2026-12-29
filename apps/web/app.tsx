@@ -34,7 +34,7 @@ import menus from '../shared/toolbarMenus.json';
 import {readTableDigits} from '../shared/DataPreferences.tsx';
 import {menuText} from '../shared/translations.cjs';
 import { Connect } from '../shared/Connect.tsx';
-import { Studies } from './Studies.tsx';
+import { Studies, type StudyAutomation } from './Studies.tsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CsvDialog } from '../shared/Csv.tsx';
@@ -357,7 +357,7 @@ type TableReply<K extends 'calculator' | 'rates' | 'textColumn' | 'conversion' |
   Awaited<ReturnType<GridClient[K]>>;
 
 type AppLayerItem = LegacyRecord &
-  import('./renderer.ts').RendererLayerItem & {rows: number; name: string; id: string};
+  import('./renderer.ts').RendererLayerItem & {rows: number; name: string; active: boolean};
 
 export type BrowserContext = {
   state(): WebSnapshot;
@@ -461,25 +461,7 @@ type AppGesture = {
   camera: number[];
 };
 
-type AppSpec = LegacyRecord & {
-  selectedOnly: boolean;
-};
-
-export type AppAutomation = LegacyRecord & {
-  windows: (arg1?: LegacyRecord) => void;
-  close: (arg1: string) => void;
-  outlineDisplay(...args: unknown[]): void;
-  scatterDisplay(...args: unknown[]): void;
-  referenceGraph(...args: unknown[]): void;
-  analysisRows: (arg1: string) => void;
-  clusterMembers: (arg1: string) => void;
-  lisaRun: (arg1: string) => void;
-  infer(...args: unknown[]): void;
-  windowAction: (arg1: string, arg2: string) => void;
-  showPlayer: () => void;
-  timeExport: () => void;
-  show(...args: unknown[]): void;
-};
+type ProjectExportSpec = Parameters<GridClient['exportProject']>[0]['spec'];
 
 type AppEdit = LegacyRecord & {
   action: string;
@@ -487,13 +469,7 @@ type AppEdit = LegacyRecord & {
 
 type AppCached = {epoch: string; slots: Map<string, number>};
 
-type AppResultView = LegacyRecord & {
-  owner: string;
-};
-
-type AppResumeWeights = LegacyRecord & {
-  owner: string;
-};
+type StudyOwner = LegacyRecord & {owner: number};
 
 type AppSavePrompt = LegacyRecord & {
   epoch: string;
@@ -567,8 +543,8 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     observer = useRef<(frame:DrawFrame)=>void>(undefined);
   const recoveries = useRef(0);
   const drawn = useRef<WebSnapshot | null>(undefined);
-  const studyProbe = useRef<((spec: AppSpec,result: LegacyRecord)=>void) | null>(undefined);
-  const studyWindows=useRef<((owner?: string)=>LegacyRecord[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<AppAutomation | null>(undefined),toolBusy=useRef(false);
+  const studyProbe = useRef<((spec: LegacyRecord,result: LegacyRecord)=>void) | null>(undefined);
+  const studyWindows=useRef<((owner?: number)=>LegacyRecord[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<StudyAutomation | null>(undefined),toolBusy=useRef(false);
   const report = (e: unknown) => setError(errorMessage(e));
   const layerWindows=React.useMemo(()=>layerViews(),[]);
   async function changeWeights(epoch: string,edit: AppEdit){
@@ -641,7 +617,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       async shapeOutput({epoch,shape,epsg}: { epoch: string|number; shape: string; epsg: number }){
         return (await core.command({op:'study',epoch:String(epoch),spec:{model:'shape_output',shape,epsg}})).result;
       },
-      async exportProject({epoch,rev,spec}: { epoch: string|number; rev: string|number|null; spec: AppSpec }){
+      async exportProject({epoch,rev,spec}: { epoch: string|number; rev: string|number|null; spec: ProjectExportSpec }){
         const valid=()=>latest.current.epoch===epoch&&(!spec.selectedOnly||rev===latest.current.rev);
         if(!valid())throw Error('Selection or dataset changed. Try again.');
         const {result:text}=await core.command({op:'study',epoch:String(epoch),spec});
@@ -665,7 +641,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
         return (await core.command({op:'study',epoch:String(epoch),spec:{model:'conversion_preview',options}})).result as TableReply<'conversion'>;
       },
       async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit}: { epoch: string|number; [attribute: string]: unknown },resultView?: AppResultView,resumeWeights?: AppResumeWeights) {
+      async apply({epoch, ...edit}: { epoch: string|number; [attribute: string]: unknown },resultView?: StudyOwner,resumeWeights?: StudyOwner) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
         if (edit.geojson && typeof edit.geojson === 'object') {
@@ -780,9 +756,9 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           aggregate:(epoch: string,params: LegacyRecord)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,
-          outlineDisplay:(...args: unknown[])=>automation.current!.outlineDisplay(...args),
-          scatterDisplay:(...args: unknown[])=>automation.current!.scatterDisplay(...args),
-          referenceGraph:(...args: unknown[])=>automation.current!.referenceGraph(...args),
+          outlineDisplay:(...args: Parameters<StudyAutomation["outlineDisplay"]>)=>automation.current!.outlineDisplay(...args),
+          scatterDisplay:(...args: Parameters<StudyAutomation["scatterDisplay"]>)=>automation.current!.scatterDisplay(...args),
+          referenceGraph:(...args: Parameters<StudyAutomation["referenceGraph"]>)=>automation.current!.referenceGraph(...args),
           analysisRows:(id: string)=>automation.current!.analysisRows(id),
           clusterMembers:(id: string)=>automation.current!.clusterMembers(id),
           async categories(epoch: string,edit: AppEdit){
@@ -792,19 +768,19 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           },
           weights:changeWeights,
           lisaRun:(id: string)=>automation.current!.lisaRun(id),
-          infer:(...args: unknown[])=>automation.current!.infer(...args),
+          infer:(...args: Parameters<StudyAutomation["infer"]>)=>automation.current!.infer(...args),
           state(){
             const {scene,epoch}=latest.current;
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
           },
-          windows:(layout: LegacyRecord)=>automation.current?.windows(layout)||[],
+          windows:(layout?: boolean)=>automation.current?.windows(layout)||[],
           windowAction:(id: string,action: string)=>automation.current!.windowAction(id,action),
           showPlayer:()=>automation.current!.showPlayer(),
           timeExport:()=>automation.current!.timeExport(),
-          show:(...args: unknown[])=>automation.current!.show(...args),
+          show:(...args: Parameters<StudyAutomation["show"]>)=>automation.current!.show(...args),
           close:(id: string)=>automation.current!.close(id),
-          query:async(epoch: string,spec: AppSpec)=>(await core.command({op:'study',epoch,spec})).result,
-          edit:(epoch: string,edit: AppEdit,resultView: AppResultView)=>table.apply({epoch,...edit},resultView),
+          query:async(epoch: string,spec: LegacyRecord)=>(await core.command({op:'study',epoch,spec})).result,
+          edit:(epoch: string,edit: AppEdit,resultView: StudyOwner)=>table.apply({epoch,...edit},resultView),
           selectionFilter:table.selectionFilter,
           async select(epoch: string,changes: LegacyRecord){
             const result=await core.command({op:'rows',epoch,...changes});
@@ -1419,7 +1395,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           }}
           onSample={openSample}
           disabled={loading || running}
-          query={async (spec:LegacyRecord & {edit?:AppEdit;draft?:AppResumeWeights;params?:LegacyRecord;resultView?:AppResultView & {kind:string}}) => {
+          query={async (spec:LegacyRecord & {edit?:AppEdit;draft?:StudyOwner;params?:LegacyRecord;resultView?:StudyOwner & {kind:string}}) => {
             if(spec.model==='lisa_layers'){
               if(spec.action==='snapshot')return overlayShapes((await core.command({op:'study',epoch,spec:{model:'map_image'}})).result as Parameters<typeof overlayShapes>[0]);
               if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
@@ -1484,7 +1460,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
               return table.apply({epoch,components,x,options});
             }
             const { result } = await core.command({ op: 'study', epoch, spec });
-            if (spec.model !== 'data') studyProbe.current?.(spec as AppSpec, result);
+            if (spec.model !== 'data') studyProbe.current?.(spec, result);
             return result;
           }}
           send={(brush) => command({ op: 'brush', epoch, brush })}

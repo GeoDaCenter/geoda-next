@@ -24,7 +24,7 @@ export type ConnectEntry = LegacyRecord &
     format: string;
     driver: string;
     source: string;
-    showSamples: number;
+    showSamples: boolean;
   }>;
 
 
