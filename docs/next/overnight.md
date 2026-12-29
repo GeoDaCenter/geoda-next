@@ -2,6 +2,14 @@
 
 [English](overnight.en.md) · [文档首页](README.md)
 
+## 2026-12-29 实时验证
+
+使用新计算结果，在桌面端和网页端跑完了[清单](../../tests/lessons/batches.json)中的 **121 批，全部通过**。共核对 187 项练习和 1,277 个反例。所需的 384 张 PNG 截图均能解码，且没有纯色空图。新增的反例检查共址分析选取器中的整数字段列表，包括首行缺失的字段。
+
+此次验证使用被遮挡的 Electron 窗口和启用 WebGPU 的无头 Chrome。计算和界面测试分阶段执行，修复后重跑受影响的交互，最后逐批核对全部证据。原始归档保留供回放。
+
+运行 `npm run test:book -- --ui-occluded` 可重复完整流程。脚本会输出本次结果目录。单独复核时将该目录传给对应批次的检查脚本，例如 `python3 -B tools/book81_gate.py runs/textbook-XXXXXXXX require`。
+
 ## 归档复核状态
 
 2026-12-28 运行 `npm run test:replay`，[清单](../../tests/lessons/batches.json)中的 **121 批全部通过**，包括 187 项练习检查和 1,276 项反例检查。本次使用已记录的交互，保留了原始报告、截图和两端的界面记录。

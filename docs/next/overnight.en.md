@@ -4,6 +4,14 @@
 
 This historical record starts at revision `2f3081b`. The work focused on individual textbook examples and excluded window stress tests. The original session instructions and deadlines applied only to that run. See the [current exercise index](textbook.en.md) for updated coverage.
 
+## Live verification on December 29, 2026
+
+All **121 [registered batches](../../tests/lessons/batches.json)** passed on desktop and web with fresh calculations. The checks covered 187 exercises and 1,277 negative controls. All 384 required PNG captures decoded and contained visible variation. The extra negative control checks the integer field list in the co-location picker, including fields absent from the first row.
+
+This run used occluded Electron windows and headless Chrome with WebGPU. We ran the calculation and UI stages separately, repeated affected visits after fixes, and verified the final evidence for every batch. The original archive remains available for replay.
+
+To repeat the full workflow, run `npm run test:book -- --ui-occluded`. The runner prints the new results directory. To recheck one batch, pass that directory to its gate, for example `python3 -B tools/book81_gate.py runs/textbook-XXXXXXXX require`.
+
 ## Archive replay status
 
 On December 28, 2026, `npm run test:replay` passed **all 121 [listed batches](../../tests/lessons/batches.json)**, including 187 exercise checks and 1,276 negative controls. The original reports, screenshots and UI captures are unchanged. This run used recorded interactions.

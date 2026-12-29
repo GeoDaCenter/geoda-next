@@ -137,6 +137,15 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       mapPanel('layerSettings');
       await until(()=>find('layerSettings'),'Layer settings');
     },
+    async closeLayerSettings(selector){
+      const frame=await until(()=>find('layerSettings'),'Layer settings action');
+      // Electron can destroy the renderer before executeJavaScript resolves.
+      // Wait for the close event and let the caller verify the workspace result.
+      const closed=new Promise(resolve=>frame.once('closed',resolve));
+      const click=js(frame,id=>document.querySelector(id).click(),selector);
+      await Promise.race([click,closed]);
+      await until(()=>frame.isDestroyed(),'Close layer settings');
+    },
     async layerSettings(...args){return js(await until(()=>find('layerSettings'),'Layer settings'),...args);},
     async imported(n){
       await until(()=>!find('connect')&&getState().rows===n,'Imported '+n+' records');
