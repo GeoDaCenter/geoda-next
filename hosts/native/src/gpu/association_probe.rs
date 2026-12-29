@@ -6,7 +6,7 @@ use serde_json::json;
 #[test]
 #[ignore = "requires a Metal adapter"]
 fn real_points_to_area_centroids_offscreen() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/demo");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
     let mut data = crate::model::load(&root.join("ChicagoCCA.geojson")).unwrap();
     data.add(crate::model::load(&root.join("Carjackings.geojson")).unwrap())
         .unwrap();
