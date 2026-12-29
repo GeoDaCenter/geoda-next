@@ -15,6 +15,11 @@ IMAGES=[k+'74' for k in ['exercise', 'volumes']]
 def tour(r):
     u=r['native-visit74']
     courses=read(ROOT/'apps/shared/textbook.json')
+    if not r.recorded(74,'native-visit74'):
+        lessons=read(ROOT/'apps/shared/textbook.en.json')['lessons']
+        for row in courses:
+            row[2],_,row[5]=lessons[row[2]][:3]
+            row[3]=row[3].replace(' 与 ',' and ')
     for name,chapter,sample in [('db','1/2','ChicagoCCA'),('project','1/13','ChicagoCCA'),('lesson','2/3','ItalyBanks')]:
         step=u[name]
         matches=[s for s in courses if s[0]==chapter and s[1]==sample and s[2]==step['title']]

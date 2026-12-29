@@ -47,7 +47,7 @@ def lesson(r,archived=False):
             numeric.append('districtno')
         check(x['columns']=={k:[f['properties'][k] for f in data] for k in numeric},'numeric values')
         formats=(['','shp','json','gpkg','gml','fgb','csv','dbf','workbook','project'] if archived else
-                 ['','shp','gdb','json','gpkg','sqlite','gml','kml','mapinfo','fgb','csv','dbf','workbook','project'])
+                 ['','shp','gdb','json','gpkg','parquet','arrow','sqlite','gml','kml','mapinfo','fgb','csv','dbf','workbook','project'])
         check(ui['types']==formats and
               ui['opened'] is True,'format filter')
         check(ui['rows']==[[str(f['id'])]+[display(f['properties'][k]) for k in fields] for f in data[:5]],

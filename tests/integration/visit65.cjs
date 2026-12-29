@@ -24,11 +24,10 @@ async function drive65(step,ext){
     return body().dataset.epoch;
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=File]');
+    await click('[data-source=File]');
     const name='Chicago65.'+ext;
     if(window.geo?.drop&&ext!=='xls'){
-      await click('#connect-file');
-      await wait(()=>q('#csv-import')||q('#sheet65-select'));
+      q('#connect-file').click();
       return;
     }
     const transfer=new DataTransfer();
@@ -38,7 +37,7 @@ async function drive65(step,ext){
     if(ext==='xls'){
       await wait(()=>q('#connect-source [role=alert]')?.innerText.includes('Legacy Excel'));
       const error=q('#connect-source [role=alert]').innerText;
-      await click('#connect-source button[aria-label=Close]');
+      q('#connect-source button[aria-label=Close]').click();
       return error;
     }
     await wait(()=>q('#csv-import')||q('#sheet65-select'));
@@ -80,7 +79,11 @@ async function drive65(step,ext){
     check(!q('#csv-import').disabled,'valid preview');
     return {table,id,fields:Array.from(document.querySelectorAll('[data-csv-type]'),c=>[c.dataset.csvType,c.value])};
   }
-  if(step==='commit')return click('#csv-import');
+  if(step==='commit'){
+    await wait(()=>q('#csv-import:enabled'));
+    q('#csv-import').click();
+    return;
+  }
   if(step==='points'||step==='table'){
     const source=step==='points', key=source?'12243012':'35';
     await wait(()=>body()?.dataset.epoch&&body().dataset.epoch!==ext&&body().rows[0]?.dataset.key===key&&
@@ -104,16 +107,16 @@ async function drive65(step,ext){
 
 async function visit65(h){
   await h.load('ItalyBanks',261);
-  const report={passed:true,legacy:await h.toolbar(drive65,'open','xls')};
+  const report={passed:true,legacy:await h.connect(drive65,'open','xls')};
   for(const ext of ['csv','dbf','ods','xlsx']){
     const before=await h.table(drive65,'before');
-    await h.openLocal(ext,()=>h.toolbar(drive65,'open',ext));
+    await h.openLocal(ext,()=>h.connect(drive65,'open',ext));
     const result=report[ext]={};
-    if(ext!=='csv')result.sheet=await h.toolbar(drive65,'sheet',ext);
-    if(ext==='xlsx')await h.capture('worksheet','toolbar');
-    result.preview=await h.toolbar(drive65,'types',ext);
-    if(['csv','xlsx'].includes(ext))await h.capture('type'+ext,'toolbar');
-    await h.toolbar(drive65,'commit',ext);
+    if(ext!=='csv')result.sheet=await h.csvPreview(drive65,'sheet',ext);
+    if(ext==='xlsx')await h.capture('worksheet','csv');
+    result.preview=await h.csvPreview(drive65,'types',ext);
+    if(['csv','xlsx'].includes(ext))await h.capture('type'+ext,'csv');
+    await h.csvPreview(drive65,'commit',ext);
     result.properties=await h.table(drive65,ext==='xlsx'?'points':'table',before);
     result.selected=await h.selected(1);
   }

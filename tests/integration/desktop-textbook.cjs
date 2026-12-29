@@ -132,6 +132,12 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       }
     },
     toolbar:require('./textbook-toolbar.cjs')({js,until,getToolbar,mapPanel,getState}),
+    async image(...args){return js(await until(()=>find('image'),'Image export'),...args);},
+    async openLayerSettings(){
+      mapPanel('layerSettings');
+      await until(()=>find('layerSettings'),'Layer settings');
+    },
+    async layerSettings(...args){return js(await until(()=>find('layerSettings'),'Layer settings'),...args);},
     async imported(n){
       await until(()=>!find('connect')&&getState().rows===n,'Imported '+n+' records');
     },
@@ -142,7 +148,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     async csvPreview(...args){return js(await until(()=>find('csv'),'CSV preview'),...args);},
     source:async(...args)=>js(await sourceReady(until),...args),
     async capture(name,source){
-      const frame=source==='csv'?await until(()=>find('csv'),'CSV preview'):source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
+      const frame=source==='layerSettings'?await until(()=>find('layerSettings'),'Layer settings'):source==='image'?await until(()=>find('image'),'Image export'):source==='csv'?await until(()=>find('csv'),'CSV preview'):source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
       await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());

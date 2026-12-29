@@ -28,13 +28,11 @@ async function driveUnique34(step){
       await wait(()=>q('#theme-'+axis).value===value);
     }
   }else if(step==='variable'){
-    await wait(()=>q('#category-apply:enabled')&&q('#category-variable option[value=zika_d]'));
-    const options=all('#category-variable option');
-    if(options.some(o=>!o.text.includes('Integer')))throw Error('Expected only integer choices');
-    set('#category-variable','zika_d');
-    await wait(()=>q('.cat-bars')?.dataset.counts==='[152,32]'&&q('#category-apply:enabled'));
-    q('#category-apply').click();
-    return options.length;
+    await wait(()=>q('#theme-field option[value=zika_d]'));
+    set('#theme-field','zika_d');
+    await wait(()=>q('#theme-field').value==='zika_d');
+    set('#theme-method','unique');
+    await wait(()=>q('.gda-legend[data-method=unique]'));
   }else if(step==='zika'){
     const rows=()=>all('.gda-legend[data-map-field="zika_d"] [data-legend-item]');
     const order=()=>rows().map(b=>+b.dataset.count);
@@ -60,6 +58,9 @@ async function driveUnique34(step){
       input.click();
       await wait(()=>input.checked);
     }
+    const fields=all('[data-candidate]').map(el=>el.value);
+    await wait(()=>q('[data-co-ok]:enabled'));
+    q('[data-co-ok]').click();
     await wait(()=>order().join()==='52,115,17');
     const palette=all('.stat-legend input[type=color]').map(el=>el.value);
     drag(rows()[2].parentElement,rows()[0].parentElement);
@@ -68,18 +69,17 @@ async function driveUnique34(step){
       throw Error('Co-location color order changed');
     rows()[0].click();
     await wait(()=>rows()[0].dataset.active==='17'&&all('.stat-panel svg [data-selected=true]').length===17);
-    return {counts:order(),palette};
+    return {counts:order(),palette,fields};
   }else throw Error('Unknown step '+step);
 }
 async function visitUnique34(h){
   await h.load('Ceara',184);
-  await h.toolbar(driveUnique34,'axes');
-  await h.open('map-unique','Map');
-  const fields=await h.study(driveUnique34,'variable');
+  if(h.overview)await h.overview(driveUnique34,'axes');else await h.toolbar(driveUnique34,'axes');
+  await h.toolbar(driveUnique34,'variable');
   const zika=await h.toolbar(driveUnique34,'zika');
   const positive=await h.selected(32);
   await h.open('colocation','Map');
-  const match=await h.study(driveUnique34,'match');
+  const {fields,...match}=await h.study(driveUnique34,'match');
   const common=await h.selected(17);
   if(common.some(id=>!positive.includes(id))||!common.includes('2300606')||common.includes('2300200'))
     throw Error('Zika and Microcephaly overlap is not a subset of Zika');

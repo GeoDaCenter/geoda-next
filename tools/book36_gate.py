@@ -21,7 +21,10 @@ def categories(r, *, legacy=False):
     cases=sorted(str(v['code7']) for v in data if v['zika_d'])
     common=sorted(str(v['code7']) for v in data if v['zika_d'] and v['mic_d'])
     absent=sum(not(v['zika_d'] or v['mic_d']) for v in data)
-    check(u['passed'] and u['fields']==11 and len(data)==184 and u['zika']['counts']==[152,32] and
+    # The co-location picker includes integer fields absent in the first row.
+    fields=11 if legacy else sorted(k for k in set().union(*data)
+        if all(p.get(k) is None or isinstance(p[k],(int,float)) and float(p[k]).is_integer() for p in data))
+    check(u['passed'] and u['fields']==fields and len(data)==184 and u['zika']['counts']==[152,32] and
           len(cases)==32 and u['positive']==cases,'integer values')
     check(u['common']==common and u['match']['counts']==[len(common),absent,len(data)-len(common)-absent]==[17,115,52],
           'matching categories')
@@ -54,8 +57,10 @@ CHANGES=[
 ]
 
 def verify(folder, *, replay=False):
-    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit36',same,
-                    legacy_case=categories if replay and recorded_ui(folder,36) else None)
+    archived=replay and recorded_ui(folder,36)
+    changes=CHANGES if archived else CHANGES+[('native-visit36',['unique','fields'],[],categories)]
+    return run_gate(folder,NAMES,IMAGES,CASES,changes,'visit36',same,
+                    legacy_case=categories if archived else None)
 
 if __name__=='__main__':
     folder=Path(sys.argv[1])

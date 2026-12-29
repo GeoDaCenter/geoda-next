@@ -47,9 +47,11 @@ async function checkTimeViews(step,before){
   const tick=i=>document.querySelectorAll('[data-time-options] input')[i].click();
   if(step==='start'){
     // Keep X at 2010 and request Y from the currently active year, 2000.
+    await until(()=>document.querySelectorAll('[data-time-options] input').length===2);
     tick(1);
     await until(()=>x()==='p_PJOB10'&&y()==='p_PJOB00');
-    tick(2);
+    await until(()=>document.querySelector('[data-scale-axis=x]'));
+    document.querySelector('[data-scale-axis=x]').click();
     await until(()=>limits());
     return limits();
   }
@@ -72,7 +74,8 @@ async function checkTimeViews(step,before){
 }
 
 async function checkPeriodMaps(step,prior){
-  const q=s=>document.querySelector('.stat-view '+s);
+  const host=()=>document.querySelector('.stat-view[data-study]')||document.querySelector('.stat-view');
+  const q=s=>host()?.querySelector(s);
   async function until(fn){
     for(let i=0;i<400;i++){
       const err=q('[role=alert]');
@@ -91,10 +94,10 @@ async function checkPeriodMaps(step,prior){
     await until(()=>q(selector)?.value===value);
   }
   const cuts=()=>q('section')?.dataset.mapBreaks;
-  const counts=()=>[...document.querySelectorAll('.stat-panel')].map(panel=>
+  const counts=()=>[...host().querySelectorAll('.stat-panel')].map(panel=>
     [...panel.querySelectorAll('[data-bin]')].map(b=>+b.dataset.count));
-  const legend=()=>[...document.querySelectorAll('.stat-panel [data-bin] span')].map(el=>el.textContent);
-  const active=()=>[...document.querySelectorAll('.stat-panel')].map(p=>p.querySelectorAll('[data-selected=true]').length);
+  const legend=()=>[...host().querySelectorAll('.stat-panel [data-bin] span')].map(el=>el.textContent);
+  const active=()=>[...host().querySelectorAll('.stat-panel')].map(p=>p.querySelectorAll('[data-selected=true]').length);
   const field=i=>'[data-stat-field="'+i+'"]';
   const breaks=i=>'[aria-label="Breaks for map '+i+'"]';
   const sync=i=>'[data-period-control="'+i+'"] input';
@@ -120,11 +123,11 @@ async function checkPeriodMaps(step,prior){
   }else{
     const pair=step==='paired';
     await until(()=>cuts()&&q(field(+pair))?.value==='p_CAR20'&&
-      q('svg[data-panel="p_CAR (2020)"]')&&(!pair||q('svg[data-panel="p_CAR (2000)"]')));
+      q(pair?'svg[data-panel="p_CAR (2000)"]':'svg[data-panel="p_CAR (2020)"]'));
     if(cuts()!==prior.cuts||legend().join()!==prior.legend.join())throw Error('Period changed breaks');
     if(pair&&counts()[0].join()!==prior.counts[0].join())throw Error('Pinned map moved');
     if(!pair&&q('[data-preset]').dataset.preset!=='gold')throw Error('Lost palette');
-    if(counts()[+pair].join()===prior.counts[+pair].join())throw Error('Unchanged class counts');
+    if(!pair&&counts()[0].join()===prior.counts[0].join())throw Error('Unchanged class counts');
   }
   if(!active().every(n=>n===22)||!counts().every(row=>row.reduce((s,n)=>s+n,0)===570))throw Error('Lost linked records');
   return {cuts:cuts(),counts:counts(),legend:legend()};
@@ -159,9 +162,30 @@ async function visit21(h){
   await h.close();
   for(const [kind,start,end] of [['mapView','single','moved'],['compare','compare','paired']]){
     await h.open(kind,'Map');
-    const first=await h.study(checkPeriodMaps,start);
+    async function read(step,prior=null){
+      const result=await h.study(checkPeriodMaps,step,prior);
+      if(kind==='compare'){
+        const second=await h.linked('second',async year=>{
+          for(let i=0;i<400;i++){
+            const svg=document.querySelector('.stat-view[data-compact=true]:not([data-study]) svg[data-panel="p_CAR ('+year+')"]');
+            const panel=svg?.closest('.stat-panel');
+            if(panel&&panel.querySelectorAll('[data-selected=true]').length===22){
+              const bins=Array.from(panel.querySelectorAll('[data-bin]'));
+              return {counts:bins.map(b=>+b.dataset.count),labels:bins.map(b=>b.querySelector('span').textContent)};
+            }
+            await new Promise(r=>setTimeout(r,25));
+          }
+          throw Error('Unlinked map '+year);
+        },prior?2020:2000);
+        if(prior&&second.labels.join()!==prior.second.join())throw Error('Period changed comparison breaks');
+        result.second=second.labels;
+        result.counts.push(second.counts);
+      }
+      return result;
+    }
+    const first=await read(start);
     await h.seekAlongside(exerciseTimePlayer20,2);
-    const last=await h.study(checkPeriodMaps,end,first);
+    const last=await read(end,first);
     const fixed=[114,114,115,113,114],moved=[3,18,49,105,395];
     const expected=kind==='mapView'?[[fixed],[moved]]:[[fixed,fixed],[fixed,moved]];
     r[kind]=[first.counts,last.counts];

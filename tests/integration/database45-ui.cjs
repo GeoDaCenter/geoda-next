@@ -23,18 +23,19 @@ async function drive45(step,base64){
     t.items.add(new File([file],'Chicago45.gpkg'));
     q(s).files=t.files;
     q(s).dispatchEvent(new Event('change',{bubbles:true}));
-    await wait(()=>q('#database45-layer')?.options.length===2);
+    await wait(()=>q('#database45-layer')?.options.length===3);
   }
   const metadata=()=>{
     const {size,crs}=q('#database45-info').dataset;
     return [q('#database45-layer').value,+size,crs];
   };
   if(step==='connect'){
-    await click('#OPEN');await click('[data-source=Database]');
+    await click('[data-source=Database]');
     await upload('#database45-file');
     return metadata();
   }
   if(step==='open'){
+    if(window.geo?.action){q('#connect-open').click();return}
     await click('#connect-open');
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('33 observations'));
     return;
@@ -93,9 +94,10 @@ async function drive45(step,base64){
 
 async function visitDatabase45(h){
   await h.load('ChicagoCCA',77);
-  const layer=await h.toolbar(drive45,'connect',h.pkg);
-  await h.capture('database','toolbar');
-  await h.toolbar(drive45,'open');
+  const layer=await h.connect(drive45,'connect',h.pkg);
+  await h.capture('database','connect');
+  await h.connect(drive45,'open');
+  await h.imported?.(33);
   const before=await h.table(drive45,'before');
   await h.merge();
   const stack=await h.table(drive45,'stack',h.pkg);

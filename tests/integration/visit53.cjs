@@ -24,7 +24,7 @@ async function drive53(step,text){
     await pause();
   }
   if(step==='invalid'){
-    await click('#OPEN');
+
     await click('[data-source=Web]');
     await set('#source53-url','file://invalid');
     await click('#source53-read',true);
@@ -36,7 +36,7 @@ async function drive53(step,text){
   if(step==='point'||step==='wfs'){
     const wfs=step==='wfs';
     if(wfs){
-      await click('#OPEN');await click('[data-source=Web]');
+      await click('[data-source=Web]');
       await set('#source53-type','wfs');
     }
     const Original=window.Worker;
@@ -66,6 +66,7 @@ async function drive53(step,text){
     } finally{window.Worker=Original;}
   }
   if(step==='open'){
+    if(window.geo?.action){q('#connect-open').click();return}
     await click('#connect-open');
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes(text+' observations'));
     return;
@@ -84,12 +85,13 @@ async function drive53(step,text){
 
 async function visit53(h){
   await h.load('ItalyBanks',261);
-  const answer={passed:true,transport:'offline fixture',rejected:await h.toolbar(drive53,'invalid')};
+  const answer={passed:true,transport:'offline fixture',rejected:await h.connect(drive53,'invalid')};
   for(const [type,source,n,key] of [['point','Prim49',9,'1'],['wfs','ChicagoCCA',77,'35']]){
     const sample=await h.fixture(source);
-    const result=await h.toolbar(drive53,type,sample);
-    await h.capture(type,'toolbar');
-    await h.toolbar(drive53,'open',n);
+    const result=await h.connect(drive53,type,sample);
+    await h.capture(type,'connect');
+    await h.connect(drive53,'open',n);
+    await h.imported?.(n);
     result.value=await h.table(drive53,'table',key);
     result.keys=await h.selected(1);
     answer[type]=result;

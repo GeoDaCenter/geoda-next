@@ -21,7 +21,7 @@ async function exerciseViz36(step){
     await wait(()=>q(s)?.value===value,s);
   }
   async function linked(n){
-    await wait(()=>+root().dataset.count===n&&all('[data-scatter] [data-slot][fill="#ff6313"]').length===n,'linked '+n);
+    await wait(()=>+root().dataset.count===n&&all('[data-embedding-plot] [data-slot][opacity="1"]').length===n,'linked '+n);
   }
   if(step==='pcp'){
     await wait(()=>q('[data-variables40=pcp][open]'),'PCP variables');

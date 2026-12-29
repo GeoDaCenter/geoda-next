@@ -30,6 +30,9 @@ pub struct Capture {
     pitch: u32,
     kind: Kind,
     layout: Layout,
+    legend: [f32; 4],
+    brush: Option<[[f32; 2]; 2]>,
+    scatter: [usize; 2],
     dpi: f32,
     base: Option<tiny_skia::Pixmap>,
 }
@@ -40,6 +43,9 @@ impl Capture {
         tex: &g::Texture,
         kind: Kind,
         layout: Layout,
+        legend: [f32; 4],
+        brush: Option<[[f32; 2]; 2]>,
+        scatter: [usize; 2],
         dpi: f32,
         base: Option<tiny_skia::Pixmap>,
     ) -> Self {
@@ -71,6 +77,9 @@ impl Capture {
             pitch,
             kind,
             layout,
+            legend,
+            brush,
+            scatter,
             dpi,
             base,
         }
@@ -125,13 +134,29 @@ impl Capture {
                     Kind::Significance => &data.analysis.as_ref().unwrap().significance_colors,
                     _ => &data.theme.colors,
                 };
-                let ids = crate::polygon::raster(
+                let mut ids = crate::polygon::raster(
                     &data.polygons,
                     self.layout,
                     self.dpi,
                     self.width,
                     self.height,
                 );
+                if self.kind == Kind::Map {
+                    // Match view.wgsl in_map_controls. The composited controls cover the
+                    // underlying map, so those pixels cannot serve as color witnesses.
+                    let [left, top, width, height] = self.legend;
+                    let footer = self.height as f32 / self.dpi - crate::map_bar::status_height(self.kind, data);
+                    let header = crate::map_bar::height(self.kind);
+                    for (i, id) in ids.data_mut().chunks_exact_mut(4).enumerate() {
+                        let x = (i as u32 % self.width) as f32;
+                        let y = (i as u32 / self.width) as f32;
+                        let (x, y) = ((x + 0.5) / self.dpi, (y + 0.5) / self.dpi);
+                        let panel = (left..left + width).contains(&x) && (top..top + height).contains(&y);
+                        if y < header || y >= footer || panel || self.brush.is_some_and(|b| brush_edge(b, x, y)) {
+                            id.fill(0);
+                        }
+                    }
+                }
                 let covered = polygon_match(
                     &ids,
                     image.data(),
@@ -164,6 +189,16 @@ impl Capture {
                     }
                 }
                 assert!(visible == 0 || matched > 0, "no selected points retained their class color");
+            } else if self.kind == Kind::Scatter && data.rows.len() >= 1000 && selected > 0 {
+                // Dense plots use a 2.9px selected radius, too small for 32 solid
+                // pixels. Check the actual selected centers instead of a global count.
+                let [a, b] = self.scatter;
+                for (slot, row) in data.rows.iter().enumerate() {
+                    if data.table.store.bits()[slot] == 0 { continue; }
+                    let [x, y] = self.layout.point([row[a], row[b]]).map(|p| p * self.dpi);
+                    let p = image.pixel(x as u32, y as u32).expect("scatter center outside plot");
+                    assert!(highlight(&[p.red(), p.green(), p.blue()]), "missing scatter highlight at {slot}");
+                }
             } else if !self.kind.is_map() {
                 assert_eq!(
                     selected > 0,
@@ -183,6 +218,13 @@ impl Capture {
         }
         eprintln!("PIXELS {:?} selected={selected} orange={orange}", self.kind);
     }
+}
+
+// Mirror the rectangular stroke in view.wgsl. The interior remains testable.
+fn brush_edge([[a, b], [c, d]]: [[f32; 2]; 2], x: f32, y: f32) -> bool {
+    let dx = (x - a.min(c)).min(a.max(c) - x);
+    let dy = (y - b.min(d)).min(b.max(d) - y);
+    (-0.5..0.6).contains(&dx.min(dy))
 }
 
 // Compare interior pixels to the actual layer palette, allowing a one-pixel
@@ -205,6 +247,7 @@ fn polygon_match(
         let v = id(p);
         if v == 0 {
             if highlight(px) {
+                eprintln!("highlight outside polygon at {p}: {px:?}");
                 return 0;
             }
             continue;
@@ -226,6 +269,7 @@ fn polygon_match(
                 let background = base.map_or(255., |(bg, _)| bg[4 * p + ch] as f32);
                 let expected = background * (1. - alpha) + value as f32 * alpha;
                 if (px[ch] as f32 - expected).abs() > 1.5 {
+                    eprintln!("pixel {p} slot {v}: {px:?} vs {:?} channel {ch} expected {expected}",colors[v-1]);
                     return 0;
                 }
             }
@@ -240,6 +284,14 @@ fn highlight(px: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reversed_brush_only_masks_its_stroke() {
+        let rect = [[6., 10.], [1., 3.]];
+        assert!(brush_edge(rect, 1.5, 5.));
+        assert!(brush_edge(rect, 6.5, 8.));
+        assert!(!brush_edge(rect, 4., 4.));
+        assert!(!brush_edge(rect, 5., 11.));
+    }
     fn small_polygon_match(ids: &tiny_skia::Pixmap, rgba: &[u8], flags: &[u8]) -> usize {
         polygon_match(ids, rgba, flags, &[[25, 130, 160]], None)
     }

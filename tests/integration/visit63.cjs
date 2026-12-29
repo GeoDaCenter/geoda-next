@@ -11,7 +11,7 @@ async function inspect63(task){
       if(test())return;
       await tick();
     }
-    throw Error(task+' · '+label+' '+root()?.innerText.slice(-220));
+    throw Error(task+' · '+label+' '+JSON.stringify([root()?.dataset.count,all('[data-regions]').map(e=>e.querySelectorAll('[data-selected=true]').length),all('[data-stop]').length,all('[data-compare]').slice(0,8).map(e=>e.title),q('[data-connect-group]')?.innerText])+' '+root()?.innerText.slice(-220));
   }
   async function click(s){
     await wait(()=>q(s)&&!q(s).disabled,s);
@@ -43,15 +43,19 @@ async function inspect63(task){
     input.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>input.selectedOptions.length===6,'three zoning columns');
     await run();
-    const order=Array.from(input.selectedOptions,o=>o.value);
-    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>[b.dataset.compare,+b.dataset.agreement]));
+    const order=Array.from(input.selectedOptions,o=>o.value).sort((a,b)=>more.indexOf(a)-more.indexOf(b));
+    // Table indicators appear before computed solutions in the picker.
+    // Key the matrix by the textbook order used in the independent reference.
+    const index=[0,1,...Array.from(input.selectedOptions,o=>2+more.indexOf(o.value))];
+    const read=()=>Object.fromEntries(all('[data-compare]').map(b=>[
+      b.dataset.compare.split('-').map(i=>index[i]).sort((a,b)=>a-b).join('-'),+b.dataset.agreement]));
     const ari=read();
     await click('[data-index=nid]');
     const nid=read();
     const ward=JSON.parse(all('[data-validity-row="0"]')[1].dataset.detail);
-    await click('[data-compare="0-6"]');
+    await click('[data-compare="0-3"]');
     const init=JSON.parse(all('[data-validity-row="0"]')[1].dataset.detail);
-    await click('[data-compare="0-2"]');
+    await click('[data-compare="0-5"]');
     await click('[data-derive] summary');
     const pairs=Object.fromEntries(all('[data-pair]').map(b=>[b.dataset.pair,+b.dataset.pairs]));
     await click('[data-cluster="0-0"]');
@@ -66,10 +70,10 @@ async function inspect63(task){
     return q('[data-pair-ids]').dataset.pairIds.split(',').map(Number);
   }
   if(task==='schc'){
-    await click('[data-compare="3-4"]');
+    await click('[data-compare="6-7"]');
     await click('[data-cluster="0-2"]');
     await brush(21);
-    q('.maps22').scrollIntoView({block:'center'});
+    q('[data-regions]').scrollIntoView({block:'center'});
     return [+q('[data-overlap="2-3"]').textContent,+q('[data-overlap="2-1"]').textContent];
   }
   if(task==='overlap'){

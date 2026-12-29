@@ -1,7 +1,7 @@
 const {exerciseThemes19,exerciseCategories19,exerciseLegend19,saveCategories19}=require('./category19.cjs');
 
-async function axes19(){
-  for(const [id,value] of [['theme-x','sanitation'],['theme-y','infra']]){
+async function axes19(x='sanitation',y='infra'){
+  for(const [id,value] of [['theme-x',x],['theme-y',y]]){
     const input=document.getElementById(id);
     if(!input)throw Error('Missing '+id);
     input.value=value;

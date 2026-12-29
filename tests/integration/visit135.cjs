@@ -52,7 +52,7 @@ async function inspect135(task){
   await wait(()=>+q('#model-k').value===k&&all('[data-label]').length===k&&
     q('[data-apply135]')?.disabled&&all('[data-curve135]').length===20,'new fit');
   await click('[data-label="1"]');
-  const orange=()=>all('#model-chart [data-slot][fill="#ff681d"]').length;
+  const orange=()=>all('#model-chart [data-slot][stroke="#ff681d"]').length;
   await wait(()=>+root().dataset.count===n&&orange()===n,'map brush '+n);
   q('#model-chart').scrollIntoView({block:'center'});
   const meta=q('[data-partition-ratio]').dataset;

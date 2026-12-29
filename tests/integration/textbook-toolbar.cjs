@@ -7,7 +7,8 @@ module.exports=({js,until,getToolbar,mapPanel,getState})=>async(fn,...args)=>{
     w.webContents.getURL().endsWith('?dialog=overview')&&w.isVisible()&&!w.webContents.isLoading()),'Overview variables');
   await until(()=>js(win,()=>!!document.querySelector('#theme-x')),'Overview axes');
   await js(win,fn,...args);
-  await until(()=>getState().theme.x==='sanitation'&&getState().theme.y==='infra','Ceará axes');
+  const [x='sanitation',y='infra']=args;
+  await until(()=>getState().theme.x===x&&getState().theme.y===y,'Overview axes '+x+' / '+y);
   win.close();
   await until(()=>win.isDestroyed(),'Close overview variables');
 };

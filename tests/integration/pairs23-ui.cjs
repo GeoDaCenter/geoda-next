@@ -1,4 +1,4 @@
-async function exercisePairs23(view){
+async function exercisePairs23(view,maximum){
   const q=s=>document.querySelector('.pairs23 '+s);
   const all=s=>Array.from(document.querySelectorAll('.pairs23 '+s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -36,7 +36,10 @@ async function exercisePairs23(view){
     await input('Distance cutoff','150000');
   };
   const pointer=(el,event,x,y)=>{
-    const p=new DOMPoint(x,y).matrixTransform(q('svg').getScreenCTM());
+    // The reference brush is expressed against the largest observed distance.
+    // The live X axis now spans the entire requested cutoff.
+    const axis=view==='scatter'?61+(x-61)*maximum/Number(el.dataset.xBound):x;
+    const p=new DOMPoint(axis,y).matrixTransform(q('svg').getScreenCTM());
     el.dispatchEvent(new PointerEvent('pointer'+event,{pointerId:11,button:0,buttons:event==='up'?0:1,
          bubbles:true,clientX:p.x,clientY:p.y}));
   };
@@ -96,7 +99,8 @@ async function visitPairs23(h){
   await h.capture('correlogram');
   await h.close();
   await h.open('distanceScatter','Space');
-  const scatter=await h.study(exercisePairs23,'scatter');
+  const maximum=require('../reference/pairs23.json').curves.both.witness.at(-1)[2];
+  const scatter=await h.study(exercisePairs23,'scatter',maximum);
   const selected=await h.selected(scatter.selected);
   await h.capture('loess');
   await h.close();

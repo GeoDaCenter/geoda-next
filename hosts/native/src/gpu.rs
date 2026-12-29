@@ -1261,6 +1261,11 @@ impl Gpu {
                     &frame.texture,
                     v.kind,
                     v.layout,
+                    v.legend.rect,
+                    v.brush.pixels(v.layout).filter(|_| {
+                        v.brush.shape == geoda_plot_core::brushing::BrushShape::Rectangle
+                    }),
+                    v.scene.scatter(),
                     dpi,
                     (dump.is_none() && v.kind == Kind::Map && data.layers.len() == 1
                         && !data.polygons.is_empty() && data.map_opacity() < 1.

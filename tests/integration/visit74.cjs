@@ -35,7 +35,7 @@ async function source74(step,arg){
     return key;
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=Textbook]');
+    await click('[data-source=Textbook]');
     await wait(()=>q('.lessons74 select'));
     const chapters=Array.from(q('.lessons74 select').options,o=>o.value).filter(Boolean);
     const count=all('[data-key74]').length;
@@ -56,43 +56,48 @@ async function source74(step,arg){
   }
   if(step==='database'){
     await click('[data-practice74="Chicago45.gpkg"]');
-    await wait(()=>q('#database45-layer')?.options.length===2);
+    await wait(()=>q('#database45-layer')?.options.length===3);
     const names=Array.from(q('#database45-layer').options,o=>o.value);
+    if(names.pop()!=='attributes')throw Error('Missing attribute table');
     await set('#database45-layer',names[1]);
     await wait(()=>q('#database45-info')?.dataset.size==='44');
     return {names,crs:q('#database45-info').dataset.crs,rows:+q('#database45-info').dataset.size};
   }
   if(step==='cancel'){
+    if(window.geo?.action){q('#connect-source [aria-label=Close]').click();return}
     await click('#connect-source [aria-label=Close]');
     return;
   }
   if(step==='file'){
+    if(window.geo?.action){q('[data-practice74="Chicago72.gdan"]').click();return}
     await click('[data-practice74="Chicago72.gdan"]');
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('77 observations'));
     return;
   }
   if(step==='sample'){
+    if(window.geo?.action){q('[data-sample74="ItalyBanks"]').click();return}
     await click('[data-sample74="ItalyBanks"]');
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('261 observations'));
   }
 }
 async function visit74(h){
   await h.load('Guerry',85);
-  const run=(step,arg)=>h.toolbar(source74,step,arg??null);
+  const run=(step,arg)=>h.connect(source74,step,arg??null);
   const db=await run('open',['1/2','Chicago45.gpkg']);
   const layers=await run('database');
   await run('cancel');
   const project=await run('open',['1/13','Chicago72.gdan']);
-  await h.capture('exercise','toolbar');
+  await h.capture('exercise','connect');
   const load=async key=>{
     const before=await h.table(source74,'epoch',null);
     await run(key);
+    await h.imported?.(key==='file'?77:261);
     const first=await h.table(source74,'pick',before);
     return {first,keys:await h.selected(1)};
   };
   const chicago=await load('file');
   const lesson=await run('open',['2/3','TE_OUT_13']);
-  await h.capture('volumes','toolbar');
+  await h.capture('volumes','connect');
   const banks=await load('sample');
   return {passed:true,db,layers,project,chicago,lesson,banks};
 }

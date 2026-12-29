@@ -35,7 +35,7 @@ async function moran72(action,params){
   }
   async function menu(){
     q('[data-moran-panel=full] canvas[role=img]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,button:2,cancelable:true}));
-    await wait(()=>q('[aria-label=Options]'));
+    await wait(()=>q('.lisa-actions:not([hidden])'));
   }
   if(action==='compare'){
     const [field,name,n,perms]=params;
@@ -63,17 +63,17 @@ async function moran72(action,params){
   if(action==='regimes'){
     await run('INCPERCAP','Chicago_2020_q');
     await menu();
-    await click('#mor-regimes-option');
-    await click('#moran23-done');
+    await click('[data-submenu=View]');
+    await click('#moran23-regimes');
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     await wait(()=>q('#moran23-dynamic')?.checked);
     return true;
   }
   if(action==='save'){
     await menu();
-    const button=all('.mor-popup button').find(b=>b.textContent==='Save Results…');
-    button.click();
+    await click('#moran23-save');
     await wait(()=>q('#moran23-apply:enabled'));
-    const fields=all('.mor-popup input').map(e=>e.value);
+    const fields=all('[data-moran-output] input[type=text]:enabled').map(e=>e.value);
     q('#moran23-apply').click();
     return fields;
   }
