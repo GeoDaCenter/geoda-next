@@ -1,4 +1,4 @@
-const {axes19}=require('./visit19.cjs');
+const {setupAxes19}=require('./visit19.cjs');
 async function inspect63(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
@@ -108,8 +108,7 @@ async function inspect63(task){
 }
 async function visit63(h){
   await h.load('Valid63',184,'gdan');
-  if(h.overview)await h.overview(axes19,['sanitation','infra']);
-  else await h.toolbar(axes19);
+  await setupAxes19(h);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const [task,n] of [['matrix',31],['n11',2],['n01',2],['schc',21],['overlap',16]]){
