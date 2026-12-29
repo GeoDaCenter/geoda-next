@@ -3,9 +3,9 @@
 //! Drag offsets use logical pixels relative to the initial press. Computing
 //! each step from this snapshot avoids cumulative rounding and undo entries.
 use crate::{model::Layout, App, Base, Kind, Mode};
-use geoda_plot_core::{brush17::BrushShape, selection::SelectionStore};
+use geoda_plot_core::{brushing::BrushShape, selection::SelectionStore};
 
-use geoda_plot_core::navigate33::{Gesture, MapTool};
+use geoda_plot_core::map_navigation::{Gesture, MapTool};
 
 use winit::keyboard::ModifiersState;
 

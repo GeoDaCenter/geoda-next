@@ -129,7 +129,7 @@ fn fit_ordered(
     }
     if legacy_ties {
         let mut order: Vec<_> = ids.iter().map(|&i| (i, 0, a[i])).collect();
-        crate::legacy_order112::order_edges(&mut order, 2 * n.ilog2(), None);
+        crate::legacy_tie_order::order_edges(&mut order, 2 * n.ilog2(), None);
         for (slot, item) in ids.iter_mut().zip(order) {
             *slot = item.0;
         }

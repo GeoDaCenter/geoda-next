@@ -7,10 +7,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-mod inspect71;
+mod repulsive_forces;
 mod jobs;
 pub use jobs::Jobs;
-mod info90;
+mod affinities;
 mod kd;
 mod scalar;
 mod vp;
@@ -236,7 +236,7 @@ fn similarities(
         };
         let (p, beta) = conditional(&exp, &log, row, perplexity)?;
         if inspect == Some(i) {
-            details = info90::report(data, i, row, &p, beta, perplexity);
+            details = affinities::report(data, i, row, &p, beta, perplexity);
         }
         for (&(j, _), v) in row.iter().zip(p) {
             if j == i {
@@ -630,7 +630,7 @@ impl Fit {
                 .collect::<Vec<_>>());
         }
         if let Some(slot) = opt.inspect {
-            result["inspection"] = inspect71::frozen(&points, &adj, &opt, slot);
+            result["inspection"] = repulsive_forces::frozen(&points, &adj, &opt, slot);
             result["inspection"]["conditional"] = details;
         }
         if opt.trace {

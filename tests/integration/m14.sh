@@ -8,7 +8,7 @@ if [[ "$1" == --focused ]]; then
     npm run build
     npm run build:web
     python3 tests/integration/prepare13.py "$GEODA_RESULTS"
-    bash tools/cargo.sh build -p geoda-plot-core --example arrow13 --release --locked
+    bash tools/cargo.sh build -p geoda-plot-core --example arrow_axes --release --locked
     node tests/sql/arrow13.cjs "$GEODA_RESULTS"
 else
     GEODA_RESULTS="$1"
@@ -18,7 +18,7 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
     python3 -B tests/reference/data14.py > "$GEODA_RESULTS/data14-legacy.json"
     cmp tests/reference/data14-legacy.json "$GEODA_RESULTS/data14-legacy.json"
 fi
-bash tools/cargo.sh build -p geoda-plot-core --example batch14 --release --locked
+bash tools/cargo.sh build -p geoda-plot-core --example arrow_batch_export --release --locked
 node tests/sql/batch14.cjs "$GEODA_RESULTS"
 node tests/sql/tools14.cjs "$GEODA_RESULTS"
 GEODA_SQL13=1 GEODA_DATA14=1 npm run test:link

@@ -91,7 +91,7 @@
 
 ## 15　距离相关图与平滑距离散点
 
-[15.1](https://lanselin.github.io/introbook_vol1/topics-covered-13.html) 主题提要。[Pairs23](../../apps/shared/Pairs23.tsx) 的全扫描和随机抽样使用不同分母。[Rust 计算](../../crates/core/src/pairs23.rs)限制全扫描 4,000 万对、散点 20 万个。
+[15.1](https://lanselin.github.io/introbook_vol1/topics-covered-13.html) 主题提要。[Pairs23](../../apps/shared/Pairs23.tsx) 的全扫描和随机抽样使用不同分母。[Rust 计算](../../crates/core/src/distance_pairs.rs)限制全扫描 4,000 万对、散点 20 万个。
 
 | 教材小节 | 依据 | 已核对及边界 | 下一条自动验收 |
 |---|---|---|---|

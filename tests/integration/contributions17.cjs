@@ -40,7 +40,7 @@ for (const [i,[a,b]] of rotated.entries()){
   assert(Math.abs(a+mds.mds.third[i])<1e-12);
   assert.equal(b,mds.coordinates[i][1]);
 }
-const mdsPanel=renderToStaticMarkup(createElement(MdsResults,{result:mds,data,axes:[0,1],angles:[0,0]}));
+const mdsPanel=renderToStaticMarkup(createElement(MdsResults,{result:mds,data,labelFor:field=>field,axes:[0,1],angles:[0,0]}));
 for(const label of ['Dimension pair','REGCODE','Rotate horizontally','Save Connectivity to Table','Save Intersection'])
   assert(mdsPanel.includes(label),label);
 if(process.argv[2]) writeFileSync(join(process.argv[2],'contributions17.json'),

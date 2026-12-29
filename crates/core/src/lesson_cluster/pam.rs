@@ -6,9 +6,8 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-#[path = "sampling23.rs"]
 mod sampling;
-mod steps48;
+mod swap_steps;
 type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
 
 #[derive(Deserialize)]
@@ -294,7 +293,7 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
             return Err("Select centroids alone or choose table variables.".into());
         }
         let mut preview =
-            crate::dataset::geometry18::preview(ds, "centroid", &json!({"epsg":epsg}))?;
+            crate::dataset::planar_geometry::preview(ds, "centroid", &json!({"epsg":epsg}))?;
         coordinates =
             serde_json::from_value(preview["points"].take()).map_err(|e| e.to_string())?;
         let mut z = vec![vec![0.; 2]; n];
@@ -359,7 +358,7 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
             _ => return Err("Select LAB or BUILD initialization.".into()),
         };
         if c.explain {
-            steps48::run(&d, c.k, c.iterations, &c.seed_rows, &c.swaps)?
+            swap_steps::run(&d, c.k, c.iterations, &c.seed_rows, &c.swaps)?
         } else {
             let (centers, _, swaps) = fit(&d, c.k, c.iterations, c.fast_swap == "on", init)?;
             (centers, swaps, Value::Null)

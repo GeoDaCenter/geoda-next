@@ -1,7 +1,7 @@
 // Run in a dedicated window-probe build with GEODA_START_EMPTY=1 and
 // GEODA_MAP_BAR=1. Feed TEST_PAN on stdin, then EXIT, without global input.
 use super::*;
-use geoda_plot_core::navigate33::MapTool;
+use geoda_plot_core::map_navigation::MapTool;
 use winit::event::DeviceId;
 
 impl App {

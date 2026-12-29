@@ -228,7 +228,7 @@ fn calendar(
     field: Option<String>,
     constant: Option<String>,
 ) -> Result<Vec<f64>, String> {
-    use crate::dataset::variable17::{parse_calendar, validate_calendar_pattern};
+    use crate::dataset::column_edits::{parse_calendar, validate_calendar_pattern};
     use chrono::{Datelike, NaiveTime, Timelike};
     if !(1..=32).contains(&patterns.len()) {
         return Err("Choose 1–32 calendar or clock formats.".into());
@@ -344,7 +344,7 @@ fn date_parts_use_calendar_fields_and_checked_constants() {
 fn spatial_step(
     ds: &Dataset,
     step: &Value,
-    manager: Option<&crate::weights22::Manager>,
+    manager: Option<&crate::weights_manager::Manager>,
 ) -> Result<Vec<f64>, String> {
     let options = &step["options"];
     let result = match step["model"].as_str() {
@@ -391,7 +391,7 @@ fn spatial_step(
 pub(crate) fn calculate(
     ds: &Dataset,
     options: &Value,
-    manager: Option<&crate::weights22::Manager>,
+    manager: Option<&crate::weights_manager::Manager>,
 ) -> Result<Value, String> {
     let mut input = options.clone();
     let targets = input.as_object_mut().and_then(|m| m.remove("targets"));

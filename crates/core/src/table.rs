@@ -134,7 +134,7 @@ pub struct Table {
     pub store: SelectionStore,
     order: Option<Sorted>,
     pub(crate) journal: crate::dataset::history::Journal,
-    pub(crate) previous: Option<crate::dataset::variable17::Previous>,
+    pub(crate) previous: Option<crate::dataset::column_edits::Previous>,
     // One request snapshots the order, subsequent brush messages only change flags.
     front: Option<(u64, Vec<usize>)>,
 }
@@ -170,7 +170,7 @@ impl Table {
         &mut self,
         keys: Vec<String>,
         fields: Vec<(String, Vec<Value>)>,
-        time: &crate::time20::Config,
+        time: &crate::time_groups::Config,
     ) -> Result<(), String> {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
@@ -195,14 +195,14 @@ impl Table {
     }
     pub(crate) fn edit_variable(
         &mut self,
-        edit: crate::dataset::variable17::Edit,
+        edit: crate::dataset::column_edits::Edit,
         theme: &crate::theme::Theme,
         analysis: bool,
-        weights: &crate::weights22::Manager,
+        weights: &crate::weights_manager::Manager,
     ) -> Result<(crate::theme::Theme, crate::Plot), String> {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
-        use crate::dataset::variable17::{Edit, Initial};
+        use crate::dataset::column_edits::{Edit, Initial};
         let mut expanded = None;
         if let Edit::Assign { base, neighbor_weights, .. }
         | Edit::Add { initial: Initial::Indicator { base, neighbor_weights, .. }, .. } = &edit {

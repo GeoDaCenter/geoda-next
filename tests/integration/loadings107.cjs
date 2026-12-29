@@ -16,6 +16,8 @@ assert.deepEqual(strong(flipped,.3),ref.strong);
 assert.equal(flipped.pca.kaiser,4);
 assert.deepEqual(base.pca.squared,flipped.pca.squared);
 assert.deepEqual(base.pca.eigenvalues,flipped.pca.eigenvalues);
+// Compare sample-standardized SVD scores with population RMS-scaled Eigen scores.
+const rmsScale=Math.sqrt(keys.length/(keys.length-1));
 const tails=[];
 for(let j=0;j<4;j++){
   const mult=reverseComponents.includes(j+1)?-1:1;
@@ -26,7 +28,7 @@ for(let j=0;j<4;j++){
   err('cppLoading',loadings,ref.cpp.loadings[j]);
   err('doubleLoading',loadings,ref.double.loadings[j]);
   err('cppScore',selected[j],ref.cpp.scores[j]);
-  err('eigenScore',selected[j],scores(eigen)[j]);
+  err('eigenScore',selected[j].map(v=>v*rmsScale),scores(eigen)[j]);
   const sd=Math.sqrt(flipped.pca.eigenvalues[j]);
   const indices=(vals,factor)=>vals.flatMap((v,i)=>factor*v>sd?[i]:[]);
   const hi=indices(selected[j],1),lo=indices(selected[j],-1);

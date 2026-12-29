@@ -140,7 +140,7 @@ pub(super) fn search(
             work.min_size += 1;
         }
         s = if o.serial_sa {
-            anneal83::run(s, data, graph, o, &mut rng, work)?
+            simulated_annealing::run(s, data, graph, o, &mut rng, work)?
         } else {
             improve(s, data, graph, o, &mut rng, work)?
         };

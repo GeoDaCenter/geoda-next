@@ -131,7 +131,7 @@ fn calculator_rates_keep_slots_and_exclude_invalid_pairs() {
     let graph = [vec![1, 3], vec![0], vec![3], vec![2]];
     let opts: Options = serde_json::from_value(table).unwrap();
     for m in ["spatialrate", "spatialeb"] {
-        let r = rates19::smooth(m, &ds, &fields, &opts, Some(&graph)).unwrap();
+        let r = rate_smoothing::smooth(m, &ds, &fields, &opts, Some(&graph)).unwrap();
         assert_eq!(r["values"], json!([0.02, null, null, null]));
     }
 }

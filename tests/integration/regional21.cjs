@@ -106,7 +106,8 @@ assert(tree.includes('data-cut="12"'));
 assert.equal((tree.match(/data-leaf=/g)||[]).length,160);
 const constrained=html(h(TreeResult,{data,result:population,kind:'skater',selected:[]}));
 assert(constrained.includes('data-region-shortfall'));
-assert(constrained.includes('Save Complete Spanning Tree'));
+assert(tree.includes('Save Complete Spanning Tree'));
+assert(constrained.includes('Save Spanning Tree · GWT'));
 assert.equal((constrained.match(/<line /g)||[]).length,178);
 const gwt=[];
 for(const complete of [false,true]){

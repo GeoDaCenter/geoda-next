@@ -50,7 +50,12 @@ const record=p=>names.map(k=>p[k]);
 const fail=async (task,re)=>assert.rejects(task,re);
 async function exercise(db,bytes){
   const files=[{name:'Chicago45.gpkg',bytes}];
-  const {layers}=await db.readSpatial(files,{list:true});
+  const {layers:catalog}=await db.readSpatial(files,{list:true});
+  const layers=catalog.filter(layer=>!layer.tableOnly);
+  assert.deepEqual(catalog.filter(layer=>layer.tableOnly),[{name:'attributes',rows:1,tableOnly:true}]);
+  const table=await db.readSpatial(files,{layer:'attributes'});
+  assert.equal(table.geojson,undefined);
+  assert.match(table.csv,/"annotation"/);
   assert.deepEqual(layers.map(l=>[l.name,l.rows,l.crs]),[['features',33,'EPSG:32616'],['Other areas',44,'EPSG:4326']]);
   const decoded=[];
   for(const layer of layers){
@@ -106,7 +111,7 @@ async function exercise(db,bytes){
   await db.query('CREATE TABLE dup45 AS SELECT * FROM overlay UNION ALL SELECT * FROM overlay');
   const invalid=[
     [()=>db.readSpatial(files,{layer:"features'--"}),/Select a feature table/],
-    [()=>db.readSpatial(files,{layer:'attributes'}),/Select a feature table/],
+    [()=>db.readSpatial(files,{layer:'absent'}),/Select a feature table/],
     [()=>db.readSpatial([{name:'bad.gpkg',bytes:sample}],{list:true}),/GeoPackage database/],
     [()=>check({table:'dup45'}),/Duplicate keys/],
     [()=>check({table:'points45'}),/matching geometry types/],

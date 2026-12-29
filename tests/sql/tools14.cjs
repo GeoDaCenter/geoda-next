@@ -145,7 +145,13 @@ async function web(run = exercise, payload = ipc) {
     ['/launch.js',`const w=new Worker('/test.js');
       const send=body=>fetch('/done',{method:'POST',body:JSON.stringify(body)});
       w.onmessage=e=>send(e.data);w.onerror=e=>send({error:e.message});`]]);
-  for (const name of ['duckdb-browser-eh.worker.js','duckdb-eh.wasm','sql-wasm-browser.wasm','v1.4.3/wasm_eh/spatial.duckdb_extension.wasm'])
+  for (const name of [
+    'duckdb-browser-eh.worker.js',
+    'duckdb-eh.wasm',
+    'sql-wasm-browser.wasm',
+    'v1.4.3/wasm_eh/parquet.duckdb_extension.wasm',
+    'v1.4.3/wasm_eh/spatial.duckdb_extension.wasm',
+  ])
     assets.set('/sql/'+name,fs.readFileSync('dist/web/sql/'+name));
   assets.set('/test.js',require('esbuild').buildSync({
     stdin:{resolveDir:process.cwd(),contents:`

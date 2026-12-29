@@ -130,7 +130,12 @@ const selected=new Set(slots);
 const view=html(h(ClusterView,{data,result:r,selected,onCut:()=>{}}));
 assert.equal((view.match(/data-leaf=/g)||[]).length,77);
 assert(view.includes('data-cut="5"'));
-assert.equal((view.match(/fill="#ff681d"/g)||[]).length,20); // 10 rectangles and corresponding map polygons
+// Selected leaves use a fill and selected polygons keep their cluster fill
+// with an orange outline. Both sets must refer to the same source slots.
+for(const pattern of [/<rect [^>]*data-leaf=[^>]*fill="#ff681d"[^>]*>/g, /<path [^>]*stroke="#ff681d"[^>]*data-slot=[^>]*>/g]){
+  const highlighted=(view.match(pattern)||[]).map(tag=>Number(tag.match(/data-slot="(\d+)"/)[1]));
+  assert.deepEqual(highlighted.sort((a,b)=>a-b),slots);
+}
 const save=html(h(SaveHierarchy,{data,result:r}));
 assert(save.includes('CLward') && save.includes('Save / Show Map'));
 const brush=send({op:'brush',epoch,brush:{owner:2,base:rev,phase:'select',mode:'replace',slots}});

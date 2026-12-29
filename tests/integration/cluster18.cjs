@@ -29,4 +29,23 @@ const {epoch,rev}=init;
 const data=send({op:'study',epoch,spec:{model:'data',geometry:false}}).result;
 return {init,epoch,rev,data,send,native,w};
 }
-module.exports={exerciseData};
+// Bundle the same TSX controls used in the app for static React assertions.
+function loadAnalysisComponents(names) {
+  const contents = names.map(name => `export * from './apps/shared/${name}.tsx';`).join('\n');
+  const {outputFiles} = require('esbuild').buildSync({
+    stdin: {contents, resolveDir: process.cwd()},
+    platform: 'node',
+    bundle: true,
+    format: 'cjs',
+    write: false,
+    loader: {'.png': 'dataurl'},
+    external: ['react', 'react-dom'],
+  });
+  const context = {module: {}, require};
+  require('node:vm').runInNewContext(outputFiles[0].text, context);
+  // Rendering reads the seed preference. Supply an empty store after module
+  // initialization so the server bundle does not register browser listeners.
+  context.window = {localStorage: {getItem: () => null}};
+  return context.module.exports;
+}
+module.exports={exerciseData,loadAnalysisComponents};

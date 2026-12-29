@@ -62,7 +62,7 @@ function checkViews(){
   const online={kind:'mapView',fields:['y'],options:{basemap:'bright',transparency:40,labels:false}};
   // Map appearance is normalized on load. Network consent must never travel with a project.
   const normalized={...online,options:{...online.options,camera:[.5,.5,1],shape:'rectangle',status:true,
-    centroids:false,meanCenters:false,thiessen:false,spanningTree:false,treeColor:'#276f98',treeWidth:'normal',
+    centroids:false,meanCenters:false,meanBorder:'#ffffff',thiessen:false,spanningTree:false,treeColor:'#276f98',treeWidth:'normal',
     coreField:'',heatAuto:true,heatColor:'#286fb9',heatMap:false,heatOpacity:20/255,heatOutline:false,
     heatRadius:0,heatSingle:false,heatStroke:'#52718d',heatTop:false,heatUnit:'deg'}};
   const restored=detachViews(attachViews(text,[{...online,options:{...online.options,online:true,allowTiles:true}}]));

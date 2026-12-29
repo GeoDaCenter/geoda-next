@@ -13,11 +13,18 @@ use std::{
 
 mod arrow;
 pub mod geoarrow;
-pub(crate) mod geometry18;
-pub(crate) mod statmaps19;
-pub mod shape17;
-pub mod variable17;
+pub(crate) mod planar_geometry;
+pub(crate) mod statistical_maps;
+pub mod shape_tools;
+pub mod column_edits;
 pub mod history;
+
+// Compatibility for consumers of the original public module paths.
+#[doc(hidden)]
+pub use self::{
+    column_edits as variable17,
+    shape_tools as shape17,
+};
 
 // Oaxaca has 411 attributes. Retain the independent cell and row-text budgets.
 pub const MAX_COLUMNS: usize = 512;
@@ -192,7 +199,7 @@ pub struct Dataset {
     index: HashMap<String, usize>,
     batch: arrow_array::RecordBatch,
     pub(crate) source_order: bool,
-    formats: BTreeMap<String, variable17::Format>,
+    formats: BTreeMap<String, column_edits::Format>,
 }
 
 // Projection metadata can arrive after the features; encode WKB once,
@@ -238,7 +245,7 @@ struct Snapshot {
     #[serde(default)]
     source_order: bool,
     #[serde(default)]
-    formats: BTreeMap<String, variable17::Format>,
+    formats: BTreeMap<String, column_edits::Format>,
     rows: Vec<Vec<Value>>,
     geometries: Vec<Geometry>,
 }

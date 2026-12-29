@@ -136,7 +136,7 @@ impl Spec {
     }
     /// Native study workers keep a snapshot of the named weights for all
     /// periods, including when the matrix is not the active one.
-    pub fn calculate_with_weights(ds: &Dataset, options: &Value, manager: &crate::weights22::Manager) -> Result<Value, String> {
+    pub fn calculate_with_weights(ds: &Dataset, options: &Value, manager: &crate::weights_manager::Manager) -> Result<Value, String> {
         calculator::calculate(ds, options, Some(manager))
     }
 
@@ -145,7 +145,7 @@ impl Spec {
     pub fn run_with_entry(
         &self,
         ds: &Dataset,
-        entry: &crate::weights22::Entry,
+        entry: &crate::weights_manager::Entry,
     ) -> Result<Value, String> {
         if self.raw_multipliers() {
             let raw = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?;
@@ -165,7 +165,7 @@ impl Spec {
         }
         let graph = entry.topology(ds);
         if self.model == "time_table" {
-            return crate::time20::export_with_id(ds, Some(&graph), &self.options, Some(&entry.id));
+            return crate::time_groups::export_with_id(ds, Some(&graph), &self.options, Some(&entry.id));
         }
         self.run(ds, Some(&graph))
     }
@@ -174,20 +174,20 @@ impl Spec {
         let model = self.model.as_str();
         match model {
             "calculator" => calculator::calculate(ds, &self.options, None),
-            "weights22" => crate::weights22::Manager::default().run(ds,&self.options),
-            "pairs" => crate::pairs23::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options),
-            "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
-            "time_table" => crate::time20::export(ds, active, &self.options),
-            "matrix" => crate::matrix19::run(ds, &self.x, &self.options),
-            "averages" => crate::averages20::run(ds, &self.x, &self.options),
-            "scatter" => crate::scatter19::run(ds, &self.x, &self.options),
-            "distribution" => crate::distribution19::run(ds, &self.options),
-            "lisa_text_axis" => crate::multivariate20::lisa_text_axis(
+            "weights22" => crate::weights_manager::Manager::default().run(ds,&self.options),
+            "pairs" => crate::distance_pairs::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options),
+            "multivariate" => crate::multivariate_plots::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
+            "time_table" => crate::time_groups::export(ds, active, &self.options),
+            "matrix" => crate::scatter_matrix::run(ds, &self.x, &self.options),
+            "averages" => crate::mean_comparison::run(ds, &self.x, &self.options),
+            "scatter" => crate::scatter_plot::run(ds, &self.x, &self.options),
+            "distribution" => crate::distributions::run(ds, &self.options),
+            "lisa_text_axis" => crate::multivariate_plots::lisa_text_axis(
                 ds,
                 self.options["field"].as_str().ok_or("Choose a text condition.")?,
             ),
-            "category_preview" => crate::category18::preview(ds, &self.options),
-            "category_sources" => Ok(crate::category18::sources(ds)),
+            "category_preview" => crate::classification_profiles::preview(ds, &self.options),
+            "category_sources" => Ok(crate::classification_profiles::sources(ds)),
             "spatial_tool" | "cluster_tool" => {
                 let method = self.method.as_deref().ok_or("Select an analysis")?;
                 if !self.options.is_object()
@@ -200,11 +200,11 @@ impl Spec {
                 } else {
                     match method {
                         "tsne" => crate::tsne::run(ds, &self.x, &self.options),
-                        "density30" => crate::cluster::density30::run(ds,&self.x,&self.options),
-                        "match22" => crate::cluster::validity22::matching(ds,&self.x,&self.options,active),
-                        "validity22" => crate::cluster::validity22::run(ds,&self.x,&self.options,active),
-                        "regional21" => crate::cluster::regional21::run(ds,&self.x,&self.options,active),
-                        "spatial21" => crate::cluster::spatial21::run(ds,&self.x,&self.options,active),
+                        "density30" => crate::cluster::density::run(ds,&self.x,&self.options),
+                        "match22" => crate::cluster::partition_validation::matching(ds,&self.x,&self.options,active),
+                        "validity22" => crate::cluster::partition_validation::run(ds,&self.x,&self.options,active),
+                        "regional21" => crate::cluster::regionalization::run(ds,&self.x,&self.options,active),
+                        "spatial21" => crate::cluster::spatial_clustering::run(ds,&self.x,&self.options,active),
                         "spectral" => crate::spectral::run(ds, &self.x, &self.options),
                         "maxp" => crate::azp::maxp_with_weights(ds, &self.x, &self.options, active),
                         "azp" => crate::azp::run_with_weights(ds, &self.x, &self.options, active),
@@ -214,13 +214,13 @@ impl Spec {
             }
             "text_column" if self.x.len() == 1 => ds.text_column(&self.x[0]),
             "conversion_preview" => ds.conversion_preview(self.options.clone()),
-            "statmap" => crate::dataset::statmaps19::run(
+            "statmap" => crate::dataset::statistical_maps::run(
                 ds,
                 self.method.as_deref().ok_or("Choose a statistical map")?,
                 &self.x,
                 &self.options,
             ),
-            "geometry" => crate::dataset::geometry18::preview(
+            "geometry" => crate::dataset::planar_geometry::preview(
                 ds,
                 self.method.as_deref().ok_or("Choose geometry operation")?,
                 &self.options,
@@ -490,7 +490,7 @@ impl Data {
             return self.time_page(position("start")?,position("limit")?);
         }
         if spec["model"] == "shape_output" {
-            let shape: crate::dataset::shape17::Shape = serde_json::from_value(spec["shape"].clone())
+            let shape: crate::dataset::shape_tools::Shape = serde_json::from_value(spec["shape"].clone())
                 .map_err(|e| e.to_string())?;
             let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
             return shape.output(self, epsg);
@@ -500,7 +500,7 @@ impl Data {
             let subset = spec["selectedOnly"].as_bool().ok_or("Specify the export scope")?;
             let epsg = serde_json::from_value(spec["epsg"].clone()).map_err(|_| "Invalid EPSG")?;
             let bytes = if let Some(plan) = spec.get("shape") {
-                let shape: crate::dataset::shape17::Shape = serde_json::from_value(plan.clone())
+                let shape: crate::dataset::shape_tools::Shape = serde_json::from_value(plan.clone())
                     .map_err(|e| e.to_string())?;
                 if subset || !crate::projection::supported(epsg) {
                     return Err("Expected a complete layer and a supported output CRS".into());

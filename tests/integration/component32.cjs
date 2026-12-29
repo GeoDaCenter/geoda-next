@@ -11,7 +11,8 @@ const options={solver:'SVD',transform:'z'};
 const pca={model:'cluster_tool',method:'pca',x,options};
 const components=['PC1','PC2'];
 send({op:'applydata',edit:{components,x,options}});
-const mirror={...options,solver:'Eigen',reverseComponent:2};
+// Hold the solver fixed when checking the sign reversal against saved map cuts.
+const mirror={...options,reverseComponent:2};
 for(const reverseComponent of [0,-1,11,1.5,'2'])assert.throws(()=>run({...pca,options:{...mirror,reverseComponent}}),/principal component/);
 send({op:'applydata',edit:{components:['PC1e','PC2e'],x,options:mirror}});
 const boxes=[];
@@ -34,7 +35,8 @@ const name='italy_q';
 send({op:'weights22',edit:{action:'create',name,id:'idd',kind:'distance',params:{method:'queen',fields:['COORD_X','COORD_Y']}}});
 const params={seed:123456789,ranges:6,permutations:99999,alpha:.01};
 const lisa=(kind,...fields)=>({model:'weights22',options:{name,action:'lisa',params:{...params,kind,fields}}});
-const recipe={pca,mirrored:{...pca,options:mirror},pc:lisa('gearyLocal','PC1'),multi:lisa('gearyMulti','CAPRAT13','INTR_13','EQLN_13')};
+const eigen={...pca,options:{...mirror,solver:'Eigen'}};
+const recipe={pca,mirrored:{...pca,options:mirror},eigen,pc:lisa('gearyLocal','PC1'),multi:lisa('gearyMulti','CAPRAT13','INTR_13','EQLN_13')};
 const fit=check('component32',recipe);
 const slots=(r,c)=>rows.map((row,i)=>i).filter(i=>r.p[i]<=params.alpha&&(!c||r.quadrant[i]===c));
 const count=(r,n)=>[rows.length-slots(r).length,...Array.from({length:n},(_,i)=>slots(r,i+1).length)];
@@ -61,11 +63,18 @@ assert.deepEqual(shared.map(i=>rows[i].City),['SAN CATALDO','AGRIGENTO']);
 assert(shared.every(i=>rows[i].REGNAME==='SICILIA'));
 const close=(a,b)=>assert(Math.abs(a-b)<1e-11,[a,b]);
 boxes[0].cuts.forEach((cut,i)=>close(cut,-boxes[1].cuts[4-i]));
+// Eigen uses the population RMS while SVD uses sample standard deviations.
+const rmsScale=Math.sqrt(rows.length/(rows.length-1));
 fit.pca.coordinates.forEach(([x,y],i)=>{
   close(x,fit.mirrored.coordinates[i][0]);
   close(y,-fit.mirrored.coordinates[i][1]);
+  close(x*rmsScale,fit.eigen.coordinates[i][0]);
+  close(-y*rmsScale,fit.eigen.coordinates[i][1]);
 });
-fit.pca.pca.loadings[1].forEach((v,i)=>close(v,-fit.mirrored.pca.loadings[1][i]));
+fit.pca.pca.loadings[1].forEach((v,i)=>{
+  close(v,-fit.mirrored.pca.loadings[1][i]);
+  close(v,-fit.eigen.pca.loadings[1][i]);
+});
 const ids=(r,c)=>slots(r,c).map(i=>rows[i].idd);
 const lowLow=ids(pc,2),negative=ids(multi,2);
 assert.deepEqual(lowLow,[18,74,92,100,127,153,168,217,220,228,256,262,263,265,278,284,285,303,316]);

@@ -2,7 +2,7 @@
 //! replies are JSON except for the hot selection path, which exposes a
 //! borrowed u32 slot buffer. File bytes follow the header without base64.
 use crate::{
-    brush17::BrushShape,
+    brushing::BrushShape,
     dataset::Dataset,
     model::{Data, Kind, Layout},
     selection::Mode,
@@ -20,7 +20,7 @@ enum Request {
         sizes: [usize; 4],
         options: Option<crate::csv::Options>,
         fields: Option<crate::shapefile::FieldMap>,
-        classic: Option<crate::category18::Classic>,
+        classic: Option<crate::classification_profiles::Classic>,
         #[serde(default)]
         add: bool,
         #[serde(default)]
@@ -63,12 +63,12 @@ enum Request {
         k: usize,
         index: usize,
     },
-    Weights22 {edit: crate::weights22::Edit},
+    Weights22 {edit: crate::weights_manager::Edit},
     Time {
-        edit: crate::time20::Edit,
+        edit: crate::time_groups::Edit,
     },
     Categories {
-        edit: crate::category18::Edit,
+        edit: crate::classification_profiles::Edit,
     },
     Theme {
         x: String,
@@ -181,7 +181,7 @@ impl Workspace {
         let cmd: Request = serde_json::from_slice(msg).map_err(|e| e.to_string())?;
         if let Request::Study { ref spec } = cmd {
             if spec["model"] == "standalone_grid" {
-                let result = crate::dataset::shape17::standalone_grid(spec.clone())?;
+                let result = crate::dataset::shape_tools::standalone_grid(spec.clone())?;
                 return Ok(json!({"result":result}));
             }
         }

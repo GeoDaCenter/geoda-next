@@ -1,7 +1,7 @@
 //! GeoDa-style multi-start partitioning (Vol. 2 Ch. 6–7).
 //! Use one restart index per initialization as in KClusterDlg::Run, so
 //! platform and worker availability do not change the search order.
-mod relocate44;
+mod relocation_steps;
 use super::{means, squared, Rows};
 use crate::{
     dataset::Dataset,
@@ -279,7 +279,7 @@ fn initialize(
 ) -> Result<Vec<usize>, String> {
     if !o.seed_rows.is_empty() {
         seeds.extend_from_slice(&o.seed_rows);
-        return relocate44::from_seeds(rows, seeds);
+        return relocation_steps::from_seeds(rows, seeds);
     }
     let n = rows.len();
     let mut rng = Generator(seed, seed);
@@ -518,7 +518,7 @@ fn best(
         result["initializations"] = Value::Array(starts);
     }
     if o.explain {
-        result["relocation"] = relocate44::summary(
+        result["relocation"] = relocation_steps::summary(
             &data.scaled,
             &best.seeds,
             &best.history,

@@ -1,5 +1,5 @@
 // Measure Arrow export buffers separately from SQL results, UI and process RSS.
-// Usage after building the release batch14 example and both hosts:
+// Usage after building the release arrow_batch_export example and both hosts:
 //   node tests/sql/batch14.cjs <result-directory>
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
@@ -23,7 +23,7 @@ const samples = {Guerry:85, Points:100000, Double:200000};
 // the snapshot callback instead of holding a visible project open.
 async function desktop(source, temp, count) {
   const file = path.join(temp, 'stream.arrow');
-  const heap = JSON.parse(execFileSync('target/release/examples/batch14', [source, file]));
+  const heap = JSON.parse(execFileSync('target/release/examples/arrow_batch_export', [source, file]));
   const columns = tableFromIPC(fs.readFileSync(file));
   assert.equal(columns.numRows, count);
   const keys = Array.from(columns.getChild('__geoda_id'));

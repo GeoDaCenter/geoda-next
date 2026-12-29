@@ -24,8 +24,12 @@ for(const [name,c] of Object.entries(old.cases)){
   assert.deepEqual({...options},{...base,centroid:3435,...c.options});
   const panel=html(h(PamSettings,{n:791,k:8,options:values}));
   assert.match(panel,/FastCLARA/);
-  assert.equal(panel.includes('Include Previous Medoids'),c.options.method==='clara');
-  assert.equal(panel.includes('Initialization Method'),c.options.method==='clara');
+  assert.match(panel,/Include Previous Medoids/);
+  for(const pattern of [/<input [^>]*data-keep-medoids=[^>]*>/, /<select [^>]*aria-label="Initialization Method"[^>]*>/]){
+    const control=panel.match(pattern);
+    assert(control);
+    assert.equal(control[0].includes('disabled'),c.options.method==='clarans');
+  }
   specs[name]={model:'cluster_tool',method:'pam',x:[],options};
 }
 const {native,epoch,rev,send,data,w}=exercise(specs);

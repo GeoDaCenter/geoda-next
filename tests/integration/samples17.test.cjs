@@ -37,7 +37,7 @@ for (const [name,n] of Object.entries(expected)) {
   assert(menu[name]);
   assert.deepEqual(fs.readFileSync('dist/web/'+name+'.geojson'),geo);
   assert.equal(features.length,n);
-  const source=JSON.parse(execFileSync('target/release/examples/arrow13',[file,dest]));
+  const source=JSON.parse(execFileSync('target/release/examples/arrow_axes',[file,dest]));
   const {reply,ipc}=open(name,geo);
   assert(!reply.error,name+' '+reply.error);
   const keys=features.map(f=>String(f.id));

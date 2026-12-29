@@ -32,7 +32,7 @@ function indicatorSpec({kind,fields,options:o}){
   const extras=kind==='validity22'?{epsg:o.epsg,additional:o.additional,inspectConnectivity:o.inspectConnectivity}:{originIds};
   return {model:'cluster_tool',method:kind,x:fields,options:{origin,target,k,weights,...extras}};
 }
-// Mirror the stored integer indicator limits in validity22.rs. Stop on
+// Mirror the stored integer indicator limits in partition_validation.rs. Stop on
 // excessively many distinct values before sorting large continuous fields.
 function indicatorIds(values){
   const ids=new Set();
