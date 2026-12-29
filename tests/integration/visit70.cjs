@@ -28,7 +28,7 @@ async function lens70(step){
   const points=()=>all('[data-scatter] circle[data-slot]');
   const ids=els=>els.map(p=>+p.dataset.slot);
   const map=()=>ids(rows().filter(p=>p.dataset.linked==='true'));
-  const plot=()=>ids(points().filter(p=>p.getAttribute('fill')==='#ff6313'));
+  const plot=()=>ids(points().filter(p=>p.getAttribute('opacity')==='1'));
   const legend=()=>all('[data-key70]').reduce((a,b)=>a+Number(b.dataset.hits),0);
   async function synced(n){
     await wait(()=>map().length===n&&legend()===n&&map().join()===plot().join());
@@ -65,7 +65,9 @@ async function lens70(step){
     const svg=q('[data-scatter]');
     const at=(a,b)=>new DOMPoint(a,b).matrixTransform(svg.getScreenCTM());
     // Preserve the same data-domain rectangle after adding axis margins.
-    const X=x=>60+420*((x-35)/430+.08)/1.16,Y=y=>438-420*((240-y)/215+.08)/1.16;
+    const xs=points().map(p=>p.cx.baseVal.value),ys=points().map(p=>p.cy.baseVal.value);
+    const X=x=>Math.min(...xs)+(Math.max(...xs)-Math.min(...xs))*(x-35)/430;
+    const Y=y=>Math.min(...ys)+(Math.max(...ys)-Math.min(...ys))*(y-25)/215;
     const a=at(X(120),Y(85)),b=at(X(245),Y(195));
     const picked=ids(points().filter(p=>p.cx.baseVal.value>=X(120)&&p.cx.baseVal.value<=X(245)
       &&p.cy.baseVal.value>=Y(85)&&p.cy.baseVal.value<=Y(195)));

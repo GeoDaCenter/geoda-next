@@ -106,8 +106,8 @@ async function matrix35(task){
   if(task==='block'){
     await click('#weights22-new');
     await set('#weights22-id','mun');
-    await click('#weights22-distance');
-    await set('#distance22-method','block');
+    await click('#weights22-contiguity');
+    await click('#weights22-block');
     await click('#weights22-block-fields [value="Region"]');
     await click('#weights22-block-fields [value="GRAD00"]');
     await save('oaxaca_nested',14110);

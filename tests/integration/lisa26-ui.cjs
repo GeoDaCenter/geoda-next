@@ -33,8 +33,9 @@ async function exerciseLisa26(step){
   if(step==='base'){
     await set('#lisa26-variable','p_PHA10');
     await set('#lisa26-weights','');
-    await click('#lisa26-next');
+    if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations','999');
+    if(q('#lisa26-show-significance')&&!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
     await click('#lisa26-run');
     await wait(()=>stats()?.permutations===999&&q('[data-lisa-cluster="1"]'));
     const {counts,cuts,seed,ranges}=stats();
@@ -50,11 +51,18 @@ async function exerciseLisa26(step){
   }
   if(step==='point'){
     const el=q('[data-lisa-map=cluster] path[data-slot="0"]');
+    const box=el.getBBox();
+    let point;
+    for(let n=1;n<=100&&!point;n++){
+      const local=new DOMPoint(box.x+box.width*((n*37)%101)/101,box.y+box.height*((n*61)%101)/101);
+      if(el.isPointInFill(local))point=local.matrixTransform(el.getScreenCTM());
+    }
+    if(!point)throw Error('No interior point in LISA polygon 0');
     for(const type of ['pointerdown','pointerup'])el.dispatchEvent(new PointerEvent(type,{
-      bubbles:true,pointerId:26,button:0,buttons:type==='pointerdown'?1:0,clientX:200,clientY:200
+      bubbles:true,pointerId:26,button:0,buttons:type==='pointerdown'?1:0,clientX:point.x,clientY:point.y
     }));
     await marked(1);
-    if(!q('[data-lisa-map=significance] path[data-slot="0"][data-marked=true]'))throw Error('Wrong linked location');
+    if(!q('[data-lisa-map=cluster] path[data-slot="0"][data-marked=true]'))throw Error('Wrong linked location');
     return el.querySelector('title').textContent.split(' · ')[0];
   }
   if(step==='filter'){
@@ -67,8 +75,10 @@ async function exerciseLisa26(step){
   if(step==='scatter'){
     await set('#lisa26-filter','0.05');
     await click('#lisa26-show-significance');await click('#lisa26-show-scatter');
-    await click('[data-lisa-quadrant="1"]');await marked(233);
-    await wait(()=>q('canvas[role=img]')?.dataset.selected==='233');
+    return;
+  }
+  if(step==='quadrant'){
+    await marked(233);
     if(+q('[data-lisa-cluster="1"]').dataset.selected!==40)throw Error('Wrong significant High–High subset');
     return {quadrant:233,significant:40};
   }
@@ -76,7 +86,7 @@ async function exerciseLisa26(step){
   await set('#lisa26-Horizontal','p_PIND10');
   await set('#lisa26-Horizontal-k','2');
   await set('#lisa26-Horizontal-method','geojenks');
-  await click('[data-conditional-window]');
+  if(q('[data-conditional-window]')?.checked)await click('[data-conditional-window]');
   await click('#lisa26-split');
   await wait(()=>stats()?.bins?.join()==='340,230');
   await click('[data-lisa-bin="1"]');await marked(230);
@@ -89,10 +99,24 @@ async function visitLisa26(h){
   const result={passed:true,base:await h.study(exerciseLisa26,'base')};
   result.high=await h.selected(40);await h.capture('lisa-clusters');
   const expected=await h.study(exerciseLisa26,'point');
+  await h.linked('significance',require('./linked-marks.cjs'),'significance',[0]);
   result.point=await h.selected(1);
   if(String(result.point[0])!==expected)throw Error('Wrong point key '+result.point);
   result.filtered=await h.study(exerciseLisa26,'filter');result.cores=await h.selected(44);
-  result.scatter=await h.study(exerciseLisa26,'scatter');
+  await h.study(exerciseLisa26,'scatter');
+  await h.linked('localScatter',async()=>{
+    for(let i=0;i<400;i++){
+      const button=document.querySelector('[data-moran-quad="1"],[data-linked-scatter] [data-lisa-quadrant="1"]');
+      if(button){button.click();break;}
+      await new Promise(r=>setTimeout(r,20));
+    }
+    for(let i=0;i<400;i++){
+      if(document.querySelector('[data-moran-panel=full] canvas[role=img],[data-linked-scatter] canvas[role=img]')?.dataset.selected==='233')return;
+      await new Promise(r=>setTimeout(r,20));
+    }
+    throw Error('Quadrant not linked to scatter');
+  });
+  result.scatter=await h.study(exerciseLisa26,'quadrant');
   const keys=await h.selected(233);
   if(!result.high.every(k=>keys.includes(k)))throw Error('High–High outside quadrant');
   result.bins=await h.study(exerciseLisa26,'split');

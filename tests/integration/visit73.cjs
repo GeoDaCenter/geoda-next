@@ -1,6 +1,6 @@
 async function distribution73(step){
   const q=s=>document.querySelector('.stat-view '+s);
-  const all=s=>Array.from(document.querySelectorAll('.stat-view '+s));
+  const all=s=>Array.from(document.querySelectorAll('[data-study=compare] '+s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test){
     for(let i=0;i<580;i++){
@@ -30,7 +30,7 @@ async function distribution73(step){
     for(let i=0;i<2;i++)await set('[data-stat-field="'+i+'"]','housing');
     await set('#compare-style','geoquantile');
     await set('#compare-second','geoequal');
-    await wait(()=>all('[data-panel=housing]').length===2&&all('[data-cell]').length===25);
+    await wait(()=>q('[data-panel=housing]')&&all('[data-cell]').length===25);
     q('#compare-bars').click();
     await wait(()=>all('[data-bar73]').length===5);
     const bar=q('[data-bar73="4"] rect');
@@ -82,17 +82,25 @@ async function distribution73(step){
   await wait(()=>read().cells[first]===info.matrix[first]);
   const result=read();
   q('#compare-bars').click();
-  await wait(()=>all('[data-panel]').length===2);
-  result.right=Array.from(all('[data-panel]')[1].querySelectorAll('[data-selected=true]'),el=>+el.dataset.slot);
+  await wait(()=>!q('[data-bar73]'));
   return result;
 }
 async function visit73(h){
   await h.load('Ceara',184);
+  await h.toolbar(require('./visit19.cjs').axes19,'housing','sanitation');
   const theme=await h.toolbar(require('./visit47.cjs').legend47,'init');
   await h.open('compare','Map');
   const report={passed:true,theme};
   for(const action of ['setup','equal','natural','brush','move','mixed']){
     const r=await h.study(distribution73,action);
+    if(action==='mixed')r.right=await h.linked('second',async n=>{
+      for(let i=0;i<400;i++){
+        const picked=document.querySelectorAll('.stat-view[data-compact=true]:not([data-study]) [data-panel] [data-selected=true]');
+        if(picked.length===n)return Array.from(picked,p=>+p.dataset.slot);
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      throw Error('Missing selection on second map');
+    },r.selected.length);
     r.keys=await h.selected(r.selected.length);
     if(action==='setup'||action==='equal'||action==='move'||action==='mixed')await h.capture(action);
     report[action]=r;

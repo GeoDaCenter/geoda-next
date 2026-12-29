@@ -13,7 +13,7 @@ async function exerciseLisa28(kind,reverse=false){
     throw Error(kind+' '+condition+' '+root()?.innerText.slice(-310));
   }
   async function click(s){
-    await wait(()=>q(s)?.matches(':enabled'));
+    try {await wait(()=>q(s)?.matches(':enabled'))} catch(error){throw Error(s+' '+error)}
     q(s).click();await tick();
   }
   async function set(s,value){
@@ -38,7 +38,7 @@ async function exerciseLisa28(kind,reverse=false){
     }else{
       await wait(()=>q('#lisa28-fields'));
       if(q('#lisa28-fields').closest('details'))q('#lisa28-fields').closest('details').open=true;
-      await click('#lisa28-fields [data-clear-variables]');
+      if(q('#lisa28-fields [data-clear-variables]:enabled'))await click('#lisa28-fields [data-clear-variables]');
       for(const name of fields)await click('#lisa28-fields input[value="'+name+'"]');
       if(q('#lisa28-fields').closest('details'))q('#lisa28-fields').closest('details').open=false;
     }
@@ -55,8 +55,10 @@ async function exerciseLisa28(kind,reverse=false){
     await click('#neighbor28-select');
     await wait(()=>+root().dataset.count===10);
     await click('#neighbor28-graphs');
-    await wait(()=>q('[data-match-graph="attribute"]')&&q('[data-match-graph="spatial"]'));
-    return stats();
+    await wait(()=>q('[data-match-graph="matches"]'));
+    const slots=Array.from(root().querySelectorAll('[data-match-graph="matches"] [data-marked=true]')).map(el=>+el.dataset.slot);
+    if(slots.length!==10)throw Error('Match map selection');
+    return {...stats(),slots};
   }
   if(q('#lisa26-next'))await click('#lisa26-next');
   await click('#lisa26-run');
@@ -82,6 +84,10 @@ async function visitLisa28(h){
   for(const [kind,step,n,tag] of [['localBi','forward',34,'lisa-bivariate'],['gearyMulti','multi',6,'lisa-geary-multi'],['neighborMatch','match',10,'neighbor-match']]){
     await h.open(kind,'Space');
     result[step]={...await h.study(exerciseLisa28,kind),keys:await h.selected(n)};
+    if(kind==='neighborMatch'){
+      for(const role of ['attribute','spatial'])await h.linked(role,require('./linked-marks.cjs'),role,result[step].slots);
+      delete result[step].slots;
+    }
     if(kind==='gearyMulti')await h.parallel(require('./linked-parallel.cjs'),6);
     await h.capture(tag);
     if(kind==='localBi')result.reverse={...await h.study(exerciseLisa28,kind,true),keys:await h.selected(72)};

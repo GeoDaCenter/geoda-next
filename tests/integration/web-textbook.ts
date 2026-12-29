@@ -63,20 +63,23 @@ function driver(ctx: ModelResult){
       await wait(()=>!q('[data-study=timePlayer]'),'close time player');
     },
     async closeAfterSave(){
-      if(q('.floating'))q('.floating button[title="Close window"]').click();
-      await wait(()=>!q('.floating'),'close saved study');
+      await this.close();
     },
-    async close(kind?: string){
-      // The second map remains open independently when the comparison closes.
-      if(kind==='compare'){
-        const peer=q('[data-study=mapOutput]');
-        peer.closest('.floating')!.querySelector<HTMLElement>('button[title="Close window"]')!.click();
-        await wait(()=>!peer.isConnected,'close second map');
+    async close(){
+      // A study can also publish a linked map, scatter or parallel plot.
+      for(const win of Array.from(document.querySelectorAll('.floating')).reverse()){
+        if(win.isConnected)win.querySelector<HTMLElement>('button[title="Close window"]')?.click();
+        await ctx.settled();
       }
-      q('.floating button[title="Close window"]').click();
-      await wait(()=>!q('.floating'),'close');
+      await wait(()=>!q('.floating'),'close studies');
     },
-    toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    async connect<Args extends unknown[], R>(fn: (...args: Args) => R,...args: Args){
+      if(!q('#connect-source[open]'))q('#OPEN').click();
+      await wait(()=>q('#connect-source[open]'),'Connect to Data Source');
+      return invoke(fn,...args);
+    },
+    image:invoke,csvPreview:invoke,toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    linked:<Args extends unknown[], R>(_role: string,fn: (...args: Args) => R,...args: Args)=>invoke(fn,...args),
     async capture(){},
     async mapFrame(){
       const img=await ctx.read();

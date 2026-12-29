@@ -19,7 +19,7 @@ async function driveCalculator17({apply=false,expectedOrder}={}) {
     await sleep();
     const rect=el.getBoundingClientRect();
     if (!el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)))
-      throw Error('Covered button '+sel);
+      throw Error('Covered button '+sel+' by '+document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.outerHTML.slice(0,200));
     el.click();
     await sleep();
   }

@@ -1,5 +1,7 @@
 # 验证、性能预算与发布
 
+[English](verification.en.md) · [文档首页](README.md)
+
 [总览](README.md) · [接口](interfaces.md) · [任务板](board.html)
 
 ## 基线和目标分开

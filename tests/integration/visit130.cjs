@@ -30,6 +30,7 @@ async function bins130(step,n){
 }
 async function visit130(h){
   await h.load('Oaxaca',570);
+  await h.toolbar(require('./visit19.cjs').axes19,'ppov_20','c_ptot12');
   const totals=await h.toolbar(setMap43,'ALTID');
   await h.open('HISTOGRAM','Explore');
   const bins=await h.study(histogram68,0);

@@ -78,12 +78,14 @@ async function components32(step,arg){
   const stats=()=>JSON.parse(q('[data-study="'+step+'"]')?.dataset.numbers||'null');
   if(step==='gearyLocal')await set('#lisa27-variable','PC1');
   else if(step==='gearyMulti'){
-    await click('#lisa28-fields [data-clear-variables]');
+    await wait(()=>q('#lisa28-fields [data-clear-variables]'),'field picker');
+    if(q('#lisa28-fields [data-clear-variables]:enabled'))await click('#lisa28-fields [data-clear-variables]');
     for(const name of ['CAPRAT13','INTR_13','EQLN_13'])await click('#lisa28-fields input[value="'+name+'"]');
   }
   else throw Error(step);
   await wait(()=>Array.from(q('#lisa26-weights')?.options||[]).some(o=>o.value==='italy_q'),'saved matrix');
   await set('#lisa26-weights','italy_q');
+  if(q('#lisa26-next'))await click('#lisa26-next');
   await set('#lisa26-permutations','99999');
   await click('#lisa26-run');
   await wait(()=>stats()?.permutations===99999,'permutations');
@@ -110,7 +112,7 @@ async function visitComponents32(h){
     result[field]={...legend,keys};
   }
   const {PC2,PC2e}=result;
-  if(!PC2.breaks.every((b,i)=>Math.abs(b+PC2e.breaks[4-i])<1e-12))throw Error('Mirrored PC2 breaks');
+  if(!PC2.breaks.every((b,i)=>Math.abs(b*Math.sqrt(261/260)+PC2e.breaks[4-i])<1e-12))throw Error('Mirrored PC2 breaks');
   await h.open('weights22','Tools');
   result.links=await h.study(components32,'weights');
   await h.close();

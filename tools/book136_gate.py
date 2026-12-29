@@ -6,20 +6,25 @@ from book18_gate import run_gate
 from book20_gate import same
 from multi_gate import read
 from sustained import save
-from math import cos, radians, hypot
+from math import asinh, cos, radians, hypot, tan
 from prepare import ROOT
 
 NAMES=['native-visit136','web-visit136']
 IMAGES=[s+'136' for s in ('rectangle','circle','line','azp','maxp')]
 
-def centers(rows):
-    # Area-weighted centers in source coordinates, then project onto the study map.
+def centers(rows, mercator):
+    # Live maps project each vertex before computing area-weighted centers.
+    # The original evidence used a local equirectangular approximation.
     def parts(g):
         return g['coordinates'] if g['type']=='MultiPolygon' else [g['coordinates']]
     data=[parts(r['geometry']) for r in rows]
+    if mercator:
+        def projected(ring):
+            return [(radians(x),asinh(tan(radians(y)))) for x,y,*_ in ring]
+        data=[[[projected(ring) for ring in part] for part in geom] for geom in data]
     xs,ys=zip(*(p[:2] for geom in data for part in geom for ring in part for p in ring))
     x0,y0=(max(xs)+min(xs))/2,(max(ys)+min(ys))/2
-    ratio=cos(radians(y0))
+    ratio=1 if mercator else cos(radians(y0))
     scale=min(550/((max(xs)-min(xs))*ratio),345/(max(ys)-min(ys)))
     for geom in data:
         x=y=mass=0
@@ -42,7 +47,7 @@ def centers(rows):
 
 def brushes(r):
     rows=features('Oaxaca')
-    pts=list(centers(rows))
+    pts=list(centers(rows,mercator=not r.recorded(136,NAMES[0])))
     result={}
     for key,hit in [
         ('rectangle',lambda x,y:115<=x<=280 and 90<=y<=200),

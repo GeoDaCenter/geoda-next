@@ -52,7 +52,8 @@ def categories(r):
     # breakpoints and variables, not a mandatory set of prose labels.
     manual = ['Very low','Low','Medium','High','Very high']
     check(u['profile']=='Custom1' and u['labels']==dict(
-        automatic=['< 0.4','[0.4, 0.6)','[0.6, 0.8]','(0.8, 0.9]','> 0.9'],manual=manual),
+        automatic=(['< 0.4','[0.4, 0.6)','[0.6, 0.8]','(0.8, 0.9]','> 0.9'] if r.recorded(47,'native-visit47')
+                   else ['< 0.400','[0.400, 0.600)','[0.600, 0.800]','(0.800, 0.900]','> 0.900']),manual=manual),
         'Automatic and edited labels')
     results = {}
     for name,index,expected in [('sanitation',4,[0,75,95,12,2]), ('infra',0,[16,139,28,1,0])]:

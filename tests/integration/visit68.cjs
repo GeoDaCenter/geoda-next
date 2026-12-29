@@ -23,6 +23,15 @@ async function histogram68(n){
     category.dispatchEvent(new Event('change',{bubbles:true}));
     Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent==='Statistics below bars').querySelector('input').click();
     await wait(()=>bars().length===9);
+    q('[data-precision=display]').click();
+    await wait(()=>q('.plot-settings input[name=digits]'));
+    const digits=q('.plot-settings input[name=digits]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(digits,'2');
+    digits.dispatchEvent(new Event('input',{bubbles:true}));
+    const fixed=q('input[name=fixedPoint]');
+    if(!fixed.checked)fixed.click();
+    q('.plot-settings button[type=submit]').click();
+    await wait(()=>!q('.plot-settings'));
     return bars().map(r=>+r.dataset.count);
   }
   await wait(()=>+q('canvas[data-layer=fallback]').dataset.selected===n&&
@@ -87,6 +96,12 @@ async function plot68(action){
     const valid=+q('[data-usable]').dataset.usable;
     await click('[data-variable-ok]');
     await wait(()=>ready()&&axes().length===4);
+    await menu();
+    await click('[data-precision=pcp]');
+    q('[name=digits]').value='2';
+    if(!q('[name=fixedPoint]').checked)await click('[name=fixedPoint]');
+    await click('dialog button[type=submit]');
+    await wait(()=>axes()[0]?.labels[0].includes('5.40,'));
     const original=axes();
     await click('[data-plot-variables]');
     await click('[aria-label="Exclude all"]');
@@ -151,6 +166,7 @@ async function plot68(action){
 
 async function visit68(h){
   await h.load('Oaxaca',570);
+  await h.toolbar(require('./visit19.cjs').axes19,'ppov_20','c_ptot12');
   const elevation=await h.toolbar(setMap43,'ALTID');
   await h.open('HISTOGRAM','Explore');
   const distribution={elevation,bins:await h.study(histogram68,0),regions:[]};

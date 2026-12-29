@@ -90,6 +90,9 @@ async function driveMap33(step,arg){
       if(!save)throw Error('Missing map popup command');
       save.click();
     }
+    return;
+  }
+  if(step==='configure'){
     await wait(()=>q('#map-image-art')?.naturalWidth>0);
     if(q('#map-image-dpi').value!=='300')throw Error('Initial DPI');
     await set('#map-image-width','900');
@@ -134,8 +137,7 @@ async function driveMap33(step,arg){
     return;
   }
   if(step==='close'){
-    await press('#map-image-close');
-    await wait(()=>!q('#map-image'));
+    q('#map-image-close').click();
     return;
   }
   if(step==='camera'){
@@ -149,6 +151,7 @@ async function driveMap33(step,arg){
 
 async function visitMap33(h){
   await h.load('Ceara',184);
+  await h.toolbar(require('./visit19.cjs').axes19);
   const ui=(...args)=>h.toolbar(driveMap33,...args);
   const legend=await ui('legend');
   const keys=await h.selected(6);
@@ -179,10 +182,11 @@ async function visitMap33(h){
   }
   await ui('tool','select');
   await ui('image');
-  await h.capture('imageExport','toolbar');
+  await h.image(driveMap33,'configure');
+  await h.capture('imageExport','image');
   const images=[];
   for(const format of ['png','bmp','svg']){
-    const save=()=>ui('save',format);
+    const save=()=>h.image(driveMap33,'save',format);
     const bytes=h.mapDownload?await h.mapDownload(format,save):await save();
     const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     const ppm=Math.round(300/.0254);
@@ -200,7 +204,7 @@ async function visitMap33(h){
     }
     images.push({format,width:900,height:600,dpi:300});
   }
-  await ui('close');
+  await h.image(driveMap33,'close');
   if((await h.selected(6)).join()!==keys.join())throw Error('Export changed selection');
   return {passed:true,legend,keys,cameras,images};
 }

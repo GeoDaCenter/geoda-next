@@ -1,8 +1,10 @@
 # GeoDa Next
 
+[English documentation](docs/next/README.en.md) · [简体中文](docs/next/README.md) · [Classroom exercises](docs/next/textbook.en.md)
+
 GeoDa Next is a desktop and web application for exploring spatial data. Select features on a map and follow the same records through tables, histograms, scatter plots, and spatial analyses. Save a project on one platform and reopen it on the other.
 
-The current milestone is the **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.md)** for local use on Apple Silicon Macs. See the [English guide](docs/next/teaching-preview.en.md), the [Chinese guide](docs/next/teaching-preview.md), or the [implementation plan and screenshots organized by GeoDa Cheat Sheet](docs/next/cheatsheet-plan.md).
+The current milestone is the **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.en.md)** for local use on Apple Silicon Macs. See the [Chinese guide](docs/next/teaching-preview.md) or the [implementation plan and screenshots organized by GeoDa Cheat Sheet](docs/next/cheatsheet-plan.en.md).
 
 ![GeoDa Next desktop toolbar](docs/next/results/chicago-toolbar.png)
 
@@ -34,8 +36,8 @@ Double-click [GeoDa Next.command](GeoDa%20Next.command) or run `npm start` from 
 3. Click the **Litercy** column header to sort in ascending order. Click the first row, then Shift-click the third. The row keys should be `19`, `03`, and `18`. Shift selects a range on the current page, ⌘ toggles a row, ⌘ + Shift adds a range, and Option removes rows from the selection.
 4. Open **Scatter Plot** and choose X and Y independently. In **Map**, choose a classification method and variable. Double-click a legend item on the main map to change its color. Click once to select the class. Invert the selection in the table to see how many records are selected in each class.
 5. Save and close the project. Use **Open** to load a GeoPackage, FlatGeobuf, GeoJSON, Shapefile, CSV, TSV, or GeoDa Next project (`.gda` or `.gdan`). For Shapefiles, keep the matching `.dbf` beside the `.shp`. The app also reads matching `.prj` and `.cpg` files when present. A failed import leaves the current workspace intact.
-6. Use **+ Layer** to overlay data, switch the active layer, reorder layers, and adjust opacity. Each layer keeps its own selection and thematic settings. **Save** writes a single [DuckDB project file](docs/next/projects.md) (`.gda`). Reopening it on either platform restores the active layer, data, weights, time step, map settings, and table settings. To import a classic GeoDa XML project, choose **Open → File → Legacy XML**.
-7. Open **Spatial**, choose the variable, weights, permutation count, and random seed, then click **Run Moran & LISA**. The Moran scatter plot, cluster map, and significance map share the selection with other views of the same layer. See [spatial analysis instructions and limitations](docs/next/spatial.md).
+6. Use **+ Layer** to overlay data, switch the active layer, reorder layers, and adjust opacity. Each layer keeps its own selection and thematic settings. **Save** writes a single [DuckDB project file](docs/next/projects.en.md) (`.gda`). Reopening it on either platform restores the active layer, data, weights, time step, map settings, and table settings. To import a classic GeoDa XML project, choose **Open → File → Legacy XML**.
+7. Open **Spatial**, choose the variable, weights, permutation count, and random seed, then click **Run Moran & LISA**. The Moran scatter plot, cluster map, and significance map share the selection with other views of the same layer. See [spatial analysis instructions and limitations](docs/next/spatial.en.md).
 8. Choose **File → Sample Data → Chicago Community Areas** for a classroom example. Select a model under **Regression → Regression**, or open individual windows from **Explore** and **Clusters**. On the web, **Sample Data** is in the top toolbar.
 
 ## Run the web app
@@ -44,18 +46,18 @@ Install the `wasm32-unknown-unknown` Rust target and run `npm ci`. Start the ser
 
 Use **Open** for the same formats as on the desktop. For Shapefiles, select the matching `.shp` and `.dbf` together. You can include `.prj` and `.cpg` in the same selection. A local worker processes the files. When you save, the browser downloads a DuckDB `.gda` file containing the data for every layer.
 
-Both platforms support scroll-wheel zoom, linked selections on the active layer, offline basemaps, and four online MapLibre themes. See [map controls, colors, MCP, and WebMCP](docs/next/map-tools.md).
+Both platforms support scroll-wheel zoom, linked selections on the active layer, offline basemaps, and four online MapLibre themes. See [map controls, colors, MCP, and WebMCP](docs/next/map-tools.en.md).
 
-CSV files need a header and at least one numeric column. Coordinates are optional. Supported coordinate systems include WGS84, Web Mercator, and WGS84 UTM zones. See [format limits and test results](docs/next/projects.md).
+CSV files need a header and at least one numeric column. Coordinates are optional. Supported coordinate systems include WGS84, Web Mercator, and WGS84 UTM zones. See [format limits and test results](docs/next/projects.en.md).
 
 ## Classroom exercises
 
-Open the offline workbook from **Help → Classroom Exercises** on the desktop or **Sample Data → Classroom Exercises** on the web. Find exercises by volume, chapter, or method. Expand the results to check your work. Each card identifies the steps tested on both platforms. See [advanced exercises and limitations](docs/next/m12.md).
+Open the offline workbook from **Help → Classroom Exercises** on the desktop or **Sample Data → Classroom Exercises** on the web. Find exercises by volume, chapter, or method. Expand the results to check your work. Each card identifies the steps tested on both platforms. See [advanced exercises and limitations](docs/next/m12.en.md).
 
 - **Clustering and brushing.** With Chicago open, choose t-SNE, Spectral, AZP, or max-p from **Clusters**. Drag to draw a selection rectangle, release, then drag inside it to brush continuously. Right-click to dismiss the rectangle or press Esc during a drag to restore the previous selection.
-- **Rate maps.** With SIDS open, choose **Map → Rates-Calculated Map** to compare four rate maps. The [33-chapter workbook](docs/next/results/m12/m12-classroom.html) includes measured values, parameters, and results from classic GeoDa.
-- **Data management.** Use **Table → Calculator** to preview and add calculated fields. **Spatial Join** writes match counts and summaries to the active layer. **Data Manager** lets you inspect layers, import spatial tables, and manage temporary relations. Projects can store query layers and their selections. See the [classroom walkthrough and limitations](docs/next/m14.md).
-- **SQL.** In **Table → SQL Editor**, select **Neighbors** and run the query. Guerry should return 420 directed neighbor pairs. Click a result row to highlight the corresponding features in maps and charts. The selection persists when you return to the attribute table. See [spatial files, SQL templates, join keys, and limitations](docs/next/m13.md).
+- **Rate maps.** With SIDS open, choose **Map → Rates-Calculated Map** to compare four rate maps. The [33-chapter workbook](docs/next/textbook.en.md) includes measured values, parameters, and results from classic GeoDa.
+- **Data management.** Use **Table → Calculator** to preview and add calculated fields. **Spatial Join** writes match counts and summaries to the active layer. **Data Manager** lets you inspect layers, import spatial tables, and manage temporary relations. Projects can store query layers and their selections. See the [classroom walkthrough and limitations](docs/next/m14.en.md).
+- **SQL.** In **Table → SQL Editor**, select **Neighbors** and run the query. Guerry should return 420 directed neighbor pairs. Click a result row to highlight the corresponding features in maps and charts. The selection persists when you return to the attribute table. See [spatial files, SQL templates, join keys, and limitations](docs/next/m13.en.md).
 
 ## Package and verify the teaching preview
 
@@ -65,7 +67,7 @@ By default, packaging requires unobstructed windows. On a locked Mac, run `npm r
 
 `npm run test:teaching` runs the build and teaching checks. It launches Electron and Chrome to check the workbook, offline recovery, color schemes, AI map tools, and project round trips between platforms. It checks the workbook against archived M12 answer pages. It skips the 24-window benchmark, a full rerun of every textbook section, and the complete M15 stability suite.
 
-The [feature comparison and preview checklist](docs/next/classic-ui-audit.md) records evidence and known differences. Run `node tools/teaching-audit.cjs` to check the toolbar, Chinese tooltips, textbook index, and automation entry points. Pass a local preview directory as an argument to also check the MCP tools, project lists in both guides, and file digests for the 18 projects and offline web assets.
+The [feature comparison and preview checklist](docs/next/classic-ui-audit.en.md) records evidence and known differences. Run `node tools/teaching-audit.cjs` to check the toolbar, Chinese tooltips, textbook index, and automation entry points. Pass a local preview directory as an argument to also check the MCP tools, project lists in both guides, and file digests for the 18 projects and offline web assets.
 
 To verify all 18 bundled projects, replace the example directory below with the one you just built. **Use only a package you built yourself.** This command executes code from the supplied directory.
 
@@ -77,7 +79,7 @@ The script loads the packaged desktop resources in local Electron and opens the 
 
 ### Verify textbook examples
 
-The [section-by-section index for both volumes](docs/next/textbook.md) lists classroom steps, datasets, differences from classic GeoDa, and reports. The first two commands below run without opening windows.
+The [section-by-section index for both volumes](docs/next/textbook.en.md) lists classroom steps, datasets, differences from classic GeoDa, and reports. The first two commands below run without opening windows. See the [archive replay status](docs/next/overnight.en.md#archive-replay-status) for the latest results and how the tests handle older UI captures.
 
 - `npm run test:book` regenerates numerical results and data files, then checks each section against archived desktop and web interactions and screenshots. Missing fresh calculations fail the test. The run directory’s `computed-lessons.json` records the sources and negative control counts for each batch.
 - `npm run test:book:replay` reads the archives offline to verify documentation and existing results.
@@ -98,11 +100,11 @@ Both platforms share the Rust data model, selection transactions, geometry hit t
 | [apps/shared](apps/shared) | Shared React table and thematic map controls |
 | [assets](assets) | Classic icons, offline vector tiles, rivers, place names, and checksums |
 | [tools](tools) | Data generation, builds, window benchmarks, and selection comparisons |
-| [docs/next](docs/next) | Design documents, draft interfaces, work packages, and verification plans |
+| [docs/next](docs/next/README.en.md) | Design documents, draft interfaces, work packages, and verification plans |
 
 ### TypeScript
 
-The desktop and web interfaces and browser integration tests use `.ts` and `.tsx`. Run `npm run typecheck` to check TypeScript sources in `apps/`, `tests/`, and `tools/`. The coverage check rejects new `.js` or `.jsx` files, omitted sources, disabled file checking, and weakened strict settings.
+The desktop and web interfaces and browser integration tests use `.ts` and `.tsx`. See the [TypeScript guide](docs/next/typescript.md). Run `npm run typecheck` to check TypeScript sources in `apps/`, `tests/`, and `tools/`. The coverage check rejects new `.js` or `.jsx` files, omitted sources, disabled file checking, and weakened strict settings.
 
 All migrated files use `strict`, including checks for implicit `any` and null values. Selected core modules and workers also use `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` through `tsconfig.strict.json` and `tsconfig.workers.json`.
 
@@ -158,23 +160,23 @@ The [historical comparison of four versions](docs/next/benchmarks.json) and the 
 
 ## Development history
 
-See the [architecture and roadmap](docs/next/README.md), [development board](docs/next/board.html), [feature and textbook coverage](docs/next/coverage.md), [prototype import manifest](docs/import.json), and [migration measurements](docs/migration-benchmark.json).
+See the [architecture and roadmap](docs/next/README.en.md), [development board](docs/next/board.en.html), [feature and textbook coverage](docs/next/coverage.en.md), [prototype import manifest](docs/import.json), and [migration measurements](docs/migration-benchmark.json).
 
 | Milestone | Reports and examples |
 |---|---|
-| M15 | [Development preview, textbook examples, and headless verification](docs/next/m15.md) |
-| M14 | [Data management, field calculations, spatial joins, and query layers](docs/next/m14.md) |
-| M13 | [Arrow, SQL, and spatial joins](docs/next/m13.md) |
-| M12 | [Dynamic brushing, constrained regionalization, and t-SNE comparisons](docs/next/m12.md) |
-| M11 | [Large datasets, differences from classic GeoDa, and chapter checks](docs/next/m11.md) |
-| M10 | [Advanced textbook exercises and comparisons with classic GeoDa](docs/next/m10.md) |
-| M9 | [Classroom exercises on both platforms and box maps](docs/next/m9.md) |
-| M8 | [Independent rendering and performance comparisons](docs/next/m8.md) |
-| M7 | [Chapter exercises, GPU charts, and linked views](docs/next/m7.md) |
-| M6 | [Classroom compatibility and 24-window measurements](docs/next/m6.md) |
-| M5 | [Regression, advanced charts, clustering, and classroom exercises](docs/next/models.md) |
-| M4 | [Spatial analysis and comparison with classic GeoDa](docs/next/spatial.md) and [multilayer projects and numerical verification](docs/next/projects.md) |
-| Earlier work | [Continuous brushing with 100,000 rows](docs/next/continuous.md), [desktop and web parity](docs/next/parity.md), [four-view screenshot](docs/next/results/workspace.png), and [early desktop verification](docs/next/guerry.md) |
+| M15 | [Development preview, textbook examples, and headless verification](docs/next/m15.en.md) |
+| M14 | [Data management, field calculations, spatial joins, and query layers](docs/next/m14.en.md) |
+| M13 | [Arrow, SQL, and spatial joins](docs/next/m13.en.md) |
+| M12 | [Dynamic brushing, constrained regionalization, and t-SNE comparisons](docs/next/m12.en.md) |
+| M11 | [Large datasets, differences from classic GeoDa, and chapter checks](docs/next/m11.en.md) |
+| M10 | [Advanced textbook exercises and comparisons with classic GeoDa](docs/next/m10.en.md) |
+| M9 | [Classroom exercises on both platforms and box maps](docs/next/m9.en.md) |
+| M8 | [Independent rendering and performance comparisons](docs/next/m8.en.md) |
+| M7 | [Chapter exercises, GPU charts, and linked views](docs/next/m7.en.md) |
+| M6 | [Classroom compatibility and 24-window measurements](docs/next/m6.en.md) |
+| M5 | [Regression, advanced charts, clustering, and classroom exercises](docs/next/models.en.md) |
+| M4 | [Spatial analysis and comparison with classic GeoDa](docs/next/spatial.en.md) and [multilayer projects and numerical verification](docs/next/projects.en.md) |
+| Earlier work | [Continuous brushing with 100,000 rows](docs/next/continuous.en.md), [desktop and web parity](docs/next/parity.en.md), [four-view screenshot](docs/next/results/workspace.png), and [early desktop verification](docs/next/guerry.en.md) |
 
 ## Reference data and attribution
 

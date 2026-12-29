@@ -1,6 +1,6 @@
 // Vol I §§2.2, 3.2 and 3.6. Portable DOM steps, including the desktop's
 // isolated toolbar + table and the browser's real File/Blob interfaces.
-async function driveData32(step){
+async function driveData32(step,text){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   async function wait(test){
@@ -21,21 +21,21 @@ async function driveData32(step){
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,value);
     el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
   }
-  if(step==='connect'){
-    await click('#OPEN');
+  if(step==='connect'||step==='overlay'){
     await wait(()=>q('#connect-source[open]'));
     all('.co-tabs button').find(b=>b.textContent==='File').click();
     await wait(()=>q('#connect-file'));
-    if(window.geo?.action)await click('#connect-file');
+    if(window.geo?.action){q('#connect-file').click();return}
     else{
-      const res=await fetch('/ChicagoCCA.geojson');
-      if(!res.ok)throw Error('ChicagoCCA.geojson '+res.status);
+      const res=text?null:await fetch('/ChicagoCCA.geojson');
+      if(res&&!res.ok)throw Error('ChicagoCCA.geojson '+res.status);
       const dataTransfer=new DataTransfer();
-      dataTransfer.items.add(new File([await res.blob()],'ChicagoCCA.geojson'));
+      dataTransfer.items.add(text?new File([text],'Chicago32.gml'):new File([await res.blob()],'ChicagoCCA.geojson'));
       const dialog=q('#connect-source');
       for(const name of ['dragover','drop'])
         dialog.dispatchEvent(new DragEvent(name,{dataTransfer,bubbles:true,cancelable:true}));
     }
+    if(text)return;
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('ChicagoCCA')&&
       q('#layer-active').title.includes('77 observations'));
     return;
@@ -82,7 +82,21 @@ async function driveData32(step){
     return;
   }
   if(step==='add'){
-    await click('#layer-add');
+    await click('#layer-add');return;
+  }
+  if(step==='arrange'){
+    await wait(()=>all('.layer-stack [data-layer]').length===2);
+    const [top,bottom]=all('.layer-stack [data-layer]');
+    if(top.dataset.name!=='Carjackings'||bottom.dataset.name!=='Chicago32')throw Error('Unexpected add order');
+    const dataTransfer=new DataTransfer();
+    for(const [el,name] of [[top,'dragstart'],[bottom,'dragover'],[bottom,'drop']])
+      el.dispatchEvent(new DragEvent(name,{dataTransfer,bubbles:true,cancelable:true}));
+    return;
+  }
+  if(step==='added'){
+    await wait(()=>q('#layer-active option[value="1"]')?.textContent.includes('Chicago32'));
+    q('#layer-active').value='1';
+    q('#layer-active').dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>q('#layer-active')?.options.length===2&&q('#layer-active').title.includes('77 observations'));
     return;
   }
@@ -99,7 +113,7 @@ async function driveData32(step){
     await click('#layer-settings');
     await wait(()=>all('.layer-stack [data-layer]').length===2);
     const stack=()=>all('.layer-stack [data-layer]');
-    const [top,bottom]=stack(),before=stack().map(el=>el.textContent.trim());
+    const [top,bottom]=stack(),before=stack().map(el=>el.dataset.name+(el.dataset.current==='true'?' (current)':''));
     if(top.dataset.current!=='true'||!before[1].includes('Carjackings'))throw Error('Unexpected map layers '+before);
     const dataTransfer=new DataTransfer();
     for(const [el,name] of [[top,'dragstart'],[bottom,'dragover'],[bottom,'drop'],[top,'dragend']])
@@ -107,7 +121,7 @@ async function driveData32(step){
     await wait(()=>!q('#layer-settings-dialog')&&q('#layer-active').value==='0');
     q('#layer-active').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
     await wait(()=>stack().length===2);
-    const after=stack().map(el=>el.textContent.trim());
+    const after=stack().map(el=>el.dataset.name+(el.dataset.current==='true'?' (current)':''));
     if(after[0]!==before[1]||after[1]!==before[0]||stack()[1].dataset.current!=='true')
       throw Error('Reorder failed '+after);
     await click('#layer-settings-close');
@@ -118,7 +132,8 @@ async function driveData32(step){
 
 async function visitData32(h){
   const choose=(step,run)=>h.withChooser32?h.withChooser32(step,run):run();
-  await choose('connect',()=>h.toolbar(driveData32,'connect'));
+  await choose('connect',()=>h.connect(driveData32,'connect'));
+  await h.imported?.(77);
   if(h.saveAs32)await h.saveAs32();
   else await h.toolbar(driveData32,'menu');
   await h.table(driveData32,'configure');
@@ -128,20 +143,10 @@ async function visitData32(h){
   if(n!==77||text.match(/srsName="EPSG:32616"/g)?.length!==78||!text.includes('fid="geoda.3335"'))
     throw Error('Unexpected UTM 16N file ('+n+')');
   await h.load('Carjackings',1412);
-  if(h.withChooser32)await choose('add',()=>h.toolbar(driveData32,'add'));
-  else{
-    const input=document.querySelector('input[type=file][accept*=".gml"][accept*=".gdan"]');
-    const click=input.click;
-    try{
-      input.click=()=>{
-        const files=new DataTransfer();
-        files.items.add(new File([text],'Chicago32.gml'));
-        input.files=files.files;
-        input.dispatchEvent(new Event('change',{bubbles:true}));
-      };
-      await h.toolbar(driveData32,'add');
-    }finally{input.click=click}
-  }
+  await h.toolbar(driveData32,'add');
+  await choose('add',()=>h.source?h.source(driveData32,'overlay'):h.connect(driveData32,'overlay',text));
+  await (h.layerSettings||h.toolbar)(driveData32,'arrange');
+  await h.toolbar(driveData32,'added');
   const population=await h.table(driveData32,'select');
   const keys=await h.selected(1);
   const order=await h.toolbar(driveData32,'reorder');

@@ -44,7 +44,7 @@ async function topology108(step,n) {
     await wait(()=>+q('[data-precision108]')?.dataset.precision108>0&&q('#precision108-exact:enabled'));
     const suggested=single();
     await click('#precision108-exact');
-    await wait(()=>q('[data-precision108]')?.dataset.precision108==='0'&&q('#precision108-exact:enabled'));
+    await wait(()=>q('[data-precision108]')?.dataset.precision108==='0'&&q('#precision108-exact:enabled')&&bins('queen').length);
     const exact=single();
     await click('#stats108');
     await click('#compare108');

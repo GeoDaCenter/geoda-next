@@ -104,7 +104,8 @@ def cartogram(r):
     pair=u['pair']
     improved=u['improved']
     reset=u['stopped']
-    check(pair['fixed']==[100,500,1000] and pair['timed']==[5,30,60] and
+    fixed=[100,500,1000] if r.recorded(60,'native-visit60') else [100,500,1000,5000,10000,20000]
+    check(pair['fixed']==fixed and pair['timed']==[5,30,60] and
           pair['iterations']==100 and improved['iterations']==200 and improved['partial'] and
           reset['stopped'] and pair['points']==reset['reset'],'Incremental improvement and reset')
     delta=max(layout(ref['iterations']['100'],pair['points']),layout(ref['iterations']['200'],improved['points']))

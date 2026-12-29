@@ -1,5 +1,7 @@
 # M2 · 持续刷选、进程内存与恢复
 
+[English](continuous.en.md) · [文档首页](README.md)
+
 [主说明](../../README.md) · [首轮基准](parity.md) · [验证计划](verification.md) · [本轮机器可读报告](results/m2.json)
 
 ## 环境与测量口径

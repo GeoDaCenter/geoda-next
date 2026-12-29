@@ -1,5 +1,7 @@
 # IV inference and spatial error GMM
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 GeoDa Next uses the same Rust estimators in desktop and Web. Python is
 only needed for live comparisons. The existing `lag` and `error` commands
 continue to use maximum likelihood. See [phase 2](regression-phase2.md)

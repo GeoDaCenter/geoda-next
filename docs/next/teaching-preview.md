@@ -61,7 +61,7 @@
 2. 在 **Open → Sample Data** 选 Guerry（85 条记录）。点 **Table** 打开属性表，点 **Histogram** 选择 Litercy。点击地图上的巴黎，在表格确认选中行键为 `75`。按 Esc 清空选区，试着从表格反选，观察地图和直方图。
 3. 双击主地图图例项，在 **Legend Options** 展开 **Color scheme**，搜索 Ocean。按 Enter 选择，试用反转或编辑单个色块，点 **OK**。分类断点和选区应保持不变。
 4. 关闭当前项目，用 **File → Open Project** 打开试用包中的 `Chicago.gda`。该项目包含 77 个社区和 2020 年 1,412 条劫车记录。当前选区为 11 月的 207 条记录，涉及 55 个社区。字段 Month 和 Day 由 Date 计算，Flag 是练习字段。
-5. 改变选区，用 **File → Save Project** 另存为新的 `.gda`。将这一个文件移到另一端打开，核对图层、选区和表格排序。保留原练习文件便于重做。旧版 XML 项目需要从 **Legacy XML** 导入并配对源文件。
+5. 改变选区，用 **File → Save Project** 另存为新的 `.gda`。将这一个文件移到另一端打开，核对图层、选区和表格排序。保留原练习文件便于重做。旧版 XML 项目请在 **Open → File** 拖入或浏览选择，并按提示补齐源文件。
 
 如果包内有 `NYC` 目录，里面的六个项目都包含[原版纽约数据](https://geodacenter.github.io/data-and-lab/nyc/)。`NYC-Periods.gda` 对应[跨期地图](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html)，`NYC-Matrix.gda`、`NYC-Scatter.gda`、`NYC-Bubble.gda` 和 `NYC-Space.gda` 对应[多变量探索](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html)。`NYC-Backgrounds.gda` 用于并排比较两种底图。数据文件的来源和校验值见 `NYC/source.json`。
 

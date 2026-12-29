@@ -72,7 +72,9 @@ def verify_scores(r):
     ids=[i for i,c in enumerate(a['cases']['fifty']['clusters']) if c==2]
     for action in ['zoom','reset']:
         check(len(ids)==41 and u[action]['slots']==ids and u[action]['keys']==sorted(keys[i] for i in ids),'tree link')
-    check(u['zoom']['anchor'] is True and u['zoom']['scale']==1.25 and u['reset']['box']==[0,0,524,240],'zoom extent')
+    # Density30 now sizes the dendrogram by branch count with a 370px minimum.
+    width=524 if r.recorded(78,'native-visit78') else 370
+    check(u['zoom']['anchor'] is True and u['zoom']['scale']==1.25 and u['reset']['box']==[0,0,width,240],'zoom extent')
     return dict(rows=261,maps=20,selectedBranch=41,histograms=hist,original=[6,78],bookFigure2018=[7,69])
 
 

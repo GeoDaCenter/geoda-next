@@ -1,5 +1,7 @@
 # 模块接口与 Brush & Link 语义
 
+[English](interfaces.en.md) · [文档首页](README.md)
+
 [总览](README.md) · [架构](architecture.md) · [协作](delivery.md) · [验收](verification.md)
 
 这里规定行为。[TypeScript 草案](contracts/protocol.ts)给出第一条跨端链路的消息形状，可立即用于 mock。M0 经主 Agent 签收后，由 Rust contracts 导出对外 schema，生成 TS 类型、运行时解码器和样例。每次重新生成后检查差异，届时以生成文件替换草案，避免两套定义长期漂移。二进制协议、项目格式和分析方法版本独立演进。

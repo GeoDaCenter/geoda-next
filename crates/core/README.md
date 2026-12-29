@@ -1,5 +1,7 @@
 # GeoDa plot core
 
+[Documentation](../../docs/next/README.en.md) · [Architecture](../../docs/next/architecture.en.md)
+
 The native application and the WebAssembly worker use the same Rust code.
 Start with [Data::study and Spec](src/study.rs) to trace a study request.
 For edits to a layer or a saved project, start with [project.rs](src/project.rs).

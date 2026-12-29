@@ -39,7 +39,7 @@ async function exerciseValidity22(){
   q('[data-cluster="0-1"]').click();
   await wait(()=>count()===41&&marked().join()==='41,41','SKATER cluster 2');
   q('[data-mask]').click();
-  await wait(()=>root().querySelectorAll('[fill="#bcc5cc"]').length===143,'match map');
+  await wait(()=>q('[data-mask]').ariaPressed==='true'&&root().querySelectorAll('[data-regions] [data-slot][fill="#ffffff"]').length===143,'match map');
   q('[data-overlap="1-2"]').click();
   await wait(()=>count()===11&&marked().join()==='11,11','intersection with K-Means cluster 3');
   return {passed:true,classic,regional,match,unmatched,sizes,selected:count(),painted:marked()};

@@ -1,5 +1,7 @@
 # 两卷教材逐节验收索引
 
+[English](textbook.en.md) · [文档首页](README.md)
+
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
 共 698 个目录编号，含章标题、理论内容和操作小节。其中 615 个在本轮验收报告中被明确引用。每个编号只计一次。
@@ -8,7 +10,7 @@
 
 Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → Classroom Exercises** 打开。课堂练习中可按编号、数据名和菜单名查找。
 
-日常检查使用 `npm run test:book:replay` 重读报告。使用 `npm run test:book` 重新计算，无需窗口。这两项均不启动压力测试。
+日常检查使用 `npm run test:book:replay` 重读报告。使用 `npm run test:book` 重新计算，无需窗口。这两项均不启动压力测试。另见[归档复核状态](overnight.md#归档复核状态)。
 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|

@@ -82,7 +82,10 @@ async function exerciseBox19(hinge=1.5) {
   const [min,q1,,q3,max]=numbers().values;
   const lower=q1-hinge*(q3-q1),upper=q3+hinge*(q3-q1);
   const chart=canvas(),rect=chart.getBoundingClientRect();
-  const lo=Math.min(min,lower),hi=Math.max(max,upper);
+  // Box plots extend the vertical domain to the displayed tick grid.
+  const low=Math.min(min,lower),high=Math.max(max,upper);
+  const unit=10**(Math.floor(Math.log10(high-low))-1);
+  const lo=Math.floor(low/unit)*unit,hi=Math.ceil(high/unit)*unit;
   const bottom=27+(hi-upper)/(hi-lo)*(chart.clientHeight-67);
   for(const [action,x,y] of [['down',1,1],['up',chart.clientWidth-1,bottom]]) {
     chart.dispatchEvent(new PointerEvent('pointer'+action,{pointerId:24,button:0,bubbles:true,

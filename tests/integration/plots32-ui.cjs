@@ -45,6 +45,7 @@ async function exercisePlots32(kind){
       await click('[data-submenu=View]');
       await click('[data-precision='+id+']');
       await set('input[name=digits]',v);
+      if(!q('input[name=fixedPoint]').checked)await click('input[name=fixedPoint]');
       await click('.plot-settings button[type=submit]');
       context();
     }
@@ -65,6 +66,7 @@ async function exercisePlots32(kind){
     }
   if(kind==='conditional')for(const [i,v] of ['pch12','ALTID','peduc_20','pfood_20'].entries())
     await set('[data-variable="'+i+'"]',v);
+  if(kind==='pcp')await wait(()=>q('[data-pcp-list="0"]'),'PCP variable list');
   if(kind==='pcp')for(const field of ['peduc_20','pserv_20','pepov_20','pss_20']){
       const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
       option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));

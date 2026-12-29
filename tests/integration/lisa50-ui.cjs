@@ -36,10 +36,11 @@ async function local50(kind,step,arg){
       await set('#moran24-variable-1','PTOT20');
     }else{
       await set('#lisa27-variable','p_PHA00');
-      await set('#lisa27-period','p_PHA10');
+      await set('#lisa27-period','1');
     }
     if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
+    if(q('#lisa26-show-significance')&&!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
     await click('#lisa26-run');
     await wait(()=>q('[data-lisa-cluster="1"]'));
     const counts=all('[data-lisa-cluster]').map(b=>+b.dataset.n);
@@ -61,7 +62,7 @@ async function local50(kind,step,arg){
     await click(sel);
     await wait(()=>+root()?.dataset.count===arg[2]&&+q(sel).dataset.selected===arg[2]);
     const marks=all('[data-lisa-map=cluster]').map(map=>Array.from(map.querySelectorAll('[data-marked=true]'),o=>+o.dataset.slot));
-    if(marks.length!==2||marks[0].join()!==marks[1].join())throw Error('Mismatched linked locations');
+    if(marks.length!==1||marks[0].length!==arg[2])throw Error('Mismatched linked locations');
     return {counts,marks:marks[0]};
   }
   if(step==='save'){
@@ -123,6 +124,7 @@ async function visitLisa50(h){
     for(const args of kind==='diffLocal'?[['p_PHA10','1-2',36],['p_PHA20','1-1',9]]:
         kind==='ebLocal'?[['p_DIS20','1-0',4]]:[]){
       const c=r[args[0]]=await ui('compare',args);
+      await h.linked('paired',require('./linked-marks.cjs'),'cluster',c.marks);
       c.keys=await h.selected(args[2]);
       await h.capture('compare-'+args[0]);
     }

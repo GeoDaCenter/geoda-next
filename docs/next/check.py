@@ -5,6 +5,7 @@ from graphlib import TopologicalSorter
 import json
 from pathlib import Path, PurePosixPath
 import re
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 
@@ -48,6 +49,8 @@ def validate(plan):
     graph = {k: v["needs"] for k, v in ids.items()}
     list(TopologicalSorter(graph).static_order())
     gates = set(re.findall(r"^## (G[0-9]+)　", read("verification.md"), re.M))
+    require(gates == set(re.findall(r"^## (G[0-9]+) ", read("verification.en.md"), re.M)),
+            "English verification criteria")
     require(gates == {gate for stage in stages for gate in stage["gates"]}, "gate coverage")
     require(len(stages) == 7 and len(gates) == 9 and len(ids) == 29, "update published scope")
     return len(ids), len(gates)
@@ -347,13 +350,78 @@ def check_cheatsheet():
     commands.update("conditional-" + key for key in catalog("conditional"))
     commands.update(item["id"] for item in catalog("toolbarMenus")["legacy"]["Map"])
     commands.add("heat30")
-    rows = re.findall(r"^\| \[.*?\]\((https://geodacenter.github.io/workbook/[^)]+)\).*? \| (.*?) \| (\d+) \|$",
-                      read("cheatsheet-plan.md"), re.MULTILINE)
+    pattern = re.compile(r"^\| \[.*?\]\((https://geodacenter.github.io/workbook/[^)]+)\).*? \| (.*?) \| (\d+) \|$", re.M)
+    rows = pattern.findall(read("cheatsheet-plan.md"))
+    require(rows == pattern.findall(read("cheatsheet-plan.en.md")),
+            "English workbook destinations, commands or counts differ")
     require(len(rows) == 61 and sum(int(n) for _, _, n in rows) == 135, "Workbook link inventory")
     require(len({url.split("#")[0] for url, _, _ in rows}) == 20, "Workbook page count")
     for url, cell, _ in rows:
         ids = re.findall(r"`([\w-]+)`", cell)
         require(ids and set(ids) <= commands, f"Missing command for {url} {cell}")
+
+
+def english_plan(plan):
+    labels = json.loads(read("work.en.json"))
+    require(not re.search(r"[一-鿿]", read("work.en.json")), "untranslated board label")
+    require(labels["roles"].keys() == plan["roles"].keys(), "English role coverage")
+    require(labels["tasks"].keys() == {t["id"] for t in plan["tasks"]}, "English task coverage")
+    roles = {k: dict(v, name=labels["roles"][k]) for k, v in plan["roles"].items()}
+    stages = [dict(stage, title=title, goal=goal)
+              for stage, (title, goal) in zip(plan["stages"], labels["stages"], strict=True)]
+    tasks = [dict(t, title=labels["tasks"][t["id"]][0], evidence=labels["tasks"][t["id"]][1])
+             for t in plan["tasks"]]
+    result = dict(plan, roles=roles, stages=stages, tasks=tasks)
+    validate(result)
+    return result
+
+
+def check_docs():
+    root = HERE.parents[1]
+    index = read("README.en.md")
+    scripts = json.loads((root / "package.json").read_text(encoding="utf-8"))["scripts"]
+    phases = [h.partition("阶段 ")[2] or "—"
+              for h in re.findall(r"^### (.+)$", read("classic-ui-audit.md"), re.M)]
+    translated = re.findall(r"^\| [^|]+ \| [^|]+ \| ([0-9a-z–]+|—) \| [^|]+ \|$",
+                            read("classic-ui-audit.en.md"), re.M)
+    require(translated == phases, "English UI audit is missing or reordering phases")
+    projects = set(json.loads(read("results/teaching-preview/projects.json")))
+    for guide in ("teaching-preview.md", "teaching-preview.en.md"):
+        listed = set(re.findall(r"`(?!NYC-)([A-Za-z0-9-]+)\.gda`", read(guide)))
+        require(listed == projects, f"{guide} project mismatch {listed ^ projects}")
+    anchors = {}
+    links = 0
+    for md in [*HERE.glob("*.md"), root / "README.md", root / "bindings/README.md",
+               root / "crates/core/README.md"]:
+        source = md.read_text(encoding="utf-8")
+        for script in re.findall(r"\bnpm run ([\w:-]+)", source):
+            require(script in scripts, f"{md.name} unknown npm script {script}")
+        if md.parent == HERE:
+            has_chinese = re.search(r"[一-鿿]", source.replace("简体中文", ""))
+            if md.name.endswith(".en.md"):
+                require(not has_chinese, f"untranslated text in {md.name}")
+                original = md.name.removesuffix(".en.md") + ".md"
+                require(f"]({original})" in source, f"{md.name} needs a language link")
+                require(f"]({md.name})" in read(original), f"{original} needs a language link")
+            elif has_chinese:
+                require(f"]({md.stem}.en.md)" in source, f"{md.name} needs an English edition")
+            if not has_chinese and md.name != "README.en.md":
+                require(f"]({md.name})" in index, f"{md.name} missing from English index")
+        for url in re.findall(r"\]\(([^)]+)\)", source):
+            if url.startswith(("https://", "http://")):
+                continue
+            path, _, fragment = unquote(url).partition("#")
+            target = (md.parent / path).resolve() if path else md
+            require(target.exists(), f"{md.name} broken link {url}")
+            if fragment and target.suffix == ".md":
+                if target not in anchors:
+                    text = target.read_text(encoding="utf-8")
+                    headings = re.findall(r"^#{1,6} (.+)$", text, re.M)
+                    anchors[target] = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                    anchors[target].update(re.findall(r'<a id="([^"]+)"', text))
+                require(fragment in anchors[target], f"{md.name} missing anchor {url}")
+            links += 1
+    return links
 
 
 def main():
@@ -372,18 +440,24 @@ def main():
     plan = json.loads(read("work.json"))
     count, gates = validate(plan)
     frames = validate_evidence()
-    body = json.dumps(plan, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
-    page = read("board.template.html").replace("/*PLAN*/", body)
+    for name, data in (("board.html", plan), ("board.en.html", english_plan(plan))):
+        body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        template = re.sub(r"\{\{([^{}|]+)\|([^{}|]+)\}\}",
+                          lambda m: m[2 if ".en." in name else 1], read("board.template.html"))
+        page = template.replace("/*PLAN*/", body)
+        require("{{" not in page and body in page, f"invalid template for {name}")
+        for href in re.findall(r'href="([^"]+)"', page):
+            require((HERE / href).is_file(), f"{name} missing target {href}")
+        if args.write:
+            (HERE / name).write_text(page, encoding="utf-8")
+        require(read(name) == page, f"outdated {name}, run check.py --write")
+    # Preserve the archived M2 report. Reuse only its measured series in the bilingual viewer.
+    series = re.search(r"^const cases = (.+);$", read("results/timeline.html"), re.M)[1]
+    timeline = read("../../tools/timeline.html").replace("__SERIES__", series)
     if args.write:
-        (HERE / "board.html").write_text(page, encoding="utf-8")
-    require(read("board.html") == page, "outdated board, run check.py --write")
-    links = 0
-    for md in HERE.glob("*.md"):
-        for url in re.findall(r"\]\(([^)]+)\)", read(md.name)):
-            if url.startswith(("https://", "http://")):
-                continue
-            require((HERE / url.split("#")[0]).exists(), f"{md.name} broken link {url}")
-            links += 1
+        (HERE / "timeline.html").write_text(timeline, encoding="utf-8")
+    require(read("timeline.html") == timeline, "outdated timeline, run check.py --write")
+    links = check_docs()
     print(f"PASS {count} tasks, {gates} gates, {frames} historical frames, {links} local links")
 
 

@@ -1,5 +1,7 @@
 # Sparse spatial regression
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 For more than 512 observations, choose **Exact sparse LU** in ML Lag,
 ML Error, SDM or SDEM. In a study use `"options":{"method":"LU"}`.
 Omitting the setting preserves the existing small-sample dense estimator

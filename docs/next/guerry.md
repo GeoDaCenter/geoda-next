@@ -1,5 +1,7 @@
 # M1 桌面四视图与共享核心验证
 
+[English](guerry.en.md) · [文档首页](README.md)
+
 [架构计划](README.md) · [验收范围](verification.md) · [启动和操作](../../README.md)
 
 > 本页保留第一轮验证时的范围。后续实现和新限制见[跨端验收](parity.md)。

@@ -1,5 +1,7 @@
 # 地图窗口和 AI 操作
 
+[English](map-tools.en.md) · [文档首页](README.md)
+
 桌面和 Web 都可右键点击地图，选择 **Layers & style…** 切换地图变量、分类和活动图层。地图工具栏保留图层、平移、框选、缩放、全图和底图等操作。Web 主地图右上角的 × 只关闭该地图，选择 **Map → Show Map** 可恢复。散点图和直方图分别在各自窗口选择变量。同一工作区的多张地图继续共用视角和当前工具。
 
 [地图和工具栏](results/map141/dark.png) · [下拉色带](results/map141/picker141.png) · [色带编辑](results/map141/palette141.png) · [底图主题](results/map141/basemap141.png)

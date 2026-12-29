@@ -23,9 +23,13 @@ async function date16(part) {
   if(q('#calc-field').value!==part) throw Error('Wrong date part');
   q('#tools-preview').click();
   await wait(()=>q('#tools-apply:enabled'));
-  const first=+q('tbody[data-preview]').rows[0].cells[1].textContent;
-  if(q('tbody[data-preview]').rows[0].dataset.key!=='11938343'||first!==1)
-    throw Error('Expected January for ID 11938343, first in the sorted preview.');
+  // The preview follows source order. Locate the known record by key.
+  const field=q('input[placeholder="Find key"]');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'11938343');
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  await wait(()=>q('tbody[data-preview] tr[data-key="11938343"]'));
+  if(+q('tbody[data-preview] tr[data-key="11938343"]').cells[1].textContent!==1)
+    throw Error('Expected January for ID 11938343.');
   const prior=q('tbody[data-preview]').dataset.epoch;
   q('#tools-apply').click();
   await wait(()=>q('#selection-toggle') && q('tbody[data-epoch]') && q('tbody').dataset.epoch!==prior &&

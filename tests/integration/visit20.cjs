@@ -28,12 +28,10 @@ async function averages(step){
     q('.av-graph').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
     await wait(()=>q('.lisa-actions:not([hidden])'),'axis options');
     q('[data-submenu="Axis Options"]').click();
-    const custom=()=>q('.lisa-actions>div:not([hidden]) label:nth-child(2) input');
-    await wait(custom,'user-defined axis');
-    custom().click();
-    await wait(()=>q('.lisa-actions input[type=number]'),'custom range');
-    custom().click();
-    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    q('[data-enable-y]').click();
+    await wait(()=>document.querySelector('[data-average-range] input[type=number]'),'custom range');
+    document.querySelector('[data-average-range] button[type=button]').click();
+    await wait(()=>!document.querySelector('[data-average-range]'),'close custom range');
     return {rows,f:+data().comparison.f.toFixed(6),df:data().comparison.df};
   }
   await wait(()=>data()?.periods[0]?.selected.n===190,'upper quantiles');
@@ -78,7 +76,9 @@ async function scatter(step){
     q('[data-submenu="Data"]').click();
     q('[data-standardize=true]').click();
     await wait(()=>Math.abs(model()?.full?.slope.value-.301)<.0005,'correlation');
-    q('[data-back]').click();
+    if(q('[data-back]'))q('[data-back]').click();
+    else if(!q('.lisa-actions:not([hidden])'))menu();
+    await wait(()=>q('.lisa-actions:not([hidden])'),'reopen options');
     await wait(()=>!q('[data-back]'),'menu');
     q('[data-submenu="Smoother"]').click();
     toggle('Show LOWESS Smoother');

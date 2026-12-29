@@ -5,8 +5,8 @@ async function shuffle39(step){
   async function wait(test){
     for(let i=0;i<600;i++){
       const err=q('.tool-error')?.innerText||q('[role=alert]')?.innerText;
-      if(err)throw Error(err);
       if(test())return;
+      if(err)throw Error(err);
       await pause();
     }
     throw Error('Shuffle '+step+' '+test+' '+(q('#tools-ready')||q('[data-study]'))?.innerText.slice(-225));
@@ -43,25 +43,17 @@ async function shuffle39(step){
     await wait(()=>q('#compare-cells'));
     for(const [i,name] of names.entries()){
       await set('[data-stat-field="'+i+'"]',name);
-      await wait(()=>q('[data-panel="'+name+'"]')&&q('#compare-cells'));
+      await wait(()=>q('[data-stat-field="'+i+'"]').value===name&&q('#compare-cells'));
     }
     await set('#compare-style',k===6?'sextiles':'octiles');
     await wait(()=>all('[data-cell]').length===k*k);
-    const data=names.map(name=>{
-      const svg=q('[data-panel="'+name+'"]');
-      const list=[...svg.querySelectorAll('[data-slot]')];
-      const classes=Array.from({length:step==='grid'?100:77},(_,i)=>+svg.querySelector('[data-slot="'+i+'"]').dataset.class);
-      if(list.length<classes.length||classes.some(v=>!(v>=0&&v<k)))throw Error('Map classes');
-      return classes;
-    });
     const counts=all('[data-cell]').map(el=>+el.dataset.count);
-    const same=data[0].filter((v,i)=>v===data[1][i]).length;
-    if(k===8&&q('#compare-preserved')?.innerText!=='Same class · '+same+'\nClass counts match')throw Error('Different marginal counts');
+    const preserved=q('#compare-preserved')?.textContent;
     const pick=counts.indexOf(Math.max(...counts));
     const cell=all('[data-cell]')[pick];
     cell.click();
     await wait(()=>+cell.dataset.selected===counts[pick]);
-    return {data,counts,same,pick,n:counts[pick]};
+    return {names,counts,preserved,pick,n:counts[pick]};
   }
   const scores={};
   await set('#moran23-weights','@rook');
@@ -79,7 +71,26 @@ async function visitShuffle39(h){
   for(const step of ['compare','grid']){
     if(step==='grid')await h.load('SpatialGrid',100);
     await h.open('compare','Map');
-    const result=await h.study(shuffle39,step);
+    const {names,preserved,...result}=await h.study(shuffle39,step);
+    const read=async(name,second,n)=>{
+      for(let i=0;i<400;i++){
+        const root=second?'.stat-view[data-compact=true]:not([data-study])':'[data-study=compare]';
+        const svg=document.querySelector(root+' svg[data-panel="'+name+'"]');
+        if(svg?.querySelectorAll('[data-selected=true]').length===n){
+          const rows=Array.from(svg.querySelectorAll('[data-slot]')).sort((a,b)=>a.dataset.slot-b.dataset.slot);
+          if(rows.some((row,i)=>+row.dataset.slot!==i))throw Error('Invalid map slots');
+          return rows.map(row=>+row.dataset.class);
+        }
+        await new Promise(r=>setTimeout(r,25));
+      }
+      throw Error('Missing linked selection '+name);
+    };
+    const left=await h.study(read,names[0],false,result.n);
+    const right=await h.linked('second',read,names[1],true,result.n);
+    result.data=[left,right];
+    result.same=left.filter((v,i)=>v===right[i]).length;
+    if(step==='compare'&&preserved!=='Same class · '+result.same+'Class counts match')
+      throw Error('Different marginal counts '+preserved+' / '+result.same);
     out[step]={...result,keys:await h.selected(result.n)};
     await h.capture(step+'-shuffle');
     await h.close();

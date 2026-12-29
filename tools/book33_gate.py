@@ -24,7 +24,10 @@ def maps(r):
     check(a['passed'] and a['keys']==sorted(groups[4]),'housing selection')
     check(a['legend']==dict(counts=[len(g) for g in groups],breaks=cuts,label='≥ 8.990e-1',icons=10) and
           a['legend']['counts']==[9,36,66,67,6],'natural breaks')
-    check(a['cameras']==[[.5,.5,2],[.625,.375,2],[.5,.5,1],[.75,.75,2],[.5,.5,1]],'map camera')
+    # Zoom out preserves the view center. Zoom in needs a nonempty rectangle.
+    clicks=([[.5,.5,1],[.75,.75,2]] if r.recorded(33,'native-visit33')
+            else [[.625,.375,1],[.625,.375,1]])
+    check(a['cameras']==[[.5,.5,2],[.625,.375,2],*clicks,[.5,.5,1]],'map camera')
     check(a['images']==[dict(format=k,width=900,height=600,dpi=300) for k in ('png','bmp','svg')],'resolution')
     return a
 

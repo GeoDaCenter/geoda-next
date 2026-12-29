@@ -15,14 +15,15 @@ async function drive113(step,arg){
     await wait(()=>q(sel)?.value===value);
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=File]');
-    if(window.geo?.drop)await click('#connect-file');
+    await click('[data-source=File]');
+    if(window.geo?.drop)q('#connect-file').click();
     else{
       const dataTransfer=new DataTransfer(),name='Ceara113.csv';
       dataTransfer.items.add(new File([await (await fetch('/'+name)).arrayBuffer()],name));
       q('#connect-source').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
     }
-    return wait(()=>q('#csv-import'));
+    if(!window.geo?.drop)return wait(()=>q('#csv-import'));
+    return;
   }
   if(step==='menu'){
     const original=HTMLInputElement.prototype.click,name='Ceara113.tsv';
@@ -58,7 +59,11 @@ async function drive113(step,arg){
     return {initial,count,blocked,fields,preview,encoding:q('#csv-encoding').value,
       delimiter:q('#csv-delimiter').value,key:q('#csv-id').value,locked:id.disabled&&id.value==='string'};
   }
-  if(step==='commit')return click('#csv-import');
+  if(step==='commit'){
+    await wait(()=>q('#csv-import:enabled'));
+    q('#csv-import').click();
+    return;
+  }
   if(step==='epoch'){
     await wait(()=>body()?.dataset.epoch);
     return body().dataset.epoch;
@@ -94,11 +99,12 @@ async function visit113(h){
   const result={passed:true};
   for(const ext of ['csv','tsv']){
     const before=await h.table(drive113,'epoch');
-    if(h.file)await h.file(ext,()=>h.toolbar(drive113,'open'));
-    else await h.toolbar(drive113,ext==='csv'?'open':'menu');
-    const preview=await h.toolbar(drive113,'preview',ext);
-    await h.capture(ext==='csv'?'windows':'unicode','toolbar');
-    await h.toolbar(drive113,'commit');
+    if(h.file)await h.file(ext,()=>h.connect(drive113,'open'));
+    else if(ext==='csv')await h.connect(drive113,'open');
+    else await h.toolbar(drive113,'menu');
+    const preview=await h.csvPreview(drive113,'preview',ext);
+    await h.capture(ext==='csv'?'windows':'unicode','csv');
+    await h.csvPreview(drive113,'commit');
     const rows=await h.table(drive113,'read',before);
     const selected=await h.selected(1);
     result[ext]={preview,rows,selected};

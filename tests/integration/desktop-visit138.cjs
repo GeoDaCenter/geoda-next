@@ -202,6 +202,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
     await table('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
     fs.writeFileSync(path.join(out,'properties.png'),(await getTable().webContents.capturePage()).toPNG());
     await click('#variable-apply');
+    await until(()=>table("!!document.querySelector('[data-column=amount2]')"),'table fields renamed');
     await until(()=>check(async()=>await ready('k24')&&studies.snapshot().filter(v=>v.fields.includes('amount2')).length===3),'linked fields renamed');
     await history('undo','amount');
     await linked();

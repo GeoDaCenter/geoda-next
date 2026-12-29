@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{zh-CN|en}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GeoDa Next　实施计划</title>
+<title>GeoDa Next　{{实施计划|Implementation plan}}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#18334c;background:#f2f5f7;font:15px/1.65 system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:36px 4vw}
 h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1px;margin:5px 0 10px}h2{margin:0;font-size:20px}
@@ -18,16 +18,16 @@ article p{font-size:14px;color:#395569}code{color:#32576a;overflow-wrap:anywhere
 footer{padding:24px 0;color:#536c81}#count{margin-left:auto}#intro{font-weight:650;color:#047065;letter-spacing:.05em}
 </style>
 <main>
-<div id="intro">GeoDa Next　 /　设计提案 v0.1</div>
-<h1>从四向联动到分平台发布</h1>
-<p>先由 L00 冻结参照与接口。每阶段由 A、B、C 并行交付，主 Agent 核对证据后签收。所有工作包均为计划项。</p>
-<nav><a href="README.md">总览</a><a href="architecture.md">架构</a><a href="interfaces.md">接口</a><a href="delivery.md">协作与迁移</a><a href="verification.md">验收条件</a></nav>
+<div id="intro">GeoDa Next　 /　{{设计提案 v0.1|Design proposal v0.1}}</div>
+<h1>{{从四向联动到分平台发布|From four linked views to platform releases}}</h1>
+<p>{{先由 L00 冻结参照与接口。每阶段由 A、B、C 并行交付，主 Agent 核对证据后签收。所有工作包均为计划项。|L00 sets the reference data and interfaces. A, B and C work in parallel. The lead reviews their evidence at each milestone. All tasks here describe planned work.}}</p>
+<nav><a href="{{board.en.html|board.html}}">{{English|简体中文}}</a><a href="README{{.md|.en.md}}">{{总览|Overview}}</a><a href="architecture{{.md|.en.md}}">{{架构|Architecture}}</a><a href="interfaces{{.md|.en.md}}">{{接口|Interfaces}}</a><a href="delivery{{.md|.en.md}}">{{协作与迁移|Delivery}}</a><a href="verification{{.md|.en.md}}">{{验收条件|Verification}}</a></nav>
 <div class="filters">
-<label>阶段　<select id="stage"><option value="">全部阶段</option></select></label>
-<label>负责人　<select id="role"><option value="">全部角色</option></select></label>
-<button id="reset">重置</button><span id="count" aria-live="polite"></span>
+<label>{{阶段　|Stage }}<select id="stage"><option value="">{{全部阶段|All stages}}</option></select></label>
+<label>{{负责人　|Owner }}<select id="role"><option value="">{{全部角色|All roles}}</option></select></label>
+<button id="reset">{{重置|Reset}}</button><span id="count" aria-live="polite"></span>
 </div>
-<div id="content"></div><footer>来源为 work.json。点击阶段和角色查看各工作包的依赖及验收产物。进度应以实际测试报告和签收记录为准。</footer>
+<div id="content"></div><footer>{{来源为 work.json。点击阶段和角色查看各工作包的依赖及验收产物。进度应以实际测试报告和签收记录为准。|Filter by stage and owner to see dependencies and evidence. The plan comes from work.json. See the test reports for actual progress.}}</footer>
 </main>
 <script>
 const plan=/*PLAN*/;
@@ -41,14 +41,14 @@ function render(){
  plan.stages.forEach((s,i)=>{
  const tasks=plan.tasks.filter(t=>t.stage===i&&(!$('stage').value||String(i)===$('stage').value)&&(!$('role').value||t.owner===$('role').value));
  if(!tasks.length)return;
- const box=add(holder,'section',''),head=add(box,'header','');add(head,'h2','M'+i+'　'+s.title);add(head,'span','验收　'+s.gates.join(' · '));add(box,'p',s.goal);
+ const box=add(holder,'section',''),head=add(box,'header','');add(head,'h2','M'+i+'　'+s.title);add(head,'span','{{验收　|Checks }}'+s.gates.join(' · '));add(box,'p',s.goal);
  const cards=add(box,'div','');cards.className='cards';
  tasks.forEach(t=>{
  n++; const a=add(cards,'article','');a.style.setProperty('--ink',ink[t.owner]);
- add(a,'b',t.id+'　'+plan.roles[t.owner].name);add(a,'h3',t.title);add(a,'code',t.area+'/');add(a,'p',t.evidence);add(a,'small',t.needs.length?'前置　'+t.needs.join(' · '):'起点　无前置任务')
+ add(a,'b',t.id+'　'+plan.roles[t.owner].name);add(a,'h3',t.title);add(a,'code',t.area+'/');add(a,'p',t.evidence);add(a,'small',t.needs.length?'{{前置　|Requires }}'+t.needs.join(' · '):'{{起点　无前置任务|No prerequisites}}')
  });
  });
- $('count').textContent=n+' / '+plan.tasks.length+' 个工作包';
+ $('count').textContent=n+' / '+plan.tasks.length+'{{ 个工作包| tasks}}';
 }
 $('stage').onchange=$('role').onchange=render;
 $('reset').onclick=()=>{$('stage').value='';$('role').value='';render()};

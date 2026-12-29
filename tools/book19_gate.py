@@ -5,6 +5,7 @@ from benchmark import check
 from book16_gate import features
 from book17_gate import close
 from book18_gate import run_gate
+from book_replay import recorded_ui
 from prepare import ROOT,digest
 
 NAMES=['association18','themes18','statmaps19','native-visit19','web-visit19','hierarchy18','partition18']
@@ -41,7 +42,7 @@ def themes(r):
           for f in rows[:100]],'saved codes')
     return v['custom']
 
-def statistical(r):
+def statistical(r, *, legacy=False):
     v=r['native-visit19']
     t=r['themes18']
     s=r['statmaps19']
@@ -65,9 +66,9 @@ def statistical(r):
     check(v['cartogram']['moved']>=170 and v['cartogram']['keys']==v['box']==
           sorted(t['extreme']['box15']['linked'][0]),'cartogram improvement and linking')
     left=[k for k,p in zip(names,props) if p['sanitation']<.536001]
-    movie_fields = ['sanitation', 'infra'] if r.recorded(19, 'native-visit19') else ['sanitation']
+    fields=['sanitation','infra'] if legacy else ['sanitation']
     check(len(left)==21 and v['movie']['keys']==sorted(left) and s['movie']['ids']==left and
-          s['movie']['solo']==['2301208'] and v['movie']['fields']==movie_fields
+          s['movie']['solo']==['2301208'] and v['movie']['fields']==fields
           and v['movie']['summary'].endswith('0.536'),'movie cutoff')
     return dict(cartogram=184,both=len(both),cutoff=.536,selected=len(left))
 
@@ -110,14 +111,15 @@ CHANGES=[
   ('partition18',['cases','bound','boundSums',0],199999,partition),
 ]
 
-def verify(folder):
-    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit19')
+def verify(folder, *, replay=False):
+    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit19',
+                    legacy_case=statistical if replay and recorded_ui(folder,19) else None)
 
 if __name__=='__main__':
     from multi_gate import read
     from sustained import save
     folder=Path(sys.argv[1])
-    result=verify(folder)
+    result=verify(folder, replay=sys.argv[2]=='require')
     if sys.argv[2]=='finish':
         save(folder/'book19.json',result)
     else:

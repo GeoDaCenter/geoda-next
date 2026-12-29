@@ -20,15 +20,16 @@ async function drive105(step,payload){
     if(el.value!==value)throw Error('Not set '+column);
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=File]');
-    if(window.geo?.drop)await click('#connect-file');
+    await click('[data-source=File]');
+    if(window.geo?.drop)q('#connect-file').click();
     else{
       const dataTransfer=new DataTransfer();
       const bytes=await (await fetch('/Chicago101.geojson')).arrayBuffer();
       dataTransfer.items.add(new File([bytes],'Chicago101.geojson'));
       q('#connect-source').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
     }
-    return wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('Chicago101'));
+    if(!window.geo?.drop)return wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('Chicago101'));
+    return;
   }
   if(step==='merge'){
     await click('[data-menu=Table]');return click('[data-command=table-merge]');
@@ -87,7 +88,8 @@ async function drive105(step,payload){
   }
 }
 async function visit105(h){
-  await h.file(()=>h.toolbar(drive105,'open'));
+  await h.file(()=>h.connect(drive105,'open'));
+  if(h.imported)await h.imported(77);
   if(h.merge)await h.merge();else await h.toolbar(drive105,'merge');
   const names=await h.table(drive105,'prepare',h.csv);
   await h.capture('dbfnames');

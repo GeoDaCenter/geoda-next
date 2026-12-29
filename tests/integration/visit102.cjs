@@ -14,11 +14,9 @@ async function paired102(task,xml,data){
   }
   if(task==='load'){
     q('#classic-open').click();
-    await wait(()=>!q('#classic-files')&&q('.gda-legend')?.dataset.method===(xml||'custom:IBEU & Services'),'classic project');
+    if(!window.geo?.action)await wait(()=>!q('#classic-files')&&q('.gda-legend')?.dataset.method===(xml||'custom:IBEU & Services'),'classic project');
     return true;
   }
-  await wait(()=>q('#OPEN:enabled'),'toolbar');
-  q('#OPEN').click();
   await wait(()=>q('[data-source="File"]'),'File tab');
   q('[data-source="File"]').click();
   await wait(()=>q('#classic-files'),'classic input');
@@ -68,9 +66,10 @@ async function inspect102(){
 }
 
 async function visit102(h,data){
-  const preview=await h.toolbar(paired102,'preview',xml,data);
-  await h.capture('companion','toolbar');
-  await h.toolbar(paired102,'load');
+  const preview=await h.connect(paired102,'preview',xml,data);
+  await h.capture('companion','connect');
+  await h.connect(paired102,'load');
+  if(h.imported)await h.imported(184);
   await h.toolbar(axes19);
   const first=await h.toolbar(exerciseLegend19,'custom:IBEU & Services','sanitation',4);
   first.keys=await h.selected(2);

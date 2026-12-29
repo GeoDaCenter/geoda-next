@@ -2,7 +2,7 @@
 <html lang="zh">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GeoDa Next · 60 Hz 持续刷选</title>
+<title data-en="GeoDa Next · Continuous brushing at 60 Hz">GeoDa Next · 60 Hz 持续刷选</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#142e48;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1080px;margin:auto;padding:36px 22px}h1{font-size:clamp(24px,4vw,36px);margin:10px 0}
@@ -16,21 +16,31 @@ tr:last-child td{border:0}td:first-child,th:first-child{text-align:left;font-wei
 @media(max-width:600px){section{overflow:auto;padding:12px}table{font-size:13px}main{padding:18px 10px}}
 </style>
 <main>
-<header><span>GeoDa Next / M2</span><small>Apple M2 Max · Chrome 159 · Metal</small></header>
-<h1>10 万点的四视图持续刷选</h1>
-<p>每轮 60 秒，每秒 60 次输入。地图、散点图、直方图和表格共享选区。每组测试串行执行。</p>
+<header><span>GeoDa Next / M2</span><small>Apple M2 Max · Chrome 159 · Metal</small><a id="language" href="?lang=en" lang="en">English</a></header>
+<h1 data-en="Brushing 100,000 points across four views">10 万点的四视图持续刷选</h1>
+<p data-en="Each trial replays 60 inputs per second for one minute. The map, scatter plot, histogram and table share a selection. Desktop and web run in sequence.">每轮 60 秒，每秒 60 次输入。地图、散点图、直方图和表格共享选区。每组测试串行执行。</p>
 <nav><div id="tabs"></div><small id="order"></small></nav>
-<section><table><thead><tr><th>宿主</th><th>确认次数</th><th>P50 / P95 · ms</th><th>中位 / 峰值 · MiB</th></tr></thead><tbody></tbody></table></section>
+<section><table><thead><tr><th data-en="Host">宿主</th><th data-en="Acknowledged inputs">确认次数</th><th>P50 / P95 · ms</th><th data-en="Median / peak · MiB">中位 / 峰值 · MiB</th></tr></thead><tbody></tbody></table></section>
 <section>
-<div class="row"><h2>每秒联动延迟 P95 · ms</h2><output id="lag"></output></div><div id="latency"></div>
-<div class="row"><h2>每秒进程树内存中位数 · MiB</h2><output id="ram"></output></div><div id="memory"></div>
-<label for="second">查看第 <output id="t"></output> 秒</label>
+<div class="row"><h2 data-en="P95 latency per second · ms">每秒联动延迟 P95 · ms</h2><output id="lag"></output></div><div id="latency"></div>
+<div class="row"><h2 data-en="Median process memory per second · MiB">每秒进程树内存中位数 · MiB</h2><output id="ram"></output></div><div id="memory"></div>
+<label for="second"><span data-en="Second">查看第</span> <output id="t"></output> <span data-en="">秒</span></label>
 <input type="range" min="1" max="60" value="1" id="second">
-<small>拖动或按方向键同步检查两个图。延迟图的虚线表示 60 Hz 下单次输入间隔 16.67 ms。</small>
+<small data-en="Drag or use the arrow keys to inspect both charts. The dashed line marks the 16.67 ms input interval at 60 Hz.">拖动或按方向键同步检查两个图。延迟图的虚线表示 60 Hz 下单次输入间隔 16.67 ms。</small>
 </section>
-<p>计时从预定输入到 GPU 队列完成与表格更新两者中较晚者为止，不含显示器扫描。内存按进程树物理占用采样，包含宿主成本。上表统计整轮，曲线按秒重新汇总。</p>
+<p data-en="Latency ends when both the GPU queue and the table update finish. Display scanout is excluded. Memory includes the host process tree. The table covers the full trial and the charts show one-second intervals.">计时从预定输入到 GPU 队列完成与表格更新两者中较晚者为止，不含显示器扫描。内存按进程树物理占用采样，包含宿主成本。上表统计整轮，曲线按秒重新汇总。</p>
 </main>
 <script>
+const requested=new URLSearchParams(location.search).get('lang');
+const english=requested==='en'||(requested!=='zh'&&!/^zh/i.test(navigator.language));
+if(english){
+  document.documentElement.lang='en';
+  const language=document.getElementById('language');
+  language.href='?lang=zh';
+  language.lang='zh-CN';
+  language.textContent='简体中文';
+  document.querySelectorAll('[data-en]').forEach(el=>el.textContent=el.dataset.en);
+}
 const cases = __SERIES__;
 const q = (id) => document.getElementById(id);
 const colors = ['#0769b1','#bc4d12'];
@@ -79,7 +89,7 @@ function show(trial) {
 }
 for(let i=1;i<=3;i++){
   const b=document.createElement('button');
-  b.textContent='第 '+i+' 组';
+  b.textContent=english?'Pair '+i:'第 '+i+' 组';
   b.onclick=()=>show(i);
   q('tabs').append(b,' ');
 }

@@ -50,7 +50,7 @@ async function inspect99(task){
   await click('[data-shared="'+overlap.indexOf(n)+'"]');
   await wait(()=>all('[data-regions]').every(el=>el.querySelectorAll('[data-selected="true"]').length===n),'shared members');
   await click('[data-scale-view="1"]');
-  await wait(()=>q('#hierarchy-field')?.value==='CLscaled','scaled field');
+  await set('#hierarchy-field','CLscaled');
   if(+q('[data-region-ratio]').textContent!==+variants[1].ratio.toFixed(6))throw Error('save view');
   q('[data-scales]').scrollIntoView({block:'start'});
   return {variants,scales,rawRatio,overlap,n};

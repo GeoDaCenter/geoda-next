@@ -52,7 +52,7 @@ async function readPanel34(field,count){
 async function compareMaps34(h,step){
   const {figures,...result}=await h.study(compareFields34,step);
   const left=await h.study(readPanel34,result.fields[0],result.count);
-  const right=await (h.secondMap||h.study)(readPanel34,result.fields[1],result.count);
+  const right=await h.linked('second',readPanel34,result.fields[1],result.count);
   if(left.slots.join()!==right.slots.join())throw Error('Map selection mismatch '+step);
   result.outliers=[left.outliers,right.outliers];
   if(result.outliers.join()!==figures.join())

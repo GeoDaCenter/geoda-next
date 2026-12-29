@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('geo',{
   spatial:(epoch,op)=>ipc.send('spatial',epoch,op),
   saveImage:options=>ipc.invoke('map-export',options),
   init:()=>ipc.invoke('dialog-init'),
+  rememberLesson:index=>ipc.send('remember-lesson',index),
+  resumeLesson:()=>ipc.invoke('resume-lesson'),
   close:()=>ipc.send('dialog-close'),
   file:(epoch,type,layer)=>ipc.send('action','OPEN',epoch,layer,type),
   drop:(file,epoch)=>ipc.send('open-drop',webUtils.getPathForFile(file),epoch),

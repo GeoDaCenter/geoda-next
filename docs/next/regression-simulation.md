@@ -1,5 +1,7 @@
 # Simulating spatial regressions
 
+[Documentation](README.en.md) · [Model coverage and verification](regression-acceptance.md#coverage-matrix)
+
 The native study CLI and WebAssembly study command run the same Rust
 generators and fitted estimators. Run them from **Simulation and diagnostics** in the regression dialog
 or use a study recipe. The source dataset stays unchanged.

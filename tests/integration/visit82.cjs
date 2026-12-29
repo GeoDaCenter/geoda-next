@@ -26,8 +26,6 @@ async function source82(action,base,epoch){
     return sample;
   }
   if(action==='format'){
-    await wait(()=>q('#OPEN:enabled'));
-    q('#OPEN').click();
     await wait(()=>q('[data-source=File]'));
     q('[data-source=File]').click();
     await wait(()=>q('#input-file82'));
@@ -38,7 +36,7 @@ async function source82(action,base,epoch){
     return [...list.options].map(o=>o.value);
   }
   if(window.geo?.action){
-    q('#connect-file').click();
+    q('#connect-file').click();return true;
   }else{
     const res=await fetch('/'+base+'.zip');
     if(!res.ok)throw Error('Missing '+base);
@@ -65,10 +63,11 @@ async function visit82(h){
   await h.load('Guerry',85);
   for(const base of ['Chicago82','Cars82']){
     const epoch=await h.table(source82,'epoch',base);
-    const types=await h.toolbar(source82,'format',base);
-    if(base==='Chicago82')await h.capture('format','toolbar');
-    const open=()=>h.toolbar(source82,'open',base);
+    const types=await h.connect(source82,'format',base);
+    if(base==='Chicago82')await h.capture('format','connect');
+    const open=()=>h.connect(source82,'open',base);
     const opened=h.choose82?await h.choose82(base,open):await open();
+    await h.imported?.(base==='Chicago82'?77:1412);
     const rows=await h.table(source82,'row',base,epoch);
     const keys=await h.selected(1);
     await h.capture(base==='Chicago82'?'communities':'points');

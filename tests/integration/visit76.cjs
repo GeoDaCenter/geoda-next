@@ -35,15 +35,14 @@ async function demo76(step){
     await set('#moran24-period-1',1);
     await click('#moran23-run');
     await click('#periods76');
-    const buttons=()=>all('.periods76 button[data-bin="0"]');
-    await wait(()=>buttons().length===2);
-    const counts=()=>all('.periods76 .stat-legend').map(e=>Array.from(e.querySelectorAll('[data-count]'),b=>+b.dataset.count));
-    if(buttons()[1].dataset.count!=='14')throw Error('Lower outliers '+counts());
-    buttons()[1].click();
-    await wait(()=>+buttons()[1].dataset.active===14);
-    return {periods:all('.periods76 svg').map(x=>x.dataset.panel),means:all('[data-mean76]').map(el=>+el.dataset.mean76),
-      differential:+q('[data-moran-i]').dataset.moranI,counts:counts(),
-      selected:all('.periods76 svg').map(svg=>Array.from(svg.querySelectorAll('path[data-selected=true]'),p=>+p.dataset.slot))};
+    await wait(()=>q('.periods76 button[data-bin="0"]'));
+    return;
+  }
+  if(step==='healthSelection'){
+    await wait(()=>all('.periods76 path[data-selected=true]').length===14);
+    return {periods:[q('.periods76 svg').dataset.panel],means:all('[data-mean76]').map(el=>+el.dataset.mean76),
+      differential:+q('[data-moran-i]').dataset.moranI,counts:[all('.periods76 [data-bin]').map(b=>+b.dataset.count)],
+      selected:[all('.periods76 path[data-selected=true]').map(p=>+p.dataset.slot)]};
   }
   if(step==='healthPlots'){
     await click('#scatter76');
@@ -100,11 +99,15 @@ async function demo76(step){
       axis:q('.pair-chart g text').textContent,csv:await csv()};
   }
   await flag('Show Data Points',true);
-  await click('[data-back]');await click('[data-submenu="Axis Option"]');
+  const mainMenu=async()=>{
+    if(q('[data-back]'))await click('[data-back]');
+    else if(!q('[data-edit-smoother]'))q('svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  };
+  await mainMenu();await click('[data-submenu="Axis Option"]');
   await flag('Enable User Defined Value Range of Y-Axis',true);
   await set('[aria-label="Y maximum"]',1.5);
   await click('.pair-range button');
-  await click('[data-back]');await click('[data-edit-smoother]');
+  await mainMenu();await click('[data-edit-smoother]');
   await wait(()=>document.activeElement===q('[data-loess] input'));
   await click('[data-loess] button[type=button]');
   q('svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
@@ -122,7 +125,25 @@ async function visit76(h){
   await h.study(exerciseTimeEditor20,['p_PHA']);
   await h.close();
   await h.open('moranDiff','Space');
-  const health=await h.study(demo76,'health');
+  await h.study(demo76,'health');
+  const second=await h.linked('period',async()=>{
+    let picked=false;
+    for(let i=0;i<600;i++){
+      const panel=document.querySelector('[data-study=mapOutput] .stat-panel');
+      const bin=panel?.querySelector('[data-bin="0"]');
+      if(bin&&!picked){
+        if(+bin.dataset.count!==14)throw Error('Lower outliers');
+        bin.click();picked=true;
+      }
+      if(+bin?.dataset.active===14)return {periods:panel.querySelector('svg').dataset.panel,
+        counts:Array.from(panel.querySelectorAll('[data-bin]'),b=>+b.dataset.count),
+        selected:Array.from(panel.querySelectorAll('path[data-selected=true]'),p=>+p.dataset.slot)};
+      await new Promise(done=>setTimeout(done,20));
+    }
+    throw Error('Missing period map selection');
+  });
+  const health=await h.study(demo76,'healthSelection');
+  for(const k of ['periods','counts','selected'])health[k].push(second[k]);
   health.keys=await h.selected(14);
   await h.capture('health');
   health.plots=await h.study(demo76,'healthPlots');

@@ -28,6 +28,7 @@ async function activity83(task){
     await tick();
   }
   if(task==='makeSchc'){
+    await set('[data-study="schc"] [data-region-field]','CLschc');
     await click('[data-study="schc"] button[type=submit]');
     await wait(()=>q('[data-region-ratio]')&&q('#hierarchy-field')?.value==='CLschc','SCHC result');
     const ratio=+q('[data-region-ratio]').textContent;

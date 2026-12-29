@@ -71,6 +71,8 @@ async function rates64(action,n){
     if(action==='check')return linked(n);
   }
   if(action==='GDP'){
+    await set('[data-setting=classes]',6);
+    await set('[data-rate-theme]','box15');
     await run();
     const eb=await method('eb');
     await run();

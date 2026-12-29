@@ -1,5 +1,7 @@
 # Guerry 跨端验收与 M2 首轮测量
 
+[English](parity.en.md) · [文档首页](README.md)
+
 [运行方法](../../README.md) · [验证计划](verification.md) · [逐步结果](results/guerry-parity.json) · [浏览器版预览](results/workspace.png)
 
 这里保留了迁移至 Worker 之前的首轮记录。当前测试方法和恢复行为见[持续刷选报告](continuous.md)。

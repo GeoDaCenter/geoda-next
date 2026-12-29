@@ -31,7 +31,7 @@ def compare(m,u):
     controls=u['controls']
     check(controls['protectedKey'] and controls['wrongCase'] and controls['confirmed']=='TOT_POP'
           and controls['counts']==[77,0,0,0],'review controls')
-    check(controls['preview']==sorted([k,a,b] for k,a,b in zip(keys,old,new)),
+    check(sorted(controls['preview'])==sorted([k,a,b] for k,a,b in zip(keys,old,new)),
           'old and new values in every preview row')
     check(controls['before']==[[k,a] for k,a in zip(keys,old)] and
           u['assigned']['changed']==[[k,a] for k,a in zip(keys,new)],'committed values')

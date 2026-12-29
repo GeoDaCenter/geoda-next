@@ -4,7 +4,6 @@ async function cart60(action,arg){
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root().querySelectorAll(s)];
   const circles=()=>all('[data-panel] circle[data-slot]');
-  const polygons=()=>all('[data-panel] path[data-slot]');
   const points=()=>circles().map(e=>['cx','cy','r'].map(k=>+e.getAttribute(k)));
   const classes=rows=>rows.map(el=>+el.dataset.class);
   const selected=rows=>rows.filter(el=>el.dataset.selected==='true').map(el=>+el.dataset.slot);
@@ -25,7 +24,7 @@ async function cart60(action,arg){
   }
   async function joined(ids){
     const same=rows=>selected(rows).join()===ids.join();
-    await wait(()=>same(circles())&&same(polygons())&&+root().dataset.count===ids.length);
+    await wait(()=>same(circles())&&+root().dataset.count===ids.length);
   }
   function shape(el){
     const {x,y,width,height}=el.getBoundingClientRect();
@@ -40,11 +39,11 @@ async function cart60(action,arg){
     const timed=all('.lisa-actions [data-seconds]').map(el=>+el.dataset.seconds);
     if(!all('.lisa-actions .improve60 small').every(el=>el.textContent.startsWith('≈ ')))throw Error('No time estimates');
     q('[data-compare-cart]').click();
-    await wait(()=>idle()&&polygons().length===184);
+    await wait(idle);
     shape(circles()[20]);
     await joined([20]);
-    return {fixed,timed,iterations:count(),points:points(),slot:+selected(polygons())[0],
-      fields:all('[data-stat-field]').map(e=>e.value),bin:+polygons()[20].dataset.class};
+    return {fixed,timed,iterations:count(),points:points(),slot:+selected(circles())[0],
+      fields:all('[data-stat-field]').map(e=>e.value),bin:+circles()[20].dataset.class};
   }
   if(action==='improve'){
     const history=[];
@@ -90,7 +89,7 @@ async function cart60(action,arg){
     }
     const bins=()=>[...q('.stat-panel').querySelectorAll('button[data-bin]')];
     const colors=classes(circles());
-    if(classes(polygons()).join()!==colors.join()||before!==JSON.stringify(points()))throw Error('Size or linked map changed '+value);
+    if(before!==JSON.stringify(points()))throw Error('Size or linked map changed '+value);
     const ids=colors.flatMap((v,i)=>v===index?[i]:[]);
     bins()[index].click();
     await joined(ids);
@@ -98,7 +97,6 @@ async function cart60(action,arg){
       field:q('[data-stat-field="1"]').value,iterations:count()};
   }
   if(action==='reverse'){
-    shape(polygons()[20]);
     await joined([20]);
     return true;
   }
@@ -132,7 +130,40 @@ async function visit60(h){
   await h.toolbar(axes19);
   await h.open('cartogram','Map');
   await h.study(require('./cartogram-map.cjs').chooseCartogram,'housing');
-  const ui=(...args)=>h.study(cart60,...args);
+  async function outline(reverse,expected,colors){
+    const panel=()=>document.querySelector('[data-cart-outline]');
+    const rows=()=>Array.from(panel()?.querySelectorAll('path[data-slot]')||[]);
+    let click=reverse;
+    for(let i=0;i<600;i++){
+      const shapes=rows().sort((a,b)=>+a.dataset.slot-b.dataset.slot);
+      if(shapes.length===184){
+        if(click){
+          const el=shapes[20];
+          const {x,y,width,height}=el.getBoundingClientRect();
+          for(const type of ['pointerdown','pointerup'])
+            el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:60,
+              clientX:x+width/2,clientY:y+height/2,buttons:type==='pointerdown'?1:0}));
+          click=false;
+        }
+        const ids=shapes.filter(el=>el.dataset.selected==='true').map(el=>+el.dataset.slot);
+        if(ids.join()===expected.join()&&(!colors||shapes.map(el=>+el.dataset.class).join()===colors.join()))
+          return +shapes[20].dataset.class;
+      }
+      await new Promise(r=>setTimeout(r,20));
+    }
+    throw Error('Cartogram and outline disagree');
+  }
+  const ui=async(action,arg=null)=>{
+    if(action==='reverse')await h.linked('outline',outline,true,[20],null);
+    const result=await h.study(cart60,action,arg);
+    if(['pair','improve','stop','class'].includes(action)){
+      const colors=result.classes;
+      const slots=colors?colors.flatMap((v,i)=>v===arg[1]?[i]:[]):[20];
+      const bin=await h.linked('outline',outline,false,slots,colors||null);
+      if(action==='pair'&&bin!==result.bin)throw Error('Cartogram class mismatch');
+    }
+    return result;
+  };
   const pair=await ui('pair');
   pair.keys=await h.selected(1);
   await h.capture('cart-link');
