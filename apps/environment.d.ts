@@ -44,7 +44,7 @@ interface Window {
     sample(name: string, epoch: unknown): void;
     drop?(file: File, epoch: unknown): void;
     file(epoch: unknown, type: unknown, layer?: string): void;
-    practice(name: string, epoch: unknown): Promise<DesktopMessage> | void;
+    practice(name: string, epoch: unknown): Promise<DesktopMessage | ArrayBuffer> | void;
     recent(epoch: unknown, action: string, id?: string): Promise<DesktopMessage[]>;
     readDatabase(epoch: unknown, input: DesktopMessage): Promise<DesktopMessage>;
     postgisTable(epoch: unknown, bytes: BlobPart): Promise<void>;
