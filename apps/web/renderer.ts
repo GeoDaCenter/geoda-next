@@ -26,8 +26,9 @@ export type RendererScene = {
     layers: RendererLayerItem[];
     neighbors?: {fill: number[]; outline: number[]};
     coverage: boolean;
-    mapOpacity: number;
-    associations: boolean;
+    // Older projects derive opacity from the active layer and its visibility.
+    mapOpacity?: number;
+    associations?: boolean;
   };
   theme?: {mapStyle: {outline: string; map_background: string; boundary: boolean; outlines: boolean}};
   overlays: (RendererOverlay | null)[];
