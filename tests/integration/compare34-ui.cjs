@@ -28,44 +28,48 @@ async function compareFields34(step){
     [0,8,16,15,6,1],[0,6,8,9,8,5],[0,0,0,1,4,5]]:
     [[0,0,0,0,0,0],[0,21,15,7,3,0],[0,15,14,16,1,0],
      [0,10,13,15,7,1],[0,0,4,8,9,0],[0,0,0,0,8,17]];
+  await wait(()=>q('#compare-upper')?.textContent.endsWith(figures.join(' / ')));
   const counts=all('[data-cell]').map(c=>+c.dataset.count);
   if(counts.join()!==matrix.flat().join())throw Error('Class intersections '+counts);
-  const outliers=[+q('[data-study=compare] [data-bin="5"]').dataset.count];
-  if(outliers[0]!==figures[0]||!q('#compare-upper').textContent.endsWith(figures.join(' / ')))
-    throw Error(step+' upper outliers '+outliers);
   const cell=pop?'4-1':'5-5',cross=q('[data-cell="'+cell+'"]');
   cross.click();
   const expected=pop?6:17;
   await wait(()=>+q('[data-cell="'+cell+'"]').dataset.selected===expected);
-  const slots=()=>all('[data-study=compare] svg[data-panel] [data-selected=true]').map(p=>+p.dataset.slot);
-  await wait(()=>slots().length===expected);
-  return {fields,outliers,cell,count:expected,slots:slots()};
+  return {fields,cell,count:+q('[data-cell="'+cell+'"]').dataset.selected,figures};
+}
+// Desktop renders the second panel in its own BrowserWindow. Use the
+// field name to locate each map in either host, regardless of focus.
+async function readPanel34(field,count){
+  for(let i=0;i<660;i++){
+    const map=document.querySelector('[data-panel="'+field+'"]');
+    const upper=map?.closest('.stat-panel').querySelector('[data-bin="5"]');
+    const slots=map&&Array.from(map.querySelectorAll('[data-selected=true]'),p=>+p.dataset.slot);
+    if(upper&&slots.length===count)return {outliers:+upper.dataset.count,slots};
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw Error('Missing linked selection in '+field);
+}
+async function compareMaps34(h,step){
+  const {figures,...result}=await h.study(compareFields34,step);
+  const left=await h.study(readPanel34,result.fields[0],result.count);
+  const right=await h.linked('second',readPanel34,result.fields[1],result.count);
+  if(left.slots.join()!==right.slots.join())throw Error('Map selection mismatch '+step);
+  result.outliers=[left.outliers,right.outliers];
+  if(result.outliers.join()!==figures.join())
+    throw Error(step+' upper outliers '+result.outliers);
+  return result;
 }
 async function visitCompare34(h){
   await h.open('compare','Map');
-  async function compare(step){
-    const {slots,...result}=await h.study(compareFields34,step);
-    const count=await h.linked('second',async(name,expected)=>{
-      for(let i=0;i<400;i++){
-        const panel=document.querySelector('.stat-view:not([data-study]) svg[data-panel="'+name+'"]');
-        const slots=Array.from(panel?.querySelectorAll('[data-selected=true]')||[],el=>+el.dataset.slot);
-        if(slots.join()===expected.join())return +panel.closest('.stat-panel').querySelector('[data-bin="5"]').dataset.count;
-        await new Promise(r=>setTimeout(r,25));
-      }
-      throw Error('Map selection mismatch '+name);
-    },result.fields[1],slots);
-    result.outliers.push(count);
-    return result;
-  }
-  const population=await compare('population');
+  const population=await compareMaps34(h,'population');
   population.keys=await h.selected(6);
   if(population.keys.join()!=='2302404,2304707,2308500,2311405,2312205,2313302')
     throw Error('Municipal ID mismatch '+population.keys);
   await h.capture('compare-pop');
-  const gdp=await compare('gdp');
+  const gdp=await compareMaps34(h,'gdp');
   gdp.keys=await h.selected(17);
   await h.capture('compare-gdp');
-  await h.close();
+  await h.close('compare');
   return {passed:true,population,gdp};
 }
 module.exports={visitCompare34};

@@ -11,7 +11,7 @@ async function wait(test: () => unknown,name: string){
   }
   throw Error(name);
 }
-async function click(title: string,cmd: string,parent?: any){
+async function click(title: string,cmd: string,parent?: string | null){
   q('[data-menu="'+title+'"]').click();
   const sel='[data-command="'+cmd+'"]';
   await wait(()=>q(sel),cmd);
@@ -19,7 +19,7 @@ async function click(title: string,cmd: string,parent?: any){
   q(sel).click();
 }
 async function run(ctx: ModelResult){
-  const invoke=(fn: (...args: any[]) => any,...args: any[])=>fn(...args);
+  const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
   const r=await visit19({
     async load(){
       await click('Sample Data','Ceara');

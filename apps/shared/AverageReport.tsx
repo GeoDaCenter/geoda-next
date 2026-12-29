@@ -5,7 +5,7 @@ import {usePlotText} from './locale.tsx';
 
 // A regression report is a snapshot. Brushing after Run must not silently
 // replace the estimates in a report the reader already has open.
-export function reportText({report:r,mode,dataset,variable,periods:[a,b]}: { report: ModelResult; mode: string; dataset: any; variable: any; periods: any },t=(s: string)=>s){
+export function reportText({report:r,mode,dataset,variable,periods:[a,b]}: { report: ModelResult; mode: string; dataset: string; variable: string; periods: string[] },t=(s: string)=>s){
   const fmt=(x: number)=>Number.isFinite(x)?Number(x.toPrecision(7)).toString():'—';
   const lines=[t('Diff-in-Diff Regression Report'),'OLS · '+t(mode),'',t('Data set')+'   '+dataset,
     t('Dependent variable')+'   '+variable+' ('+[...new Set([a,b])].join(', ')+')',''];
@@ -25,7 +25,7 @@ export function reportText({report:r,mode,dataset,variable,periods:[a,b]}: { rep
   return lines.join('\n')+'\n';
 }
 
-export function AverageReport({model,epoch}: { model: any; epoch: number }){
+export function AverageReport({model,epoch}: { model: Parameters<typeof reportText>[0]; epoch: number }){
   const t=usePlotText();
   return <TextReport data-averages-report="" text={reportText(model,t)} epoch={epoch} name="Diff-in-Diff"/>;
 }

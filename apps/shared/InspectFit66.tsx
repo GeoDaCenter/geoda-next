@@ -22,9 +22,9 @@ function Numbers({items}: { items: [string,number][] }){
   return <div className="stats66">{items.map(([name,value]: [string, number])=><div key={name}>{t(name)}<b title={String(value)}>{number(value)}</b></div>)}</div>;
 }
 function Series({values,start,values2,objective}: {
-  values: any;
+  values: number[];
   start: number;
-  values2: any;
+  values2: number[];
   objective?: boolean;
 }){
   const t=usePlotText();
@@ -75,7 +75,7 @@ export function InspectFit({data,result,fields,transform,onSelect,selected}: {
   data: StudyData;
   result: ModelResult;
   fields: string[];
-  transform: any;
+  transform: string;
   onSelect: SelectSlots;
   selected: Set<number>;
 }){

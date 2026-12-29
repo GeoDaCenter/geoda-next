@@ -39,7 +39,7 @@ export function Ranking46({result,keys,selected,onSelect,save}: {
   keys: string[];
   selected: number[];
   onSelect: SelectSlots;
-  save: (...args: any[]) => any;
+  save: (extra: ModelResult) => void;
 }){
   const t=usePlotText();
   const {p,inference}=result;
@@ -84,7 +84,7 @@ export function Ranking46({result,keys,selected,onSelect,save}: {
   </div>;
 }
 
-function ComparisonRows({pair,selected,onSelect}: { pair: any; selected: number[]; onSelect: SelectSlots }){
+function ComparisonRows({pair,selected,onSelect}: { pair: ModelResult; selected: number[]; onSelect: SelectSlots }){
   const {left,right,type}=pair;
   const [start,seek]=useState(0);
   const at=Math.min(start,Math.floor((selected.length-1)/25)*25);
@@ -127,10 +127,10 @@ export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='c
   b: ModelResult;
   selected: number[];
   onSelect: SelectSlots;
-  leftTitle: any;
-  rightTitle: any;
+  leftTitle: string;
+  rightTitle: string;
   type?: string;
-  pair: any;
+  pair?: ModelResult | null;
 }){
   const {cells,left,right,omitted}=useMemo(()=>classTable(a,b,type),[a,b,type]);
   const marked=new Set(selected);

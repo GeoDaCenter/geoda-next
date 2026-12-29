@@ -4,7 +4,7 @@ import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {custom32,outliers32} from './plots32.mjs';
 
-export function Breaks32({label,cuts,change}: { label: string; cuts: ModelResult; change: (...args: any[]) => any }){
+export function Breaks32({label,cuts,change}: { label: string; cuts: ModelResult; change: (value: ModelResult) => void }){
   const [text,set]=useState(cuts.breaks.join(', '));
   const [error,warn]=useState('');
   function apply(){
@@ -26,7 +26,7 @@ export function Outliers32({labels,names,columns,onSelect,axes}: {
   names: string[];
   columns: Record<string, number[]>;
   onSelect: SelectSlots;
-  axes: any;
+  axes: ModelResult;
 }){
   const t=usePlotText();
   const outliers=useMemo(()=>outliers32(names.map(name=>columns[name]),axes),[names,columns,axes]);

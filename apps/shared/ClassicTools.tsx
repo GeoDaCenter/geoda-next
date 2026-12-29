@@ -22,15 +22,15 @@ function navigate(e: React.KeyboardEvent) {
 export function ClassicTools({disabled,web=false,name,run,empty=false,demo=false,timeReady=false,onCloseProject,saved=false,saving=false,popup,children}: {
   disabled: boolean;
   web?: boolean;
-  name?: any;
-  run: (...args: any[]) => any;
+  name?: string;
+  run: (name: string, value: EventTarget & HTMLButtonElement) => void;
   empty?: boolean;
   demo?: boolean;
   timeReady?: boolean;
-  onCloseProject?: (...args: any[]) => any;
+  onCloseProject?: () => void;
   saved?: boolean;
   saving?: boolean;
-  popup?: any;
+  popup?: string;
   children?: React.ReactNode;
 }){
   const style=useToolbarIcons(),t=usePlotText();

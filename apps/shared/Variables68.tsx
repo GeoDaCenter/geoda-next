@@ -26,7 +26,7 @@ const css=`
 `;
 import {pcpLimit} from './view-state.cjs';
 export function Variables68({time,data,columns,initial,cancel,apply}: {
-  time: any;
+  time: ModelResult;
   data: StudyData;
   columns: string[];
   initial: string[];

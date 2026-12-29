@@ -1,10 +1,10 @@
-import type {ModelResult} from './types.ts';
+import type {SelectSlots, ModelResult} from './types.ts';
 import React,{useMemo,useState} from 'react';
 
 import {periodLabel} from './time20.mjs';
 import {usePlotText} from './locale.tsx';
 
-export function groups(result: ModelResult,columns: ModelResult,time?: any,t=(s: string)=>s){
+export function groups(result: ModelResult,columns: ModelResult,time?: unknown,t=(s: string)=>s){
   const quantiles=result.kind.startsWith('quantile');
   const fields=quantiles?result.extra.slice(1).map((x: ModelResult)=>x.field):result.fields;
   const indicators=quantiles?result.extra.slice(1).map((x: ModelResult)=>x.values):fields.map((f: string)=>columns[f]);
@@ -37,13 +37,13 @@ export function focalFields88(outputs: ModelResult[],result: ModelResult,columns
 }
 
 export function Indicator88({Panel,time,columns,request,execute,disabled,...props}: {
-  Panel: any;
-  time: any;
+  Panel: typeof import('./Lisa26.tsx').Panel;
+  time: ModelResult;
   columns: Record<string, number[]>;
-  request: (...args: any[]) => any;
-  execute: (...args: any[]) => any;
+  request: (action: string, params: ModelResult) => Promise<ModelResult>;
+  execute: (callback: () => void) => void;
   disabled: boolean;
-  [attribute: string]: any;
+  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
 }){
   const {selected,result,keys,geo,onSelect}=props;
   const t=usePlotText();
@@ -57,7 +57,7 @@ export function Indicator88({Panel,time,columns,request,execute,disabled,...prop
       const {neighbors}=await request('lisaSelect',{cores:[i]});
       const valid=neighbors.filter((j: number)=>map.binary[j]!==-2);
       const hits=valid.filter((j: number)=>map.binary[j]===target);
-      if(hits.length!==result.local[i]||valid.length!==result.extra[0].values[i])
+      if(hits.length!==result.local[i!]||valid.length!==result.extra[0].values[i!])
         throw Error(t('The neighbor structure changed. Rerun the local join count.'));
       focus({slot:i,valid,hits});
     });

@@ -11,7 +11,7 @@ export function WeightOperations({entry,entries,busy,create,selected}: {
   entry: ModelResult;
   entries: ModelResult[];
   busy: boolean;
-  create: (...args: any[]) => any;
+  create: (value: ModelResult) => void;
   selected: string[];
 }){
   const t=usePlotText();
@@ -51,7 +51,7 @@ export function WeightOperations({entry,entries,busy,create,selected}: {
   </fieldset>;
 }
 
-export function TieSettings({params,edit}: { params: ModelResult; edit: (...args: any[]) => any }){
+export function TieSettings({params,edit}: { params: ModelResult; edit: (value: ModelResult) => void }){
   const t=usePlotText();
   return <>
     <label>{t('Ties at k')}<select id="ties39" value={params.ties||'source'} onChange={e=>edit({ties:e.target.value})}>

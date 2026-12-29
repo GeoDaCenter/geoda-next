@@ -2,13 +2,13 @@ import type {ModelResult, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 
 const fixed=(x: number)=>+x.toFixed(6);
-const pick=(select: (...args: any[]) => any,ids: number[])=>select(ids,'replace');
+const pick=(select: (slots: number[], name: string) => void,ids: number[])=>select(ids,'replace');
 
 export function PamTrace48({trace,keys,onSelect,compute}: {
-  trace: any;
+  trace: ModelResult;
   keys: string[];
   onSelect: SelectSlots;
-  compute: (...args: any[]) => any;
+  compute: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, slots: number[]) => void;
 }){
   const {distances,build,steps}=trace;
   const [idx,setIndex]=useState(0);
@@ -38,14 +38,14 @@ export function PamTrace48({trace,keys,onSelect,compute}: {
       <div style={{overflow:'auto'}}><table><thead><tr><th>Candidate</th>
         {build.map((b: unknown,i: number)=><th key={i}>Add {i+1}</th>)}</tr></thead>
         <tbody>{keys.map((key,i)=><tr key={key}><th>{choose(i)}</th>
-          {build.map(({trials,chosen,minimum}: { trials: ModelResult[]; chosen: any; minimum: any },g: number)=>{
+          {build.map(({trials,chosen,minimum}: { trials: ModelResult[]; chosen: number; minimum: number },g: number)=>{
             const trial=trials.find(v=>v.slot===i);
             return <td key={g} style={{background:i===minimum?'#cbf0ec':''}}>{trial?fixed(trial.objective):'—'} {chosen===i?'✓':''}</td>;
           })}</tr>)}</tbody></table></div>
     </details>
     <p>SWAP · choose a step to inspect current medoids</p>
     <div className="abar">
-      {steps.map(({cost}: { cost: any },i: number)=><button type="button" key={i} data-swap-index={i} data-swap-cost={cost}
+      {steps.map(({cost}: { cost: number },i: number)=><button type="button" key={i} data-swap-index={i} data-swap-cost={cost}
         aria-pressed={idx===i} onClick={()=>setIndex(i)}>{!i?'Start':i} · {fixed(cost)}</button>)}
     </div>
     <p><button type="button" data-swap-centers={label(step.medoids)}

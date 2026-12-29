@@ -4,16 +4,96 @@ declare module '*.wgsl' {
 }
 
 declare const GEODA_GPU_TIMING: boolean;
+type DesktopMessage = import('./shared/types.ts').ModelResult;
+type ReceiveMessage = (message: DesktopMessage) => void;
+type Unsubscribe = () => void;
+
 interface Window {
-  geo: Record<string, (...args: any[]) => any>;
-  geoTable: Record<string, (...args: any[]) => any>;
-  study: Record<string, (...args: any[]) => any>;
+  geo: {
+    rememberLesson?(index: number): void;
+    resumeLesson?(): Promise<number | undefined>;
+    action(name: string, epoch: unknown, base?: unknown, fileType?: string): void;
+    close(): void;
+    init(): Promise<DesktopMessage | null>;
+    mapAlpha(value: unknown): void;
+    tableDigits(value: number | null): void;
+    mapLanguage(code: string): void;
+    ready(): void;
+    committed(revision: unknown, selected: unknown): void;
+    theme(epoch: unknown, settings: DesktopMessage): void;
+    openStudy(kind: string, facet?: unknown): void;
+    connect(entry: unknown): void;
+    projectInfo(epoch: unknown): Promise<DesktopMessage>;
+    onConnect(callback: (entry: boolean) => void): void;
+    onSelection(callback: ReceiveMessage): void;
+    onColors(callback: () => void): void;
+    onSaving(callback: (busy: boolean) => void): void;
+    onSaved(callback: () => void): void;
+    onProgress(callback: (progress: number) => void): void;
+    onAnalysis(callback: ReceiveMessage): void;
+    onTiles(callback: (epoch: number) => void): void;
+    runAnalysis(epoch: unknown, config: DesktopMessage): Promise<DesktopMessage>;
+    spatial(epoch: unknown, op: string, config?: DesktopMessage): void;
+    layer(epoch: unknown, edit: DesktopMessage): void;
+    legendAction(action: string, rank?: unknown): void;
+    mapFrame(...args: unknown[]): void;
+    mapImage(epoch: unknown): Promise<DesktopMessage>;
+    copyImage(bytes: Uint8Array): Promise<void>;
+    saveImage(options: DesktopMessage): Promise<string>;
+    imageDialog(epoch: unknown, view: DesktopMessage): void;
+    sample(name: string, epoch: unknown): void;
+    drop?(file: File, epoch: unknown): void;
+    file(epoch: unknown, type: unknown, layer?: string): void;
+    practice(name: string, epoch: unknown): Promise<DesktopMessage> | void;
+    recent(epoch: unknown, action: string, id?: string): Promise<DesktopMessage[]>;
+    readDatabase(epoch: unknown, input: DesktopMessage): Promise<DesktopMessage>;
+    postgisTable(epoch: unknown, bytes: BlobPart): Promise<void>;
+    webFile(epoch: unknown, bytes: BlobPart, classic?: DesktopMessage): Promise<void>;
+    packageFile(epoch: unknown, bytes: BlobPart, layer: string | null, kind: string): Promise<void>;
+    readSheet(sheet: unknown): Promise<DesktopMessage>;
+    confirmCsv(options: DesktopMessage | null): void;
+  };
+  geoTable: {
+    onTool(callback: (id: string) => void): Unsubscribe;
+    gridInit(): Promise<DesktopMessage | null>;
+    closeGrid(): void;
+    onReview(callback: typeof import('./shared/DataTools.mjs').readTablePreview): void;
+    onStats(callback: ReceiveMessage): Unsubscribe;
+    onPage(callback: ReceiveMessage): Unsubscribe;
+    send(message: DesktopMessage): void;
+    verify: boolean;
+    readDatabase(epoch: unknown, input: DesktopMessage): Promise<DesktopMessage>;
+    saveExport?(message: DesktopMessage): Promise<string>;
+    createTable(message: DesktopMessage): Promise<string>;
+  };
+  study: {
+    subscribe(callback: ReceiveMessage): void;
+    onInference(callback: (action: string) => unknown): Unsubscribe;
+    onLisaMap(callback: ReceiveMessage): void;
+    sourceMap(epoch: unknown, version: number, field: string): void;
+    mapWindow(epoch: unknown, version: number, role: string, model: DesktopMessage, reopen: boolean): void;
+    mapReady(epoch: unknown, version: number): void;
+    infer(epoch: unknown, version: number, action: string): Promise<DesktopMessage>;
+    query(epoch: unknown, spec: DesktopMessage): Promise<DesktopMessage>;
+    brush(epoch: unknown, brush: unknown): void;
+    record(epoch: unknown, version: number, fields: string[] | null, options: DesktopMessage | null, summary?: DesktopMessage | null): void;
+    copyImage(bytes: Uint8Array): Promise<void>;
+    encodeTime(options: DesktopMessage): Promise<DesktopMessage>;
+    saveClassification(options: DesktopMessage): Promise<string>;
+    saveLisa(options: DesktopMessage): Promise<string>;
+    savePairCsv(options: DesktopMessage): Promise<string>;
+    savePlot(options: DesktopMessage): Promise<string>;
+    saveReport(options: DesktopMessage): Promise<string>;
+    saveShape(options: DesktopMessage): Promise<string>;
+    saveTime(options: DesktopMessage): Promise<string>;
+    createTimeTable(options: DesktopMessage): Promise<string>;
+  };
   maplibregl: typeof import('maplibre-gl');
 }
 interface HTMLCanvasElement {
   geodaPixels?: () => Promise<{
     hash: number; orange: number; ink: number; width: number; height: number;
-    device: number; primitives: number; uploads: number;
+    device: number; primitives: number; uploads: number; submissions: number;
   }>;
   geodaLoseDevice?: () => void;
 }

@@ -250,16 +250,16 @@ function range(a: number[]) {
 }
 
 function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColors, onPreview, onCancel, weights }: {
-  coords: any;
-  keys: any;
-  selected: any;
+  coords: number[][];
+  keys: string[];
+  selected: Set<number>;
   onSelect: SelectSlots;
-  axis: any;
-  categories?: any;
-  pointColors: any;
+  axis: string;
+  categories?: ModelResult;
+  pointColors: string[] | undefined;
   onPreview: SelectSlots;
   onCancel: () => void;
-  weights?: any;
+  weights?: Omit<React.ComponentProps<typeof EmbeddingWeights>, 'keys' | 'children'>;
 }) {
   const positions = useMemo(() => {
     const [a, b] = range(coords.map((p: number[]) => p[0])),
@@ -355,15 +355,15 @@ export function rateShapes(geometry: ModelResult[]){
 }
 
 export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel, network, viewport }: {
-  data: any;
-  result: any;
-  fields: any;
-  selected: any;
+  data: ModelResult;
+  result: ModelResult;
+  fields: string[];
+  selected: Set<number>;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  network?: any;
-  viewport?: any;
+  network?: ModelResult;
+  viewport?: ModelResult | null;
 }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
@@ -496,15 +496,15 @@ export function AnalysisTool(props: ModelResult) {
 function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }: {
   time: ModelResult;
   owner: string;
-  rateState: any;
-  pcaLog: any;
+  rateState: ModelResult;
+  pcaLog: ModelResult;
   epoch: number;
   kind: string;
   view: ModelResult;
-  initialFit: any;
+  initialFit: ModelResult;
   record: RecordView;
   title: string;
-  activeWeights: any;
+  activeWeights: string;
   weightNames: string[];
   data: StudyData;
   run: RunModel;
@@ -513,7 +513,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   onClose: () => void;
   onPreview: SelectSlots;
   onCancel: () => void;
-  switchRate: (...args: any[]) => any;
+  switchRate: (value: ModelResult) => void;
   rateSetup: ModelResult | null;
 }) {
   // A right-click method change starts a new form. A previous fit may still
@@ -681,7 +681,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [sne,setSne]=useState<ModelResult>(tsne&&restored?restored.settings:initialSne);
   const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
   const [frameIndex,seekFrame]=useState<number | null>(null);
-  const pauseReplay=React.useRef<any>(undefined);
+  const pauseReplay=React.useRef<() => void>(null);
   const task=useSneRun(run,epoch+'/'+owner);
   const frames=tsne?result?.frames:null;
   const index=frameIndex??(frames?.length??0)-1;
@@ -693,7 +693,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   }
   const [categoryName,setCategory]=useState(saved?.colorField??'');
   const intFields=useMemo(()=>mds||tsne?columns.filter(c=>data.columns[c].every(Number.isInteger)):[],[mds,tsne,data]);
-  const svg=React.useRef<any>(undefined),openWeights=React.useRef<any>(undefined);
+  const svg=React.useRef<SVGSVGElement>(null),openWeights=React.useRef<() => void>(null);
   const [prompt,setPrompt]=useState(false);
   const [axisNames,setAxisNames]=useState(saved?.axisNames);
   const axisLabels=mds&&axisNames&&!angles.some(Boolean)?axes.map((i: number)=>axisNames[i]||'V'+(i+1)):
@@ -756,7 +756,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       setParams({...params,sigma:spectralDefaults(data.keys.length,next.length).sigma});
     setFields(next);
   }
-  async function compute(e: React.FormEvent<HTMLFormElement> | null,swaps: number[]=[],captureIteration?: number) {
+  async function compute(e: React.SyntheticEvent | null,swaps: number[]=[],captureIteration?: number) {
     e?.preventDefault();
     if (busy || incomplete) return;
     const publish=(e?.nativeEvent as SubmitEvent | undefined)?.submitter?.id==='analysis-publish'&&classicMap;
@@ -766,9 +766,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     const options = extra
       ? optionsForRun(params)
       : Object.fromEntries(
-          Object.entries<any>(params).map(([k, v]) => [
+          Object.entries<unknown>(params).map(([k, v]) => [
             k,
-            k === 'keys' ? v.split(',').map((s: string) => s.trim()) : Number(v),
+            k === 'keys' ? (v as string).split(',').map((s: string) => s.trim()) : Number(v),
           ])
         );
     if (kind==='risk') {
@@ -782,7 +782,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     }
     try {
       if(tsne){
-        if(options.perplexity<1||options.perplexity>Math.floor((data.keys.length-1)/3))
+        if((options.perplexity as number)<1||(options.perplexity as number)>Math.floor((data.keys.length-1)/3))
           throw Error('Perplexity must be between 1 and floor((rows − 1) / 3).');
         if(captureIteration){
           options.captureIteration=captureIteration;
@@ -843,7 +843,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   // Iteration errors precede the update. The final KL is evaluated separately.
   const iterationLog=useMemo(()=>tsne&&result?.trace?[
     t('Final cost')+': '+result.metrics.kl.toFixed(6),
-    ...result.trace.slice().reverse().map(({iteration,error}: { iteration: any; error: number })=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
+    ...result.trace.slice().reverse().map(({iteration,error}: { iteration: number; error: number })=>t('Iteration')+' '+iteration+' · '+t('Error')+': '+error.toFixed(6))
   ].join('\n'):null,[tsne,result,t]);
   const clusterText=useMemo(()=>zoning&&result?.statistics?.rawCenters?
     zoningText(data,kind,result,labelFor,t):medoid&&result?.distances?.groupSS||spectral&&result?.statistics?.originalCenters?
@@ -1032,7 +1032,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
       {precision&&plotReady&&<div className="xp-root" style={{display:'contents'}}>
         <PrecisionDialog axes={precision==='axisDigits'} digits={plotStyle[precision]??(precision==='axisDigits'?2:3)}
           fixed={plotStyle[precision==='axisDigits'?'axisFixed':'displayFixed']??false} close={()=>setPrecision('')}
-          apply={(digits: ModelResult,fixed: boolean)=>setPlotStyle(s=>({...s,[precision]:digits,
+          apply={(digits,fixed)=>setPlotStyle(s=>({...s,[precision]:digits,
             [precision==='axisDigits'?'axisFixed':'displayFixed']:fixed}))}/>
       </div>}
       {imageSize&&plotReady&&<ImageDimensions {...imageSize as React.ComponentProps<typeof ImageDimensions>} close={()=>resize(null)}/>}
@@ -1069,9 +1069,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           ))}
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification} definition={definition}
-            naturalBreaks={naturalBreaks} setSolver={(v: number)=>{clear();setSolver(v)}}
+            naturalBreaks={naturalBreaks} setSolver={v=>{clear();setSolver(v)}}
             preset={(c: ModelResult)=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
-            change={(v: number)=>{clear();if(definition)setParams({...params,classes:4});setSolver("classic");setClassification(v)}}/>}
+            change={v=>{clear();if(definition)setParams({...params,classes:4});setSolver("classic");setClassification(v)}}/>}
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
               <option value="">{t('None')}</option>

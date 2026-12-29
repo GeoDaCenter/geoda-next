@@ -26,7 +26,7 @@ const format = (value: number) => value.toLocaleString('en-US');
 // Display plot variables and a label beside the key. Keep source column
 // indices for both cell access and server-side sorting. Infer a fallback
 // label once per dataset so paging past nulls cannot reorder the grid.
-function columnOrder({ columns, items, sourceColumns = columns.length }: { columns: string[]; items: {key:string;values:(number|string)[]}[]; sourceColumns?: any }, x: string, y: string, sourceOrder: boolean) {
+function columnOrder({ columns, items, sourceColumns = columns.length }: { columns: string[]; items: {key:string;values:(number|string)[]}[]; sourceColumns?: number }, x: string, y: string, sourceOrder: boolean) {
   if(sourceOrder)return [...columns.keys()];
   let label = columns.indexOf('Dprtmnt');
   if (label < 0) {
@@ -42,7 +42,7 @@ function columnOrder({ columns, items, sourceColumns = columns.length }: { colum
 }
 
 // Keep the original key and source column even if the visible order changes.
-function CellInput({cell,close,apply}: { cell: ModelResult; close: () => void; apply: (...args: any[]) => any }) {
+function CellInput({cell,close,apply}: { cell: ModelResult; close: () => void; apply: (value: ModelResult) => void }) {
   const input=useRef<HTMLInputElement>(null),pending=useRef(false),cancelled=useRef(false);
   const [error,warn]=useState('');
   useLayoutEffect(()=>{input.current?.focus();input.current?.select()},[]);
@@ -115,7 +115,7 @@ const Cells = memo(
   (a, b) => a.digits===b.digits && a.missing===b.missing && a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
-export function Grid({ stats, client }: { stats: ModelResult; client: any }) {
+export function Grid({ stats, client }: { stats: ModelResult; client: ModelResult }) {
   return <Workspace key={stats.epoch} stats={stats} client={client} />;
 }
 
@@ -257,14 +257,14 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   stats: ModelResult;
   client: ModelResult;
   query: ModelResult;
-  setQuery: (...args: any[]) => any;
-  edit: ((...args: any[]) => any) | null;
+  setQuery: (query: ModelResult) => void;
+  edit: ((value: string) => void) | null;
   signal: ModelResult | null;
-  consume: any;
+  consume: (value: ModelResult | null) => void;
   layout: ModelResult;
-  setLayout: (...args: any[]) => any;
+  setLayout: (value: ModelResult) => void;
   locate: ModelResult | null;
-  finishLocate: (...args: any[]) => any;
+  finishLocate: (value: ModelResult | null) => void;
 }) {
   const t=usePlotText();
   const { epoch, rev, rows, selected, name, x, y } = stats;
@@ -273,7 +273,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const displayed = useRef<ModelResult>(null);
   const anchor = useRef<number>(null);
   const viewport = useRef<HTMLElement>(null);
-  const dragged = useRef<ModelResult>(null);
+  const dragged = useRef<number>(null);
   const digits=useTableDigits();
   const [separators,changeSeparators]=useState(readSeparators);
   const [showSeparators,configure]=useState<false | {initial:typeof separators}>(false);
@@ -331,10 +331,10 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     if(index!==sort)setQuery({...query,start:0,sort:index});
     if(activeCell.current!=null)activeCell.current=grouped.resolve(activeCell.current);
   },[grouped,query]);
-  function move(source: ModelResult, target: ModelResult) {
+  function move(source: number, target: number) {
     setLayout({...layout, order:moveColumn(all, source, target)});
   }
-  function resize(index: number, width: number) {
+  function resize(index: number, width: number | null) {
     setLayout({...layout, widths:resizeColumn(layout.widths, index, width)});
   }
   function toggle(index: number) {

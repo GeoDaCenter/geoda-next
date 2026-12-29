@@ -12,17 +12,17 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
   settingsShown?: () => void;
   standalone?: boolean;
   children?: React.ReactNode;
-  project: any;
-  theme: any;
-  onTheme: (...args: any[]) => any;
-  onEdit: (...args: any[]) => any;
-  counts: any;
-  neighborCount: any;
-  onChange: (...args: any[]) => any;
-  onAdd: (...args: any[]) => any;
-  onInvert: (...args: any[]) => any;
-  mapStatus: any;
-  selectionCount?: any;
+  project: ModelResult;
+  theme: ModelResult;
+  onTheme: (settings: ModelResult) => void;
+  onEdit: (facet: string) => void;
+  counts: ModelResult[];
+  neighborCount: number;
+  onChange: (edit: ModelResult) => void;
+  onAdd: () => void;
+  onInvert: () => void;
+  mapStatus: number | null;
+  selectionCount?: number | null;
 }) {
   const [settings,setSettings]=useState(false);
   React.useLayoutEffect(()=>{
@@ -50,7 +50,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
     const next = Math.min(24, Math.max(1, z * factor));
     change('camera', [cx, cy, next]);
   };
-  const button = (id: string, text: string, label: string, disabled: boolean, click?: any) => (
+  const button = (id: string, text: string, label: string, disabled: boolean, click?: React.MouseEventHandler<HTMLButtonElement>) => (
     <button
       type="button"
       id={'layer-' + id}

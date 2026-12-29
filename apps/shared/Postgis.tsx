@@ -15,11 +15,11 @@ export async function request(input: ModelResult | null,signal: AbortSignal | un
 }
 
 export function Postgis({onWeb,onTable,onClose,query,preferred}: {
-  onWeb: (...args: any[]) => any;
-  onTable?: (...args: any[]) => any;
+  onWeb: (bytes: BlobPart) => void;
+  onTable?: (value: BlobPart) => void;
   onClose: () => void;
-  query: any;
-  preferred?: any;
+  query: (input: ModelResult) => Promise<ModelResult>;
+  preferred?: ModelResult;
 }){
   const t=usePlotText(),active=useRef<AbortController>(null);
   const [enabled,enable]=useState(!!query),[busy,work]=useState(false),[error,warn]=useState('');

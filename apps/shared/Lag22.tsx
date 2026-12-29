@@ -5,12 +5,12 @@ import {usePlotText} from './locale.tsx';
 import {LagFormula69} from './Lag69.tsx';
 
 export function RateWeights22({names=[],value,onChange,required=true,active,open}: {
-  names?: any;
-  value: any;
-  onChange: (...args: any[]) => any;
+  names?: string[];
+  value: string;
+  onChange: (name: string) => void;
   required?: boolean;
-  active?: any;
-  open?: any;
+  active?: string;
+  open?: () => void;
 }){
   const t=usePlotText();
   const version=JSON.stringify([active,names]);
@@ -31,7 +31,7 @@ export function RateWeights22({names=[],value,onChange,required=true,active,open
 export function Lag22({field,settings,change,numeric,client,epoch,project}: {
   field: string;
   settings: ModelResult;
-  change: (...args: any[]) => any;
+  change: (value: ModelResult) => void;
   numeric: ModelResult[];
   client: ModelResult;
   epoch: number;
@@ -62,7 +62,7 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
       change({...reset,name:project?.activeWeights||''});
     }
   },[version]);
-  function check(label: string,id: string,checked: boolean,disabled: boolean,onChange: (...args: any[]) => any){
+  function check(label: string,id: string,checked: boolean,disabled: boolean,onChange: (enabled: boolean) => void){
     return <label className="tool-wide" style={{display:'flex',alignItems:'center',gap:8}}>
       <input id={'calc-'+id} type="checkbox" style={{width:'auto',margin:0}} checked={checked}
         disabled={disabled} onChange={e=>onChange(e.target.checked)}/>{t(label)}
@@ -89,10 +89,10 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
       {' '}<button type="button" onClick={()=>reload(refresh+1)}>{t('Refresh')}</button>
       </>}
     </div>
-      {check('Use row-standardized weights','standard',median?false:standard??!(weighted&&!binary),locked,(standard: ModelResult)=>change({standard}))}
-      {check('Include diagonal of weights matrix','diagonal',median?false:diagonal??kernel,locked,(diagonal: ModelResult)=>change({diagonal}))}
-      {check('Median spatial lag','median',median,kernel,(median: ModelResult)=>change({...reset,median}))}
-      {weighted && !kernel && check('Use binary weights','binary',binary,median,(binary: ModelResult)=>change({...reset,binary}))}
+      {check('Use row-standardized weights','standard',median?false:standard??!(weighted&&!binary),locked,(standard: boolean)=>change({standard}))}
+      {check('Include diagonal of weights matrix','diagonal',median?false:diagonal??kernel,locked,(diagonal: boolean)=>change({diagonal}))}
+      {check('Median spatial lag','median',median,kernel,(median: boolean)=>change({...reset,median}))}
+      {weighted && !kernel && check('Use binary weights','binary',binary,median,(binary: boolean)=>change({...reset,binary}))}
       {entry&&x&&<LagFormula69 {...{field,settings,entry}}/>}
       {entry&&<small className="tool-wide">{t(kernel?'Kernel values include the diagonal.':
         median?'Median excludes the focal value.':weighted&&!binary?'Stored weights apply. The focal value, if included, is added after standardization.':

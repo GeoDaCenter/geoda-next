@@ -1,18 +1,33 @@
 // One active command at a time, including asynchronous file reads. Only
 // intermediate previews are replaceable. Finish/cancel form FIFO barriers.
-type Command = { op: string; epoch?: string | undefined; [key: string]: any };
+interface Command {
+  op: string;
+  epoch?: string | undefined;
+  brush?: {phase: string; owner: number; [key: string]: unknown};
+  spec?: {method?: string; model?: string; job?: {id: string}; [key: string]: unknown};
+  [key: string]: unknown;
+}
 interface Scene {
   tiles?: unknown;
   rowCount: number;
   keys: (string | number)[];
-  theme: {x:string; y:string; field:string; method:string; k:number};
+  theme: {x:string; y:string; field:string; method:string; k:number; breaks:number[]};
   project: {
     layers: {visible:boolean; opacity:number}[];
     camera: number[];
     background: boolean;
   };
 }
-type Reply = Record<string, any>;
+interface Reply {
+  epoch: string;
+  result?: import('../shared/types.ts').ModelResult;
+  checkpoint?: File | null;
+  project?: Scene['project'];
+  scene?: Scene;
+  tiles?: Scene['tiles'];
+  selected?: Uint32Array;
+  [key: string]: unknown;
+}
 interface Job {
   id: number;
   message: Command;
@@ -39,9 +54,9 @@ async function transport(onFatal: (error: Error) => void) {
   function command(message: Command) {
     if (failure) return Promise.reject(failure);
     const { op } = message;
-    if (op === 'brush' && ['preview', 'finish', 'cancel'].includes(message.brush.phase)) {
+    if (op === 'brush' && message.brush && ['preview', 'finish', 'cancel'].includes(message.brush.phase)) {
       const last = queue.at(-1)?.message;
-      if (last?.op === 'brush' && last.brush.owner === message.brush.owner && last.brush.phase === 'preview')
+      if (last?.op === 'brush' && last.brush?.owner === message.brush.owner && last.brush.phase === 'preview')
         queue.pop()!.resolve(null);
     }
     if (op === 'preview' || op === 'finish' || op === 'cancel') {
@@ -108,7 +123,10 @@ export async function connect(initialEpoch=0) {
   let channel = await transport(fail);
   // Rust acknowledges Begin with null. The queue may also drop previews.
   // Operations that require a payload expose a non-null reply to callers.
-  function command(message: Command & {op: 'open' | 'theme' | 'restore' | 'study' | 'ols' | 'weights' | 'save'}): Promise<Reply>;
+  function command(message: Command & {op: 'open' | 'theme'}): Promise<Reply & {scene: Scene}>;
+  function command(message: Command & {op: 'restore'}): Promise<Reply & {selected: Uint32Array}>;
+  function command(message: Command & {op: 'study' | 'ols' | 'weights'}): Promise<Reply & {result: NonNullable<Reply['result']>}>;
+  function command(message: Command & {op: 'save'}): Promise<Reply & {text: string}>;
   function command(message: Command): Promise<Reply | null>;
   async function command(message: Command) {
     if (recovering) throw Error('Restoring the workspace.');
@@ -116,7 +134,7 @@ export async function connect(initialEpoch=0) {
     // A restarted Worker has its own epoch. Translate the window scope with
     // the enclosing command only after checking the renderer's public epoch.
     if(message.op==='study' && message.spec?.method==='tsne' && message.spec.job){
-      const {spec}=message, {job}=spec;
+      const {spec}=message, job=message.spec.job;
       if(!job.id.startsWith(epoch+'/'))throw Error('Expired t-SNE window');
       message={...message,spec:{...spec,job:{...job,id:wireEpoch+job.id.slice(String(epoch).length)}}};
     }
@@ -129,7 +147,7 @@ export async function connect(initialEpoch=0) {
     if (message.op==='study'&&message.spec?.model==='standalone_grid') return result;
     if (message.op === 'open') source = message;
     if ('checkpoint' in result) {
-      source = result.checkpoint && { op: 'open', files: [result.checkpoint] };
+      source = result.checkpoint ? { op: 'open', files: [result.checkpoint] } : null;
       delete result.checkpoint;
     }
     if (result.epoch !== wireEpoch) {
@@ -139,7 +157,7 @@ export async function connect(initialEpoch=0) {
     // Settings replies reuse the existing geometry buffers.
     if (result.project) result.scene = { ...scene, project: result.project, tiles: result.tiles ?? scene.tiles };
     if (result.scene) scene = result.scene;
-    if (result.selected && message.op !== 'preview' && !['preview', 'start'].includes(message.brush?.phase))
+    if (result.selected && message.op !== 'preview' && !['preview', 'start'].includes(message.brush?.phase ?? ''))
       committed = result.selected;
     result.epoch = String(epoch);
     return result;
@@ -159,29 +177,34 @@ export async function connect(initialEpoch=0) {
         return reply;
       }
       const fresh = await replay(source);
-      if (fresh.scene.rowCount !== scene.rowCount || fresh.scene.keys.some((k: string | number, i: number) => k !== scene.keys[i]))
+      if (!fresh.scene || fresh.scene.rowCount !== scene.rowCount || fresh.scene.keys.some((k: string | number, i: number) => k !== scene.keys[i]))
         throw Error('The source rows changed. Reopen the dataset.');
       const { x, y, field, method, k } = scene.theme;
       const themed = await replay({ op: 'theme', x, y, field, method, k });
+      if (!themed.scene) throw Error('Missing restored scene.');
+      const restoredScene = themed.scene;
       const { layers, camera, background } = scene.project;
+      const freshLayers = fresh.scene.project.layers;
+      if (freshLayers.length !== layers.length) throw Error('The source layers changed. Reopen the dataset.');
       async function apply(action: 'visible' | 'opacity' | 'background' | 'camera', value: boolean | number | number[], index = 0) {
         const result = await replay({ op: 'layer', edit: { action, index, value } });
-        themed.scene.project = result.project;
-        if (result.tiles) themed.scene.tiles = result.tiles;
+        if (!result.project) throw Error('Missing restored project.');
+        restoredScene.project = result.project;
+        if (result.tiles) restoredScene.tiles = result.tiles;
       }
       for (const [i, layer] of layers.entries()) {
         for (const key of ['visible', 'opacity'] as const) {
-          if (layer[key] !== fresh.scene.project.layers[i][key]) await apply(key, layer[key], i);
+          if (layer[key] !== freshLayers[i]![key]) await apply(key, layer[key], i);
         }
       }
       if (background !== fresh.scene.project.background) await apply('background', background);
       await apply('camera', camera);
       const state = await replay({ op: 'recover', slots: committed });
-      if (state.selected.length !== committed.length || state.selected.some((v: number, i: number) => v !== committed[i]))
+      if (!state.selected || state.selected.length !== committed.length || state.selected.some((v: number, i: number) => v !== committed[i]))
         throw Error('Selection recovery mismatch.');
       channel = next;
       wireEpoch = state.epoch;
-      scene = themed.scene;
+      scene = restoredScene;
       committed = state.selected;
       return { ...state, scene, epoch: String(++epoch) };
     } catch (error) {

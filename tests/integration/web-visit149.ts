@@ -1,7 +1,7 @@
 import {legendLabel} from '../../apps/shared/Map33.tsx';
 import {compactLegend} from '../../apps/shared/Theme.tsx';
 import {runMenuTest} from './web-menu-driver.ts';
-runMenuTest(async({call}: { call: (...args: any[]) => any })=>{
+runMenuTest(async({call})=>{
   const q=(s: string)=>document.querySelector<HTMLElement>(s)!,frame=()=>new Promise(requestAnimationFrame);
   async function wait(f: () => unknown,label: string){
     for(let i=0;i<360;i++){

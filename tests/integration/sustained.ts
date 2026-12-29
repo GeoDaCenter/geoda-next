@@ -42,7 +42,7 @@ function validateTable(body: HTMLTableSectionElement | null, state: ModelResult)
   }
 }
 // Inspect the actual swap-chain textures after the narrow audit stroke.
-function validateHighlight(frame: ModelResult, target: ModelResult, { scene, selected, bins }: { scene: ModelResult; selected: number[]; bins: any }) {
+function validateHighlight(frame: ModelResult, target: ModelResult, { scene, selected, bins }: { scene: ModelResult; selected: number[]; bins: number[] }) {
   const [cx, cy, zoom] = scene.project?.camera ?? [.5, .5, 1];
   const standard = [[0, zoom * 100, cx * 100, cy * 100], [1, 2, 3], [2]];
   const [kind, a, b, c] = target.view ?? standard[target.rect.kind];
@@ -167,7 +167,7 @@ async function run(ctx: ModelResult) {
   panels.forEach((panel) => visibility.observe(panel));
   check(visible || GEODA_OCCLUDED, JSON.stringify([document.hidden, innerWidth, innerHeight, panels.map(e=>e.getBoundingClientRect()), windows.map(({child})=>[child.screenX, child.screenY, child.innerWidth, child.innerHeight, child.document.hidden,child.devicePixelRatio])]));
 
-  function pointer(type: string, x: number, y: number, tag?: any) {
+  function pointer(type: string, x: number, y: number, tag?: number) {
     // Loading/status rows can reflow after the first paint. The React
     // handler pins its local coordinates at pointerdown. Do the same for
     // the detached-window bridge and verify the actual gesture extent.
@@ -230,7 +230,7 @@ async function run(ctx: ModelResult) {
       return fingerprint(frame.pixels);
     });
   };
-  const pixels: {before:any[]; wide?:any[]; after?:any[]; identicalCopies?:number} | undefined = GEODA_PIXEL_CHECK ? { before: await hashes() } : undefined;
+  const pixels: {before:unknown[]; wide?:unknown[]; after?:unknown[]; identicalCopies?:number} | undefined = GEODA_PIXEL_CHECK ? { before: await hashes() } : undefined;
   await post({ phase: 'warmup' });
   for (let i = 0; i < 6; i++) {
     pointer('down', 64, 48);
@@ -270,7 +270,7 @@ async function run(ctx: ModelResult) {
   }
   const table = new MutationObserver(tableReady);
   table.observe(body, { attributes: true, attributeFilter: ['data-rev'] });
-  ctx.observe(({ state, tag: i, completed, depth }: { state: ModelResult; tag: any; completed: ModelResult; depth: number }) => {
+  ctx.observe(({ state, tag: i, completed, depth }: { state: ModelResult; tag: number; completed: ModelResult; depth: number }) => {
     check(Number.isInteger(i) && i >= 0 && i < frames && i > (samples.at(-1)?.i ?? -1),
       'Missing or stale input tag ' + i);
     const sample: Record<string,number | null> = { i, start: starts[i], gpu: null, dom: null, count: state.selected.length };

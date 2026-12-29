@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {SelectionMode, ModelResult, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {Band64,ReferenceRate,rateHeading64} from './RatePair64.tsx';
 import {compare124} from './rates124.mjs';
@@ -8,12 +8,12 @@ import {usePlotText} from './locale.tsx';
 export function PairControls124({weightNames=[],kind,source,choose,current,busy,reset,compare}: {
   weightNames?: string[];
   kind: string;
-  source: any;
-  choose: (...args: any[]) => any;
-  current: any;
+  source: string;
+  choose: (name: string) => void;
+  current: string;
   busy: boolean;
-  reset: any;
-  compare: any;
+  reset: () => Promise<void>;
+  compare: boolean;
 }){
   const t=usePlotText();
   return <>
@@ -34,16 +34,16 @@ export function PairControls124({weightNames=[],kind,source,choose,current,busy,
 }
 
 export function Pair124({raw,kind,source,result,classification,selected,onSelect,mode,children,label}: {
-  raw: any;
-  kind: any;
-  source: any;
-  result: any;
-  classification: any;
-  selected?: any;
+  raw: ModelResult;
+  kind: string;
+  source: string;
+  result: ModelResult;
+  classification: string;
+  selected: Set<number>;
   onSelect: SelectSlots;
-  mode?: any;
+  mode: SelectionMode;
   children: React.ComponentProps<typeof ReferenceRate>['children'];
-  label: any;
+  label: (label: string) => string;
 }){
   const {changes,transitions,correlation,different}=useMemo(()=>compare124(raw,result),[raw,result]);
   const t=usePlotText(),heading=rateHeading64(classification,t);

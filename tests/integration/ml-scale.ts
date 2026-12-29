@@ -3,7 +3,7 @@ import { connect } from '../../apps/web/client.ts';
 const post = (body: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(body) });
 async function run() {
   const core = await connect();
-  const recipe = await (await fetch('./study.json')).json();
+  const recipe: Record<string, Record<string, unknown>> = await (await fetch('./study.json')).json();
   const file = new File([await (await fetch('./rook.geojson')).blob()], 'rook.geojson');
   const t0 = performance.now();
   const { epoch, scene } = await core.open([file]);

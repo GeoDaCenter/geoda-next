@@ -1,23 +1,26 @@
 import type {ModelResult} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
-export function runProjectTest(visit: (...args: any[]) => any){
+export function runProjectTest(visit: (actions: Awaited<ReturnType<typeof driver>>) => unknown){
 const registry=new Map();
 const host={registerTool:(t: ModelResult)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
 Object.defineProperty(document,'modelContext',{value:host,configurable:true});
-async function run(){
+async function driver(){
   await mount();
   let project: Blob;
   const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
-  return visit({
-    drive:(_: unknown,fn: (...args: any[]) => any,step: number)=>fn(step),
-    toolbar:(fn: (...args: any[]) => any)=>fn(),
+  return {
+    // Desktop-only hooks are absent in the browser. CommonJS infers
+    // destructured parameters as required even for guarded hooks.
+    menu: undefined, pairFile: undefined, info: undefined, capture: undefined, fileChoice: undefined, mergeDatabase: undefined, gridDatabase: undefined, folderFiles: undefined, fixture: undefined, clipboardProbe: undefined, rightClickLayer: undefined, captureOnly: undefined,
+    drive:(_: unknown,fn: (step: number) => unknown,step: number)=>fn(step),
+    toolbar:(fn: () => unknown)=>fn(),
     async call(name: string,args: ModelResult){
       const reply=await registry.get(name).execute(args);
       if(reply.isError)throw Error(reply.content[0].text);
       const image=reply.content.find((c: ModelResult)=>c.type==='image'&&['image/png','image/bmp','image/svg+xml'].includes(c.mimeType));
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
-    async exportFormat(name: string,wait: (...args: any[]) => any,aggregate: boolean | 'dummy' | 'validation' | 'report' | 'time'=false){
+    async exportFormat(name: string,wait: (ready: () => boolean, label: string) => Promise<void>,aggregate: boolean | 'dummy' | 'validation' | 'report' | 'time'=false){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click,blobs=new Map();
       let file!: File;
       try{
@@ -35,7 +38,7 @@ async function run(){
         return btoa(Array.from(new Uint8Array(await file.arrayBuffer()),v=>String.fromCharCode(v)).join(''));
       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
     },
-    async exportPair(wait: (...args: any[]) => any,file='November.gpkg',signature='SQLite'){
+    async exportPair(wait: (ready: () => boolean, label: string) => Promise<void>,file='November.gpkg',signature='SQLite'){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       const blobs=new Map(),files=new Map();
       try{
@@ -51,7 +54,7 @@ async function run(){
         if(await project.slice(8,12).text()!=='DUCK'||await files.get(file).slice(0,signature.length).text()!==signature)throw Error('Format');
       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
     },
-    async save(wait: (...args: any[]) => any,prompt: string){
+    async save(wait: (ready: () => boolean, label: string) => Promise<void>,prompt: string){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
       try{
         URL.createObjectURL=function(blob){
@@ -78,7 +81,7 @@ async function run(){
       (input as HTMLInputElement).files=list.files;
       input.dispatchEvent(new Event('change',{bubbles:true}));
     }
-  });
+  };
 }
-run().catch(e=>({error:String(e.stack||e)})).then(r=>fetch(location.pathname,{method:'POST',body:JSON.stringify(r)}));
+driver().then(actions => visit(actions)).catch(e=>({error:String(e.stack||e)})).then(r=>fetch(location.pathname,{method:'POST',body:JSON.stringify(r)}));
 }

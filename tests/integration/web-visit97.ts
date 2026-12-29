@@ -1,7 +1,6 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit97} from './visit97.cjs';
-exercise((h: ModelResult)=>visit97({...h,file:(_: unknown,run: (...args: any[]) => any)=>run(),async command(id: string){
+exercise(h=>visit97({...h,file:(_: unknown,run: () => unknown)=>run(),async command(id: string){
   async function click(sel: string){
     for(let i=0;i<300;i++){
       const el=document.querySelector<HTMLElement>(sel);

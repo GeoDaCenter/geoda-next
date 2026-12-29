@@ -15,9 +15,9 @@ export function plotDimensions(box: {width:number; height:number},{width,height,
 }
 
 export function ImageDimensions({box,close,save,initialWidth=1000,children}: {
-  box: any;
-  close: (...args: any[]) => any;
-  save: any;
+  box: {width: number;height: number;[key: string]: unknown};
+  close: () => void;
+  save: (size:{width: number; height: number; dpi: number}) => void;
   initialWidth?: number;
   children?: React.ReactNode;
 }){

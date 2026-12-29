@@ -6,8 +6,8 @@ import {typeNames} from './Variable17.mjs';
 export function InsertPosition({id,fields,position,choose}: {
   id: string;
   fields: string[];
-  position: any;
-  choose: (...args: any[]) => any;
+  position: string;
+  choose: (name: string) => void;
 }){
   const t=usePlotText();
   return <label className="full tool-wide">{t('Insert before')}
@@ -23,15 +23,15 @@ export function InsertPosition({id,fields,position,choose}: {
 export function Result117({fields,field,setField,group,target,choose,random}: {
   fields: string[];
   field: string;
-  setField: (...args: any[]) => any;
-  group: any;
-  target: ModelResult | null;
-  choose: (...args: any[]) => any;
-  random: any;
+  setField: (name: string) => void;
+  group: boolean;
+  target: {kind:string;digits:string;position:string} | null;
+  choose: (value: typeof target) => void;
+  random: boolean;
 }){
   const t=usePlotText();
   const current=group?null:target;
-  const change=(patch: ModelResult)=>choose({...target,...patch});
+  const change=(patch: ModelResult)=>choose({...target!,...patch});
   return <>
     <div className="tool-wide" style={{display:'flex',gap:9,alignItems:'flex-end'}}>
       <label style={{flex:1,minWidth:0}}>{group?t('Target · New time group'):t('Result · New field')}

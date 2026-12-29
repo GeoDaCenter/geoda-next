@@ -1,23 +1,23 @@
-import type {SelectSlots, RunModel} from './types.ts';
+import type {ModelResult, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {useSvgNavigation} from './CartogramNavigation.tsx';
 import {useLisaBase} from './LisaBase.tsx';
 import {useLisaLayers} from './LisaLayers.tsx';
 
 export function MapViewport({children,settings,allowTiles,onNavigation,geo,epoch,owner,run,warn,keys,selected,onSelect,images,ready=true}: {
-  children: (viewport: any) => React.ReactNode;
-  settings?: any;
-  allowTiles?: any;
-  onNavigation?: (...args: any[]) => any;
-  geo: any;
-  epoch: any;
-  owner: any;
+  children: (viewport: ModelResult) => React.ReactNode;
+  settings?: ModelResult;
+  allowTiles?: boolean;
+  onNavigation?: (value: ModelResult) => void;
+  geo: ModelResult;
+  epoch: number;
+  owner: string;
   run: RunModel;
-  warn: any;
-  keys: any;
-  selected: any;
+  warn: ModelResult;
+  keys: string[];
+  selected: number[];
   onSelect: SelectSlots;
-  images: any;
+  images: ModelResult;
   ready?: boolean;
 }){
   const [camera,setCamera]=useState(settings?.camera??[.5,.5,1]);

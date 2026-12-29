@@ -43,11 +43,11 @@ export function PlotDialog({title,close,children,className=''}: {
 
 export function PrecisionDialog({axes,digits,fixed,max=9,apply,close}: {
   axes?: boolean;
-  digits: any;
-  fixed: any;
+  digits: number;
+  fixed: boolean;
   max?: number;
-  apply: any;
-  close: (...args: any[]) => any;
+  apply: (digits: number, fixed: boolean) => void;
+  close: () => void;
 }){
   const t=usePlotText();
   const title=t(axes?'Set Display Precision on Axes':'Set Display Precision');
@@ -68,7 +68,7 @@ export function PrecisionDialog({axes,digits,fixed,max=9,apply,close}: {
   </PlotDialog>;
 }
 
-export function LowessDialog({settings,apply,close}: { settings: ModelResult; apply: (...args: any[]) => any; close: () => void }){
+export function LowessDialog({settings,apply,close}: { settings: ModelResult; apply: (patch: typeof smoothDefaults) => void; close: () => void }){
   const t=usePlotText(),[help,show]=useState(false);
   const title=t('LOWESS Smoother Parameters');
   const [draft,edit]=useState(settings);
@@ -97,11 +97,13 @@ export function LowessDialog({settings,apply,close}: { settings: ModelResult; ap
 
 // Use the same PNG encoder as Copy and Save. Tools return image data,
 // never write the system clipboard. Scope reads to a live study window.
-export function usePlotPng(epoch: number,owner: string,ready: boolean,render: (...args: any[]) => any,renderBmp?: any,renderSvg?: any){
+type RenderPlot = (part: string, size: {width: number; height: number; dpi: number}, layout?: ModelResult) => Blob | Promise<Blob> | undefined;
+
+export function usePlotPng(epoch: number,owner: string,ready: boolean,render: RenderPlot,renderBmp?: RenderPlot,renderSvg?: RenderPlot){
   useLayoutEffect(()=>{
     if(!ready||owner==null)return;
     return registerLisaMap(epoch+'/'+owner,'plot',{
-      async read({part,size,format,layout}: { part: any; size: number; format: string; layout: any }){
+      async read({part,size,format,layout}: { part: string; size: {width: number; height: number; dpi: number}; format: string; layout: ModelResult }){
         const bmp=format==='bmp',svg=format==='svg';
         const draw=svg?renderSvg:bmp?renderBmp:render;
         const blob=await draw?.(part,size,layout);

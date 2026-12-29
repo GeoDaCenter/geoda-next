@@ -4,7 +4,7 @@ import {usePlotText} from './locale.tsx';
 
 const fmt=(x: number)=>Number.isFinite(x)?String(+x.toPrecision(6)):'—';
 
-function conclusion({i,p,expected,z,permutations}: { i: number; p: any; expected: any; z: any; permutations: number },alpha: number){
+function conclusion({i,p,expected,z,permutations}: { i: number; p: number; expected: number; z: number; permutations: number },alpha: number){
   if(!Number.isFinite(z))return ['undefined','The simulations have no spread. A standardized comparison is unavailable.'];
   if(1/(permutations+1)>alpha)return ['resolution','Increase the number of permutations to test at this significance level.'];
   if(p>alpha||i===expected)return ['inconclusive','Insufficient evidence to reject spatial randomness at this level.'];
@@ -14,11 +14,11 @@ function conclusion({i,p,expected,z,permutations}: { i: number; p: any; expected
 
 export function Interpret72({result,random,alpha,level,kept,update}: {
   result: ModelResult;
-  random: any;
+  random: ModelResult;
   alpha: number;
-  level: (...args: any[]) => any;
+  level: (index: number) => void;
   kept: ModelResult[];
-  update: (...args: any[]) => any;
+  update: (value: ModelResult[]) => void;
 }){
   const t=usePlotText();
   const {p,expected,z,permutations,seed}=random;
@@ -69,8 +69,8 @@ export function Interpret72({result,random,alpha,level,kept,update}: {
 }
 
 export function Boundary72({boundary,dynamic,onSelect,mode}: {
-  boundary: any;
-  dynamic: any;
+  boundary: ModelResult;
+  dynamic: ModelResult;
   onSelect: SelectSlots;
   mode: SelectionMode;
 }){

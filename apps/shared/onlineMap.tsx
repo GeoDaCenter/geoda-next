@@ -13,7 +13,7 @@ export function enableTiles(epoch: number){
 }
 let frameId=0;
 // Opacity affects the overlay only. Keep the existing tiles during live edits.
-function tileStyle({transparency,...style}: { transparency: any; [attribute: string]: any }){return style}
+function tileStyle({transparency,...style}: { transparency: ModelResult; [attribute: string]: unknown }){return style}
 const sourceFor=(p: ModelResult)=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,tileStyle(p.baseMap)]):'';
 export function currentFrame(project: ModelResult,preview=false){
   return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
@@ -37,11 +37,11 @@ function load(){
 }
 
 export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=false}: {
-  project: any;
-  epoch: any;
-  redraw?: (...args: any[]) => any;
-  local?: any;
-  viewport?: any;
+  project: ModelResult;
+  epoch: number;
+  redraw?: () => void;
+  local?: ModelResult;
+  viewport?: number[] | null;
   producerOnly?: boolean;
 }){
   const t=usePlotText();
@@ -49,12 +49,12 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
   const isolated=!!local;
-  const receive=useRef<any>(undefined);
+  const receive=useRef<(value: ModelResult | null) => void>(undefined);
   receive.current=local?.receive;
   const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source));
   const [attempt,retry]=useState(0),[state,status]=useState('offline');
   const [problem,describe]=useState('');
-  const ref=useRef<HTMLDivElement>(null),camera=useRef<any>(undefined),render=useRef<any>(undefined);
+  const ref=useRef<HTMLDivElement>(null),camera=useRef<ModelResult | null>(undefined),render=useRef<() => void>(undefined);
   const key=keyFor(project);
   const [width,height,fitWidth]=viewport||[];
   // Include a border for dragging. Respect the native PNG bridge's 3072px
@@ -79,7 +79,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     };
   },[]);
   useEffect(()=>{
-    if(isolated)receive.current(null);
+    if(isolated)receive.current!(null);
     else if(frame && (!allowed || !active || frame.epoch!==epoch || !currentFrame(project,true))){
       frame=null;render.current?.();
     }
@@ -92,8 +92,8 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
     const zoom=Math.max(0,Math.min(18,Math.log2(pixelsPerRadian*z*tau/512)));
     const center:[number,number]=[(ox+w*u)*360/tau,Math.atan(Math.sinh(-oy-h*v))*360/tau];
     status('loading');
-    function fallback(e?: any){
-      if(!canceled){status('fallback');describe(e?.message||'timeout');console.warn('MapLibre',e?.message||'Tiles unavailable');}
+    function fallback(e?: unknown){
+      if(!canceled){status('fallback');describe((e as Error | undefined)?.message||'timeout');console.warn('MapLibre',(e as Error | undefined)?.message||'Tiles unavailable');}
     }
     async function draw(){
       try{
@@ -150,7 +150,7 @@ export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=fals
           if(canceled)return;
           window.geo.mapFrame(epoch,source,project.camera,bounds,bytes);
         }
-        if(isolated)receive.current({key,bounds,image,url:image.toDataURL()});
+        if(isolated)receive.current!({key,bounds,image,url:image.toDataURL()});
         else frame={key,bounds,image,epoch,source:sourceFor(project),id:++frameId};
         status('ready');
         render.current?.();

@@ -32,7 +32,7 @@ function meanRange(periods: ModelResult[],all: boolean){
 function RangeDialog({axis,limits:custom,apply,close}: {
   axis: ModelResult;
   limits: ModelResult[];
-  apply: (...args: any[]) => any;
+  apply: (slots: number[]) => void;
   close: () => void;
 }){
   const t=usePlotText();
@@ -169,7 +169,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
   }
   React.useLayoutEffect(()=>{
     if(!current||!report)return;
-    return registerLisaMap(epoch+'/'+owner,'averages',{async read({offset=0,limit=50,results=false,showReport,revision:expected,format}: { offset?: number; limit?: number; results?: boolean; showReport: any; revision: string; format: string }){
+    return registerLisaMap(epoch+'/'+owner,'averages',{async read({offset=0,limit=50,results=false,showReport,revision:expected,format}: { offset?: number; limit?: number; results?: boolean; showReport: ModelResult; revision: string; format: string }){
       if(String(revision)!==expected)throw Error('Selection changed');
       const panel=makePanel(results);
       const output={revision,report,reportText:reportText(snapshot(),t)};
@@ -202,7 +202,7 @@ export function Averages20({epoch,owner,data,time,selected,run,onClose,onStatist
     {panel&&<div className="xp-root" style={{display:'contents'}}>
     {panel==='range'&&<RangeDialog axis={yAxis} limits={limits} close={()=>edit('')} apply={v=>{range(v);edit('')}}/>}
     {panel==='precision'&&<PrecisionDialog digits={precision} fixed={axisFixed} max={6}
-      apply={(v: number,f: string)=>{digits(v);setAxisFixed(f)}} close={()=>edit('')}/>}
+      apply={(v,f)=>{digits(v);setAxisFixed(f)}} close={()=>edit('')}/>}
     </div>}
     <style>{css}</style>
     {error&&<div role="alert">{error}</div>}

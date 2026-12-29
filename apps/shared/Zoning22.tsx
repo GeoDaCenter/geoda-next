@@ -29,10 +29,10 @@ const labels={greedy:'AZP',tabu:'Tabu',tabu50:'Tabu 50 / 25',sa:'SA',sa5:'SA · 
 export function ZoningSettings({kind,data,chapter,params,change,schc}: {
   kind: string;
   data: StudyData;
-  chapter: any;
+  chapter: boolean;
   params: ModelResult;
-  change: (...args: any[]) => any;
-  schc: any;
+  change: (value: ModelResult, enabled: boolean) => void;
+  schc: boolean;
 }){
   const t=usePlotText();
   const variable=kind==='maxp';
@@ -63,7 +63,7 @@ export function ZoningSummary({labelFor,result:r,data,selected,onSelect,run,kind
   onSelect: SelectSlots;
   run: RunModel;
   kind: string;
-  output: any;
+  output: [string, (value: string) => void];
 }){
   const t=usePlotText();
   return <>

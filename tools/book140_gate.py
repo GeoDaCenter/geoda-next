@@ -12,11 +12,9 @@ IMAGES=['mds140','pca140','regression140']
 
 def picker(r, *, legacy=False):
     initial=dict(pca=0,mds=0,tsne=0,kmeans=0,kmedians=0,ward=2,pam=0,spectral=0,
-                 azp=3,maxp=3,skater=3,schc=3,redcap=3,scmeans=3,regression=1,colocation=2)
-    if not r.recorded(140,'native-visit140'):
-        initial.update(azp=0,maxp=0,colocation=0)
+                 azp=0,maxp=0,skater=3,schc=3,redcap=3,scmeans=3,regression=1,colocation=0)
     if legacy:
-        initial.update(pca=16,mds=2,tsne=3,kmeans=16,kmedians=16,pam=3,spectral=3)
+        initial.update(pca=16,mds=2,tsne=3,kmeans=16,kmedians=16,pam=3,spectral=3,azp=3,maxp=3,colocation=2)
     counts=dict(regression=50,colocation=16)
     expected={k:dict(n=counts.get(k,51),initial=v) for k,v in initial.items()}
     check(r[NAMES[0]]==dict(passed=True,**expected),'eligible variables and initial selection')

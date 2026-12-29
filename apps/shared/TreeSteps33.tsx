@@ -85,7 +85,7 @@ export function TreeSteps33({result:r,keys,onSelect}: { result: ModelResult; key
           </td>)}
         </tr>)}</tbody></table>:<table aria-label="Candidate cuts">
           <thead><tr><th>{t("Edge")}</th><th>{t("Side A")}</th><th>SS(A)</th><th>{t("Side B")}</th><th>SS(B)</th><th>{t("Reduction")}</th></tr></thead>
-          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: any; a: any; b: any; sa: any; sb: any; reduction: any; eligible: any })=>
+          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible}: { edge: string; a: number[]; b: number[]; sa: number; sb: number; reduction: number; eligible: ModelResult })=>
             <tr key={id} data-picked={round.edge===id} data-eligible={eligible}>
               <th><button type="button" className="plain33" onClick={()=>select(edge(id))}>{edge(id).map((i: number)=>keys[i]).join(' – ')}</button></th>
               <td>{side(a,'A')}</td><td>{number(sa)}</td>

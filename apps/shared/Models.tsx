@@ -200,7 +200,7 @@ function methodNote(result: ModelResult) {
     fmt(solver.relative_residual)
   );
 }
-const heading=(model: string,options?: any,t=(s: string)=>s)=>model==='ward' && options ? t(models.ward)+' · '+t(describe(options)[0]) : t(titles[model as keyof typeof titles]);
+const heading=(model: string,options?: Parameters<typeof describe>[0],t=(s: string)=>s)=>model==='ward' && options ? t(models.ward)+' · '+t(describe(options)[0]) : t(titles[model as keyof typeof titles]);
 function predictionRows(t: ModelResult) {
   return [['Observed', t.actpos, t.actneg], ['Predicted', t.predpos, t.predneg],
     ['Correctly predicted', t.truepos, t.trueneg], ['Wrongly predicted', t.falseneg, t.falsepos]];
@@ -320,7 +320,7 @@ function Numbers({ result: r }: { result: ModelResult }) {
     </dl>
   );
 }
-function Probability({ value }: { value: any }) {
+function Probability({ value }: { value: number }) {
   return (
     <td title={value == null ? 'Unavailable' : String(value)} className={Number.isFinite(value) && value <= 0.05 ? 'md-sig' : ''}>
       {fmt(value)}
@@ -436,17 +436,17 @@ function scale([lo, hi]: number[], a:number, b:number) {
 // A fixed-size backing layer replaces one DOM node per row. The selected
 // overlay uses original row slots so no thinning changes membership.
 function Raster({ shapes, points, labels, selected, onSelect, onPreview, onCancel }: {
-  shapes?: any;
-  points?: any;
-  labels: any;
-  selected: any;
+  shapes?: (string | number[] | null)[];
+  points?: {i: number; a: number; b: number}[];
+  labels: number[] | undefined;
+  selected: Set<number>;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const h = points ? 235 : 250;
-  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel }, pick);
+  const brush = useMapBrush(shapes!, { onSelect, onPreview, onCancel }, pick);
   const layer = useMemo(() => {
     const base = document.createElement('canvas');
     base.width = 1500;
@@ -467,7 +467,7 @@ function Raster({ shapes, points, labels, selected, onSelect, onPreview, onCance
     if (points) {
       for (const p of points) rows[p.i] = [p.a, p.b];
     } else {
-      shapes.forEach((shape: string | number[], i: number) => {
+      shapes!.forEach((shape: string | number[] | null, i: number) => {
         if (shape) rows[i] = Array.isArray(shape) ? shape : new Path2D(shape);
       });
     }
@@ -522,23 +522,23 @@ function Raster({ shapes, points, labels, selected, onSelect, onPreview, onCance
       id={points ? undefined : 'model-chart'}
       className={points ? 'md-cloud' : 'md-map'}
       aria-label={points ? 'Observations' : 'Cluster Map'}
-      data-slots={points?.length ?? shapes.length}
+      data-slots={points?.length ?? shapes!.length}
       {...(points ? {} : brush.bind)}
     />
   );
 }
 function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview, onCancel, chartId }: {
-  keys: any;
-  x: any;
-  y: any;
-  xName: any;
-  yName: any;
-  labels?: any;
-  selected: any;
+  keys: string[];
+  x: number[];
+  y: number[];
+  xName: string;
+  yName: string;
+  labels?: number[];
+  selected: Set<number>;
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  chartId: any;
+  chartId: string;
 }) {
   const [xb, yb, points] = useMemo(() => {
     const xb = box(x),
@@ -574,7 +574,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
   const dense = points.length > 3000;
   const marks = dense
     ? []
-    : points.map(({ key, i, a, b }: { key: string; i: number; a: any; b: any }) => (
+    : points.map(({ key, i, a, b }: { key: string; i: number; a: number; b: number }) => (
         <circle
           key={i}
           data-slot={i}
@@ -757,17 +757,17 @@ export function buildGeometry(geometry: ModelResult) {
   );
 }
 export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, result: r, selected, onSelect, onPreview, onCancel, onCut, onReorder }: {
-  labelFor?: any;
-  tree?: any;
-  mapStyle?: any;
-  data: any;
-  result: any;
-  selected: any;
+  labelFor?: (field: string) => string;
+  tree?: ModelResult | false | null;
+  mapStyle?: ModelResult;
+  data: ModelResult;
+  result: ModelResult;
+  selected: Set<number>;
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
   onCut?: (k: number) => void;
-  onReorder?: (...args: any[]) => any;
+  onReorder?: (from: number, to: number) => void;
 }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const t=usePlotText();
@@ -779,7 +779,7 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
   }, [r]);
   return (
     <>
-      <div hidden={tree&&tree.page!=='map'} className={shapes.length?'cluster-map-panel':undefined}>
+      <div hidden={!!tree&&tree.page!=='map'} className={shapes.length?'cluster-map-panel':undefined}>
       {shapes.length > 0 ? (
         <>
           <h3>{t('Cluster Map')}</h3>
@@ -799,7 +799,7 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
               viewBox="0 0 500 250"
               aria-label="Cluster Map"
             >
-              {shapes.map((shape: string | number[], i: number) => {
+              {shapes.map((shape: string | number[] | null, i: number) => {
                 if (!shape) return null;
                 const style = {
                   stroke: selected.has(i)?highlight:'white',
@@ -868,8 +868,8 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
       {r.merges?.length>0&&r.options?.linkage&&<SensitiveCut55 key={data.name+":"+r.n} result={r} onSelect={onSelect}/>}
       {r.loss?.contributions && <Dissimilarity103 result={r} keys={data.keys} {...{selected,onSelect,onCut}}/>}
       {r.steps && <TreeSteps33 key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
-      <h3 hidden={tree&&tree.page!=='summary'}>{t('Cluster centers · original units')}</h3>
-      <section hidden={tree&&tree.page!=='summary'} className="md-scroll">
+      <h3 hidden={!!tree&&tree.page!=='summary'}>{t('Cluster centers · original units')}</h3>
+      <section hidden={!!tree&&tree.page!=='summary'} className="md-scroll">
         <table>
           <thead>
             <tr>
@@ -896,7 +896,7 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
   );
 }
 
-function ReportSections({result,report,tree}: { result: ModelResult; report: ModelResult; tree: ModelResult | null | false }){
+function ReportSections({result,report,tree}: { result: ModelResult; report: ModelResult; tree: ModelResult | false | null }){
   const t=usePlotText();
   const links=cutsOnly(result)?[['#model-cuts','Cuts']]:result.labels
     ? [['#model-chart','Cluster Map'],...(result.merges?.length?[['.md-tree','Dendrogram'],['.md-metrics','Summary']]:[])]
@@ -919,23 +919,23 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
   epoch: number;
   labelFor: (field: string) => string;
   tree: ModelResult | false | null;
-  mapStyle: any;
-  output: any;
+  mapStyle: ModelResult;
+  output: [string, (value: string) => void];
   data: StudyData;
-  reportData: any;
-  onRefit?: (...args: any[]) => any;
+  reportData: ModelResult;
+  onRefit?: (point: ModelResult) => void;
   selected: Set<number>;
   onSelect: SelectSlots;
-  changed: any;
+  changed: boolean | null;
   onPreview: SelectSlots;
   onCancel: () => void;
   onCut?: (k: number) => void;
   run: RunModel;
-  onReorder?: (...args: any[]) => any;
+  onReorder?: (from: number, to: number) => void;
 }) {
   const t=usePlotText();
   const { result: r, config } = reportData;
-  const partition=config.model==='ward'||partitions.includes(config.model),downloadReport=useRef<ModelResult>(null);
+  const partition=config.model==='ward'||partitions.includes(config.model),downloadReport=useRef<HTMLButtonElement>(null);
   const text=useMemo(()=>partition?partitionText(data.name,config,r,labelFor,t):null,
     [partition,data.name,config,r,labelFor,t]);
   const [eqIndex,setEqIndex]=useState(0);
@@ -983,7 +983,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
       {!cutsOnly(r)&&<Numbers result={r} />}
       {partition&&(!tree||tree.page==='summary')&&<details data-partition-report="">
         <summary>{t('Cluster summary')}</summary>
-        <ReportTextArea title={t('Cluster summary')} saveRef={downloadReport} name={config.model+'-report'} text={text} epoch={epoch} height={310}/>
+        <ReportTextArea title={t('Cluster summary')} saveRef={downloadReport} name={config.model+'-report'} text={text!} epoch={epoch} height={310}/>
       </details>}
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary labelFor={labelFor} keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
       {cutsOnly(r)?<section id="model-cuts">
@@ -1034,11 +1034,11 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
 }
 
 export function Models({ time:periods,epoch, view, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
-  time: any;
+  time: ModelResult;
   epoch: number;
   view: ModelResult;
   record: RecordView;
-  initialFit: any;
+  initialFit: ModelResult;
   kind: string;
   data: StudyData;
   selected: number[];
@@ -1184,7 +1184,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [unit, setUnit] = useState(opts.unit??'');
   const [time, setTime] = useState(opts.time??'');
   const [suffix, setSuffix] = useState(opts.key_time_suffix??false);
-  const [coords, setCoords] = useState(opts.coords??['', '']);
+  const [coords, setCoords] = useState<string[]>(opts.coords??['', '']);
   const [neighbors, setNeighbors] = useState(opts.neighbors??10);
   const [transform, setTransform] = useState(opts.transform??'exponential');
   const [spatialTests,setSpatialTests]=useState(opts.spat_diag??opts.lm_tests??false);
@@ -1278,7 +1278,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none' || defaultImpacts(model)==='simple') && {spat_impacts:impacts}),
   };
   const available = names.filter((name: string) => name !== y && !x.includes(name));
-  const fieldSelect = (id: string, title: string, value: number, set: (...args: any[]) => any, fields: string[], placeholder='Select field') => (
+  const fieldSelect = (id: string, title: string, value: string, set: (name: string) => void, fields: string[], placeholder='Select field') => (
     <select id={'model-' + id} aria-label={title} value={value} onChange={e => set(e.target.value)}>
       <option value="">{placeholder}</option>
       {fields.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -1441,7 +1441,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       setBusy(false);
     }
   }
-  async function execute(e?: any,order?: any) {
+  async function execute(e?: React.SubmitEvent<HTMLFormElement>,order?: number[]) {
     e?.preventDefault();
     if(busy||!x.length)return;
     // Only a deliberate submit can publish. Refits on project restore are read-only.
@@ -1599,7 +1599,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                 <>
                   {(!advanced || model==='gmm_error' || system || jointDurbin) && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
-                    {fieldSelect('regimes', 'Regime field', regimes, (value: number)=>{
+                    {fieldSelect('regimes', 'Regime field', regimes, (value)=>{
                       setRegimes(value);
                       if(!system){
                         setMixed(!!value&&!['ols','slx'].includes(model));
@@ -1639,9 +1639,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                       {wideRows.map((row: ModelResult,i: number)=>{
                         const update=(patch: ModelResult)=>setWideRows((rows: ModelResult[])=>rows.map((r,j)=>j===i?{...r,...patch}:r));
                         return <fieldset key={i}><legend>Period {i+2}</legend>
-                          <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome: ModelResult)=>update({outcome}),names)}</label>
+                          <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
                           {x.map((v: number,j: number)=><label key={v}>{v}{fieldSelect('wide-x-'+i+'-'+j,v+' '+(i+2),row.inputs[v]||'',
-                            (c: number)=>update({inputs:{...row.inputs,[v]:c}}),names)}</label>)}
+                            c=>update({inputs:{...row.inputs,[v]:c}}),names)}</label>)}
                           {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_: unknown,j: number)=>i!==j))}>Remove period</button>}
                         </fieldset>;
                       })}
@@ -1662,7 +1662,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                   {model === 'nslx' && <>
                     <label className="md-flag"><input type="checkbox" checked={arc} onChange={e=>setArc(e.target.checked)}/>Great-circle distances</label>
                     {(arc?['Longitude','Latitude']:['Easting', 'Northing']).map((label,i) => <label key={label}>{label}
-                      {fieldSelect('coord-' + i, label, coords[i], (value: number) => setCoords(coords.map((v: number,j: number) => i === j ? value : v)), names)}
+                      {fieldSelect('coord-' + i, label, coords[i], (value) => setCoords(coords.map((v,j) => i === j ? value : v)), names)}
                     </label>)}
                     <label>Neighbors
                       <input id="model-neighbors" type="number" min={transform==="power"?2:1} max={data.keys.length-1} required value={neighbors} onChange={e => setNeighbors(e.target.value)}/>
@@ -1779,7 +1779,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                   {system && <>
                     {equations.map((eq: ModelResult,i: number)=><fieldset key={i}>
                       <legend>Equation {i+2}</legend>
-                      <label>Dependent variable{fieldSelect('eq-'+i,'Dependent variable '+(i+2),eq.y,(v: number)=>updateEquation(i,{y:v}),names)}</label>
+                      <label>Dependent variable{fieldSelect('eq-'+i,'Dependent variable '+(i+2),eq.y,(v)=>updateEquation(i,{y:v}),names)}</label>
                       {['x',...(systemIV?['yend','q']:[])].map(k=><VariablePicker key={k} id={'model-eq-'+i+'-'+k}
                         title={{x:'Covariates',yend:'Endogenous variables',q:'Excluded instruments'}[k]}
                         columns={names.filter((v: string)=>v!==eq.y)} fields={eq[k]} onChange={cols=>updateEquation(i,{[k]:cols})}

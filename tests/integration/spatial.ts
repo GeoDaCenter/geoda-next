@@ -111,8 +111,8 @@ async function verify(ctx: ModelResult, places: ModelResult) {
   };
   // Distinguish the line through the origin from the zero axes and grid.
   // Probe many locations since selected point glyphs can cover the line.
-  const lineHits = (f: (...args: any[]) => any, color: number[]) =>
-    Array.from({ length: 81 }, (_, i) => (i + 10) / 100).filter((x) => close(sample(3, ...f(x) as [number,number]), color))
+  const lineHits = (f: (x: number) => [number,number], color: number[]) =>
+    Array.from({ length: 81 }, (_, i) => (i + 10) / 100).filter((x) => close(sample(3, ...f(x)), color))
       .length;
   check(lineHits((x: number) => [x, 0.5], [107, 125, 140]) > 15, 'Moran horizontal origin');
   check(lineHits((y: number) => [0.5, y], [107, 125, 140]) > 15, 'Moran vertical origin');

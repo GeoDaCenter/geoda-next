@@ -49,8 +49,8 @@ export function SneProgress({task,data,fields,selected,style,pointColors}: {
   data: StudyData;
   fields: string[];
   selected: Set<number>;
-  style: any;
-  pointColors: any;
+  style: ModelResult;
+  pointColors: string[] | undefined;
 }){
   const t=usePlotText();
   const {iteration,maxIterations,lastError,preview,stopping}=task.progress;

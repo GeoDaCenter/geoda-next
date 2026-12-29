@@ -17,16 +17,16 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
   name: string;
   run: RunModel;
   settings: ModelResult;
-  Panel: any;
+  Panel: typeof import('./Moran23.tsx').Panel;
   result: ModelResult;
-  random: any;
+  random: ModelResult | null;
   seed: number;
   permutations: number;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  probe: any;
+  probe: boolean;
 }){
   const [pair,show]=useState<ModelResult | null>(null),[error,warn]=useState('');
   const axes=useMemo(()=>{
@@ -67,8 +67,8 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
       <small>{selected.length} selected</small>
     </div>
     <div className="rate-panels">
-      {panels.map(({full,random,extent,high}: { full: any; random: any; extent: ModelResult[]; high: number[] },index: number)=>{
-        const {p,z,mean,sd}=random;
+      {panels.map(({full,random,extent,high}: { full: ModelResult; random: ModelResult | null; extent: ModelResult[]; high: number[] },index: number)=>{
+        const {p,z,mean,sd}=random!;
         return <section key={index} data-rate132={index?'eb':'raw'}
             data-summary132={JSON.stringify({p,z,mean,sd,extent,high:high.length})}>
           <header><b>{index?'EB standardized rate':'Crude rate'}</b>

@@ -1,6 +1,6 @@
 import {runMenuTest} from './web-menu-driver.ts';
 
-runMenuTest(async({call,menu}: { call: (...args: any[]) => any; menu: (...args: any[]) => any })=>{
+runMenuTest(async({call,menu})=>{
   const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
   const wait=async (test: () => unknown)=>{
     for(let i=0;i<300;i++){

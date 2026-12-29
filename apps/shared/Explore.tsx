@@ -127,7 +127,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     ctx.strokeStyle = color;
     ctx.stroke();
   }
-  const line = (x1: number, y1: number, x2: number, y2: number, col?: any, width?: number) =>
+  const line = (x1: number, y1: number, x2: number, y2: number, col?: string, width?: number) =>
     path(
       [
         [x1, y1],
@@ -232,7 +232,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
       }
       label(names[0], x + w / 2, H - 12, 'center', ink, 12, true, w);
     }
-    bins.forEach(({ slots, count, lo, hi, label: name, color }: { slots: number[]; count: number; lo: any; hi: any; label: string; color: string }, index: number) => {
+    bins.forEach(({ slots, count, lo, hi, label: name, color }: { slots: number[]; count: number; lo: ModelResult; hi: ModelResult; label: string; color: string }, index: number) => {
       const left = x + index * step, mid = left + step / 2, height = h * count / peak;
       if (opts.axes && !(index % stride) && (scale.labels.length===bins.length||!index||bins.length-index>=stride)) {
         if(textHistogram){
@@ -387,7 +387,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     // The independent scatter window supplies the same two scales to the
     // renderer and workspace tools. Moran views have their own shared domain.
     const scales=opts.scales;
-    const limits=(scale: ModelResult,values: (...args: any[]) => any)=>{
+    const limits=(scale: ModelResult,values: () => number[])=>{
       if(opts.sharedScale)return opts.sharedScale.limits;
       if(scale)return [scale.minimum,scale.maximum];
       const [lo,hi]=domain(values()),pad=.1*(hi-lo);
@@ -738,7 +738,7 @@ function fallbackPaint(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
 
 // Front layer owns pointer capture, tick labels and the drag outline.
 // A device change never replaces that element or interrupts a gesture.
-function paint(canvas: HTMLCanvasElement | null, scene: ModelResult, selected: number[], gesture?: any) {
+function paint(canvas: HTMLCanvasElement | null, scene: ModelResult, selected: number[], gesture?: ModelResult | null) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d')!;
   const { driver } = scene;
@@ -833,20 +833,20 @@ function anchor(scene: ModelResult) {
   return null;
 }
 const camera = [35, 23];
-export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, navigate, setAngles, exportPlot, overlay, adjacent, children }: {
-  options: any;
-  data: any;
-  probe?: any;
-  selected: any;
+export function Plot<Axes extends object>({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, navigate, setAngles, exportPlot, overlay, adjacent, children }: {
+  options: ModelResult;
+  data: ModelResult;
+  probe?: boolean;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel: () => void;
-  rotate?: any;
-  navigate?: any;
-  setAngles?: any;
-  exportPlot?: any;
-  overlay?: any;
-  adjacent?: any;
+  rotate?: boolean;
+  navigate?: (rotation: ModelResult, action: string, dx: number, dy: number) => void;
+  setAngles?: (next: number[], angle?: number) => void;
+  exportPlot?: ModelResult;
+  overlay?: (ctx: CanvasRenderingContext2D, axes: Axes) => void;
+  adjacent?: Set<number>;
   children?: React.ReactNode;
 }) {
   const dark=useDark();
@@ -855,10 +855,10 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   const canvas = useRef<HTMLCanvasElement>(null),
     layout = useRef<HTMLCanvasElement>(null),
     marks = useRef<HTMLCanvasElement>(null),
-    engine = useRef<any>(undefined),
-    scene = useRef<any>(undefined),
-    held = useRef<any>(undefined),
-    drag = useRef<any>(undefined),
+    engine = useRef<ModelResult | null>(undefined),
+    scene = useRef<ModelResult | null>(undefined),
+    held = useRef<ModelResult | null>(undefined),
+    drag = useRef<ModelResult | null>(undefined),
     tick = useRef(0);
   const [caption, setCaption] = useState(''),
     [hover, setHover] = useState<string | {index:number; name:string}>('');
@@ -876,7 +876,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       if(Number.isFinite(bin.sdDistance))status+=' · '+plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' '+t('SD from mean');
     }
   }
-  const latest = useRef<any>(undefined);
+  const latest = useRef<ModelResult | null>(undefined);
   latest.current = { selected, onCancel, overlay, adjacent };
   // Read the shared display list on demand. GPU presentation textures may
   // already have been discarded by the time a menu command arrives.
@@ -892,7 +892,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       context.fillStyle = background;
       context.fillRect(0, 0, image.width, image.height);
       context.drawImage(layer, 0, 0);
-      paint(overlay, { ...scene.current, driver: { failed: true } }, latest.current.selected, held.current);
+      paint(overlay, { ...scene.current, driver: { failed: true } }, latest.current!.selected, held.current);
       context.drawImage(overlay, 0, 0);
       if (asCanvas) return image;
       return new Promise((resolve, reject) =>
@@ -903,7 +903,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     exportPlot.current.snapshot=()=>{
       const el=canvas.current!,width=el.clientWidth,height=el.clientHeight;
       if(!scene.current||!width||!height)return null;
-      const {selected,overlay,adjacent}=latest.current;
+      const {selected,overlay,adjacent}=latest.current!;
       const recipe={...options,unselectedAlpha,night:darkPaper(options.paper??paper(dark))};
       return {root:el.closest('.xp-root'),width,height,pixels:el.width,
         draw(ctx: CanvasRenderingContext2D,scale: number){
@@ -923,15 +923,15 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     tick.current = 0;
     const g = drag.current;
     drag.current = null;
-    if (g && g.preview) latest.current.onCancel?.();
+    if (g && g.preview) latest.current!.onCancel?.();
     if (canvas.current && scene.current)
-      paint(canvas.current, scene.current, latest.current.selected, held.current);
+      paint(canvas.current, scene.current, latest.current!.selected, held.current);
   }
   useLayoutEffect(() => {
     const el = canvas.current!,
       layer = marks.current!;
     let mounted = true;
-    const driver: {failed?:boolean; gpu?:any; fallback(error: Error):void} = {
+    const driver: {failed?:boolean; gpu?:ModelResult | null; fallback(error: Error):void} = {
       fallback(error) {
         if (!mounted) return;
         driver.failed = true;
@@ -942,7 +942,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         el.dataset.gpuError = String(error.message || error);
         delete el.geodaPixels;
         delete el.geodaLoseDevice;
-        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current || held.current);
+        if (scene.current) paint(el, scene.current, latest.current!.selected, drag.current || held.current);
       },
     };
     engine.current = driver;
@@ -958,7 +958,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
           el.geodaLoseDevice = gpu.lose;
         }
         el.dataset.renderer = 'webgpu';
-        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current || held.current);
+        if (scene.current) paint(el, scene.current, latest.current!.selected, drag.current || held.current);
       })
       .catch(driver.fallback);
     return () => {
@@ -988,7 +988,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
       const model = makeScene(ctx, W, H, {...options,unselectedAlpha,night:darkPaper(options.paper??paper(dark))});
-      scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay, adjacent: latest.current.adjacent };
+      scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current!.overlay, adjacent: latest.current!.adjacent };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       if(model.bubble&&options.reportBubbles){
         const {points}=model;
@@ -1001,7 +1001,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         model.bars.map(({index, x, y, w, h}, j) => [index ?? j, x + w / 2, y + h / 2]));
       setCaption(model.caption);
       setHover('');
-      paint(el, scene.current, latest.current.selected);
+      paint(el, scene.current, latest.current!.selected);
     }
     build();
     const observer = new ResizeObserver(([entry]) => {
@@ -1082,15 +1082,15 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   function apply(g: ModelResult, finish: boolean) {
     if (g.rotation) {
       if(g.action!=='rotate'){
-        if(g.moved)navigate(g.rotation,g.action,g.current[0]-g.start[0],g.current[1]-g.start[1]);
+        if(g.moved)navigate!(g.rotation,g.action,g.current[0]-g.start[0],g.current[1]-g.start[1]);
         return;
       }
       const {angles,roll}=arcball(g.rotation,g.start,g.current);
-      setAngles(angles,roll);
+      setAngles!(angles,roll);
       return;
     }
-    const slots = hits(scene.current, g.start, g.current, g.shape);
-    if(finish&&scene.current.bubble&&!g.moved&&g.mode==='replace'){
+    const slots = hits(scene.current!, g.start, g.current, g.shape);
+    if(finish&&scene.current!.bubble&&!g.moved&&g.mode==='replace'){
       const previous=new Set(selected);
       onSelect(slots.filter(slot=>!previous.has(slot)),'replace');
     }else if (finish) onSelect(slots, g.mode, !g.moved);
@@ -1099,7 +1099,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         g.preview = true;
         onPreview(slots, g.mode);
       }
-      paint(canvas.current, scene.current, selected, g);
+      paint(canvas.current, scene.current!, selected, g);
     }
   }
   function move(e: React.PointerEvent<HTMLElement | SVGElement>) {
@@ -1173,7 +1173,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       if (g.moving && !g.moved) return;
       held.current = g.moved ? g : null;
     }
-    paint(canvas.current, scene.current, selected, held.current);
+    paint(canvas.current, scene.current!, selected, held.current);
     apply(g, true);
   }
   return (
@@ -1217,7 +1217,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
             ) {
               e.preventDefault();
               const [a, b] = options.angles;
-              setAngles([
+              setAngles!([
                 (a + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0)) % 360,
                 Math.max(-90, Math.min(90, b + (e.key === 'ArrowDown' ? 5 : e.key === 'ArrowUp' ? -5 : 0))),
               ]);
@@ -1273,7 +1273,7 @@ export function Explore({
 }: {
   initialFacet?: string;
   kind: string;
-  data: StudyData;
+  data: ModelResult;
   selected?: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -1350,7 +1350,7 @@ export function Explore({
     next[j] = v;
     setNames(next);
   }
-  function select(title: string, value: number | string, values: (number | string)[], fn: (...args: any[]) => void, label: (x: string) => React.ReactNode = x => x) {
+  function select(title: string, value: number | string, values: (number | string)[], fn: (value: string) => void, label: (x: string) => React.ReactNode = x => x) {
     return (
       <label>
         {title}
@@ -1422,7 +1422,7 @@ export function Explore({
             {kind === 'conditional' &&
               select('Plot', facet, Object.keys(conditional), setFacet, (v) => conditional[v as keyof typeof conditional])}
             {(kind === 'box' || (kind === 'conditional' && facet === 'box')) &&
-              select('Hinge', hinge, [1.5, 3], (v: number) => setHinge(+v))}
+              select('Hinge', hinge, [1.5, 3], v => setHinge(+v))}
             {kind === 'pcp' && (
               <label>
                 <input type="checkbox" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
@@ -1431,9 +1431,9 @@ export function Explore({
             )}
             {kind === 'lowess' && (
               <>
-                {select('Span', span, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], (v: number) => setSpan(+v))}
-                {select('Delta', delta, [0.01, 0.02, 0.05, 0.1], (v: number) => setDelta(+v))}
-                {select('Iterations', iterations, [0, 1, 2, 3, 4, 5, 10], (v: number) => setIterations(+v))}
+                {select('Span', span, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], v => setSpan(+v))}
+                {select('Delta', delta, [0.01, 0.02, 0.05, 0.1], v => setDelta(+v))}
+                {select('Iterations', iterations, [0, 1, 2, 3, 4, 5, 10], v => setIterations(+v))}
               </>
             )}
             {kind === '3d' && (

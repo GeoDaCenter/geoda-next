@@ -1,10 +1,10 @@
 const fs=require('node:fs');
 const path=require('node:path');
-const {Menu}=require('electron');
+const {Menu,BrowserWindow}=require('electron');
 const {exercise17,visit17}=require('./visit17.cjs');
 const {prepare17,csvTable17,shape17}=require('./shape17.cjs');
 const {driveMerge17}=require('./merge17.cjs');
-module.exports=async function({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors}){
+module.exports=async function({getState,getTable,previewCsv,studies,until,evidence,errors}){
   const menu=Menu.getApplicationMenu();
   let study;
   const out=process.env.GEODA_RESULTS;
@@ -15,9 +15,9 @@ module.exports=async function({getState,getTable,getToolbar,previewCsv,studies,u
       const csv=path.join(out,'Chicago_2020_carjackings.csv');
       fs.writeFileSync(csv,prepare17(sample('Carjackings')));
       await previewCsv(csv);
-      const csvWindow=await until(()=>require('electron').BrowserWindow.getAllWindows().find(w=>
-        w.webContents.getURL().endsWith('?dialog=csv')&&!w.webContents.isLoading()),'CSV preview');
-      await csvWindow.webContents.executeJavaScript('('+csvTable17.toString()+')()');
+      const dialog=await until(()=>BrowserWindow.getAllWindows().find(w=>
+        w.webContents.getURL().endsWith('?dialog=csv')&&w.isVisible()&&!w.webContents.isLoading()),'CSV preview');
+      await dialog.webContents.executeJavaScript('('+csvTable17.toString()+')()');
       await until(async()=>getState().rows===1412 && await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,'CSV');
       menu.getMenuItemById('table-points').click();

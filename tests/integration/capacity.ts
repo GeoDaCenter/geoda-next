@@ -14,7 +14,7 @@ const metrics = (times: number[]) => {
     p95: sorted[Math.ceil(0.95 * times.length) - 1],
   };
 };
-async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: { load: (...args: any[]) => any; state: () => ModelResult; drawn: (...args: any[]) => any; boxes: any; canvas: ModelResult; renderer: ModelResult; settled: (...args: any[]) => any; workerInfo: (...args: any[]) => any }) {
+async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }: { load: (files: File[]) => Promise<void>; state: () => ModelResult; drawn: () => ModelResult; boxes: HTMLElement[]; canvas: ModelResult; renderer: ModelResult; settled: () => Promise<void>; workerInfo: () => ModelResult }) {
   const raw = await (await fetch('./Points.geojson')).blob();
   const start = performance.now();
   await load([new File([raw], 'Points.geojson')]);
@@ -142,4 +142,4 @@ async function run({ load, state, drawn, boxes, canvas, renderer, settled, worke
     capacity,
   });
 }
-mount((ctx) => run(ctx).catch(fail)).catch(fail);
+mount((ctx) => run(ctx as Parameters<typeof run>[0]).catch(fail)).catch(fail);

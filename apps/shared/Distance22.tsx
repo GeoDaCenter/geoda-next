@@ -18,8 +18,8 @@ const round=(x: number)=>Number(x.toPrecision(9)).toLocaleString('en-US',{maximu
 export function BlockFields({columns,params,onChange,time}: {
   columns: Record<string, number[]>;
   params: ModelResult;
-  onChange: (...args: any[]) => any;
-  time: any;
+  onChange: (value: ModelResult) => void;
+  time?: ModelResult;
 }){
   const t=usePlotText();
   const fields=params.block?[params.block,...(params.blockFields||[])]:[];
@@ -30,7 +30,7 @@ export function BlockFields({columns,params,onChange,time}: {
   </>;
 }
 // An empty picker must not fall back to centroid weights.
-export function distanceProblem({source,fields=[]}: { source: any; fields?: string[] }){
+export function distanceProblem({source,fields=[]}: { source?: string; fields?: string[] }){
   if(source==='variables'&&!fields.length)return 'Select a distance variable.';
   if(source==='xy'&&fields.length!==2)return 'Select another numeric coordinate.';
   if(new Set(fields).size!==fields.length)return 'Select distinct distance variables';
@@ -38,14 +38,14 @@ export function distanceProblem({source,fields=[]}: { source: any; fields?: stri
 }
 
 export function Distance22({data,time,entries=[],params={},onChange,run,advanced=false,embedding}: {
-  data?: any;
-  time?: any;
-  entries?: any;
-  params?: any;
-  onChange: (...args: any[]) => any;
+  data: ModelResult & {keys: string[]};
+  time?: ModelResult;
+  entries?: ModelResult;
+  params?: ModelResult;
+  onChange: (value: ModelResult) => void;
   run?: RunModel;
   advanced?: boolean;
-  embedding?: any;
+  embedding?: ModelResult;
 }){
   const t=usePlotText();
   const options=(map: Record<string, string>)=>Object.entries<string>(map).map(([key,label])=><option key={key} value={key}>{t(label)}</option>);

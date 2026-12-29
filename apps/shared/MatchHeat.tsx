@@ -7,14 +7,14 @@ const labels={radius:'Specify Bandwidth',core:'Specify Core Distance',alpha:'Cha
 const units={deg:'Degrees',m:'Meters',km:'Kilometers'};
 
 function HeatDialog({page,close,data,settings,update,threshold,field,pick}: {
-  page: any;
+  page: string;
   close: () => void;
   data: {columns:Record<string,number[]>;fields?:string[]};
   settings: ModelResult;
-  update: (...args: any[]) => any;
+  update: (value: ModelResult) => void;
   threshold: number;
   field: string;
-  pick: (...args: any[]) => any;
+  pick: (name: string) => void;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
   const core=page==='core',alpha=page==='alpha';
@@ -61,7 +61,7 @@ function HeatDialog({page,close,data,settings,update,threshold,field,pick}: {
   </dialog>;
 }
 
-export function useMatchHeat({data,geo,result,display:d,setDisplay,shapes,swatch}: { data: ModelResult & {keys:string[]}; geo: ModelResult; result: ModelResult | null; display: ModelResult; setDisplay: (...args: any[]) => any; shapes: ModelResult; swatch: any }){
+export function useMatchHeat({data,geo,result,display:d,setDisplay,shapes,swatch}: { data: ModelResult & {keys:string[]}; geo: ModelResult; result: ModelResult | null; display: ModelResult; setDisplay: React.Dispatch<React.SetStateAction<ModelResult>>; shapes: ModelResult; swatch: (group: number) => string }){
   const t=usePlotText();
   const [page,open]=useState('');
   const [draft,pick]=useState('');

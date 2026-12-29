@@ -20,7 +20,7 @@ export function useDatabaseTarget(enabled: boolean,create: ModelResult){
   return [target,set] as const;
 }
 
-export function DatabaseTarget({target,set,create}: { target: ModelResult | null; set: (...args: any[]) => any; create: any }){
+export function DatabaseTarget({target,set,create}: { target: ModelResult | null; set: (value: ModelResult) => void; create: ModelResult }){
   const t=usePlotText();
   return target?<>{Object.entries(labels).map(([key,label])=><label key={key}>
     {t(label)}<input id={'database-'+key} type={key==='password'?'password':'text'}
@@ -38,7 +38,7 @@ export function checkTarget(target: ModelResult | null,table: string){
   if(issue)throw Error(issue);
 }
 
-export async function writeDatabase(create: (...args: any[]) => any,epoch: number,rev: number,target: ModelResult | null,table: string,batch: ModelResult){
+export async function writeDatabase(create: (value: ModelResult) => void,epoch: number,rev: number,target: ModelResult | null,table: string,batch: ModelResult){
   checkTarget(target,table);
   const input={...target,table,batch};
   let result;

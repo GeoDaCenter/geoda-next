@@ -45,7 +45,7 @@ export function Project118({state,query,onClose}: { state: ModelResult; query: R
       <h3 style={{marginTop:18}}>Custom Breaks · {entries.length} included</h3>
       <p>Choose a numeric variable for each classification to include. Only GeoDa mixed boundaries are supported.</p>
       {!profiles.length&&<p>To create a classification, go to Map → Custom Breaks → Create New Custom.</p>}
-      {profiles.map(({title,colors,boundary}: { title: string; colors: string[]; boundary: any },i: number)=>
+      {profiles.map(({title,colors,boundary}: { title: string; colors: string[]; boundary: string },i: number)=>
         <div key={title} className="cat-actions" style={{borderBottom:'1px solid #e0e9ef',padding:'10px 0'}}>
           <div style={{flex:1,overflowWrap:'anywhere'}}><b>{title}</b>
             <div style={{display:'flex',gap:1,marginTop:4}}>

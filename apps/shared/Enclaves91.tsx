@@ -1,9 +1,9 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, RunModel} from './types.ts';
+import type {SelectSlots, ModelResult, StudyData, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {Regions,swatch,optionsForRun} from './Advanced.tsx';
 
-function exercise(data: StudyData,azExample: ModelResult,values: ModelResult){
+function exercise(data: StudyData,azExample: boolean,values: ModelResult){
   if(!azExample||!data.columns.county_id)return values;
   const cores=[[6,2,11],[8],[3,14,7],[12,4,10]];
   return data.columns.county_id.map((v)=>1+cores.findIndex(group=>group.includes(v)));
@@ -14,11 +14,13 @@ function exercise(data: StudyData,azExample: ModelResult,values: ModelResult){
 export function Enclaves91({data,fields,params,run,result,azExample,...map}: {
   data: StudyData;
   fields: string[];
+  selected: Set<number>;
+  mode: import('./types.ts').SelectionMode;
   params: ModelResult;
   run: RunModel;
   result: ModelResult;
-  azExample: any;
-  [attribute: string]: any;
+  azExample: boolean;
+  onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const start=()=>exercise(data,azExample,result.values);
   const [core,setCore]=useState(start);

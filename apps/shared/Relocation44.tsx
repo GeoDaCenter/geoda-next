@@ -6,7 +6,7 @@ const pair=(v: number[])=>'('+v.map(num).join(', ')+')';
 
 export function RelocationSettings({opts,update,keys,k}: {
   opts: ModelResult;
-  update: (...args: any[]) => any;
+  update: (value: ModelResult) => void;
   keys: string[];
   k: number;
 }){
@@ -36,7 +36,7 @@ function Allocation({r,step,keys,colors,selected,onSelect}: {
   r: ModelResult;
   step: ModelResult;
   keys: string[];
-  colors: any;
+  colors: string[];
   selected: Set<number>;
   onSelect: SelectSlots;
 }){
@@ -76,7 +76,7 @@ export function Relocation44({r,keys,onSelect,selected,dot}: {
   keys: string[];
   onSelect: SelectSlots;
   selected: Set<number>;
-  dot: (...args: any[]) => any;
+  dot: (group: number) => string;
 }){
   const {steps,draws,mean,rows,seeds}=r.relocation;
   const [index,go]=useState(0);
@@ -89,9 +89,9 @@ export function Relocation44({r,keys,onSelect,selected,dot}: {
     {draws.length>0&&<details data-draws=""><summary>KMeans++ · seed probabilities</summary>
       <p>The first draw is uniform. After each seed, a candidate’s probability is proportional to its squared distance from the nearest seed. Of the candidates, GeoDa keeps the one with the smallest total remaining squared distance.</p>
       <div className="md-scroll"><table><thead><tr><th>ID</th>
-        {draws.map(({draws}: { draws: any },i: number)=><th key={i}>S{i+1} · {draws} draw{draws===1?'':'s'}</th>)}
+        {draws.map(({draws}: { draws: number },i: number)=><th key={i}>S{i+1} · {draws} draw{draws===1?'':'s'}</th>)}
       </tr></thead><tbody>{keys.map((key,i)=><tr key={key}><th><button type="button" onClick={()=>select([i])}>{key}</button></th>
-        {draws.map(({probabilities,chosen}: { probabilities: any; chosen: any },j: number)=><td key={j} data-seed-p={probabilities[i]} data-chosen={i===chosen}
+        {draws.map(({probabilities,chosen}: { probabilities: number[]; chosen: number },j: number)=><td key={j} data-seed-p={probabilities[i]} data-chosen={i===chosen}
           style={i===chosen?{background:'#cbf0ec'}:{}}>{pct(probabilities[i])}{i===chosen?' ✓':''}</td>)}</tr>)}</tbody></table></div>
     </details>}
     <div style={{display:'flex',alignItems:'center',gap:6,margin:'8px 0',flexWrap:'wrap'}}>

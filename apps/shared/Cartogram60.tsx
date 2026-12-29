@@ -20,9 +20,9 @@ import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improv
 function Variables({time,fields,integer,initial,apply,cancel}: {
   time: ModelResult;
   fields: string[];
-  integer: any;
+  integer: ModelResult;
   initial: ModelResult;
-  apply: (...args: any[]) => any;
+  apply: (next: ModelResult) => void;
   cancel: () => void;
 }){
   const t=useMapText();
@@ -66,7 +66,7 @@ const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
 function estimate(ms: number){
   return ms<1000?Math.max(1,Math.ceil(ms))+' ms':(ms/1000).toFixed(1)+' s';
 }
-function Improve60({ms,start,disabled}: { ms: any; start: (...args: any[]) => any; disabled: boolean }){
+function Improve60({ms,start,disabled}: { ms: number; start: (amount: number, seconds?: number) => void; disabled: boolean }){
   const t=useMapText();
   return <div className="improve60">
     <div className="stat-row" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)'}}>{improvements.map(n=>
@@ -160,10 +160,10 @@ export function CartogramOutline({state,run,record,model,Panel,selected,links,ep
   state: ModelResult;
   run: RunModel;
   record: RecordView;
-  model: any;
-  Panel: any;
+  model: ModelResult;
+  Panel: typeof import('./StatMap19.tsx').Panel;
   selected: number[];
-  links: ModelResult;
+  links: React.ComponentProps<typeof Panel>['links'];
   epoch: number;
   owner: string;
 }){
@@ -208,11 +208,11 @@ export function CartogramOutline({state,run,record,model,Panel,selected,links,ep
 
 export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}: {
   meta: ModelResult;
-  Panel: any;
-  sharedStyle: any;
+  Panel: typeof import('./StatMap19.tsx').Panel;
+  sharedStyle: string;
   state: ModelResult;
   owner: string;
-  send: (...args: any[]) => any;
+  send: () => void;
   query: RunModel;
   onClose: () => void;
   record: RecordView;
@@ -238,14 +238,14 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [data,setData]=useState<ModelResult | null>(null),[outline,setOutline]=useState<ModelResult | null>(null),[compare,pair]=useState(false);
   const [busy,setBusy]=useState('initial'),[goal,target]=useState(0),[ms,measure]=useState(1);
   const [error,fail]=useState(''),[dialog,show]=useState(''),[colors,tint]=useState(()=>({...opts?.cartColors}));
-  const control=useRef({serial:0,active:false,stop:false}),current=useRef<any>(undefined);
+  const control=useRef({serial:0,active:false,stop:false}),current=useRef<ModelResult | null>(undefined);
   current.current={query,send,rev:state.rev};
   const status=control.current;
   const maxBatch=Math.max(1,Math.min(5000,Math.floor(500000000/(n*n))));
   const resetCount=Math.min(defaultIterations,maxBatch);
   const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts.cartIterations));
   const layout=useMemo(()=>data?circleLayout(data as Parameters<typeof circleLayout>[0]):null,[data?.locations]);
-  const selected=new Set(state.selectedSlots||[]);
+  const selected=new Set<number>(state.selectedSlots||[]);
   const [legendWidth,setLegendWidth]=useState(opts?.legendWidth);
   function resizeLegend(width: number,position: number){
     setLegendWidth(width||undefined);
@@ -257,7 +257,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [camera,setCamera]=useState(opts?.cartCamera??[.5,.5,1]);
   const emit=(phase: string,slots: number[]=[],mode='replace')=>{
     status.active=['start','preview'].includes(phase);
-    current.current.send({owner,phase,slots,mode,base:current.current.rev});
+    current.current!.send({owner,phase,slots,mode,base:current.current!.rev});
   };
   const [showStatus,setShowStatus]=useState(opts?.status??true);
   const [shape,setShape]=useState(opts?.shape??'rectangle');
@@ -268,7 +268,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   };
   const nav=useCartogramNavigation(camera,setCamera,layout,()=>
     links.onSelect(meta.keys.flatMap((_: unknown,i: number)=>selected.has(i)?[]:[i]),'replace'),()=>{if(!busy&&data)change({})});
-  const ask=(method: string,x: string[],options: ModelResult)=>current.current.query({model:'statmap',method,x,options});
+  const ask=(method: string,x: string[],options: ModelResult)=>current.current!.query({model:'statmap',method,x,options});
   async function run(next: ModelResult,amount=resetCount,seconds=0,base: ModelResult | null=null){
     const serial=++status.serial;
     status.stop=false;
@@ -366,7 +366,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     catch(e){fail(errorMessage(e));}
     finally{setBusy('');}
   }
-  const controls={ms,disabled:!!busy||!data,start:(amount: number,seconds: number)=>run(spec,amount,seconds,data)};
+  const controls={ms,disabled:!!busy||!data,start:(amount: number,seconds?: number)=>run(spec,amount,seconds,data)};
   const styleOptions=<>{Object.entries<string>(styles).map(([value,name])=>
     <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{t(name)}</option>)}
     {!!profiles.length&&<optgroup label={t('Custom Breaks')}>{profiles.map((p: ModelResult)=>
@@ -386,7 +386,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const legend=thematic?.legend??[];
   const ids=order.length===legend.length?order:legend.map((_: unknown,i: number)=>i);
   const fill=legend.map((item: ModelResult,i: number)=>item.label==='No data'?item.color:colors[i]??item.color);
-  const panel={keys:meta.keys,links,selected,navigation:nav.bind,style:thematic,sharedColors:[colors,tint],
+  const panel={keys:meta.keys,links,selected,navigation:nav.bind,style:thematic,sharedColors:[colors,tint] as [typeof colors,typeof tint],
     legendOrder:ids,changeOrder:reorder};
   useLayoutEffect(()=>{
     if(!data||busy){
@@ -460,14 +460,14 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       {data&&<div className="cart-actions">{nav.toolbar}
         {periods&&failedPeriod!==undefined&&<span role="status">{t('Could not calculate this period. Keeping the previous cartogram.')} · {time.labels[failedPeriod]}</span>}
         {!!periods?.missingPeriods.length&&<span role="status">{t('No variable for this period')} · {periods.missingPeriods.map(
-          ({slot,period}: { slot: number; period: any })=>t(slot?'Circle Color':'Circle Size')+' ('+time.labels[period]+')').join(', ')}</span>}
+          ({slot,period}: { slot: number; period: number })=>t(slot?'Circle Color':'Circle Size')+' ('+time.labels[period]+')').join(', ')}</span>}
         {busy==='improve'&&<div data-study-progress="" role="status">
           <progress value={data.iterations} max={goal} aria-label={t('Improve Cartogram')}/>
           <span>{data.iterations.toLocaleString()} / {goal.toLocaleString()}</span>
           <button id="cartogram-stop" onClick={()=>{status.stop=true}}>{t('Stop after current batch')}</button>
         </div>}
       </div>}
-      {data?<Panel key={key} title={title} values={data.size} {...panel} layout={layout} tools={tools}
+      {data?<Panel key={key} title={title} values={data.size} {...panel} layout={layout!} tools={tools}
         settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
           onClick={()=>toggleSettings(compact)}>{t(compact?'Map settings':'Hide settings')}</button>}/>:
         <span role="status">{error?'Check map options.':t('Preparing cartogram…')}</span>}

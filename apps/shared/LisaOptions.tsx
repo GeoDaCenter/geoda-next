@@ -3,7 +3,7 @@ import React,{useLayoutEffect,useRef} from 'react';
 
 import {usePlotText} from './locale.tsx';
 export const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
-export function ShapeOptions({shape,setShape}: { shape: any; setShape: (...args: any[]) => any }){
+export function ShapeOptions({shape,setShape}: { shape: string; setShape: (name: string) => void }){
   const t=usePlotText();
   return <>
     {shapes.map(([key,label])=><button key={key} data-lisa-shape={key} aria-pressed={key===shape}

@@ -63,7 +63,7 @@ export function Band64({result,selected,onSelect,mode,label}: {
 // the reference result cross the renderer boundary.
 export function ReferenceRate({title,raw,children,spatial=false,method="rate"}: {
   title: string;
-  raw: any;
+  raw: ModelResult;
   children: React.ReactElement<{data:ModelResult; fields:string[]}>;
   spatial?: boolean;
   method?: string;
@@ -76,13 +76,13 @@ export function rateHeading64(classification: string,t: (text: string) => string
   return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification as keyof typeof methods]||'Quantile (legacy)');
 }
 export function RatePair64({raw,kind,classification,result,selected,onSelect,mode,children,label}: {
-  raw: any;
-  kind: any;
-  classification: any;
-  result: any;
-  selected?: any;
+  raw: ModelResult;
+  kind: string;
+  classification: string;
+  result: ModelResult;
+  selected: Set<number>;
   onSelect: SelectSlots;
-  mode?: any;
+  mode: SelectionMode;
   children: React.ComponentProps<typeof ReferenceRate>['children'];
   label: (text: string) => string;
 }){

@@ -11,7 +11,7 @@ import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
 // and exact labels in both hosts even when displayed precision is reduced.
-export function legendLabel(theme: ModelResult,label: string,auto: ((...args: any[]) => any) | undefined,style=theme.mapStyle){
+export function legendLabel(theme: ModelResult,label: string,auto: ((value: string) => string) | undefined,style=theme.mapStyle){
   const custom=theme.profiles?.find((d: ModelResult)=>'custom:'+d.title===theme.method);
   if(custom?.labels || theme.method==='unique')return label;
   const at=label.lastIndexOf(' · ')+3;
@@ -29,7 +29,7 @@ export function legendLabel(theme: ModelResult,label: string,auto: ((...args: an
 
 export {mapEdit,mapStyle} from './palette106.mjs';
 
-export function legendImage(theme: ModelResult,style=mapStyle(theme),compact?: any){
+export function legendImage(theme: ModelResult,style=mapStyle(theme),compact?: (value: string) => string){
   style=displayMap(style,false);
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d')!;
@@ -61,7 +61,7 @@ export function ink(hex: ModelResult){
   return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
 }
 
-export function legendPng(theme: ModelResult,style: ModelResult,compact: ModelResult){
+export function legendPng(theme: ModelResult,style: ModelResult,compact: (value: string) => string){
   const canvas=legendImage(theme,style,compact);
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
@@ -75,7 +75,7 @@ export async function copyPng(png: Blob | Promise<Blob>){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
-function Palettes106({theme,colors,change}: { theme: ModelResult; colors: string[]; change: (...args: any[]) => any }){
+function Palettes106({theme,colors,change}: { theme: ModelResult; colors: string[]; change: (patch: ModelResult) => void }){
   const t=usePlotText(),ids=coloredClasses(theme);
   if(!ids.length)return null;
   function set(ramp: ModelResult){change({colors:recolor(theme,colors,ramp)})}
@@ -95,13 +95,13 @@ function Palettes106({theme,colors,change}: { theme: ModelResult; colors: string
 }
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false,allowBoundary=!independent,cartogram=false}: {
-  theme: any;
-  index: any;
-  compact: any;
-  edit?: any;
-  apply: any;
-  close: (...args: any[]) => any;
-  inspect?: any;
+  theme: ModelResult;
+  index: number;
+  compact: (value: string) => string;
+  edit?: (name: string) => void;
+  apply: (value: ModelResult | null) => void;
+  close: () => void;
+  inspect?: (value: number) => void;
   independent?: boolean;
   allowBoundary?: boolean;
   cartogram?: boolean;
@@ -174,7 +174,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
           View ranks {ranks.first}–{ranks.last} in Table · {compact(ranks.min)} to {compact(ranks.max)}
         </button>
         {ranks.ties.length>0&&<small>Equal values stay together at a quantile break. Show the class in Table and go to a tie.</small>}
-        {ranks.ties.map(({first,last,value}: { first: any; last: any; value: any })=><button type="button" data-rank-tie={first} key={first}
+        {ranks.ties.map(({first,last,value}: { first: number; last: number; value: string })=><button type="button" data-rank-tie={first} key={first}
           title={'Sort '+theme.field+' ascending · '+value} onClick={()=>{close();inspect(first)}}>
           {compact(value)} · {last-first+1} tied · ranks {first}–{last}
         </button>)}
@@ -206,7 +206,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>{t('Copy Legend to Clipboard')}</button>
         {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>{t('Save Image As…')}</button>
-        <button type="button" onClick={()=>{close();edit('edit')}}>{t('Category Editor…')}</button></>}
+        <button type="button" onClick={()=>{close();edit!('edit')}}>{t('Category Editor…')}</button></>}
       </div>
       {status&&<p role="status">{status}</p>}
       <div className="lg-actions" style={{position:'sticky',bottom:-16,padding:'10px 0',background:'white'}}>

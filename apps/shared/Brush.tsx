@@ -14,16 +14,16 @@ function local(e: React.MouseEvent<HTMLElement | SVGElement>): [number, number] 
 
 // Scope the box to one view and one set of coordinates. A canceled preview
 // restores the previous box as well as the Selection Store transaction.
-export function useBrush(identity: unknown, hits: (...args: any[]) => any, { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }: { onSelect?: SelectSlots; onPreview?: SelectSlots; onCancel?: () => void; shape?: string; circleSelection?: boolean }, pointHit?: (...args: any[]) => number[]) {
+export function useBrush(identity: unknown, hits: (rect: number[]) => number[], { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }: { onSelect?: SelectSlots; onPreview?: SelectSlots; onCancel?: () => void; shape?: string; circleSelection?: boolean }, pointHit?: (point: number[], slot: number, mode: string) => number[]) {
   const active = useRef<ModelResult>(null),
     held = useRef<ModelResult>(null),
     rollback = useRef<() => void>(undefined),
     blockClick = useRef(false);
   const [box, draw] = useState<ModelResult | null>(null);
   rollback.current = onCancel;
-  function cancel(e?: any) {
+  function cancel(e?: Event | React.SyntheticEvent | {pointerId?: number}) {
     const g = active.current;
-    if (!g || (e?.pointerId != null && e.pointerId !== g.id)) return;
+    if (!g || (e && "pointerId" in e && e.pointerId != null && e.pointerId !== g.id)) return;
     active.current = null;
     draw(held.current);
     if (g.preview) rollback.current?.();
@@ -135,7 +135,7 @@ export function brushCenter(shape: string | number[] | null) {
   return [x / n, y / n];
 }
 
-export function useMapBrush(shapes: (string | number[] | null)[], callbacks: Parameters<typeof useBrush>[2], pick?: (...args: any[]) => number[]) {
+export function useMapBrush(shapes: (string | number[] | null)[], callbacks: Parameters<typeof useBrush>[2], pick?: (point: number[], slot: number, mode: string) => number[]) {
   const paths = useMemo(() => shapes?.map(brushCenter), [shapes]);
   return useBrush(
     shapes,

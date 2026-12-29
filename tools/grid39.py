@@ -6,7 +6,7 @@ Recreate with python3 tools/grid39.py > assets/demo/SpatialGrid.geojson.
 from math import cos, log, pi, sqrt
 from random import Random
 import json
-from book_replay import ordered_sum
+from textbook_math import ordered_sum
 
 def grid():
     rng=Random(123456789)

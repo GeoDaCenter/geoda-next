@@ -7,9 +7,9 @@ import {coordinateError} from './Shape17.mjs';
 export function PointPreview({x,y,epsg,skip,request}: {
   x: number;
   y: number;
-  epsg: any;
-  skip: any;
-  request: (...args: any[]) => any;
+  epsg: number;
+  skip: boolean;
+  request: (value: ModelResult) => Promise<ModelResult>;
 }) {
   const t=usePlotText();
   const [busy,setBusy]=useState(false);

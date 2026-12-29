@@ -12,7 +12,7 @@ export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}: {
   query: RunModel;
   onSelect: SelectSlots;
   busy: boolean;
-  setBusy: (...args: any[]) => any;
+  setBusy: (enabled: boolean) => void;
 }){
   const t=usePlotText();
   const [stid,set]=useState('1'),[row,show]=useState<{stid:number; block:number; slot:number; slots:number[]; neighbors:number[]; csv:string; gal?:string} | null>(null),[error,warn]=useState('');
@@ -55,7 +55,7 @@ export function WeightsFile32({file,result,onSelect,onClose,download,busy}: {
   result: ModelResult;
   onSelect: SelectSlots;
   onClose: () => void;
-  download: any;
+  download: () => void;
   busy: boolean;
 }){
   const [slot,choose]=useState(0);

@@ -64,7 +64,7 @@ import {usePlotText} from './locale.tsx';
 export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selected,onSelect,onPreview,onCancel,children}: {
   data: StudyData;
   enabled: boolean;
-  activeWeights: any;
+  activeWeights: string;
   weightNames?: string[];
   run: RunModel;
   selected: Set<number>;
@@ -91,7 +91,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
   },[fit,alpha]);
   if(!enabled)return children;
   const local=method==='lisa';
-  const reset=(fn: (...args: any[]) => any,v: number | string)=>{setFit(null);warn('');fn(v)};
+  const reset=<T,>(fn: (value: T) => void,v: T)=>{setFit(null);warn('');fn(v)};
   async function calculate(){
     if(busy)return;
     wait(true);warn('');setFit(null);

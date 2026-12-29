@@ -9,7 +9,7 @@ export async function checkControls(root: ModelResult, kind: string) {
   const check = (value: unknown, reason: string) => {
     if (!value) throw Error(kind + ' ' + reason);
   };
-  const settle = async (f: (...args: any[]) => any, label: string) => {
+  const settle = async (f: () => unknown, label: string) => {
     for (let t = 0; t < 120; t++) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       if (f()) return;

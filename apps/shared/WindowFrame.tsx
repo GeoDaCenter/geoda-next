@@ -49,21 +49,21 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
   actions,pages={},pageLabel=(name: string)=>name,count,onClose,optionId,optionProps,onContextMenu,onKeyDown,children,...attrs}: {
   as?: React.ElementType;
   className?: string;
-  heading?: any;
+  heading?: string;
   active?: boolean;
   locked?: boolean;
   shortcuts?: React.ReactNode;
   actions: React.ReactNode;
   pages?: Record<string,React.ReactNode>;
-  pageLabel?: any;
-  count?: any;
+  pageLabel?: (label: string) => string;
+  count?: number | null;
   onClose?: () => void;
-  optionId?: any;
-  optionProps?: any;
-  onContextMenu?: (...args: any[]) => any;
-  onKeyDown?: (...args: any[]) => any;
+  optionId?: string;
+  optionProps?: ModelResult;
+  onContextMenu?: (value: ModelResult) => void;
+  onKeyDown?: (value: ModelResult) => void;
   children?: React.ReactNode;
-  [prop: string]: any;
+  [prop: string]: unknown;
 }){
   const {menu,setMenu,dismiss,trigger,openMapMenu}=useWindowMenu(!active||locked,optionId,optionProps,pageLabel);
   const floating=React.useContext(FloatingControls);
@@ -103,16 +103,17 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
 // gets the full width, while a failed run leaves its form accessible.
 export function AnalysisFrame({keepSettings=false,result,busy,error,settingsLabel='Parameters',rows,selected,onSelect,actions,shortcuts,...props}: {
   keepSettings?: boolean;
-  result: any;
+  result: ModelResult | null;
   busy: boolean;
-  error: any;
+  error: string;
   settingsLabel?: string;
-  rows: any;
-  selected: any;
+  rows: number;
+  selected: number[];
   onSelect: SelectSlots;
   actions?: React.ReactNode | ((expand:()=>void)=>React.ReactNode);
-  shortcuts?: any;
-  [prop: string]: any;
+  shortcuts?: React.ReactNode;
+  pageLabel?: (label: string) => string;
+  [prop: string]: unknown;
 }){
   const t=props.pageLabel??((s: string)=>s);
   const [expanded,setExpanded]=useState(false);

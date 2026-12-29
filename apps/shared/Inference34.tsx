@@ -3,7 +3,7 @@ import React from 'react';
 
 const number=(x: number,places=5)=>Number.isFinite(x)?x.toFixed(places):'—';
 const tail=(x: number)=>x>0&&x<.00001?x.toExponential(4):number(x,6);
-function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: number[]; select: (...args: any[]) => any }){
+function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const [scope,set]=React.useState('both');
   const [filter,choose]=React.useState(31);
   const slots=React.useMemo(()=>{
@@ -41,7 +41,7 @@ function Signs122({signs,incidence,select}: { signs: ModelResult[]; incidence: n
   </details>;
 }
 
-export function Inference34({value,keys,select}: { value: ModelResult; keys: string[]; select: (...args: any[]) => any }){
+export function Inference34({value,keys,select}: { value: ModelResult; keys: string[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   if(!value)return null;
   const {i,c,n,meanGap,expected,s0,s1,s2,b2,pairs}=value;
   return <div id="inference34">
@@ -83,7 +83,7 @@ export function Inference34({value,keys,select}: { value: ModelResult; keys: str
     <h4>Neighbor pairs</h4>
     <table aria-label="Linked pairs">
       <thead><tr><th>Compare</th><th>Select both IDs</th><th>wᵢⱼ</th><th>zᵢ × zⱼ</th><th>|xᵢ − xⱼ|</th></tr></thead>
-      <tbody>{pairs.map(({slots,product,weight,gap,values}: { slots: number[]; product: any; weight: any; gap: any; values: number[] },k: number)=>
+      <tbody>{pairs.map(({slots,product,weight,gap,values}: { slots: number[]; product: number; weight: number; gap: number; values: number[] },k: number)=>
         <tr key={k}>
           <th>{['Highest product','Lowest product','Largest gap'][k]}</th>
           <td><button type="button" data-pair={k} title={values.join(' → ')}

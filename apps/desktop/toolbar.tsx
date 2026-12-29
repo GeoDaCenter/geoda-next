@@ -128,18 +128,18 @@ function Toolbar() {
 function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,state,project,view,neighbors,analysis:prior}: {
   kind: string;
   epoch: number;
-  live: any;
-  entry: ModelResult;
-  preview: any;
+  live: boolean;
+  entry: string | ModelResult;
+  preview: ModelResult;
   theme: ModelResult;
   index: number;
   layerId?: string | number;
-  layer: (...args: any[]) => any;
+  layer: number;
   state: ModelResult;
   project: ModelResult;
-  view: any;
-  neighbors: any;
-  analysis: any;
+  view: ModelResult;
+  neighbors: ModelResult;
+  analysis: ModelResult | null;
 }){
   const [s,set]=useState(state);
   const [progress,setProgress]=useState(0);
@@ -163,7 +163,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   },[]);
   if(kind==='basemap')return <BaseMap36 live={live} project={project} close={close}
     change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex((l: ModelResult)=>l.active),value})}/>;
-  if(kind==='saveProject')return <SaveProject filename={entry} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
+  if(kind==='saveProject')return <SaveProject filename={entry as string} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
   if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;
   if(kind==='image')return <ImageDialog {...view} epoch={epoch} close={close}/>;
@@ -208,19 +208,19 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   if(kind==='csv')return <CsvDialog {...preview} onRead={api.readSheet} onImport={api.confirmCsv} onCancel={()=>api.confirmCsv(null)}/>;
   if(kind==='legend'){
     return <LegendOptions theme={theme} index={index} compact={compactLegend(theme.legend)}
-      edit={()=>api.legendAction('categories')} inspect={(rank: ModelResult)=>api.legendAction('inspect',rank)} close={close}
-      apply={(style: ModelResult)=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
+      edit={()=>api.legendAction('categories')} inspect={rank=>api.legendAction('inspect',rank)} close={close}
+      apply={style=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
   }
-  return <Connect entry={entry} queryDatabase={(input: ModelResult)=>api.readDatabase(epoch,input)} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={entry?.overlay?undefined:name=>api.practice(name,epoch)}
+  return <Connect entry={entry} queryDatabase={(input: ModelResult)=>api.readDatabase(epoch,input)} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={(entry as ModelResult)?.overlay?undefined:name=>api.practice(name,epoch)}
     onTable={bytes=>api.postgisTable(epoch,bytes)}
     onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
-    onClose={close} onFiles={files=>api.drop(files[0],epoch)}
-    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,entry?.layer)}/>;
+    onClose={close} onFiles={files=>api.drop!(files[0],epoch)}
+    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,(entry as ModelResult)?.layer)}/>;
 }
 
 const root=createRoot(document.querySelector('main')!);
 if(new URLSearchParams(location.search).has('dialog')){
   document.body.classList.add('dialog-window');
   window.addEventListener('geoda-map-options',e=>{if(e.detail==='saveImage')window.geo.legendAction('saveImage')});
-  window.geo.init().then((args: ModelResult)=>args?root.render(<DialogWindow {...args as React.ComponentProps<typeof DialogWindow>}/>):window.geo.close());
+  window.geo.init().then(args=>args?root.render(<DialogWindow {...args as React.ComponentProps<typeof DialogWindow>}/>):window.geo.close());
 }else root.render(<Toolbar />);

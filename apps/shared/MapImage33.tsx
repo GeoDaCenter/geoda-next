@@ -14,7 +14,7 @@ function legendFor(theme: ModelResult){
   const labels=order.map((i: number)=>theme.legend[i]).map((c: ModelResult)=>legendLabel(theme,c.label,auto)+' ('+c.count.toLocaleString('en-US')+')');
   return legendBox(theme,{...style,colors:order.map((i: number)=>style.colors[i]),categoryOutlines:order.map((i: number)=>style.categoryOutlines?.[i])},labels,ink(style.background));
 }
-export function MapImage33({request,epoch}: { request: (...args: any[]) => any; epoch: number }){
+export function MapImage33({request,epoch}: { request: () => Promise<ModelResult>; epoch: number }){
   const [view,setView]=useState<ModelResult | null>(null);
   const present=(view: ModelResult)=>window.geo?.imageDialog?window.geo.imageDialog(epoch,view):setView(view);
   useEffect(()=>{
@@ -43,12 +43,12 @@ export function MapImage33({request,epoch}: { request: (...args: any[]) => any; 
 }
 
 export function ImageDialog({scene,error,epoch,close}: {
-  scene?: any;
-  error?: any;
-  epoch: any;
-  close: (...args: any[]) => any;
+  scene?: ModelResult;
+  error?: string;
+  epoch: number;
+  close: () => void;
 }){
-  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<any>(undefined);
+  const dialog=useRef<HTMLDialogElement>(null),drag=useRef<ModelResult | null>(undefined);
   const [o,edit]=useState(defaults),[format,choose]=useState('png');
   const [busy,wait]=useState(false),[message,notify]=useState(error);
   const update=(next: ModelResult)=>{edit(prev=>({...prev,...next}));notify('')};

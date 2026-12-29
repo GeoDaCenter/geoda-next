@@ -26,12 +26,12 @@ export function useEmbeddingPng(epoch: number,owner: string,ready: boolean,svg: 
   usePlotPng(epoch,owner,ready,(_: unknown,size: {width:number;height:number;dpi:number})=>embeddingPng(svg,size&&plotDimensions(svg.current.viewBox.baseVal,size)));
 }
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: ModelResult; update: (...args: any[]) => any; openWeights: ModelResult; svg: ModelResult; epoch: number; fail: (...args: any[]) => any; run: RunModel; selected: number; title: string; enabled: boolean; resize: (...args: any[]) => any; setPrecision: (...args: any[]) => any }){
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: ModelResult; update: (value: ModelResult) => void; openWeights: ModelResult; svg: ModelResult; epoch: number; fail: (name: string) => void; run: RunModel; selected: number; title: string; enabled: boolean; resize: (value: ModelResult) => void; setPrecision: (name: string) => void }){
   const toggle=(key: string,label: string)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
     checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   const precision=(key: string,label: string)=><button type="button" key={key} data-embedding-precision={key}
     onClick={()=>setPrecision(key)}>{t(label)}…</button>;
-  async function exportImage(copy: boolean,size?: any){
+  async function exportImage(copy: boolean,size?: {width: number; height: number; dpi: number}){
     try{
       await plotImage(copy,embeddingPng(svg,size),epoch,title);
     }catch(e){fail(errorMessage(e))}
@@ -71,7 +71,7 @@ export function embeddingAxes(coords: number[][],{axisDigits=2,axisFixed=false})
   return [0,1].map(j=>scatterAxis(coords.map((p)=>p[j]),null,axisDigits,axisFixed));
 }
 
-function scale({minimum,maximum,ticks,labels}: { minimum: any; maximum: any; ticks: any; labels: string[] },start: number,end: number){
+function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: number; ticks: ModelResult; labels: string[] },start: number,end: number){
   const at=(v: number)=>start+(v-minimum)/(maximum-minimum)*(end-start);
   return {at,ticks,labels,zero:minimum<=0&&maximum>=0?at(0):null};
 }
@@ -79,16 +79,16 @@ function scale({minimum,maximum,ticks,labels}: { minimum: any; maximum: any; tic
 // Keep screen coordinates and hit testing together. All fitted axes and
 // exported weights use the unprojected data, even for a rotated 3D view.
 export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}: {
-  svg?: any;
-  style: any;
-  axisLabels?: any;
+  svg?: React.RefObject<SVGSVGElement | null>;
+  style: ModelResult;
+  axisLabels?: string[];
   axes: number[];
-  fields: any;
-  metrics: any;
-  coords: any;
-  keys: any;
-  pointColors: any;
-  selected: any;
+  fields: string[];
+  metrics: ModelResult;
+  coords: number[][];
+  keys: string[];
+  pointColors: string[] | undefined;
+  selected: Set<number>;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
@@ -104,7 +104,7 @@ export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,k
     return {x,y,positions:coords.map((p: number[])=>[x.at(p[0]),y.at(p[1])])};
   },[coords,right,style.axisDigits,style.axisFixed]);
   const shape=style.shape??'rectangle';
-  const brush=useBrush(positions,(box: ModelResult)=>positions.flatMap((p: number,i: number)=>containsCenter(box,p,shape)?[i]:[]),
+  const brush=useBrush(positions,(box: ModelResult)=>positions.flatMap((p: number[],i: number)=>containsCenter(box,p,shape)?[i]:[]),
     {onSelect,onPreview,onCancel,shape},([x,y]: number[],slot: number)=>{
       if(slot!=null)return [+slot];
       let d=25,best=null;

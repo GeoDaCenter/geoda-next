@@ -52,7 +52,7 @@ const css=`
 // Remember the exercise only inside this toolbar session. Do not persist
 // data filenames, search terms, active projects or inferred completion.
 let lastIndex:number|undefined;
-export function Lessons74({onSample,onPractice,onClose}: { onSample: (...args: any[]) => any; onPractice: (...args: any[]) => any; onClose: () => void }){
+export function Lessons74({onSample,onPractice,onClose}: { onSample: (name: string) => void; onPractice: (name: string) => Promise<void>; onClose: () => void }){
   const language=useLanguage(),zh=language==='zh';
   const exercises=useMemo(()=>catalog(language),[language]);
   const [opened,remember]=useState(lastIndex);
@@ -76,7 +76,7 @@ export function Lessons74({onSample,onPractice,onClose}: { onSample: (...args: a
     }));
   },[chapter,search,exercises]);
   const active=found.find(r=>r.index===choice)||found[0];
-  function open(fn: (...args: any[]) => any,arg: string,close=true){
+  function open(fn: (name: string) => void,arg: string,close=true){
     if(!active)return;
     lastIndex=active.index;
     remember(active.index);

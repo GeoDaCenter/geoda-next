@@ -43,22 +43,22 @@ export function conditionalPaths(geometry: ModelResult[],result: ModelResult){
   return {background,paths,centers,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+62};
 }
 export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}: {
-  time: any;
-  layout: any;
+  time: ModelResult;
+  layout: ModelResult;
   data: StudyData;
   result: ModelResult;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  shape: any;
+  shape: string;
   options: ModelResult;
   exportPlot: ModelResult;
   spec: ModelResult;
-  point: any;
+  point: ModelResult;
 }){
   const t=usePlotText();
-  function title({theme:{method,field}}: { theme: any }){
+  function title({theme:{method,field}}: { theme: ModelResult }){
     const label=({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks',
       unique:'Unique Values',box15:'Hinge=1.5',box30:'Hinge=3.0',percentile:'Percentile',stddev:'Standard Deviation'} as Record<string, string>)[method];
     return (label?t(label):method.replace(/^custom:/,''))+': '+periodLabel(time,field);
@@ -107,9 +107,9 @@ export function ConditionalMap20({time,layout,data,result,selected,onSelect,onPr
       <g fill={fg} fontSize="17" textAnchor="middle">
         {horizontal&&<text fontWeight="600" x={X(cols.length/2)} y={height-13}>{title(horizontal)}</text>}
         {vertical&&<text fontWeight="600" transform={'translate(20 '+Y(rows.length/2)+') rotate(-90)'}>{title(vertical)}</text>}
-        {conditionTicks(result,'horizontal',options).map(({label,at}: { label: string; at: any })=>
+        {conditionTicks(result,'horizontal',options).map(({label,at}: { label: string; at: number })=>
           <text key={'h'+at} data-horizontal={at} x={X(at)} y={height-37}>{label}</text>)}
-        {conditionTicks(result,'vertical',options).map(({label,at}: { label: string; at: any })=>
+        {conditionTicks(result,'vertical',options).map(({label,at}: { label: string; at: number })=>
           <text key={'v'+at} data-vertical={at} transform={'translate(45 '+Y(at)+') rotate(-90)'}>{label}</text>)}
         {panels.map(({slots}: { slots: number[] },j: number)=>{
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));

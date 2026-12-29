@@ -5,7 +5,7 @@ from statistics import median
 import sys
 
 from benchmark import check
-from book_replay import ordered_sum
+from textbook_math import ordered_sum
 from book16_gate import features
 from book18_gate import run_gate
 from multi_gate import read

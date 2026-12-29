@@ -2,15 +2,6 @@
 from prepare import digest
 
 
-def ordered_sum(values):
-    # The original captures used left-to-right binary64 addition. Python 3.12+
-    # sum() can round differently, including at the grid's 12th decimal place.
-    total = 0.0
-    for value in values:
-        total += value
-    return total
-
-
 # Pin both hosts independently of the mutable bookNN.json reports. New captures
 # use the current UI contract even if they happen to have the old field shape.
 RECORDED_UI = {

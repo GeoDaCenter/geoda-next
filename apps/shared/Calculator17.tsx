@@ -31,8 +31,8 @@ export function Calculator17({children,field, fields, settings, update, warning,
   field: string;
   fields: ModelResult[];
   settings: ModelResult;
-  update: (...args: any[]) => any;
-  warning: any;
+  update: (value: ModelResult) => void;
+  warning: string;
   client: ModelResult;
   stats: ModelResult;
 }) {

@@ -6,7 +6,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from book_replay import RECORDED_UI, ordered_sum, recorded_ui
+from book_replay import RECORDED_UI, recorded_ui
+from textbook_math import ordered_sum
 from classroom_compute import RESULTS
 from grid39 import grid
 from multi_gate import read

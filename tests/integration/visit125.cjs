@@ -139,7 +139,7 @@ async function visit125(h){
     if(phase==='cut'){
       // The initial acu_mic_4q column is absent for five selected rows.
       r.initialKeys=await h.selected(21,[16,0,0,0,0,0,0,0]);
-      await h.toolbar(require('./visit19.cjs').axes19);
+      await require('./visit19.cjs').setupAxes19(h);
     }
     const keys=await h.selected(latest.slots.length);
     r[phase]={result,keys};

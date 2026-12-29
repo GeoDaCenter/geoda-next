@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, ModelResult, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
@@ -7,15 +7,15 @@ import {clusterSwatch as swatch} from './clusterViews.cjs';
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 const sum=(values: number[])=>values.reduce((s,x)=>s+x,0);
 export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,preview,previewStep,style}: {
-  result: any;
-  data: any;
+  result: ModelResult;
+  data: StudyData;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  selected: any;
+  selected: Set<number>;
   preview: number;
-  previewStep: any;
-  style: any;
+  previewStep: (value: number) => void;
+  style: ModelResult;
 }){
   const t=usePlotText();
   const {before:start,moves}=r.spatial;

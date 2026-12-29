@@ -18,7 +18,7 @@ export function invalidNames(metrics: {field: string}[],columns: {name: string}[
   });
 }
 
-export function JoinModes({aggregate,choose}: { aggregate: any; choose: (...args: any[]) => any }){
+export function JoinModes({aggregate,choose}: { aggregate: string; choose: (next: string) => void }){
   const t=usePlotText();
   return <div className="tool-wide join61-modes" role="radiogroup" aria-label={t('Spatial join method')}>
     {Object.entries({count:'Spatial Count',mixed:'Spatial Join',single:'Quick summary'}).map(([id,text])=>
@@ -30,11 +30,11 @@ export function JoinModes({aggregate,choose}: { aggregate: any; choose: (...args
 
 export function JoinList({disabled,metrics,change,numeric,problems,existing}: {
   disabled: boolean;
-  metrics: ModelResult[];
-  change: (...args: any[]) => any;
-  numeric: ModelResult[];
-  problems: any;
-  existing: ModelResult[];
+  metrics: (ModelResult & {field:string})[];
+  change: (value: (ModelResult & {field:string})[]) => void;
+  numeric: (ModelResult & {field:string})[];
+  problems: ModelResult;
+  existing: (ModelResult & {field:string})[];
 }){
   const [fields,setFields]=useState<string[]>([]);
   const [aggregate,setOperation]=useState('sum');
@@ -95,7 +95,7 @@ export function JoinList({disabled,metrics,change,numeric,problems,existing}: {
 export function SaveJoin({fields,skip,setSkip,busy}: {
   fields: {field: string}[];
   skip: string[];
-  setSkip: (...args: any[]) => any;
+  setSkip: (value: string[]) => void;
   busy: boolean;
 }){
   const t=usePlotText();
@@ -123,7 +123,7 @@ export function reviewJoin(result: ModelResult){
   return {summary:result.coverage,unmatched:positions(unmatched),undefinedFields};
 }
 
-export function MatchReport({report,select,ready}: { report: any; select: (...args: any[]) => any; ready: any }){
+export function MatchReport({report,select,ready}: { report: ModelResult; select: (slots: number[]) => void; ready: boolean }){
   const t=usePlotText();
   const {summary:s,unmatched,undefinedFields}=report;
   return <div className="join61-preview" id="join61-review"

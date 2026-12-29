@@ -7,7 +7,7 @@ import {Plot,timeBoxInset} from './Explore.tsx';
 
 export function useBoxSeries(group: ModelResult,queue: ModelResult,submit: ModelResult){
   // Reuse one set of Rust summaries when advancing time or changing hinges.
-  const [response,save]=useState<{key:string; series?:any[]; error?:string}>();
+  const [response,save]=useState<{key:string; series?:ModelResult[]; error?:string}>();
   const key=JSON.stringify(group?.fields);
   useEffect(()=>{
     if(!group)return;
@@ -32,7 +32,7 @@ export function TimeBox20({group,time,settings,response,exportPlot,data,selected
   time: ModelResult;
   settings: ModelResult;
   response: ModelResult | null;
-  exportPlot: any;
+  exportPlot: ModelResult;
   data: StudyData;
   selected: number[];
   onSelect: SelectSlots;

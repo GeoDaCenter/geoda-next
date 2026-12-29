@@ -8,9 +8,9 @@ import {spatialFiles} from './DataTools.mjs';
 export function LayerChoice({layers,name,choose,list=false,accept}: {
   layers: ModelResult[];
   name: string;
-  choose: (...args: any[]) => any;
+  choose: (name: string) => void;
   list?: boolean;
-  accept: (...args: any[]) => any;
+  accept: () => void;
 }){
   const t=usePlotText();
   const selected=layers.find(layer=>layer.name===name);
@@ -48,11 +48,11 @@ export function initialLayer(layers: ModelResult[]){
 }
 
 export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
-  onPackage: (...args: any[]) => any;
+  onPackage: (bytes: BlobPart, layer: string | null, kind: string) => Promise<ModelResult | void>;
   onClose: () => void;
   dbPreset?: string;
-  onPractice?: (...args: any[]) => any;
-  database?: any;
+  onPractice?: (name: string) => Promise<ModelResult | ArrayBuffer | undefined> | void;
+  database?: ModelResult;
 }){
   const t=usePlotText();
   const input=useRef<HTMLInputElement>(null);
@@ -64,7 +64,11 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
     work(true);
     Promise.resolve().then(async()=>database
       ?database.file||new File([database.bytes],database.name)
-      :new File([await onPractice?.(dbPreset!)],dbPreset!)).then(source=>{
+      :new File([await (async () => {
+          const bytes = await onPractice?.(dbPreset!);
+          if (!(bytes instanceof ArrayBuffer)) throw Error('Missing database sample');
+          return bytes;
+        })()],dbPreset!)).then(source=>{
       if(live)return run(source,null);
     }).catch(e=>{if(live){fail(e.message);work(false)}});
     return ()=>{live=false};
@@ -76,10 +80,10 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
       const [{bytes}]=await spatialFiles([source]);
       const result=layer===null&&database?.layers?database:await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.kml$/i.test(source!.name)?'kml':/\.sqlite$/i.test(source!.name)?'sqlite':'gpkg');
       if(layer===null){
-        const first=initialLayer(result.layers);
+        const first=initialLayer(result!.layers);
         const preferred=database?.layer;
-        const found=preferred&&result.layers.some((l: ModelResult)=>l.name===preferred&&(l.crs||l.tableOnly));
-        setFile(source);setLayers(result.layers);choose(found?preferred:first);
+        const found=preferred&&result!.layers.some((l: ModelResult)=>l.name===preferred&&(l.crs||l.tableOnly));
+        setFile(source);setLayers(result!.layers);choose(found?preferred:first);
         if(preferred&&!found)fail(t('The requested layer is unavailable. Choose a listed layer.'));
       }else onClose();
     }catch(e){fail(t(errorMessage(e)||String(e)));}

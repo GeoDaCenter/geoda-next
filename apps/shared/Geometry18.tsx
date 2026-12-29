@@ -51,12 +51,12 @@ function Projection({value,select}: {value: number; select(code: number): void})
 function Scene({data,state,send,owner,color,width,highlight,trace}: {
   data: GeometryResult;
   state: ModelResult;
-  send: (...args: any[]) => any;
+  send: (value: ModelResult) => void;
   owner: string;
   color: string;
   width: number;
-  highlight: (...args: any[]) => any;
-  trace: any;
+  highlight: (index: number) => void;
+  trace: ModelResult | null;
 }){
   const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
   const selected=new Set<number>(state.selectedSlots||[]);
@@ -90,7 +90,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
   kind: string;
   state: ModelResult;
   query: RunModel;
-  send: (...args: any[]) => any;
+  send: (value: ModelResult) => void;
   owner: string;
   onClose: () => void;
 }){

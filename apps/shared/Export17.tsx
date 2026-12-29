@@ -35,7 +35,7 @@ const projections={
   32616:'WGS 84 / UTM zone 16N · meters',
 };
 
-export async function writeFile({bytes,extension}: { bytes: any; extension: any },name: string,epoch?: any,rev?: any) {
+export async function writeFile({bytes,extension}: { bytes: BlobPart; extension: string },name: string,epoch?: unknown,rev?: unknown) {
   const filename=name+'.'+extension;
   if(window.geoTable?.saveExport)
     return window.geoTable.saveExport({bytes,extension,name,epoch,rev});
@@ -52,7 +52,7 @@ export async function writeFile({bytes,extension}: { bytes: any; extension: any 
 }
 
 export function Export17({initial,stats,client,close}: {
-  initial: any;
+  initial: string | ModelResult;
   stats: ModelResult;
   client: ModelResult;
   close: () => void;
@@ -95,7 +95,7 @@ export function Export17({initial,stats,client,close}: {
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
   const file=useRef<HTMLInputElement>(null);
-  const latest=useRef<any>(undefined);
+  const latest=useRef<ModelResult | null>(undefined);
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=stackPlan?stackRows:shape?.kind==='grid'?shape.rows*shape.columns:selectedOnly?selected:rows;
   const enabled=!busy && (!database||target) && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
@@ -106,7 +106,7 @@ export function Export17({initial,stats,client,close}: {
   useLayoutEffect(()=>{
     if (selectedOnly && !selectedSlots) run(()=>request({op:'catalog'}));
   },[epoch,selectedOnly]);
-  async function run(task: (...args: any[]) => any){
+  async function run(task: () => void){
     if(busy) return;
     setBusy(true);setError('');setStatus('');offer(null);
     try {await task();}
