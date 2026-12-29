@@ -26,7 +26,7 @@ for (const [solver,spec] of Object.entries(specs)) {
     close(pca.eigenvalues[i],native.SVD.pca.eigenvalues[i],1e-11);
     close(pca.squared.reduce((s,v)=>s+v[i],0),1,1e-11);
   }
-  summary.solvers[solver]={fullResultSHA256:hash(JSON.stringify(result)),firstRows:values.slice(0,2),
+  summary.solvers[solver]={divisor:pca.divisor,fullResultSHA256:hash(JSON.stringify(result)),firstRows:values.slice(0,2),
     eigenvalues:pca.eigenvalues,cumulative:pca.cumulative,kaiser:pca.kaiser,
     recommended:pca.recommended,reaches95:pca.reaches95};
 }

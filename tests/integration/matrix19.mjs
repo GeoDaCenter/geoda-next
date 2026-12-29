@@ -124,7 +124,11 @@ assert.equal(maxVariables(100000,4),4);
 let strokes=0,text=[];
 const ctx={beginPath(){},lineTo(){},moveTo(){},stroke(){strokes++;},fillText(s){text.push(s);},
   strokeRect(){},fillRect(){},save(){},restore(){},rect(){},clip(){}};
-const scene=makeScene(ctx,1000,640,{kind:'matrix',columns,names});
+// Reproduce the recorded first bar with eight intervals. The automatic
+// interval count now depends on the sample size.
+const automatic=makeScene(ctx,1000,640,{kind:'matrix',columns,names});
+assert.deepEqual(automatic.bars[0].slots.map(i=>keys[i]),['20293','20342','20350']);
+const scene=makeScene(ctx,1000,640,{kind:'matrix',columns,names,intervals:8});
 const summary=describe(scene);
 assert.equal(summary.primitives.dots,570*12);
 assert.equal(scene.axes.cells.length,12);

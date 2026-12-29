@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 from benchmark import check
-from book17_gate import INDEX, close
+from book17_gate import INDEX, Reports, close
 from multi_gate import read
 from prepare import ROOT, digest
 from sustained import save
@@ -102,7 +102,7 @@ def verify(folder):
 
 
 def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b):
-    reports={k:read(folder/(k+'.json')) for k in names}
+    reports=Reports(folder,names)
     check(all(o['passed'] is True for o in reports.values()),'missing result')
     check(equal(reports['native-'+ui],reports['web-'+ui]),'host UI differences')
     index=read(INDEX)

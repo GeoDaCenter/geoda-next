@@ -42,12 +42,20 @@ def pca(r):
     centered=[[v-center for v in col] for col,center in zip(raw,map(mean,raw))]
     norm=[[v/sd for v in col] for col,sd in zip(centered,map(stdev,raw))]
     check(len(m['fits'])==4,'solvers')
+    recorded = r.recorded(62, 'factors62')
     for solver in ('SVD','Eigen'):
         for method,x in [('center',centered),('z',norm)]:
             a=m['fits'][solver+'-'+method]
             ev=a['lambda']
             v=a['vectors']
-            cov=[[dot(col,row)/260 for col in x] for row in x]
+            # Eigen divides each transformed column by its population RMS,
+            # including when the requested transform was only centering.
+            divisor = len(samples) - 1
+            if solver == 'Eigen' and not recorded:
+                divisor = len(samples)
+                rms = [sqrt(dot(col, col) / divisor) for col in x]
+                x = [[value / scale for value in col] for col, scale in zip(x, rms)]
+            cov=[[dot(col,row)/divisor for col in x] for row in x]
             trace=sum(cov[i][i] for i in range(10))
             check(len(ev)==len(v)==10 and all(len(col)==10 for col in v) and
                   close(trace,a['trace']) and close(sum(ev),trace) and ev==sorted(ev,reverse=True),'trace')

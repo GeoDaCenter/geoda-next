@@ -21,6 +21,8 @@ def movie(reports):
         for desc in (False,True):
             order=sorted(range(len(data)),key=lambda i: values[i][field],reverse=desc)
             check(order==calc['orders'][field+('Desc' if desc else 'Asc')],'full order')
+    # The original player retained a second field while ranking by the first.
+    secondary = ['infra'] if reports.recorded(125, NAMES[0]) else []
     def frame(phase,rank,step=None,field='sanitation',desc=False,cumulative=False):
         state=r[phase]['result']
         if step:state=state[step]
@@ -28,7 +30,7 @@ def movie(reports):
         slots=sorted(order[:rank] if cumulative else order[max(0,rank-1):rank])
         keys=sorted(ids[i] for i in slots)
         slot=order[rank-1] if rank else None
-        check(state['rank']==rank and state['fields']==[field] and
+        check(state['rank']==rank and state['fields']==[field, *secondary] and
               state['order']==('desc' if desc else 'asc') and state['cumulative']==cumulative and
               state['slots']==slots and state['key']==(ids[slot] if rank else '') and
               state['record']==(slot+1 if rank else 0) and

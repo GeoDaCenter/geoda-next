@@ -65,8 +65,9 @@ def statistical(r):
     check(v['cartogram']['moved']>=170 and v['cartogram']['keys']==v['box']==
           sorted(t['extreme']['box15']['linked'][0]),'cartogram improvement and linking')
     left=[k for k,p in zip(names,props) if p['sanitation']<.536001]
+    movie_fields = ['sanitation', 'infra'] if r.recorded(19, 'native-visit19') else ['sanitation']
     check(len(left)==21 and v['movie']['keys']==sorted(left) and s['movie']['ids']==left and
-          s['movie']['solo']==['2301208'] and v['movie']['fields']==['sanitation']
+          s['movie']['solo']==['2301208'] and v['movie']['fields']==movie_fields
           and v['movie']['summary'].endswith('0.536'),'movie cutoff')
     return dict(cartogram=184,both=len(both),cutoff=.536,selected=len(left))
 
@@ -86,9 +87,11 @@ def partition(r):
     cases=c['cases']
     for k in ['default','bound','alt','k15']:
         check(cases[k]['cppEqualLabels'] and sum(cases[k]['sizes'])==791,k+' C++ labels')
+    # The original fixture rounded the rejection threshold to an integer.
+    floor = 271050 if r.recorded(19, 'partition18') else 271050.1
     check(close(cases['default']['within'],995.2264760680421,1e-6) and
           cases['default']['sizes']==[154,125,116,114,89,89,60,44] and
-          min(cases['bound']['boundSums'])>=200000 and c['populationFloorRejected']==271050 and
+          min(cases['bound']['boundSums'])>=200000 and c['populationFloorRejected']==floor and
           [i['k'] for i in c['elbow']]==list(range(1,21)), 'partition constraints')
     return dict(tracts=791,partitions=4,components=4)
 

@@ -224,7 +224,7 @@ features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，�
 
 [§2.4.1](https://lanselin.github.io/introbook_vol1/table-manipulations.html#variable-properties) · [§2.4.1.1](https://lanselin.github.io/introbook_vol1/table-manipulations.html#varproperties) · [§2.4.1.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#othervarops)　[book109](results/book109/book109.json)
 
-**Ceará Zika　·　File → Open → Ceara113.csv → Table → Encode…**
+**Ceará Zika　·　File → Open → Ceara113.csv → Table → Import Encoded CSV…**
 
 为 CSV 选 Western · Windows-1252，Unique ID 选 mun_name。选中 Acaraú，再将 Ceara113.tsv 作为新图层载入。检查自动识别的 UTF-16 LE，切回原表。
 
@@ -232,7 +232,7 @@ features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，�
 
 [§2.4.1.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#othervarops)　[book113](results/book113/book113.json)
 
-> Encode 会从源文件按指定编码导入，不会原地修改表内已编辑的字符串。
+> 按编码导入会重新读取文件。修复当前表内的乱码请用 Table → Encode…，先核对修改预览。
 
 **Chicago CCA Profiles (2020)　·　Table → Calculator → Bivariate → Result → Add Variable**
 
@@ -442,9 +442,9 @@ Douglas 的人口差为 3,087，比值显示 1.169。所有社区的人口变化
 
 **Ceará Zika　·　Map → Natural Breaks → Legend Options → Save Image As**
 
-选 housing 和 5 类。点击最高档，右键更改颜色、轮廓和数值精度。框选放大、平移后复位，导出 900 × 600 的图片。
+在 Natural Breaks Map 中选 5 类和 housing，使用经典 GeoDa 算法。点击最高档，右键更改颜色、轮廓和数值精度。框选放大、平移后复位，导出 900 × 600 的图片。
 
-图 4.7 的频数为 9、36、66、67、6。缩放中保留 6 个市镇，PNG 和 BMP 为 300 dpi，SVG 保留矢量图形。
+图 4.7 的频数为 13、41、69、55、6。改用精确 Jenks 后为 9、36、66、67、6。缩放中保留 6 个市镇，PNG 和 BMP 为 300 dpi，SVG 保留矢量图形。
 
 [§4.3.1](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#choropleth-map) · [§4.3.2](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#map-classification) · [§4.3.3](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#legend-and-color) · [§4.4.3](https://lanselin.github.io/introbook_vol1/commonclassifications.html#natural-breaks-map) · [§4.5.1](https://lanselin.github.io/introbook_vol1/mapoptions.html#maplegend) · [§4.5.2](https://lanselin.github.io/introbook_vol1/mapoptions.html#maptoolbar) · [§4.5.5](https://lanselin.github.io/introbook_vol1/mapoptions.html#savemapimage)　[book33](results/book33/book33.json)
 
@@ -802,7 +802,7 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 
 设置 Horizontal Cells 和 Vertical Cells，先用分位数，再用 Unique Values。选右上格，显示 LOWESS，调整并重置平滑参数，切换为仅按单轴分组。
 
-图 8.15 保留 3×3 分面，左、右两列为空，中列三组大小为 190、191、189。图 8.16 的六组为 109、81、46、145、64、125。选中 81 个市镇，逐格拟合保持不变。
+图 8.15 中三组大小为 190、191、189。图 8.16 的六组为 109、81、46、145、64、125。选中 81 个市镇，逐格拟合保持不变。
 
 [§8.4.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#implementation-5) · [§8.4.1.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditional-plot-options) · [§8.4.2](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalgraphs)　[book112](results/book112/book112.json)
 

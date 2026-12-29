@@ -24,7 +24,8 @@ def categories(r):
           len(cases)==32 and u['positive']==cases,'integer values')
     check(u['common']==common and u['match']['counts']==[len(common),absent,len(data)-len(common)-absent]==[17,115,52],
           'matching categories')
-    check(u['match']['palette']==['#f0f0f0','#a6cee3','#1f78b4'] and
+    palette = ['#a7d3e9','#185482','#dbe2e6'] if r.recorded(36, NAMES[0]) else ['#f0f0f0','#a6cee3','#1f78b4']
+    check(u['match']['palette']==palette and
           u['zika']['palette']==['#2769a7','#ed8827'],'colors')
     return dict(positive=len(cases),matches=u['match']['counts'])
 

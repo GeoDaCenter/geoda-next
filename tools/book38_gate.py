@@ -58,7 +58,10 @@ def loadings(r):
           a['reconstructed']==10440 and a['coefficients']==400 and a['maxScoreError']<1e-13 and
           a['comparisons']>=13504 and a['maxError']<1e-12,'PCA scores')
     svd=a['fits']['SVD-z']
-    check(u['lines']==svd['lines']==34 and u['keys']==['8'] and u['selected']==1 and
+    # Current worksheets include a line for the PCA divisor.
+    ui_lines = 34 if r.recorded(38, NAMES[0]) else 35
+    report_lines = 34 if r.recorded(38, 'loading35') else 35
+    check(u['lines']==ui_lines and svd['lines']==report_lines and u['keys']==['8'] and u['selected']==1 and
           abs(u['first']-2.2624)<.00005 and abs(u['second']-1.1769)<.00005,'PC1')
     for k,code,expected in [(0,'pc1',[617,573,518]),(1,'pc2',[526,361,311])]:
         check(u[code]==[[name,round(v*1000)] for name,v in svd['ranked'][k]] and

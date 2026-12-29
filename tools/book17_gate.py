@@ -6,6 +6,7 @@ The offline check only replays reports. Fresh UI capture is a separate operation
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+from math import sqrt
 from statistics import mean, stdev
 import json
 import sys
@@ -114,12 +115,18 @@ def pca(r):
     visit=r['native-visit17']
     check(result['nativeWasmIdentical'] and result['fields']==visit['pca']['fields'] and
           result['sha256']==r['samples17']['data']['ItalyBanks']['sha256'],'banks fields')
+    recorded = r.recorded(17, 'pca17')
     for method in ('SVD','Eigen'):
         values=result['solvers'][method]
-        check(values['kaiser']==3 and values['recommended']==7 and values['reaches95']==8 and
+        # Eigen uses population RMS scaling. SVD and the original recording
+        # use sample standard deviations for the 261 ItalyBanks observations.
+        divisor = 261 if method == 'Eigen' and not recorded else 260
+        check(result['features'] == 261 and (recorded or values['divisor'] == divisor), 'PCA divisor')
+        scale = sqrt(divisor / 260)
+        check(len(values['firstRows']) == 2 and values['kaiser']==3 and values['recommended']==7 and values['reaches95']==8 and
               values['cumulative'][6]<.95<=values['cumulative'][7] and
               close(values['eigenvalues'][0],2.98675,5e-6) and
-              all(close(x,y,5e-5) for x,y in zip(values['firstRows'],[2.2624,1.1769])),'PCA '+method)
+              all(close(x,y*scale,5e-5) for x,y in zip(values['firstRows'],[2.2624,1.1769])),'PCA '+method)
     check(visit['scatter']==['1'] and visit['picked']==['8'] and visit['stored']['key']=='8' and
           len(visit['stored']['values'])==visit['pca']['count']==7 and
           close(visit['stored']['values'][0],visit['map'][1]) and
@@ -155,8 +162,24 @@ def mds(r):
     return {k:result['cases'][k]['metrics'] for k in expected}
 
 
+class Reports(dict):
+    """Keep the evidence version fixed when negative controls mutate a copy."""
+
+    def __init__(self, folder, names):
+        super().__init__((name, read(folder/(name+'.json'))) for name in names)
+        self.folder = folder
+
+    def recorded(self, batch, name):
+        # A computation run mixes archived UI and newly calculated reports.
+        # Only the exact artifact in the original manifest uses its old schema.
+        manifest = ROOT / f'docs/next/results/book{batch}/book{batch}.json'
+        return manifest.is_file() and (
+            digest(self.folder/(name+'.json')) == read(manifest)['evidence'].get(name)
+        )
+
+
 def verify(folder):
-    r={k:read(folder/(k+'.json')) for k in NAMES}
+    r=Reports(folder,NAMES)
     check(all(o['passed'] is True for o in r.values()), 'missing positive result')
     check(r['native-visit17']==r['web-visit17'],'desktop/web mismatch')
     index=read(INDEX)
