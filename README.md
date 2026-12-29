@@ -1,72 +1,16 @@
 # GeoDa Next
 
-当前里程碑为 **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.md)**。在 Apple Silicon Mac 运行 `npm run package:teaching` 构建本地试用包。每次在 `dist/teaching-*/` 生成独立目录，内含临时签名的桌面应用、Web 站点、Chicago.gda、课堂指南和清单。相邻 ZIP 包可用于本地转移。未公证，未对外发布。
+GeoDa Next is a desktop and web application for exploring spatial data. Select features on a map and follow the same records through tables, histograms, scatter plots, and spatial analyses. Save a project on one platform and reopen it on the other.
 
-[按 Cheat Sheet 查看实施计划和截图](docs/next/cheatsheet-plan.md)。主工具栏下方的全局变量选择器已移除。从工具打开新窗口时选变量，各窗口共享选区。表格支持直接编辑和列类型转换。
+The current milestone is the **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.md)** for local use on Apple Silicon Macs. See the [English guide](docs/next/teaching-preview.en.md), the [Chinese guide](docs/next/teaching-preview.md), or the [implementation plan and screenshots organized by GeoDa Cheat Sheet](docs/next/cheatsheet-plan.md).
 
-主工具栏沿用原版 GeoDa 的 25 个按钮和分组，默认使用 **Classic HD**。在偏好设置中可改用 **Original PNG** 或 **Modern**。见[中文课堂说明](docs/next/teaching-preview.md)和 [English guide](docs/next/teaching-preview.en.md)。
+![GeoDa Next desktop toolbar](docs/next/results/chicago-toolbar.png)
 
-锁屏时可显式运行 `npm run package:teaching -- --occluded`。此时仍检查原生窗口 ID、显示状态和联动，允许窗口被遮挡。清单中的 `requiresUnoccludedWindows` 为 `false`，不能证明前台可见性。默认打包仍要求无遮挡。
+The toolbar keeps the 25 buttons and groupings from classic GeoDa. **Classic HD** is the default icon set. Choose **Original PNG** or **Modern** in Preferences to switch styles. Each analysis window has its own variable picker and shares the active layer’s selection. You can edit values and convert column types directly in the table.
 
-`npm run test:teaching` 只执行构建和课堂专项检查。它会实际启动 Electron 和 Chrome，检查练习册、离线恢复、色带、地图 AI 工具和项目跨端往返。练习册核对使用归档的 M12 答案页。该检查不启动 24 窗口测试，不代表逐节重新执行全部教材或通过 M15 完整稳定性验收。
+## Build from a clean checkout
 
-[功能对照与试用验收](docs/next/classic-ui-audit.md)列出逐项证据和已知差异。运行 `node tools/teaching-audit.cjs` 可检查工具栏、中文提示、教材索引和自动化入口。附加本地试用目录还会比对 MCP 工具、双语讲义中的项目清单、18 个项目和 Web 离线资源的文件摘要。
-
-在本机生成试用包后，可用下列命令检查随包的 18 个项目。将路径换成刚生成的目录。这个步骤会执行目录中的应用代码，请只使用自己构建的包。
-
-```sh
-node_modules/.bin/electron tests/integration/preview-projects.cjs dist/teaching-XXXXXXXX runs/preview-check
-```
-
-脚本通过本地 Electron 载入包内桌面资源，在 Chrome 中打开包内 Web 站点。两端通过 **File → Open Project** 依次打开项目，检查活动图层行数、选中数、分析窗口及联动窗口，关闭后核对空工作区。结果写入 `desktop.json` 和 `web.json`。末尾可追加项目名（例如 `Oaxaca-Local-Moran`）单独定位失败项。
-
-桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
-
-[两卷教材逐节验收索引](docs/next/textbook.md)列出课堂步骤、数据、原版差异和对应报告。用 `npm run test:book` 重新计算案例，或用 `npm run test:book:replay` 离线复核。两个命令默认都不打开窗口。
-
-- `npm run test:book` 重新生成数值结果和数据文件，再用归档的 Desktop、Web 操作记录和界面截图复核各节断言。缺少新计算文件时测试会失败。各批次来源与反例数写入本次运行目录的 `computed-lessons.json`。
-- `npm run test:book:replay` 只读归档，适合检查文档和已有结果。
-- `npm run test:book -- --ui` 才逐个重新打开课堂练习窗口并采集操作结果。课堂验收不启动 24 窗口性能测试。
-
-[M15 开发预览、教材案例与无窗口复核](docs/next/m15.md) · [M14 数据管理、字段计算、空间连接与查询图层](docs/next/m14.md) · [M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
-
-[架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
-
-课堂上可在 Desktop 的 **Help → Classroom Exercises** 或 Web 的 **Sample Data → Classroom Exercises** 打开离线练习册。按卷、章节或分析方法查找练习，完成后展开核对结果。每张卡片标明哪些步骤已在两端实际运行，另见[进阶练习与限制](docs/next/m12.md)。
-
-使用 Chicago 可从 **Clusters** 菜单打开 t-SNE、Spectral、AZP 或 max-p。拖动框选后松开，按住框内移动即可连续刷选。右键收起框，拖动时按 Esc 还原。使用 SIDS 时选择 **Map → Rates-Calculated Map** 比较四种率地图。打开[带实测值的 33 章练习册](docs/next/results/m12/m12-classroom.html)查看参数和原版结果。
-
-使用 **Table → Calculator** 预览并添加计算字段，或用 **Spatial Join** 将匹配数量和汇总值写入活动图层。**Data Manager** 可检查图层、导入空间表和管理临时关系。查询生成的图层及选区可随项目保存。[课堂演练和限制](docs/next/m14.md)
-
-在 **Table → SQL Editor** 中选择 **Neighbors** 并执行。Guerry 应返回 420 条有向邻接记录。点结果行可联动地图和图表，返回属性表后保留选区。详见[空间文件、SQL 模板、关联键与限制](docs/next/m13.md)。
-
-## 桌面版
-
-双击 [GeoDa Next.command](GeoDa%20Next.command)，或在仓库目录执行 `npm start`。默认进入空项目。点 **Open → Sample Data**，选 [Guerry](assets/demo/Guerry.geojson)。按需打开表格、直方图和散点图。
-
-1. 点 **Table**，在地图上选巴黎，在表格中核对行键 `75`。滚轮缩放，地图窗口的 **Base Map** 切换底图。
-2. 打开直方图选 `Litercy`，点击一根柱子查看联动选区。按 Esc 取消拖动或清空选区。
-3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，检查行键 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。
-4. 打开 **Scatter Plot** 单独选择 X、Y。在 **Map** 菜单选择分类方式和变量，双击主地图图例项调整配色。点击图例选中该组，表格反选时可查看各组的选中数。
-5. 保存后关闭当前项目，再点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 GeoDa Next 项目（`.gda`、`.gdan`）。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
-6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存单个 [DuckDB 项目文件](docs/next/projects.md)（`.gda`）。当前图层、数据、权重、时间位置、地图和表格设置可在另一端恢复。原版 XML 请使用 **Open → File → Legacy XML** 导入。
-7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与同层已打开的视图联动。[操作与限制](docs/next/spatial.md)
-
-8. 在 **File → Sample Data → Chicago Community Areas** 打开课堂样例。在 **Regression → Regression** 中选择模型，或在 **Explore** 与 **Clusters** 中打开独立窗口。Web 顶栏直接提供 **Sample Data**。
-
-![GeoDa Next 桌面工具栏](docs/next/results/chicago-toolbar.png)
-
-## 浏览器版
-
-安装 Rust 的 `wasm32-unknown-unknown` 目标并执行 `npm ci`。运行 `npm run web`，然后在支持 WebGPU 的 Chrome 打开 [本机工作区](http://127.0.0.1:4173/)。运行 `npm run build:web` 可单独构建静态目录 `dist/web/`。需通过 localhost 或 HTTPS 提供页面。
-
-浏览器的 Open 按钮可打开上述文件。导入 Shapefile 时同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件由本地 Worker 处理，保存项目时浏览器下载包含各图层数据的 DuckDB `.gda` 文件。两端支持相同的滚轮缩放、活动层联动、离线底图和四套在线 MapLibre 主题。参见[地图工具栏、配色、MCP 与 WebMCP](docs/next/map-tools.md)。
-
-CSV 需带表头且有至少一列数值，坐标可选。支持 WGS84、Web Mercator 和 WGS84 UTM 分区。详见[格式限制与实测](docs/next/projects.md)。
-
-## 从干净检出构建
-
-使用 Apple Silicon Mac、Xcode Command Line Tools、Rust stable 与 Cargo、Node 24、npm 和 Python 3.10+。首次安装需要下载锁定的 npm 与 Rust 依赖，Electron 可能在第一次启动时安装运行时。没有旧 GeoDa 仓库也能运行。无需安装 wxWidgets、GDAL、Dawn 或 deck.gl。
+For the desktop build, use an Apple Silicon Mac with Xcode Command Line Tools, stable Rust and Cargo, Node.js 24, npm, and Python 3.10 or later.
 
 ```sh
 npm ci
@@ -75,73 +19,167 @@ npm test
 npm start
 ```
 
-桌面和 Web 界面及浏览器集成测试使用 `.ts` 和 `.tsx`。运行 `npm run typecheck` 可检查 `apps/`、`tests/`、`tools/` 下的 TypeScript 源文件，并阻止新增 `.js` 或 `.jsx` 文件。所有迁移文件均启用 `strict`，包括隐式 `any` 和空值检查。检查脚本会拒绝关闭严格选项、跳过文件检查或遗漏源文件。`tsconfig.strict.json` 和 `tsconfig.workers.json` 对原有核心模块和 Worker 额外检查索引访问和可选属性（`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`）。Node 脚本保留 `.cjs` 和 `.mjs` 扩展名，TypeScript 从导入的 JavaScript 模块推断接口，但不检查这些模块的实现。浏览器加载的 JavaScript 由 esbuild 生成。
+The first build downloads the pinned npm and Rust dependencies. Electron may install its runtime on first launch. You can build GeoDa Next without the original GeoDa repository or separate installations of wxWidgets, GDAL, Dawn, or deck.gl.
 
-Desktop 当前打包 macOS arm64 的 DuckDB Native。首次构建若没有通过校验的扩展缓存，需联网下载固定版本的 DuckDB 扩展。构建后可离线使用 SQL 和 Spatial。
+`npm run build` generates and verifies the sample data, bundles the React interface, and compiles the Rust application in release mode. Rerun it after changing the source. The build scripts use `.local/rust/bin` and `.local/cargo` when present. Otherwise, they use the system Rust toolchain and the default Cargo cache. Git excludes the toolchain, generated Points dataset, build output, and user settings.
 
-`npm run build` 生成并验证示例、打包 React、编译 release Rust 应用。修改源码后重新执行。构建脚本优先使用可选的本机 `.local/rust/bin` 与 `.local/cargo`，不存在时使用系统 Rust 和默认 Cargo 缓存。工具链、生成的 Points、编译输出和用户配置都不进入 Git。
+The desktop build packages DuckDB Native for macOS arm64. If the extension cache is missing or fails verification, the build downloads pinned DuckDB extensions. SQL and spatial tools work offline after the build.
 
-| 路径 | 用途 |
-|---|---|
-| [crates/core](crates/core) | 项目、导入、投影、矢量瓦片、选区、分类、统计与空间权重 |
-| [hosts/native](hosts/native) | Rust 应用、winit、wgpu、WGSL、示例底图 |
-| [apps/desktop](apps/desktop) | Electron 主进程、preload、React 工具栏和表格 |
-| [apps/web](apps/web) | 浏览器工作区、WebGPU 渲染和 Wasm 适配器 |
-| [apps/shared](apps/shared) | 两端共用的 React 表格和专题控件 |
-| [assets](assets) | 旧版图标、离线 MVT、河流和地名、校验清单 |
-| [tools](tools) | 数据生成、构建、窗口基准及选区对照 |
-| [docs/next](docs/next) | 方案、接口草案、工作包与验证计划 |
+## Explore the desktop app
 
-## 复测
+Double-click [GeoDa Next.command](GeoDa%20Next.command) or run `npm start` from the repository root. The app opens an empty workspace. Choose **Open → Sample Data** and select [Guerry](assets/demo/Guerry.geojson).
 
-日常运行 `npm test` 或 `npm run test:perf`，默认不启动 24 窗口。只有明确安排前台压测时才在单条命令前加 `GEODA_ALLOW_24_WINDOWS=1`，例如 `GEODA_ALLOW_24_WINDOWS=1 npm run test:m15`。不要全局导出。未授权的压测和依赖它的里程碑会提前退出，不会被算成通过。即使复用了六轮计时，完整验收仍会打开窗口检查生命周期。其他 GUI 功能测试也可能打开少量窗口。
+1. Open **Table** and select Paris on the map. The selected row should have key `75`. Use the scroll wheel to zoom and **Base Map** to change the background.
+2. Open a histogram, choose `Litercy`, and click a bar to see the linked selection. Press Esc to cancel a drag or clear the selection.
+3. Click the **Litercy** column header to sort in ascending order. Click the first row, then Shift-click the third. The row keys should be `19`, `03`, and `18`. Shift selects a range on the current page, ⌘ toggles a row, ⌘ + Shift adds a range, and Option removes rows from the selection.
+4. Open **Scatter Plot** and choose X and Y independently. In **Map**, choose a classification method and variable. Double-click a legend item on the main map to change its color. Click once to select the class. Invert the selection in the table to see how many records are selected in each class.
+5. Save and close the project. Use **Open** to load a GeoPackage, FlatGeobuf, GeoJSON, Shapefile, CSV, TSV, or GeoDa Next project (`.gda` or `.gdan`). For Shapefiles, keep the matching `.dbf` beside the `.shp`. The app also reads matching `.prj` and `.cpg` files when present. A failed import leaves the current workspace intact.
+6. Use **+ Layer** to overlay data, switch the active layer, reorder layers, and adjust opacity. Each layer keeps its own selection and thematic settings. **Save** writes a single [DuckDB project file](docs/next/projects.md) (`.gda`). Reopening it on either platform restores the active layer, data, weights, time step, map settings, and table settings. To import a classic GeoDa XML project, choose **Open → File → Legacy XML**.
+7. Open **Spatial**, choose the variable, weights, permutation count, and random seed, then click **Run Moran & LISA**. The Moran scatter plot, cluster map, and significance map share the selection with other views of the same layer. See [spatial analysis instructions and limitations](docs/next/spatial.md).
+8. Choose **File → Sample Data → Chicago Community Areas** for a classroom example. Select a model under **Regression → Regression**, or open individual windows from **Explore** and **Clusters**. On the web, **Sample Data** is in the top toolbar.
 
-保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
+## Run the web app
+
+Install the `wasm32-unknown-unknown` Rust target and run `npm ci`. Start the server with `npm run web`, then open the [local workspace](http://127.0.0.1:4173/) in Chrome with WebGPU enabled. To build the static site separately, run `npm run build:web` and serve `dist/web/` over localhost or HTTPS.
+
+Use **Open** for the same formats as on the desktop. For Shapefiles, select the matching `.shp` and `.dbf` together. You can include `.prj` and `.cpg` in the same selection. A local worker processes the files. When you save, the browser downloads a DuckDB `.gda` file containing the data for every layer.
+
+Both platforms support scroll-wheel zoom, linked selections on the active layer, offline basemaps, and four online MapLibre themes. See [map controls, colors, MCP, and WebMCP](docs/next/map-tools.md).
+
+CSV files need a header and at least one numeric column. Coordinates are optional. Supported coordinate systems include WGS84, Web Mercator, and WGS84 UTM zones. See [format limits and test results](docs/next/projects.md).
+
+## Classroom exercises
+
+Open the offline workbook from **Help → Classroom Exercises** on the desktop or **Sample Data → Classroom Exercises** on the web. Find exercises by volume, chapter, or method. Expand the results to check your work. Each card identifies the steps tested on both platforms. See [advanced exercises and limitations](docs/next/m12.md).
+
+- **Clustering and brushing.** With Chicago open, choose t-SNE, Spectral, AZP, or max-p from **Clusters**. Drag to draw a selection rectangle, release, then drag inside it to brush continuously. Right-click to dismiss the rectangle or press Esc during a drag to restore the previous selection.
+- **Rate maps.** With SIDS open, choose **Map → Rates-Calculated Map** to compare four rate maps. The [33-chapter workbook](docs/next/results/m12/m12-classroom.html) includes measured values, parameters, and results from classic GeoDa.
+- **Data management.** Use **Table → Calculator** to preview and add calculated fields. **Spatial Join** writes match counts and summaries to the active layer. **Data Manager** lets you inspect layers, import spatial tables, and manage temporary relations. Projects can store query layers and their selections. See the [classroom walkthrough and limitations](docs/next/m14.md).
+- **SQL.** In **Table → SQL Editor**, select **Neighbors** and run the query. Guerry should return 420 directed neighbor pairs. Click a result row to highlight the corresponding features in maps and charts. The selection persists when you return to the attribute table. See [spatial files, SQL templates, join keys, and limitations](docs/next/m13.md).
+
+## Package and verify the teaching preview
+
+Run `npm run package:teaching` on an Apple Silicon Mac. Each run creates a separate `dist/teaching-*/` directory containing an ad hoc signed desktop app, a web site, `Chicago.gda`, classroom guides, and a manifest. The ZIP archive next to the directory is for local transfer. The preview has not been notarized or publicly released.
+
+By default, packaging requires unobstructed windows. On a locked Mac, run `npm run package:teaching -- --occluded`. This mode still checks native window IDs, display state, and linked selections, but windows may be covered. The manifest records `requiresUnoccludedWindows` as `false`. A passing run in this mode cannot establish foreground visibility.
+
+`npm run test:teaching` runs the build and teaching checks. It launches Electron and Chrome to check the workbook, offline recovery, color schemes, AI map tools, and project round trips between platforms. It checks the workbook against archived M12 answer pages. It skips the 24-window benchmark, a full rerun of every textbook section, and the complete M15 stability suite.
+
+The [feature comparison and preview checklist](docs/next/classic-ui-audit.md) records evidence and known differences. Run `node tools/teaching-audit.cjs` to check the toolbar, Chinese tooltips, textbook index, and automation entry points. Pass a local preview directory as an argument to also check the MCP tools, project lists in both guides, and file digests for the 18 projects and offline web assets.
+
+To verify all 18 bundled projects, replace the example directory below with the one you just built. **Use only a package you built yourself.** This command executes code from the supplied directory.
 
 ```sh
-npm run verify          # 完整 M2 至 M5，通过后运行 M6 项目安全测试
-npm run test:perf -- --plan   # 仅查看本次改动的测试档位
-npm run test:perf       # 默认只跑功能检查，同时提示建议的性能档位
-npm run test:advanced   # 仅重跑 18 组双端进阶案例
-npm run test:advanced11 # 13 组新增高级 UI 实验及原版对照
-npm run test:replay     # 不启动应用，复核 M15 与教材留存结果
-npm run test:spatial    # M15 空间操作专项，会打开少量界面窗口
-npm run test:data       # M14 双端 UI、计算与 Arrow 分批专项验收
-npm run test:m14        # 完整回归，验证通过后执行 M15 区域合并
-npm run test:sql        # 仅双端 SQL、GDAL、Arrow 与联动，需 ogr2ogr 和 Chrome
-npm run test:m13        # 完整验收，通过后用安装包及断网 Web 验证空间滞后
-npm run test:m12        # 完整验收，通过后进行 M13 的 Guerry max-p 迁移实验
-npm run test:advanced12 # 聚焦刷选、区域约束和 t-SNE，不自动推进
-npm run test:m11        # 完整验收，通过后进行 M12 约束区域化实验
-npm run test:m10        # 全量回归、双端对照和 M11 入口
-npm run test:m9         # 33 章双端界面、完整回归、通过后启动 M10 参数验证
-npm run test:m8         # 逐章复核、独立绘制、历史对照、通过后启动 M9 箱线图练习
-npm run test:m7         # 逐章练习、GPU 像素、M6 全套、关闭帧内复用的对照，再启动 M8 六图测试
-npm run test:m6         # 本地 macOS 候选、教学、10 万行、离线和 24 真实窗口三轮长测
-npm run test:multi      # 单独跑三轮 24 窗口长测
-npm run test:m5         # M3、M4、Chicago 三方回归、聚类、图形与 M6 入口
-npm run test:m4         # 七视图、三方核对、自动进入 Chicago OLS
-npm run test:m3         # 四视图、双向项目交换，通过后验证 M4 权重与全局 Moran
-npm run test:m2         # 跨端对照、三组 60 Hz 配对、24 窗口和故障恢复
-npm run test:continuous # 只跑一组 60 秒配对，供开发调试
-npm run test:windows    # 原生窗口 1/6/12/24 及 100 次开关
-npm run test:parity     # 只运行跨端对照及其依赖测试
-npm run test:link       # 桌面四视图及 GPU 回读
-npm run test:wasm       # Node 中的独立 Wasm 用例
-npm run smoke           # 桌面 10 万点冒烟测试
+node_modules/.bin/electron tests/integration/preview-projects.cjs dist/teaching-XXXXXXXX runs/preview-check
+```
+
+The script loads the packaged desktop resources in local Electron and opens the packaged site in Chrome. On each platform, it opens every project through **File → Open Project**, checks the active layer’s row and selection counts, inspects analysis and linked windows, then closes the project and verifies that the workspace is empty. It writes `desktop.json` and `web.json`. Append a project name such as `Oaxaca-Local-Moran` to investigate a single failure.
+
+### Verify textbook examples
+
+The [section-by-section index for both volumes](docs/next/textbook.md) lists classroom steps, datasets, differences from classic GeoDa, and reports. The first two commands below run without opening windows.
+
+- `npm run test:book` regenerates numerical results and data files, then checks each section against archived desktop and web interactions and screenshots. Missing fresh calculations fail the test. The run directory’s `computed-lessons.json` records the sources and negative control counts for each batch.
+- `npm run test:book:replay` reads the archives offline to verify documentation and existing results.
+- `npm run test:book -- --ui` reopens each exercise window and records fresh interactions. Classroom verification skips the 24-window performance test.
+
+## Architecture
+
+On the desktop, Electron and React host the toolbar and attribute table. Rust uses winit and wgpu to manage separate map and chart windows. In the browser, a dedicated Web Worker runs Rust compiled to WebAssembly. The main thread handles the WebGPU canvas, input, and React table.
+
+Both platforms share the Rust data model, selection transactions, geometry hit testing, classification, binning, and regression. They also share React variable pickers, legends, and tables.
+
+| Path | Contents |
+|---|---|
+| [crates/core](crates/core) | Projects, imports, projections, vector tiles, selections, classification, statistics, and spatial weights |
+| [hosts/native](hosts/native) | Rust application, winit, wgpu, WGSL shaders, and sample basemaps |
+| [apps/desktop](apps/desktop) | Electron main process, preload scripts, React toolbar, and table |
+| [apps/web](apps/web) | Browser workspace, WebGPU renderer, and WebAssembly adapter |
+| [apps/shared](apps/shared) | Shared React table and thematic map controls |
+| [assets](assets) | Classic icons, offline vector tiles, rivers, place names, and checksums |
+| [tools](tools) | Data generation, builds, window benchmarks, and selection comparisons |
+| [docs/next](docs/next) | Design documents, draft interfaces, work packages, and verification plans |
+
+### TypeScript
+
+The desktop and web interfaces and browser integration tests use `.ts` and `.tsx`. Run `npm run typecheck` to check TypeScript sources in `apps/`, `tests/`, and `tools/`. The coverage check rejects new `.js` or `.jsx` files, omitted sources, disabled file checking, and weakened strict settings.
+
+All migrated files use `strict`, including checks for implicit `any` and null values. Selected core modules and workers also use `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` through `tsconfig.strict.json` and `tsconfig.workers.json`.
+
+Node.js scripts and helpers still use `.cjs` and `.mjs`. TypeScript infers interfaces from imported JavaScript modules but does not type-check their implementations. esbuild generates the JavaScript that browsers load.
+
+## Tests and benchmarks
+
+For routine checks, run `npm test` or `npm run test:perf`. Neither launches 24 windows by default. Other GUI tests may open a few windows.
+
+Run the 24-window stress test only during a planned foreground session. Set `GEODA_ALLOW_24_WINDOWS=1` for a single command, for example `GEODA_ALLOW_24_WINDOWS=1 npm run test:m15`. **Do not export this variable globally.** Without it, stress tests and dependent milestones exit early and do not count as passing. Full verification still opens windows to check their lifecycle even when it reuses six rounds of timings.
+
+Keep the macOS desktop unlocked and the windows visible. The 24-window benchmark requires a primary display at 2× scale with at least 1728 × 1026 logical pixels of usable space. Tests open and close their own windows.
+
+```sh
+npm run verify                # Run M2–M5, then M6 project safety tests on success
+npm run test:perf -- --plan   # Show the recommended test level for this change
+npm run test:perf             # Run functional checks and recommend a performance test level
+npm run test:advanced         # Rerun 18 advanced cases on both platforms
+npm run test:advanced11       # Run 13 advanced UI experiments and compare with classic GeoDa
+npm run test:replay           # Review archived M15 and textbook results without launching the app
+npm run test:spatial          # Check M15 spatial operations using a few windows
+npm run test:data             # Check M14 UI, calculations, and Arrow batches on both platforms
+npm run test:m14              # Run full regression, then M15 regional merging
+npm run test:sql              # Check SQL, GDAL, Arrow, and linking on both platforms with ogr2ogr and Chrome
+npm run test:m13              # Run full verification, then check spatial lag in the packaged app and offline web app
+npm run test:m12              # Run full verification, then the M13 Guerry max-p migration experiment
+npm run test:advanced12       # Check brushing, regional constraints, and t-SNE without advancing milestones
+npm run test:m11              # Run full verification, then the M12 constrained regionalization experiment
+npm run test:m10              # Run full regression, compare platforms, and start M11
+npm run test:m9               # Check 33 chapters on both platforms, run regression, then validate M10 parameters
+npm run test:m8               # Review chapters, independent rendering, and historical results, then start M9 box plots
+npm run test:m7               # Check chapters, GPU pixels, M6, and rendering without frame reuse, then start M8 six-plot tests
+npm run test:m6               # Test the local macOS build, lessons, 100k rows, offline use, and three 24-window runs
+npm run test:multi            # Run three 24-window endurance tests
+npm run test:m5               # Run M3, M4, Chicago regression comparisons, clustering, and plots, then start M6
+npm run test:m4               # Check seven views and three-way comparisons, then start Chicago OLS
+npm run test:m3               # Check four views and two-way project exchange, then M4 weights and global Moran’s I
+npm run test:m2               # Compare platforms, run three paired 60 Hz tests, and check 24 windows and recovery
+npm run test:continuous       # Run one paired 60-second development test
+npm run test:windows          # Test 1, 6, 12, and 24 native windows and 100 open/close cycles
+npm run test:parity           # Compare desktop and web results and run prerequisite tests
+npm run test:link             # Check four linked desktop views and GPU readbacks
+npm run test:wasm             # Run standalone WebAssembly tests in Node.js
+npm run smoke                 # Run a desktop smoke test with 100k points
 npm run bench -- scatter map long
 ```
 
-`npm run test:link` 会验证四视图联动，输出 `runs/guerry-*/index.html` 和原图。
+`npm run test:link` writes the four-view report to `runs/guerry-*/index.html` alongside the original images.
 
-24 窗口基准按固定顺序回放 60 次散点、60 次地图与散点交替、360 次散点。逐组核对原第四版的所有选中行、窗口 ID、尺寸、实际绘制数和 React 提交。任何哈希差异都使测试失败。输出在 runs/windows-*/summary.json。该目录还有试验用户配置，不要整目录对外分发。
+The 24-window benchmark replays 60 scatter plot selections, 60 alternating map and scatter plot selections, and 360 more scatter plot selections in a fixed order. Each group checks selected rows, window IDs, dimensions, actual draw counts, and React commits against the fourth historical version. Any hash mismatch fails the test. Results go to `runs/windows-*/summary.json`. The directory also contains a test user profile. Keep the full directory private.
 
-[历史四版对照](docs/next/benchmarks.json)与[迁入复测](docs/migration-benchmark.json)分开保留。迁入复测每场景一轮，延迟计至 GPU 队列完成；内存为 macOS 应用进程树 phys_footprint 采样。不要将其当作单次鼠标到屏幕的实际延迟或与历史两轮汇总等同。
+The [historical comparison of four versions](docs/next/benchmarks.json) and the [migration benchmark](docs/migration-benchmark.json) are separate. The migration benchmark runs each scenario once, measures latency through GPU queue completion, and samples `phys_footprint` for the macOS application process tree. These measurements cannot establish mouse-to-screen latency or be compared directly with the historical two-run summaries.
 
-## 对照与归属
+## Development history
 
-旧版按原路径独立保留。只有主动使用 [旧仓库快照检查工具](docs/next/reference.py) 才需指定旧版路径。新仓库包含独立的 Guerry 样例，运行时不读取旧仓库。
+See the [architecture and roadmap](docs/next/README.md), [development board](docs/next/board.html), [feature and textbook coverage](docs/next/coverage.md), [prototype import manifest](docs/import.json), and [migration measurements](docs/migration-benchmark.json).
 
-- 继承原项目 [COPYING](COPYING) 和 GeoDa 版权声明。旧版工具栏图标和新旧路径见 [来源清单](docs/import.json)。
-- 底图采用 [MapLibre 演示瓦片](https://demotiles.maplibre.org/) 的 6 个固定样本，附 [BSD 3-Clause 声明](assets/demo/MapLibre-LICENSE)。河流和地名来自 [Natural Earth](https://www.naturalearthdata.com/) 的 1:50m 数据。离线全球底图另含该项目的 [1:110m 公有域陆地矢量](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/)，仅保留 127 个多边形的经纬度，精确到小数点后四位。示例解析器面向这些固定资产。
-- 字体优先使用 GEODA_FONT 指向的字体文件，缺省时查找系统字体。第三方依赖分别遵循各自许可证。当前仓库用于本地开发。
+| Milestone | Reports and examples |
+|---|---|
+| M15 | [Development preview, textbook examples, and headless verification](docs/next/m15.md) |
+| M14 | [Data management, field calculations, spatial joins, and query layers](docs/next/m14.md) |
+| M13 | [Arrow, SQL, and spatial joins](docs/next/m13.md) |
+| M12 | [Dynamic brushing, constrained regionalization, and t-SNE comparisons](docs/next/m12.md) |
+| M11 | [Large datasets, differences from classic GeoDa, and chapter checks](docs/next/m11.md) |
+| M10 | [Advanced textbook exercises and comparisons with classic GeoDa](docs/next/m10.md) |
+| M9 | [Classroom exercises on both platforms and box maps](docs/next/m9.md) |
+| M8 | [Independent rendering and performance comparisons](docs/next/m8.md) |
+| M7 | [Chapter exercises, GPU charts, and linked views](docs/next/m7.md) |
+| M6 | [Classroom compatibility and 24-window measurements](docs/next/m6.md) |
+| M5 | [Regression, advanced charts, clustering, and classroom exercises](docs/next/models.md) |
+| M4 | [Spatial analysis and comparison with classic GeoDa](docs/next/spatial.md) and [multilayer projects and numerical verification](docs/next/projects.md) |
+| Earlier work | [Continuous brushing with 100,000 rows](docs/next/continuous.md), [desktop and web parity](docs/next/parity.md), [four-view screenshot](docs/next/results/workspace.png), and [early desktop verification](docs/next/guerry.md) |
+
+## Reference data and attribution
+
+GeoDa Next includes its own Guerry sample and runs independently of the original GeoDa checkout. Only the [reference snapshot tool](docs/next/reference.py) needs the path to that checkout.
+
+- GeoDa Next retains the original project’s [license](COPYING) and GeoDa copyright notices. The [source manifest](docs/import.json) lists the classic toolbar icons and maps original paths to their new locations.
+- The sample basemap uses six fixed [MapLibre demo tiles](https://demotiles.maplibre.org/) with a [BSD 3-Clause notice](assets/demo/MapLibre-LICENSE). Rivers and place names come from [Natural Earth](https://www.naturalearthdata.com/) at 1:50m scale. The offline world basemap also uses Natural Earth’s [public-domain 1:110m land vectors](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/). It retains only the longitude and latitude coordinates of 127 polygons, rounded to four decimal places. The sample parser targets these fixed assets.
+- Set `GEODA_FONT` to a font file to use it in preference to system fonts. Third-party dependencies retain their respective licenses. This repository is for local development.
