@@ -149,28 +149,27 @@ report.selectedSlots=slots;
 report.uniqueControl=uniqueReplay();
 
 // Render the real shared React controls in memory, without a browser window.
-const {buildSync}=require('esbuild');
 const {renderToStaticMarkup}=require('react-dom/server');
 const {createElement:h}=require('react');
-const component={};
-const {outputFiles}=buildSync({
-  stdin:{contents:['AnalysisTool','Advanced','MDS17','SNE18'].map(f=>"export * from './apps/shared/"+f+".tsx';").join('\n'),resolveDir:process.cwd()},
-  platform:'node',bundle:true,format:'cjs',write:false,external:['react']
-});
-require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
-const {AnalysisTool,snePresets,sneOptions,MdsResults,Playback,printedCoverage}=component.exports;
+const {loadAnalysisComponents}=require('./cluster18.cjs');
+const {AnalysisTool,snePresets,sneOptions,MdsResults,Playback,printedCoverage}=loadAnalysisComponents(
+  ['AnalysisTool','Advanced','MDS17','SNE18']
+);
 const fit=native.smacof.mds.localFit;
 const endpoints=[fit[0],fit.at(-1)];
 const textbook=endpoints.map(v=>printedCoverage(v.density,v.k,n));
 assert.deepEqual(textbook,[10.44,28.38]);
 report.smacofEndpoints={textbook,exact:endpoints.map(v=>v.coverage)};
-const smacofPanel=renderToStaticMarkup(h(MdsResults,{data:native.data,result:native.smacof}));
+const smacofPanel=renderToStaticMarkup(h(MdsResults,{labelFor:field=>field,data:native.data,result:native.smacof}));
 for(const label of ['10.44%','28.38%','9.58%','28.35%'])assert(smacofPanel.includes(label),label);
 assert.equal(printedCoverage(.21,1,n),54.81);
 assert.equal(printedCoverage(1.56,8,n),50.90);
 assert.equal(+printedCoverage(1.43,6,n).toFixed(1),62.2);
 const settings=renderToStaticMarkup(h(AnalysisTool,{kind:'tsne',title:'t-SNE',data:native.data,selected:[]}));
-assert.equal((settings.match(/data-variable=/g)||[]).length,10);
+// Users select the ten textbook variables with the preset button.
+assert.match(settings, /data-study-example=""[^>]*>Use textbook variables \(10\)/);
+const candidates=Array.from(settings.matchAll(/<input [^>]*data-candidate=[^>]*>/g),m=>m[0].match(/value="([^"]+)"/)[1]);
+for(const field of x)assert(candidates.includes(field),field);
 assert.equal((settings.match(/data-sne-preset=/g)||[]).length,4);
 for(const [i,{params}] of snePresets.entries()){
   const cmd=sneOptions({...params,seed:12345},{localFit:true,neighbors:'6',match:'dimensions'});
@@ -178,10 +177,10 @@ for(const [i,{params}] of snePresets.entries()){
 }
 for(const [key,val] of Object.entries({perplexity:30,theta:.5,iterations:5000,switch:250}))
   assert(new RegExp('data-setting="'+key+'"[^>]*value="'+val+'"').test(settings),key);
-const results=renderToStaticMarkup(h(MdsResults,{data:native.data,result:native[0]}));
+const results=renderToStaticMarkup(h(MdsResults,{labelFor:field=>field,data:native.data,result:native[0],frame:native[0].frames.at(-1),selected:new Set()}));
 for(const label of ['Save Results','Category Variable','REGCODE','Connectivity Map','Save Intersection','Save Connectivity to Table'])assert(results.includes(label),label);
 assert.equal((results.match(/data-fit-k=/g)||[]).length,5);
-const playback=renderToStaticMarkup(h(Playback,{result:native[0]},points=>h('span',{},points.length)));
+const playback=renderToStaticMarkup(h(Playback,{result:native[0],index:native[0].frames.length-1},points=>h('span',{},points.length)));
 assert.equal((playback.match(/data-error-step=/g)||[]).length,100);
 assert(playback.includes('data-iteration="5000"'));
 report.controls={host:'React static markup',iterations:100,presets:4,variables:10};

@@ -4,18 +4,13 @@ const {join}=require('node:path');
 const {writeFileSync}=require('node:fs');
 const {exercise,ref}=require('./sdoh18.cjs');
 const old=require('../reference/medians18-legacy.json');
-const {buildSync}=require('esbuild');
 const {createElement:h}=require('react');
 const {renderToStaticMarkup:html}=require('react-dom/server');
-const component={};
-const {outputFiles}=buildSync({
-  stdin:{contents:['Models','AnalysisTool','Hierarchy18','Partition18','Medians18','Advanced']
-     .map(n=>"export * from './apps/shared/"+n+".tsx';").join(''),resolveDir:process.cwd()},
-  platform:'node',bundle:true,format:'cjs',write:false,external:['react']
-});
-require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
+const {loadAnalysisComponents}=require('./cluster18.cjs');
 const {Models,AnalysisTool,PamSummary,Regions,PartitionSummary,pamInput,pamDefaults,partitionDefaults,
-  moveCluster,saveMembership}=component.exports;
+  moveCluster,saveMembership}=loadAnalysisComponents(
+  ['Models','AnalysisTool','Hierarchy18','Partition18','Medians18','Advanced']
+);
 assert.equal(ref.sha256,old.sha256);
 const specs={medians:{model:'kmedians',k:8,x:ref.fields,seed:1,
   options:{...partitionDefaults(true),init:'random',distance:'manhattan'}},

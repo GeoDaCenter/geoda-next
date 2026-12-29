@@ -4,19 +4,14 @@ const assert=require('node:assert/strict');
 const {join}=require('node:path');
 const {readFileSync,writeFileSync}=require('node:fs');
 const {createHash}=require('node:crypto');
-const {exerciseData}=require('./cluster18.cjs');
+const {exerciseData,loadAnalysisComponents}=require('./cluster18.cjs');
 const ref=require('../reference/zoning22-legacy.json');
 const {fields,adjacency}=require('../reference/spatial21-legacy.json');
-const {buildSync}=require('esbuild');
 const {createElement:h}=require('react');
 const {renderToStaticMarkup:html}=require('react-dom/server');
-const component={};
-const {outputFiles}=buildSync({
-  stdin:{contents:['Zoning22','AnalysisTool','Hierarchy18'].map(n=>"export * from './apps/shared/"+n+".tsx';").join(''),resolveDir:process.cwd()},
-  platform:'node',bundle:true,format:'cjs',write:false,external:['react']
-});
-require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
-const {AnalysisTool,ZoningSummary,zoningDefaults,zonePresets,populationPreset,saveMembership}=component.exports;
+const {AnalysisTool,ZoningSummary,zoningDefaults,zonePresets,populationPreset,saveMembership}=loadAnalysisComponents(
+  ['Zoning22','AnalysisTool','Hierarchy18']
+);
 const src='assets/demo/Ceara.geojson',geo=readFileSync(src);
 assert.equal(createHash('sha256').update(geo).digest('hex'),ref.sha256);
 const rows=JSON.parse(geo).features.map(v=>v.properties);

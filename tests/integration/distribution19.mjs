@@ -28,7 +28,7 @@ const bundle=buildSync({stdin:{resolveDir:process.cwd(),contents:`
   const React=require('react');
   const {renderToStaticMarkup}=require('react-dom/server');
   function dialog(kind, data){
-    return renderToStaticMarkup(React.createElement(Distribution19,{kind,data}));
+    return renderToStaticMarkup(React.createElement(Distribution19,{kind,data,state:{epoch:'1'}}));
   }
   module.exports={makeScene,hits,dialog};
 `},bundle:true,write:false,loader:{'.wgsl':'text'},platform:'node',format:'cjs'});

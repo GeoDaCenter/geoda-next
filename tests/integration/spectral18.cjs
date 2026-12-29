@@ -5,19 +5,13 @@ const assert=require('node:assert/strict');
 const {join}=require('node:path');
 const {readFileSync,writeFileSync}=require('node:fs');
 const {createHash}=require('node:crypto');
-const {exerciseData}=require('./cluster18.cjs');
+const {exerciseData,loadAnalysisComponents}=require('./cluster18.cjs');
 const ref=require('../reference/spectral18-legacy.json');
-const {buildSync}=require('esbuild');
 const {createElement:h}=require('react');
 const {renderToStaticMarkup:html}=require('react-dom/server');
-const component={};
-const {outputFiles}=buildSync({
-  stdin:{contents:['AnalysisTool','Hierarchy18','Spectral18','Advanced']
-     .map(n=>"export * from './apps/shared/"+n+".tsx';").join(''),resolveDir:process.cwd()},
-  platform:'node',bundle:true,format:'cjs',write:false,external:['react']
-});
-require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
-const {AnalysisTool,SpectralSummary,SpectralChoices,affinityChoices,crossTab,Regions,saveMembership,spiralDefaults}=component.exports;
+const {AnalysisTool,SpectralSummary,SpectralChoices,affinityChoices,crossTab,Regions,saveMembership,spiralDefaults}=loadAnalysisComponents(
+  ['AnalysisTool','Hierarchy18','Spectral18','Advanced']
+);
 const src='assets/demo/Spirals.geojson';
 const geo=readFileSync(src);
 assert.equal(createHash('sha256').update(geo).digest('hex'),ref.sha256);
