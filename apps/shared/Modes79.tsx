@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {swatch} from './Advanced.tsx';
@@ -20,17 +20,17 @@ export function ModeControls79({choice,change}: { choice: string; change: (name:
 
 export {modeOptions79} from './spectralOptions.cjs';
 
-export function modeFields79(r: ModelResult,prefix: string){
+export function modeFields79(r: LegacyRecord,prefix: string){
   const {groups,embedding}=r.modes;
   const components=Array(r.values.length).fill(0);
   groups.forEach((ids: number[],i: number)=>ids.forEach((id)=>components[id]=i+1));
   return [{field:prefix+'Comp',values:components},
-    ...r.groups.map((_: unknown,j: number)=>({field:prefix+(j+1),values:embedding.map((row: ModelResult)=>row[j])}))];
+    ...r.groups.map((_: unknown,j: number)=>({field:prefix+(j+1),values:embedding.map((row: LegacyRecord)=>row[j])}))];
 }
 
 export function Modes79({data,result:r,run,selected,onSelect}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;

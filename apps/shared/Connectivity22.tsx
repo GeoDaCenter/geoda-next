@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
 import {ink} from './Map33.tsx';
@@ -21,7 +21,7 @@ function histogram(rows: number[][],bins: {from: number; to: number; count: numb
     if(!byDegree.has(row.length))byDegree.set(row.length,[]);
     byDegree.get(row.length).push(i);
   });
-  const max=Math.max(1,...bins.map((b: ModelResult)=>b.count));
+  const max=Math.max(1,...bins.map((b: LegacyRecord)=>b.count));
   const step=493/bins.length;
   return bins.map(({from,to,count}: { from: number; to: number; count: number },i)=>{
     const slots=[];
@@ -31,15 +31,15 @@ function histogram(rows: number[][],bins: {from: number; to: number; count: numb
   });
 }
 
-function Histogram(props: ModelResult){
+function Histogram(props: LegacyRecord){
   const {query,result,intervals}=props;
-  const [data,set]=useState<ModelResult | null>(null);
+  const [data,set]=useState<LegacyRecord | null>(null);
   const t=usePlotText();
   useEffect(()=>{
     let active=true;
     // Previews and side-by-side comparisons may not be installed weights.
-    query({action:'connectivity',degrees:result.matrix.neighbors.map((row: ModelResult)=>row.length),intervals})
-      .then((summary: ModelResult)=>{if(active)set({result,intervals,summary})})
+    query({action:'connectivity',degrees:result.matrix.neighbors.map((row: LegacyRecord)=>row.length),intervals})
+      .then((summary: LegacyRecord)=>{if(active)set({result,intervals,summary})})
       .catch((e: Error)=>{if(active)set({result,intervals,error:e.message})});
     return ()=>{active=false};
   },[result,intervals]);
@@ -48,16 +48,16 @@ function Histogram(props: ModelResult){
   return <HistogramPlot {...props as React.ComponentProps<typeof HistogramPlot>} summary={data!.summary}/>;
 }
 
-function BinStats({summary,entry}: { summary: ModelResult; entry: ModelResult }){
+function BinStats({summary,entry}: { summary: LegacyRecord; entry: LegacyRecord }){
   const t=usePlotText();
-  const measures: [string,(bin:ModelResult)=>React.ReactNode][]=[
+  const measures: [string,(bin:LegacyRecord)=>React.ReactNode][]=[
     ['From',b=>tick(b.from)],['To',b=>tick(b.to)],['#obs',b=>b.count],
     ['% of total',b=>b.percent.toFixed(3)],['SD from mean',b=>b.sdFromMean.toFixed(3)]];
   return <div className="wm-bin-stats" data-sample-sd={summary.sampleSd}>
     <table aria-label={t('Interval statistics')}><tbody>
       {measures.map(([key,format])=><tr key={key} data-measure={key}>
         <th scope="row">{t(key)}</th>
-        {summary.bins.map((b: ModelResult)=><td key={b.from}>{format(b)}</td>)}
+        {summary.bins.map((b: LegacyRecord)=><td key={b.from}>{format(b)}</td>)}
       </tr>)}
     </tbody></table>
     {entry&&<div>{t('Min')} {entry.min} · {t('Max')} {entry.max} · {t('Median')} {tick(entry.median)} · {t('#obs')} {entry.n}</div>}
@@ -66,21 +66,21 @@ function BinStats({summary,entry}: { summary: ModelResult; entry: ModelResult })
 }
 
 function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCancel,axes,barColor,context,stats}: {
-  paper: ModelResult;
-  result: ModelResult;
-  summary: ModelResult;
+  paper: LegacyRecord;
+  result: LegacyRecord;
+  summary: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  axes: ModelResult;
+  axes: LegacyRecord;
   barColor: string;
-  context: (value: ModelResult) => void;
-  stats: ModelResult;
+  context: (value: LegacyRecord) => void;
+  stats: LegacyRecord;
 }){
   const t=usePlotText();
   const bars=useMemo(()=>histogram(result.matrix.neighbors,summary.bins),[result,summary]);
-  const peak=Math.max(...summary.bins.map((b: ModelResult)=>b.count));
+  const peak=Math.max(...summary.bins.map((b: LegacyRecord)=>b.count));
   const stride=Math.max(1,Math.ceil(peak/5));
   const active=new Set(selected);
   const [hover,point]=useState<number | null>(null);
@@ -139,11 +139,11 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
 
 // Geographic geometry is stored in WGS84. Preserve the longitude/latitude
 // ratio at the layer midpoint and compute area-weighted centers with holes.
-export function layout(geometry: ModelResult[],mercator=false){
-  let shapes: number[][][][][]=geometry.map((g: ModelResult)=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
+export function layout(geometry: LegacyRecord[],mercator=false){
+  let shapes: number[][][][][]=geometry.map((g: LegacyRecord)=>g?.type==='MultiPolygon'?g.coordinates:g?.type==='Point'?[[[g.coordinates]]]:[]);
   const rad=Math.PI/180;
   if(mercator){
-    mercator=shapes.some((s: ModelResult)=>s.length)&&shapes.every((s)=>s.every((part)=>part.every((ring: number[][])=>
+    mercator=shapes.some((s: LegacyRecord)=>s.length)&&shapes.every((s)=>s.every((part)=>part.every((ring: number[][])=>
       ring.every(([x,y]: number[])=>Math.abs(x)<=180&&Math.abs(y)<=85.05112878))));
     if(mercator)shapes=shapes.map((s)=>s.map((part)=>part.map((ring: number[][])=>
       ring.map(([x,y]: number[])=>[x*rad,Math.asinh(Math.tan(y*rad))]))));
@@ -188,7 +188,7 @@ export function layout(geometry: ModelResult[],mercator=false){
   return {centers,paths,bounds,...(extent&&{extent})};
 }
 
-function ConnectionMap(props: ModelResult){
+function ConnectionMap(props: LegacyRecord){
   const {data,selected,onSelect,navigation}=props;
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
   return <MapViewport {...navigation} {...{geo,selected,onSelect}} keys={data.keys}>
@@ -197,13 +197,13 @@ function ConnectionMap(props: ModelResult){
 }
 
 function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}: {
-  geo: ModelResult;
-  viewport: ModelResult;
-  legend: ModelResult;
-  result: ModelResult;
+  geo: LegacyRecord;
+  viewport: LegacyRecord;
+  legend: LegacyRecord;
+  result: LegacyRecord;
   data: StudyData;
   graph: boolean;
-  display: ModelResult;
+  display: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -299,7 +299,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
       <svg key={redraw} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={t(previewGraph?'Connectivity Graph':'Connectivity Map')}
         onPointerLeave={leave} {...interactions} {...nav?.bind(interactions)}>
         {base?.layer}
-        {stack?.below.map((v: ModelResult)=>v.artwork)}
+        {stack?.below.map((v: LegacyRecord)=>v.artwork)}
         {stack?.visible!==false&&!hide&&paths.map((d: string,i: number)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd"
           data-related={showNeighbors&&around.has(i)} strokeWidth={(showNeighbors&&around.has(i))||active.has(i) ? .86 : .44}
           stroke={active.has(i)&&display?display.selectedOutline:showNeighbors&&around.has(i)?outline:display?'#24683b':'#728996'}
@@ -316,7 +316,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
             r={active.has(i)?4:showNeighbors&&around.has(i)?3:display?1:2} fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:edge}>
             <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></circle>)}
         </>}
-        {stack?.above.map((v: ModelResult)=>v.artwork)}
+        {stack?.above.map((v: LegacyRecord)=>v.artwork)}
         {nav&&nav.mode!=='select'?nav.overlay:brush.overlay}
       </svg>
     </div>
@@ -327,7 +327,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
     </div>
   </>;
 }
-export function Connectivity22(props: ModelResult){
+export function Connectivity22(props: LegacyRecord){
   const Map=props.display?ConnectionMap:MapView;
   return props.view==='histogram'?<Histograms108 {...props as React.ComponentProps<typeof Histograms108>} Chart={Histogram}/>:<Map {...(props as React.ComponentProps<typeof MapView>)} graph={props.view==='graph'}/>;
 }

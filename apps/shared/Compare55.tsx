@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {compare55,update55} from './hierarchy55.mjs';
 import {describe} from './Hierarchy18.tsx';
@@ -12,8 +12,8 @@ const rules={
 };
 
 export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
-  step: ModelResult;
-  next: ModelResult;
+  step: LegacyRecord;
+  next: LegacyRecord;
   linkage: string;
   keys: string[];
   onSelect: SelectSlots;
@@ -43,11 +43,11 @@ export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
   </details>;
 }
 
-function caption(r: ModelResult){
+function caption(r: LegacyRecord){
   return [r.k+' clusters',...describe(r.options)].join(' · ');
 }
-export function SensitiveCut55({result:r,onSelect}: { result: ModelResult; onSelect: SelectSlots }){
-  const [base,keep]=useState<ModelResult | null>(null);
+export function SensitiveCut55({result:r,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
+  const [base,keep]=useState<LegacyRecord | null>(null);
   const stat=useMemo(()=>base&&compare55(base.labels,r.labels),[base,r.labels]);
   const select=(slots: number[])=>onSelect(slots,'replace');
   return <section style={{border:'1px solid #c5d8e8',borderRadius:8,padding:12,margin:'12px 0'}} data-cuts-compare={[r.options.transform,r.options.linkage,r.options.distance,r.k].join("-")}>

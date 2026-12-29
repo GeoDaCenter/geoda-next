@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots, SelectionMode} from './types.ts';
+import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, {useEffect, useRef, useState} from 'react';
 
@@ -8,7 +8,7 @@ const palettes={
 };
 const labels={membership:'Membership probability',outlier:'GLOSH outlier score'};
 
-export function scoreMap(hierarchy: ModelResult,layer: keyof typeof labels){
+export function scoreMap(hierarchy: LegacyRecord,layer: keyof typeof labels){
   const cuts=hierarchy?.scoreBreaks?.[layer];
   if(!cuts)return null;
   const values=hierarchy[layer],steps=palettes[layer];
@@ -24,7 +24,7 @@ export function scoreMap(hierarchy: ModelResult,layer: keyof typeof labels){
 }
 
 export function ScoreLegend({score,selected,onSelect,mode}: {
-  score: ModelResult;
+  score: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;

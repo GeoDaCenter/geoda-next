@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {HeatCircles51} from './HeatMenu51.tsx';
@@ -10,8 +10,8 @@ function HeatDialog({page,close,data,settings,update,threshold,field,pick}: {
   page: string;
   close: () => void;
   data: {columns:Record<string,number[]>;fields?:string[]};
-  settings: ModelResult;
-  update: (value: ModelResult) => void;
+  settings: LegacyRecord;
+  update: (value: LegacyRecord) => void;
   threshold: number;
   field: string;
   pick: (name: string) => void;
@@ -61,25 +61,25 @@ function HeatDialog({page,close,data,settings,update,threshold,field,pick}: {
   </dialog>;
 }
 
-export function useMatchHeat({data,geo,result,display:d,setDisplay,shapes,swatch}: { data: ModelResult & {keys:string[]}; geo: ModelResult; result: ModelResult | null; display: ModelResult; setDisplay: React.Dispatch<React.SetStateAction<ModelResult>>; shapes: ModelResult; swatch: (group: number) => string }){
+export function useMatchHeat({data,geo,result,display:d,setDisplay,shapes,swatch}: { data: LegacyRecord & {keys:string[]}; geo: LegacyRecord; result: LegacyRecord | null; display: LegacyRecord; setDisplay: React.Dispatch<React.SetStateAction<LegacyRecord>>; shapes: LegacyRecord; swatch: (group: number) => string }){
   const t=usePlotText();
   const [page,open]=useState('');
   const [draft,pick]=useState('');
-  const [cache,store]=useState<ModelResult | null>(null);
+  const [cache,store]=useState<LegacyRecord | null>(null);
   const candidate=page==='core'?draft:d.heatMap?d.coreField:'';
   const columns=cache?.epoch===data.epoch?cache?.columns:undefined;
   const reading=!!(data.readField&&candidate&&!Object.hasOwn(columns??{},candidate));
   useEffect(()=>{
     if(!reading)return;
     let stale=false;
-    const done=(values: ModelResult | null)=>{
+    const done=(values: LegacyRecord | null)=>{
       if(!stale)store({epoch:data.epoch,columns:{...columns,[candidate]:values?.length===data.keys.length?values:null}});
     };
     data.readField(candidate).then(done,()=>done(null));
     return ()=>{stale=true};
   },[reading,candidate,data.epoch]);
   const enabled=shapes.points&&!!(geo.extent||geo.projection)&&data.keys.length<=10000;
-  const update=(patch: ModelResult)=>setDisplay((old: ModelResult)=>({...old,...patch}));
+  const update=(patch: LegacyRecord)=>setDisplay((old: LegacyRecord)=>({...old,...patch}));
   const show=(key: string)=>{pick(d.coreField);open(key)};
   const command=(k: string,label: string)=> <button data-heat-setting={k} disabled={!enabled} onClick={()=>show(k)}>{t(label)}</button>;
   function input(key: string,label: string,color=false){
@@ -105,7 +105,7 @@ export function useMatchHeat({data,geo,result,display:d,setDisplay,shapes,swatch
     if(!needsThreshold||distance!==null)return;
     let live=true;
     warn('');
-    shapes.request('tree').then((r: ModelResult)=>{if(live)remember(r.threshold)},(e: Error)=>{if(live){open('');warn(e.message)}});
+    shapes.request('tree').then((r: LegacyRecord)=>{if(live)remember(r.threshold)},(e: Error)=>{if(live){open('');warn(e.message)}});
     return ()=>{live=false};
   },[needsThreshold,distance]);
   const dialog=page&&(page!=='radius'||distance!==null)&&<HeatDialog {...{page,update,pick}} field={draft} data={{...data,columns:data.columns??columns??{}}} threshold={distance??0} close={()=>open('')} settings={d}/>;

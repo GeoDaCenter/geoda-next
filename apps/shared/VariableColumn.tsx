@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {groupOf,availablePeriods} from './time20.mjs';
@@ -10,7 +10,7 @@ export function VariableColumn({roleIndex,index,label,fields,columns,time,onChan
   label: string;
   fields: string[];
   columns: string[];
-  time?: ModelResult;
+  time?: LegacyRecord;
   onChange?: (value: string[]) => void;
   single?: boolean;
   variableId?: string;
@@ -36,7 +36,7 @@ export function VariableColumn({roleIndex,index,label,fields,columns,time,onChan
           setClock(at);set(groupOf(time,key)?.fields[at]||key);
         }}>
         {columns.map((key: string)=><option key={key}>{key}</option>)}
-        {time?.groups?.map((g: ModelResult)=>{
+        {time?.groups?.map((g: LegacyRecord)=>{
           const first=availablePeriods(g)[0];
           return first!=null&&<option key={g.name} value={g.fields[first]}>{g.name} ({time.labels[g.fields[at]?at:first]})</option>;
         })}

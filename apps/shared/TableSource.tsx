@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Postgis} from './Postgis.tsx';
@@ -17,7 +17,7 @@ export function TableSource({source,epoch,upload,close}: {
     dialog.showModal();
     return ()=>dialog.close();
   },[]);
-  const query=window.geoTable?(input: ModelResult)=>window.geoTable.readDatabase(epoch,input):undefined;
+  const query=window.geoTable?(input: LegacyRecord)=>window.geoTable.readDatabase(epoch,input):undefined;
   const receive=(bytes: BlobPart)=>upload([new File([bytes],'Source.geojson',{type:'application/geo+json'})]);
   return <dialog id="table-source" ref={ref} aria-labelledby="table-source-title"
     onKeyDown={e=>e.stopPropagation()} onCancel={close}>

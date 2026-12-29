@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {periodLabel} from './time20.mjs';
 import React,{useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
@@ -7,7 +7,7 @@ import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multivie
 
 const empty=()=>({center:[0,0,0],size:[.1,.1,.1]});
 const clamp=(v: number,lo: number,hi: number)=>Math.min(hi,Math.max(lo,v));
-export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: { data: StudyData; time: ModelResult; names: string[]; selected: number[]; onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void },o: Partial<{
+export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: { data: StudyData; time: LegacyRecord; names: string[]; selected: number[]; onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void },o: Partial<{
   angles:number[]; zoom:number; pan:number[]; roll:number; brushCenter:number[]; brushSize:number[];
   rotate:boolean; dataPoints:boolean; background:string; highlight:string; projectTo:number[];
   quality:number; radius:number; distances:boolean; neighbors:boolean; connections:boolean;
@@ -15,7 +15,7 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
 }>={}){
   const [angles,turn]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
   const [pan,setPan]=useState(o.pan??[0,0]);
-  function navigate(camera: ModelResult,action: string,dx: number,dy: number){
+  function navigate(camera: LegacyRecord,action: string,dx: number,dy: number){
     if(action==='zoom')setZoom(clamp(camera.zoom*Math.exp(dy*.008),.35,3));
     else setPan([clamp(camera.pan[0]+dx/camera.w,-1,1),clamp(camera.pan[1]+dy/camera.h,-1,1)]);
   }
@@ -38,7 +38,7 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
   const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,distances:showDistances,neighbors:neighbor,
     connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
     [highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,showDistances,neighbor,connections,lineWidth,lineColor,box]);
-  const drag=useRef<ModelResult>(null);
+  const drag=useRef<LegacyRecord>(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
   function reset(){ setAngles([0,0],0);setZoom(1);setPan([0,0]);setPlanes([]); }
   const pending=useRef<ReturnType<typeof setTimeout> | null>(undefined);
@@ -107,8 +107,8 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
   function wheel(e: React.WheelEvent){
     if(e.target instanceof Element&&e.target.tagName==='CANVAS')setZoom(z=>clamp(z*Math.exp(e.deltaY*.0015),.35,3));
   }
-  function overlay(links: ModelResult){
-    return (ctx: CanvasRenderingContext2D,view: ModelResult)=>cubeOverlay(ctx,view,{names,columns:data.columns,box,links,lineWidth,lineColor,radius});
+  function overlay(links: LegacyRecord){
+    return (ctx: CanvasRenderingContext2D,view: LegacyRecord)=>cubeOverlay(ctx,view,{names,columns:data.columns,box,links,lineWidth,lineColor,radius});
   }
   const tabs=['Data','Rendering'];
   const [page,switchTo]=useState(0);

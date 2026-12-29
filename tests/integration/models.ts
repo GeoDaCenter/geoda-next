@@ -1,4 +1,5 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {PartitionResult} from '../../apps/shared/modelResults.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import gmmModels from '../../apps/shared/gmm.json';
 import { mount } from '../../apps/web/app.tsx';
 import { witnesses } from '../../tools/witness.cjs';
@@ -21,7 +22,7 @@ async function wait(fn: () => unknown, label: string) {
   }
   throw Error('Timed out ' + label);
 }
-async function run(ctx: ModelResult) {
+async function run(ctx: LegacyRecord) {
   const response = await (await fetch('./Chicago.geojson')).blob();
   const { features } = JSON.parse(await response.text());
   const places = witnesses(features);
@@ -29,6 +30,11 @@ async function run(ctx: ModelResult) {
   const menus = Array.from(document.querySelectorAll<HTMLElement>('[data-menu]'));
   for (const trigger of menus) {
     const title = trigger.firstChild!.textContent!.trim();
+    // Window has no commands until a study is open.
+    if (trigger.dataset.menu === 'Window') {
+      check((trigger as HTMLButtonElement).disabled, 'Window disabled before opening studies');
+      continue;
+    }
     trigger.click();
     await wait(() => trigger.getAttribute('aria-expanded') === 'true', title);
     const menu = trigger.parentElement;
@@ -69,14 +75,17 @@ async function run(ctx: ModelResult) {
   q('[data-command=Chicago]').click();
   await wait(() => ctx.state().scene.keys.length === 77, 'open sample');
   await ctx.settled();
+  if(ctx.state().scene.project.background)await ctx.editLayer({action:'background',value:false});
   await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
   await ctx.settled();
   check(ctx.boxes.length === 6, 'LISA workspace');
-  const report: {plots: ModelResult; links: ModelResult; existingViews: number; teaching: typeof teaching; translations?: ModelResult; advanced?: ModelResult; phase2?: ModelResult; [key: string]: unknown} = { plots: {}, links: {}, existingViews: 7, teaching };
-  ctx.observeStudy((spec: ModelResult, result: ModelResult) => {
+  const report: {plots: LegacyRecord; links: LegacyRecord; existingViews: number; teaching: typeof teaching; translations?: LegacyRecord; advanced?: LegacyRecord; phase2?: LegacyRecord; [key: string]: unknown} = { plots: {}, links: {}, existingViews: 7, teaching };
+  ctx.observeStudy((spec: LegacyRecord, result: LegacyRecord) => {
     report[spec.options?.robust ? spec.model + '_' + spec.options.robust : spec.model] = result;
   });
-  check(ctx.state().scene.keys.join() === features.map((f: ModelResult) => f.id).join(), 'Chicago rows');
+  check(ctx.state().scene.keys.join() === features.map((f: LegacyRecord) => f.id).join(), 'Chicago rows');
+  // Use the unbrushed pixels as a reference, including antialiased borders.
+  const baseline = await ctx.read();
   async function verify(slots: number[], kind: string) {
     await wait(() => Array.from(ctx.state().selected).join() === slots.join(), kind + ' slots ' + slots);
     await ctx.settled();
@@ -89,18 +98,25 @@ async function run(ctx: ModelResult) {
     check(keys.join() === actual.join(), 'wrong table keys');
     const image = await ctx.read(),
       canvas = ctx.canvas.getBoundingClientRect();
+    check(image.width===baseline.width&&image.height===baseline.height,"map dimensions changed");
+    const paper=document.documentElement.dataset.appearance==='dark'?[20,29,39]:[255,255,255];
     for (const view of [0, 4, 5]) {
+      const [width,height]=ctx.boxes[view].fit.map((n:number)=>n*devicePixelRatio);
       const map = ctx.boxes[view].getBoundingClientRect();
       for (const [i, [u, v]] of places.entries()) {
         const x =
           Math.round((map.x - canvas.x) * devicePixelRatio) +
-          Math.floor(u * Math.round(map.width * devicePixelRatio));
+          Math.round((map.width*devicePixelRatio-width)/2) + Math.floor(u*width);
         const y =
           Math.round((map.y - canvas.y) * devicePixelRatio) +
-          Math.floor(v * Math.round(map.height * devicePixelRatio));
+          Math.round((map.height*devicePixelRatio-height)/2) + Math.floor(v*height);
         const offset = 4 * (y * image.width + x);
         const [r, g, b] = image.pixels.subarray(offset, offset + 3);
-        check((r > 220 && g < 140 && b < 70) === slots.includes(i), 'GPU map '+view+' key '+features[i].id+' RGB '+[r,g,b]);
+        const color=baseline.pixels.subarray(offset,offset+3);
+        check(color.some((v:number,j:number)=>v!==paper[j]),'empty witness '+view+' key '+features[i].id);
+        const alpha=!slots.length||slots.includes(i)?1:view===0?80/255:0.28;
+        check([r,g,b].every((c,j)=>Math.abs(c-(color[j]*alpha+paper[j]*(1-alpha)))<=2),
+          'GPU map '+view+' key '+features[i].id+' RGB '+[r,g,b]+' class '+color+' alpha '+alpha);
       }
     }
     return keys;
@@ -139,12 +155,14 @@ async function run(ctx: ModelResult) {
         await verify([], kind);
       }
     }
-    const answer = await drive(kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:null);
+    const labels = kind==='kmeans'||kind==='ward' ? (report[kind] as PartitionResult).labels : null;
+    const answer = await drive(kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:
+      labels?{label:labels[0]}:null);
     const slots =
       kind === 'regression'
         ? [0]
-        : models.length
-        ? (report[kind] as {labels: number[]}).labels.flatMap((v: string | number, i: number) => (v === 1 ? [i] : []))
+        : labels
+        ? labels.flatMap((v, i) => (v === labels[0] ? [i] : []))
         : [answer.slot];
     if (!models.length) report.plots[kind] = { initial: answer.gpu };
     if (answer?.teaching) teaching.lessons[kind] = answer.teaching;
@@ -172,7 +190,7 @@ async function run(ctx: ModelResult) {
   const {samples, verify: verifyFit} = require('./advanced-regression.cjs');
   report.advanced = {};
   let observed;
-  ctx.observeStudy((_: unknown, result: ModelResult) => { observed = result; });
+  ctx.observeStudy((_: unknown, result: LegacyRecord) => { observed = result; });
   for (const [sample, methods] of Object.entries<string[]>(samples)) {
     const file = sample==='guerry'?'Guerry.geojson':'phase5-' + sample + '.geojson';
     await ctx.load([new File([await (await fetch('/'+file)).blob()],file)]);

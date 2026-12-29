@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {PamTrace48} from './Inspect48.tsx';
@@ -7,7 +7,7 @@ import { SaveHierarchy } from './Hierarchy18.tsx';
 export const pamDefaults=(sdoh: boolean)=>({
   method:'pam',centroid:sdoh?3435:0, initialization:'lab', seed:123456789
 });
-export const pamInput=(base: ModelResult,params: ModelResult)=>({
+export const pamInput=(base: LegacyRecord,params: LegacyRecord)=>({
   ...base,...(params.method==='classic'?{explain:true,seedRows:params.seedRows||[],fastSwap:'off'}:{}),
   ...(params.method==='clarans'?{}:{initialization:params.initialization}),
   ...(params.method==='clara'||params.method==='clarans'?{method:params.method,samples:+params.samples,sampling:+params.sampling,seed:params.seed}:{}),
@@ -18,8 +18,8 @@ export const pamInput=(base: ModelResult,params: ModelResult)=>({
 import {samplingDefaults} from './analysisViews.cjs';
 export {samplingDefaults};
 export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
-  options: ModelResult;
-  change: (value: ModelResult) => void;
+  options: LegacyRecord;
+  change: (value: LegacyRecord) => void;
   n: number;
   k: number;
   keys: string[];
@@ -28,7 +28,7 @@ export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
 }){
   const t=usePlotText();
   const clara=o.method==='clara',clarans=o.method==='clarans';
-  const set=(patch: ModelResult)=>change({...o,...patch});
+  const set=(patch: LegacyRecord)=>change({...o,...patch});
   return <section aria-label="K-Medoids settings">
     <label>{t('Input Variables')}
       <select aria-label="Input Variables" value={o.centroid} onChange={e=>set({centroid:+e.target.value})}>
@@ -84,7 +84,7 @@ export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
 }
 
 export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,points}: {
-  d: ModelResult;
+  d: LegacyRecord;
   sizes: number[];
   labels: string[];
   selected: Set<number>;
@@ -121,7 +121,7 @@ export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,p
 }
 export function PamSummary({data,result:r,run,selected,onSelect,compute,output}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;

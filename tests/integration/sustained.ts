@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Browser-only instrumentation. Exercise React's pointer handlers, the
 // dedicated Worker, Grid and one three-view WebGPU submission per revision.
 import views from './views.json';
@@ -14,7 +14,7 @@ const fail = (e: unknown) => post({ error: String(e instanceof Error ? e.stack ?
 window.addEventListener('error', (e) => fail(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
-function geometry(boxes: ModelResult) {
+function geometry(boxes: LegacyRecord) {
   // Match the native test window and exact scatter hit area in logical pixels.
   const board = document.querySelector<HTMLElement>('.board');
   board!.style.flex = '0 0 668px';
@@ -30,7 +30,7 @@ function fingerprint(slots: number[]) {
   for (let j = 0; j < slots.length; j++) h = Math.imul(h ^ slots[j], 16777619);
   return h >>> 0;
 }
-function validateTable(body: HTMLTableSectionElement | null, state: ModelResult) {
+function validateTable(body: HTMLTableSectionElement | null, state: LegacyRecord) {
   const { selected, scene } = state;
   check(body!.rows.length === 100 && body!.dataset.start === '0', 'Missing first page');
   let index = 0;
@@ -42,7 +42,7 @@ function validateTable(body: HTMLTableSectionElement | null, state: ModelResult)
   }
 }
 // Inspect the actual swap-chain textures after the narrow audit stroke.
-function validateHighlight(frame: ModelResult, target: ModelResult, { scene, selected, bins }: { scene: ModelResult; selected: number[]; bins: number[] }) {
+function validateHighlight(frame: LegacyRecord, target: LegacyRecord, { scene, selected, bins }: { scene: LegacyRecord; selected: number[]; bins: number[] }) {
   const [cx, cy, zoom] = scene.project?.camera ?? [.5, .5, 1];
   const standard = [[0, zoom * 100, cx * 100, cy * 100], [1, 2, 3], [2]];
   const [kind, a, b, c] = target.view ?? standard[target.rect.kind];
@@ -79,10 +79,10 @@ function validateHighlight(frame: ModelResult, target: ModelResult, { scene, sel
   }
   check(visible > 100, 'Insufficient visible selected points');
 }
-async function run(ctx: ModelResult) {
+async function run(ctx: LegacyRecord) {
   const { boxes, canvas, state, settled, renderer, workerInfo } = ctx;
   geometry(boxes);
-  const windows: ModelResult[] = [];
+  const windows: LegacyRecord[] = [];
   if (GEODA_MULTI) {
     window.resizeTo(1470,960);
     window.moveTo(screen.availLeft+screen.availWidth-1470, screen.availTop+screen.availHeight-960);
@@ -214,7 +214,7 @@ async function run(ctx: ModelResult) {
       }
     }
     check(renderer.copied() === (GEODA_HETERO ? 0 : 19), 'Incorrect surface reuse');
-    return frames.map((frame: ModelResult, i: number) => {
+    return frames.map((frame: LegacyRecord, i: number) => {
       if (verify) validateHighlight(frame, windows[i], state());
       if (!GEODA_HETERO) {
         // Independent layout oracle. The large primary scatter is unique.
@@ -256,9 +256,9 @@ async function run(ctx: ModelResult) {
   }
   const frames = GEODA_FRAMES;
   const starts = new Array(frames);
-  const samples: ModelResult[] = [];
+  const samples: LegacyRecord[] = [];
   let pending = 0, peakGpuPending = 0, maxPending = 0;
-  let current!: ModelResult, origin: number;
+  let current!: LegacyRecord, origin: number;
   const deadline = (i: number) => origin + (i * 1000) / 60;
   // A revision can be drawn before the table worker reply arrives.
   // Never assign the DOM time of a later revision to a superseded one.
@@ -270,7 +270,7 @@ async function run(ctx: ModelResult) {
   }
   const table = new MutationObserver(tableReady);
   table.observe(body, { attributes: true, attributeFilter: ['data-rev'] });
-  ctx.observe(({ state, tag: i, completed, depth }: { state: ModelResult; tag: number; completed: ModelResult; depth: number }) => {
+  ctx.observe(({ state, tag: i, completed, depth }: { state: LegacyRecord; tag: number; completed: LegacyRecord; depth: number }) => {
     check(Number.isInteger(i) && i >= 0 && i < frames && i > (samples.at(-1)?.i ?? -1),
       'Missing or stale input tag ' + i);
     const sample: Record<string,number | null> = { i, start: starts[i], gpu: null, dom: null, count: state.selected.length };
@@ -287,7 +287,7 @@ async function run(ctx: ModelResult) {
     sample.hash = fingerprint(state.selected);
   });
 
-  const interruptions: ModelResult[] = [];
+  const interruptions: LegacyRecord[] = [];
   for (const type of ['blur', 'resize', 'visibilitychange', 'pointercancel', 'lostpointercapture']) {
     window.addEventListener(type, () => interruptions.push([type, samples.length]), true);
   }

@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React, {useState} from 'react';
 import {Methods115} from './Methods115.tsx';
 import {SaveHierarchy} from './Hierarchy18.tsx';
@@ -7,13 +7,13 @@ import {usePlotText} from './locale.tsx';
 import {affinityChoices} from './spectralOptions.cjs';
 export {affinityChoices};
 export const isSpirals=(data: StudyData)=>data.keys.length===300 && ['x','y','cl'].every(k=>Object.hasOwn(data.columns,k));
-export const spiralDefaults=(base: ModelResult)=>({...base,k:2,neighbors:3,sigma:.707107,iterations:300});
+export const spiralDefaults=(base: LegacyRecord)=>({...base,k:2,neighbors:3,sigma:.707107,iterations:300});
 export function SpectralChoices({spirals,params,fields,rows,change}: {
   spirals: boolean;
-  params: ModelResult;
+  params: LegacyRecord;
   fields: string[];
   rows: number;
-  change: (value: ModelResult) => void;
+  change: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const key=params.affinity==='gaussian'?'sigma':'neighbors';
@@ -29,7 +29,7 @@ export function SpectralChoices({spirals,params,fields,rows,change}: {
   </section>
 }
 
-export function crossTab(truth: ModelResult,labels: number[],k: number){
+export function crossTab(truth: LegacyRecord,labels: number[],k: number){
   const groups=new Map();
   const counts=new Array(k).fill(0);
   labels.forEach((g,i)=>{
@@ -52,7 +52,7 @@ export function crossTab(truth: ModelResult,labels: number[],k: number){
 }
 function Comparison({data,result:r,onSelect,selected}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   onSelect: SelectSlots;
   selected: Set<number>;
 }){
@@ -98,11 +98,11 @@ import {SpectralGraph48} from './Inspect48.tsx';
 import {Modes79} from './Modes79.tsx';
 export function SpectralSummary({data,result:r,run,onSelect,selected,params,output}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   run: RunModel;
   onSelect: SelectSlots;
   selected: Set<number>;
-  params: ModelResult;
+  params: LegacyRecord;
   output: [string, (value: string) => void];
 }){
   const t=usePlotText();

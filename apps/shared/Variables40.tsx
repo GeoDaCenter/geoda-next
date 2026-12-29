@@ -1,4 +1,4 @@
-import type {StudyData, ModelResult} from './types.ts';
+import type {StudyData, LegacyRecord} from './types.ts';
 // GeoDa VariableSettingsDlg uses three or four independent list boxes.
 // The third list also sets the fourth. A subsequent color choice overrides it.
 import {groupOf,periodColumns} from './time20.mjs';
@@ -13,7 +13,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
   apply: (fields:string[])=>void;
   cancel: () => void;
   facet?: string;
-  time: ModelResult;
+  time: LegacyRecord;
 }) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
   const t=usePlotText();
@@ -68,7 +68,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
     const next=values.slice();
     next[i]=value;
     const group=groupOf(time,value);
-    if(group)setYears((old: ModelResult[])=>old.map((year: ModelResult,j)=>i===j||bubble&&i===2&&j===3?group.fields.indexOf(value):year));
+    if(group)setYears((old: LegacyRecord[])=>old.map((year: LegacyRecord,j)=>i===j||bubble&&i===2&&j===3?group.fields.indexOf(value):year));
     if(bubble&&i===2&&value)next[3]=value;
     set(next);
   };

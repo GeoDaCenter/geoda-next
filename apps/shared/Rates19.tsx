@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {SelectionMode, ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {SelectionMode, LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
@@ -23,15 +23,15 @@ const cases=[
   {x:['gdp','pop'],classes:6,classification:'box15',label:'GDP per capita'},
   {x:['acu_zik_3q','pop_zikv'],classes:6,classification:'geoquantile',label:'Zika incidence'},
 ];
-export function rateCases(columns: ModelResult,kind: string){
+export function rateCases(columns: LegacyRecord,kind: string){
   const available=cases.filter(c=>c.x.every(f=>columns.includes(f)));
   if(kind==='eb'||kind==='spatialeb') available.reverse();
   return available;
 }
-export function rateAppearance(result: ModelResult | null,naturalBreaks: string){
+export function rateAppearance(result: LegacyRecord | null,naturalBreaks: string){
   if(naturalBreaks!=='classic'||!result?.map||result.map.legend.length<2)return result;
   const ramp=palette('sequential',result.map.legend.length);
-  return {...result,map:{...result.map,legend:result.map.legend.map((entry: ModelResult,i: number)=>({...entry,color:ramp[i]}))}};
+  return {...result,map:{...result.map,legend:result.map.legend.map((entry: LegacyRecord,i: number)=>({...entry,color:ramp[i]}))}};
 }
 
 const classicThemes=['geoquantile','percentile','box15','box30','stddev','geojenks','geoequal','unique'];
@@ -39,7 +39,7 @@ export function RateFields({columns,fields,choose,time,scope='rate'}: {
   columns: string[];
   fields: string[];
   choose: (next: string[]) => void;
-  time: ModelResult;
+  time: LegacyRecord;
   scope?: string;
 }){
   const t=usePlotText();
@@ -64,15 +64,15 @@ export const rateHeading=(kind: string)=>kind==='risk'?'Excess Risk Map Variable
 // Retain the committed map and its queryable class codes until the new
 // calculation succeeds. Escape and validation errors leave it untouched.
 export function RateRevision({time,kind,fields:current,columns,scale,weightsName,weightNames,run,apply,cancel}: {
-  time: ModelResult;
+  time: LegacyRecord;
   kind: string;
   fields: string[];
   columns: string[];
   scale: number;
-  weightsName: ModelResult;
+  weightsName: LegacyRecord;
   weightNames: string[];
   run: RunModel;
-  apply: (next: ModelResult, options: ModelResult, fit: ModelResult) => void;
+  apply: (next: LegacyRecord, options: LegacyRecord, fit: LegacyRecord) => void;
   cancel: () => void;
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null);
@@ -83,7 +83,7 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
   const {classification,classes,naturalBreaks}=draft;
   const variable=kind!=='risk'&&['geoquantile','geojenks','geoequal','quantile'].includes(classification);
   const same=fields[0]===fields[1];
-  const change=(patch: ModelResult)=>{fail('');edit((old: ModelResult)=>({...old,...patch}))};
+  const change=(patch: LegacyRecord)=>{fail('');edit((old: LegacyRecord)=>({...old,...patch}))};
   React.useLayoutEffect(()=>{
     const el=ref.current!;el.showModal();
     return ()=>el.close();
@@ -126,19 +126,19 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
 }
 
 export function RateSettings({cases,kind,classification,definition,change,preset,naturalBreaks,setSolver}: {
-  cases: ModelResult;
+  cases: LegacyRecord;
   kind: string;
   classification: string;
-  definition?: ModelResult;
+  definition?: LegacyRecord;
   change: (name: string) => void;
-  preset?: (c: ModelResult) => void;
+  preset?: (c: LegacyRecord) => void;
   naturalBreaks: string;
   setSolver: (name: string) => void;
 }){
   const t=usePlotText();
   return <>
     {cases.length>0 && <div className="abar">
-      {cases.map((c: ModelResult)=><button type="button" key={c.label} data-rate-case={c.x[0]}
+      {cases.map((c: LegacyRecord)=><button type="button" key={c.label} data-rate-case={c.x[0]}
         onClick={()=>preset!(c)}>{t(c.label)}</button>)}
     </div>}
     {kind==='risk'?<p>{t('Six bands compare observed and expected values. A ratio of 1 matches the overall rate.')}</p>:
@@ -164,7 +164,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
   data: StudyData;
   kind: string;
   fields: string[];
-  result: ModelResult;
+  result: LegacyRecord;
   onSelect: SelectSlots;
   selected: Set<number>;
   mode: SelectionMode;
@@ -181,7 +181,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
     return {i,key,base:y[i],raw:x[i]/y[i]*per,value:result.values[i]/scale*(risk?1:per)};
   });
   const value=sort==='high'?'value':'base', order=sort==='small'?1:-1;
-  const sorted=rows.filter((r: ModelResult)=>!only||selected.has(r.i)).sort((a: ModelResult,b: ModelResult)=>order*(a[value]-b[value])||a.i-b.i);
+  const sorted=rows.filter((r: LegacyRecord)=>!only||selected.has(r.i)).sort((a: LegacyRecord,b: LegacyRecord)=>order*(a[value]-b[value])||a.i-b.i);
   const start=Math.min(page,Math.max(0,Math.floor((sorted.length-1)/10)))*10;
   const shown=sorted.slice(start,start+10);
   return <details data-rate-comparison="" style={{margin:'8px 0'}}>
@@ -202,7 +202,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
       <button type="button" disabled={!start} onClick={()=>seek(start/10-1)}>{t('Previous')}</button>
       <span>{sorted.length?start+1:0}–{start+shown.length} / {sorted.length}</span>
       <button type="button" disabled={start+10>=sorted.length} onClick={()=>seek(start/10+1)}>{t('Next')}</button>
-      <button type="button" disabled={!shown.length} onClick={e=>onSelect?.(shown.map((r: ModelResult)=>r.i).sort((a: number,b: number)=>a-b),mode(e))}>{t('Select page')}</button>
+      <button type="button" disabled={!shown.length} onClick={e=>onSelect?.(shown.map((r: LegacyRecord)=>r.i).sort((a: number,b: number)=>a-b),mode(e))}>{t('Select page')}</button>
     </div>
     <RateExtrema comparison={result.rate.comparison} {...{rows,onSelect,mode,risk}}/>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
@@ -220,7 +220,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
 function SingleVariableMap({initial,columns,source,run,cancel}: {
   initial: string;
   columns: string[];
-  source: ModelResult;
+  source: LegacyRecord;
   run: RunModel;
   cancel: () => void;
 }){
@@ -262,26 +262,26 @@ function SingleVariableMap({initial,columns,source,run,cancel}: {
 }
 
 export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,inputLabels,network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}: {
-  time: ModelResult;
-  rateSync: ModelResult;
+  time: LegacyRecord;
+  rateSync: LegacyRecord;
   setRateSync: React.Dispatch<React.SetStateAction<boolean[]>>;
-  ratePeriods: ModelResult | null;
+  ratePeriods: LegacyRecord | null;
   failedPeriod: number | undefined;
-  inputLabels: ModelResult;
-  network: ModelResult;
+  inputLabels: LegacyRecord;
+  network: LegacyRecord;
   legend: React.ReactNode;
-  rateState: ModelResult;
-  apply: (next: ModelResult, options: ModelResult, fit: ModelResult) => void;
+  rateState: LegacyRecord;
+  apply: (next: LegacyRecord, options: LegacyRecord, fit: LegacyRecord) => void;
   referenceRate: string;
   setReferenceRate: (name: string) => void;
   data: StudyData;
   kind: string;
   fields: string[];
-  result: ModelResult;
+  result: LegacyRecord;
   run: RunModel;
   children: React.ComponentProps<typeof RatePair64>['children'];
   switchRate: (id: string) => void;
-  rawOptions: ModelResult;
+  rawOptions: LegacyRecord;
   weightNames: string[];
   selected: Set<number>; mode: SelectionMode; onSelect: SelectSlots; [attribute: string]: unknown;
 }){
@@ -298,9 +298,9 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     setReferenceRate('');setRaw(null);setBoth(false);setMessage('');setSource(next);
     setRawName(rateFields[next as keyof typeof rateFields]|| (kind==='spatialrate'?'R_SPAT_RT2':'R_SP_EBS2'));
   }
-  const [raw,setRaw]=useState<ModelResult | null>(null);
+  const [raw,setRaw]=useState<LegacyRecord | null>(null);
   const [saveBoth,setBoth]=useState(false);
-  const pairable=['risk','eb'].includes(kind)&&data.geometry.some((g: ModelResult)=>g?.type==='Point'||g?.type==='MultiPolygon');
+  const pairable=['risk','eb'].includes(kind)&&data.geometry.some((g: LegacyRecord)=>g?.type==='Point'||g?.type==='MultiPolygon');
   React.useEffect(()=>{
     if(referenceRate)togglePair();
   },[]);
@@ -320,12 +320,12 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState<{left: number; top: number} | null>(null);
   const [coDialog,setCoDialog]=useState(false);
-  const [variableMap,selectMap]=useState<ModelResult | null>(null);
+  const [variableMap,selectMap]=useState<LegacyRecord | null>(null);
   const [editing,edit]=useState(false);
   const profiles=rateState?.theme?.profiles??[];
   const nameForRate=t(rateTools[kind])+' ('+fields.join(' / ')+')';
   const rateField=Object.hasOwn(data.columns,nameForRate)?nameForRate+' *':nameForRate;
-  async function custom(definition: ModelResult){
+  async function custom(definition: LegacyRecord){
     setAt(null);setMessage('');setBusy(true);
     try{
       const options=analysisOptions(kind,fields,{
@@ -338,7 +338,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     }catch(e){setMessage(t(errorMessage(e)))}
     finally{setBusy(false);edit(false)}
   }
-  function choice(item: ModelResult,title: string){
+  function choice(item: LegacyRecord,title: string){
     return <button key={item.id} type="button" role="menuitem" data-rate-change={item.id}
       onClick={()=>{setAt(null);selectMap({...item,title})}}>{t(item.label)}</button>;
   }
@@ -348,7 +348,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     if (busy) return;
     setBusy(true); setMessage('');
     try{
-      const values=(r: ModelResult)=>categories?rateRows(data.keys,r).categories:r.values;
+      const values=(r: LegacyRecord)=>categories?rateRows(data.keys,r).categories:r.values;
       const spec=saveRates(categories?className:name,data.keys,values(result));
       if(raw&&saveBoth)spec.fields.unshift(...saveRates(categories?otherClass:rawName,data.keys,values(raw)).fields);
       const names=spec.fields.map(f=>f.field.toLowerCase());
@@ -375,11 +375,11 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
     {coDialog&&<CoDialog run={run} close={()=>setCoDialog(false)}
-      open={(fields: string[],options: ModelResult)=>run({model:'open_rate_variable_map',id:'colocation',fields,options})}/>}
+      open={(fields: string[],options: LegacyRecord)=>run({model:'open_rate_variable_map',id:'colocation',fields,options})}/>}
     {editing&&<MapCategoryDialog field={rateField} method={rawOptions.classification}
       state={{...rateState,theme:{...rateState.theme,columns:[rateField,...Object.keys(data.columns)],time:undefined}}}
       data={{legend:result.map.legend,breaks:result.metrics['断点']}}
-      query={(spec: ModelResult)=>spec.model==='category_preview'&&spec.options.field===rateField?
+      query={(spec: LegacyRecord)=>spec.model==='category_preview'&&spec.options.field===rateField?
         run({...spec,options:{...spec.options,derivedValues:result.values}}):run(spec)}
       send={({slots,mode}: { slots: number[]; mode: string })=>selection.onSelect(slots,mode)} target="Map"
       close={()=>edit(false)} onStore={custom}/>}
@@ -444,7 +444,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
           <summary>{t('Change Current Map Type')}</summary>
           {types.map(item=>'children' in item&&item.children?<details key={item.id}>
             <summary>{t(item.label)}</summary>
-            <div>{item.children.map((child: ModelResult)=>choice(child,item.label))}</div>
+            <div>{item.children.map((child: LegacyRecord)=>choice(child,item.label))}</div>
           </details>:choice(item,item.label))}
           <button type="button" role="menuitem" data-rate-change="colocation" disabled={busy}
             onClick={()=>{setAt(null);setCoDialog(true)}}>{t('Co-location Map')}</button>
@@ -452,7 +452,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
             <summary>{t('Custom Breaks')}</summary>
             <button type="button" role="menuitem" disabled={busy} data-rate-new-custom=""
               onClick={()=>{setAt(null);edit(true)}}>{t('Create New Custom…')}</button>
-            {profiles.map((d: ModelResult)=><button type="button" key={d.title} role="menuitemradio" data-rate-scheme={d.title}
+            {profiles.map((d: LegacyRecord)=><button type="button" key={d.title} role="menuitemradio" data-rate-scheme={d.title}
               disabled={busy} aria-checked={rawOptions.definition?.title===d.title} onClick={()=>custom(d)}>{d.title}</button>)}
           </details>}
         </details>

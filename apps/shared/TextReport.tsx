@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 
@@ -29,7 +29,7 @@ export function ReportTextArea({title,name,text,epoch,height=175,selectAttrs,sav
   text: string;
   epoch: number;
   height?: number | string;
-  selectAttrs?: ModelResult;
+  selectAttrs?: LegacyRecord;
   saveRef?: React.RefObject<HTMLButtonElement | null>;
 }){
   const t=usePlotText(),area=React.useRef<HTMLTextAreaElement>(null);
@@ -65,11 +65,11 @@ export function TextReport({text,epoch,name,saveAttrs,...attrs}: {
   text: string;
   epoch: number;
   name: string;
-  saveAttrs?: ModelResult;
+  saveAttrs?: LegacyRecord;
   [prop: string]: unknown;
 }){
   const t=usePlotText();
-  const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState<ModelResult | null>(null);
+  const [notice,message]=useState(''),[busy,setBusy]=useState(false),[menu,place]=useState<LegacyRecord | null>(null);
   async function save(){
     setBusy(true);message('');
     try{

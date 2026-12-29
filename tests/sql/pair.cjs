@@ -41,7 +41,7 @@ if (profile) {
 }
 async function check(createEngine, read, files, profile) {
   const e = await createEngine();
-  let out = {};
+  const out = {};
   try {
     out.version = (await e.query('SELECT version()')).rows;
     out.drivers = (

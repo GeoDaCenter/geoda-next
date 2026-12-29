@@ -1,4 +1,5 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {PcaResult} from './modelResults.ts';
+import type {StudyData, SelectSlots} from './types.ts';
 import React,{useId,useMemo,useState} from 'react';
 import {symmetric2,transform2,factors} from './factors62.mjs';
 import {number} from './pca35.mjs';
@@ -66,7 +67,7 @@ function Worksheet({data,fields,labelFor=f=>f,result,transform,onSelect}: {
   data: StudyData;
   fields: string[];
   labelFor?: (field: string) => string;
-  result: ModelResult;
+  result: PcaResult;
   transform: string;
   onSelect: SelectSlots;
 }){
@@ -111,7 +112,7 @@ function Worksheet({data,fields,labelFor=f=>f,result,transform,onSelect}: {
       </div>
       <div className="scroll62"><table aria-label={t('Contributions to reconstruction')}>
         <thead><tr>{['PC','λ','σ','U','Vᵢ','Vⱼ','UσVᵢ','VᵢλVⱼ'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-        <tbody>{view.terms.map((term: ModelResult,k: number)=><tr key={k} data-kept={k<keep}>
+        <tbody>{view.terms.map((term: Record<string, number | null>,k: number)=><tr key={k} data-kept={k<keep}>
           <th>{k+1}</th>{Object.entries(term).map(([key,value])=>
             <td key={key} title={value==null?t('Zero singular value'):String(value)}>{value==null?'—':number(value)}</td>)}
         </tr>)}</tbody>
@@ -120,11 +121,11 @@ function Worksheet({data,fields,labelFor=f=>f,result,transform,onSelect}: {
     </div>:<p role="alert">Choose a record from 1 to {n}.</p>}
   </div>;
 }
-export function Reconstruction62(props: ModelResult){
+export function Reconstruction62(props: React.ComponentProps<typeof Worksheet>){
   const t=usePlotText();
   const [opened,show]=useState(false);
   return <details data-decompose62="" onToggle={event=>show(event.currentTarget.open)}>
     <summary>{t('Reconstruct values from principal components')}</summary>
-    {opened&&<Worksheet key={JSON.stringify([props.fields,props.transform,props.result.pca.solver])} {...props as React.ComponentProps<typeof Worksheet>}/>}
+    {opened&&<Worksheet key={JSON.stringify([props.fields,props.transform,props.result.pca.solver])} {...props}/>}
   </details>;
 }

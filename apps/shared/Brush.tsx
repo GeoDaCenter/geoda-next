@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { advance, arm, inside, containsCenter } from './rectangle.mjs';
 
@@ -15,11 +15,11 @@ function local(e: React.MouseEvent<HTMLElement | SVGElement>): [number, number] 
 // Scope the box to one view and one set of coordinates. A canceled preview
 // restores the previous box as well as the Selection Store transaction.
 export function useBrush(identity: unknown, hits: (rect: number[]) => number[], { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }: { onSelect?: SelectSlots; onPreview?: SelectSlots; onCancel?: () => void; shape?: string; circleSelection?: boolean }, pointHit?: (point: number[], slot: number, mode: string) => number[]) {
-  const active = useRef<ModelResult>(null),
-    held = useRef<ModelResult>(null),
+  const active = useRef<LegacyRecord>(null),
+    held = useRef<LegacyRecord>(null),
     rollback = useRef<() => void>(undefined),
     blockClick = useRef(false);
-  const [box, draw] = useState<ModelResult | null>(null);
+  const [box, draw] = useState<LegacyRecord | null>(null);
   rollback.current = onCancel;
   function cancel(e?: Event | React.SyntheticEvent | {pointerId?: number}) {
     const g = active.current;
@@ -139,7 +139,7 @@ export function useMapBrush(shapes: (string | number[] | null)[], callbacks: Par
   const paths = useMemo(() => shapes?.map(brushCenter), [shapes]);
   return useBrush(
     shapes,
-    (box: ModelResult) => paths.flatMap((point, i) => (containsCenter(box, point, callbacks.shape) ? [i] : [])),
+    (box: LegacyRecord) => paths.flatMap((point, i) => (containsCenter(box, point, callbacks.shape) ? [i] : [])),
     callbacks,
     pick || ((_: unknown, slot: number) => (slot == null ? [] : [Number(slot)]))
   );

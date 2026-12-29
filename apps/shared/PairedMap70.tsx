@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useSeed128} from './useSeed128.ts';
 import {randomSeed128} from './preferences128.mjs';
@@ -25,8 +25,8 @@ const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=
 
 function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
   data: StudyData;
-  fit: ModelResult;
-  view: ModelResult;
+  fit: LegacyRecord;
+  view: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -34,7 +34,7 @@ function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
 }){
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel});
-  const palette=new Map<number,{label:string; color:string}>(view.rows.map((r: ModelResult)=>[r.i,r]));
+  const palette=new Map<number,{label:string; color:string}>(view.rows.map((r: LegacyRecord)=>[r.i,r]));
   const draw=(i: number)=>{
     const path=geo.paths[i];
     if(!path)return null;
@@ -78,7 +78,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
   const [name,pick]=useState(activeWeights||''),[method,change]=useState('map');
   const {fixed,seed,setSeed,ranges}=useSeed128();
   const [count,setCount]=useState(999),[alpha,setAlpha]=useState(.01);
-  const [fit,setFit]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,warn]=useState('');
+  const [fit,setFit]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,warn]=useState('');
   const view=useMemo(()=>{
     if(!fit)return null;
     if(fit.lisa){

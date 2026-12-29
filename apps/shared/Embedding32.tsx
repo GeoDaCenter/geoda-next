@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {StudyData, ModelResult, RunModel} from './types.ts';
+import type {StudyData, LegacyRecord, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
 
 // The active layer and matrix names are managed by the same Weights Manager
@@ -13,7 +13,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   run?: RunModel;
   keys: string[];
   points?: number[][];
-  third?: ModelResult;
+  third?: LegacyRecord;
   iteration?: number;
   pause?: () => void;
   openWeights?: React.Ref<() => void>;
@@ -23,21 +23,21 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   const modal=useRef<HTMLDialogElement>(null);
   const [k,neighbors]=useState<number | string>(Math.min(6,keys.length-1));
   const [graph,choose]=useState('band');
-  const [methods,setMethods]=useState<Record<string,ModelResult>>(()=>({
+  const [methods,setMethods]=useState<Record<string,LegacyRecord>>(()=>({
     band:{method:'band'},knn:{method:'knn',k:Math.min(4,keys.length-1)},kernel:kernelOptions(keys.length)
   }));
-  const [inverseByMethod,saveInverse]=useState<ModelResult>({});
+  const [inverseByMethod,saveInverse]=useState<LegacyRecord>({});
   const settings=methods[graph as keyof typeof methods];
   const {inverse=false,power=1}=inverseByMethod[graph]??{};
-  const changeInverse=(patch: ModelResult)=>saveInverse({...inverseByMethod,[graph]:{inverse,power,...patch}});
-  const configure=(next: ModelResult)=>setMethods({...methods,[graph]:next});
+  const changeInverse=(patch: LegacyRecord)=>saveInverse({...inverseByMethod,[graph]:{inverse,power,...patch}});
+  const configure=(next: LegacyRecord)=>setMethods({...methods,[graph]:next});
   const [idField,identify]=useState('__geoda_id');
   const [editing,edit]=useState(false);
   const [ties,priority]=useState('first');
   const [custom,rename]=useState<string | null>(null);
   const [busy,working]=useState(false);
   const [error,warn]=useState('');
-  const [saved,report]=useState<ModelResult | null>(null);
+  const [saved,report]=useState<LegacyRecord | null>(null);
   const source=iteration==null?'MDS':'t-SNE '+iteration;
   const dims=third?3:2;
   const distance=!!settings;
@@ -66,7 +66,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
           ...(!kernel&&inverse?{power}:{})});
         await run!({model:'weights_edit',edit:{action:'create',...request}});
         const {entries}=await run!({model:'weights22',options:{action:'catalog'}});
-        const entry=entries.find((e: ModelResult)=>e.name===name.trim());
+        const entry=entries.find((e: LegacyRecord)=>e.name===name.trim());
         report({name:name.trim(),...entry.summary});
       }else{
         const result=await run!({model:'cluster_tool',method:'embedding_weights',x:[],

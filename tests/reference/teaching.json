@@ -33,7 +33,18 @@
       "lt_high"
     ],
     "k": 3,
-    "seed": 12345
+    "seed": 12345,
+    "options": {
+      "bound": 0,
+      "boundField": "",
+      "components": 0,
+      "distance": "euclidean",
+      "elbow": false,
+      "init": "kmeans++",
+      "iterations": 1000,
+      "starts": 150,
+      "transform": "zscore"
+    }
   },
   "ward": {
     "model": "ward",

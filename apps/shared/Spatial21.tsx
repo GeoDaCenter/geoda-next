@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {indicatorIds} from './indicatorViews.cjs';
 import {ClassicIcon} from './ClassicIcon.tsx';
 import {expandedColumns,periodLabel} from './time20.mjs';
@@ -32,7 +32,7 @@ export const spatialDefaults=(data: StudyData,kind: string,method='kmeans')=>({
 const methods={kmeans:'K-Means',kmedians:'K-Medians',pam:'K-Medoids',ward:'Hierarchical',spectral:'Spectral'};
 const modes={attributes:'Attributes only',only:'X-Centroids and Y-Centroids only',
   include:'Append X-Centroids and Y-Centroids',auto:'Auto Weighting',manual:'Weighting',repair:'Make Spatial'};
-export const weightsChoices=(data: ModelResult)=>({queen:'Queen',rook:'Rook',...(data.hasWeights?{active:'Active spatial weights'}:{})});
+export const weightsChoices=(data: LegacyRecord)=>({queen:'Queen',rook:'Rook',...(data.hasWeights?{active:'Active spatial weights'}:{})});
 export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(230px,27%) 1fr;height:100%;min-height:340px;color:#203850;background:#f6f9fb;font:13px/1.35 system-ui,sans-serif}
 .region21 [data-region-tab][aria-pressed=true]{background:#006d71;color:white}
 .region21 [hidden]{display:none!important}
@@ -50,7 +50,7 @@ export const regionStyle=`.region21{display:grid;grid-template-columns:minmax(23
 .region21 .note21{background:#fff3dc;padding:8px 10px;border-left:3px solid #d58c26}.region21 small{color:#587387}.region21 .changed21{color:#a24a19}`;
 export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}: {
   labelFor?: (v: string) => string;
-  result: ModelResult;
+  result: LegacyRecord;
   selected: Set<number>;
   onSelect: SelectSlots;
 }){
@@ -72,7 +72,7 @@ export function RegionTable({labelFor=f=>f,result:r,selected,onSelect}: {
     </table>
   </div>
 }
-export function regionalSummary(keys: string[],r: ModelResult){
+export function regionalSummary(keys: string[],r: LegacyRecord){
   const {values,metrics:m,statistics,spatial:s}=r;
   return {...clusterSummary(keys,values,m.sizes),components:m.components,ratio:m.betweenRatio,
     within:m.withinSS,total:m.totalSS,centers:statistics.centers,fields:statistics.fields,
@@ -81,12 +81,12 @@ export function regionalSummary(keys: string[],r: ModelResult){
     ...(s?{weight:s.weight,applied:s.applied,bound:s.bound,moves:s.moves.length,
       before:s.before?.metrics,changed:s.before?.values.filter((v: number,i: number)=>v!==values[i]).length}: {})};
 }
-export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: ModelResult | false | null | undefined; article: React.RefObject<HTMLElement | null>; style: ModelResult; update: (patch: ModelResult) => void; epoch: number; fail: (message: string) => void; title: string; t: (label: string) => string }){
+export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: LegacyRecord | false | null | undefined; article: React.RefObject<HTMLElement | null>; style: LegacyRecord; update: (patch: LegacyRecord) => void; epoch: number; fail: (message: string) => void; title: string; t: (label: string) => string }){
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
 export function RegionWeights({select,data,run,fail}: {
-  select: (name: string, name2: string, value: ModelResult) => React.ReactNode;
-  data: ModelResult;
+  select: (name: string, name2: string, value: LegacyRecord) => React.ReactNode;
+  data: LegacyRecord;
   run: RunModel;
   fail: (name: string) => void;
 }){
@@ -98,10 +98,10 @@ export function RegionWeights({select,data,run,fail}: {
   </div>;
 }
 export function RegionalBound({o,patch,data,time,children}: {
-  o: ModelResult;
-  patch: (value: ModelResult) => void;
+  o: LegacyRecord;
+  patch: (value: LegacyRecord) => void;
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   children?: React.ReactNode;
 }){
   const t=usePlotText();
@@ -139,11 +139,11 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
   hideMap?: boolean;
   onSaveError?: () => void;
   page?: string;
-  style?: ModelResult;
+  style?: LegacyRecord;
   output?: [string, (value: string) => void];
   original?: boolean;
   onSource?: (source: boolean) => void;
-  result: ModelResult;
+  result: LegacyRecord;
   data: StudyData;
   selected: number[];
   onSelect: SelectSlots;
@@ -182,7 +182,7 @@ export function RegionResults({labelFor=(f: string)=>f,hideMap=false,onSaveError
       {r.assessment?<Assessment67 result={r} change={review} {...{view,onSelect}}/>:<details>
         <summary>{t('Search history')} · {s.trace.length} {t('trials')}</summary>
         <table><thead><tr><th>{t('Weight')}</th><th>{t('Applied')}</th><th>{t('Connected parts')}</th><th>{t('Connected')}</th></tr></thead>
-          <tbody>{s.trace.map((v: ModelResult,i: number)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
+          <tbody>{s.trace.map((v: LegacyRecord,i: number)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
             <td>{v.components}</td><td>{t(v.connected?'Yes':'No')}</td></tr>)}</tbody>
         </table>
       </details>}
@@ -211,8 +211,8 @@ export function RegionFields({labelFor,columns,fields,change,min=1,max=32}: {
 }){
   return <VariablePicker {...{labelFor,columns,fields,min,max}} onChange={change}/>;
 }
-export function regionInputs(settings: ModelResult,set: (value: ModelResult) => void,t=(s: string)=>s){
-  const select=(key: string,title: string,choices: ModelResult,disabled=false,size?: number)=><label>{t(title)}
+export function regionInputs(settings: LegacyRecord,set: (value: LegacyRecord) => void,t=(s: string)=>s){
+  const select=(key: string,title: string,choices: LegacyRecord,disabled=false,size?: number)=><label>{t(title)}
     <select size={size} disabled={disabled} data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
       {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
@@ -225,16 +225,16 @@ export function regionInputs(settings: ModelResult,set: (value: ModelResult) => 
 }
 export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoch,record,view:saved,initialFit,...link}: {
   kind: string;
-  time: ModelResult;
-  initialFacet: ModelResult;
+  time: LegacyRecord;
+  initialFacet: LegacyRecord;
   data: StudyData;
   run: RunModel;
   selected: number[];
   onClose: () => void;
   epoch: number;
   record: RecordView;
-  view: ModelResult;
-  initialFit: ModelResult;
+  view: LegacyRecord;
+  initialFit: LegacyRecord;
   onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText(),article=useRef<HTMLElement>(null);
@@ -252,11 +252,11 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   const initFields=()=>draft?.fields??(cearaExample(data)?cearaFields:cols.slice(0,3));
   const [fields,choose]=useState(()=>restore?.fields.length?restore.fields:initFields());
   const [pickerKey,resetPicker]=useState(0);
-  const [r,show]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const [r,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const [view,review]=useState(0);
   const [axis,setAxis]=useState('xy');
   const clear=()=>{if(connected&&r)record?.(null,null);show(null);fail('');previewStep(2);review(0);setAxis('xy')};
-  function patch(changes: ModelResult){
+  function patch(changes: LegacyRecord){
     clear();
     if(changes.mode && changes.mode!=='repair')Object.assign(changes,{indicator:'',traceRepair:false});
     if(changes.mode && changes.mode!=='only')changes.compareScale=false;
@@ -278,7 +278,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
   }
   const {select,numeric}=regionInputs(o,patch,t);
   const random=()=>1+randomSeed128()%2147480000;
-  const spec=(settings: ModelResult)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
+  const spec=(settings: LegacyRecord)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
   async function compute(e?: React.FormEvent,settings=o){
     e?.preventDefault();if(busy)return;
     clear();wait(true);
@@ -306,7 +306,7 @@ export function Spatial21({kind,time,initialFacet,data,run,selected,onClose,epoc
     record?.(spec(o).x,o,{...regionalSummary(data.keys,shown),...(text?{outputs:{partitionReport:text}}:{}),...(time?{inputLabels:spec(o).x.map(labelFor),...(o.boundField?{boundLabel:labelFor(o.boundField)}:{})}:{}),...(o.indicator?{indicatorLabel:labelFor(o.indicator)}:{}),...(named?{alreadyConnected}:{})});
   },[shown,o,time,text]);
   const style={shape:o.shape,background:o.background};
-  const update=(p: ModelResult)=>set((prev: ModelResult)=>({...prev,...p}));
+  const update=(p: LegacyRecord)=>set((prev: LegacyRecord)=>({...prev,...p}));
   const modesXY=['auto','manual','include','only'];
   const indicatorOpts=React.useMemo(()=>o.mode==='repair'?Object.fromEntries(
     cols.filter((c: string)=>indicatorIds(data.columns[c])).map((c: string)=>[c,labelFor(c)])):{},[data.columns,time,o.mode]);

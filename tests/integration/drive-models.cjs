@@ -87,11 +87,40 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     );
   }
   await wait(() => root(), 'opening');
-  if (action === 'select' && ['3d','bubble','pcp','conditional'].includes(kind)) {
+  if (action === 'select' || action === 'configure') {
+    const fields = ['lt_high', 'med_rent', 'medinc', 'noveh'];
+    if(kind==='box') {
+      await wait(()=>q('.d19-modal select'), 'box variable');
+      const field=q('.d19-modal select');
+      field.value=target?.dense?field.options[0].value:'medinc';
+      q('.d19-modal button[type=submit]').click();
+    } else if(kind==='matrix') {
+      await wait(()=>q('[data-matrix-control=Variables]'), 'matrix variables');
+      const list=q('[data-matrix-control=Variables]');
+      const names=target?.dense?Array.from(list.options,o=>o.value).slice(0,4):fields;
+      for(const name of names) {
+        list.value=name;
+        list.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+        await frame();
+      }
+      await wait(()=>q('[data-matrix-control=Include]').options.length===names.length, 'matrix columns');
+      q('[data-matrix-done]').click();
+    } else if(kind==='pcp') {
+      await wait(()=>q('[data-pcp-list="0"]'), 'parallel variables');
+      const list=q('[data-pcp-list="0"]');
+      Array.from(list.options).forEach((o,i)=>{o.selected=target?.dense?i<4:fields.includes(o.value)});
+      list.dispatchEvent(new Event('change',{bubbles:true}));
+      await frame();
+      q('[data-transfer="Include selected"]').click();
+      await frame();
+    }
+  }
+  if (['select','configure'].includes(action) && ['3d','bubble','pcp','conditional'].includes(kind)) {
     await wait(() => q('[data-variables40][open] [data-variable-ok]'), 'variables');
     q('[data-variable-ok]').click();
     await wait(() => !q('[data-variables40]'), 'accept variables');
   }
+  if(action==='configure')return;
   async function gpuPixels() {
     const plot = () => q('[data-explore] canvas');
     await wait(() => ['webgpu', 'canvas2d'].includes(plot()?.dataset.renderer), 'GPU device');
@@ -166,12 +195,14 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     } else if (!['probit','skater_reg'].includes(method)) {
       q('#model-regimes').closest('details').open = true;
       await set('#model-regimes',guerry ? 'Region' : 'g');
+      const mixed=q('#model-mixed');
+      const wantJoint=!!joint || model==='lag_mixedFalse';
+      if(mixed && mixed.checked!==wantJoint){ mixed.click(); await frame(); }
       if (joint) {
         if (joint==='gm_endog_error_hom'){
           await set('#model-yend',['end']);
           await set('#model-q',['q','z']);
         }
-        q('#model-mixed').click(); await frame();
         if (model.endsWith('_hom_sc')) await set('#model-gmm-a1','hom_sc');
         if (model.endsWith('_slx')) await set('#model-gmm-wx','1');
         const shared=model.endsWith('_mixed')?['CONSTANT','b']:model.endsWith('_mixed_iv')?['b']:[];
@@ -181,7 +212,6 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
         }
       }
       if (model==='lag_mixedFalse') {
-        q('#model-mixed').click(); await frame();
         for (const term of ['CONSTANT','b']){
           Array.from(root().querySelectorAll('details label.md-flag')).find(v=>v.textContent.trim()===term).querySelector('input').click();
           await frame();
@@ -244,8 +274,8 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     if (robust) {
       await set('#model-robust', robust);
       if (robust === 'white') {
-        q('#model-ak').click();
-        q('#model-adjust').click();
+        if(!q('#model-ak').checked)q('#model-ak').click();
+        if(!q('#model-adjust').checked)q('#model-adjust').click();
         await frame();
       } else {
         await set('#model-kernel-x', 'unemprt');
@@ -258,6 +288,12 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     }
     if (reg && q('#model-weights')) await set('#model-weights', 'queen');
     if (cluster) {
+      if(kind==='kmeans'){
+        const seed=q('#model-seed');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(seed,'12345');
+        seed.dispatchEvent(new Event('input',{bubbles:true}));
+        await frame();
+      }
       const el = q('#model-k');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '3');
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -300,6 +336,7 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
       weights: q('#model-weights')?.selectedOptions[0].textContent,
       heading: text(q('#model-output h2')),
       sections: all('#model-output h3', text),
+      ...(kind==='ward'&&q('[data-tree-view] svg')?{tree:q('[data-hierarchy-tab="tree"]').textContent.trim()}:{}),
       metrics: Object.fromEntries(
         all('.md-metrics div', (el) => [text(el.firstChild), Number(text(el.lastChild))])
       ),
@@ -317,7 +354,8 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     return [0];
   }
   if (cluster) {
-    q('#cluster-legend button[data-label="1"]').click();
+    // Numeric labels may differ while the partition stays identical.
+    q('#cluster-legend button[data-label="'+target.label+'"]').click();
     return;
   }
   await wait(() => q('canvas')?.dataset.anchor, 'plot layout');
@@ -340,16 +378,17 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
   if(kind==='3d'){
     // Painter order changes with rotation. Project the reference observation
     // using its actual field values and the displayed camera, then click it.
-    const {angles,W,H,zoom,ranges}=JSON.parse(canvas.dataset.axes);
-    const [a,b,c]=['X','Y','Z'].map((axis,i)=>{
+    Array.from(root().querySelectorAll('button')).find(button=>button.textContent==='Brush').click();
+    await frame();
+    const {basis,W,H,length,pan,ranges}=JSON.parse(canvas.dataset.axes);
+    const point=['X','Y','Z'].map((axis,i)=>{
       const [lo,hi]=ranges[i];
       return (target.properties[q('select[aria-label='+axis+']').value]-lo)/(hi-lo)-.5;
     });
-    const [yaw,pitch]=angles.map(deg=>deg*Math.PI/180);
-    const depth=a*Math.sin(yaw)+c*Math.cos(yaw);
-    const scale=.57*Math.min(W-128,H-44)*zoom/(1+(depth*Math.cos(pitch)-b*Math.sin(pitch))/3.8);
-    x=W/2+scale*(a*Math.cos(yaw)-c*Math.sin(yaw));
-    y=H/2-scale*(b*Math.cos(pitch)+depth*Math.sin(pitch));
+    const [u,v,depth]=basis.map(row=>row.reduce((sum,value,i)=>sum+value*point[i],0));
+    const scale=length*1.5/(1.5-depth);
+    x=W*(.5+pan[0])+scale*u;
+    y=H*(.5+pan[1])-scale*v;
     slot=target.slot;
     if(!Number.isFinite(x+y))throw Error('Missing 3D coordinates');
   }
@@ -376,7 +415,7 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     if(!compact)return labels('.xp-controls select');
     if(kind==='matrix')return [q('[data-submenu="Data"]').textContent.trim()];
     if(kind==='box')return [q('select[data-field="0"]'),q('select[aria-label="Hinge"]')].map(el=>el.getAttribute('aria-label'));
-    return labels('.study-tools select').filter(label=>!['Time period','Time','Selection Shape','Rendering quality','Set Display Precision'].includes(label));
+    return labels('.study-tools select:not([data-conditional-format])').filter(label=>!['Time period','Time','Selection Shape','Rendering quality','Set Display Precision'].includes(label));
   };
   if (kind === 'box' || kind === 'lowess') {
     const target = kind === 'box' ? 'medinc' : 'unemprt,medinc';

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,rateShapes,mode,style as rateStyle} from './AnalysisTool.tsx';
 import {rateFields} from './rates19.cjs';
@@ -28,7 +28,7 @@ import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.tsx';
 import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {InferenceSettings} from './InferenceSettings.tsx';
 
-function SaveLinked({model,host,close}: { model: ModelResult; host: ModelResult; close: () => void }){
+function SaveLinked({model,host,close}: { model: LegacyRecord; host: LegacyRecord; close: () => void }){
   const t=usePlotText();
   const {title,choices,join,columns}=model.saveInfo;
   const heading=['getis','getisStar'].includes(model.result.kind)?getisSaveTitle(model.result,t):t(title);
@@ -64,8 +64,8 @@ function SaveLinked({model,host,close}: { model: ModelResult; host: ModelResult;
 }
 
 export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}: {
-  model: ModelResult;
-  state: ModelResult;
+  model: LegacyRecord;
+  state: LegacyRecord;
   record: RecordView;
   outputVersion: number;
   owner: string;
@@ -81,12 +81,12 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
   const [pending,wait]=useState(false);
-  const [dialog,show]=useState<ModelResult | null>(null);
+  const [dialog,show]=useState<LegacyRecord | null>(null);
   const opened=dialog?.model===m?dialog.page:null;
   const close=()=>show(null);
   const links={onSelect,onPreview,onCancel};
   const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(!!opened||pending,undefined,undefined,t);
-  const controls=React.useRef<ModelResult>(null);
+  const controls=React.useRef<LegacyRecord>(null);
   const connectivity=useLisaConnectivity();
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
@@ -95,7 +95,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   const [error,warn]=useState('');
   const images=useMatchImages(epoch,warn);
   const id=epoch+'/'+owner;
-  const panel: ModelResult={...m,caption:m.title,status,selected,shape,setShape,...links};
+  const panel: LegacyRecord={...m,caption:m.title,status,selected,shape,setShape,...links};
   useLayoutEffect(()=>{
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
@@ -172,9 +172,9 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   </WindowFrame>;
   const display=m.colors?{...m,time:state.theme?.time,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
-    [m.type]:m.view.legends[m.type].map((row: ModelResult)=>row.i<0?row:{...row,color:colors[m.type][row.paletteIndex??row.i]})}};
+    [m.type]:m.view.legends[m.type].map((row: LegacyRecord)=>row.i<0?row:{...row,color:colors[m.type][row.paletteIndex??row.i]})}};
   const title=m.split||m.syncFields||['diffLocal','ebLocal','localBi'].includes(m.result?.kind)||typeof m.sync==='boolean'?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
-  async function infer(action: ModelResult){
+  async function infer(action: LegacyRecord){
     dismiss();wait(true);warn('');
     try{
       if(!await host!.infer(action))warn(t('Check the source analysis window and try again.'));
@@ -187,7 +187,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   const multiTime=linked&&m.syncFields;
   const secondGroup=linked&&typeof m.syncSecond==='boolean'&&groupOf(time,m.result.fields[1]);
   const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
-  const apply=(conditional: ModelResult)=>{close();infer({conditional})};
+  const apply=(conditional: LegacyRecord)=>{close();infer({conditional})};
   const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
     profiles={state.theme?.profiles} create={axis=>show({page:'editor',axis,model:m})}/>;
   function submitRandomization(e: React.SubmitEvent<HTMLFormElement>){
@@ -221,7 +221,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
           return <label key={key}><input type="checkbox" data-axis-sync={flag} checked={recipe[flag]!==false}
             onChange={e=>{
               const next={...recipe,[flag]:e.target.checked};
-              next[key]=(lisaPeriods(time,null,null,next) as ModelResult)[key];
+              next[key]=(lisaPeriods(time,null,null,next) as LegacyRecord)[key];
               apply(next);
             }}/>{t('Synchronize with Time Player')} · {groupOf(time,recipe[key]).name}</label>;
         })}
@@ -285,7 +285,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
       {...{state,owner,onSelect,run,apply,close}}/>}
     {opened==='precision'&&<Precision {...{apply,close}} recipe={m.split.recipe}/>}
     {opened==='conditional'&&<ConditionalVariables variables={m.variables} field={m.result.fields[0]}
-      close={close} apply={(conditional: ModelResult)=>{close();infer({conditional})}}/>}
+      close={close} apply={(conditional: LegacyRecord)=>{close();infer({conditional})}}/>}
     {opened==='save'&&host&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings linked t={t} result={m.result} correction={m.correction} close={close} apply={action=>{close();infer(action)}}/>}
     <LisaPeriodNotice issue={m.periodIssue} time={time}/>

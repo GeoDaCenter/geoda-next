@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const methods = {
@@ -24,7 +24,7 @@ function download(name: string, text: string) {
 }
 
 const labels = (legend: {code: number; label: string}[]) => new Map<number,string>(legend.map(({ code, label }: { code: number; label: string }) => [code, label]));
-function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: ModelResult; stats: ModelResult; keys: string[]; cluster_legend: Parameters<typeof labels>[0]; significance_legend: Parameters<typeof labels>[0] }, selected: number[]) {
+function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: LegacyRecord; stats: LegacyRecord; keys: string[]; cluster_legend: Parameters<typeof labels>[0]; significance_legend: Parameters<typeof labels>[0] }, selected: number[]) {
   const clusters = labels(cluster_legend),
     significance = labels(significance_legend);
   // IDs are untrusted text. Protect formulas when opened with a spreadsheet.
@@ -168,10 +168,10 @@ function Neighbors({ keys, gal, first }: { keys: string[]; gal: string; first: n
     </details>
   );
 }
-function sameWeights(a: ModelResult, b: ModelResult) {
+function sameWeights(a: LegacyRecord, b: LegacyRecord) {
   return ['method', 'k', 'distance', 'gal'].every((key) => a[key] === b[key]);
 }
-function SignificanceFilter({ analysis, apply }: { analysis: ModelResult; apply: (value: ModelResult) => void }) {
+function SignificanceFilter({ analysis, apply }: { analysis: LegacyRecord; apply: (value: LegacyRecord) => void }) {
   const { config, inference } = analysis;
   const [kind, set] = useState('fdr');
   const [custom, edit] = useState(String(config.alpha));
@@ -208,12 +208,12 @@ function SignificanceFilter({ analysis, apply }: { analysis: ModelResult; apply:
 }
 
 function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: {
-  analysis: ModelResult;
+  analysis: LegacyRecord;
   selected: number[];
   onDownload: (name: string, text: string) => void;
   onViews?: (() => void) | null;
   onClear: () => void;
-  onApply: (config: ModelResult) => Promise<void>;
+  onApply: (config: LegacyRecord) => Promise<void>;
 }) {
   const { config, stats, keys, weights } = analysis;
   const clusters = labels(analysis.cluster_legend);
@@ -318,10 +318,10 @@ function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: 
 }
 
 function Form({ theme, analysis, onRun, recent, forget }: {
-  theme: ModelResult;
-  analysis: ModelResult;
-  onRun: (config: ModelResult) => Promise<void>;
-  recent: ModelResult[];
+  theme: LegacyRecord;
+  analysis: LegacyRecord;
+  onRun: (config: LegacyRecord) => Promise<void>;
+  recent: LegacyRecord[];
   forget: () => void;
 }) {
   const [fields, setFields] = useState({
@@ -414,7 +414,7 @@ function Form({ theme, analysis, onRun, recent, forget }: {
               }}
             >
               <option value="">Reuse recent weights…</option>
-              {recent.map(({ config, links }: ModelResult, i) => (
+              {recent.map(({ config, links }: LegacyRecord, i) => (
                 <option key={i} value={i}>
                   {methods[config.method as keyof typeof methods]}
                   {config.k
@@ -513,10 +513,10 @@ export function Spatial({
   onDownload = download,
   disabled = false,
 }: {
-  theme: ModelResult;
-  analysis: ModelResult | null;
+  theme: LegacyRecord;
+  analysis: LegacyRecord | null;
   selected?: number[];
-  onRun: (config: ModelResult, signal: ModelResult) => Promise<void>;
+  onRun: (config: LegacyRecord, signal: LegacyRecord) => Promise<void>;
   onCancel?: () => void;
   canCancel?: boolean;
   progress?: number;
@@ -528,8 +528,8 @@ export function Spatial({
   disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [recent, remember] = useState<ModelResult[]>([]);
-  const [task, setTask] = useState<ModelResult | null>(null);
+  const [recent, remember] = useState<LegacyRecord[]>([]);
+  const [task, setTask] = useState<LegacyRecord | null>(null);
   useEffect(() => {
     if (!analysis) return;
     const { config, weights } = analysis;
@@ -544,7 +544,7 @@ export function Spatial({
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
-  async function start(config: ModelResult) {
+  async function start(config: LegacyRecord) {
     if (!dialog.current?.open) return;
     const controller = new AbortController();
     setTask(controller);

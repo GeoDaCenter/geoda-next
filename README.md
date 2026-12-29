@@ -108,6 +108,10 @@ The desktop and web interfaces and browser integration tests use `.ts` and `.tsx
 
 All migrated files use `strict`, including checks for implicit `any` and null values. Selected core modules and workers also use `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` through `tsconfig.strict.json` and `tsconfig.workers.json`.
 
+Run `npm run lint` to check TypeScript, React, and Node.js sources with ESLint. CI treats warnings as failures. The compiler coverage check also reports the one remaining explicit `any` in `LegacyRecord` and rejects additional occurrences.
+
+For a supported analysis, call `runModel(run, request)` from [modelResults.ts](apps/shared/modelResults.ts). The request determines the result type, including the difference between fitting and smoothing a scatter plot matrix. Add new response shapes alongside the request and check inference in [modelResults.ts](tests/integration/modelResults.ts) under the integration tests. Run `npm run test:models` to check the serialized Rust outputs against those contracts. This check also runs during `npm test`.
+
 Node.js scripts and helpers still use `.cjs` and `.mjs`. TypeScript infers interfaces from imported JavaScript modules but does not type-check their implementations. esbuild generates the JavaScript that browsers load.
 
 ## Tests and benchmarks

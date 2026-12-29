@@ -1,14 +1,14 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {groupOf} from './time20.mjs';
 import {operands,allTimes} from './table32.mjs';
 
 import {usePlotText} from './locale.tsx';
 export function TimeOperands32({time,settings,change,resultGroup}: {
-  time: ModelResult;
-  settings: ModelResult;
-  change: (value: ModelResult) => void;
-  resultGroup: ModelResult;
+  time: LegacyRecord;
+  settings: LegacyRecord;
+  change: (value: LegacyRecord) => void;
+  resultGroup: LegacyRecord;
 }){
   const t=usePlotText();
   if(!time?.groups?.length)return null;

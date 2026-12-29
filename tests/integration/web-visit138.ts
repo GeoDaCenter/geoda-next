@@ -1,8 +1,8 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(selector: string)=>document.querySelector<HTMLElement>(selector)!;
-async function run(ctx: ModelResult){
+async function run(ctx: LegacyRecord){
   const res=await fetch('/desktop138.gda');
   await ctx.load([new File([await res.blob()],'portable.gda')]);
   await ctx.settled();
@@ -140,7 +140,7 @@ async function run(ctx: ModelResult){
     reader.onload=()=>resolve((reader.result as string).split(',')[1]);reader.onerror=reject;
     reader.readAsDataURL(blob);
   });
-  await post({passed:true,layers:scene.project.layers.map((l: ModelResult)=>l.rows),first:'k24',selected:selected.length,db});
+  await post({passed:true,layers:scene.project.layers.map((l: LegacyRecord)=>l.rows),first:'k24',selected:selected.length,db});
 }
 const fail=(e: Error)=>post({error:String(e.stack||e)});
 mount(ctx=>run(ctx).catch(fail)).catch(fail);

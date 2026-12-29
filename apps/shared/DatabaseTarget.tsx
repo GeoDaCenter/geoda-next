@@ -1,11 +1,11 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {request,labels} from './Postgis.tsx';
 import {validate,tableName} from './database-input.cjs';
 
-export function useDatabaseTarget(enabled: boolean,create: ModelResult){
-  const [target,set]=useState<ModelResult | null>(null);
+export function useDatabaseTarget(enabled: boolean,create: LegacyRecord){
+  const [target,set]=useState<LegacyRecord | null>(null);
   useEffect(()=>{
     set(null);
     if(!enabled)return;
@@ -20,7 +20,7 @@ export function useDatabaseTarget(enabled: boolean,create: ModelResult){
   return [target,set] as const;
 }
 
-export function DatabaseTarget({target,set,create}: { target: ModelResult | null; set: (value: ModelResult) => void; create: ModelResult }){
+export function DatabaseTarget({target,set,create}: { target: LegacyRecord | null; set: (value: LegacyRecord) => void; create: LegacyRecord }){
   const t=usePlotText();
   return target?<>{Object.entries(labels).map(([key,label])=><label key={key}>
     {t(label)}<input id={'database-'+key} type={key==='password'?'password':'text'}
@@ -32,13 +32,13 @@ export function DatabaseTarget({target,set,create}: { target: ModelResult | null
     <code>node dist/web-database.cjs 127.0.0.1 5432 4174 --create-tables</code></div>;
 }
 
-export function checkTarget(target: ModelResult | null,table: string){
+export function checkTarget(target: LegacyRecord | null,table: string){
   if(!target)throw Error('Enable table creation on the local Web launcher.');
   const issue=validate(target)||tableName(table);
   if(issue)throw Error(issue);
 }
 
-export async function writeDatabase(create: (value: ModelResult) => void,epoch: number,rev: number,target: ModelResult | null,table: string,batch: ModelResult){
+export async function writeDatabase(create: (value: LegacyRecord) => void,epoch: number,rev: number,target: LegacyRecord | null,table: string,batch: LegacyRecord){
   checkTarget(target,table);
   const input={...target,table,batch};
   let result;

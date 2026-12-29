@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { renderCluster } from './render-cluster.tsx';
 import { connect } from '../../apps/web/client.ts';
 
@@ -16,7 +16,7 @@ async function run() {
   }
   const text = 'x,y\n' + Array.from({ length: 100000 }, () => draw() + ',' + draw() + '\n').join('');
   const { epoch, scene } = await core.open([new File([text], 'cluster.csv')], {});
-  const models: Record<string,ModelResult> = {};
+  const models: Record<string,LegacyRecord> = {};
   let ward;
   for (const model of ['ward', 'kmeans', 'lowess']) {
     const spec = { model, x: ['x', 'y'], k: 3, seed: 12345 };

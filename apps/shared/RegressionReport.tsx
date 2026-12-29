@@ -1,19 +1,21 @@
-import type {ModelResult} from './types.ts';
+import type {ClassicResult, ClassicOptions} from './modelResults.ts';
 import React from 'react';
 import {TextReport,pad} from './TextReport.tsx';
 import {estimators} from './classicRegression.cjs';
 
-export function regressionText(dataset: ModelResult,view: ModelResult,r: ModelResult,t: (label: string) => string){
+type ReportView = {fields: string[]; options: ClassicOptions; weightLabel?: string};
+
+export function regressionText(dataset: string,view: ReportView,r: ClassicResult,t: (label: string) => string){
   const {fields:[y],options:o}=view;
-  const fmt=(v: number)=>Number.isFinite(v)?Number(v.toPrecision(7)).toString():'—';
-  const lines=[t('Regression Report')+' · '+t(estimators[o.estimator as keyof typeof estimators]),'',
+  const fmt=(v: number | null | undefined)=>v!=null&&Number.isFinite(v)?Number(v.toPrecision(7)).toString():'—';
+  const lines=[t('Regression Report')+' · '+t(estimators[o.estimator]),'',
     t('Data set')+'   '+dataset,t('Weights File')+'   '+(view.weightLabel??t(o.weights)),''];
-  const pair=(a: string,b: number | null,c: string,d: number | null)=>{
-    const item=(k: string,v: number | string | null)=>v==null?'':pad(t(k),28)+' '+(typeof v==='string'?v:fmt(v));
+  const pair=(a: string,b: number | string | null | undefined,c: string,d: number | null | undefined)=>{
+    const item=(k: string,v: number | string | null | undefined)=>v==null?'':pad(t(k),28)+' '+(typeof v==='string'?v:fmt(v));
     if(b!=null||d!=null)lines.push(pad(item(a,b),43)+'  '+item(c,d));
   };
   pair('Dependent variable',y,'Number of observations',r.n);
-  if(r.isolates>0)lines.push(t('Isolates retained with zero spatial lag')+'   '+r.isolates);
+  if(r.isolates!=null&&r.isolates>0)lines.push(t('Isolates retained with zero spatial lag')+'   '+r.isolates);
   pair('Mean dependent variable',r.mean,'Number of variables',r.names.length);
   pair('S.D. dependent variable',r.sd,'Degrees of freedom',r.df);
   lines.push('');
@@ -34,7 +36,7 @@ export function regressionText(dataset: ModelResult,view: ModelResult,r: ModelRe
     const stat=d.id==='moran'?'I = '+fmt(d.value)+'   z = ':'df = '+(d.df??'—')+'   ';
     lines.push(pad(t(d.name),28)+'  '+stat+fmt(d.stat)+'   p = '+fmt(d.p));
   }
-  if(r.model==='ols'&&o.whiteTest&&!r.diagnostics.some((d: ModelResult)=>d.id==='white'))lines.push(t('White test unavailable for this design.'));
+  if(r.model==='ols'&&o.whiteTest&&!r.diagnostics.some(d=>d.id==='white'))lines.push(t('White test unavailable for this design.'));
   if(o.coefficientMatrix&&r.vm){
     lines.push('',t('Coefficients variance matrix'));
     row(['',...r.names]);

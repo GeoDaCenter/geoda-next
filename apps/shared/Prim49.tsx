@@ -1,9 +1,9 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 
 // The GWT export is sorted by observation ID slot. Prim visits the same
 // edges in cut order. Preserve that distinction for nonzero starting rows.
-export function primSteps(data: ModelResult){
+export function primSteps(data: LegacyRecord){
   const byTarget=new Map<number,[number,number,number]>(data.edges.map((edge: number[])=>[edge[0],edge]));
   let length=0;
   return data.order.map((slot: number,index: number)=>{
@@ -19,14 +19,14 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
   selected: Set<number>;
   width: number;
   color: string;
-  trace: ModelResult;
+  trace: LegacyRecord;
 }){
   const {steps,index,showBand}=trace;
   const active=index!==null;
   const labels=active&&locations.length<=16;
   const key=(i: number)=>data.keys[i];
   return <g pointerEvents="none">
-    {showBand&&data.band?.map(([i,j,d]: [number, number, ModelResult])=><path key={i+'-'+j} data-band49=""
+    {showBand&&data.band?.map(([i,j,d]: [number, number, LegacyRecord])=><path key={i+'-'+j} data-band49=""
       d={'M'+locations[i].join(',')+'L'+locations[j].join(',')} stroke="#a7b8c6" strokeWidth="1.4"
       strokeDasharray="4 3"><title>{String(d)}</title></path>)}
     {steps.slice(1,active?index+1:undefined).map(({from:i,to:j,d}: { from: number; to: number; d: number },k: number)=>{
@@ -51,7 +51,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
 
 export function PrimControls({data,trace,index,step,showBand,band,center,chooseCenter,chooseRoot,selected,select}: {
   data: import('./Geometry18.tsx').GeometryResult;
-  trace: ModelResult;
+  trace: LegacyRecord;
   index: number | null;
   step: (value: number | null) => void;
   showBand: boolean;

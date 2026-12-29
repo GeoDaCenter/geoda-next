@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {defaultPlotAlpha,usePlotAlpha} from './PlotTransparency.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
 import {plotNumber,histogramAxes} from './plot-number.mjs';
@@ -79,7 +79,7 @@ const unit = (x: number, [a, b]: number[]) => (x - a) / (b - a);
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
 export const timeBoxInset=104; // also used by the aligned statistics columns
-export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, opts: ModelResult) {
+export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, opts: LegacyRecord) {
   const ink=opts.night?'#dfebf7':'#183e61', muted=opts.night?'#afc5d9':'#53728b';
   const grid=opts.night?'#32475b':'#e4edf1';
   const t=opts.t??((s: string)=>s);
@@ -104,11 +104,11 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
   };
   const palette: string[] = [],
     colors = new Uint8Array(capacity);
-  const boxes: ModelResult[] = [],
-    annotations: ModelResult[] = [],
+  const boxes: LegacyRecord[] = [],
+    annotations: LegacyRecord[] = [],
     lines = [],
-    bars: ModelResult[] = [];
-  let smooth: ModelResult[] = [], axes: ModelResult | undefined;
+    bars: LegacyRecord[] = [];
+  let smooth: LegacyRecord[] = [], axes: LegacyRecord | undefined;
   const visible = new Set();
   function dot(x: number, y: number, i: number, r = 3, color = blue) {
     const j = points.count++;
@@ -183,7 +183,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
       for (const i of slots) visible.add(i);
     });
   }
-  function box(rows: number[], v: number[], dy: number[], x: number, y: number, w: number, h: number, stats: ModelResult) {
+  function box(rows: number[], v: number[], dy: number[], x: number, y: number, w: number, h: number, stats: LegacyRecord) {
     if (!stats) return;
     const center = x + w * 0.5,
       bw = kind==='box'||kind==='timebox'&&vars.length===1?w*.78:Math.min(95, w * 0.4);
@@ -213,7 +213,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     const x = opts.axes ? 63 : 12, y = 23;
     const w = W - x - 24, h = H - y - (opts.axes ? textHistogram?72:49 : 13);
     const scale = opts.distribution.scale??histogramAxes(bins,opts.axisDigits??1,opts.axisFixed??false,opts.unique);
-    const peak = opts.axes?scale.maximum:Math.max(1,...bins.map((b: ModelResult)=>b.count));
+    const peak = opts.axes?scale.maximum:Math.max(1,...bins.map((b: LegacyRecord)=>b.count));
     const step = w / bins.length;
     const tickWidth=textHistogram?42:Math.max(30,...scale.labels.map((s: string)=>s.length*6.5+7));
     const stride = Math.max(1, Math.ceil(tickWidth / step));
@@ -232,7 +232,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
       }
       label(names[0], x + w / 2, H - 12, 'center', ink, 12, true, w);
     }
-    bins.forEach(({ slots, count, lo, hi, label: name, color }: { slots: number[]; count: number; lo: ModelResult; hi: ModelResult; label: string; color: string }, index: number) => {
+    bins.forEach(({ slots, count, lo, hi, label: name, color }: { slots: number[]; count: number; lo: LegacyRecord; hi: LegacyRecord; label: string; color: string }, index: number) => {
       const left = x + index * step, mid = left + step / 2, height = h * count / peak;
       if (opts.axes && !(index % stride) && (scale.labels.length===bins.length||!index||bins.length-index>=stride)) {
         if(textHistogram){
@@ -310,7 +310,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     axes=[];
     const details=opts.showStats!==false&&table;
     const format=(v: number)=>plotNumber(v,opts.digits??4,opts.displayFixed||!Number.isInteger(v));
-    const all = domain(limits.flatMap((pair: ModelResult[], j: number) => pair.map(transforms[j])));
+    const all = domain(limits.flatMap((pair: LegacyRecord[], j: number) => pair.map(transforms[j])));
     const X = (j: number, v: number) => x + w * (standard ? unit(transforms[j](v), all) : unit(v, limits[j]));
     if (standard&&opts.showAxes!==false) {
       const step=Math.max(1,Math.ceil(28*(all[1]-all[0])/Math.max(w,1)));
@@ -378,7 +378,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
   }
   if (kind === 'conditional') {
     caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,line,box,ctx,
-      bar:(b: ModelResult)=>{bars.push(b);for(const i of b.slots)visible.add(i)}});
+      bar:(b: LegacyRecord)=>{bars.push(b);for(const i of b.slots)visible.add(i)}});
   }
   if (kind === 'bubble') {
     ({axes,caption}=bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts}));
@@ -387,7 +387,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     // The independent scatter window supplies the same two scales to the
     // renderer and workspace tools. Moran views have their own shared domain.
     const scales=opts.scales;
-    const limits=(scale: ModelResult,values: () => number[])=>{
+    const limits=(scale: LegacyRecord,values: () => number[])=>{
       if(opts.sharedScale)return opts.sharedScale.limits;
       if(scale)return [scale.minimum,scale.maximum];
       const [lo,hi]=domain(values()),pad=.1*(hi-lo);
@@ -480,7 +480,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
 
 // Construct a fallback layer only after a failed device request or device
 // loss. The display list and brush coordinates remain exactly the same.
-function sphereFill(ctx: CanvasRenderingContext2D,p: ModelResult,j: number,color: string){
+function sphereFill(ctx: CanvasRenderingContext2D,p: LegacyRecord,j: number,color: string){
   const x=p.x[j],y=p.y[j],r=p.radius[j];
   const g=ctx.createRadialGradient(x-r*.3,y-r*.5,0,x,y,r);
   g.addColorStop(0,'#ffffff');g.addColorStop(.25,color);g.addColorStop(1,'#151515');
@@ -488,7 +488,7 @@ function sphereFill(ctx: CanvasRenderingContext2D,p: ModelResult,j: number,color
 }
 
 // Guides and fitted curves are not observations. Keep them legible even at zero opacity.
-function drawGuides(ctx: CanvasRenderingContext2D,scene: ModelResult) {
+function drawGuides(ctx: CanvasRenderingContext2D,scene: LegacyRecord) {
   const {boxes,curve}=scene;
   function stroke(coords: number[][], color: string, width: number) {
     ctx.beginPath();
@@ -532,7 +532,7 @@ function drawGuides(ctx: CanvasRenderingContext2D,scene: ModelResult) {
   if (curve.length) stroke(curve, teal, 2.7);
 }
 
-function fallbackLayer(scene: ModelResult, canvas: HTMLCanvasElement) {
+function fallbackLayer(scene: LegacyRecord, canvas: HTMLCanvasElement) {
   const {points,palette,colors,lines,bars} = scene;
   const base = document.createElement('canvas');
   base.width = canvas.width;
@@ -592,7 +592,7 @@ function intersects([x, y]: number[], [xx, yy]: number[], left: number, top: num
   }
   return start <= end;
 }
-export function hits(scene: ModelResult, [x, y]: number[], [xx, yy]: number[], shape = 'rectangle') {
+export function hits(scene: LegacyRecord, [x, y]: number[], [xx, yy]: number[], shape = 'rectangle') {
   const dx=xx-x, dy=yy-y, length2=dx*dx+dy*dy;
   const single = Math.abs(x - xx) < 3 && Math.abs(y - yy) < 3;
   const selected = new Set<number>();
@@ -660,7 +660,7 @@ export function hits(scene: ModelResult, [x, y]: number[], [xx, yy]: number[], s
   return Array.from(selected).sort((a, b) => a - b);
 }
 
-function paintBubble(ctx: CanvasRenderingContext2D,scene: ModelResult,j: number){
+function paintBubble(ctx: CanvasRenderingContext2D,scene: LegacyRecord,j: number){
   const {points,colors,palette,outlines,opacity}=scene;
   const fill=palette[colors[j]];
   ctx.beginPath();
@@ -677,7 +677,7 @@ function paintBubble(ctx: CanvasRenderingContext2D,scene: ModelResult,j: number)
   ctx.globalAlpha=1;
 }
 
-function fallbackPaint(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, scene: ModelResult, slots: Set<number>, n: number) {
+function fallbackPaint(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, scene: LegacyRecord, slots: Set<number>, n: number) {
   scene.base ??= fallbackLayer(scene, canvas);
   ctx.save();
   ctx.scale(scene.dpr, scene.dpr);
@@ -738,7 +738,7 @@ function fallbackPaint(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
 
 // Front layer owns pointer capture, tick labels and the drag outline.
 // A device change never replaces that element or interrupts a gesture.
-function paint(canvas: HTMLCanvasElement | null, scene: ModelResult, selected: number[], gesture?: ModelResult | null) {
+function paint(canvas: HTMLCanvasElement | null, scene: LegacyRecord, selected: number[], gesture?: LegacyRecord | null) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d')!;
   const { driver } = scene;
@@ -816,7 +816,7 @@ function paint(canvas: HTMLCanvasElement | null, scene: ModelResult, selected: n
     ctx.stroke();
   }
 }
-function anchor(scene: ModelResult) {
+function anchor(scene: LegacyRecord) {
   if (scene.points.count) {
     const x = scene.points.x[0],
       y = scene.points.y[0];
@@ -834,17 +834,17 @@ function anchor(scene: ModelResult) {
 }
 const camera = [35, 23];
 export function Plot<Axes extends object>({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, navigate, setAngles, exportPlot, overlay, adjacent, children }: {
-  options: ModelResult;
-  data: ModelResult;
+  options: LegacyRecord;
+  data: LegacyRecord;
   probe?: boolean;
   selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel: () => void;
   rotate?: boolean;
-  navigate?: (rotation: ModelResult, action: string, dx: number, dy: number) => void;
+  navigate?: (rotation: LegacyRecord, action: string, dx: number, dy: number) => void;
   setAngles?: (next: number[], angle?: number) => void;
-  exportPlot?: ModelResult;
+  exportPlot?: LegacyRecord;
   overlay?: (ctx: CanvasRenderingContext2D, axes: Axes) => void;
   adjacent?: Set<number>;
   children?: React.ReactNode;
@@ -855,10 +855,10 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
   const canvas = useRef<HTMLCanvasElement>(null),
     layout = useRef<HTMLCanvasElement>(null),
     marks = useRef<HTMLCanvasElement>(null),
-    engine = useRef<ModelResult | null>(undefined),
-    scene = useRef<ModelResult | null>(undefined),
-    held = useRef<ModelResult | null>(undefined),
-    drag = useRef<ModelResult | null>(undefined),
+    engine = useRef<LegacyRecord | null>(undefined),
+    scene = useRef<LegacyRecord | null>(undefined),
+    held = useRef<LegacyRecord | null>(undefined),
+    drag = useRef<LegacyRecord | null>(undefined),
     tick = useRef(0);
   const [caption, setCaption] = useState(''),
     [hover, setHover] = useState<string | {index:number; name:string}>('');
@@ -876,7 +876,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
       if(Number.isFinite(bin.sdDistance))status+=' · '+plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' '+t('SD from mean');
     }
   }
-  const latest = useRef<ModelResult | null>(undefined);
+  const latest = useRef<LegacyRecord | null>(undefined);
   latest.current = { selected, onCancel, overlay, adjacent };
   // Read the shared display list on demand. GPU presentation textures may
   // already have been discarded by the time a menu command arrives.
@@ -931,7 +931,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
     const el = canvas.current!,
       layer = marks.current!;
     let mounted = true;
-    const driver: {failed?:boolean; gpu?:ModelResult | null; fallback(error: Error):void} = {
+    const driver: {failed?:boolean; gpu?:LegacyRecord | null; fallback(error: Error):void} = {
       fallback(error) {
         if (!mounted) return;
         driver.failed = true;
@@ -1065,7 +1065,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
       action:auxiliary?(e.button===1?'pan':'zoom'):'rotate',
     };
   }
-  function update(g: ModelResult, p: number[]) {
+  function update(g: LegacyRecord, p: number[]) {
     if (g.rotation) {
       g.moved ||= Math.hypot(p[0]-g.start[0],p[1]-g.start[1])>2;
       g.current = p;
@@ -1079,7 +1079,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
     held.current = null;
     stop();
   }
-  function apply(g: ModelResult, finish: boolean) {
+  function apply(g: LegacyRecord, finish: boolean) {
     if (g.rotation) {
       if(g.action!=='rotate'){
         if(g.moved)navigate!(g.rotation,g.action,g.current[0]-g.start[0],g.current[1]-g.start[1]);
@@ -1118,7 +1118,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
         }
         const i = slots[0];
         if (options.kind === 'HISTOGRAM') {
-          const bar = scene.current.bars.find((b: ModelResult) => b.slots[0] === i);
+          const bar = scene.current.bars.find((b: LegacyRecord) => b.slots[0] === i);
           if (bar) {
             setHover({index:bar.index,name:bar.name});
             return;
@@ -1273,13 +1273,13 @@ export function Explore({
 }: {
   initialFacet?: string;
   kind: string;
-  data: ModelResult;
+  data: LegacyRecord;
   selected?: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
   onClose: () => void;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
   run: RunModel;
 }) {
   const cols = Object.keys(data.columns);
@@ -1302,7 +1302,7 @@ export function Explore({
   const queue = useRef(Promise.resolve()),
     submit = useRef(run);
   submit.current = run;
-  const [smooth, setSmooth] = useState<ModelResult | null>(null);
+  const [smooth, setSmooth] = useState<LegacyRecord | null>(null);
   const request = useMemo(
     () => (kind === 'lowess' && ready ? { model: 'lowess', x: names, span, iterations, delta } : null),
     [kind, names, span, iterations, delta, ready]

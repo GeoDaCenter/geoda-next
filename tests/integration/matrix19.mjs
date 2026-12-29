@@ -121,7 +121,8 @@ const html=render({columns,keys,name:'Oaxaca',x:names[0],y:names[1]});
 for(const label of ['Scatter Plot Matrix Variables Add/Remove','Include','Variables','Regimes Regression'])
   assert(html.includes(label));
 assert.equal(maxVariables(100000,4),4);
-let strokes=0,text=[];
+let strokes=0;
+const text=[];
 const ctx={beginPath(){},lineTo(){},moveTo(){},stroke(){strokes++;},fillText(s){text.push(s);},
   strokeRect(){},fillRect(){},save(){},restore(){},rect(){},clip(){}};
 // Reproduce the recorded first bar with eight intervals. The automatic

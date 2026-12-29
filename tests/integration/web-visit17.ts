@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import { mount } from '../../apps/web/app.tsx';
 import {prepare17,csvTable17,shape17} from './shape17.cjs';
 import {driveMerge17} from './merge17.cjs';
@@ -19,7 +19,7 @@ async function click(title: string,cmd: string){
   await wait(()=>q(sel),cmd);
   q(sel).click();
 }
-async function run(ctx: ModelResult){
+async function run(ctx: LegacyRecord){
   const result=await visit17({
     async points(){
       const csv=prepare17((await (await fetch('./Carjackings.geojson')).json()).features);
@@ -36,7 +36,7 @@ async function run(ctx: ModelResult){
     },
     async merge(){
       const profiles=(await (await fetch('./ChicagoCCA.geojson')).json()).features
-        .map(({properties:p}: { properties: ModelResult })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
+        .map(({properties:p}: { properties: LegacyRecord })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
       await click('Table','table-merge');
       return driveMerge17(profiles,{select:true,apply:true});
     },

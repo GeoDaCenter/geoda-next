@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {kernelNames,bandwidthNames} from './kernel22.mjs';
@@ -25,10 +25,10 @@ const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const formatCount=(x: number)=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=(key: string)=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg,time}: {
-  entry: ModelResult;
-  matrix: ModelResult;
+  entry: LegacyRecord;
+  matrix: LegacyRecord;
   epsg: number;
-  time: ModelResult;
+  time: LegacyRecord;
 }){
   const t=usePlotText();
   const {id,kind,summary:s,params:p}=entry;
@@ -68,14 +68,14 @@ function Properties({entry,matrix,epsg,time}: {
   </dl>;
 }
 
-function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: ModelResult; cancel: () => void; confirm: () => void }){
+function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: LegacyRecord; cancel: () => void; confirm: () => void }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[]);
   return <dialog ref={dialog} onCancel={cancel} aria-label="Remove weights">
     <p>{t('Close dependent windows and remove these weights?')}</p>
     <strong>{name} · {dependents.length} {t('dependent windows')}</strong>
-    <ul>{dependents.map((d: ModelResult)=><li key={d.id}>{t(d.kind==='weights22'?'Connectivity':d.kind)} · {d.fields?.join(' × ')}</li>)}</ul>
+    <ul>{dependents.map((d: LegacyRecord)=><li key={d.id}>{t(d.kind==='weights22'?'Connectivity':d.kind)} · {d.fields?.join(' × ')}</li>)}</ul>
     <button autoFocus onClick={cancel}>{t('Cancel')}</button> <button id="confirm-remove-weights" onClick={confirm}>{t('Remove')}</button>
   </dialog>;
 }
@@ -92,7 +92,7 @@ function PrecisionHelp({close}: { close: () => void }){
 
 function IntervalDialog({intervals,entry,apply,close}: {
   intervals: number;
-  entry: ModelResult;
+  entry: LegacyRecord;
   apply: (index: number) => void;
   close: () => void;
 }){
@@ -118,17 +118,17 @@ function IntervalDialog({intervals,entry,apply,close}: {
 }
 
 export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}: {
-  time: ModelResult;
+  time: LegacyRecord;
   epoch: number;
   revision: number;
   owner: string;
   allowTiles: boolean;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
   data: StudyData;
   names?: string[];
   active: boolean;
-  theme: ModelResult;
+  theme: LegacyRecord;
   initialFacet: string;
   onClose: () => void;
   run: RunModel;
@@ -136,7 +136,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
 }){
   const t=usePlotText();
   const pinned=savedView?.options?.weightsName;
@@ -159,19 +159,19 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     if(enabled&&!explained.current){explained.current=true;setHelp(true)}
     if(preview){setResult(null);showPreview(false)}
   }
-  const [warning,setWarning]=useState<ModelResult | null>(null);
+  const [warning,setWarning]=useState<LegacyRecord | null>(null);
   const [field,setField]=useState('NUM_NBRS');
   const settings=savedView?.options;
   const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
   const [display,configure]=useState(()=>pinned&&view!=='histogram'?connectivityDisplay(view,settings?.display):null);
-  const [navigation,onNavigation]=useState<ModelResult | null>(null);
+  const [navigation,onNavigation]=useState<LegacyRecord | null>(null);
   const [legendWidth,setWidth]=useState(settings?.legendWidth);
   const [position,onPosition]=useState(settings?.legendPosition);
-  const legend={width:legendWidth,position,onPosition,onWidth:(width: number,anchor: ModelResult)=>{
+  const legend={width:legendWidth,position,onPosition,onWidth:(width: number,anchor: LegacyRecord)=>{
     setWidth(width||undefined);
     if(anchor)onPosition(anchor);
   }};
-  const connection={options:display,configure:(patch: ModelResult)=>configure(prev=>prev&&({
+  const connection={options:display,configure:(patch: LegacyRecord)=>configure(prev=>prev&&({
     ...prev,...patch,...(patch.showGraph===false&&{hideMap:false})
   }))};
   const [stats,showStats]=useState(settings?.statistics??false);
@@ -182,24 +182,24 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   const [savingField,promptField]=useState<string | null>(null);
   const [choosing,choose]=useState(false);
   const [intervals,setIntervals]=useState(settings?.intervals??0);
-  const [target,context]=useState<ModelResult | null>(null);
+  const [target,context]=useState<LegacyRecord | null>(null);
   const [creating,create]=useState(!!draft);
-  const [result,setResult]=useState<ModelResult | null>(null);
+  const [result,setResult]=useState<LegacyRecord | null>(null);
   const [preview,showPreview]=useState(false);
-  const [entries,setEntries]=useState<ModelResult[]>([]);
-  const [save,setSave]=useState<boolean | ModelResult>(false);
-  const [file,setFile]=useState<ModelResult | null>(null);
+  const [entries,setEntries]=useState<LegacyRecord[]>([]);
+  const [save,setSave]=useState<boolean | LegacyRecord>(false);
+  const [file,setFile]=useState<LegacyRecord | null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const input=useRef<HTMLInputElement>(null),queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
   // A desktop study accepts one IPC at a time. Serialize the threshold
   // preview, settings changes and catalog requests within this window.
-  const submit=useMemo(()=>(spec: ModelResult)=>{
+  const submit=useMemo(()=>(spec: LegacyRecord)=>{
     const job=queue.current.then(()=>api.current(spec));
     queue.current=job.then(()=>{}).catch(()=>{});
     return job;
   },[]);
-  function query(options: ModelResult){return submit({model:'weights22',options})}
+  function query(options: LegacyRecord){return submit({model:'weights22',options})}
   const current=useRef(0);
   async function job(task: (index: number) => void){
     const ticket=++current.current;
@@ -208,7 +208,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     catch(e){if(current.current===ticket)setError(errorMessage(e))}
     finally{if(current.current===ticket)setBusy(false)}
   }
-  function accept(next: ModelResult | null,ticket: number,isPreview=false){
+  function accept(next: LegacyRecord | null,ticket: number,isPreview=false){
     if(current.current!==ticket)return;
     setResult(next?.entry?next:null);setEntries(next?.entries||[]);
     setSave(false);setFile(null);showPreview(isPreview);
@@ -225,7 +225,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     });
     return ()=>{current.current++};
   },[signature]);
-  function requestRemoval(plan?: ModelResult){
+  function requestRemoval(plan?: LegacyRecord){
     if(!active||busy||plan&&plan.name!==active)return;
     job(async (ticket: number)=>{
       const spec={model:'weights_removal',name:active};
@@ -246,7 +246,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
       setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
   }
-  function handle(action: string,other?: ModelResult){
+  function handle(action: string,other?: LegacyRecord){
     job(async (ticket: number)=>{
       const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,
         params:precisionOn?{...params,precision:+params.precision}:params};
@@ -315,16 +315,16 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
       setTimeout(()=>URL.revokeObjectURL(url),3000);
     });
   }
-  function saveField(name: string,values: ModelResult){
+  function saveField(name: string,values: LegacyRecord){
     job(async ()=>{await submit({model:'weights_field',keys:data.keys,fields:[{field:name.trim(),values}]})});
   }
   const child={data,time,id,entries,params,onChange:setParams,run:submit};
   const text=result?.entry?.name;
-  const point=data.geometry.some((g: ModelResult)=>g?.type==='Point');
+  const point=data.geometry.some((g: LegacyRecord)=>g?.type==='Point');
   const contig=kind==='queen'||kind==='rook'||kind==='block';
   const invalidDistance=['distance','advanced'].includes(kind)&&!!distanceProblem(params);
   const missingBlock=params.method==='block'&&!params.block;
-  const count=((typeof save==="object" && save.matrix)||result?.matrix)?.neighbors.map((row: ModelResult)=>row.length);
+  const count=((typeof save==="object" && save.matrix)||result?.matrix)?.neighbors.map((row: LegacyRecord)=>row.length);
   useEffect(()=>{
     if(display&&!navigation)return;
     if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,...(pinned&&view==='histogram'&&{status,background}),intervals,...(pinned&&{weightsName:pinned}),...(display&&{display,...navigation,legendWidth,legendPosition:position??undefined})},
@@ -509,7 +509,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
             paper={degrees?{epoch,owner,chart:image.chart,background,status}:null}
             navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}
-            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={(graph: ModelResult)=>setSave(graph||true)}/>
+            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={(graph: LegacyRecord)=>setSave(graph||true)}/>
           {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>

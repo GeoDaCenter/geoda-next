@@ -1,6 +1,6 @@
 // Verify read-only MCP layout on independent charts and a linked map after a .gda round trip.
 async function screenLayout({call,toolbar,menu,save,reopen}){
-  let epoch=await require('./visit145.cjs').sample(toolbar,call,'Ceara');
+  const epoch=await require('./visit145.cjs').sample(toolbar,call,'Ceara');
   if(menu)await toolbar(()=>localStorage.setItem('geoda-next.language','zh'));
   const state=(layout=false)=>call('geoda_workspace_state',{layout});
   const wait=async f=>{

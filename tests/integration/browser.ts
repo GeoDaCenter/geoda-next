@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {action15,exercise15} from './drive-data15.cjs';
 import {driveCalculator17} from './calculator17.cjs';
 import {exerciseGrid17} from './Grid17.cjs';
@@ -34,7 +34,7 @@ async function until(fn: () => unknown, expectAlert = false) {
   }
   throw Error('loading ' + step);
 }
-async function run(ctx: ModelResult) {
+async function run(ctx: LegacyRecord) {
   const { state, read, boxes, canvas, workerInfo, settled, load } = ctx;
   check(workerInfo().dedicated && workerInfo().wasm, 'missing dedicated Wasm Worker');
   const { features } = await (await fetch('./Guerry.geojson')).json();
@@ -284,7 +284,7 @@ async function run(ctx: ModelResult) {
     const file=async (name: string)=>new File([await (await fetch('./'+name)).blob()],name);
     const measured=await sqlExercise({
       files:{scatter:[],hist:[]},drive:sqlAction,capture:undefined,
-      async verify(label: string, expected: ModelResult, operation: () => unknown) {
+      async verify(label: string, expected: LegacyRecord, operation: () => unknown) {
         if (operation) {
           if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
           else await operation();
@@ -296,7 +296,7 @@ async function run(ctx: ModelResult) {
         links[label as keyof typeof links]={keys,bins:Array.from(bins)};
       },
       upload:async (name: string)=>sqlAction('file',name,await file(name)),
-      async load(name: string,add: ModelResult) {
+      async load(name: string,add: LegacyRecord) {
         const epoch=state().epoch;
         await load([await file(name)],undefined,add);
         if(state().epoch===epoch)throw Error(q('.alert')?.textContent || 'GDAL epoch '+name);

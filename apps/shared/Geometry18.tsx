@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useBrush} from './Brush.tsx';
 import {inside} from './rectangle.mjs';
@@ -8,7 +8,7 @@ import {PrimControls,PrimLines,primSteps} from './Prim49.tsx';
 import {gwt,mapLayout} from './geometry18.mjs';
 import {shapeFile93} from './shape93.mjs';
 
-export type GeometryResult = ModelResult & {columns:string[]; points: number[][]; outlines: number[][][]; rings: number[]};
+export type GeometryResult = LegacyRecord & {columns:string[]; points: number[][]; outlines: number[][][]; rings: number[]};
 type ProjectionOption = [number, string, string?];
 const projections: ProjectionOption[]=[
   [4326,'WGS 84 · degrees'],[3857,'Web Mercator · meters'],[3435,'NAD83 / Illinois East · US survey feet'],
@@ -50,13 +50,13 @@ function Projection({value,select}: {value: number; select(code: number): void})
 
 function Scene({data,state,send,owner,color,width,highlight,trace}: {
   data: GeometryResult;
-  state: ModelResult;
-  send: (value: ModelResult) => void;
+  state: LegacyRecord;
+  send: (value: LegacyRecord) => void;
   owner: string;
   color: string;
   width: number;
   highlight: (index: number) => void;
-  trace: ModelResult | null;
+  trace: LegacyRecord | null;
 }){
   const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
   const selected=new Set<number>(state.selectedSlots||[]);
@@ -67,7 +67,7 @@ function Scene({data,state,send,owner,color,width,highlight,trace}: {
     active.current=phase==='start'||phase==='preview';
   };
   const {bind,overlay}=useBrush(data,
-    (box: ModelResult)=>locations.flatMap((xy: [number,number],i: number)=>inside(box,xy)?[i]:[]),
+    (box: LegacyRecord)=>locations.flatMap((xy: [number,number],i: number)=>inside(box,xy)?[i]:[]),
     {onPreview:(slots,mode)=>invoke(active.current?'preview':'start',slots,mode),
      onSelect:(slots,mode)=>invoke(active.current?'finish':'select',slots,mode),
      onCancel:()=>{if(active.current)invoke('cancel');}},
@@ -88,9 +88,9 @@ function Scene({data,state,send,owner,color,width,highlight,trace}: {
 
 export function GeometryView({kind,state,query,send,owner,onClose}: {
   kind: string;
-  state: ModelResult;
+  state: LegacyRecord;
   query: RunModel;
-  send: (value: ModelResult) => void;
+  send: (value: LegacyRecord) => void;
   owner: string;
   onClose: () => void;
 }){
@@ -106,7 +106,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
   const [dup,setDup]=useState('DUP_IDS');
   const [custom,setCustom]=useState<string | null>(null);
   const [saved,setSaved]=useState('');
-  const current=useRef<ModelResult>(null);
+  const current=useRef<LegacyRecord>(null);
   useEffect(()=>{current.current=epoch;return ()=>{current.current=null;};},[epoch]);
   const [action,setAction]=useState(facet==='duplicates'?'duplicates':facet.endsWith('Fields')?'fields':'layer');
   const [root,setRoot]=useState(0),[center,setCenter]=useState('centroid');
@@ -193,7 +193,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
         <Projection value={epsg} select={setEpsg}/>
         {epsg===4326&&<small>Planar calculations in degrees. Use a local UTM zone to measure distance in meters.</small>}
         {data&&<div className="shape-summary">{data.points.length} observations
-          {tree?' · '+data.edges.length+' edges · '+display(data.edges.reduce((n: number,e: ModelResult)=>n+e[2],0)):
+          {tree?' · '+data.edges.length+' edges · '+display(data.edges.reduce((n: number,e: LegacyRecord)=>n+e[2],0)):
            centers?method==='mean'?' · Vertex average':' · Area weighted':' · '+dups+' duplicates'}</div>}
         {data&&trace&&<PrimControls {...{data,trace,step,showBand,band,center}} index={progress} selected={state.selectedSlots||[]}
           chooseRoot={i=>{step(0);setRoot(i);}}
@@ -218,7 +218,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
                <small>Each duplicate stores the first matching row number (starting at 1). Original and unique points stay blank.</small>
                <button type="button" id="geometry-duplicates" disabled={!dups}
                  onClick={()=>send({owner,phase:'select',base:rev,mode:'replace',
-                   slots:data!.duplicates.flatMap((head: ModelResult,i: number)=>head==null?[]:[i])})}>Select duplicates ({dups})</button></>}
+                   slots:data!.duplicates.flatMap((head: LegacyRecord,i: number)=>head==null?[]:[i])})}>Select duplicates ({dups})</button></>}
          </>}
         {(error||data&&problem)&&<div role="alert">{error||problem}</div>}
         <div className="shape-actions"><button type="button" onClick={onClose}>Close</button>

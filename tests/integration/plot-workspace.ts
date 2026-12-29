@@ -1,4 +1,6 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import {selectionPixels} from './plot-pixels.cjs';
+import drive from './drive-models.cjs';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // One real browser workspace, six heterogeneous views open at the same time.
 // This extra probe is independent of the frozen 24-window workload.
 import { mount } from '../../apps/web/app.tsx';
@@ -26,7 +28,7 @@ async function wait(fn: () => unknown, label: string) {
       kinds.map((k) => k + '=' + plot(k)?.dataset.renderer + ':' + plot(k)?.dataset.selected).join(' ')
   );
 }
-async function run(ctx: ModelResult) {
+async function run(ctx: LegacyRecord) {
   const name = DENSE_PLOTS ? 'Points' : 'Chicago';
   const data = await (await fetch('./' + name + '.geojson')).json();
   // Expose coordinates as two additional numeric columns for 3D/facets.
@@ -47,11 +49,7 @@ async function run(ctx: ModelResult) {
       await frame();
       q('[data-command="conditional-scatter"]').click();
     }
-    if (kind === '3d'||kind === 'pcp'||kind === 'conditional') {
-      const ok = '[data-variables40="'+kind+'"][open] [data-variable-ok]';
-      await wait(() => q(ok), kind+' Variables');
-      q(ok).click();
-    }
+    await drive(kind,'configure',undefined,{dense:DENSE_PLOTS});
     await wait(
       () => plot(kind)?.dataset.renderer === 'webgpu' && Number(plot(kind).dataset.visible) === rows,
       'GPU unavailable ' + kind
@@ -81,19 +79,20 @@ async function run(ctx: ModelResult) {
   }
   await select(5);
   const selected = await read();
-  const plots: Record<string,ModelResult> = {};
+  const plots: Record<string,LegacyRecord> = {};
   for (const k of kinds) {
     const a = before[k],
       b = selected[k];
-    assert(a.ink > 0 && !a.orange && b.orange > 0 && b.hash !== a.hash, 'GPU selection ' + k);
+    const highlights=selectionPixels(k,b);
+    assert(a.ink>0 && highlights>selectionPixels(k,a) && b.hash!==a.hash, 'GPU selection '+k);
     assert(
       a.device === b.device && a.uploads === b.uploads && b.submissions > a.submissions,
       're-upload or device change ' + k
     );
-    plots[k as keyof typeof plots] = { primitives: a.primitives, ink: a.ink, orange: b.orange, uploads: b.uploads };
+    plots[k as keyof typeof plots] = { primitives: a.primitives, ink: a.ink, orange: b.orange, highlights, uploads: b.uploads };
   }
   const report: {
-    rows: number; setupMs: number; plots: typeof plots; devices: number; worker: ModelResult;
+    rows: number; setupMs: number; plots: typeof plots; devices: number; worker: LegacyRecord;
     brushes?: {slot: number; hashes: Record<string, number>}[];
     fallback?: {views: number; slot: number};
   } = { rows, setupMs, plots, devices: devices.size, worker: ctx.workerInfo() };
@@ -109,7 +108,7 @@ async function run(ctx: ModelResult) {
         const a = previous[k],
           b = next[k];
         assert(
-          a.hash !== b.hash && b.orange > 0 && b.submissions > a.submissions,
+          a.hash !== b.hash && selectionPixels(k,b)>selectionPixels(k,before[k]) && b.submissions > a.submissions,
           'stale brush ' + k + ' ' + i
         );
         assert(a.device === b.device && a.uploads === b.uploads, 'unstable layout ' + k + ' ' + i);
@@ -129,10 +128,14 @@ async function run(ctx: ModelResult) {
     for (const k of kinds) {
       const fallback = q('[data-study="' + k + '"] canvas[data-layer="fallback"]')!;
       const pixels = (fallback as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, (fallback as HTMLCanvasElement).width, (fallback as HTMLCanvasElement).height).data;
-      assert(
-        pixels.some((v: number, j: number) => j % 4 === 0 && v > 230 && pixels[j + 1] < 150 && pixels[j + 2] < 70),
-        'fallback pixels ' + k
-      );
+      const highlighted=pixels.some((r,j)=>{
+        if(j%4) return false;
+        const g=pixels[j+1],b=pixels[j+2];
+        if(k==='pcp') return pixels[j+3]===255 && r===50 && g===158 && b===85;
+        if(k==='3d') return r>=245 && g>=245 && b<30;
+        return r>230 && g<150 && b<70;
+      });
+      assert(highlighted,'fallback pixels '+k);
     }
     report.fallback = { views: 6, slot: 6 };
   }

@@ -1,11 +1,11 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
-export function ProjectInfo({read,close}: { read: () => Promise<ModelResult>; close: () => void }){
+export function ProjectInfo({read,close}: { read: () => Promise<LegacyRecord>; close: () => void }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);
-  const [data,setData]=useState<ModelResult | null>(null);
+  const [data,setData]=useState<LegacyRecord | null>(null);
   const [error,fail]=useState('');
   useLayoutEffect(()=>{
     let active=true;
@@ -14,7 +14,7 @@ export function ProjectInfo({read,close}: { read: () => Promise<ModelResult>; cl
     Promise.resolve().then(read).then(v=>{if(active)setData(v)},e=>{if(active)fail(e.message)});
     return ()=>{active=false;el.close()};
   },[]);
-  const corner=(bounds: ModelResult,index: number)=>bounds.slice(index,index+2).map((n: number)=>n.toFixed(6)).join(', ');
+  const corner=(bounds: LegacyRecord,index: number)=>bounds.slice(index,index+2).map((n: number)=>n.toFixed(6)).join(', ');
   const na=t('N/A');
   const rows=data&&[
     ['Project Title',data.projectTitle||data.layer],['Project File',data.projectFile||na],

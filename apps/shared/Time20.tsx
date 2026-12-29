@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {TimeExport} from './TimeExport.tsx';
@@ -59,9 +59,9 @@ const style=`
 .time20 .t20-end{margin-left:auto}
 `;
 
-function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; onSelect: SelectSlots }){
+function Editor({state,query,onSelect}: { state: LegacyRecord; query: RunModel; onSelect: SelectSlots }){
   const t=usePlotText();
-  const [dialog,prompt]=useState<ModelResult | null>(null),[menu,setMenu]=useState(false);
+  const [dialog,prompt]=useState<LegacyRecord | null>(null),[menu,setMenu]=useState(false);
   const file=useRef<HTMLInputElement>(null);
   const {theme:{time,columns},hasAnalysis}=state;
   const [name,rename]=useState(''),[draft,setDraft]=useState<string[]>([]);
@@ -72,9 +72,9 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
   const [busy,wait]=useState(false),[error,warn]=useState(''),[notice,info]=useState('');
   const [exporting,setExporting]=useState(state.facet==='postgis'?'postgis':false);
   const groups=time?.groups||[];
-  const used=new Set([...groups.filter((g: ModelResult)=>g.name!==editing).flatMap((g: ModelResult)=>g.fields),...draft]);
+  const used=new Set([...groups.filter((g: LegacyRecord)=>g.name!==editing).flatMap((g: LegacyRecord)=>g.fields),...draft]);
   const available=columns.filter((c: string)=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
-  const current=groups.find((g: ModelResult)=>g.name===group);
+  const current=groups.find((g: LegacyRecord)=>g.name===group);
   const count=draft.filter(Boolean).length;
   // null = unfinished draft, '' = a deliberate, persistable placeholder.
   const slots=labels.map((_: unknown,i: number)=>draft[i]??null);
@@ -101,7 +101,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
     }
     setLabels(periods);setDraft(values);select([]);mark(pos-1);
   }
-  function newLabel(periods: ModelResult){
+  function newLabel(periods: LegacyRecord){
     let n=0;
     while(periods.includes('time '+n))n++;
     return 'time '+n;
@@ -126,11 +126,11 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
   }
   function commitGroup(){
     const next={name:name.trim(),fields:slots};
-    return define(editing?groups.map((g: ModelResult)=>g.name===editing?next:g):[...groups,next],()=>{
+    return define(editing?groups.map((g: LegacyRecord)=>g.name===editing?next:g):[...groups,next],()=>{
       pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
     });
   }
-  async function define(nextGroups: ModelResult,after: () => void,periods=labels,change: ModelResult | null=null){
+  async function define(nextGroups: LegacyRecord,after: () => void,periods=labels,change: LegacyRecord | null=null){
     wait(true);warn('');info('');
     try{
       const edit=change?{action:'period',before:time,change}:
@@ -144,7 +144,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
   }
   const editingDefinition=busy||!!editing||!!count||!!dialog;
   const reset=()=>{prompt(null);select([]);mark(0);pick('');rename('');search('')};
-  async function loadTime(input: ModelResult){
+  async function loadTime(input: LegacyRecord){
     const source=input.files[0];input.value='';
     if(!source)return;
     wait(true);warn('');info('');
@@ -237,7 +237,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
         <button id="time-load" title={t('Load time definition from project file.')} disabled={editingDefinition}
           onClick={()=>file.current?.click()}>{t('Load time definition…')}</button>
         <select size={7} aria-label={t('Grouped Variables')} disabled={!!editing} value={group} onChange={e=>pick(e.target.value)}>
-          {groups.map((g: ModelResult)=><option key={g.name}>{g.name}</option>)}
+          {groups.map((g: LegacyRecord)=><option key={g.name}>{g.name}</option>)}
         </select>
         {editing?<div className="t20-row">
           <button disabled={!canGroup} onClick={commitGroup}>{t('Apply changes')}</button>
@@ -253,7 +253,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
     {dialog&&<div className="t20-dialog" role="dialog" aria-label={t('Time definition')} onKeyDown={e=>{if(e.key==='Escape'&&!busy)prompt(null)}}>
       {dialog.operation==='load'?<>
         <strong>{t(time?'Replace time groups':'Use these time groups')} · {dialog.labels.join(' / ')}</strong>
-        {dialog.groups.map((g: ModelResult,i: number)=><div key={i}><b>{g.name}</b> · {g.fields.map(show).join(' / ')}</div>)}
+        {dialog.groups.map((g: LegacyRecord,i: number)=><div key={i}><b>{g.name}</b> · {g.fields.map(show).join(' / ')}</div>)}
       </>:dialog.operation==='remove'?<strong>{t('Remove Time')} · {labels[dialog.index]}</strong>:<>
         <label>{t('Time label')}<input type="text" id="time-new-label" value={dialog.label}
           onChange={e=>prompt({...dialog,label:e.target.value})}/></label>
@@ -287,7 +287,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
   </>;
 }
 
-function Player({state,query}: { state: ModelResult; query: RunModel }){
+function Player({state,query}: { state: LegacyRecord; query: RunModel }){
   const t=usePlotText();
   const time=state.theme.time;
   const [playing,play]=useState(false),[reverse,invert]=useState(false),[loop,repeat]=useState(true);
@@ -330,7 +330,7 @@ function Player({state,query}: { state: ModelResult; query: RunModel }){
         {time.labels.map((label: string,i: number)=><option key={i} value={i}>{label}</option>)}
       </select>
     </label>
-    {time.groups.some((g: ModelResult)=>!g.fields[time.index])&&<small role="status">{t('No variable for this period')} · {time.groups.filter((g: ModelResult)=>!g.fields[time.index]).map((g: ModelResult)=>g.name).join(', ')}</small>}
+    {time.groups.some((g: LegacyRecord)=>!g.fields[time.index])&&<small role="status">{t('No variable for this period')} · {time.groups.filter((g: LegacyRecord)=>!g.fields[time.index]).map((g: LegacyRecord)=>g.name).join(', ')}</small>}
     <input id="time-track" className="t20-track" type="range" aria-label={t('Time period')} aria-valuetext={time.labels[time.index]}
       min="0" max={length-1} value={time.index} disabled={busy} onChange={e=>manual(+e.target.value)}/>
     <div className="t20-row">
@@ -349,11 +349,11 @@ function Player({state,query}: { state: ModelResult; query: RunModel }){
 
 export function Time20({kind,state,query,onClose,owner,send}: {
   kind: string;
-  state: ModelResult;
+  state: LegacyRecord;
   query: RunModel;
   onClose: () => void;
   owner: string;
-  send: (value: ModelResult) => void;
+  send: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const editing=kind==='timeEditor';

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {LinkedStat} from './MapWindow.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Panel as MapPanel,css as mapStyle} from './StatMap19.tsx';
@@ -12,7 +12,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
   fields: string[];
   name: string;
   run: RunModel;
-  settings: ModelResult;
+  settings: LegacyRecord;
   Panel: typeof import('./Moran23.tsx').Panel;
   selected: number[];
   onSelect: SelectSlots;
@@ -21,7 +21,7 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
   seed: number;
   permutations: number;
 }){
-  const [maps,load]=useState<ModelResult | null>(null),[plots,display]=useState<ModelResult | null>(null);
+  const [maps,load]=useState<LegacyRecord | null>(null),[plots,display]=useState<LegacyRecord | null>(null);
   const [busy,setBusy]=useState(false),[error,warn]=useState('');
   const [view,setView]=useState('map');
   const names=useMemo(()=>fields.slice().reverse(),[fields]);
@@ -73,13 +73,13 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
       {view==='map'?<>
         <p>Each period uses its own quartiles. Select a class to locate the same records in both periods.</p>
         <div className="periods76" style={{gridTemplateColumns:'1fr'}}>
-          {maps.entries.map((entry: ModelResult,i: number)=>i?<LinkedStat key={i} role="period" title={names[i]} keys={data.keys}
+          {maps.entries.map((entry: LegacyRecord,i: number)=>i?<LinkedStat key={i} role="period" title={names[i]} keys={data.keys}
             layout={maps.layout} style={entry}/>:<MapPanel key={i} title={names[i]} keys={data.keys}
             layout={maps.layout} selected={new Set(selected)} links={links} compare
             style={entry} values={entry.values}/>)}
         </div>
       </>:<div className="periods76">
-        {plots!.map(({full,random}: { full: ModelResult; random: ModelResult },i: number)=><section key={i} data-period76={names[i]}>
+        {plots!.map(({full,random}: { full: LegacyRecord; random: LegacyRecord },i: number)=><section key={i} data-period76={names[i]}>
           <b>{names[i]}</b>
           <Panel panel="full" fit={full} axis={axes[i]} {...{settings,data,selected,...links}}/>
           <div className="mor-summary" data-p76={random.p} data-z76={random.z}>

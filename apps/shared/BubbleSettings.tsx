@@ -1,18 +1,18 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
 import {legendImage,legendLabel} from './Map33.tsx';
 import {usePlotText} from './locale.tsx';
 
-export function categoryCodes(color: ModelResult){
+export function categoryCodes(color: LegacyRecord){
   return color.classes.map((i: number)=>color.theme.legend[i].label==='No data'?null:i+1);
 }
 
-export function legendSpec(color: ModelResult,options: ModelResult,background: string,t: (text: string) => string){
+export function legendSpec(color: LegacyRecord,options: LegacyRecord,background: string,t: (text: string) => string){
   const {theme}=color;
-  const style={colors:theme.legend.map((c: ModelResult)=>c.color),background:options.legendBackground??background,
+  const style={colors:theme.legend.map((c: LegacyRecord)=>c.color),background:options.legendBackground??background,
     precision:options.displayDigits,scientific:options.scientific};
-  const legend=theme.legend.map((c: ModelResult)=>{
+  const legend=theme.legend.map((c: LegacyRecord)=>{
     const at=c.label.indexOf(' · ');
     const label=theme.method==='stddev'&&at>0?t(c.label.slice(0,at))+c.label.slice(at):c.label==='No data'?t(c.label):c.label;
     if(['box15','box30'].includes(theme.method))
@@ -21,11 +21,11 @@ export function legendSpec(color: ModelResult,options: ModelResult,background: s
   });
   return {theme:{...theme,legend,mapStyle:style},style};
 }
-export function formattedLabel(spec: ModelResult,label: string){
+export function formattedLabel(spec: LegacyRecord,label: string){
   return legendLabel(spec.theme,label,undefined,spec.style);
 }
 
-export function legendPng(spec: ModelResult,title: string){
+export function legendPng(spec: LegacyRecord,title: string){
   const canvas=legendImage({...spec.theme,field:title||spec.theme.field},spec.style);
   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
 }
@@ -33,8 +33,8 @@ export function legendPng(spec: ModelResult,title: string){
 export function BubbleSettings({panel,close,style,set,scale,resize,field,rename,save,copy,background}: {
   panel: string;
   close: () => void;
-  style: ModelResult;
-  set: (patch: ModelResult) => void;
+  style: LegacyRecord;
+  set: (patch: LegacyRecord) => void;
   scale: number;
   resize: (index: number) => void;
   field: string;

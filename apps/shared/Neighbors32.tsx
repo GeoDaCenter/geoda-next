@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
 
@@ -8,11 +8,11 @@ const initial={fill:[47,189,177],outline:[13,73,104]};
 const color=(rgb: number[])=>'#'+rgb.map((c: number)=>c.toString(16).padStart(2,'0')).join('');
 const read=(hex: string)=>hex.slice(1).match(/../g)!.map((v)=>parseInt(v,16));
 
-export function NeighborControls({project,count,change}: { project: ModelResult; count: number; change: (name: string, value: ModelResult | null) => void }){
+export function NeighborControls({project,count,change}: { project: LegacyRecord; count: number; change: (name: string, value: LegacyRecord | null) => void }){
   const {activeWeights:name,neighbors}=project;
-  const [draft,setDraft]=useState<ModelResult | null>(null);
+  const [draft,setDraft]=useState<LegacyRecord | null>(null);
   const box=useRef<HTMLDialogElement>(null);
-  const apply=(value: ModelResult | null)=>change('neighbors',value);
+  const apply=(value: LegacyRecord | null)=>change('neighbors',value);
   const toggle=()=>apply(neighbors?null:initial);
   useEffect(()=>{
     function invoke({detail}: CustomEvent<string>){
@@ -55,7 +55,7 @@ export function NeighborControls({project,count,change}: { project: ModelResult;
   </>;
 }
 
-export function Isolates({result,onSelect}: { result: ModelResult; onSelect: SelectSlots }){
+export function Isolates({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
   const t=usePlotText();
   const isolated=result.isolates;
   if(!isolated?.length)return null;

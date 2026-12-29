@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 
@@ -6,7 +6,7 @@ import React from 'react';
 // seekable. Larger data sets intentionally keep fewer replay frames.
 export function ErrorTrace52({trace,frames,index,limit,seek,final}: {
   trace: {iteration:number;error:number}[];
-  frames: ModelResult[];
+  frames: LegacyRecord[];
   index: number;
   limit: number;
   seek: (i: number) => void;

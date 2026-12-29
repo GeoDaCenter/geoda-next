@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {pairInspector} from './pairs66.mjs';
 import {usePlotText} from './locale.tsx';
@@ -51,7 +51,7 @@ function Series({values,start,values2,objective}: {
   </div>;
 }
 
-function Convergence({result}: { result: ModelResult }){
+function Convergence({result}: { result: LegacyRecord }){
   const t=usePlotText();
   const {objective,power,movement,scoresSquared,total,target}=result.mds.history;
   const [axis,choose]=useState(0);
@@ -73,7 +73,7 @@ function Convergence({result}: { result: ModelResult }){
 
 export function InspectFit({data,result,fields,transform,onSelect,selected}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   fields: string[];
   transform: string;
   onSelect: SelectSlots;

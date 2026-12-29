@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData} from './types.ts';
+import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useState,useRef} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -9,11 +9,11 @@ const labels={
 };
 
 export function DrawOptions80({o,edit,scatter,number,pick,check}: {
-  o: ModelResult;
-  edit: (value: ModelResult) => void;
+  o: LegacyRecord;
+  edit: (value: LegacyRecord) => void;
   scatter: boolean;
   number: (name: string, name2: string, index: number, value: number) => React.ReactNode;
-  pick: (name: string, name2: string, value: ModelResult) => React.ReactNode;
+  pick: (name: string, name2: string, value: LegacyRecord) => React.ReactNode;
   check: (name: string, value: boolean, callback: (value: boolean) => void) => React.ReactNode;
 }){
   const t=usePlotText();
@@ -33,7 +33,7 @@ export function DrawOptions80({o,edit,scatter,number,pick,check}: {
       'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.')}</small>
   </>
 }
-export function DrawReport80({r}: { r: ModelResult }){
+export function DrawReport80({r}: { r: LegacyRecord }){
   const t=usePlotText();
   const {seed,requested,legacy,selfPairs,sampleMaximum}=r.draws;
   const num=(n: number)=>n.toLocaleString('en-US');
@@ -44,10 +44,10 @@ export function DrawReport80({r}: { r: ModelResult }){
   </div>
 }
 export function PairDetails80({r,fields,metric,linked,data}: {
-  r: ModelResult;
+  r: LegacyRecord;
   fields: string[];
   metric: string;
-  linked: ModelResult;
+  linked: LegacyRecord;
   data: StudyData;
 }){
   const t=usePlotText();

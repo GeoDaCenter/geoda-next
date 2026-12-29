@@ -1,12 +1,12 @@
-import type {SelectSlots, ModelResult, RunModel} from './types.ts';
+import type {SelectSlots, LegacyRecord, RunModel} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useState,useMemo} from 'react';
 import {screen} from './lisa26.mjs';
 import {Knn28} from './Neighbor28.tsx';
 
 const weightTitle=(name: string,k?: unknown)=>name==='@knn'?k+' nearest neighbors':name==='@rook'?'Rook':name||'Queen';
-const category=(result: ModelResult)=>{
-  const low=(x: ModelResult)=>x.at<=x.k/2;
+const category=(result: LegacyRecord)=>{
+  const low=(x: LegacyRecord)=>x.at<=x.k/2;
   const [x,y]=result.breaks;
   if(!result.noColocation)return low(x)?2:1;
   return low(x)?low(y)?2:3:low(y)?4:1;
@@ -18,10 +18,10 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
   run: RunModel;
   name: string;
   weightNames: string[];
-  knn: ModelResult;
+  knn: LegacyRecord;
   execute: (callback: () => void) => void;
   disabled: boolean;
-  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
+  geo: LegacyRecord; keys: string[]; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; view: LegacyRecord; [attribute: string]: unknown;
 }){
   const {result,view,onSelect}=props;
   const multi=result.fields.length>1&&!result.noColocation;
@@ -30,7 +30,7 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
   const [weights,pick]=useState(name);
   const [geo,configure]=useState(knn);
   const [alpha,set]=useState(.01),[adjust,correct]=useState(multi);
-  const [reference,accept]=useState<ModelResult | null>(null),[code,select]=useState(multi?0:category(result));
+  const [reference,accept]=useState<LegacyRecord | null>(null),[code,select]=useState(multi?0:category(result));
   const standard=useMemo(()=>reference&&screen(reference,adjust?alpha/reference.inference.tested:alpha),[reference,alpha,adjust]);
   const groups=useMemo(()=>{
     if(!standard)return null;

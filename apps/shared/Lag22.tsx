@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -30,15 +30,15 @@ export function RateWeights22({names=[],value,onChange,required=true,active,open
 
 export function Lag22({field,settings,change,numeric,client,epoch,project}: {
   field: string;
-  settings: ModelResult;
-  change: (value: ModelResult) => void;
-  numeric: ModelResult[];
-  client: ModelResult;
+  settings: LegacyRecord;
+  change: (value: LegacyRecord) => void;
+  numeric: LegacyRecord[];
+  client: LegacyRecord;
   epoch: number;
-  project: ModelResult;
+  project: LegacyRecord;
 }){
   const t=usePlotText();
-  const [catalog,show]=useState<ModelResult | null>(null);
+  const [catalog,show]=useState<LegacyRecord | null>(null);
   const [error,fail]=useState('');
   const [refresh,reload]=useState(0);
   const version=JSON.stringify([project?.activeWeights,project?.weightNames]);
@@ -46,12 +46,12 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
     let live=true;
     fail('');
     client.weights22({epoch,options:{action:'catalog'}})
-      .then((c: ModelResult)=>{if(live)show(c);})
+      .then((c: LegacyRecord)=>{if(live)show(c);})
       .catch((e: Error)=>{if(live)fail(e.message);});
     return ()=>{live=false;};
   },[epoch,version,refresh,client]);
   const {name,x,standard,diagonal,median=false,binary=false}=settings;
-  const entry=catalog?.entries.find((e: ModelResult)=>e.name===name);
+  const entry=catalog?.entries.find((e: LegacyRecord)=>e.name===name);
   const kernel=entry?.params.family==='kernel'||entry?.params.format==='kwt';
   const weighted=entry?.summary.weighted && (entry.kind!=='distance'||entry.params.method==='average');
   const locked=kernel||median;
@@ -72,7 +72,7 @@ export function Lag22({field,settings,change,numeric,client,epoch,project}: {
     <label>{t('Weights')}
       <select id="calc-weights" value={entry?name:''} onChange={e=>change({...reset,name:e.target.value})}>
         <option value="">{t('Choose weights…')}</option>
-        {catalog?.entries.map((e: ModelResult)=><option key={e.name}>{e.name}</option>)}
+        {catalog?.entries.map((e: LegacyRecord)=><option key={e.name}>{e.name}</option>)}
       </select>
     </label>
     <label>{t('Variable')}

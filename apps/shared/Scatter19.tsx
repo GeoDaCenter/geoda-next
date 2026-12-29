@@ -1,5 +1,6 @@
+import {runModel, type ScatterResult, type LineFit} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {PlotTransparency,usePlotAlpha} from './PlotTransparency.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
 import {useCanvasImage} from './CanvasImage.tsx';
@@ -21,7 +22,7 @@ const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
   statistics:'Statistics',origin:'Axes Through Origin',status:'Status Bar',
   linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother'};
 
-function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOptions}: { t: (label: string) => string; open: (name: string) => void; v: ModelResult; change: (action: string, value: unknown) => void; action: (name: string) => void; count: number; axes: React.ReactNode; timeOptions: React.ReactNode; scaleOptions: React.ReactNode }) {
+function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOptions}: { t: (label: string) => string; open: (name: string) => void; v: LegacyRecord; change: (action: string, value: unknown) => void; action: (name: string) => void; count: number; axes: React.ReactNode; timeOptions: React.ReactNode; scaleOptions: React.ReactNode }) {
   const toggle=(id: string)=><label key={id}><input type="checkbox" checked={v[id]} onChange={e=>change(id,e.target.checked)}/>{t(namesOf[id as keyof typeof namesOf])}</label>;
   return {
     'Scale Options':scaleOptions,
@@ -55,12 +56,15 @@ function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOption
   };
 }
 
-function regimes(fit: ModelResult,v: ModelResult){
-  return [['All',v.line,fit?.full,fit?.n],...(v.regimes?[
-    ['Selected',v.night?'#ff8a8a':red,fit?.selected,fit?.marked],['Unselected',v.night?'#82bfff':blue,fit?.other,fit?fit.n-fit.marked:null]
-  ]:[])];
+type Regime = [string, string, LineFit | null | undefined, number | null | undefined];
+function regimes(fit: ScatterResult | null,v: LegacyRecord): Regime[]{
+  const selected: Regime[] = v.regimes ? [
+    ['Selected',v.night?'#ff8a8a':red,fit?.selected,fit?.marked],
+    ['Unselected',v.night?'#82bfff':blue,fit?.other,fit?fit.n-fit.marked:null],
+  ] : [];
+  return [['All',v.line,fit?.full,fit?.n],...selected];
 }
-function regression(fit: ModelResult,v: ModelResult) {
+function regression(fit: ScatterResult | null,v: LegacyRecord) {
   return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] })=>{
     if(!fit || !v.linear) return;
     ctx.save();
@@ -81,16 +85,16 @@ function regression(fit: ModelResult,v: ModelResult) {
   };
 }
 
-function Statistics({fit,v}: { fit: ModelResult; v: ModelResult }) {
+function Statistics({fit,v}: { fit: ScatterResult | null; v: LegacyRecord }) {
   const t=usePlotText();
-  const fmt=(x: number,n=v.digits)=>classicNumber(x,n,v.displayFixed);
+  const fmt=(x: number | null | undefined,n=v.digits)=>classicNumber(x,n,v.displayFixed);
   const chow=fit?.chow;
   return <div className="s19-stats">
     <table aria-label="Scatter regression statistics">
       <thead><tr>{['Sample','Obs','R²','Const a','Std err a','t stat a','p value a','Slope b','Std err b','t stat b','p value b'].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
       <tbody>{regimes(fit,v).map(([label,color,m,n])=>
         <tr key={label} data-regime={label} style={{color}}><th>{t(label)}</th><td>{n??'—'}</td><td>{fmt(m?.r2)}</td>
-          {['intercept','slope'].flatMap(k=>['value','se','t','p'].map(prop=>
+          {(['intercept','slope'] as const).flatMap(k=>(['value','se','t','p'] as const).map(prop=>
             <td key={k+prop}>{fmt(m?.[k][prop])}</td>))}
         </tr>)}</tbody>
     </table>
@@ -103,18 +107,18 @@ function Statistics({fit,v}: { fit: ModelResult; v: ModelResult }) {
 export function Scatter19({epoch,owner,view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
   epoch: number;
   owner: string;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
   revision: number;
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
   onClose: () => void;
   run: RunModel;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: ScatterResult | null) => void;
 }){
   const t=usePlotText(),[panel,open]=useState('');
   const close=()=>open('');
@@ -134,21 +138,21 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
   useEffect(()=>{
     if(lastPeriod.current===time?.index)return;
     lastPeriod.current=time?.index;
-    setNames((old: ModelResult)=>{
-      const next=scatterPeriods(time,old,v).map((axis: ModelResult)=>axis.field);
+    setNames((old: LegacyRecord)=>{
+      const next=scatterPeriods(time,old,v).map((axis: LegacyRecord)=>axis.field);
       return next.every((f: string,i: number)=>f===old[i])?old:next;
     });
   },[time,v.syncX,v.syncY]);
   const names=sources;
   const axesInfo=useMemo(()=>scatterPeriods(time,names,v),[time,names,v.syncX,v.syncY]);
-  const labels=axesInfo.map((a: ModelResult)=>a.label);
+  const labels=axesInfo.map((a: LegacyRecord)=>a.label);
   const gaps=missingAxes(axesInfo);
   const gapKey=JSON.stringify(gaps);
   const scaleX=v.timeScaleX??v.timeScale,scaleY=v.timeScaleY??v.timeScale;
   const [picker,pick]=useState(restored?'':'initial');
   const periods=periodColumns(fields,time,time?.index).map(([key])=>groupOf(time,key)?.name||key);
   function axis(i: number,value: string) {
-    const group=time?.groups.find((g: ModelResult)=>g.name===value);
+    const group=time?.groups.find((g: LegacyRecord)=>g.name===value);
     if(!value)return;
     const source=group?.fields[time.index]||group?.fields.find(Boolean)||value;
     if(!group&&groupOf(time,value))change(i?'syncY':'syncX',false);
@@ -157,12 +161,12 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
   function follow(i: number,enabled: boolean){
     const next={...v,[i?'syncY':'syncX']:enabled};
     set(next);
-    if(enabled)setNames(scatterPeriods(time,names,next).map((axis: ModelResult)=>axis.field));
+    if(enabled)setNames(scatterPeriods(time,names,next).map((axis: LegacyRecord)=>axis.field));
   }
   const hasPeriods=names.some((f: string)=>groupOf(time,f));
   const timeLimits=useMemo(()=>{
     if(v.standard||!hasPeriods)return null;
-    const limits=axesInfo.map((axis: ModelResult,i: number)=>{
+    const limits=axesInfo.map((axis: LegacyRecord,i: number)=>{
       if(!axis.range||!(i?scaleY:scaleX))return null;
       let min=Infinity,max=-Infinity;
       for(const col of axis.range)for(const n of data.columns[col]||[]){
@@ -172,8 +176,10 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     });
     return limits.some(Boolean)?limits:null;
   },[axesInfo,data.columns,scaleX,scaleY,v.standard,hasPeriods]);
-  const [computed,update]=useState<ModelResult | null>(null), [smooth,curve]=useState<ModelResult | null>(null),[error,warn]=useState('');
-  const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef<ModelResult>(null);
+  const [computed,update]=useState<{key:string; fit:ScatterResult; revision:number} | null>(null);
+  const [smooth,curve]=useState<{key:string; values:(number | null)[]} | null>(null);
+  const [error,warn]=useState('');
+  const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef<LegacyRecord>(null);
   submit.current=run;
   const ready=names.length===2&&picker!=='initial';
   const key=JSON.stringify([names,v.standard]);
@@ -187,7 +193,7 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     let stale=false;
     queue.current=queue.current.then(async()=>{
       if(stale)return;
-      const next=await submit.current({model:'scatter',x:names,options:{standard:v.standard,selected:Array.from(selected)}});
+      const next=await runModel(submit.current,{model:'scatter',x:names,options:{standard:v.standard,selected:Array.from(selected)}});
       if(!stale){
         update({key,fit:next,revision});
         warn('');
@@ -201,15 +207,15 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
     let stale=false;
     queue.current=queue.current.then(async()=>{
       if(stale)return;
-      const next=await submit.current({model:'lowess',x:names,span:v.span,iterations:v.iterations,delta:v.delta});
+      const next=await runModel(submit.current,{model:'lowess',x:names,span:v.span,iterations:v.iterations,delta:v.delta});
       if(!stale)curve({key:smoothKey,values:next});
-    }).catch(e=>{if(!stale){set((old: ModelResult)=>({...old,lowess:false}));warn(e.message);}});
+    }).catch(e=>{if(!stale){set((old: LegacyRecord)=>({...old,lowess:false}));warn(e.message);}});
     return ()=>{stale=true;};
   },[smoothKey,ready,v.lowess,values]);
   const [mx,my,sx,sy]=fit?.scale||[0,0,1,1];
   const options=useMemo(()=>{
     if(!ready)return null;
-    const translate=(a: number[],m: number,s: number)=>a.map((x)=>Number.isFinite(x)?(x-m)/s:null);
+    const translate=(a: (number | null)[],m: number,s: number)=>a.map((x)=>x!==null&&Number.isFinite(x)?(x-m)/s:null);
     const columns:Record<string,(number|null)[]>=v.standard?{
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
@@ -221,17 +227,15 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed?.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
-    const summary={revision,...fit,unselectedAlpha:resolvedAlpha,axes:options!.scales,...(hasPeriods?{axisLabels:labels,timeLimits,missingPeriods:gaps}:{})};
-    if(data.keys.length<=1000){
-      summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
+    const summary={revision,...fit,unselectedAlpha:resolvedAlpha,axes:options!.scales,...(hasPeriods?{axisLabels:labels,timeLimits,missingPeriods:gaps}:{}),
+      ...(data.keys.length<=1000?{outputs:{keys:data.keys,coordinates:data.keys.map((_,i)=>{
         const pair=names.map((f: string)=>options!.columns[f][i]);
         return pair.every(Number.isFinite)?pair:null;
-      })};
-    }
+      })}}:{})};
     record?.(names,v,summary);
   },[ready,names,v,fit,computed,revision,options,values,data.keys,gapKey]);
-  function change(id: string,value: unknown){set((old: ModelResult)=>({...old,[id]:value}));}
-  const image=useCanvasImage(exportPlot,epoch,owner,ready&&fit&&computed?.revision===revision&&(!v.lowess||values),
+  function change(id: string,value: unknown){set((old: LegacyRecord)=>({...old,[id]:value}));}
+  const image=useCanvasImage(exportPlot,epoch,owner,ready&&!!fit&&computed?.revision===revision&&(!v.lowess||!!values),
     background,'Scatter Plot',warn);
   async function action(cmd: string){
     warn('');
@@ -269,7 +273,7 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
         {t(i?'Synchronize Y with Time Player':'Synchronize X with Time Player')}</label>)}
     </div>;
   const scaleOptions=hasPeriods&&<>
-    {axesInfo.map((axis: ModelResult,i: number)=>axis.range&&<label key={i} title={v.standard?t('Use original data for a common scale'):undefined}>
+    {axesInfo.map((axis: LegacyRecord,i: number)=>axis.range&&<label key={i} title={v.standard?t('Use original data for a common scale'):undefined}>
       <input type="checkbox" data-scale-axis={i?'y':'x'} disabled={v.standard} checked={!v.standard&&(i?scaleY:scaleX)}
         onChange={e=>change(i?'timeScaleY':'timeScaleX',e.target.checked)}/>
       {t(i?'Fixed y-axis scale over time':'Fixed x-axis scale over time')}</label>)}
@@ -277,28 +281,28 @@ export function Scatter19({epoch,owner,view,record,revision,data,time,selected,o
   const pickerButton=<button type="button" aria-label="Variable Settings" title={t('Variable Settings')} onClick={()=>pick('edit')}>{t('Variables…')}</button>;
   return <WindowFrame as="section" heading={t('Scatter Plot')+' · '+labels.join(' × ')} count={selected.length}
     locked={!!picker||!!panel} pageLabel={t} onClose={onClose} shortcuts={<>{pickerButton}
-      <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set((old: ModelResult)=>({...old,syncX:old.syncY,syncY:old.syncX,timeScaleX:scaleY,timeScaleY:scaleX}))}}>⇄</button>
+      <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set((old: LegacyRecord)=>({...old,syncX:old.syncY,syncY:old.syncX,timeScaleX:scaleY,timeScaleY:scaleX}))}}>⇄</button>
     </>} actions={pickerButton} pages={scatterPages({t,open,v:display,change,action,count:selected.length,axes,timeOptions,scaleOptions})}
     className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape}>
     <style>{style+css}</style>
     {image.dialog}
     {panel==='lowess'&&<LowessDialog settings={v} close={close}
-      apply={patch=>set((old: ModelResult)=>({...old,...patch,lowess:true}))}/>}
+      apply={patch=>set((old: LegacyRecord)=>({...old,...patch,lowess:true}))}/>}
     {['axisDigits','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axisDigits'}
       max={panel==='axisDigits'?9:10} digits={v[panel]} fixed={panel==='axisDigits'?v.axisFixed:v.displayFixed}
-      apply={(n,f)=>set((old: ModelResult)=>({...old,[panel]:n,[panel==='axisDigits'?'axisFixed':'displayFixed']:f}))} close={close}/>}
+      apply={(n,f)=>set((old: LegacyRecord)=>({...old,[panel]:n,[panel==='axisDigits'?'axisFixed':'displayFixed']:f}))} close={close}/>}
     {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
-      apply={(next: ModelResult)=>{
+      apply={(next: LegacyRecord)=>{
         setNames(next);
-        if(time)set((old: ModelResult)=>({...old,
+        if(time)set((old: LegacyRecord)=>({...old,
           syncX:picker==='initial'||(old.syncX&&next[0]===names[0]),
           syncY:picker==='initial'||(old.syncY&&next[1]===names[1]),
         }));
         pick('');
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     {gaps.length>0&&<div data-axis-gap={gapKey} role="status">
-      {t('No variable for this period')} · {gaps.map((g: ModelResult)=>g.axis+' '+time.labels[g.period]).join(', ')} → {labels.join(' × ')}
+      {t('No variable for this period')} · {gaps.map((g: LegacyRecord)=>g.axis+' '+time.labels[g.period]).join(', ')} → {labels.join(' × ')}
     </div>}
     {error&&<div role="alert">{error}</div>}
     {fit&&fit.n>0&&!fit.full&&<div role="status">{t('Regression unavailable for constant X or fewer than two complete pairs.')}</div>}

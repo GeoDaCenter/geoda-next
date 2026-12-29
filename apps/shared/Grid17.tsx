@@ -1,9 +1,9 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef } from 'react';
 
 // The resize handle can be operated without a mouse. Double click to fit.
 export function WidthHandle({name, resize}: { name: string; resize: (width: number | null) => void }) {
-  const start = useRef<ModelResult>(null);
+  const start = useRef<LegacyRecord>(null);
   const width = (el: HTMLElement) => el.parentElement!.getBoundingClientRect().width;
   return (
     <span className="grid-resize" role="separator" tabIndex={0} aria-orientation="vertical"
@@ -35,8 +35,8 @@ export function ColumnDialog({names, sourceColumns, properties, all, shown, widt
   sourceColumns: number;
   properties: (index: number) => void;
   all: number[];
-  shown: ModelResult;
-  widths: ModelResult;
+  shown: LegacyRecord;
+  widths: LegacyRecord;
   move: (index: number, index2: number) => void;
   resize: (index: number, width: number | null) => void;
   toggle: (index: number) => void;

@@ -1,4 +1,4 @@
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useState} from 'react';
 
 function extent(v: number[]){
@@ -16,10 +16,10 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
   fields: string[];
   name: string;
   run: RunModel;
-  settings: ModelResult;
+  settings: LegacyRecord;
   Panel: typeof import('./Moran23.tsx').Panel;
-  result: ModelResult;
-  random: ModelResult | null;
+  result: LegacyRecord;
+  random: LegacyRecord | null;
   seed: number;
   permutations: number;
   selected: number[];
@@ -28,7 +28,7 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
   onCancel: () => void;
   probe: boolean;
 }){
-  const [pair,show]=useState<ModelResult | null>(null),[error,warn]=useState('');
+  const [pair,show]=useState<LegacyRecord | null>(null),[error,warn]=useState('');
   const axes=useMemo(()=>{
     const raw=fields.join(' / ');
     return [raw,'EB · '+raw].map(x=>[x,'Lagged '+x]);
@@ -67,7 +67,7 @@ export function Rates132({data,fields,name,run,settings,Panel,result,random,seed
       <small>{selected.length} selected</small>
     </div>
     <div className="rate-panels">
-      {panels.map(({full,random,extent,high}: { full: ModelResult; random: ModelResult | null; extent: ModelResult[]; high: number[] },index: number)=>{
+      {panels.map(({full,random,extent,high}: { full: LegacyRecord; random: LegacyRecord | null; extent: LegacyRecord[]; high: number[] },index: number)=>{
         const {p,z,mean,sd}=random!;
         return <section key={index} data-rate132={index?'eb':'raw'}
             data-summary132={JSON.stringify({p,z,mean,sd,extent,high:high.length})}>

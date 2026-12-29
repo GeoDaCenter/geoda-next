@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, {useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {coordinateError} from './Shape17.mjs';
@@ -9,11 +9,11 @@ export function PointPreview({x,y,epsg,skip,request}: {
   y: number;
   epsg: number;
   skip: boolean;
-  request: (value: ModelResult) => Promise<ModelResult>;
+  request: (value: LegacyRecord) => Promise<LegacyRecord>;
 }) {
   const t=usePlotText();
   const [busy,setBusy]=useState(false);
-  const [result,setResult]=useState<ModelResult | null>(null);
+  const [result,setResult]=useState<LegacyRecord | null>(null);
   const [error,setError]=useState('');
   async function preview(){
     if(busy)return;

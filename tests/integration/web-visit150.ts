@@ -1,9 +1,9 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 
 // The real Chicago sample exceeds the 1,000-row threshold for batched points.
 // Verify the selected GPU colors independently of legend rendering.
-exercise(async (h: ModelResult)=>{
+exercise(async (h: LegacyRecord)=>{
   await h.load('Carjackings',1412);
   const items=Array.from(document.querySelectorAll<HTMLElement>('.map-window .gda-legend [data-legend-item]'));
   const item=items.at(-1);

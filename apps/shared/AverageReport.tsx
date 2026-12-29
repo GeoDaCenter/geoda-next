@@ -1,11 +1,11 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {TextReport,pad} from './TextReport.tsx';
 import {usePlotText} from './locale.tsx';
 
 // A regression report is a snapshot. Brushing after Run must not silently
 // replace the estimates in a report the reader already has open.
-export function reportText({report:r,mode,dataset,variable,periods:[a,b]}: { report: ModelResult; mode: string; dataset: string; variable: string; periods: string[] },t=(s: string)=>s){
+export function reportText({report:r,mode,dataset,variable,periods:[a,b]}: { report: LegacyRecord; mode: string; dataset: string; variable: string; periods: string[] },t=(s: string)=>s){
   const fmt=(x: number)=>Number.isFinite(x)?Number(x.toPrecision(7)).toString():'—';
   const lines=[t('Diff-in-Diff Regression Report'),'OLS · '+t(mode),'',t('Data set')+'   '+dataset,
     t('Dependent variable')+'   '+variable+' ('+[...new Set([a,b])].join(', ')+')',''];

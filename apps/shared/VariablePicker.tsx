@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 
 // Keep the candidate order stable. The numbers show the order passed to the

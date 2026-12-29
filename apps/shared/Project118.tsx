@@ -1,19 +1,19 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {CategoryStyle} from './CategoryStyle18.tsx';
 import {project118} from './project98.mjs';
 import {saveClassic} from './Projects98.tsx';
 
-export function Project118({state,query,onClose}: { state: ModelResult; query: RunModel; onClose: () => void }){
+export function Project118({state,query,onClose}: { state: LegacyRecord; query: RunModel; onClose: () => void }){
   const {theme,epoch}=state;
   const profiles=theme.profiles||[];
   const [fields,select]=useState(()=>new Map<string,string>(profiles
-    .filter((p: ModelResult)=>p.boundary==='mixed'&&theme.method==='custom:'+p.title)
-    .map((p: ModelResult)=>[p.title,theme.field])));
+    .filter((p: LegacyRecord)=>p.boundary==='mixed'&&theme.method==='custom:'+p.title)
+    .map((p: LegacyRecord)=>[p.title,theme.field])));
   const [layer,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
   const [message,info]=useState(''),[error,report]=useState(''),[busy,work]=useState(false);
-  const entries=profiles.filter((p: ModelResult)=>p.boundary==='mixed'&&fields.get(p.title));
+  const entries=profiles.filter((p: LegacyRecord)=>p.boundary==='mixed'&&fields.get(p.title));
   function reset(){info('');report('');}
   async function save(e: React.SubmitEvent<HTMLFormElement>){
     e.preventDefault();

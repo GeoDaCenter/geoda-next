@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import {MapWindow} from './MapWindow.tsx';
 import React,{useEffect,useState} from 'react';
@@ -11,7 +11,7 @@ const groups={all:'Matches',both:'Both',only:'Match only',reference:'Reference o
 const colors={spatial:'#276f98',attribute:'#793d91',both:'#c33828'};
 const linkType=([s,a]: [number, number])=>s&&a?'both':s?'spatial':'attribute';
 
-function Links({geo,detail,hover}: { geo: ModelResult; detail: ModelResult; hover: number | null }){
+function Links({geo,detail,hover}: { geo: LegacyRecord; detail: LegacyRecord; hover: number | null }){
   const [x1,y1]=geo.centers[detail.slot];
   return <g pointerEvents="none">
     {detail.rows.map(({slot,ranks}: { slot: number; ranks: [number, number] })=>{
@@ -26,7 +26,7 @@ function Links({geo,detail,hover}: { geo: ModelResult; detail: ModelResult; hove
 }
 
 function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
-  detail: ModelResult;
+  detail: LegacyRecord;
   keys: string[];
   score: number | null;
   onSelect: SelectSlots;
@@ -38,7 +38,7 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
 }){
   const t=usePlotText();
   const [sort,orderBy]=useState<number | null>(null);
-  const rows=sort===null?detail.rows:detail.rows.slice().sort((a: ModelResult,b: ModelResult)=>a.overallRanks[sort]-b.overallRanks[sort]);
+  const rows=sort===null?detail.rows:detail.rows.slice().sort((a: LegacyRecord,b: LegacyRecord)=>a.overallRanks[sort]-b.overallRanks[sort]);
   return <div className="nm-details84" onPointerLeave={()=>hover(null)}>
     <header><label>{t('Site')} <select aria-label={t('Inspect site')} disabled={busy} value={detail.slot} onChange={e=>jump(+e.target.value)}>
       {batch.map(i=><option key={i} value={i}>{keys[i]}</option>)}
@@ -71,15 +71,15 @@ function Distances({detail,keys,score,onSelect,hover,back,batch,jump,busy}: {
 
 export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,correct,MapPanel,config,run,cutoff,busy,wait,warn,fields,transform,distance,...props}: {
   isGeary: boolean;
-  saved: ModelResult;
-  sites: ModelResult;
-  geary: ModelResult;
-  setGeary: (value: ModelResult | null) => void;
-  view: ModelResult | null;
+  saved: LegacyRecord;
+  sites: LegacyRecord;
+  geary: LegacyRecord;
+  setGeary: (value: LegacyRecord | null) => void;
+  view: LegacyRecord | null;
   adjust: boolean;
   correct: (enabled: boolean) => void;
   MapPanel: typeof import('./Neighbor28.tsx').MatchMap;
-  config: ModelResult;
+  config: LegacyRecord;
   run: RunModel;
   cutoff: string;
   busy: boolean;
@@ -88,7 +88,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
   fields: string[];
   transform: string;
   distance: string;
-  data: ModelResult; geo: ModelResult; selected: number[]; onSelect: SelectSlots; result: ModelResult; time: ModelResult; viewport: ModelResult; onPreview: SelectSlots; onCancel: () => void; shapeLayers: React.ReactNode; heat: React.ReactNode; display?: ModelResult;
+  data: LegacyRecord; geo: LegacyRecord; selected: number[]; onSelect: SelectSlots; result: LegacyRecord; time: LegacyRecord; viewport: LegacyRecord; onPreview: SelectSlots; onCancel: () => void; shapeLayers: React.ReactNode; heat: React.ReactNode; display?: LegacyRecord;
 }){
   const t=usePlotText();
   const [perms,change]=useState(geary?.permutations||saved?.matchPermutations||999);
@@ -98,7 +98,7 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
     if(config){fix(true);seedTo(String(config.seed));setRanges(String(config.ranges))}
   },[]);
   const [batch,remember]=useState<number[]>([]);
-  const [detail,inspect]=useState<ModelResult | null>(null),[hover,focus]=useState<number | null>(null);
+  const [detail,inspect]=useState<LegacyRecord | null>(null),[hover,focus]=useState<number | null>(null);
   const {geo,data,selected,result,onSelect}=props;
   const eligible=fields.length>=2&&distance==='euclidean'&&transform==='standardize';
   function clear(){set(null);inspect(null);focus(null);warn('')}

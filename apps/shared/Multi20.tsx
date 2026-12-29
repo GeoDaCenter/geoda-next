@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './time20.mjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.tsx';
 import {canvasLayout} from './CanvasImage.tsx';
@@ -93,7 +93,7 @@ border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;t
 const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
 const defaultCuts=()=>custom32('0');
-function chooseFields(kind: string,columns: string[],data: ModelResult,facet: unknown){
+function chooseFields(kind: string,columns: string[],data: LegacyRecord,facet: unknown){
   if((kind==='bubble'||kind==='3d')&&columns.length>=2){
     const [x,y]=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n));
     return kind==='3d'?[x,y,...columns.filter((f)=>f!==x&&f!==y).slice(0,1)]:[x,y,columns[0]];
@@ -127,11 +127,11 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
   k: number;
   count: (k: number) => void;
   split?: boolean;
-  profiles: ModelResult;
-  cuts: ModelResult;
-  setCuts: (value: ModelResult) => void;
+  profiles: LegacyRecord;
+  cuts: LegacyRecord;
+  setCuts: (value: LegacyRecord) => void;
 }){
-  const saved=Object.fromEntries(profiles.map((p: ModelResult)=>['custom:'+p.title,p.title]));
+  const saved=Object.fromEntries(profiles.map((p: LegacyRecord)=>['custom:'+p.title,p.title]));
   return <>
     <Select label={label} disabled={locked} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
     {method==='inline'&&<Breaks32 {...{label,cuts}} change={setCuts}/>}
@@ -142,14 +142,14 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
 // Mirror PCPCanvas::MoveControlLine. Drop into the gap bounded by the
 // other axes, not the nearest tick. Either gap beside the source is a no-op.
 function AxisHandles({time,names,reorder,stats,color,paint}: {
-  time: ModelResult;
+  time: LegacyRecord;
   names: string[];
   reorder: (index: number, index2: number) => void;
-  stats: ModelResult;
+  stats: LegacyRecord;
   color: string;
   paint: (name: string) => void;
 }){
-  const drag=useRef<ModelResult>(null),guide=useRef<HTMLElement>(null);
+  const drag=useRef<LegacyRecord>(null),guide=useRef<HTMLElement>(null);
   function move(e: React.PointerEvent<HTMLElement | SVGElement>){
     const d=drag.current;
     if(!d||e.pointerId!==d.id)return;
@@ -202,12 +202,12 @@ function AxisHandles({time,names,reorder,stats,color,paint}: {
 }
 // Preserve Rust class IDs and cuts. The classic PCP displays the actual
 // first and last observations of each quantile and uses the sequential ramp.
-function pcpStyle(result: ModelResult){
+function pcpStyle(result: LegacyRecord){
   const color=result.color,theme=color?.theme;
   if(!theme||!['geoquantile','geoequal','geojenks'].includes(theme.method))return result;
   const n=coloredClasses(theme).length;
   const ramp=n?palette('sequential',n):[];
-  const legend=theme.legend.map((entry: ModelResult,i: number)=>{
+  const legend=theme.legend.map((entry: LegacyRecord,i: number)=>{
     const range=theme.method==='geoquantile'&&entry.ranks;
     return {...entry,color:ramp[i]??entry.color,
       label:range?'['+range.min+' : '+range.max+']':entry.label};
@@ -215,11 +215,11 @@ function pcpStyle(result: ModelResult){
   return {...result,color:{...color,theme:{...theme,legend}}};
 }
 function Legend({color,selected,onSelect,side=false,spec}: {
-  color: ModelResult;
+  color: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   side?: boolean;
-  spec: ModelResult;
+  spec: LegacyRecord;
 }){
   const chosen=new Set(selected);
   const slots=color.theme.legend.map(()=>[]);
@@ -234,10 +234,10 @@ function Legend({color,selected,onSelect,side=false,spec}: {
       </button>)}
   </div>;
 }
-function Panels({result,onSelect}: { result: ModelResult; onSelect: SelectSlots }){
+function Panels({result,onSelect}: { result: LegacyRecord; onSelect: SelectSlots }){
   const t=usePlotText();
   return <div className="m20-legend" aria-label={t('Conditioned panels')}>
-    {result.panels.map(({slots,fit,box}: { slots: number[]; fit: ModelResult; box: ModelResult },i: number)=>
+    {result.panels.map(({slots,fit,box}: { slots: number[]; fit: LegacyRecord; box: LegacyRecord },i: number)=>
       <button key={i} data-panel={i} data-count={slots.length} data-median={box?.median}
         data-mean={box?.mean} data-q1={box?.q1} data-q3={box?.q3}
         title={box?['min','q1','median','mean','q3','max'].map(k=>k+' '+(+box[k].toPrecision(6))).join(' · '):undefined}
@@ -251,17 +251,17 @@ function Panels({result,onSelect}: { result: ModelResult; onSelect: SelectSlots 
 }
 
 export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}: {
-  time: ModelResult;
-  state: ModelResult;
+  time: LegacyRecord;
+  state: LegacyRecord;
   draftFields: string[];
   epoch: number;
-  activeWeights: ModelResult;
+  activeWeights: LegacyRecord;
   owner: string;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
   kind: string;
   data: StudyData;
-  profiles?: ModelResult;
+  profiles?: LegacyRecord;
   initialFacet?: string;
   selected: number[];
   onSelect: SelectSlots;
@@ -269,7 +269,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   onCancel: () => void;
   onClose: () => void;
   run: RunModel;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
 }){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
@@ -295,8 +295,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [colorField,setColorField]=useState(opts?.colorField??(bubble&&names[2]||names[0]));
   const [theme,setTheme]=useState(opts?.theme??(bubble?'stddev':conditional?'box15':'none'));
   const [k,setK]=useState(opts?.k??6);
-  const [colorCuts,setColorCuts]=useState<ModelResult>(()=>cuts('colorCuts'));
-  const [hCuts,setHCuts]=useState<ModelResult>(()=>cuts('hCuts')),[vCuts,setVCuts]=useState<ModelResult>(()=>cuts('vCuts'));
+  const [colorCuts,setColorCuts]=useState<LegacyRecord>(()=>cuts('colorCuts'));
+  const [hCuts,setHCuts]=useState<LegacyRecord>(()=>cuts('hCuts')),[vCuts,setVCuts]=useState<LegacyRecord>(()=>cuts('vCuts'));
   const definitions=JSON.stringify(profiles);
   const [hm,setHm]=useState(opts?.hm??'geoquantile');
   const [vm,setVm]=useState(opts?.vm??(cols.length<4?'none':'geoquantile'));
@@ -310,16 +310,16 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     background:opts?.background,outlines:opts?.outlines??true,legendBackground:opts?.legendBackground,
     scientific:opts?.scientific??false,displayDigits:opts?.displayDigits??3
   }));
-  const update=(patch: ModelResult)=>editDisplay(current=>({...current,...patch}));
+  const update=(patch: LegacyRecord)=>editDisplay(current=>({...current,...patch}));
   const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??1);
   const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':pc?'#329e55':conditional?(night?'#72b5ff':'#2350ca'):'#2c74b0'));
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
-  const [answer,setAnswer]=useState<ModelResult | null>(null);
+  const [answer,setAnswer]=useState<LegacyRecord | null>(null);
   const exportPlot=useRef<{
     (background?: string): Promise<Blob>;
     (background: string | undefined, canvas: true): HTMLCanvasElement;
-    layout(title: string): ModelResult;
+    layout(title: string): LegacyRecord;
   }>(undefined),queue=useRef(Promise.resolve()),executor=useRef<RunModel>(undefined);
   executor.current=run;
   const micromap=conditional&&facet==='map';
@@ -344,7 +344,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     {map:'Map Theme',histogram:'Histogram Variable',box:'Box Plot Variable',scatter:'X'}[facet],'Y'][role]):
     pc?names.map((_: unknown,i: number)=>t('Axis')+' '+(i+1)):cube3?['X','Y','Z']:['X','Y','Bubble Size','Bubble Color'];
   const hasPeriods=time&&slots.some((f: string)=>groupOf(time,f));
-  const periods=useMemo<ModelResult | null>(()=>hasPeriods?(pc?parallelPeriods:plotPeriods)(time,slots,syncFields):null,[pc,hasPeriods,time,slots,syncFields]);
+  const periods=useMemo<LegacyRecord | null>(()=>hasPeriods?(pc?parallelPeriods:plotPeriods)(time,slots,syncFields):null,[pc,hasPeriods,time,slots,syncFields]);
   const axisLabels=periods?.axisLabels;
   const timeLimits=useMemo(()=>bubble&&periods&&!standard?
     periodLimits(periods.ranges.slice(0,2),data.columns,[timeScaleX,timeScaleY]):null,
@@ -382,8 +382,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const timeOptions=hasPeriods&&<div data-time-options="">
     {slots.map((field: number,i: number)=>groupOf(time,field)&&<label key={i}>
       <input type="checkbox" data-follow={i} checked={syncFields[i]} onChange={e=>{
-        const flags=syncFields.map((flag: ModelResult,j: number)=>i===j?e.target.checked:flag);
-        if(conditional)sync(flagsByRole.map((flag: ModelResult,role: number)=>role===activeRoles[i]?flags[i]:flag));
+        const flags=syncFields.map((flag: LegacyRecord,j: number)=>i===j?e.target.checked:flag);
+        if(conditional)sync(flagsByRole.map((flag: LegacyRecord,role: number)=>role===activeRoles[i]?flags[i]:flag));
         else sync(flags);
         if(bubble&&flags[i])follow(plotPeriods(time,slots,flags).fields);
       }}/>{t(roles[i])} · {axisLabels[i]} · {t('Synchronize with Time Player')}
@@ -407,7 +407,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const settings=useMemo(()=>({facet,hm,hk,vm,vk,theme,k,smoother,intervals,
     hCuts:hCuts.breaks,vCuts:vCuts.breaks,colorCuts:colorCuts.breaks}),
     [facet,hm,hk,vm,vk,theme,k,smoother,intervals,hCuts,vCuts,colorCuts]);
-  const request=useMemo<ModelResult | null>(()=>{
+  const request=useMemo<LegacyRecord | null>(()=>{
     if(!ready||opening)return null;
     const stored=JSON.parse(definitions);
     if(conditional)return conditionalRequest(names,settings,stored);
@@ -434,8 +434,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed,timeLimits]);
   // Record the exact CSS-pixel geometry used for hit testing. Ignore
   // reports from a previous variable set, standardization or size.
-  const [layout,setLayout]=useState<ModelResult | null>(null);
-  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: ModelResult[] })=>
+  const [layout,setLayout]=useState<LegacyRecord | null>(null);
+  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: LegacyRecord[] })=>
     setLayout(old=>old?.axes===bubbleScale&&old.scale===scale&&old.canvas.width===width&&old.canvas.height===height
       ?old:{axes:bubbleScale,scale,canvas:{width,height},circles}):null,[bubbleScale,scale,data.keys.length]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
@@ -464,7 +464,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       const rows=reportBubbles&&layout?{keys:data.keys,...outputs,bubbles:layout.circles}:outputs;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods,...(pc?{conflicts:periods.conflicts??[]}:{})}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map((c: ModelResult)=>c.count)??[],outputs:rows,canvas:reportBubbles?layout?.canvas:undefined,
+        {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods,...(pc?{conflicts:periods.conflicts??[]}:{})}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map((c: LegacyRecord)=>c.count)??[],outputs:rows,canvas:reportBubbles?layout?.canvas:undefined,
           legend:result.color?.theme.legend.map(({count,label,color}: { count: number; label: string; color: string },i: number)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
@@ -473,11 +473,11 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     if(!onStatistics||!current||!result||!request)return;
     if(conditional){
       onStatistics({fields:request.x,smoother:request.options.lowess||null,
-        panels:result.panels.map(({slots,curve}: { slots: number[]; curve: ModelResult })=>({slots,curve}))});
+        panels:result.panels.map(({slots,curve}: { slots: number[]; curve: LegacyRecord })=>({slots,curve}))});
       return;
     }
     if(!(bubble||cube3))return;
-    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:ModelResult}={n:result.n,fields:request.x};
+    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:LegacyRecord}={n:result.n,fields:request.x};
     if(bubble){
       Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
       stats.sample=result.radii.slice(0,5);
@@ -507,21 +507,21 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     const next=names.slice();
     const [moved]=next.splice(a,1);next.splice(b,0,moved);editAxes(next);
   }
-  const [preview,previewImage]=useState<ModelResult | null>(null);
+  const [preview,previewImage]=useState<LegacyRecord | null>(null);
   const [format,chooseFormat]=useState('png');
   const direct=conditional&&!micromap;
   function captureImage(){
     if(micromap)return exportPlot.current!.layout(legendTitle);
     if (!spec) throw Error("This plot has no legend.");
     return canvasLayout(exportPlot,display.background??background,legendTitle,spec.style,
-      spec.theme.legend.map((c: ModelResult)=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
+      spec.theme.legend.map((c: LegacyRecord)=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
   }
-  function renderLayout(size: ModelResult | undefined,layout: ModelResult | undefined,format: string){
+  function renderLayout(size: LegacyRecord | undefined,layout: LegacyRecord | undefined,format: string){
     const scene=captureImage();
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
   }
-  function renderBmp(part?: unknown,size?: {width: number; height: number; dpi: number},layout?: ModelResult){
+  function renderBmp(part?: unknown,size?: {width: number; height: number; dpi: number},layout?: LegacyRecord){
     if(!direct)return renderLayout(size,layout,'bmp');
     const canvas=exportPlot.current!(display.background,true);
     const {width,height}=canvas;
@@ -553,7 +553,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   if((pc||micromap&&!display.legendFixed)&&spec)Object.assign(spec.style,{trimZeros:true});
   const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'} as Record<string, string>)[theme])||methods[theme as keyof typeof methods]||theme.replace(/^custom:/,'')),periodLabel(time,classes.theme.field)].join(' · '):classes?.theme.field;
-  function renderPng(part: string,size?: {width: number; height: number; dpi: number},layout?: ModelResult){
+  function renderPng(part: string,size?: {width: number; height: number; dpi: number},layout?: LegacyRecord){
     if(layout||size)return renderLayout(size,layout,'png');
     if(part==='legend'){
       if(!spec)throw Error('This plot has no legend.');
@@ -635,7 +635,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {bubble&&<>
         <button data-precision="axes" onClick={()=>open('axes')}>{t('Set Display Precision on Axes')}…</button>
         {[true,false].map(z=><button key={String(z)} data-standardize={z} aria-pressed={standard===z}
-          disabled={z&&result?.scales?.some((s: ModelResult)=>!s)} onClick={()=>setStandard(z)}>{t(z?'View Standardized Data':'View Original Data')}</button>)}
+          disabled={z&&result?.scales?.some((s: LegacyRecord)=>!s)} onClick={()=>setStandard(z)}>{t(z?'View Standardized Data':'View Original Data')}</button>)}
         <label><input data-origin="" type="checkbox" checked={display.origin}
           onChange={e=>update({origin:e.target.checked})}/>{t('Show Axes Through Origin')}</label>
       </>}
@@ -682,7 +682,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {t('A fixed axis already shows this period')} · {periods.conflicts.map((f: string)=>periodLabel(time,f)).join(', ')}
     </div>}
     {!!periods?.missingPeriods.length&&<div data-axis-gap="" role="status">
-      {t('No variable for this period')} · {periods.missingPeriods.map((g: ModelResult)=>t(roles[g.slot])+' '+time.labels[g.period]).join(', ')} → {axisLabels.filter(Boolean).join(' × ')}
+      {t('No variable for this period')} · {periods.missingPeriods.map((g: LegacyRecord)=>t(roles[g.slot])+' '+time.labels[g.period]).join(', ')} → {axisLabels.filter(Boolean).join(' × ')}
     </div>}
     {preview&&<LisaLayoutPreview scene={preview} plotTitle={titles[kind as keyof typeof titles]} epoch={epoch} close={()=>previewImage(null)}/>}
     {panel==='selection'?<StudySelection state={state} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}

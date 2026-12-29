@@ -1,19 +1,19 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState,useMemo,useEffect} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Plot,style} from './Explore.tsx';
 import {groupOf,availablePeriods,periodLabel} from './time20.mjs';
 import {Save100} from './Save100.tsx';
 
-function differencePair(group: ModelResult,periods:number[]=[]){
+function differencePair(group: LegacyRecord,periods:number[]=[]){
   const indices=availablePeriods(group);
   if(indices.length<2)return [];
   const first=indices.includes(periods[0])?periods[0]:indices[1];
   const second=indices.includes(periods[1])&&periods[1]!==first?periods[1]:indices.find((i: number)=>i!==first);
   return [group.fields[first],group.fields[second]];
 }
-export function initial24(data: StudyData,time: ModelResult,kind: string){
+export function initial24(data: StudyData,time: LegacyRecord,kind: string){
   if(kind==='moranDiff'){
     // Classic starts with the first time group, second period minus first.
     return differencePair(time?.groups.find((g: number)=>availablePeriods(g).length>=2));
@@ -51,14 +51,14 @@ export function VariableLists({data,single=false,bivariate=false,...props}: {
 
 export function Moran24({data,time,kind,fields,onChange}: {
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   kind: string;
   fields: string[];
   onChange: (value: string[]) => void;
 }){
   const t=usePlotText();
   if(kind!=='moranDiff')return <VariableLists bivariate={kind==='moranBi'} {...{data,time,fields,onChange}}/>;
-  const options=(time?.groups??[]).filter((g: number)=>availablePeriods(g).length>=2).map((g: ModelResult)=>[g.fields.find(Boolean),g.name]);
+  const options=(time?.groups??[]).filter((g: number)=>availablePeriods(g).length>=2).map((g: LegacyRecord)=>[g.fields.find(Boolean),g.name]);
   if(!options.length){
     return <span role="status">{t('Use Time → Time Editor to group at least two observations of the same variable across time.')}</span>;
   }
@@ -101,7 +101,7 @@ const comparisons: [string,string,number,number][]=[
   ['neighbors','Correlation of spatial lags',3,2],
   ['space_time','Space-time regression',3,0],
 ];
-function line(model: ModelResult){
+function line(model: LegacyRecord){
   return (ctx: CanvasRenderingContext2D,{x,y,w,h,dx,dy}: { x: number; y: number; w: number; h: number; dx: number[]; dy: number[] })=>{
     if(!model)return;
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -112,16 +112,16 @@ function line(model: ModelResult){
 }
 const number=(v: number,n=4)=>Number.isFinite(v)?v.toFixed(n):'—';
 function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,result,random,run}: {
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
-  value: ModelResult;
+  value: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   onCancel: () => void;
   onPreview: SelectSlots;
   close: () => void;
-  result: ModelResult;
-  random: ModelResult | null;
+  result: LegacyRecord;
+  random: LegacyRecord | null;
   run: RunModel;
 }){
   const t=usePlotText();
@@ -190,7 +190,7 @@ function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,
 }
 
 export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}: {
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
   fields: string[];
   name: string;
@@ -199,11 +199,11 @@ export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  result: ModelResult;
-  random: ModelResult | null;
+  result: LegacyRecord;
+  random: LegacyRecord | null;
 }){
   const t=usePlotText();
-  const [value,set]=useState<ModelResult | null>(null),[error,note]=useState(''),[busy,wait]=useState(false);
+  const [value,set]=useState<LegacyRecord | null>(null),[error,note]=useState(''),[busy,wait]=useState(false);
   const key=JSON.stringify([fields,name]);
   useEffect(()=>{set(null);note('')},[key]);
   async function open(){

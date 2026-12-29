@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {usePlotText} from './locale.tsx';
 import {useTableDigits} from './DataPreferences.tsx';
@@ -14,7 +14,7 @@ const storagePatterns={date:'%Y-%m-%d',time:'%H:%M:%S',datetime:'%Y-%m-%d %H:%M:
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=(kind: string)=>['integer','number'].includes(kind);
 
-function ConversionPreview({result}: { result: ModelResult }){
+function ConversionPreview({result}: { result: LegacyRecord }){
   const t=usePlotText();
   if(!result)return <p role="status">{t('Checking all records…')}</p>;
   if(result.error)return <p role="alert">{result.error}</p>;
@@ -36,10 +36,10 @@ function ConversionPreview({result}: { result: ModelResult }){
 }
 
 export function VariableDialog({request,page,stats,client,close}: {
-  request: ModelResult;
-  page: ModelResult;
-  stats: ModelResult;
-  client: ModelResult;
+  request: LegacyRecord;
+  page: LegacyRecord;
+  stats: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
 }) {
   const t=usePlotText();
@@ -52,7 +52,7 @@ export function VariableDialog({request,page,stats,client,close}: {
   const cell=action==='cell', drop=action==='dropVariable', add=action==='addVariable';
   const rename=action==='rename', properties=action==='properties', formatOnly=action==='format';
   const start=formatOnly && !isNumeric(entries[request.index]?.format.kind)
-    ? entries.findIndex((v: ModelResult)=>isNumeric(v.format.kind)) : request.index;
+    ? entries.findIndex((v: LegacyRecord)=>isNumeric(v.format.kind)) : request.index;
   const [index,setIndex]=useState(Number.isInteger(start) && start>=0 && start<fields.length?start:0);
   const field=fields[index];
   const current=entries[index].format;
@@ -78,7 +78,7 @@ export function VariableDialog({request,page,stats,client,close}: {
   const [busy,setBusy]=useState(false);
   const converting=!add && format.kind!==current.kind;
   const dateInput=converting && !!storagePatterns[format.kind as keyof typeof storagePatterns];
-  const [previewReply,report]=useState<ModelResult | null>(null);
+  const [previewReply,report]=useState<LegacyRecord | null>(null);
   const inputs=React.useMemo(()=>!dateInput?{}:pattern?{pattern}:{patterns},[dateInput,pattern,patterns]);
   const options=React.useMemo(()=>converting?{field,format,...inputs}:null,
     [converting,field,format,inputs,stats.epoch]);
@@ -97,15 +97,15 @@ export function VariableDialog({request,page,stats,client,close}: {
   const incomplete=converting&&(!result||result.invalid!==0);
   const rememberable=validPattern(pattern)&&entries[index].missing<stats.rows;
   const canFormat=isNumeric(format.kind) && !cell && !drop && !rename;
-  const preview=page.items.find((r: ModelResult)=>r.values[index]!=null)?.values[index];
-  const [windows,setWindows]=useState<ModelResult[]>([]);
+  const preview=page.items.find((r: LegacyRecord)=>r.values[index]!=null)?.values[index];
+  const [windows,setWindows]=useState<LegacyRecord[]>([]);
   const time=stats.time??stats.theme?.time;
-  const periods=React.useMemo(()=>new Map<string,[string,string]>(time?.groups.flatMap((group: ModelResult)=>group.fields.map((source: string,i: number)=>
+  const periods=React.useMemo(()=>new Map<string,[string,string]>(time?.groups.flatMap((group: LegacyRecord)=>group.fields.map((source: string,i: number)=>
     [source,[group.name,time.labels[i]]]))),[time]);
   useLayoutEffect(()=>{
     if(!client.dependencies||!(drop||properties||rename))return;
     let mounted=true;
-    client.dependencies(stats.epoch).then((v: ModelResult[])=>{if(mounted)setWindows(v)})
+    client.dependencies(stats.epoch).then((v: LegacyRecord[])=>{if(mounted)setWindows(v)})
       .catch((e: Error)=>{if(mounted)setError(e.message)});
     return ()=>{mounted=false};
   },[stats.epoch]);
@@ -113,9 +113,9 @@ export function VariableDialog({request,page,stats,client,close}: {
   const linked=affectedViews(windows,affected);
   const grouped=affected.filter(f=>periods.has(f));
   const ids=affected.filter(f=>stats.project?.weightFields?.includes(f));
-  const active=stats.project?.layers?.findIndex((l: ModelResult)=>l.active);
-  const associated=affected.filter(f=>stats.project?.associations?.some((a: ModelResult)=>
-    a.layers.some((layer: ModelResult,i: number)=>layer===active&&a.fields[i]===f)));
+  const active=stats.project?.layers?.findIndex((l: LegacyRecord)=>l.active);
+  const associated=affected.filter(f=>stats.project?.associations?.some((a: LegacyRecord)=>
+    a.layers.some((layer: LegacyRecord,i: number)=>layer===active&&a.fields[i]===f)));
   const incompatible=drop||converting&&!isNumeric(format.kind);
   const blocked=add?'':associated.length?'Clear Highlight Association before changing its key.':ids.length?'Remove the weights that use this ID first.':
     incompatible&&grouped.length?'Ungroup these fields in Time Editor first.':
@@ -262,7 +262,7 @@ export function VariableDialog({request,page,stats,client,close}: {
               {grouped.map(f=><p key={f}>{f} · Time Editor · {periods.get(f)!.join(' / ')}</p>)}
               {!!associated.length&&<p>Highlight Association · {associated.join(', ')}</p>}
               {!!ids.length&&<p>Weights ID · {ids.join(', ')}</p>}
-              {!!linked.length&&<p>{linked.map((w: ModelResult)=>studyTitles[w.kind as keyof typeof studyTitles]+' · '+viewFields(w).join(' × ')).join('   |   ')}</p>}
+              {!!linked.length&&<p>{linked.map((w: LegacyRecord)=>studyTitles[w.kind as keyof typeof studyTitles]+' · '+viewFields(w).join(' × ')).join('   |   ')}</p>}
               {!drop&&name!==field&&!blocked&&<p>{t('Linked fields will follow the new name.')}</p>}
               {blocked&&<strong role="alert">{t(blocked)}</strong>}
             </div>}

@@ -1,11 +1,11 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useState} from 'react';
 
-export function Recent({action,onClose}: { action: (action: string, id?: string) => Promise<ModelResult[]>; onClose: () => void }){
+export function Recent({action,onClose}: { action: (action: string, id?: string) => Promise<LegacyRecord[]>; onClose: () => void }){
   const t=usePlotText();
-  const [items,setItems]=useState<ModelResult[]>([]);
+  const [items,setItems]=useState<LegacyRecord[]>([]);
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
   async function request(op: string,id?: string){

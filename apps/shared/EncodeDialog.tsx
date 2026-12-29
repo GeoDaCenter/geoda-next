@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {labels} from './encoding113.cjs';
 import {multibyte} from './multibyte.cjs';
@@ -8,16 +8,16 @@ import {usePlotText} from './locale.tsx';
 
 export function EncodeDialog({index,stats,page,client,close}: {
   index: number;
-  stats: ModelResult;
-  page: ModelResult;
-  client: ModelResult;
+  stats: LegacyRecord;
+  page: LegacyRecord;
+  client: LegacyRecord;
   close: () => void;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
   const fields=page.columns.slice(0,page.sourceColumns).filter((_: unknown,i: number)=>page.variables[i].format.kind==='text');
   const [field,choose]=useState(fields.includes(page.columns[index])?page.columns[index]:fields[0]);
   const [from,source]=useState('windows-1252'),[encoding,target]=useState('utf-8');
-  const [data,load]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,save]=useState(false);
+  const [data,load]=useState<LegacyRecord | null>(null),[error,fail]=useState(''),[busy,save]=useState(false);
   const epoch=stats.epoch;
   useLayoutEffect(()=>{
     const el=dialog.current!;
@@ -28,7 +28,7 @@ export function EncodeDialog({index,stats,page,client,close}: {
     if(!field)return;
     let live=true;
     load(null);fail('');
-    client.textColumn({epoch,field}).then((column: ModelResult)=>{if(live)load({epoch,field,column})})
+    client.textColumn({epoch,field}).then((column: LegacyRecord)=>{if(live)load({epoch,field,column})})
       .catch((e: Error)=>{if(live)fail(e.message)});
     return ()=>{live=false};
   },[field,epoch,client]);

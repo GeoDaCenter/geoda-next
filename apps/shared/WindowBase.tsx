@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {mapLayout} from './geometry18.mjs';
@@ -7,10 +7,10 @@ import {BaseMap36} from './BaseMap36.tsx';
 import {OnlineMap,keyFor} from './onlineMap.tsx';
 import {onlineThemes} from './view-state.cjs';
 
-const rgb=(c: ModelResult[])=>'rgb('+c.join(',')+')';
+const rgb=(c: LegacyRecord[])=>'rgb('+c.join(',')+')';
 const pos=([x,y]: number[])=>(x*620).toFixed(2)+','+(y*500).toFixed(2);
 const path=(ring: number[][])=>'M'+ring.map(pos).join('L');
-const Offline=React.memo(function Offline({tiles}: {tiles:ModelResult}){
+const Offline=React.memo(function Offline({tiles}: {tiles:LegacyRecord}){
   const {palette,land,rivers,roads,borders,cities,transport}=tiles;
   return <g data-local-base="" pointerEvents="none">
     <rect width={620} height={500} fill={rgb(palette.water)}/>
@@ -25,18 +25,18 @@ const Offline=React.memo(function Offline({tiles}: {tiles:ModelResult}){
 });
 
 export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}: {
-  single:boolean; outline?:ModelResult; opts:ModelResult; state:ModelResult; queue:React.RefObject<Promise<void>>;
-  live:React.RefObject<ModelResult | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]; ratio?:number|null; overlays?:boolean;
+  single:boolean; outline?:LegacyRecord; opts:LegacyRecord; state:LegacyRecord; queue:React.RefObject<Promise<void>>;
+  live:React.RefObject<LegacyRecord | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]; ratio?:number|null; overlays?:boolean;
 }){
   const t=usePlotText();
-  const [style,setStyle]=useState<ModelResult>(()=>({
+  const [style,setStyle]=useState<LegacyRecord>(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
     monochrome:opts?.monochrome??false,transparency:opts?.transparency??35
   }));
   const [dialog,show]=useState(false);
   const [allowed,allow]=useState(state.allowTiles===true);
-  const [frame,receive]=useState<ModelResult | null>(null);
-  const [answer,save]=useState<{project:typeof project; tiles?:ModelResult; frameBox?:typeof frameBox; error?:string}>();
+  const [frame,receive]=useState<LegacyRecord | null>(null);
+  const [answer,save]=useState<{project:typeof project; tiles?:LegacyRecord; frameBox?:typeof frameBox; error?:string}>();
   const {source,...rest}=style;
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
@@ -74,7 +74,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   },[project]);
   if(!single)return {layout};
   const apply=(action: string,next: unknown)=>{
-    const base=action==='basemap'?next as ModelResult:{...style,source:'none'};
+    const base=action==='basemap'?next as LegacyRecord:{...style,source:'none'};
     allow(Object.hasOwn(onlineThemes,base.source));
     setStyle(base);
   };
@@ -96,7 +96,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
   const artwork=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
     {image?<image href={image.url} x={left*620} y={top*500} width={width*620} height={height*500}
-    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles as ModelResult}/>}
+    pointerEvents="none" preserveAspectRatio="none"/>:<Offline tiles={tiles as LegacyRecord}/>}
   </svg>:null;
   const bounds=image?frameBox:previous||frameBox;
   const underlay=artwork&&bounds?<g data-map-background="" pointerEvents="none"

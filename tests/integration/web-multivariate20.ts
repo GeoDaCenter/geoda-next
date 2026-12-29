@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {checkControls} from './plot-controls.ts';
 import {mount} from '../../apps/web/app.tsx';
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
@@ -85,8 +85,8 @@ async function counts(kind: string,selector: string,expected: number[]){
   check(found.join()===expected.join(),kind+' '+selector+' '+found);
   return found;
 }
-async function run(ctx: ModelResult){
-  const rows=(await (await fetch('/Oaxaca.geojson')).json()).features.map((f: ModelResult)=>f.properties);
+async function run(ctx: LegacyRecord){
+  const rows=(await (await fetch('/Oaxaca.geojson')).json()).features.map((f: LegacyRecord)=>f.properties);
   const axes=['peduc_20','pserv_20','pepov_20'];
   const slots=(f: (row: Record<string, number>, index: number) => boolean)=>rows.flatMap((r: Record<string, number>,i: number)=>f(r,i)?[i]:[]);
   const selected: number[]=[];
@@ -130,7 +130,7 @@ async function run(ctx: ModelResult){
   const regions=[45,50,41,155,20,68,70,121];
   await counts('bubble','[data-multi-class]',regions);
   await click('[data-multi-class="7"]');
-  await linked(slots((r: ModelResult)=>r.Region===8));
+  await linked(slots((r: LegacyRecord)=>r.Region===8));
   await click('[data-multi-options]');
   const epoch=ctx.state().epoch;
   await click('[data-submenu="Save & Export"]');
@@ -191,11 +191,11 @@ async function run(ctx: ModelResult){
   const [lo,hi]=extrema[0];
   const edge=x+w*(7.6-lo)/(hi-lo);
   pointer(pc,'down',x-4,29);pointer(pc,'move',edge,32);pointer(pc,'up',edge,32);
-  const low=slots((r: ModelResult)=>r.peduc_20<=7.5);
+  const low=slots((r: LegacyRecord)=>r.peduc_20<=7.5);
   await linked(low);
   const y=pc.clientHeight-33;
   pointer(pc,'down',x+w-.16,y);pointer(pc,'move',x+w+4,y+3);pointer(pc,'up',x+w+4,y+3);
-  const high=slots((r: ModelResult)=>r.pepov_20===84.4);
+  const high=slots((r: LegacyRecord)=>r.pepov_20===84.4);
   await linked(high);
   await close('pcp');await close('3d');
   await open('conditional','scatter');
@@ -205,8 +205,8 @@ async function run(ctx: ModelResult){
   await counts('conditional','[data-panel]',[109,81,46,145,64,125]);
   all('[data-panel]').forEach((el,k)=>check((Number((el as HTMLElement).dataset.prob)<.01)===(k%2===1),'Slope '+k));
   await click('[data-panel="1"]');
-  const top=rows.map((r: ModelResult)=>r.ALTID).sort((a: number,b: number)=>a-b)[379];
-  await linked(slots((r: ModelResult)=>r.pch12===1&&r.ALTID>top));
+  const top=rows.map((r: LegacyRecord)=>r.ALTID).sort((a: number,b: number)=>a-b)[379];
+  await linked(slots((r: LegacyRecord)=>r.pch12===1&&r.ALTID>top));
   await close('conditional');
   await open('conditional','box');
   await set('[data-setting="Horizontal Bins Breaks"]','unique');

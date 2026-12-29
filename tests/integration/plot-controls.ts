@@ -1,7 +1,7 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 // Exercise the shared React controls with the real canvas mounted. These
 // interactions may alter display geometry but must leave brush state intact.
-export async function checkControls(root: ModelResult, kind: string) {
+export async function checkControls(root: LegacyRecord, kind: string) {
   if (!['conditional', '3d'].includes(kind)) return;
   const canvas = root.querySelector('[data-explore] canvas');
   const { anchor, selected, visible } = canvas.dataset;

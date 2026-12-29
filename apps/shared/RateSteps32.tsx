@@ -1,4 +1,4 @@
-import type {SelectionMode, StudyData, ModelResult, SelectSlots} from './types.ts';
+import type {SelectionMode, StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -8,7 +8,7 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
   data: StudyData;
   kind: string;
   fields: string[];
-  result: ModelResult;
+  result: LegacyRecord;
   onSelect?: SelectSlots;
   selected: Set<number>;
   mode: SelectionMode;

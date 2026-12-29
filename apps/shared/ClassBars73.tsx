@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useMemo} from 'react';
 import {useBrush} from './Brush.tsx';
 
@@ -6,9 +6,9 @@ import {useBrush} from './Brush.tsx';
 // unequal intervals label this as a chart of category frequencies instead.
 export function ClassBars({title,style,method,links,selected,keys,inspect}: {
   title: string;
-  style: ModelResult;
+  style: LegacyRecord;
   method: string | undefined;
-  links: ModelResult;
+  links: LegacyRecord;
   selected: Set<number>;
   keys: string[];
   inspect: (value: string | null) => void;
@@ -16,20 +16,20 @@ export function ClassBars({title,style,method,links,selected,keys,inspect}: {
   const {classes,legend}=style;
   const bars=useMemo(()=>{
     const dx=532/legend.length;
-    const scale=366/Math.max(...legend.map((l: ModelResult)=>l.count),1);
+    const scale=366/Math.max(...legend.map((l: LegacyRecord)=>l.count),1);
     const slots=legend.map(()=>[]);
     classes.forEach((c: number,i: number)=>slots[c].push(i));
     return legend.map(({label,color,count}: { label: string; color: string; count: number },i: number)=>({
       label,color,count,slots:slots[i],x:65+i*dx,w:dx-2,h:count*scale,y:428-count*scale
     }));
   },[style]);
-  const hits=([x1,y1,x2,y2]: number[])=>bars.filter((b: ModelResult)=>b.x+b.w>=x1&&b.x<=x2&&428>=y1&&b.y<=y2).flatMap((b: ModelResult)=>b.slots);
+  const hits=([x1,y1,x2,y2]: number[])=>bars.filter((b: LegacyRecord)=>b.x+b.w>=x1&&b.x<=x2&&428>=y1&&b.y<=y2).flatMap((b: LegacyRecord)=>b.slots);
   const {bind,overlay}=useBrush(bars,hits,links,(_: unknown,index: number)=>bars[index]?.slots||[]);
-  const max=Math.max(...bars.map((b: ModelResult)=>b.count));
+  const max=Math.max(...bars.map((b: LegacyRecord)=>b.count));
   const histogram=method==='geoequal';
   const headline=histogram?'Histogram':'Class frequencies';
   const key=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
-  const caption=(b: ModelResult)=>b.slots.length?b.label+' · '+b.count+' records':'Empty category';
+  const caption=(b: LegacyRecord)=>b.slots.length?b.label+' · '+b.count+' records':'Empty category';
   return <svg data-bars73="" viewBox="0 0 620 500" aria-label={headline+' · '+title} {...bind}>
     <text x="65" y="25" fontSize="17" fill="#496478">{headline} · {keys.length} records</text>
     {[0,1,2,3,4].map(v=>{
@@ -40,7 +40,7 @@ export function ClassBars({title,style,method,links,selected,keys,inspect}: {
         <text x="52" y={y+6} fontSize="16" textAnchor="end" stroke="none" fill="#526b80">{val}</text>
       </g>
     })}
-    {bars.map((b: ModelResult,i: number)=>{
+    {bars.map((b: LegacyRecord,i: number)=>{
       const n=b.slots.reduce((sum: number,s: number)=>sum+Number(selected.has(s)),0);
       const h=n*b.h/(b.count||1);
       return <g key={i} data-bar73={i} data-n={b.count} data-hits={n} role="button"

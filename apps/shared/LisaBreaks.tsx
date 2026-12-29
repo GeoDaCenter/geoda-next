@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {MapCategoryDialog} from './Category18.tsx';
 import {usePlotText} from './locale.tsx';
@@ -6,13 +6,13 @@ import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.cjs';
 
 const title={h:'Horizontal Bins Breaks',v:'Vertical Bins Breaks'};
 export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}: {
-  menu: ModelResult;
-  setMenu: (value: ModelResult) => void;
-  recipe: ModelResult;
-  axes: ModelResult;
-  apply: (value: ModelResult) => void;
-  profiles?: ModelResult[];
-  create: (value: ModelResult) => void;
+  menu: LegacyRecord;
+  setMenu: (value: LegacyRecord) => void;
+  recipe: LegacyRecord;
+  axes: LegacyRecord;
+  apply: (value: LegacyRecord) => void;
+  profiles?: LegacyRecord[];
+  create: (value: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const {axis,method}=menu;
@@ -41,12 +41,12 @@ export function BreakOptions({menu,setMenu,recipe,axes,apply,profiles=[],create}
 
 export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
   axis: string;
-  split: ModelResult;
-  state: ModelResult;
+  split: LegacyRecord;
+  state: LegacyRecord;
   owner: string;
   onSelect: SelectSlots;
   run: RunModel;
-  apply: (value: ModelResult) => void;
+  apply: (value: LegacyRecord) => void;
   close: () => void;
 }){
   const recipe=split.recipe;
@@ -57,13 +57,13 @@ export function AxisEditor({axis,split,state,owner,onSelect,run,apply,close}: {
   return <MapCategoryDialog {...{state,owner,field,close}} method={method==='unique'?'geoquantile':method}
     send={({slots,mode}: { slots: number[]; mode: string })=>onSelect(slots,mode)} query={run} target="Conditional Map"
     data={{breaks:cuts,legend:split.legends[axis]}}
-    onStore={async(definition: ModelResult,next: ModelResult)=>{
+    onStore={async(definition: LegacyRecord,next: LegacyRecord)=>{
       await apply({...recipe,[axis==='h'?'horizontalField':'verticalField']:next,
         [axis+'m']:'custom:'+definition.title,[axis+'k']:definition.breaks.length+1});
     }}/>;
 }
 
-export function Precision({recipe,apply,close}: { recipe: ModelResult; apply: (value: ModelResult) => void; close: () => void }){
+export function Precision({recipe,apply,close}: { recipe: LegacyRecord; apply: (value: LegacyRecord) => void; close: () => void }){
   const t=usePlotText();
   const [digits,set]=useState(String(recipe.axisDigits??3));
   return <form role="dialog" className="lisa-popup" aria-label={t('Set Display Precision')}

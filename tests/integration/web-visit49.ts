@@ -1,8 +1,8 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit49} from './visit49.cjs';
 
-exercise((h: ModelResult)=>visit49({...h,async open(command: string,title: string){
+exercise((h: LegacyRecord)=>visit49({...h,async open(command: string,title: string){
   const click=async (selector: string)=>{
     for(let i=0;i<120;i++){
       const element=document.querySelector<HTMLElement>(selector);

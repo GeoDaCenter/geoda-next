@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {example63,pair63} from './validity63.mjs';
@@ -7,7 +7,7 @@ import {example63,pair63} from './validity63.mjs';
 const fixed=(x: number)=>x.toFixed(4);
 
 export function Matrix63({result,labels,current,choose}: {
-  result: ModelResult;
+  result: LegacyRecord;
   labels: string[];
   current: number[];
   choose: (slots: number[]) => void;
@@ -49,7 +49,7 @@ export function Matrix63({result,labels,current,choose}: {
 
 const meanings={n11:'Same in both',n01:'Same only in origin',n10:'Same only in target',n00:'Different in both'};
 export function Counts63({r,data,focus,onSelect}: {
-  r: ModelResult;
+  r: LegacyRecord;
   data: StudyData;
   focus: number;
   onSelect: SelectSlots;
@@ -59,7 +59,7 @@ export function Counts63({r,data,focus,onSelect}: {
   if(!c.pairs)return null;
   const {n11,n01,n10,n00}=c.pairs;
   const ids=(slots: number[])=>slots.map((i)=>data.keys[i]).join(' and ');
-  const assignments=(part: ModelResult,slots: number[])=>slots.map((i)=>part.ids[part.values[i]-1]).join(' and ');
+  const assignments=(part: LegacyRecord,slots: number[])=>slots.map((i)=>part.ids[part.values[i]-1]).join(' and ');
   function show(kind: string){
     const slots=example63(r,kind,focus);
     set(slots);
@@ -83,7 +83,7 @@ export function SaveMatch63({data,run,values,matchIds}: {
   data: StudyData;
   run: RunModel;
   values: number[];
-  matchIds?: ModelResult;
+  matchIds?: LegacyRecord;
 }){
   const t=usePlotText();
   const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');

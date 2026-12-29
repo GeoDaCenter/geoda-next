@@ -1,12 +1,12 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {MatrixRow} from './WeightLab35.tsx';
 import {spaceTimeRow} from './weights32.mjs';
 
 export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}: {
-  time: ModelResult;
+  time: LegacyRecord;
   rows: number;
   active: boolean;
   query: RunModel;
@@ -51,8 +51,8 @@ export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}: {
 }
 
 export function WeightsFile32({file,result,onSelect,onClose,download,busy}: {
-  file: ModelResult;
-  result: ModelResult;
+  file: LegacyRecord;
+  result: LegacyRecord;
   onSelect: SelectSlots;
   onClose: () => void;
   download: () => void;

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPage, trackPreview, vectorFiles } from './DataTools.mjs';
 import { Export17 } from './Export17.tsx';
@@ -53,7 +53,7 @@ function options(entries: Record<string, string>,t=(x: string)=>x) {
   ));
 }
 
-function Insert({ label, entries, insert }: { label: string; entries: ModelResult; insert: (text: string) => void }) {
+function Insert({ label, entries, insert }: { label: string; entries: LegacyRecord; insert: (text: string) => void }) {
   return (
     <select aria-label={label} value="" onChange={(e) => insert(e.target.value)}>
       <option disabled value="">
@@ -65,15 +65,15 @@ function Insert({ label, entries, insert }: { label: string; entries: ModelResul
 }
 
 function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }: {
-  tables: ModelResult[];
-  client: ModelResult;
-  stats: ModelResult;
+  tables: LegacyRecord[];
+  client: LegacyRecord;
+  stats: LegacyRecord;
   field: string;
   setField: (name: string) => void;
   expression: string;
   setExpression: (name: string) => void;
-  settings: ModelResult;
-  update: (value: ModelResult) => void;
+  settings: LegacyRecord;
+  update: (value: LegacyRecord) => void;
   warning: string;
   target: React.ComponentProps<typeof Result117>['target'];
   chooseTarget: React.ComponentProps<typeof Result117>['choose'];
@@ -85,8 +85,8 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   const editor = useRef<HTMLTextAreaElement>(null);
   const {dateColumn,dateFormat,datePart,dateConstant}={...dateDefaults,...settings};
   const [savedPatterns]=useState(()=>[...new Set([...readDateFormats(),...readPatterns()])]);
-  function changeDate(patch: ModelResult) {
-    const next: ModelResult={...dateDefaults,...settings,mode:'date',...patch};
+  function changeDate(patch: LegacyRecord) {
+    const next: LegacyRecord={...dateDefaults,...settings,mode:'date',...patch};
     if('dateColumn' in patch){
       next.dateColumnAll=false;
       next.dateConstant='';
@@ -114,14 +114,14 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
         time={groupOutput(settings.mode)?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<Result117 random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
-        fields={fields.filter((c: ModelResult)=>!['geometry','__geoda_id'].includes(c.name)).map((c: ModelResult)=>c.name)}/>}
-      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(groupOutput(settings.mode)&&(stats.time??stats.theme?.time)?.groups.some((g: ModelResult)=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
+        fields={fields.filter((c: LegacyRecord)=>!['geometry','__geoda_id'].includes(c.name)).map((c: LegacyRecord)=>c.name)}/>}
+      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(groupOutput(settings.mode)&&(stats.time??stats.theme?.time)?.groups.some((g: LegacyRecord)=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
       </Calculator17>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
             label="Variable"
-            entries={Object.fromEntries(fields.map((c: ModelResult) => [quoted(c.name), c.name]))}
+            entries={Object.fromEntries(fields.map((c: LegacyRecord) => [quoted(c.name), c.name]))}
             insert={insert}
           />
           <Insert
@@ -155,7 +155,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
           <label>{t('Variable / Constant')}
             <select id="calc-date-column" value={dateColumn} onChange={e=>changeDate({dateColumn:e.target.value})}>
               <option value="">{t('Constant…')}</option>
-              {fields.filter((c: ModelResult)=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY')).map((c: ModelResult)=>
+              {fields.filter((c: LegacyRecord)=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY')).map((c: LegacyRecord)=>
                 <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </label>
@@ -185,7 +185,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
             if(settings.mode==='date')update({mode:'expression'});
             setExpression(e.target.value);
           }}
-          placeholder={'e.g. ' + quoted(fields.find((c: ModelResult) => c.numeric)?.name ?? 'x') + ' * 2'}
+          placeholder={'e.g. ' + quoted(fields.find((c: LegacyRecord) => c.numeric)?.name ?? 'x') + ' * 2'}
         />
       </label>}
     </>
@@ -204,7 +204,7 @@ const spatialMethods = {
 function SpatialSettings({ method, changeMethod, columns, group, setGroup, distance, setDistance, units, setUnits }: {
   method: string;
   changeMethod: (name: string) => void;
-  columns: ModelResult[];
+  columns: LegacyRecord[];
   group: string;
   setGroup: (name: string) => void;
   distance: string;
@@ -228,8 +228,8 @@ function SpatialSettings({ method, changeMethod, columns, group, setGroup, dista
           {t('Select variable for dissolving')}
           <select id="spatial-group" value={group} onChange={(e) => setGroup(e.target.value)}>
             <option value="">{t('All polygons')}</option>
-            {columns.filter((c: ModelResult) => !c.type.startsWith('GEOMETRY') && c.name !== '__geoda_id')
-              .map((c: ModelResult) => <option key={c.name}>{c.name}</option>)}
+            {columns.filter((c: LegacyRecord) => !c.type.startsWith('GEOMETRY') && c.name !== '__geoda_id')
+              .map((c: LegacyRecord) => <option key={c.name}>{c.name}</option>)}
           </select>
         </label>
       )}
@@ -260,9 +260,9 @@ function SpatialSettings({ method, changeMethod, columns, group, setGroup, dista
 }
 
 function Preview({ stats, client, result, busy, fail }: {
-  stats: ModelResult;
-  client: ModelResult;
-  result: ModelResult;
+  stats: LegacyRecord;
+  client: LegacyRecord;
+  result: LegacyRecord;
   busy: boolean;
   fail: (e: Error) => void;
 }) {
@@ -381,7 +381,7 @@ function Preview({ stats, client, result, busy, fail }: {
   );
 }
 
-export function DataTools(props: ModelResult) {
+export function DataTools(props: LegacyRecord) {
   if (props.initial?.type==='save-as'||['export','export-selected'].includes(props.initial)) return <Export17 {...props as React.ComponentProps<typeof Export17>} />;
   if(['merge-source','join-source'].includes(props.initial?.type))
     return <ToolPanel {...props as React.ComponentProps<typeof ToolPanel>} initial={props.initial.type==='merge-source'?'merge':'join'}
@@ -393,13 +393,13 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   remote: string;
   presetLayer: string;
   initial: string;
-  stats: ModelResult;
-  client: ModelResult;
+  stats: LegacyRecord;
+  client: LegacyRecord;
   statement: string;
   backToSql: boolean;
   close: () => void;
   openSql: (name: string, enabled?: boolean) => void;
-  changed: (value: ModelResult) => void;
+  changed: (value: LegacyRecord) => void;
 }) {
   const t=usePlotText();
   const { epoch } = stats;
@@ -407,7 +407,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [tables, setTables] = useState<ModelResult[]>([]);
+  const [tables, setTables] = useState<LegacyRecord[]>([]);
   const [skip,setSkip]=useState<string[]>([]);
   const [source, setSource] = useState('');
   const [predicate, setPredicate] = useState('intersects');
@@ -415,7 +415,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [column, setColumn] = useState('');
   const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
-  const [settings, setSettings] = useState<ModelResult>(specialDefaults);
+  const [settings, setSettings] = useState<LegacyRecord>(specialDefaults);
   const [customTarget, setTarget]=useState<{kind:string;digits:string;position:string} | null>(null);
   const [savedTarget,setSavedTarget]=useState('');
   const resultTime=stats.time??stats.theme?.time;
@@ -428,7 +428,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [typed,setTyped]=useState('');
   const single=tool==='calculate'&&!allTimes(settings);
   const existing=tool==='calculate'&&(single||groupOutput(settings.mode))?savedTarget:'';
-  const resultGroup=groupOutput(settings.mode)&&resultTime?.groups.find((g: ModelResult)=>g.name===existing);
+  const resultGroup=groupOutput(settings.mode)&&resultTime?.groups.find((g: LegacyRecord)=>g.name===existing);
   const mismatch=existing&&!resultGroup&&allTimes(settings);
   const target=single&&!existing?customTarget:null;
   function chooseTarget(value: {kind:string;digits:string;position:string} | null){
@@ -449,7 +449,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     }
     catch (e) { warning = errorMessage(e); calculated = ''; }
   }
-  function update(next: ModelResult) {
+  function update(next: LegacyRecord) {
     if(resultGroup&&!groupOutput(next.mode))assignTo('');
     if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
     if (next.mode==='rates' && next.x && next.y && (!field.trim() || (rates && field===rateFields[settings.op as keyof typeof rateFields])))
@@ -462,7 +462,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   }
   const [rename, setRename] = useState('');
   const [confirm, setConfirm] = useState(false);
-  const [result, setResult] = useState<ModelResult | null>(null);
+  const [result, setResult] = useState<LegacyRecord | null>(null);
   const generation = useRef(0);
   const viewport = useRef<HTMLElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -473,10 +473,10 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [csvFile,setCsvFile]=useState<File | null>(null);
   const [connection,setConnection]=useState(localDatabase||csvOnly?null:remote);
   const [importLabel,setImportLabel]=useState('');
-  const [mergePlan,setMergePlan] = useState<ModelResult | null>(null);
-  const [database,setDatabase]=useState<ModelResult | null>(null);
+  const [mergePlan,setMergePlan] = useState<LegacyRecord | null>(null);
+  const [database,setDatabase]=useState<LegacyRecord | null>(null);
   const join = tool === 'join';
-  const [metrics,setMetrics]=useState<(ModelResult & {field:string})[]>([]);
+  const [metrics,setMetrics]=useState<(LegacyRecord & {field:string})[]>([]);
   const [recordOrder,setRecordOrder]=useState(false);
   const mixed=join&&aggregate==='mixed';
   const layer = tool === 'layer';
@@ -490,7 +490,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const grouped = groupTable || (spatial && method === 'dissolve');
   const [extra, setExtra] = useState<string[]>([]);
   const [groupFields,setGroupFields]=useState<string[]>([]);
-  const [groupPreset,setGroupPreset]=useState<ModelResult | null>(null);
+  const [groupPreset,setGroupPreset]=useState<LegacyRecord | null>(null);
   function pickGroupFields(fields: string[]){
     setGroupFields(fields);
     setResult(null);
@@ -502,7 +502,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   }
   const relation = join || (spatial && method === 'aggregate');
   const allLayers = stats.project?.layers || [];
-  const projectLayers = allLayers.filter((l: ModelResult) => !l.active);
+  const projectLayers = allLayers.filter((l: LegacyRecord) => !l.active);
   function changeMethod(id: string) {
     if (id === method) return;
     const nextName = spatialMethods[id as keyof typeof spatialMethods][0];
@@ -512,7 +512,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     setResult(null);
     setError('');
   }
-  function sourceLabel(table: ModelResult) {
+  function sourceLabel(table: LegacyRecord) {
     if(table.name==='overlay'&&importLabel)return importLabel+' (overlay)';
     if (table.name === 'geoda') return stats.name + ' (geoda)';
     if (/^layer_\d+$/.test(table.name)) {
@@ -551,18 +551,18 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   },[join,active?.name,pointAssign,areaCount]);
   const merge = merging && active && main
     ? (mergePlan?.source===active ? mergePlan.config : initialMerge(main,active)) : null;
-  function updateMerge(config: ModelResult) {
+  function updateMerge(config: LegacyRecord) {
     setMergePlan({source:active,config});
     setResult(null);
     setError('');
   }
   const projectLayer = !active || active.managed ? null : active.name === 'geoda'
-    ? allLayers.find((l: ModelResult) => l.active)
+    ? allLayers.find((l: LegacyRecord) => l.active)
     : projectLayers[Number(active?.name.slice(6)) - 1];
-  const numeric = (grouped ? main : active)?.columns.filter((c: ModelResult) => c.numeric) ?? [];
-  const groupOptions=numeric.map((c: ModelResult)=>c.name).filter((f: string)=>f!==group);
+  const numeric = (grouped ? main : active)?.columns.filter((c: LegacyRecord) => c.numeric) ?? [];
+  const groupOptions=numeric.map((c: LegacyRecord)=>c.name).filter((f: string)=>f!==group);
   const measures=groupFields.filter(f=>groupOptions.includes(f));
-  const variable = grouped?measures[0]:numeric.find((c: ModelResult) => c.name === column)?.name ?? numeric[0]?.name;
+  const variable = grouped?measures[0]:numeric.find((c: LegacyRecord) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
@@ -576,7 +576,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
     (tool !== 'calculate' || (settings.mode==='date' ? settings.dateColumn||settings.dateConstant.trim() : rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y && (!settings.op.startsWith('spatial') || stats.project?.weightNames?.includes(settings.name))) : calculated.trim()));
-  const request = (payload: ModelResult) => client.sql({ epoch, op: 'tools', request: payload });
+  const request = (payload: LegacyRecord) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e: Error) => setError(t(e.message || String(e)));
 
   async function execute(task: (current: () => boolean) => Promise<void>) {
@@ -598,14 +598,14 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     if (current()) updateCatalog(info, next);
   }
 
-  function updateCatalog(info: ModelResult, next?: string) {
+  function updateCatalog(info: LegacyRecord, next?: string) {
     setTables(info.tables);
     if(grouped&&next==null){
-      const cols=info.tables.find((t: ModelResult)=>t.name==='geoda')?.columns||[];
-      setGroup(cols.find((c: ModelResult)=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY'))?.name||'');
+      const cols=info.tables.find((t: LegacyRecord)=>t.name==='geoda')?.columns||[];
+      setGroup(cols.find((c: LegacyRecord)=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY'))?.name||'');
     }
     if (next != null) {
-      changed(info.tables.some((t: ModelResult) => t.name === 'overlay'));
+      changed(info.tables.some((t: LegacyRecord) => t.name === 'overlay'));
       setSource(next);
       setRename('');
       setConfirm(false);
@@ -641,18 +641,18 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     execute(() => client.apply({ epoch, action, index: allLayers.indexOf(projectLayer), value: rename.trim() }));
   }
 
-  async function csvRequest(csv: ModelResult) {
+  async function csvRequest(csv: LegacyRecord) {
     const files=await spatialFiles([csvFile]);
     return client.sql({epoch,op:'import',files,request:{csv}});
   }
-  async function acceptCsv(settings: ModelResult){
+  async function acceptCsv(settings: LegacyRecord){
     try{await csvRequest(settings)}
     catch{throw Error('Check all rows for invalid coordinates or field types.')}
     setCsvFile(null);setDatabase(null);setImportLabel('');setMergePlan(null);setResult(null);
     await execute((current: ()=>boolean)=>catalog(current,'overlay'));
   }
 
-  function upload(input: ModelResult,layer?: string) {
+  function upload(input: LegacyRecord,layer?: string) {
     execute(async (current: () => boolean) => {
       const files = await spatialFiles(input);
       if (!current()) return;
@@ -665,7 +665,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           const list=merging||join&&(localDatabase||layers.length>1);
           if(list||layers.length>1){
             if(list&&presetLayer){
-              if(!layers.some((l: ModelResult)=>l.name===presetLayer&&(l.crs||l.tableOnly)))throw Error('The requested layer is unavailable. Choose a listed layer.');
+              if(!layers.some((l: LegacyRecord)=>l.name===presetLayer&&(l.crs||l.tableOnly)))throw Error('The requested layer is unavailable. Choose a listed layer.');
               layer=presetLayer;
             }
             setDatabase({input,layers,name:layer,list});
@@ -702,7 +702,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     setResult(null);
     execute(async (current: () => boolean) => {
       const name = existing || field.trim();
-      async function show(next: ModelResult){
+      async function show(next: LegacyRecord){
         if(existing){
           const prior=await request({op:'calculate',field:existing,expression:quoted(existing),replace:true});
           if(!current())return;
@@ -711,7 +711,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
         if(current())setResult(next);
       }
       if(resultGroup){
-        const options: ModelResult=rates?settings:calculatorOptions(settings,true);
+        const options: LegacyRecord=rates?settings:calculatorOptions(settings,true);
         const spec=groupedCalculation(resultTime,resultGroup,options,settings);
         const output=await client.calculator({epoch,options:spec});
         if(!current())return;
@@ -724,10 +724,10 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
         if(!current())return;
         const replacement=seriesReview(resultGroup,resultTime,output);
         const preview=toolPreview({...columns[0],keys,sourceKeys:keys},stats.rows);
-        const extra=columns.slice(1).flatMap((c: ModelResult)=>[t('New')+' · '+c.field,t('Current')+' · '+c.field]);
-        const summaries=columns.slice(1).flatMap((c: ModelResult,i: number)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
+        const extra=columns.slice(1).flatMap((c: LegacyRecord)=>[t('New')+' · '+c.field,t('Current')+' · '+c.field]);
+        const summaries=columns.slice(1).flatMap((c: LegacyRecord,i: number)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
         const labels=resultTime.labels.filter((_: unknown,i: number)=>resultGroup.fields[i]);
-        const lagSteps=settings.mode==='lag'?spec.steps.map((step: ModelResult,i: number)=>({
+        const lagSteps=settings.mode==='lag'?spec.steps.map((step: LegacyRecord,i: number)=>({
           label:labels[i],settings:{...settings,x:step.options.params.x}
         })):undefined;
         setResult({...preview,replacement,extra,summaries,lagSteps,seed:options.seed,apply:{keys,fields:columns}});
@@ -736,10 +736,10 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
       if (tool==='calculate' && allTimes(settings)) {
         // A grouped shuffle uses one permutation across every period.
         const series=settings.mode==='univariate'&&settings.op==='shuffle'
-          ? {...settings,fixedShuffle:true,shuffleSeed:String((calculatorOptions(settings,true) as ModelResult).seed)}:settings;
+          ? {...settings,fixedShuffle:true,shuffleSeed:String((calculatorOptions(settings,true) as LegacyRecord).seed)}:settings;
         const next=await seriesPreview({
           time:stats.time??stats.theme?.time,settings:series,target:name,count:stats.rows,current,
-          calculate:({rate,settings}: { rate: ModelResult; settings: ModelResult })=>rate
+          calculate:({rate,settings}: { rate: LegacyRecord; settings: LegacyRecord })=>rate
             ? client.rates({epoch,settings})
             : client.calculator({epoch,options:calculatorOptions(settings,true)}),
         });
@@ -779,7 +779,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
         : { field: name, expression: calculated, ...(existing&&{replace:true}) };
       let result;
       if(tool==='calculate'&&['special','univariate','bivariate','date'].includes(settings.mode)){
-        const options: ModelResult=calculatorOptions(settings,true);
+        const options: LegacyRecord=calculatorOptions(settings,true);
         const random=settings.mode==='special'&&settings.op!=='enumerate';
         if(random&&target?.kind==='integer')options.integer=true;
         if(random&&existing)options.targets=[existing];
@@ -803,7 +803,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
       if (multiple) {
         next.apply={keys:result.keys,fields:result.fields};
         next.summaries=result.fields.slice(1);
-        next.extra=next.summaries.map((f: ModelResult)=>f.field);
+        next.extra=next.summaries.map((f: LegacyRecord)=>f.field);
       }
       if (join){
         next.review=reviewJoin(result);
@@ -827,7 +827,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
 
   const review=result?.replacement;
   const outputs=result?.review?(result.apply.fields??[result.apply]):null;
-  const chosen=outputs?.filter((f: ModelResult)=>!skip.includes(f.field));
+  const chosen=outputs?.filter((f: LegacyRecord)=>!skip.includes(f.field));
   const needsConfirmation=chosen?.length===0||!!existing&&(!review?.changed||review.field!==existing||existing!==typed);
   const targetProblem=resultProblem(result?.apply,target);
   async function apply() {
@@ -917,8 +917,8 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           {groupTable && <label>{t('Select key')}
             <select id="aggregate-group" value={group} onChange={e=>chooseKey(e.target.value)}>
               <option value="">{t('All observations')}</option>
-              {main?.columns.filter((c: ModelResult)=>!c.type.startsWith('GEOMETRY') && c.name!=='__geoda_id')
-                .map((c: ModelResult)=><option key={c.name}>{c.name}</option>)}
+              {main?.columns.filter((c: LegacyRecord)=>!c.type.startsWith('GEOMETRY') && c.name!=='__geoda_id')
+                .map((c: LegacyRecord)=><option key={c.name}>{c.name}</option>)}
             </select>
           </label>}
           {(data || join || overlay || merging) && (
@@ -1053,7 +1053,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   </tr>
                 </thead>
                 <tbody data-schema="" data-epoch={epoch} data-rev={stats.rev}>
-                  {active.columns.map((c: ModelResult) => (
+                  {active.columns.map((c: LegacyRecord) => (
                     <tr key={c.name}>
                       <td>{c.name}</td>
                       <td>{c.type}</td>
@@ -1097,7 +1097,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
                   onChange={(e) => setColumn(e.target.value)}
                 >
                   {byOrder&&<option value="">{t('Record number')}</option>}
-                  {numeric.map((c: ModelResult) => (
+                  {numeric.map((c: LegacyRecord) => (
                     <option key={c.name}>{c.name}</option>
                   ))}
                 </select>
@@ -1110,7 +1110,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
             {t('Additional variables')} · {extra.filter(c=>c!==variable).length} {t("selected")}
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
               onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
-              {numeric.filter((c: ModelResult)=>c.name!==variable).map((c: ModelResult)=><option key={c.name}>{c.name}</option>)}
+              {numeric.filter((c: LegacyRecord)=>c.name!==variable).map((c: LegacyRecord)=><option key={c.name}>{c.name}</option>)}
             </select>
           </label>}
           {join&&!mixed && (

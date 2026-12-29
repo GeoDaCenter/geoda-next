@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {usePlotText} from './locale.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
@@ -24,7 +24,7 @@ import {useMapBrush} from './Brush.tsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
 const sdoh=(data: StudyData)=>sample.every(k=>Object.hasOwn(data.columns,k))&&data.keys.length===791&&data.name==='ChicagoSDOH';
-export function initial28(data: StudyData,time: ModelResult,kind: string){
+export function initial28(data: StudyData,time: LegacyRecord,kind: string){
   if(sdoh(data))return sample.slice(0,kind==='localBi'?2:3);
   return initial24(data,time,'moranBi');
 }
@@ -33,9 +33,9 @@ export function geographic(data: StudyData){
   // Our lightweight GeoJSON copy stores WGS84 vertices.
   return {k:6,metric:'euclidean',epsg:sdoh(data)?3435:data.epsg||4326};
 }
-export function Knn28({config,change,prefix='lisa28'}: { config: ModelResult; change: (value: ModelResult) => void; prefix?: string }){
+export function Knn28({config,change,prefix='lisa28'}: { config: LegacyRecord; change: (value: LegacyRecord) => void; prefix?: string }){
   const t=usePlotText();
-  const set=(patch: ModelResult)=>change({...config,...patch});
+  const set=(patch: LegacyRecord)=>change({...config,...patch});
   return <>
     <label>{t('Number of Neighbors')}<input id={prefix+'-k'} min={1} type="number" value={config.k||''}
       onChange={e=>set({k:+e.target.value})}/></label>
@@ -48,7 +48,7 @@ export function Knn28({config,change,prefix='lisa28'}: { config: ModelResult; ch
 }
 export function Variables28({data,time,kind,fields,onChange,expanded=false}: {
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   kind: string;
   fields: string[];
   onChange: (v: string[]) => void;
@@ -77,7 +77,7 @@ export function Variables28({data,time,kind,fields,onChange,expanded=false}: {
 }
 export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,probe}: {
   data: StudyData;
-  result: ModelResult;
+  result: LegacyRecord;
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
@@ -138,8 +138,8 @@ const palette=['#e6f4fa','#82c9bd','#2ba465','#14774a','#075136'];
 const swatch=(n: number)=>palette[Math.min(palette.length-1,n)];
 const modes=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 export function useMatchImages(epoch: number,warn: (message: string) => void){
-  const t=usePlotText(),current=React.useRef<ModelResult>(null);
-  const [preview,open]=useState<ModelResult | null>(null);
+  const t=usePlotText(),current=React.useRef<LegacyRecord>(null);
+  const [preview,open]=useState<LegacyRecord | null>(null);
   async function image(copy: boolean){
     try{
       const scene=captureLayout(current.current,'matches',t);
@@ -157,22 +157,22 @@ export function useMatchImages(epoch: number,warn: (message: string) => void){
 }
 
 export function MatchMap({time,viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}: {
-  time: ModelResult;
-  viewport: ModelResult;
-  result: ModelResult;
-  data: ModelResult;
-  geo: ModelResult;
+  time: LegacyRecord;
+  viewport: LegacyRecord;
+  result: LegacyRecord;
+  data: LegacyRecord;
+  geo: LegacyRecord;
   network: string;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  view?: ModelResult;
-  geary?: ModelResult;
-  overlay?: ModelResult;
+  view?: LegacyRecord;
+  geary?: LegacyRecord;
+  overlay?: LegacyRecord;
   shapeLayers: React.ReactNode;
   heat: React.ReactNode;
-  display?: ModelResult;
+  display?: LegacyRecord;
 }){
   const t=usePlotText();
   const {nav,base,stack,redraw,capture}=viewport;
@@ -186,7 +186,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
     const remove=registerLisaMap(capture.id,'matches',panel);
     return ()=>{remove();capture.images.current.current=null};
   });
-  const legend=view&&new Map<number,{label:string; color:string}>(view.legends.cluster.map((entry: ModelResult)=>[entry.i,entry]));
+  const legend=view&&new Map<number,{label:string; color:string}>(view.legends.cluster.map((entry: LegacyRecord)=>[entry.i,entry]));
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel,shape:display.shape});
   const active=new Set(selected);
   const neighbors=new Set(display.neighbors?Array.from<number>(selected).flatMap(i=>result[network]?.[i]||[]):[]);
@@ -212,7 +212,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
     <div className="nm-canvas" style={{background:display.background}} ref={base.canvas}>
     <svg key={redraw} {...brush.bind} {...nav.bind(brush.bind)} aria-label={t('Neighbor links')+' · '+t(network)}>
       {base.layer}
-      {stack.below.map((v: ModelResult)=>v.artwork)}
+      {stack.below.map((v: LegacyRecord)=>v.artwork)}
       {!display.heatTop&&heat}
       {stack.visible!==false&&geo.paths.map((d: string,i: number)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
         fillRule="evenodd" fill={fill(i)}
@@ -221,7 +221,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
         opacity={(active.size&&!active.has(i)&&!neighbors.has(i) ? .32 : 1)*(base.opacity??1)}>
         <title>{data.keys[i]} · {view?t(legend!.get(view.cluster[i])!.label):result.card[i]+' '+t('shared')}{(!view||geary)&&' · '+t('Probability')+' '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
-      {stack.above.map((v: ModelResult)=>v.artwork)}
+      {stack.above.map((v: LegacyRecord)=>v.artwork)}
       {shapeLayers}
       {display.heatTop&&heat}
       {display.connections&&<path data-match-edges="" vectorEffect="non-scaling-stroke" pointerEvents="none" d={lines}
@@ -231,7 +231,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
       {nav.mode==='select'?brush.overlay:nav.overlay}
     </svg>
     </div>
-    {view&&<div className="xp-row">{view.legends.cluster.map((item: ModelResult)=>
+    {view&&<div className="xp-row">{view.legends.cluster.map((item: LegacyRecord)=>
       <button key={item.i} onClick={e=>onSelect(view.cluster.flatMap((v: number,i: number)=>v===item.i?[i]:[]),
         e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace')}>
         <i className="nm-key" style={{background:item.color}}/>{t(item.label)} ({item.n})
@@ -241,21 +241,21 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
 }
 
 export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel,owner,epoch,view:restored,initialResult,record}: {
-  state: ModelResult;
+  state: LegacyRecord;
   data: StudyData;
-  time: ModelResult;
+  time: LegacyRecord;
   kind: string;
   onClose: () => void;
   run: RunModel;
-  onStatistics?: (statistics: ModelResult | null) => void;
+  onStatistics?: (statistics: LegacyRecord | null) => void;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
   owner: string;
   epoch: number;
-  view: ModelResult;
-  initialResult: ModelResult;
+  view: LegacyRecord;
+  initialResult: LegacyRecord;
   record: RecordView;
 }){
   const t=usePlotText();
@@ -267,8 +267,8 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   const styleOption=(key: string,label: string,color=false)=><label>
     <input data-match-style={key} disabled={key==='neighborColor'&&!display.neighbors} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
       onChange={e=>setDisplay({...display,[key]:color?e.target.value:e.target.checked})}/>{t(label)}</label>;
-  const [draft,stage]=useState<ModelResult | null>(null);
-  const [config,configure]=useState<ModelResult>(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
+  const [draft,stage]=useState<LegacyRecord | null>(null);
+  const [config,configure]=useState<LegacyRecord>(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [transform,scale]=useState(saved?.matchTransform??'standardize'),[distance,metric]=useState(saved?.distance??'euclidean');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(initialResult?.match??null);
   const [mode,show]=useState(saved?.matchPanel??'cardinality');
@@ -341,8 +341,8 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   React.useLayoutEffect(()=>{
     if(!result||!ready)return;
     const keys=data.keys,marked=new Set(selected);
-    return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}: { key: string; group: string; page?: number; cardinality: ModelResult }){
-      const meta={fields,inputLabels,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:(view as ModelResult | null)?.cutoff??null};
+    return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}: { key: string; group: string; page?: number; cardinality: LegacyRecord }){
+      const meta={fields,inputLabels,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:(view as LegacyRecord | null)?.cutoff??null};
       if(key!==undefined){
         const slot=keys.indexOf(key);
         if(slot<0)throw Error('Unknown row key');
@@ -368,7 +368,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
     if(!autoRestore(initial,data)||config.k>=data.keys.length){warn(t('Review the variables and neighbor count before running.'));return}
     submit('restore');
   },[]);
-  function acceptGeary(value: ModelResult | null){defer(0);setGeary(value)}
+  function acceptGeary(value: LegacyRecord | null){defer(0);setGeary(value)}
   function clear(){defer(0);record?.(null,null);show('cardinality');setGeary(null);set(null);warn('');open('');message('');}
   async function submit(action: string){
     if(busy)return;

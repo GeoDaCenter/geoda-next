@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 
@@ -12,14 +12,14 @@ function label(part: string,value: number,t: (text: string) => string){
 }
 
 export function Calculation96({profile,active,ready,select}: {
-  profile: ModelResult;
-  active: ModelResult;
+  profile: LegacyRecord;
+  active: LegacyRecord;
   ready: boolean;
   select: (slots: number[]) => void;
 }) {
   const t=usePlotText();
   const {part,stats,missing,groups,low,high,emptyDate}=profile;
-  const peak=groups.reduce((max: number,[,rows]: [ModelResult, number[]])=>Math.max(max,rows.length),0);
+  const peak=groups.reduce((max: number,[,rows]: [LegacyRecord, number[]])=>Math.max(max,rows.length),0);
   function pick(id: string | number,text: string,slots: number[]){
     const selected=slots.reduce((s,k)=>s+(active.has(k)?1:0),0);
     const complete=selected===slots.length;

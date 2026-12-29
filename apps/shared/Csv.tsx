@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, { useMemo, useState } from 'react';
 import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
@@ -85,11 +85,11 @@ export function CrsOptions() {
   </>;
 }
 
-export function CsvDialog(props: ModelResult) {
+export function CsvDialog(props: LegacyRecord) {
   if(props.book)return <Workbook {...props as React.ComponentProps<typeof Workbook>}/>;
   return props.prefix?<Encoded {...props}/>:<Fields {...props as React.ComponentProps<typeof Fields>}/>;
 }
-function Encoded(props: ModelResult){
+function Encoded(props: LegacyRecord){
   const t=usePlotText();
   const {prefix,truncated,onImport}=props;
   const [encoding,choose]=useState(()=>bom(prefix)||'utf-8');
@@ -107,16 +107,16 @@ function Encoded(props: ModelResult){
     onImport={options=>onImport({...options,encoding})}/>;
 }
 function Workbook({book,name,onRead,onImport,onCancel}: {
-  book: ModelResult;
+  book: LegacyRecord;
   name: string;
-  onRead: (sheet: string) => Promise<ModelResult>;
-  onImport: (value: ModelResult, value2: ModelResult) => void;
+  onRead: (sheet: string) => Promise<LegacyRecord>;
+  onImport: (value: LegacyRecord, value2: LegacyRecord) => void;
   onCancel: () => void;
 }){
   const t=usePlotText();
-  const [sheet,choose]=useState(book.sheets.find((s: ModelResult)=>s.rows>0)?.name||book.sheets[0].name);
-  const [preview,show]=useState<ModelResult | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
-  const selected=book.sheets.find((s: ModelResult)=>s.name===sheet);
+  const [sheet,choose]=useState(book.sheets.find((s: LegacyRecord)=>s.rows>0)?.name||book.sheets[0].name);
+  const [preview,show]=useState<LegacyRecord | null>(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const selected=book.sheets.find((s: LegacyRecord)=>s.name===sheet);
   async function read(){
     wait(true);fail('');
     try{
@@ -149,7 +149,7 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
       <h2 id="workbook65-title">{t('Import')} {book.driver} · {name}</h2>
       <label>{t(book.driver==='DBF'?'Table':'Worksheet')}
         <select id="sheet65-select" value={sheet} onChange={e=>{choose(e.target.value);fail('');}} autoFocus>
-          {book.sheets.map((s: ModelResult)=><option key={s.name} value={s.name}>
+          {book.sheets.map((s: LegacyRecord)=><option key={s.name} value={s.name}>
             {book.driver==='DBF'?name:s.name} · {s.rows.toLocaleString('en-US')} {t('rows')}
           </option>)}
         </select>
@@ -171,11 +171,11 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
 function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, problem, adding }: {
   text: string;
   name: string;
-  preset: ModelResult;
+  preset: LegacyRecord;
   onBack: (() => void) | null;
-  onImport: (value: ModelResult) => void;
+  onImport: (value: LegacyRecord) => void;
   onCancel: () => void;
-  encoding?: ModelResult;
+  encoding?: LegacyRecord;
   problem?: string;
   adding?: boolean;
 }) {

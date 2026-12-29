@@ -1,4 +1,4 @@
-import type {StudyData, ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React from 'react';
 import {Regions} from './Advanced.tsx';
 
@@ -7,7 +7,7 @@ const labels={attributes:'Attributes',x:'+ X',y:'+ Y',xy:'+ X and Y'};
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function Features127({fits,axis,change,data,selected,onSelect,onPreview,onCancel}: {
-  fits: ModelResult;
+  fits: LegacyRecord;
   axis: string;
   change: (value: string) => void;
   data: StudyData;
@@ -17,9 +17,9 @@ export function Features127({fits,axis,change,data,selected,onSelect,onPreview,o
   onCancel?: () => void;
 }){
   const compare=fits[axis],baseline=fits.attributes,p=baseline.statistics.fields.length;
-  const split=(f: ModelResult)=>f.metrics.components.flatMap((v: number,i: number)=>v>1?f.groups[i].slots:[]);
+  const split=(f: LegacyRecord)=>f.metrics.components.flatMap((v: number,i: number)=>v>1?f.groups[i].slots:[]);
   const active=new Set(selected);
-  const chart=(f: ModelResult,label: string)=><div>
+  const chart=(f: LegacyRecord,label: string)=><div>
     <strong>{label}</strong> · {fmt(f.attributeRatio)}
     <Regions {...{data,values:f.values,selected:active,onSelect,onPreview,onCancel,mode}}/>
   </div>;

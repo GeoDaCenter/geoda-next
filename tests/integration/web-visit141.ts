@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit141} from './visit141.cjs';
 import {repeatLesson} from './lesson-session.cjs';
@@ -6,12 +6,12 @@ import {workspaceExercise} from './workspace-automation.cjs';
 import {allTools} from '../../apps/shared/mapCommands.mjs';
 import {calls,validate} from './map-automation.cjs';
 
-exercise(async (h: ModelResult)=>{
+exercise(async (h: LegacyRecord)=>{
   const host=document.modelContext;
   const tools=await host!.getTools();
   const states=[];
   for(const spec of allTools)if(!tools.some(t=>t.name===spec.name))throw Error('Missing WebMCP '+spec.name);
-  const invoke=async(name: string,args: ModelResult)=>{
+  const invoke=async(name: string,args: LegacyRecord)=>{
     const tool=tools.find(t=>t.name===name);
     if(!tool)throw Error('Missing WebMCP '+name);
     const raw=await host!.executeTool(tool,args);
@@ -28,7 +28,7 @@ exercise(async (h: ModelResult)=>{
   if(lesson)return lesson(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(String(name),args));
   validate(states);
-  const workspace: ModelResult=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
+  const workspace: LegacyRecord=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
   if(GEODA_LESSON_CYCLES)workspace.session=await repeatLesson(h,invoke,GEODA_LESSON_CYCLES,
     lessonProgress=>fetch(location.pathname,{method:'POST',body:JSON.stringify({lessonProgress})}),GEODA_RAPID?125:1000);
   return {...await visit141(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};

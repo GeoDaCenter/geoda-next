@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState} from 'react';
 import {rankTests,classTable,comparisonValues} from './comparison46.mjs';
@@ -35,11 +35,11 @@ const css=`
 .lisa46 .cross46 span{font-size:11px;color:#9a4309}
 `;
 export function Ranking46({result,keys,selected,onSelect,save}: {
-  result: ModelResult;
+  result: LegacyRecord;
   keys: string[];
   selected: number[];
   onSelect: SelectSlots;
-  save: (extra: ModelResult) => void;
+  save: (extra: LegacyRecord) => void;
 }){
   const t=usePlotText();
   const {p,inference}=result;
@@ -84,7 +84,7 @@ export function Ranking46({result,keys,selected,onSelect,save}: {
   </div>;
 }
 
-function ComparisonRows({pair,selected,onSelect}: { pair: ModelResult; selected: number[]; onSelect: SelectSlots }){
+function ComparisonRows({pair,selected,onSelect}: { pair: LegacyRecord; selected: number[]; onSelect: SelectSlots }){
   const {left,right,type}=pair;
   const [start,seek]=useState(0);
   const at=Math.min(start,Math.floor((selected.length-1)/25)*25);
@@ -105,7 +105,7 @@ function ComparisonRows({pair,selected,onSelect}: { pair: ModelResult; selected:
           {sides.map((side,j)=>{
             const v=comparisonValues(side,type,i);
             return <React.Fragment key={j}>
-              <td>{side.view.legends[type].find((row: ModelResult)=>row.i===v.category)?.label}</td>
+              <td>{side.view.legends[type].find((row: LegacyRecord)=>row.i===v.category)?.label}</td>
               {v.inputs.map((value: number,k: number)=><td key={k}>{number(value)}</td>)}
               {'derived' in v&&<td>{number(v.derived)}</td>}
               <td>{number(v.z)}</td><td>{number(v.lag)}</td><td>{number(v.local)}</td><td>{number(v.p)}</td>
@@ -123,14 +123,14 @@ function ComparisonRows({pair,selected,onSelect}: { pair: ModelResult; selected:
 }
 
 export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='cluster',pair}: {
-  a: ModelResult;
-  b: ModelResult;
+  a: LegacyRecord;
+  b: LegacyRecord;
   selected: number[];
   onSelect: SelectSlots;
   leftTitle: string;
   rightTitle: string;
   type?: string;
-  pair?: ModelResult | null;
+  pair?: LegacyRecord | null;
 }){
   const {cells,left,right,omitted}=useMemo(()=>classTable(a,b,type),[a,b,type]);
   const marked=new Set(selected);
@@ -151,7 +151,7 @@ export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='c
         {row.map((slots: number[],j)=>cell(slots,i+'-'+j))}
         {cell(row.flat(),i+'-all')}
       </tr>)}
-      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row: ModelResult)=>row[j]),'all-'+j))}
+      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row: LegacyRecord)=>row[j]),'all-'+j))}
         {cell(cells.flat(2),'all-all')}</tr>
       </tbody>
     </table>

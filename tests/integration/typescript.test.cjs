@@ -66,7 +66,7 @@ test('Strict coverage rejects weakened compiler options and unchecked sources', 
   }
   write('apps/data.ts', 'export const data = 1;');
   fs.mkdirSync(path.join(root, 'apps/shared'));
-  write('apps/shared/types.ts', 'export interface ModelResult { [field: string]: any; bad: any }');
+  write('apps/shared/types.ts', 'export interface ModelResult { [field: string]: any }');
   assert.throws(() => check(), /Explicit any types at/);
   write('apps/view.tsx', '// @ts-nocheck\nexport const view = 1;');
   assert.throws(() => check(), /File-level type checking disabled/);

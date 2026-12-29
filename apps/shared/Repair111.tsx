@@ -1,4 +1,4 @@
-import type {StudyData, ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
@@ -7,7 +7,7 @@ import {clusterSwatch as swatch} from './clusterViews.cjs';
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 const sum=(values: number[])=>values.reduce((s,x)=>s+x,0);
 export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,preview,previewStep,style}: {
-  result: ModelResult;
+  result: LegacyRecord;
   data: StudyData;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
@@ -15,7 +15,7 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,pr
   selected: Set<number>;
   preview: number;
   previewStep: (value: number) => void;
-  style: ModelResult;
+  style: LegacyRecord;
 }){
   const t=usePlotText();
   const {before:start,moves}=r.spatial;
@@ -27,10 +27,10 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,pr
   const after=before.slice();
   for(const slot of m.slots)after[slot]=m.to;
   const total=start.metrics.totalSS;
-  const ratio=(state: ModelResult)=>1-state.withinSS/total;
+  const ratio=(state: LegacyRecord)=>1-state.withinSS/total;
   const select=(slots: number[])=>onSelect?.(slots,'replace');
-  const steps=moves.map((item: ModelResult,i: number)=>({item,i}));
-  const related=steps.filter(({item}: { item: ModelResult })=>item.from===m.from);
+  const steps=moves.map((item: LegacyRecord,i: number)=>({item,i}));
+  const related=steps.filter(({item}: { item: LegacyRecord })=>item.from===m.from);
   const affected=m.slots.filter((i: number)=>start.values[i]!==m.from);
   const initial=start.values.flatMap((g: number,i: number)=>g===m.from?[i]:[]);
   return <section data-repair-step={index+1} data-repair-length={moves.length} data-repair-from={m.from} data-repair-to={m.to}>
@@ -39,7 +39,7 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,pr
     <div className="top21">
       <button type="button" data-previous-move="" disabled={!index} onClick={()=>pick(index-1)}>{t('Previous')}</button>
       <label>{t('Move')} <select data-move111="" value={index+1} onChange={e=>pick(+e.target.value-1)}>
-        {steps.map(({item,i}: { item: ModelResult; i: number })=><option key={i} value={i+1}>{i+1} · C{item.from} → C{item.to} ({item.slots.length})</option>)}
+        {steps.map(({item,i}: { item: LegacyRecord; i: number })=><option key={i} value={i+1}>{i+1} · C{item.from} → C{item.to} ({item.slots.length})</option>)}
       </select></label>
       <button type="button" data-next-move="" disabled={index===moves.length-1} onClick={()=>pick(index+1)}>{t('Next')}</button>
       <button type="button" data-final-move="" onClick={()=>pick(moves.length-1)}>{t('Last')}</button>
@@ -65,14 +65,14 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected,pr
     </div>
     <p>{t('Select a neighboring part to inspect the destination.')}</p>
     <div className="top21">
-      {m.targets.map((target: ModelResult,i: number)=><button type="button" key={i} data-destination={i} data-size={target.slots.length}
+      {m.targets.map((target: LegacyRecord,i: number)=><button type="button" key={i} data-destination={i} data-size={target.slots.length}
         aria-pressed={i===m.choice} onClick={()=>select(target.slots)}
         style={{borderLeft:'5px solid '+swatch(target.group-1),fontWeight:m.choice===i?700:400}}>
         {m.choice===i?t('Chosen')+' · ':''}C{target.group} ({target.slots.length})</button>)}
     </div>
     <div className="top21" style={{maxHeight:92,overflow:'auto',marginTop:10}}>
       <strong>{t('All moves from')} C{m.from}</strong>
-      {related.map(({i,item}: { i: number; item: ModelResult })=><button type="button" key={i} data-related={i+1} disabled={i===index} onClick={()=>pick(i)}>
+      {related.map(({i,item}: { i: number; item: LegacyRecord })=><button type="button" key={i} data-related={i+1} disabled={i===index} onClick={()=>pick(i)}>
         {i+1} → C{item.to}</button>)}
     </div>
     <p>{t('The final partition and its save controls follow below.')}</p>

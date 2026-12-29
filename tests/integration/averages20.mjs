@@ -46,7 +46,7 @@ function send(cmd,body=Buffer.alloc(0),negative=false){
 assert.deepEqual(send({op:'open',name:'Oaxaca',format:'geojson',sizes:[geo.length,0,0,0]},geo).scene.keys,keys);
 send({op:'theme',x:'ppov_20',y:'c_ptot12',field:'ALTID',method:'geoquantile',k:6});
 const project=([x,y])=>[x,-Math.asinh(Math.tan(y*Math.PI/180))];
-let lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
+const lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
 for(const f of rows)for(const poly of f.geometry.coordinates)for(const ring of poly)for(const v of ring)
   project(v).forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x);});
 const size=[992,668];

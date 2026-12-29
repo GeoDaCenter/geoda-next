@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel, SelectSlots} from './types.ts';
+import type {LegacyRecord, RunModel, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {usePlotText} from './locale.tsx';
 import {paper,useDark,darkPaper} from './Appearance.tsx';
@@ -11,7 +11,7 @@ import {classicNumber,scatterAxis} from './plot-number.mjs';
 import {useBrush} from './Brush.tsx';
 import {containsCenter} from './rectangle.mjs';
 
-export function embeddingPng(svg: ModelResult,size?: {width: number; height: number; dpi: number}){
+export function embeddingPng(svg: LegacyRecord,size?: {width: number; height: number; dpi: number}){
   const el=svg.current.cloneNode(true);
   const box=el.viewBox.baseVal;
   const {width,height,dpi}=size??{width:box.width*3,height:box.height*3,dpi:144};
@@ -22,11 +22,11 @@ export function embeddingPng(svg: ModelResult,size?: {width: number; height: num
     {width,height,dpi,show:false,x:0,y:0,scale:1},'png');
 }
 
-export function useEmbeddingPng(epoch: number,owner: string,ready: boolean,svg: ModelResult){
+export function useEmbeddingPng(epoch: number,owner: string,ready: boolean,svg: LegacyRecord){
   usePlotPng(epoch,owner,ready,(_: unknown,size: {width:number;height:number;dpi:number})=>embeddingPng(svg,size&&plotDimensions(svg.current.viewBox.baseVal,size)));
 }
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: ModelResult; update: (value: ModelResult) => void; openWeights: ModelResult; svg: ModelResult; epoch: number; fail: (name: string) => void; run: RunModel; selected: number; title: string; enabled: boolean; resize: (value: ModelResult) => void; setPrecision: (name: string) => void }){
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled,resize,setPrecision}: { t: (label: string) => string; style: LegacyRecord; update: (value: LegacyRecord) => void; openWeights: LegacyRecord; svg: LegacyRecord; epoch: number; fail: (name: string) => void; run: RunModel; selected: number; title: string; enabled: boolean; resize: (value: LegacyRecord) => void; setPrecision: (name: string) => void }){
   const toggle=(key: string,label: string)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
     checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   const precision=(key: string,label: string)=><button type="button" key={key} data-embedding-precision={key}
@@ -71,7 +71,7 @@ export function embeddingAxes(coords: number[][],{axisDigits=2,axisFixed=false})
   return [0,1].map(j=>scatterAxis(coords.map((p)=>p[j]),null,axisDigits,axisFixed));
 }
 
-function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: number; ticks: ModelResult; labels: string[] },start: number,end: number){
+function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: number; ticks: LegacyRecord; labels: string[] },start: number,end: number){
   const at=(v: number)=>start+(v-minimum)/(maximum-minimum)*(end-start);
   return {at,ticks,labels,zero:minimum<=0&&maximum>=0?at(0):null};
 }
@@ -80,11 +80,11 @@ function scale({minimum,maximum,ticks,labels}: { minimum: number; maximum: numbe
 // exported weights use the unprojected data, even for a rotated 3D view.
 export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}: {
   svg?: React.RefObject<SVGSVGElement | null>;
-  style: ModelResult;
+  style: LegacyRecord;
   axisLabels?: string[];
   axes: number[];
   fields: string[];
-  metrics: ModelResult;
+  metrics: LegacyRecord;
   coords: number[][];
   keys: string[];
   pointColors: string[] | undefined;
@@ -104,7 +104,7 @@ export function EmbeddingPlot({svg,style,axisLabels,axes,fields,metrics,coords,k
     return {x,y,positions:coords.map((p: number[])=>[x.at(p[0]),y.at(p[1])])};
   },[coords,right,style.axisDigits,style.axisFixed]);
   const shape=style.shape??'rectangle';
-  const brush=useBrush(positions,(box: ModelResult)=>positions.flatMap((p: number[],i: number)=>containsCenter(box,p,shape)?[i]:[]),
+  const brush=useBrush(positions,(box: LegacyRecord)=>positions.flatMap((p: number[],i: number)=>containsCenter(box,p,shape)?[i]:[]),
     {onSelect,onPreview,onCancel,shape},([x,y]: number[],slot: number)=>{
       if(slot!=null)return [+slot];
       let d=25,best=null;

@@ -1,5 +1,6 @@
+import {runModel, type ClassicResult, type ClassicOptions} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useContext,useEffect,useRef,useState} from 'react';
 import {expandedColumns,periodLabel} from './time20.mjs';
 import {RegressionVariables} from './RegressionVariables.tsx';
@@ -11,7 +12,7 @@ import {saveReport} from './TextReport.tsx';
 import {regressionText} from './RegressionReport.tsx';
 
 function SaveResults({fit,columns,submit,cancel,t}: {
-  fit: ModelResult;
+  fit: ClassicResult;
   columns: string[];
   submit: (columns: ReturnType<typeof saveColumns>) => Promise<void>;
   cancel: () => void;
@@ -37,17 +38,17 @@ function SaveResults({fit,columns,submit,cancel,t}: {
   </dialog>;
 }
 
-export function RegressionDialog(props: ModelResult){
+export function RegressionDialog(props: LegacyRecord){
   const {view,initialFit,data,run,record,onClose,activeWeights}=props;
   const [advanced,expand]=useState(!!view&&!view.options?.classic);
   const t=usePlotText(),host=useContext(MapHost);
-  const [fields,select]=useState(()=>view?.options?.classic?view.fields:[]);
-  const [o,set]=useState(()=>view?.options?.classic?view.options:defaults);
+  const [fields,select]=useState<string[]>(()=>view?.options?.classic?view.fields:[]);
+  const [o,set]=useState<ClassicOptions>(()=>view?.options?.classic?view.options:defaults);
   const [y,...x]=fields;
   const fieldLabel=(f: string)=>periodLabel(props.time,f);
   const numeric=(props.fieldOrder??Object.keys(data.columns)).filter((f: string)=>Object.hasOwn(data.columns,f));
   const [resetId,resetLists]=useState(0);
-  const [latest,store]=useState<ModelResult | null>(null),[save,ask]=useState(false);
+  const [latest,store]=useState<{fields:string[]; options:ClassicOptions; result:ClassicResult; reports:string[]; text:string} | null>(null),[save,ask]=useState(false);
   const [busy,working]=useState(false),[error,warn]=useState('');
   const [notice,message]=useState('');
   const valid=classicOptions(fields,o);
@@ -67,8 +68,8 @@ export function RegressionDialog(props: ModelResult){
     warn('');message('');
     if(current)record?.(null,null,null);
   }
-  function settings(patch: ModelResult){clear();set({...o,...patch})}
-  function move(next: ModelResult){
+  function settings(patch: Partial<ClassicOptions>){clear();set({...o,...patch})}
+  function move(next: string[]){
     clear();select(next);
   }
   function reset(){
@@ -78,11 +79,11 @@ export function RegressionDialog(props: ModelResult){
   function show(text: string){
     host?.publish('regressionReport',{renderer:'regressionReport',title:t('Regression Report'),text,keys:data.keys},true);
   }
-  async function execute(fit?: unknown,open=true){
+  async function execute(fit?: ClassicResult | null,open=true){
     if(!valid||pending.current)return;
     pending.current=true;working(true);warn('');
     try{
-      const result=fit??await run(classicSpec({fields,options:o}));
+      const result=fit??await runModel(run,classicSpec({fields,options:o}));
       if(o.weights==='active'&&lastWeights.current!==activeWeights)throw Error(t('Weights changed. Run again.'));
       // Labels belong to the run. The model, row API and saved recipe keep
       // physical columns even when two inputs come from the same series.
@@ -117,7 +118,7 @@ export function RegressionDialog(props: ModelResult){
     catch(e){warn(t(errorMessage(e)))}
     finally{working(false)}
   }
-  async function saveTable(columns: ModelResult){
+  async function saveTable(columns: ReturnType<typeof saveColumns>){
     if(!current||busy)return;
     ask(false);working(true);
     try{await run({model:'save_regression',fields:columns,keys:data.keys})}
@@ -125,7 +126,7 @@ export function RegressionDialog(props: ModelResult){
     finally{working(false)}
   }
   if(advanced)return <Models {...props as React.ComponentProps<typeof Models>} view={view?.options?.classic?undefined:view} initialFit={view?.options?.classic?undefined:initialFit}/>;
-  const check=(k: string,label: string,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
+  const check=(k: 'predictions' | 'coefficientMatrix' | 'whiteTest',label: string,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
     onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
   return <main className="reg-classic" aria-busy={busy}>
     <style>{css}</style>
@@ -146,14 +147,14 @@ export function RegressionDialog(props: ModelResult){
       <fieldset><legend>{t('Models')}</legend>
         <div className="reg-models">
           {Object.entries<string>(estimators).map(([k,v])=><label key={k}><input type="radio" name="estimator" value={k}
-            disabled={!x.length||(!graph&&k!=='ols')} checked={o.estimator===k} onChange={()=>settings({estimator:k})}/>{t(v)}</label>)}
+            disabled={!x.length||(!graph&&k!=='ols')} checked={o.estimator===k} onChange={()=>settings({estimator:k as keyof typeof estimators})}/>{t(v)}</label>)}
           {check('predictions','Pred. Val. and Res.')}{check('coefficientMatrix','Coeff. Var. Mat.')}{check('whiteTest','White Test',o.estimator!=='ols')}
         </div>
       </fieldset>
       {notice&&<p role="status">{notice}</p>}
       {error&&<p role="alert">{error}</p>}
       {latest&&<div role="status"><button data-report="" onClick={()=>show(latest.text)}>{t('Regression Report')}</button>
-        {t(estimators[latest.result.model as keyof typeof estimators])} · {latest.fields[0]} · n = {latest.result.n} · R² = {latest.result.r2.toFixed(6)}
+        {t(estimators[latest.result.model])} · {latest.fields[0]} · n = {latest.result.n} · R² = {latest.result.r2.toFixed(6)}
         {latest.reports.length===10&&' · '+t('Latest 10 reports')}</div>}
       <footer>
         <button id="reg-run" disabled={!valid||!available} onClick={()=>execute()}>{t('Run')}</button>

@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {MapHost} from './MapWindow.tsx';
 import {usePlotText} from './locale.tsx';
@@ -9,7 +9,7 @@ const rgb=(c: number[])=>'rgb('+c.join(',')+')';
 
 // The project normalizes all layers to one extent. LISA has its own camera,
 // so first put the overlay coordinates back into the result's map units.
-function projectLayers(scene: ModelResult | null,extent: number[],canvasWidth: number,canvasHeight: number){
+function projectLayers(scene: LegacyRecord | null,extent: number[],canvasWidth: number,canvasHeight: number){
   if(!scene||!extent)return {};
   const [left,top,width,height]=extent,[x,y,w,h]=scene.extent;
   const point=([u,v]: number[])=>[canvasWidth*(x+u*w-left)/width,canvasHeight*(y+v*h-top)/height].map(n=>+n.toFixed(3));
@@ -58,7 +58,7 @@ export function perimeter(polygons: [number,string][],outline: number[],id: stri
   return {artwork,draw};
 }
 
-function layerModel(layer: ModelResult,geometry: ModelResult,z: number,prefix: string){
+function layerModel(layer: LegacyRecord,geometry: LegacyRecord,z: number,prefix: string){
   const {colors,points,polygons}=geometry;
   const style=layer.appearance;
   const stroke=style?.visible===false?'none':rgb(style?.outline??[115,135,146]);
@@ -92,19 +92,19 @@ function layerModel(layer: ModelResult,geometry: ModelResult,z: number,prefix: s
   return {artwork,draw};
 }
 
-export function useLisaLayers({geo,split}: {geo:ModelResult; split?:ModelResult | boolean | null},display: ModelResult,z: number,canvasWidth=584,canvasHeight=370){
+export function useLisaLayers({geo,split}: {geo:LegacyRecord; split?:LegacyRecord | boolean | null},display: LegacyRecord,z: number,canvasWidth=584,canvasHeight=370){
   const t=usePlotText();
   const prefix=React.useId();
   const layers=useContext(MapHost)?.layers;
-  const [scene,receive]=useState<ModelResult | null>(null);
-  const live=useRef<ModelResult | null>(undefined);
+  const [scene,receive]=useState<LegacyRecord | null>(null);
+  const live=useRef<LegacyRecord | null>(undefined);
   live.current=display;
   const enabled=!!layers?.length&&!split;
   const fetch=enabled&&layers.length>1&&!!geo.extent;
   useEffect(()=>{
     if(!fetch)return;
     let current=true;
-    live.current!.run({model:'lisa_layers',action:'snapshot'}).then((value: ModelResult)=>{
+    live.current!.run({model:'lisa_layers',action:'snapshot'}).then((value: LegacyRecord)=>{
       if(current)receive(value);
     }).catch((e: Error)=>{if(current)live.current!.warn(e.message)});
     return ()=>{current=false};
@@ -113,17 +113,17 @@ export function useLisaLayers({geo,split}: {geo:ModelResult; split?:ModelResult 
   const shapes=useMemo(()=>projectLayers(scene,geo.extent,canvasWidth,canvasHeight),[scene,extent,canvasWidth,canvasHeight]);
   const signature=enabled?JSON.stringify(layers):'';
   const stack=useMemo(()=>{
-    const below: ModelResult[]=[],above: ModelResult[]=[];
-    const index=layers?.findIndex((l: ModelResult)=>l.active)??-1;
+    const below: LegacyRecord[]=[],above: LegacyRecord[]=[];
+    const index=layers?.findIndex((l: LegacyRecord)=>l.active)??-1;
     if(!enabled||index<0)return {below,above,opacity:1};
-    layers.forEach((layer: ModelResult,i: number)=>{
+    layers.forEach((layer: LegacyRecord,i: number)=>{
       if(!layer.active&&layer.visible&&shapes[layer.id]){
         (i<index?below:above).push(layerModel(layer,shapes[layer.id],z,prefix));
       }
     });
     const active=layers[index];
     return {below,above,visible:active.visible,opacity:active.opacity,
-      summary:layers.map(({name,visible,active,rows,opacity,appearance}: { name: string; visible: boolean; active: boolean; rows: number[]; opacity: number; appearance: ModelResult })=>({name,visible,active,rows,opacity,appearance})),
+      summary:layers.map(({name,visible,active,rows,opacity,appearance}: { name: string; visible: boolean; active: boolean; rows: number[]; opacity: number; appearance: LegacyRecord })=>({name,visible,active,rows,opacity,appearance})),
       ready:!fetch||!!scene};
   },[signature,shapes,z]);
   function tool(action: string,icon: string,name: string){

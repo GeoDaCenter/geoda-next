@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useDark} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
@@ -11,7 +11,7 @@ export const widths={light:.5,normal:1,strong:2};
 // active weight or create a new selection just to inspect a neighborhood.
 export function useLisaConnectivity(){
   const [options,set]=useState(initial);
-  function configure(patch: ModelResult){
+  function configure(patch: LegacyRecord){
     set(previous=>{
       const next={...previous,...patch};
       if(!next.showGraph)next.hideMap=false;
@@ -21,7 +21,7 @@ export function useLisaConnectivity(){
   return {options,configure};
 }
 
-export function ConnectivityMenu({state:{options:o,configure},defaults=initial}: { state: ModelResult; defaults?: ModelResult | null }){
+export function ConnectivityMenu({state:{options:o,configure},defaults=initial}: { state: LegacyRecord; defaults?: LegacyRecord | null }){
   const t=usePlotText();
   function toggle(key: string,label: string,disabled=false){
     return <label><input type="checkbox" data-connect={key} checked={o[key]} disabled={disabled}
@@ -49,10 +49,10 @@ export function ConnectivityMenu({state:{options:o,configure},defaults=initial}:
   </>;
 }
 
-export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: number[],hover: number | null,split: ModelResult | null | undefined | boolean,z: number){
+export function useLisaGraph(display: LegacyRecord,geo: LegacyRecord,selected: number[],hover: number | null,split: LegacyRecord | null | undefined | boolean,z: number){
   const {options:o,configure}=display.connectivity;
-  const [loaded,receive]=useState<ModelResult | null>(null);
-  const live=useRef<ModelResult | null>(undefined);
+  const [loaded,receive]=useState<LegacyRecord | null>(null);
+  const live=useRef<LegacyRecord | null>(undefined);
   live.current=display;
   const enabled=!split&&(o.showGraph||o.showNeighbors);
   const key=JSON.stringify([display.epoch,display.graphSpec]);
@@ -60,7 +60,7 @@ export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: num
     if(!enabled||loaded?.key===key&&loaded.neighbors)return;
     let current=true;
     const {name,params}=live.current!.graphSpec;
-    live.current!.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors,centers}: { neighbors: ModelResult; centers: ModelResult })=>{
+    live.current!.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors,centers}: { neighbors: LegacyRecord; centers: LegacyRecord })=>{
       if(params.centroids&&centers?.length!==neighbors.length)throw Error('Missing graph centers.');
       if(current)receive({key,neighbors,centers});
     }).catch((e: Error)=>{
@@ -102,7 +102,7 @@ export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: num
   const {neighbors,marked,d,edges}=model;
   const ready=!enabled||!!graph?.neighbors;
   const hidden=ready&&enabled&&o.hideMap;
-  function symbol(i: number,active: ModelResult,fill: ModelResult,stroke: string,width: number){
+  function symbol(i: number,active: LegacyRecord,fill: LegacyRecord,stroke: string,width: number){
     const linked=neighbors.has(i);
     const focus=!!graph?.neighbors&&o.showNeighbors&&marked.size>0;
     const chosen=focus?marked.has(i):active.has(i);
@@ -137,22 +137,22 @@ export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: num
 // Map overlays pin a named matrix when the user enables them. The label in
 // the picker may follow the active matrix until then. A reset releases it.
 export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],centers,project,selected}: {
-  saved:ModelResult; run:(request:ModelResult)=>Promise<ModelResult>; epoch:string | number; activeWeights:string; weightNames?:string[];
+  saved:LegacyRecord; run:(request:LegacyRecord)=>Promise<LegacyRecord>; epoch:string | number; activeWeights:string; weightNames?:string[];
   centers?:number[][]; project?:(point:[number,number])=>number[]; selected:Iterable<number>;
 }){
   const t=usePlotText();
-  const [settings,set]=useState<ModelResult | undefined>(saved);
+  const [settings,set]=useState<LegacyRecord | undefined>(saved);
   const [hover,inspect]=useState<number | null>(null);
   const name=settings?.matrix||activeWeights||weightNames[0]||'';
   const available=weightNames.includes(name);
   const night=useDark();
   const options={...initial,...settings};
   if(night&&!settings?.edgeColor)options.edgeColor='#bad7ef';
-  function configure(patch: ModelResult){
+  function configure(patch: LegacyRecord){
     if(patch===initial){set(undefined);inspect(null);return}
     if(patch.showNeighbors===false)inspect(null);
-    set((previous: ModelResult)=>{
-      const next: ModelResult={matrix:name,...previous,...patch};
+    set((previous: LegacyRecord)=>{
+      const next: LegacyRecord={matrix:name,...previous,...patch};
       if(patch.showGraph===false)next.hideMap=false;
       return next;
     });
@@ -180,7 +180,7 @@ export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],center
     graph:enabled&&available&&ready?graph:null};
 }
 
-export function graphMark(graph: ModelResult,i: number,selected: Set<number> | number[],props: ModelResult){
+export function graphMark(graph: LegacyRecord,i: number,selected: Set<number> | number[],props: LegacyRecord){
   if(!graph)return props;
   const {fill,stroke,width,opacity,linked}=graph.symbol(i,selected,props.fill,props.stroke,props.strokeWidth);
   return {...props,fill,stroke,strokeWidth:width,opacity:graph.hidden?0:opacity,'data-neighbor':linked};

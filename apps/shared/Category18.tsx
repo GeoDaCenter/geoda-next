@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {LegacyRecord, RunModel} from './types.ts';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.tsx';
 import {plotImage} from './PlotSettings.tsx';
 import {categoryScene,encodeImage} from './image33.mjs';
@@ -18,7 +18,7 @@ import methods18 from './category18.json';
 const compact=(x: number)=>String(Number(x.toPrecision(6)));
 const replace=(a: number[],i: number,v: string)=>a.map((x,j)=>i===j?v:x);
 
-function SaveCategories({state,query,onClose}: { state: ModelResult; query?: RunModel; onClose: () => void }){
+function SaveCategories({state,query,onClose}: { state: LegacyRecord; query?: RunModel; onClose: () => void }){
   const t=useMapText();
   const [name,rename]=useState('CATEGORIES');
   const [busy,setBusy]=useState(false);
@@ -58,15 +58,15 @@ function cutFormat(breaks: string[]){
   }
   return String;
 }
-function automaticLabel(preview: ModelResult | null,label: string){
+function automaticLabel(preview: LegacyRecord | null,label: string){
   const definition=preview?.options.definition;
   if(!label||!definition||definition.labels)return label;
   return label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,cutFormat(definition.breaks));
 }
 
 function Distribution({preview,state,query,choose,enabled}: {
-  preview: ModelResult | null;
-  state: ModelResult;
+  preview: LegacyRecord | null;
+  state: LegacyRecord;
   query?: RunModel;
   choose: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, value: number[], index: number) => void;
   enabled: boolean;
@@ -135,7 +135,7 @@ function Distribution({preview,state,query,choose,enabled}: {
       <strong>{t('Frequency')}</strong>
       {frequency.map(n=><span key={n} style={{bottom:100*n/maximum+'%'}}>{n}</span>)}
     </div>
-    <div className="cat-bars" style={cuts?{gap:0}:undefined} data-counts={JSON.stringify(legend.map((c: ModelResult)=>c.count))}>
+    <div className="cat-bars" style={cuts?{gap:0}:undefined} data-counts={JSON.stringify(legend.map((c: LegacyRecord)=>c.count))}>
       {bars.map(({color,label,count}: { color: string; label: string; count: number },i: number)=>(
         <button key={i} style={{flex:widths[i]+' 1 0px',minWidth:cuts?(count?2:0):20,overflow:'hidden',containerType:'inline-size'}} title={label+' · '+counts[i]+' / '+count+' '+t('selected')} data-category={i+1}
           aria-label={label+', '+count+' '+t('observations')} disabled={!count||!enabled}
@@ -165,10 +165,10 @@ function Distribution({preview,state,query,choose,enabled}: {
 }
 
 export function MapCategoryDialog({state,field,method,data,close,...props}: {
-  state: ModelResult;
+  state: LegacyRecord;
   field: string;
   method: string;
-  data: ModelResult;
+  data: LegacyRecord;
   close: () => void;
   [attribute: string]: unknown;
 }){
@@ -187,17 +187,17 @@ export function MapCategoryDialog({state,field,method,data,close,...props}: {
 // A saved or imported field can refer to a non-current column in its group.
 function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
   columns: string[];
-  time: ModelResult;
+  time: LegacyRecord;
   field: string;
   change: (name: string) => void;
-  candidates?: ModelResult | null;
+  candidates?: LegacyRecord | null;
   prompt?: boolean;
   submit?: (field: string) => void;
 }){
   const t=useMapText();
   const group=!candidates&&groupOf(time,field);
   const index=group?group.fields.indexOf(field):time?.index;
-  const choices=candidates?candidates.map((v: ModelResult)=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
+  const choices=candidates?candidates.map((v: LegacyRecord)=>[v.field,v.field+' · '+t(v.integer?'Integer':'Real')+' ('+v.count+')']):
     periodColumns(columns,time,index);
   return <>
     <label>{t(prompt?'First Variable (X)':'Assoc. Var.')}
@@ -224,7 +224,7 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}: {
 // Keep the same input mounted while a dragged cutoff crosses a neighbour.
 function BreakSlider({breaks,range,index,move}: {
   breaks: string[];
-  range: ModelResult;
+  range: LegacyRecord;
   index: number;
   move: (value: string[], index: number) => void;
 }){
@@ -248,12 +248,12 @@ function BreakSlider({breaks,range,index,move}: {
 }
 
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}: {
-  state: ModelResult;
+  state: LegacyRecord;
   query?: RunModel;
-  owner?: ModelResult;
-  send?: (message: ModelResult) => void;
+  owner?: LegacyRecord;
+  send?: (message: LegacyRecord) => void;
   onClose: () => void;
-  onStore?: (value: ModelResult, value2: ModelResult, value3: ModelResult) => void;
+  onStore?: (value: LegacyRecord, value2: LegacyRecord, value3: LegacyRecord) => void;
   inlineTitle?: boolean;
   target?: string;
 }){
@@ -266,12 +266,12 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   const fromMap=onStore||state.facet==='newHere';
   const [naming,setNaming]=useState(state.facet==='new'?'variable':fromMap&&!inlineTitle?'initial':false);
   const live=state.theme;
-  const [draft,setDraft]=useState<ModelResult>(()=>{
+  const [draft,setDraft]=useState<LegacyRecord>(()=>{
     const d=fresh(live,fromMap?'edit':state.facet);
     if(!fromMap&&state.facet!=='new')return d;
     const base='Custom Breaks ('+live.field+')';
     let title=base;
-    for(let n=2;live.profiles?.some((p: ModelResult)=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
+    for(let n=2;live.profiles?.some((p: LegacyRecord)=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
     return {...d,prior:null,title};
   });
   const displayCut=cutFormat(draft.breaks);
@@ -293,7 +293,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     }catch(e){saveFailed(errorMessage(e))}
     finally{setBusy(false)}
   }
-  const [preview,setPreview]=useState<ModelResult | null>(null);
+  const [preview,setPreview]=useState<LegacyRecord | null>(null);
   const [notice,info]=useState('');
   const [error,report]=useState('');
   const [busy,setBusy]=useState(false);
@@ -302,10 +302,10 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   const current=useRef(query),queue=useRef(Promise.resolve());
   current.current=query;
   const standard=draft.standard;
-  const [candidates,setCandidates]=useState<ModelResult | null>(null);
+  const [candidates,setCandidates]=useState<LegacyRecord | null>(null);
   const unique=standard && draft.method==='unique';
   const fixed=standard && !draft.method.startsWith('geo');
-  const edit=(patch: ModelResult)=>{setLoading(true);setDraft(d=>({...d,...patch}));confirm(false);info('');};
+  const edit=(patch: LegacyRecord)=>{setLoading(true);setDraft(d=>({...d,...patch}));confirm(false);info('');};
   // Desktop studies allow one calculation at a time. Discard obsolete
   // previews before the next request, even during continuous slider input.
   useEffect(()=>{
@@ -316,18 +316,18 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         if(stale)return;
         try{
           if(unique) {
-            const values=candidates??(await current.current!({model:'category_sources'})).filter((v: ModelResult)=>v.integer);
+            const values=candidates??(await current.current!({model:'category_sources'})).filter((v: LegacyRecord)=>v.integer);
             if(stale)return;
             if(!candidates)setCandidates(values);
             if(!values.length)throw Error('Unique Values Map requires an integer field with up to 64 values.');
-            if(!values.some((v: ModelResult)=>v.field===draft.field)){
+            if(!values.some((v: LegacyRecord)=>v.field===draft.field)){
               setDraft({...draft,field:values[0].field});
               return;
             }
           }
-          const options: ModelResult=request(draft);
+          const options: LegacyRecord=request(draft);
           if(!standard&&draft.source==='geoequal'&&!draft.breaks){
-            const group=live.time?.groups.find((g: ModelResult)=>g.fields.includes(draft.field));
+            const group=live.time?.groups.find((g: LegacyRecord)=>g.fields.includes(draft.field));
             if(group)options.periods=referencePeriods(group);
           }
           const result=await current.current!({model:'category_preview',options});
@@ -345,7 +345,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   },[draft]);
   const ready=!busy&&!loading&&preview?.draft===draft&&!error;
   const profiles=live.profiles||[];
-  const duplicate=inlineTitle&&profiles.some((p: ModelResult)=>p.title.toLowerCase()===draft.title.trim().toLowerCase());
+  const duplicate=inlineTitle&&profiles.some((p: LegacyRecord)=>p.title.toLowerCase()===draft.title.trim().toLowerCase());
   const {range=[0,1]}=preview||{};
   async function apply(deleting=false) {
     if(!deleting && !ready)return;
@@ -416,12 +416,12 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
           {!onStore&&<div className="cat-actions">
             <select id="category-profile" aria-label="Custom Breaks" value={draft.prior||''}
               onChange={e=>{
-                const profile=profiles.find((p: ModelResult)=>p.title===e.target.value);
+                const profile=profiles.find((p: LegacyRecord)=>p.title===e.target.value);
                 setDraft(profile?existing(profile,draft.field):fresh(live,'new'));
                 confirm(false);info('');
               }}>
               <option value="">{t('Create New Custom')}</option>
-              {profiles.map((p: ModelResult)=><option key={p.title}>{p.title}</option>)}
+              {profiles.map((p: LegacyRecord)=><option key={p.title}>{p.title}</option>)}
             </select>
             <button id="category-new" onClick={startNew}>{t('New')}</button>
             <button id="category-rename" disabled={!draft.prior} onClick={()=>setNaming('rename')}>{t('Edit Title')}</button>
@@ -467,7 +467,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             <label className="cat-check">
               <input type="checkbox" id="category-auto" checked={!draft.labels}
                 disabled={!preview||(!draft.labels&&!ready)}
-                onChange={e=>edit({labels:e.target.checked?null:preview!.theme.legend.slice(0,draft.k).map((v: ModelResult)=>v.label)})}/>
+                onChange={e=>edit({labels:e.target.checked?null:preview!.theme.legend.slice(0,draft.k).map((v: LegacyRecord)=>v.label)})}/>
               {t('Automatic Labels')}
             </label>
           </div>
@@ -531,7 +531,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         submit={field=>{setDraft({...fresh(live,'new'),field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
         label="Custom Categories Title" initial={naming==='rename'?draft.title:'Custom Breaks ('+draft.field+')'}
         cancel={()=>{if(naming==='initial')onClose();else setNaming(false)}} submit={finishTitle}
-        taken={profiles.filter((p: ModelResult)=>naming!=='rename'||p.title!==draft.prior)}/>}
+        taken={profiles.filter((p: LegacyRecord)=>naming!=='rename'||p.title!==draft.prior)}/>}
       {saving&&<CategoryPrompt title="Save Categories to Table" label="New field" initial={name}
         cancel={()=>saveField(false)} submit={savePreview} update={rename} busy={busy} error={saveError}/>}
 
@@ -541,7 +541,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
 
 function VariablePrompt({fields,time,initial,cancel,submit}: {
   fields: string[];
-  time: ModelResult;
+  time: LegacyRecord;
   initial: string;
   cancel: () => void;
   submit: (field: string) => void;
@@ -569,7 +569,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   initial: string;
   cancel: () => void;
   submit: (name: string) => void;
-  taken?: ModelResult;
+  taken?: LegacyRecord;
   update?: (value: string) => void;
   busy?: boolean;
   error?: string;
@@ -577,7 +577,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   const t=useMapText();
   const ref=useRef<HTMLDialogElement>(null);
   const [text,set]=useState(initial);
-  const exists=taken.some((p: ModelResult)=>p.title.toLowerCase()===text.trim().toLowerCase());
+  const exists=taken.some((p: LegacyRecord)=>p.title.toLowerCase()===text.trim().toLowerCase());
   React.useLayoutEffect(()=>{
     const el=ref.current!;el.showModal();el.querySelector('input')!.select()!;
     return ()=>el.close();
@@ -596,7 +596,7 @@ function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,
   </dialog>;
 }
 
-export function Categories(props: ModelResult){
+export function Categories(props: LegacyRecord){
   if(props.state.facet==='classic')return <Project118 {...props as React.ComponentProps<typeof Project118>}/>;
   return props.state.facet==='save'?<SaveCategories {...props as React.ComponentProps<typeof SaveCategories>}/>:<Editor {...props as React.ComponentProps<typeof Editor>}/>;
 }

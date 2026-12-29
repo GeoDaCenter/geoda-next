@@ -1,4 +1,4 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
 const q=(s: string)=>document.querySelector<HTMLElement>(s)!;
@@ -18,7 +18,7 @@ async function click(title: string,cmd: string,parent?: string | null){
   q(sel).click();
 }
 export function exercise(visit: (actions: ReturnType<typeof driver>) => unknown){
-function driver(ctx: ModelResult){
+function driver(ctx: LegacyRecord){
   const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
   return {
     async load(name: string,n: number,format: string){
@@ -34,7 +34,7 @@ function driver(ctx: ModelResult){
     },
     async aggregate(){await click('Table','table-group');},
     async dissolve(){await click('Tools','tools-dissolve');},
-    async quick(button: ModelResult,kind: unknown,item: string,title: string){
+    async quick(button: LegacyRecord,kind: unknown,item: string,title: string){
       await ctx.settled();
       q('[data-tool="'+button+'"]').click();
       if(item){
@@ -94,7 +94,7 @@ function driver(ctx: ModelResult){
     }
   };
 }
-async function run(ctx: ModelResult){
+async function run(ctx: LegacyRecord){
   await post(await visit(driver(ctx)));
 }
 const fail=(e: Error)=>post({error:String(e.stack||e)});

@@ -1,12 +1,12 @@
-import type {ModelResult} from '../../apps/shared/types.ts';
+import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 import {driveAssociation18 as drive} from './association18.cjs';
 
 const post=(body: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(body)});
 const fail=(e: Error)=>post({error:String(e.stack||e)});
 const check=(ok: unknown,message: string)=>{if(!ok)throw Error(message);};
-async function run(ctx: ModelResult){
-  const data: Record<string,ModelResult[]>={};
+async function run(ctx: LegacyRecord){
+  const data: Record<string,LegacyRecord[]>={};
   for(const name of ['ChicagoCCA','Carjackings']){
     const file=name+'.geojson';
     const bytes=await (await fetch('/'+file)).blob();

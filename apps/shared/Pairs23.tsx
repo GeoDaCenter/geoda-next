@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {SelectSlots, ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
 import {expandedColumns,periodLabel,periodColumns,groupOf} from './time20.mjs';
@@ -20,9 +20,9 @@ const unique=(ids: number[])=>Array.from(new Set<number>(ids)).sort((a,b)=>a-b);
 const xy=(i: number,j: number)=>i+','+j;
 const left=61,right=681;
 const sx=(d: number,bound: number)=>left+d/bound*(right-left);
-const mid=(b: ModelResult)=>(b.lower+b.upper)/2;
+const mid=(b: LegacyRecord)=>(b.lower+b.upper)/2;
 const orange='#f5681c',ink='currentColor';
-async function save(r: ModelResult | null,format: string,epoch: number,project: string){
+async function save(r: LegacyRecord | null,format: string,epoch: number,project: string){
   const rows=format==='rowsCsv';
   const csv=pairCsv(r,format);
   const stem=String(project||'GeoDa').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,100);
@@ -61,9 +61,9 @@ function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}: {
 const defaults76={bandwidth:.2,iterations:5,delta:.02};
 const palette76={line:null,points:null,background:null};
 function LoessSetup({o,busy,apply,close}: {
-  o: ModelResult;
+  o: LegacyRecord;
   busy: boolean;
-  apply: (patch: ModelResult) => Promise<void>;
+  apply: (patch: LegacyRecord) => Promise<void>;
   close: () => void;
 }){
   const t=usePlotText();
@@ -85,8 +85,8 @@ function LoessSetup({o,busy,apply,close}: {
   </form>
 }
 function LowessEditor({current,apply,close,busy}: {
-  current: ModelResult;
-  apply: (next: ModelResult) => Promise<void>;
+  current: LegacyRecord;
+  apply: (next: LegacyRecord) => Promise<void>;
   close: () => void;
   busy: boolean;
 }){
@@ -112,7 +112,7 @@ function LowessEditor({current,apply,close,busy}: {
 }
 // Like wxDC::DrawSpline, round the polyline through successive midpoints.
 // The control points remain the actual Rust LOWESS/LOESS estimates.
-function spline(points: ModelResult){
+function spline(points: LegacyRecord){
   if(points.length<2)return '';
   const at=(i: number)=>xy(...points[i] as [number,number]);
   const middle=(i: number)=>xy((points[i][0]+points[i+1][0])/2,(points[i][1]+points[i+1][1])/2);
@@ -122,32 +122,32 @@ function spline(points: ModelResult){
 }
 function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
   svg: React.RefObject<SVGSVGElement | null>;
-  r: ModelResult;
+  r: LegacyRecord;
   precision: number;
   axis: number;
-  showStatus: ModelResult;
-  statistics: ModelResult;
-  linked: ModelResult;
-  smooth: ModelResult;
+  showStatus: LegacyRecord;
+  statistics: LegacyRecord;
+  linked: LegacyRecord;
+  smooth: LegacyRecord;
 }){
   const t=usePlotText();
   const dark=useDark(),curveColor=dark?'#dc96f0':'#64006e';
   const {bins,bound,units}=r;
   const [hover,set]=useState<number | null>(null);
   const chosen=new Set(linked.selected);
-  const values=bins.flatMap((b: ModelResult,i: number)=>[b.avg??0,r.lowess[i]??0]);
+  const values=bins.flatMap((b: LegacyRecord,i: number)=>[b.avg??0,r.lowess[i]??0]);
   const lo=Math.min(-1,...values),hi=Math.max(1,...values);
   const y=(v: number)=>35+175*(hi-v)/(hi-lo);
-  const freq=Math.max(...bins.map((b: ModelResult)=>b.count));
+  const freq=Math.max(...bins.map((b: LegacyRecord)=>b.count));
   const w=(right-left)/bins.length;
   const spacing=Math.max(1,Math.ceil((format(bound,axis).length*6.5+8)/w));
-  const bars=bins.map((b: ModelResult,i: number)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
+  const bars=bins.map((b: LegacyRecord,i: number)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
     h:97*b.count/freq,linked:b.slots.filter((s: number)=>chosen.has(s)).length,i}));
-  const brush=useBrush(bins,([l,t,h,b]: number[])=>unique(bars.flatMap((p: ModelResult)=>
+  const brush=useBrush(bins,([l,t,h,b]: number[])=>unique(bars.flatMap((p: LegacyRecord)=>
     ((p.y!=null&&l<=p.x&&p.x<=h&&t<=p.y&&p.y<=b)||
        (p.x+w/2>=l&&p.x-w/2<=h&&p.h&&t<=340&&b>=340-p.h))?p.slots:[])),linked,
        (_: unknown,i: number)=>bins[i]?.slots||[]);
-  const status=bars[hover!]??bars.findLast((b: ModelResult)=>b.linked===b.slots.length&&b.linked)??bars[0];
+  const status=bars[hover!]??bars.findLast((b: LegacyRecord)=>b.linked===b.slots.length&&b.linked)??bars[0];
   return <>
     <svg {...brush.bind}
       ref={svg} viewBox="0 0 720 390" className="pair-chart" aria-label={t('Spatial Correlogram')}
@@ -177,7 +177,7 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
       <path data-lowess76={JSON.stringify(r.lowess)}
         d={spline(r.lowess.flatMap((v: number,i: number)=>v==null?[]:[[bars[i].x,y(v)]]))}
         stroke={curveColor} strokeWidth="2.25" fill="none" pointerEvents="none"/>
-      {bars.map((b: ModelResult,i: number)=>{
+      {bars.map((b: LegacyRecord,i: number)=>{
         const key='bin-'+i;
         return <g key={key} data-bin={i} data-count={b.count} data-linked={b.linked} data-value={b.avg}
           onPointerEnter={()=>set(i)}>
@@ -194,7 +194,7 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
       {' · '}I = {format(status.avg,precision)} · LOWESS = {format(r.lowess[status.i],precision)} · {status.linked} / {status.slots.length} {t('endpoints selected')}
     </div>}
     {statistics&&<table><thead><tr>{['Bin','Lower','Upper','Pairs','Correlation','Selected IDs'].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
-      <tbody>{bars.map((b: ModelResult,i: number)=><tr key={i} onPointerEnter={()=>set(i)}>
+      <tbody>{bars.map((b: LegacyRecord,i: number)=><tr key={i} onPointerEnter={()=>set(i)}>
         <td><button type="button" disabled={!b.count} onClick={()=>linked.onSelect(b.slots,'replace')}>{i+1}</button></td>
         <td>{format(b.lower,precision)}</td><td>{format(b.upper,precision)}</td><td>{format(b.count)}</td>
         <td>{format(b.avg,precision)}</td><td>{b.linked} / {b.slots.length}</td>
@@ -204,21 +204,22 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
 
 function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}: {
   svg: React.RefObject<SVGSVGElement | null>;
-  r: ModelResult;
+  r: LegacyRecord;
   points: number[][];
   range: number[] | null;
   precision: number;
   axis: number;
-  showStatus: ModelResult;
-  palette: ModelResult;
-  linked: ModelResult;
+  showStatus: LegacyRecord;
+  palette: LegacyRecord;
+  linked: LegacyRecord;
 }){
   const t=usePlotText();
   const dark=useDark();
   const [info,show]=useState('');
   const {pairs,curve,units,bound:max}=r;
   const domain=useMemo(()=>{
-    let hi=Math.max(...curve.map(([,v]: [ModelResult, number])=>v)),lo=Math.min(0,...curve.map(([,v]: [ModelResult, number])=>v));
+    let hi=Math.max(...curve.map(([,v]: [LegacyRecord, number])=>v));
+    const lo=Math.min(0,...curve.map(([,v]: [LegacyRecord, number])=>v));
     for(const p of pairs)hi=Math.max(hi,p[3]);
     return [lo,hi*1.02];
   },[r]);
@@ -276,16 +277,16 @@ function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}: 
 }
 
 export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,initialFit,...linked}: {
-  time: ModelResult;
+  time: LegacyRecord;
   data: StudyData;
   kind: string;
   epoch: number;
   owner: string;
   onClose: () => void;
   run: RunModel;
-  view: ModelResult;
+  view: LegacyRecord;
   record: RecordView;
-  initialFit: ModelResult;
+  initialFit: LegacyRecord;
   onSelect: SelectSlots; selected: number[]; [attribute: string]: unknown;
 }){
   const t=usePlotText();
@@ -313,8 +314,8 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
       ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
   function samplingSeed({fixed,seed}: { fixed: boolean; seed: number }){return {fixed,seed}}
-  useEffect(()=>observe128((next: ModelResult)=>configure((prev: ModelResult)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
-  const [r,result]=useState<ModelResult | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
+  useEffect(()=>observe128((next: LegacyRecord)=>configure((prev: LegacyRecord)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
+  const [r,result]=useState<LegacyRecord | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const svg=useRef<SVGSVGElement>(null);
   const [imageSize,resize]=useState<{width: number; height: number} | null>(null);
   useEmbeddingPng(epoch,owner,!!r&&!busy,svg);
@@ -331,7 +332,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     background:palette.background??(dark?'#141d27':'#ffffff')};
   // A native study accepts only one request at a time, including on project restore.
   const queue=useRef(Promise.resolve());
-  function query(spec: ModelResult){
+  function query(spec: LegacyRecord){
     const job=queue.current.then(()=>run(spec));
     queue.current=job.then(()=>{}).catch(()=>{});
     return job;
@@ -348,7 +349,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     query({model:'weights22',options:{action:'distance',params:JSON.parse(location)}}).then(b=>{
       if(stale)return;
       setBounds({...b,location});
-      configure((prev: ModelResult)=>{
+      configure((prev: LegacyRecord)=>{
         const high=prev.diagonal?b.halfDiagonal:b.maxDistance;
         return prev.cutoff!==''?prev:{...prev,cutoff:prev.diagonal&&v?.diagonal?high:(b.minDistance+high)/2};
       });
@@ -405,7 +406,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     try{await save(r,format,epoch,data.name)}
     catch(err){note(t('Could not save CSV.')+' '+errorMessage(err))}
   }
-  async function updateLoess(patch: ModelResult){
+  async function updateLoess(patch: LegacyRecord){
     setBusy(true);note('');
     try{
       const next={...recipe(r!.draws?.seed??+o.seed),...patch};
@@ -414,15 +415,15 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       result(fit);setEditor(false);
     }catch(err){note(errorMessage(err))}finally{setBusy(false)}
   }
-  async function refit(next: ModelResult){
+  async function refit(next: LegacyRecord){
     setBusy(true);note('');
     try{
-      const lowess=await query({model:'pairs',method:'refit',x:fields,options:{...next,bound:r!.bound,averages:r!.bins.map((b: ModelResult)=>b.avg)}});
+      const lowess=await query({model:'pairs',method:'refit',x:fields,options:{...next,bound:r!.bound,averages:r!.bins.map((b: LegacyRecord)=>b.avg)}});
       result({...r,lowess});
       setSmooth(next as typeof smooth);setEditor(false);
     }catch(err){note(errorMessage(err))}finally{setBusy(false)}
   }
-  function edit(p: ModelResult){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
+  function edit(p: LegacyRecord){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
   const options=names.map((n: string)=><option key={n} value={n}>{labelFor(n)}</option>);
   function pick(k: string,label: string,dict?: Record<string, string>){
     return <label>{t(label)}<select aria-label={label} value={o[k]} onChange={e=>edit({[k]:e.target.value})}>

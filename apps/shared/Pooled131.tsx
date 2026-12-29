@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
@@ -11,8 +11,8 @@ const fmt=(v: number)=>v.toFixed(5);
 export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect,onPreview,onCancel,run}: {
   onDisplay: (enabled: boolean) => void;
   data: StudyData;
-  origin: ModelResult;
-  target: ModelResult;
+  origin: LegacyRecord;
+  target: LegacyRecord;
   titles: string[];
   selected: number[];
   onSelect: SelectSlots;
@@ -27,7 +27,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
   const [y,base]=useState(sample?'pop_zikv':cols[1]);
   const [minimum,limit]=useState(sample?'100000':'0'),[scale,factor]=useState('100000');
   const [prefix,edit]=useState('Pool'),[busy,wait]=useState(false);
-  const [model,show]=useState<ModelResult | null>(null),[error,fail]=useState('');
+  const [model,show]=useState<LegacyRecord | null>(null),[error,fail]=useState('');
   React.useEffect(()=>{onDisplay?.(!!model&&open)},[open,model]);
   function calculate(){
     fail('');show(null);
@@ -82,7 +82,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
       <details>
         <summary>Regional totals and rates</summary>
         <table><thead><tr><th>Partition</th><th>Region</th><th>Event</th><th>Base</th><th>Rate</th></tr></thead>
-          <tbody>{[model.a,model.b].map(({groups},i)=>groups.map((row: ModelResult)=><tr key={i+'-'+row.id}>
+          <tbody>{[model.a,model.b].map(({groups},i)=>groups.map((row: LegacyRecord)=><tr key={i+'-'+row.id}>
             <td>{titles[i]}</td><td><button type="button" onClick={()=>onSelect(row.slots,'replace')}>
               {i?target.ids[row.id-1]:origin.ids[row.id-1]}</button></td>
             <td>{row.events}</td><td>{row.base}</td><td>{fmt(row.rate)}</td>

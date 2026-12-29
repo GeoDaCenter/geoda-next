@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 // Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
 import React,{useEffect,useState} from 'react';
 import {mapPan} from './panShortcut.ts';
@@ -17,8 +17,8 @@ import basemap from '../../assets/icons/24x24/34.png';
 import refresh from '../../assets/icons/24x24/36.png';
 
 export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
-  project: ModelResult;
-  counts: ModelResult[];
+  project: LegacyRecord;
+  counts: LegacyRecord[];
   onAdd: () => void;
   onInvert: () => void;
   settings: () => void;
@@ -27,8 +27,8 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
 }){
   const t=usePlotText();
   const {mapTool='select',camera,coverage,background}=project;
-  const spatial=project.layers.some((l: ModelResult)=>l.epsg);
-  const active=project.layers.find((l: ModelResult)=>l.active);
+  const spatial=project.layers.some((l: LegacyRecord)=>l.epsg);
+  const active=project.layers.find((l: LegacyRecord)=>l.active);
   const disabled=!(project.mapSelectable??(active?.epsg&&active.visible&&(project.mapOpacity??active.opacity)));
   const [base,setBase]=useState<boolean | string>(false);
   const popup=React.useRef<HTMLDivElement>(null);
@@ -45,12 +45,12 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
     el.style.top=Math.max(4,Math.min(anchor.bottom+2,innerHeight-el.offsetHeight-6))+'px';
     el.querySelector('button')?.focus();
   };
-  const entry=(item: ModelResult)=>item.type==='separator'?<hr key="sources"/>:
+  const entry=(item: LegacyRecord)=>item.type==='separator'?<hr key="sources"/>:
     item.submenu?<div key={item.label}><strong>{item.label}</strong>{item.submenu.map(entry)}</div>:
     <button type="button" key={item.id} id={item.id} disabled={!item.enabled}
       aria-pressed={item.checked} onClick={item.click}>{item.label}</button>;
   useEffect(()=>{
-    const open=(e: ModelResult)=>{
+    const open=(e: LegacyRecord)=>{
       if(spatial&&['baseOptions','transparency'].includes(e.detail))setBase(e.detail);
     };
     window.addEventListener('geoda-map-options',open);

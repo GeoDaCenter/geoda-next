@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useRef,useState} from 'react';
 import {PlotDialog,plotImage} from './PlotSettings.tsx';
 import {ImageDimensions} from './ImageDimensions.tsx';
@@ -9,7 +9,7 @@ import {usePlotText} from './locale.tsx';
 
 const clamp=(n: number)=>Math.max(0,Math.min(1,n));
 export function LisaLayoutPreview({scene,close,epoch,type,plotTitle,vector=false,mapTitle=false}: {
-  scene: ModelResult;
+  scene: LegacyRecord;
   close: () => void;
   epoch: number;
   type?: string;
@@ -17,13 +17,13 @@ export function LisaLayoutPreview({scene,close,epoch,type,plotTitle,vector=false
   vector?: boolean;
   mapTitle?: boolean;
 }){
-  const t=usePlotText(),drag=useRef<ModelResult>(null);
+  const t=usePlotText(),drag=useRef<LegacyRecord>(null);
   const [o,edit]=useState(()=>({...layoutDefaults,...scene.size}));
   const [format,select]=useState('png');
   const [size,resize]=useState(false);
   const [busy,wait]=useState(false);
   const [error,warn]=useState('');
-  const update=(next: ModelResult)=>edit((prev: ModelResult)=>({...prev,...next}));
+  const update=(next: LegacyRecord)=>edit((prev: LegacyRecord)=>({...prev,...next}));
   const preview=useMemo(()=>uri(svg(o.width,o.height,scene.body(o))),[scene,o.width,o.height]);
   const legend=scene.legend(o.transparent);
   const {left,top,w,h}=placeLegend(legend,o);
@@ -39,7 +39,7 @@ export function LisaLayoutPreview({scene,close,epoch,type,plotTitle,vector=false
     const step=e.shiftKey ? .1 : .01;
     update({x:clamp(o.x+delta[0]*step),y:clamp(o.y+delta[1]*step)});
   }
-  async function save(dimensions: ModelResult){
+  async function save(dimensions: LegacyRecord){
     resize(false);wait(true);warn('');
     try{
       const image=await layoutImage(scene,{...o,...dimensions},format);

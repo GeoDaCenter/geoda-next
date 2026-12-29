@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import {mapEdit,mapStyle} from './palette106.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
@@ -56,7 +56,7 @@ export function Opacity({ value, disabled, commit, id="layer-opacity" }: {value:
 
 function CurrentAppearance({project,theme,onChange,close}: Required<Pick<React.ComponentProps<typeof LayerSettings>, 'project' | 'theme' | 'onChange' | 'close'>>){
   const t=usePlotText();
-  const index=project.layers.findIndex((l: ModelResult)=>l.active);
+  const index=project.layers.findIndex((l: LegacyRecord)=>l.active);
   const [style,setStyle]=useState(()=>mapStyle(theme));
   return <div className="layer-properties">
     <Opacity id="current-opacity" value={project.layers[index].opacity}
@@ -73,7 +73,7 @@ function CurrentAppearance({project,theme,onChange,close}: Required<Pick<React.C
   </div>;
 }
 
-function Appearance({layer,edit}: {layer: ModelResult; edit(action: string, value: unknown): void}) {
+function Appearance({layer,edit}: {layer: LegacyRecord; edit(action: string, value: unknown): void}) {
   const t=usePlotText();
   const [fill,setFill]=useState(layer.appearance?.fill||null);
   const [outline,setOutline]=useState(layer.appearance?.outline||[37,72,106]);
@@ -125,10 +125,10 @@ function Appearance({layer,edit}: {layer: ModelResult; edit(action: string, valu
 
 function Association({active,source,layer,link,count,edit}: {
   active: number;
-  source: ModelResult;
-  layer: ModelResult;
-  link: ModelResult;
-  count: ModelResult | undefined;
+  source: LegacyRecord;
+  layer: LegacyRecord;
+  link: LegacyRecord;
+  count: LegacyRecord | undefined;
   edit: (action: string, value?: unknown, index?: number) => void;
 }) {
   const t=usePlotText();
@@ -182,7 +182,7 @@ function Association({active,source,layer,link,count,edit}: {
   </div>;
 }
 
-function PointRadius({layer,apply,close}: { layer: ModelResult; apply: (index: number) => void; close: () => void }){
+function PointRadius({layer,apply,close}: { layer: LegacyRecord; apply: (index: number) => void; close: () => void }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null);
   const [radius,setRadius]=useState(layer.appearance?.radius??2);
@@ -206,13 +206,13 @@ function PointRadius({layer,apply,close}: { layer: ModelResult; apply: (index: n
 }
 
 function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,dismiss,confirm}: {
-  menu: ModelResult;
+  menu: LegacyRecord;
   pointRadius: () => void;
-  layer: ModelResult;
-  source: ModelResult;
-  targetLayer: ModelResult;
-  link: ModelResult;
-  picked: ModelResult;
+  layer: LegacyRecord;
+  source: LegacyRecord;
+  targetLayer: LegacyRecord;
+  link: LegacyRecord;
+  picked: LegacyRecord;
   edit: (action: string, value?: unknown, index?: number) => void;
   dismiss: () => void;
   confirm: () => void;
@@ -294,19 +294,19 @@ function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,d
 export function LayerSettings({project,counts,selectionCount,onChange,close,onStyle,layerId,theme}: {
   layerId?: string | number;
   theme?: Parameters<typeof mapEdit>[1];
-  project: ModelResult;
-  counts: ModelResult[];
+  project: LegacyRecord;
+  counts: LegacyRecord[];
   selectionCount: number | null;
-  onChange: (edit: ModelResult) => void;
+  onChange: (edit: LegacyRecord) => void;
   close: () => void;
   onStyle?: () => void;
 }) {
   const t=usePlotText();
-  const [menu,setMenu]=useState<ModelResult | null>(null);
+  const [menu,setMenu]=useState<LegacyRecord | null>(null);
   const [radiusTarget,promptRadius]=useState<number | null>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   const drag=useRef<number>(null);
-  const layers: ModelResult[]=project.layers, associations=project.associations??[];
+  const layers: LegacyRecord[]=project.layers, associations=project.associations??[];
   const active=layers.findIndex(l=>l.active), source=layers[active];
   const order=layers.map((_,i)=>i).reverse();
   const other=order.filter(i=>i!==active);
@@ -317,8 +317,8 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
   const [selected,setSelected]=useState(()=>id(other.find(i=>layers[i].epsg)??other[0]));
   const target=focused&&!current?row??-1:other.find(i=>id(i)===selected)??other[0];
   const layer=layers[target];
-  const link=associations.find((a: ModelResult)=>a.layers.includes(active) && a.layers.includes(target));
-  const count=counts?.find((c: ModelResult)=>c.target===target);
+  const link=associations.find((a: LegacyRecord)=>a.layers.includes(active) && a.layers.includes(target));
+  const count=counts?.find((c: LegacyRecord)=>c.target===target);
   const [remove,setRemove]=useState(false);
   const edit=(action: string,value: unknown=null,index=target)=>{
     onChange({action,index,value});
@@ -412,7 +412,7 @@ export function LayerSettings({project,counts,selectionCount,onChange,close,onSt
         <div className="layer-stack">
           {order.map((i: number)=>{
             const l=layers[i],current=i===active;
-            const selected=current?selectionCount:counts?.find((c: ModelResult)=>c.target===i)?.related??l.selected;
+            const selected=current?selectionCount:counts?.find((c: LegacyRecord)=>c.target===i)?.related??l.selected;
             return <div className="layer-row" key={i}>
             <button type="button" role="switch" aria-label={l.name} aria-checked={l.visible} onClick={()=>edit('visible',!l.visible,i)}/>
             <button type="button" data-name={l.name} draggable data-layer={i} data-current={current} aria-pressed={i===target}

@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
 import {NeighborSettings} from './MDS17.tsx';
@@ -12,7 +12,7 @@ export const snePresets=[
   {label:'Perplexity 50',params:{...standard,perplexity:50}},
   {label:'Perplexity 50 · switch 100',params:{...standard,perplexity:50,switch:100}}
 ];
-export function sneOptions(params: ModelResult,options: ModelResult){
+export function sneOptions(params: LegacyRecord,options: LegacyRecord){
   const {localFit,match,neighbors,ties,compare}=options;
   return {...params,trace:true,localFit,...(options.inspect!=null?{inspect:+options.inspect}:{}),...(options.legacyVp?{legacyVp:true}:{}),
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
@@ -20,9 +20,9 @@ export function sneOptions(params: ModelResult,options: ModelResult){
 export function SneSettings({labelFor,columns,options,setOptions,preset,rows,ids}: {
   labelFor: (field: string) => string;
   columns: string[];
-  options: ModelResult;
-  setOptions: (value: ModelResult) => void;
-  preset: (value: ModelResult) => void;
+  options: LegacyRecord;
+  setOptions: (value: LegacyRecord) => void;
+  preset: (value: LegacyRecord) => void;
   rows: number;
   ids: string[];
 }){
