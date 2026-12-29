@@ -10,8 +10,6 @@ async function open114(){
     }
     throw Error(String(fn)+' '+document.body.innerText.slice(-230));
   }
-  await wait(()=>q('#OPEN:enabled'));
-  q('#OPEN').click();
   await wait(()=>q('[data-source=Textbook]'));
   q('[data-source=Textbook]').click();
   await wait(()=>q('.lessons74 input'));
@@ -23,7 +21,7 @@ async function open114(){
   await wait(()=>q('#classic-open:enabled'));
   const name=q('#classic-name').innerText;
   q('#classic-open').click();
-  await wait(()=>!q('#connect-source')&&q('.gda-legend')?.dataset.method==='custom:IBEU & Services');
+  if(!window.geo?.action)await wait(()=>!q('#connect-source')&&q('.gda-legend')?.dataset.method==='custom:IBEU & Services');
   return name;
 }
 async function compare114(step,n){
@@ -59,7 +57,8 @@ async function compare114(step,n){
   return cells().map(b=>+b.dataset.linked);
 }
 async function visit114(h){
-  const layer=await h.toolbar(open114);
+  const layer=await h.connect(open114);
+  if(h.imported)await h.imported(184);
   await h.toolbar(axes19);
   await h.open('HISTOGRAM','Explore');
   const start=await h.study(compare114,'start',0);

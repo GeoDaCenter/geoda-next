@@ -19,7 +19,7 @@ async function csvTable17() {
   await pause();
   if(q('#csv-x').value || q('#csv-y').value || !q('#csv-epsg').disabled || q('#csv-import').disabled)
     throw Error('Table mode');
-  q('#csv-import').click();
+  setTimeout(()=>q('#csv-import').click(),0);
   return defaults;
 }
 

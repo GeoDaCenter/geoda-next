@@ -39,12 +39,14 @@ def spatial_pca(r):
     a,u=r['component32'],r['native-visit27']['components']
     check(a['fixture']==digest(ROOT/'assets/demo/ItalyBanks.geojson') and a['n']==261 and
           a['comparisons']>=9376 and a['maxError']<1e-12 and u['links']==1508,'Italy')
+    # The numeric control reverses SVD's sign. Current UI uses Eigen (population RMS).
+    scale=1 if r.recorded(27, 'native-visit27') else (261/260)**.5
     for field,i,b in zip(['PC2','PC2e'],[5,0],a['boxes']):
         z=u[field]
         check(z['field']==field==b['field'] and z['keys']==b['keys']==['224','385'] and
               z['method']=='box15' and z['index']==b['index']==i and z['counts'][i]==2 and
-              same(z['breaks'],b['cuts']),'Box Map')
-    check(all(abs(x+y)<1e-12 for x,y in zip(u['PC2']['breaks'],reversed(u['PC2e']['breaks']))),'mirrored signs')
+              same(z['breaks'],[v*scale for v in b['cuts']] if i==0 else b['cuts']),'Box Map')
+    check(all(abs(scale*x+y)<1e-12 for x,y in zip(u['PC2']['breaks'],reversed(u['PC2e']['breaks']))),'mirrored signs')
     for k,c,counts,keys in [('gearyLocal','pc',[222,14,19,3,3],'lowLow'),('gearyMulti','multi',[219,38,4],'negative')]:
         ui=u[k]
         check(ui['counts']==a['clusters'][c]==counts and ui['keys']==sorted(map(str,a[keys])) and

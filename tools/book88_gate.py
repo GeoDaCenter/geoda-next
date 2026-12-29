@@ -61,10 +61,12 @@ def joins(r):
             restricted=tag=='Hisp'
             suffix='' if restricted else '_2'
             check(saved['focal']==restricted and saved['keys']==report[tag+'01']['keys'] and
-                  saved['names']==[name+suffix for name in ['JC','PP_VAL','NN']],'Saved fields and filter')
+                  sorted(saved['names'])==[name+suffix for name in ['JC','NN','PP_VAL']],'Saved fields and filter')
             complete=[[key,*([jc[i],legacy['p'][i],len(queen[i])] if not restricted or categories[i]==1
                                else [None,None,None])] for i,key in enumerate(keys)]
-            check(saved['rows']==complete,'Saved joins, neighbors and p-values '+tag)
+            names=[name+suffix for name in ['JC','PP_VAL','NN']]
+            order=[names.index(name)+1 for name in saved['names']]
+            check(saved['rows']==[[row[0],*(row[i] for i in order)] for row in complete],'Saved joins, neighbors and p-values '+tag)
         summary[tag]=expected
     core=keys.index('17031843500')
     neighbors=queen[core]

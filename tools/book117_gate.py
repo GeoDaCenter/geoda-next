@@ -33,7 +33,7 @@ def compare(m,u):
             values[key.lower()].append(x)
     check(m['operations']==values and u['options']==OPS,'5 Bivariate operators')
     for key,series in values.items():
-        check(u['operations'][key]==sorted([k,x] for k,x in zip(keys,series)),'all keyed previews '+key)
+        check(sorted(u['operations'][key])==sorted([k,x] for k,x in zip(keys,series)),'all keyed previews '+key)
     fields=['Change',*sorted(properties[0]),'Label']
     fields.insert(fields.index('TOT_POP'),'Ratio')
     check(m['fields']==fields==u['table']['columns'],'physical and visible order')

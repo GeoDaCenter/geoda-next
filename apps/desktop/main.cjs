@@ -452,6 +452,12 @@ function sourceMode(e){
   return entry?.overlay?'overlay':entry?.database?.add||false;
 }
 const fromSource=e=>fromToolbar(e)||fromPanel(e,'connect');
+// Each Connect window has a new renderer. Retain only a lesson index in memory.
+let textbookLesson;
+ipcMain.on('remember-lesson',(event,index)=>{
+  if(fromPanel(event,'connect')&&Number.isSafeInteger(index)&&index>=0)textbookLesson=index;
+});
+ipcMain.handle('resume-lesson',event=>fromPanel(event,'connect')?textbookLesson:undefined);
 function dismissPanel(kind){
   const panel=panels.get(kind);
   if(panel&&!panel.window.isDestroyed())panel.window.destroy();

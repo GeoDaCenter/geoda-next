@@ -38,11 +38,12 @@ async function exerciseLisa27(kind,expected){
     }
   }else{
     await choose('#lisa27-variable','p_PHA00');
-    await choose('#lisa27-period','p_PHA10');
+    await choose('#lisa27-period',q('#lisa27-period option[value=p_PHA10]')?'p_PHA10':'1');
   }
   if(q('#lisa26-next'))await click('#lisa26-next');
   await choose('#lisa26-permutations','999');
-  await click('#lisa26-run');
+  if(q('#lisa26-show-significance')&&!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
+    await click('#lisa26-run');
   await wait(()=>stats()?.permutations===999&&q('[data-lisa-cluster="1"]'),'Cluster map');
   const {fields,counts,cuts,seed,center}=stats();
   if(counts.join()!==expected.join()||seed!==123456789)throw Error('Expected '+expected+' but got '+JSON.stringify(stats()));

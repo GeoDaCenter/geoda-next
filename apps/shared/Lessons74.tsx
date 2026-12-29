@@ -1,5 +1,4 @@
-import type {ModelResult} from './types.ts';
-import React,{useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useState} from 'react';
 import samples from './samples.json';
 import textbook from './textbook.json';
 import practice from './practice.json';
@@ -52,10 +51,19 @@ const css=`
 
 // Remember the exercise only inside this toolbar session. Do not persist
 // data filenames, search terms, active projects or inferred completion.
-let lastOpened: ModelResult | null=null;
+let lastIndex:number|undefined;
 export function Lessons74({onSample,onPractice,onClose}: { onSample: (...args: any[]) => any; onPractice: (...args: any[]) => any; onClose: () => void }){
   const language=useLanguage(),zh=language==='zh';
   const exercises=useMemo(()=>catalog(language),[language]);
+  const [opened,remember]=useState(lastIndex);
+  const lastOpened=opened===undefined?undefined:exercises[opened];
+  useEffect(()=>{
+    let current=true;
+    window.geo?.resumeLesson?.().then((index:number|undefined)=>{
+      if(current&&index!==undefined)remember(index);
+    });
+    return ()=>{current=false};
+  },[]);
   const [search,update]=useState('');
   const [chapter,filter]=useState('');
   const [choice,select]=useState(-1);
@@ -69,7 +77,10 @@ export function Lessons74({onSample,onPractice,onClose}: { onSample: (...args: a
   },[chapter,search,exercises]);
   const active=found.find(r=>r.index===choice)||found[0];
   function open(fn: (...args: any[]) => any,arg: string,close=true){
-    lastOpened=active;
+    if(!active)return;
+    lastIndex=active.index;
+    remember(active.index);
+    window.geo?.rememberLesson?.(active.index);
     if(close)onClose();
     fn(arg);
   }

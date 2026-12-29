@@ -8,8 +8,6 @@ async function project(){
     }
     throw Error(fn+' '+document.body.innerText.slice(-300));
   }
-  await wait(()=>q('#OPEN:enabled'));
-  q('#OPEN').click();
   await wait(()=>q('[data-source=File]'));
   q('[data-source=File]').click();
   await wait(()=>q('#classic-files'));
@@ -40,7 +38,7 @@ async function project(){
   await upload(xml,files,true);
   const periods=q('#classic-periods').textContent;
   q('#classic-open').click();
-  await wait(()=>!q('#classic-files')&&q('#theme-field option[value=a]')?.textContent.includes('Rate'));
+  if(!window.geo?.action)await wait(()=>!q('#classic-files')&&q('#theme-field option[value=a]')?.textContent.includes('Rate'));
   return {periods,rejected:3};
 }
 async function inspect(kind){
@@ -94,7 +92,8 @@ async function saveTime(){
 }
 
 async function visit137(h){
-  const report={passed:true,project:await h.toolbar(project)};
+  const report={passed:true,project:await h.connect(project)};
+  if(h.imported)await h.imported(4);
   for(const kind of ['timePlayer','weights22']){
     await h.open(kind,kind==='timePlayer'?'Time':'Tools');
     report[kind]=await h.study(inspect,kind);

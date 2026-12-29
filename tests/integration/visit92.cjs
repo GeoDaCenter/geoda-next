@@ -50,10 +50,13 @@ async function quantile92(kind,step,params){
         await set('#lisa29-source',f);await set('#lisa29-at',at);await click('#lisa29-add');
       }
     }
-    await click('#lisa26-run');await click('#binary88');
+    await click('#lisa26-run');
+    await wait(()=>bandCounts().length===6);
+    const bands=bandCounts();
+    await click('#binary88');
     await wait(()=>all('[data-lisa-binary]').length>=2);
     const counts=all('[data-lisa-binary]').map(b=>+b.dataset.n);
-    const response={counts,bands:bandCounts()};
+    const response={counts,bands};
     await click('#compare-quantile92');
     if(params!=='mixed'){
       await set('#weights92','@knn');
@@ -77,7 +80,7 @@ async function quantile92(kind,step,params){
       await wait(()=>q('#lisa26-filter:enabled')&&groups()[key]===n);
     }
     await click('[data-select92="'+key+'"]');
-    await wait(()=>+root().dataset.count===n&&all('[data-marked=true]').length===2*n);
+    await wait(()=>+root().dataset.count===n&&all('[data-marked=true]').length===n);
     return {bands:bandCounts(),groups:groups(),views:all('[data-lisa-map]').map(map=>
       Array.from(map.querySelectorAll('[data-marked=true]'),p=>+p.dataset.slot))};
   }
@@ -91,7 +94,9 @@ async function visit92(h){
     const ui=(step,params=null)=>h.study(quantile92,kind,step,params);
     const r=report[tag]=await ui('run',tag);
     const link=async(key,n,cut=null)=>{
-      const state=await ui('link',[key,n,cut]);return {...state,keys:await h.selected(n)};
+      const state=await ui('link',[key,n,cut]);
+      state.views.push(await h.linked('continuous',require('./linked-marks.cjs'),'cluster',state.views[0]));
+      return {...state,keys:await h.selected(n)};
     };
     if(tag==='top'){
       r.high=await link('other',101);

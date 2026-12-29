@@ -39,6 +39,7 @@ async function exercise128(step){
     await set('#lisa26-weights','');
     await click('#lisa26-next');
     await set('#lisa26-permutations','999');
+    if(!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
     await click('#lisa26-run');
     await wait(()=>stats()?.permutations===999);
     await click('#lisa26-random');
@@ -46,7 +47,7 @@ async function exercise128(step){
     const {counts,cuts,seed,ranges,fields}=stats();
     const map=type=>Array.from(document.querySelectorAll('[data-lisa-map='+type+'] path[data-slot]'),
       el=>[+el.dataset.slot,+el.dataset.category]).sort((a,b)=>a[0]-b[0]);
-    return {counts,cuts,seed,ranges,fields,cluster:map('cluster'),significance:map('significance'),shown:[+q('#lisa26-seed').value,+q('#lisa26-ranges').value]};
+    return {counts,cuts,seed,ranges,fields,cluster:map('cluster'),shown:[+q('#lisa26-seed').value,+q('#lisa26-ranges').value]};
   }
   if(step==='custom'||step==='free'){
     await set('#moran23-variable','INCPERCAP');
@@ -96,6 +97,14 @@ async function visit128(h){
     await h.open(kind,kind==='preferences'?'File':'Space');
     try{
       const result=await h.study(exercise128,step);
+      if(step==='local')result.significance=await h.linked('significance',async()=>{
+        for(let i=0;i<400;i++){
+          const paths=document.querySelectorAll('[data-linked-lisa] [data-lisa-map=significance] path[data-slot]');
+          if(paths.length===77)return Array.from(paths,el=>[+el.dataset.slot,+el.dataset.category]).sort((a,b)=>a[0]-b[0]);
+          await new Promise(done=>setTimeout(done,20));
+        }
+        throw Error('Missing Chicago significance map');
+      });
       if(capture)await h.capture(capture);
       return result;
     }finally{await h.close()}

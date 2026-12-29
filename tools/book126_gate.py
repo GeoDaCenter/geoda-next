@@ -16,8 +16,9 @@ IMAGES=[k+'126' for k in ['sections']]
 def lookup(r):
     item=r['native-visit126']
     guides=read(ROOT/'apps/shared/textbook.json')
+    translations=read(ROOT/'apps/shared/textbook.en.json')['lessons']
     def card(value):
-        choices=[v for v in guides if v[0]==value['chapter'] and v[2]==value['title']]
+        choices=[v for v in guides if v[0]==value['chapter'] and value['title'] in (v[2],translations[v[2]][0])]
         check(len(choices)==1 and choices[0][8]['sections']==value['numbers'],'chapter and sections')
     card(item['pick'])
     check('7.4.1.2' in item['pick']['numbers'] and item['pick']['chapter']=='1/7','exact section')

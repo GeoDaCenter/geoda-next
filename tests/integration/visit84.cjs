@@ -30,7 +30,7 @@ async function match84(step,argument){
   if(step==='adjust')return click('#bound84');
   if(step==='open'){
     await wait(()=>q('#lisa28-fields'));
-    await click('#lisa28-fields [data-clear-variables]');
+    if(q('#lisa28-fields [data-clear-variables]:enabled'))await click('#lisa28-fields [data-clear-variables]');
     for(const name of ['ChldPvt14','EP_CROWD','EP_UNINSUR'])await click('#lisa28-fields input[value="'+name+'"]');
     const epsg=q('#lisa28-epsg');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(epsg,'3435');

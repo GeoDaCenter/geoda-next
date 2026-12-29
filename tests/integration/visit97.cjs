@@ -19,8 +19,8 @@ async function drive97(step,arg){
     if(q(s).value!==value)throw Error('Wrong '+s);
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=File]');
-    if(window.geo?.drop)await click('#connect-file');
+    await click('[data-source=File]');
+    if(window.geo?.drop)q('#connect-file').click();
     else{
       const dataTransfer=new DataTransfer();
       const file=await fetch('/Chicago97.csv');
@@ -28,7 +28,8 @@ async function drive97(step,arg){
       dataTransfer.items.add(new File([await file.arrayBuffer()],'Chicago97.csv'));
       q('#connect-source').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
     }
-    return wait(()=>q('#csv-import'));
+    if(!window.geo?.drop)return wait(()=>q('#csv-import'));
+    return;
   }
   if(step==='row'){
     await wait(()=>body()?.rows[0]?.dataset.key==='12243012'&&body().closest('table').ariaBusy==='false');
@@ -116,8 +117,8 @@ async function exported({def,epsg,file}){
 }
 async function visit97(h){
   const result={passed:true};
-  await h.file(null,()=>h.toolbar(drive97,'open'));
-  result.defaults=await h.toolbar(csvTable17);
+  await h.file(null,()=>h.connect(drive97,'open'));
+  result.defaults=await h.csvPreview(csvTable17);
   await h.table(drive97,'row');
   for(const [layer,epsg] of [['degrees',4326],['feet',3435]]){
     await h.command('table-points');

@@ -19,16 +19,17 @@ async function drive101(step,arg){
     if(q(s).value!==value)throw Error('Wrong '+s);
   }
   if(step==='open'){
-    await click('#OPEN');await click('[data-source=File]');
+    await click('[data-source=File]');
     await set('#input-file82',arg.gml?'gml':'json');
-    if(window.geo?.drop)await click('#connect-file');
+    if(window.geo?.drop)q('#connect-file').click();
     else{
       const dataTransfer=new DataTransfer();
       const bytes=arg.gml?arg.text:await (await fetch('/'+arg.name)).arrayBuffer();
       dataTransfer.items.add(new File([bytes],arg.name));
       q('#connect-source').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
     }
-    return wait(()=>!q('#connect-source'));
+    if(!window.geo?.drop)return wait(()=>!q('#connect-source'));
+    return;
   }
   if(step==='rows'){
     await wait(()=>body()?.rows.length===77&&body().dataset.epoch!==arg.epoch&&body().closest('table').ariaBusy==='false');
@@ -73,13 +74,14 @@ async function drive101(step,arg){
   }
   const list=()=>all('#recent-files [data-recent]').map(b=>[b.dataset.recent,+b.dataset.rows,+b.dataset.epsg]);
   if(step==='list'){
-    await click('#OPEN');await click('[data-source=Recent]');
+    await click('[data-source=Recent]');
     await wait(()=>q('#recent-files[aria-busy=false]'));
     return list();
   }
   if(step==='reopen'){
-    await click('[data-recent="'+arg+'"]');
-    return wait(()=>!q('#connect-source'));
+    q('[data-recent="'+arg+'"]').click();
+    if(!window.geo?.drop)return wait(()=>!q('#connect-source'));
+    return;
   }
   if(step==='clear'){
     await click('[data-forget="'+arg+'"]');
@@ -87,7 +89,7 @@ async function drive101(step,arg){
     const kept=list();
     await click('#recent-clear');await wait(()=>q('#recent-empty'));
     const cleared=list();
-    await click('button[aria-label=Close]');
+    q('button[aria-label=Close]').click();
     return {kept,cleared};
   }
 }
@@ -100,23 +102,23 @@ async function visit101(h){
     epoch=report.epoch;
     result.loads.push({rows:report.rows,selection:await h.selected(1)});
   }
-  await h.file('geo',()=>h.toolbar(drive101,'open',{name:geo}));
+  await h.file('geo',()=>h.connect(drive101,'open',{name:geo}));
   await loaded(0);
   if(h.saveAs)await h.saveAs();else await h.toolbar(drive101,'saveAs');
   result.format=await h.table(drive101,'configure');
   await h.capture('gml3');
   const text=await h.file('save',()=>h.table(drive101,'save'));
   result.printed=inspect(text);
-  await h.file('gml',()=>h.toolbar(drive101,'open',{name:gml,gml:true,text:h.saveAs?null:text}));
+  await h.file('gml',()=>h.connect(drive101,'open',{name:gml,gml:true,text:h.saveAs?null:text}));
   await loaded(1);
   for(const [name,slot] of [[geo,2],[gml,3]]){
-    result.lists.push(await h.toolbar(drive101,'list'));
-    if(name===geo)await h.capture('recent','toolbar');
-    await h.toolbar(drive101,'reopen',name);
+    result.lists.push(await h.connect(drive101,'list'));
+    if(name===geo)await h.capture('recent','connect');
+    await h.connect(drive101,'reopen',name);
     await loaded(slot);
   }
-  result.lists.push(await h.toolbar(drive101,'list'));
-  result.clear=await h.toolbar(drive101,'clear',geo);
+  result.lists.push(await h.connect(drive101,'list'));
+  result.clear=await h.connect(drive101,'clear',geo);
   result.retained=await h.selected(1);
   return result;
 }

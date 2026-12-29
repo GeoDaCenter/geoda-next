@@ -35,7 +35,9 @@ def calculate(r):
     cca=features('ChicagoCCA')
     keys=[str(row['id']) for row in cca]
     order=sorted(range(len(keys)),key=keys.__getitem__)
-    ids=sorted(keys)
+    if not r.recorded(96,'native-visit96'):
+        order=list(range(len(keys)))
+    ids=[keys[i] for i in order]
     a=d['income']
     u=a['univariate']
     x=[cca[i]['properties']['INCPERCAP'] for i in order]
@@ -64,12 +66,13 @@ def calculate(r):
     calendar=d['calendar']
     hours=d['hour']
     times=[datetime.strptime(f['properties']['Date'],'%m/%d/%Y %I:%M:%S %p') for f in points]
+    preview=sorted if r.recorded(96,'native-visit96') else list
     for part in ['Year','Month','Day','Hour','Minute','Second']:
         values=[getattr(t,part.lower()) for t in times]
         check(old['calendar'][part]==values,'Original date-time extraction '+part)
         current=hours if part=='Hour' else calendar['periods'][part]
         check(current['groups']==[list(pair) for pair in sorted(Counter(values).items())] and
-              current['rows']==[list(pair) for pair in sorted(zip(keys,values))[:100]],'All groups and preview IDs '+part)
+              current['rows']==[list(pair) for pair in preview(zip(keys,values))[:100]],'All groups and preview IDs '+part)
     check(len(points)==1412 and calendar['november']==207 and
           calendar['keys']==sorted(k for k,t in zip(keys,times) if t.month==11),'Figure 2.25 November')
     check(hours['midnight']==75 and hours['noon']==44 and

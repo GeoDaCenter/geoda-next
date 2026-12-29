@@ -49,7 +49,8 @@ async function choose118(){
 }
 
 async function visit118(h,data){
-  await h.toolbar(open114);
+  await h.connect(open114);
+  if(h.imported)await h.imported(184);
   await h.toolbar(axes19);
   await h.open('map-custom-edit','Map');
   const copy=await h.study(edit98,'copy',xml.replace('>sanitation<','>infra<'));
@@ -61,10 +62,11 @@ async function visit118(h,data){
   await h.capture('profiles');
   await h.close();
   await h.load('Guerry',85);
-  await h.toolbar(paired102,'preview',saved.xml,data);
-  const items=await h.toolbar(choose118);
-  await h.capture('restore','toolbar');
-  await h.toolbar(paired102,'load','custom:IBEU & Services 2');
+  await h.connect(paired102,'preview',saved.xml,data);
+  const items=await h.connect(choose118);
+  await h.capture('restore','connect');
+  await h.connect(paired102,'load','custom:IBEU & Services 2');
+  if(h.imported)await h.imported(184);
   await h.toolbar(axes19);
   const last=await h.toolbar(exerciseLegend19,'custom:IBEU & Services 2','infra',0);
   last.keys=await h.selected(16);

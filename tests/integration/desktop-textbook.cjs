@@ -139,7 +139,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       if(!find('connect'))await js(getToolbar(),()=>document.querySelector('#OPEN').click());
       return js(await sourceReady(until),...args);
     },
-    async csv(...args){return js(await until(()=>find('csv'),'CSV preview'),...args);},
+    async csvPreview(...args){return js(await until(()=>find('csv'),'CSV preview'),...args);},
     source:async(...args)=>js(await sourceReady(until),...args),
     async capture(name,source){
       const frame=source==='csv'?await until(()=>find('csv'),'CSV preview'):source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();

@@ -74,7 +74,7 @@ async function run(ctx: ModelResult){
       await wait(()=>q('#connect-source[open]'),'Connect to Data Source');
       return invoke(fn,...args);
     },
-    csv:invoke,toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    csvPreview:invoke,toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
     linked:(_role:string,fn:(...args:any[])=>any,...args:any[])=>invoke(fn,...args),
     async capture(){},
     async mapFrame(){

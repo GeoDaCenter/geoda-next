@@ -32,9 +32,9 @@ async function drive57(step){
   }
   if(step==='transfer'||step==='coverage'||step==='missing'){
     await click('#layer-settings');
-    await wait(()=>q('#associate-summary'));
+    await wait(()=>q('#associate-summary')?.textContent.trim());
     if(step==='transfer'){
-      const result=q('#associate-summary').innerText;
+      const result=q('#associate-summary').textContent;
       await click('#associate-select');
       return result;
     }
