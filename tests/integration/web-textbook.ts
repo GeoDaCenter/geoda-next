@@ -47,6 +47,10 @@ function driver(ctx: ModelResult){
         opt().click();
       }
     },
+    async currentMapType(){
+      await ctx.settled();
+      window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'mapType'}));
+    },
     async open(cmd: string,section: string){
       await ctx.settled();
       await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);
@@ -62,7 +66,13 @@ function driver(ctx: ModelResult){
       if(q('.floating'))q('.floating button[title="Close window"]').click();
       await wait(()=>!q('.floating'),'close saved study');
     },
-    async close(){
+    async close(kind?: string){
+      // The second map remains open independently when the comparison closes.
+      if(kind==='compare'){
+        const peer=q('[data-study=mapOutput]');
+        peer.closest('.floating')!.querySelector<HTMLElement>('button[title="Close window"]')!.click();
+        await wait(()=>!peer.isConnected,'close second map');
+      }
       q('.floating button[title="Close window"]').click();
       await wait(()=>!q('.floating'),'close');
     },

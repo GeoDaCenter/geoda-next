@@ -16,11 +16,15 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   }
   const result=await visit({
     attached,
-    async overview(fn){
+    async overview(fn,[x,y]=['housing','sanitation'],...args){
       mapPanel('overviewVariables');
       const win=await until(()=>find('overview'),'Overview variables');
-      await js(win,fn);
-      await until(()=>getState().theme.x==='housing'&&getState().theme.y==='sanitation','Overview fields');
+      await js(win,fn,...args);
+      await until(()=>getState().theme.x===x&&getState().theme.y===y,'Overview fields');
+    },
+    async currentMapType(){
+      studies.open('categories',{method:'geoquantile',k:5});
+      await attached('categories');
     },
     async openStyles(){
       if(await js(getToolbar(),()=>!!document.querySelector('.map-tools')?.getClientRects().length))
@@ -109,6 +113,11 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
+    async secondMap(...args){
+      const child=await until(()=>[...studies.views.values()].find(v=>v.role==='second'&&v.ready&&
+        studies.views.get(v.sourceId)?.win===study),'second comparison map');
+      return js(child.win,...args);
+    },
     async parallel(...args){
       const child=await until(()=>[...studies.views.values()].find(v=>v.role==='localParallel'&&v.ready&&
         studies.views.get(v.sourceId)?.win===study),'linked PCP');
@@ -138,8 +147,14 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());
     },
-    async selected(n,expectedBins){
-      await until(()=>getState().selected===n&&evidence.at(-1).keys.length===n,'linked count '+n);
+    async selected(n,expectedBins,previousKeys){
+      // Two different pairs can have the same count. Wait for the frame
+      // that actually rendered this selection before recording its keys.
+      await until(()=>{
+        const keys=evidence.at(-1)?.keys;
+        return getState().selected===n&&keys?.length===n&&
+          (!previousKeys||keys.some(key=>!previousKeys.includes(key)));
+      },'linked count '+n);
       const {drawn,keys,bins}=evidence.at(-1);
       if(drawn!==3||(expectedBins?JSON.stringify(bins)!==JSON.stringify(expectedBins):bins.reduce((a,b)=>a+b,0)!==n))throw Error('Missed selection');
       return keys.slice().sort();
