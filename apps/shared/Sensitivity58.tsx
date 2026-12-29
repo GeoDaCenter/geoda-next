@@ -25,7 +25,7 @@ const css=`
 .sensitivity58 header button{margin-left:auto}
 .sensitivity58 p{margin:6px 0 0}
 `;
-function sets(a: ModelResult,b: ModelResult){
+function sets(a: ModelResult,b: ModelResult | null){
   const thresholds:{key:string;method:string;label:string;t?:number}[]=levels.map(t=>({key:String(t),method:'alpha',label:'p ≤ '+t,t}));
   if(!levels.includes(a.inference.alpha))
     thresholds.push({key:'custom',method:'alpha',label:'Custom',t:a.inference.alpha});
@@ -50,14 +50,14 @@ function sets(a: ModelResult,b: ModelResult){
 
 export function Sensitivity58({a,b,selected,onSelect,filter,method,close,disabled,extend}: {
   a: ModelResult;
-  b: any;
+  b: ModelResult | null;
   selected: number[];
   onSelect: SelectSlots;
-  filter: (...args: any[]) => any;
+  filter: (value: number | string, name: string) => void;
   method: string;
   close: () => void;
   disabled: boolean;
-  extend: (...args: any[]) => any;
+  extend: (slots: number[], name: string) => void;
 }){
   const rows=useMemo(()=>sets(a,b),[a,b]);
   const marked=new Set(selected);

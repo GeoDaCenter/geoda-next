@@ -9,11 +9,11 @@ import {usePlotText} from './locale.tsx';
 
 const clamp=(n: number)=>Math.max(0,Math.min(1,n));
 export function LisaLayoutPreview({scene,close,epoch,type,plotTitle,vector=false,mapTitle=false}: {
-  scene: any;
-  close: (...args: any[]) => any;
-  epoch: any;
-  type?: any;
-  plotTitle?: any;
+  scene: ModelResult;
+  close: () => void;
+  epoch: number;
+  type?: string;
+  plotTitle?: string | null;
   vector?: boolean;
   mapTitle?: boolean;
 }){

@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel} from './types.ts';
+import type {StudyData, ModelResult, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
 
 // The active layer and matrix names are managed by the same Weights Manager
@@ -10,14 +10,14 @@ import {embeddingRequest} from './embeddingWeights.mjs';
 import {usePlotText} from './locale.tsx';
 export function EmbeddingWeights({children,run,keys,points,third,iteration,pause,openWeights,data}: {
   children: React.ReactNode;
-  run: RunModel;
-  keys: any;
-  points: any;
-  third?: any;
-  iteration?: any;
-  pause?: any;
-  openWeights: any;
-  data: any;
+  run?: RunModel;
+  keys: string[];
+  points?: number[][];
+  third?: ModelResult;
+  iteration?: number;
+  pause?: () => void;
+  openWeights?: React.Ref<() => void>;
+  data?: StudyData;
 }){
   const t=usePlotText();
   const modal=useRef<HTMLDialogElement>(null);
@@ -44,7 +44,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
   const kernel=graph==='kernel';
   const name=custom??source+(kernel?' '+settings.kernel:graph==='knn'?' K'+settings.k+' distance':graph==='band'?' band':
     ' K'+k+(graph==='intersection'?' intersection':''));
-  const snapshot=React.useMemo(()=>({keys,points:third?points.map((p: number[],i: number)=>[...p,third[i]]):points}),[keys,points,third]);
+  const snapshot=React.useMemo(()=>({keys,points:third?points!.map((p: number[],i: number)=>[...p,third[i]]):points!}),[keys,points,third]);
   const valid=distance?(settings.method==='band'?(settings.threshold??0)>=0:
     Number.isInteger(settings.k)&&settings.k>=1&&settings.k<keys.length)&&
     (kernel||!inverse||Number.isInteger(power)&&power>=1&&power<=10):
@@ -64,14 +64,14 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
       if(distance){
         const request=embeddingRequest({...snapshot,source},{...settings,kind:graph,idField,name,
           ...(!kernel&&inverse?{power}:{})});
-        await run({model:'weights_edit',edit:{action:'create',...request}});
-        const {entries}=await run({model:'weights22',options:{action:'catalog'}});
+        await run!({model:'weights_edit',edit:{action:'create',...request}});
+        const {entries}=await run!({model:'weights22',options:{action:'catalog'}});
         const entry=entries.find((e: ModelResult)=>e.name===name.trim());
         report({name:name.trim(),...entry.summary});
       }else{
-        const result=await run({model:'cluster_tool',method:'embedding_weights',x:[],
+        const result=await run!({model:'cluster_tool',method:'embedding_weights',x:[],
           options:{...snapshot,neighbors:Number(k),graph:graph==='binary'?'knn':graph,ties}});
-        await run({model:'weights_edit',edit:{action:'create',kind:'gal',id:'__geoda_id',
+        await run!({model:'weights_edit',edit:{action:'create',kind:'gal',id:'__geoda_id',
           name:name.trim(),params:{text:result.gal}}});
         report({name:name.trim(),links:result.links,islands:result.islands});
       }
@@ -126,7 +126,7 @@ export function EmbeddingWeights({children,run,keys,points,third,iteration,pause
             {(data?.fields??Object.keys(data?.columns??{})).map((f: string)=><option key={f}>{f}</option>)}
           </select>
         </label>
-        {editing&&<Distance22 data={{keys}} embedding={snapshot} run={run} params={settings}
+        {editing&&<Distance22 data={{keys}} embedding={snapshot} run={run!} params={settings}
           onChange={next=>configure(next.method==='band'?{...next,k:undefined}:{...next,threshold:undefined})}/>}
         {!kernel&&<div className="abar">
           <label><input type="checkbox" data-embedding-inverse="" checked={inverse} onChange={e=>changeInverse({inverse:e.target.checked})}/>{t('Use inverse distance')}</label>

@@ -23,7 +23,7 @@ function histogram(rows: number[][],bins: {from: number; to: number; count: numb
   });
   const max=Math.max(1,...bins.map((b: ModelResult)=>b.count));
   const step=493/bins.length;
-  return bins.map(({from,to,count}: { from: any; to: any; count: number },i)=>{
+  return bins.map(({from,to,count}: { from: number; to: number; count: number },i)=>{
     const slots=[];
     for(let d=Math.ceil(from);d<to;d++)for(const slot of byDegree.get(d)||[])slots.push(slot);
     const h=235*count/max;
@@ -50,7 +50,7 @@ function Histogram(props: ModelResult){
 
 function BinStats({summary,entry}: { summary: ModelResult; entry: ModelResult }){
   const t=usePlotText();
-  const measures: [string,(bin:any)=>React.ReactNode][]=[
+  const measures: [string,(bin:ModelResult)=>React.ReactNode][]=[
     ['From',b=>tick(b.from)],['To',b=>tick(b.to)],['#obs',b=>b.count],
     ['% of total',b=>b.percent.toFixed(3)],['SD from mean',b=>b.sdFromMean.toFixed(3)]];
   return <div className="wm-bin-stats" data-sample-sd={summary.sampleSd}>
@@ -73,10 +73,10 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  axes: any;
-  barColor: any;
-  context: (...args: any[]) => any;
-  stats: any;
+  axes: ModelResult;
+  barColor: string;
+  context: (value: ModelResult) => void;
+  stats: ModelResult;
 }){
   const t=usePlotText();
   const bars=useMemo(()=>histogram(result.matrix.neighbors,summary.bins),[result,summary]);
@@ -87,7 +87,7 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
   const bin=summary.bins[hover!];
   const color=paper&&ink(paper.background);
   useHistogramExport(paper?.chart,paper?.epoch,paper?.owner,!!paper);
-  const brush=useBrush(bars,([a,b,c,d]: number[])=>bars.flatMap(({x,y,w,slots}: { x: number; y: number; w: any; slots: number[] })=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
+  const brush=useBrush(bars,([a,b,c,d]: number[])=>bars.flatMap(({x,y,w,slots}: { x: number; y: number; w: number; slots: number[] })=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
     {onSelect,onPreview,onCancel},(_: unknown,slot: number)=>bars[slot]?.slots||[]);
   return <><svg {...brush.bind} className="wm-chart" ref={paper?.chart} fill={color||undefined} color={color||undefined}
       style={paper?{background:paper.background,color}:undefined} viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
@@ -107,7 +107,7 @@ function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCance
       })}
       <line x1={53} x2={546} y1={278} y2={278} stroke="currentColor"/>
     </>}
-    {bars.map(({degree,x,y,w,h,slots,color}: { degree: any; x: number; y: number; w: any; h: any; slots: number[]; color: string },i)=>{
+    {bars.map(({degree,x,y,w,h,slots,color}: { degree: number; x: number; y: number; w: number; h: number; slots: number[]; color: string },i)=>{
       const count=slots.filter(i=>active.has(i)).length;
       const fill=barColor||color;
       return <g key={degree} data-degree={degree} data-n={slots.length} data-selected={count}>
@@ -197,12 +197,12 @@ function ConnectionMap(props: ModelResult){
 }
 
 function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}: {
-  geo: any;
-  viewport: any;
-  legend: any;
+  geo: ModelResult;
+  viewport: ModelResult;
+  legend: ModelResult;
   result: ModelResult;
   data: StudyData;
-  graph: any;
+  graph: boolean;
   display: ModelResult;
   selected: number[];
   onSelect: SelectSlots;

@@ -4,7 +4,7 @@ import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {pair102} from './project98.mjs';
 
-export function Classic102({onOpen,onClose,files}: {onOpen: (bytes: Uint8Array, classic: ModelResult) => Promise<unknown>; onClose: () => void; files?: File[] | null}){
+export function Classic102({onOpen,onClose,files}: {onOpen: (bytes: Uint8Array<ArrayBuffer>, classic: ModelResult) => Promise<unknown>; onClose: () => void; files?: File[] | null}){
   const t=usePlotText();
   const [state,update]=useState<Awaited<ReturnType<typeof pair102>> | null>(null),[pos,set]=useState(0);
   const [error,report]=useState(''),[busy,wait]=useState(false);

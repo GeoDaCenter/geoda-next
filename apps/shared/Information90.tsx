@@ -32,7 +32,7 @@ function Divergence({examples}: { examples: ModelResult[] }){
 }
 
 export function Information90({inspection:{conditional:d,slot},data,selected,onSelect}: {
-  inspection: any;
+  inspection: ModelResult;
   data: StudyData;
   selected: Set<number>;
   onSelect: SelectSlots;

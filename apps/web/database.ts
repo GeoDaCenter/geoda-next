@@ -6,7 +6,7 @@ import {createSession, rpc, version, readSpatial} from '../shared/sql-client.cjs
 function start() {
   const worker = new Worker('./sql-worker.js', {type:'module', name:'geoda-sql'});
   return rpc((message: string, buffers: ModelResult) => worker.postMessage(message, buffers),
-    () => worker.terminate(), (receive: (...args: any[]) => any, failed: (error: Event) => void) => {
+    () => worker.terminate(), (receive: (message: unknown) => void, failed: (error: Event) => void) => {
       worker.onmessage = event => receive(event.data);
       worker.onerror = worker.onmessageerror = failed;
     });
@@ -47,7 +47,7 @@ export function database(core: ModelResult, latest: ModelResult) {
   });
 }
 
-export async function readTable(file: File,sheet?: any){
+export async function readTable(file: File,sheet?: unknown){
   if(file.size>64*1024*1024)throw Error('Choose a table up to 64 MiB.');
   const bytes=new Uint8Array(await file.arrayBuffer());
   const data=await readSpatial(start,[{name:file.name,bytes}],{tabular:true,sheet});
@@ -55,7 +55,7 @@ export async function readTable(file: File,sheet?: any){
   return {sheet:data.sheet,types:data.types,dbf:data.dbf,text:data.csv.slice(0,65536),
     file:new File([data.csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'})};
 }
-export async function packageFile(bytes: BlobPart,layer: string,kind='gpkg'){
+export async function packageFile(bytes: BlobPart,layer: string | null,kind='gpkg'){
   const files=[{name:'database.'+kind,bytes}];
   let geojson,csv,options;
   if(kind==='gdb.zip'){
@@ -72,7 +72,7 @@ export async function packageFile(bytes: BlobPart,layer: string,kind='gpkg'){
   if(csv)return {file:new File([csv],name+'.csv',{type:'text/csv'}),options};
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }
-export async function convertSpatial(file: File | File[],layer?: any) {
+export async function convertSpatial(file: File | File[],layer?: unknown) {
   if(Array.isArray(file)){
     const {geojson}=await readSpatial(start,await spatialFiles(file),{preserveCrs:true});
     return new File([geojson],file[0].name.replace(/\.[^.]+$/,'.geojson'),{type:'application/geo+json'});

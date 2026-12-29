@@ -4,9 +4,9 @@ import {perimeter} from './LisaLayers.tsx';
 import {usePlotText} from './locale.tsx';
 
 const defaults={outlines:true,boundary:false,background:null};
-export function useLisaAppearance(shape: ModelResult,setShape: (...args: any[]) => any,status: ModelResult,setStatus: (...args: any[]) => any){
+export function useLisaAppearance(shape: ModelResult,setShape: (value: {} | null) => void,status: ModelResult,setStatus: (value: {} | null) => void){
   const [options,update]=useState(defaults);
-  function configure({shape,status,...style}: { shape: any; status: any; [attribute: string]: any }){
+  function configure({shape,status,...style}: { shape: string; status: string; [attribute: string]: unknown }){
     if(shape!==undefined)setShape(shape);
     if(status!==undefined)setStatus(status);
     if(Object.keys(style).length)update(previous=>{
@@ -28,8 +28,8 @@ export function useLisaPerimeter(geo: ModelResult,appearance: ModelResult,z: num
 }
 
 export function MapColors({appearance:{summary:o,configure},edit,areas=true}: {
-  appearance: any;
-  edit?: any;
+  appearance: ModelResult;
+  edit?: () => void;
   areas?: boolean;
 }){
   const t=usePlotText();

@@ -14,8 +14,8 @@ import { readExtent } from './Bounds77.mjs';
 // independent layer is prepared and Rust validates the full dataset.
 export function StandaloneGrid({epoch='empty',preset,client,close}: {
   epoch?: string;
-  preset: any;
-  client: any;
+  preset: ModelResult;
+  client: ModelResult;
   close: () => void;
 }){
   const stats={epoch,empty:true,rows:0,name:'Grid',project:{layers:[]}};
@@ -171,7 +171,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
     } catch(e) {setAsciiName('');setBounds(['','','','']);setError(errorMessage(e));}
     finally {setBusy(false);}
   }
-  const variable=(id: string,label: string,value: number,change: (...args: any[]) => any)=>(
+  const variable=(id: string,label: string,value: number,change: (name: string) => void)=>(
     <label>{t(label)}
       <select size={8} id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
         <option value="">{t('Choose variable…')}</option>

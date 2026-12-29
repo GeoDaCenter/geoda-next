@@ -41,7 +41,15 @@ function path(ctx: OffscreenCanvasRenderingContext2D, lines: number[][][], proje
   }
 }
 
-function paintTiles(ctx: OffscreenCanvasRenderingContext2D, { land, rivers, cities, palette, transport, roads, borders }: { land: any; rivers: any; cities: any; palette: any; transport: any; roads: any; borders: any }, projection: ReturnType<typeof transform>, dpi: number) {
+function paintTiles(ctx: OffscreenCanvasRenderingContext2D, { land, rivers, cities, palette, transport, roads, borders }: {
+  land: number[][][][];
+  rivers: number[][][];
+  cities: [[number, number], string][];
+  palette?: Record<string, number[]>;
+  transport?: number[][];
+  roads?: number[][][];
+  borders?: number[][][];
+ }, projection: ReturnType<typeof transform>, dpi: number) {
   const { width, height } = ctx.canvas;
   const color=(key: string,fallback: string)=>palette?'rgb('+palette[key].join(',')+')':fallback;
   ctx.fillStyle = color('water','#c1dded');
@@ -80,7 +88,7 @@ function paintTiles(ctx: OffscreenCanvasRenderingContext2D, { land, rivers, citi
   }
 }
 
-function paintLayer(ctx: OffscreenCanvasRenderingContext2D, { rows, polygons, colors }: { rows: number[][]; polygons: any; colors: any }, projection: ReturnType<typeof transform>, dpi: number, style?: any) {
+function paintLayer(ctx: OffscreenCanvasRenderingContext2D, { rows, polygons, colors }: { rows: number[][]; polygons: {slot: number; rings: number[][][]}[]; colors: number[][] }, projection: ReturnType<typeof transform>, dpi: number, style?: {radius?: number; visible: boolean; outline: number[]}) {
   const { width, height } = ctx.canvas;
   const color = (slot: number) => 'rgb(' + colors[slot].join(',') + ')';
   ctx.lineWidth = 1;
@@ -597,7 +605,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
   // At DPR >= 2 a highlight grows by >= 2.5 physical pixels. This covers the
   // entire old glyph with alpha 1 even at a 2 px derivative bound. The
   // top layer still draws all selected glyphs in stable source order.
-  function layered(target: ModelResult, texture: GPUTexture, encoder: GPUCommandEncoder, begin: (...args: any[]) => any, binding: GPUBindGroup, i: number, rect: number[], n: number, count: number, dirty: number[] | null | undefined) {
+  function layered(target: ModelResult, texture: GPUTexture, encoder: GPUCommandEncoder, begin: (texture: GPUTexture, index: number, load?: GPULoadOp) => GPURenderPassEncoder, binding: GPUBindGroup, i: number, rect: number[], n: number, count: number, dirty: number[] | null | undefined) {
     const [x, y, w, h] = rect;
     const { width, height } = texture;
     const key = [width, height, x, y, w, h, devicePixelRatio, params[(i*stride)/4+13]].join(',');
@@ -639,7 +647,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     }
     const pass = begin(surface, i, 'load');
     if (area) {
-      pass.setScissorRect(...area);
+      pass.setScissorRect(...area as [number, number, number, number]);
       pass.setBindGroup(0, binding, [i * stride]);
       pass.setPipeline(pipeline.highlight);
       pass.setIndexBuffer(indices, 'uint16');

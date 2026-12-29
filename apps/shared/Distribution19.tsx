@@ -147,15 +147,15 @@ function BinColumns({bins,format,t,digits,selected,onSelect,axes,unique}: {
   bins: ModelResult[];
   format: (value: number) => string;
   t: (label: string) => string;
-  digits: any;
+  digits: number;
   selected: number[];
   onSelect: SelectSlots;
-  axes: any;
-  unique: any;
+  axes: ModelResult;
+  unique: boolean;
 }){
   const set=new Set(selected);
   const linked=bins.map(b=>b.slots.reduce((n: number,s: number)=>n+Number(set.has(s)),0));
-  const rows: ReadonlyArray<readonly [string,(bin:any,index:number)=>React.ReactNode]>=[
+  const rows: ReadonlyArray<readonly [string,(bin:ModelResult,index:number)=>React.ReactNode]>=[
     [unique?'Value':'From',b=>b.label??format(b.lo)],
     ...(!unique&&!bins.some(b=>b.label)?[['To',(b: ModelResult)=>format(b.hi)] as const]:[]),
     ['# Obs.',b=>b.count],['% total',b=>format(b.percent)],
@@ -180,11 +180,11 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
   bins: (ModelResult & {slots:number[]})[];
   format: (value: number) => string;
   t: (label: string) => string;
-  digits: any;
+  digits: number;
   selected: number[];
   onSelect: SelectSlots;
-  markColor: any;
-  unique: any;
+  markColor: ModelResult;
+  unique: boolean;
 }) {
   const set = new Set(selected);
   return <div className="d19-data">
@@ -214,7 +214,7 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
 export function Distribution19({ state,owner,send,view, record, kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }: {
   state: ModelResult;
   owner: string;
-  send: (...args: any[]) => any;
+  send: (message: ModelResult) => void;
   view: ModelResult;
   record: RecordView;
   kind: string;
@@ -275,8 +275,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [binColumns, arrange] = useState(saved.binColumns??true);
   const [multicolor, colorBins] = useState(saved.multicolor??true);
   const [error, warn] = useState('');
-  const [response, setResponse] = useState<{request:typeof request; result?:any; base?:any; error?:string}>();
-  const exportPlot = useRef<any>(undefined);
+  const [response, setResponse] = useState<{request:typeof request; result?:ModelResult; base?:ModelResult | null; error?:string}>();
+  const exportPlot = useRef<{
+    (background?: string): Promise<Blob>;
+    (background: string | undefined, canvas: true): HTMLCanvasElement;
+    layout(title: string): ModelResult;
+  }>(undefined);
   const queue = useRef(Promise.resolve()), submit = useRef(run);
   submit.current = run;
   const temporal=useBoxSeries(dynamic&&panel!=='initial'?group:null,queue,submit);
@@ -374,12 +378,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       record?.([field],settings,summary);
       return;
     }
-    const bins=result.bins.map(({slots,...bin}: { slots: number[]; [attribute: string]: any },i: number)=>({...bin,category:i+1}));
-    const summary={...periods,...result.summary,bins,axes:result.scale};
+    const bins=result!.bins.map(({slots,...bin}: { slots: number[]; [attribute: string]: unknown },i: number)=>({...bin,category:i+1}));
+    const summary={...periods,...result!.summary,bins,axes:result!.scale};
     if(data.keys.length<=1000){
       // Use the exact Rust membership, including custom boundaries and gaps.
       const categories=Array(data.keys.length).fill(null);
-      result.bins.forEach((b: ModelResult,i: number)=>b.slots.forEach((j: number)=>{categories[j]=i+1;}));
+      result!.bins.forEach((b: ModelResult,i: number)=>b.slots.forEach((j: number)=>{categories[j]=i+1;}));
       const values=text?categories.map(n=>n===null?null:bins[n-1].label):data.columns[field];
       summary.outputs={keys:data.keys,values,categories,categoryCount:bins.length};
     }
@@ -394,12 +398,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   }, [kind,t,background,histogram,boxAxis,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
-    const {min,q1,median,q3,max} = result.summary;
-    const values = histogram ? result.bins.map((b: ModelResult)=>b.count) : [min,q1,median,q3,max];
-    onStatistics({kind, names:options.names, values, hinge, method:active, summary:result.summary});
+    const {min,q1,median,q3,max} = result!.summary;
+    const values = histogram ? result!.bins.map((b: ModelResult)=>b.count) : [min,q1,median,q3,max];
+    onStatistics({kind, names:options.names, values, hinge, method:active, summary:result!.summary});
   }, [options,current,onStatistics]);
 
-  function changeField(value: string,period?: any) {
+  function changeField(value: string,period?: unknown) {
     const chosen=time?.groups.find((g: ModelResult)=>g.name===value);
     const associated=chosen||groupOf(time,value);
     const start=associated?(period??(chosen?time.index:associated.fields.indexOf(value))):0;
@@ -449,8 +453,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
   </select>;
 
-  const canSeed=histogram&&current&&!unique&&result?.bins.length>=2&&result.bins.length<=10&&
-    result.bins.every((bin: ModelResult,i: number,list: ModelResult)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
+  const canSeed=histogram&&current&&!unique&&result?.bins.length>=2&&result!.bins.length<=10&&
+    result!.bins.every((bin: ModelResult,i: number,list: ModelResult)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
   const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
   const intervalsAction=histogram&&(<button disabled={text} data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
   return <WindowFrame heading={caption+' · '+periodTitle} pageLabel={t}
@@ -533,11 +537,11 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,periods:periodIds}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
-        {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
+        {baseField&&current&&response?.base&&<ClassificationComparison {...{result:result!,base:response.base,selected,onSelect:apply}}/>}
         {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
         {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && (binColumns?
-          <BinColumns {...{bins:result.bins,format,t,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
-          <IntervalTable {...{bins:result.bins,format,t,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}
+          <BinColumns {...{bins:result!.bins,format,t,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
+          <IntervalTable {...{bins:result!.bins,format,t,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}
         {showStats&&box&&<div className="box-stats">
           {[['Min',box.min],['Max',box.max],['Q1',box.q1],['Median',box.median],['Q3',box.q3],
             ['IQR',box.q3-box.q1],['Mean',box.mean],['SD',box.sd]].map(([label,value])=>
@@ -574,7 +578,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       }}/>}
     {['axis','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axis'}
       digits={panel==='axis'?axisDigits:digits} fixed={panel==='axis'?axisFixed:displayFixed}
-      apply={(n: number,f: string)=>{if(panel==='axis'){axisPrecision(n);setAxisFixed(f)}else{precision(n);setDisplayFixed(f)}}}
+      apply={(n,f)=>{if(panel==='axis'){axisPrecision(n);setAxisFixed(f)}else{precision(n);setDisplayFixed(f)}}}
       close={closePanel}/>}
     {field && (picking||panel==='intervals') && <PlotDialog className="d19-modal"
       title={t(picking?'Variable Settings':'Choose Intervals')} close={closePanel}>

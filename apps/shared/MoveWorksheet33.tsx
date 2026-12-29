@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, ModelResult, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
 
@@ -18,9 +18,9 @@ export function growthStatus(w: ModelResult,slots: number[]){
 }
 
 function Growth33({w,keys,selected,onSelect}: {
-  w: any;
-  keys: any;
-  selected?: any;
+  w: ModelResult;
+  keys: string[];
+  selected: Set<number>;
   onSelect?: SelectSlots;
 }){
   const slots=[...selected];
@@ -41,13 +41,13 @@ function Growth33({w,keys,selected,onSelect}: {
 }
 
 function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
-  w: any;
-  data?: any;
-  selected?: any;
+  w: ModelResult;
+  data: StudyData;
+  selected: Set<number>;
   onSelect?: SelectSlots;
   onCancel?: () => void;
   onPreview?: SelectSlots;
-  mode?: any;
+  mode: import('./types.ts').SelectionMode;
 }){
   const groups=[...new Set<number>(w.initial)].sort((a,b)=>a-b);
   const [target,change]=useState(groups[0]);
@@ -81,7 +81,7 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
   </>;
 }
 
-export function MoveWorksheet33({w,...props}: { w: ModelResult; [attribute: string]: any }){
+export function MoveWorksheet33({w,...props}: { w: ModelResult } & React.ComponentProps<typeof Boundary33> & { [attribute: string]: unknown }){
   const [opened,setOpen]=useState(false);
   return <details className="region-audit" data-worksheet="" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{w.graph?'Test a region against the bounds':'Compare boundary moves from the initial regions'}</summary>

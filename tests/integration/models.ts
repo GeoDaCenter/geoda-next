@@ -72,7 +72,7 @@ async function run(ctx: ModelResult) {
   await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
   await ctx.settled();
   check(ctx.boxes.length === 6, 'LISA workspace');
-  const report: Record<string,any> = { plots: {}, links: {}, existingViews: 7, teaching };
+  const report: {plots: ModelResult; links: ModelResult; existingViews: number; teaching: typeof teaching; translations?: ModelResult; advanced?: ModelResult; phase2?: ModelResult; [key: string]: unknown} = { plots: {}, links: {}, existingViews: 7, teaching };
   ctx.observeStudy((spec: ModelResult, result: ModelResult) => {
     report[spec.options?.robust ? spec.model + '_' + spec.options.robust : spec.model] = result;
   });
@@ -144,7 +144,7 @@ async function run(ctx: ModelResult) {
       kind === 'regression'
         ? [0]
         : models.length
-        ? report[kind].labels.flatMap((v: string | number, i: number) => (v === 1 ? [i] : []))
+        ? (report[kind] as {labels: number[]}).labels.flatMap((v: string | number, i: number) => (v === 1 ? [i] : []))
         : [answer.slot];
     if (!models.length) report.plots[kind] = { initial: answer.gpu };
     if (answer?.teaching) teaching.lessons[kind] = answer.teaching;

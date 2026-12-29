@@ -68,12 +68,12 @@ export function optionsForRun(params: ModelResult) {
 export function Parameters({ kind, params, change, columns, search59, data, labelFor=f=>f, manageWeights }: {
   kind: string;
   params: ModelResult;
-  change: (...args: any[]) => any;
+  change: (k: string, value: number | string) => void;
   columns: string[];
   search59?: ModelResult | false | null;
   data: StudyData | null;
   labelFor?: (field: string) => string;
-  manageWeights: any;
+  manageWeights: (() => Promise<void | ModelResult>) | undefined;
 }) {
   const t=usePlotText();
   const weights=data?.hasWeights?{...choices.weights,active:'Active spatial weights'}:choices.weights;
@@ -166,18 +166,18 @@ const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144
 export const swatch = (i: number) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
 export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors, fit=false, mapStyle }: {
-  data: any;
-  values: any;
-  selected?: any;
+  data: StudyData;
+  values: (number | string)[];
+  selected: Set<number>;
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  mode?: any;
-  medoids?: any;
+  mode: SelectionMode;
+  medoids?: number[];
   children?: React.ReactNode;
-  pointColors?: any;
+  pointColors?: string[] | undefined;
   fit?: boolean;
-  mapStyle?: any;
+  mapStyle?: ModelResult;
 }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const viewBox=useMemo(()=>{
@@ -203,11 +203,11 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
             'data-slot': i,
             'data-medoid': medoids?.includes(i) || undefined,
             'data-selected': selected.has(i),
-            fill: medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
+            fill: medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch((values[i] as number) - 1),
             stroke: selected.has(i)?'#ff7315':pointColors&&values[i]===0?'#8796a6':'white',
             strokeWidth: selected.has(i)?1.35:0.55,
             opacity: selected.size && !selected.has(i) ? 0.28 : 1,
-            onClick: (e: unknown) => onSelect?.([i], mode(e)),
+            onClick: (e: React.MouseEvent) => onSelect?.([i], mode(e)),
           };
           const title = (
             <title>
@@ -299,12 +299,12 @@ export function RegionAudit({ labelFor=f=>f, result, params, selected, onSelect,
 
 export function Playback({ epoch, iterationLog, result, children, comparison, index, set, pauseRef, exact }: {
   epoch: number;
-  iterationLog: any;
+  iterationLog: string | null;
   result: ModelResult;
   children: (points: number[][], iteration: number, pause: () => void) => React.ReactNode;
   comparison?: ((points: number[][]) => React.ReactNode) | null;
   index: number;
-  set: (...args: any[]) => any;
+  set: (index: number) => void;
   pauseRef: ModelResult;
   exact: (step: number) => void;
 }) {
@@ -409,7 +409,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
         <div style={{maxHeight:155,overflowY:'auto'}}>
           <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
             <thead><tr><th>{t('Iteration')}</th><th>{t('Error')}</th></tr></thead>
-            <tbody>{result.trace.map(({iteration,error}: { iteration: any; error: number })=>{
+            <tbody>{result.trace.map(({iteration,error}: { iteration: number; error: number })=>{
               const at=frames.findIndex((f: ModelResult)=>f.iteration===iteration);
               return <tr key={iteration} data-error-step={iteration}>
                 <td>{at<0 ? iteration : <button disabled={at>limit} aria-pressed={index===at}

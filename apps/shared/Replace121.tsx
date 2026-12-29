@@ -4,10 +4,10 @@ import React from 'react';
 
 export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
   columns: ModelResult[];
-  value: any;
-  onChange: (...args: any[]) => any;
-  undo: any;
-  restore: any;
+  value: string;
+  onChange: (name: string) => void;
+  undo: string;
+  restore: () => void;
   time: ModelResult;
 }){
   const t=usePlotText();
@@ -39,8 +39,8 @@ export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
 
 export function Confirm121({review,confirm,setConfirm,busy}: {
   review: ModelResult;
-  confirm: any;
-  setConfirm: (...args: any[]) => any;
+  confirm: string;
+  setConfirm: (name: string) => void;
   busy: boolean;
 }){
   const t=usePlotText();

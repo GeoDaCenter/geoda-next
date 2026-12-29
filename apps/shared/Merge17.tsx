@@ -6,8 +6,8 @@ import {include,variables,dbfFields,fieldProblem} from './Merge17.mjs';
 export function MergeSettings({main, source, config, update}: {
   main: ModelResult;
   source: ModelResult;
-  config: any;
-  update: (...args: any[]) => any;
+  config: ModelResult;
+  update: (config: ModelResult) => void;
 }) {
   const t=usePlotText();
   const [left, setLeft] = useState<string[]>([]);
@@ -40,7 +40,7 @@ export function MergeSettings({main, source, config, update}: {
   function rename(index: number,field: string) {
     change({fields:fields.map((f: ModelResult,i: number)=>index===i?{...f,field}:f)});
   }
-  const problem=fieldProblem(main,config);
+  const problem=fieldProblem(main,config as {fields: ModelResult[]; stack: boolean; overwrite: boolean; dbf: boolean});
   const tooLong=fields.some((f: ModelResult)=>f.field.length>10);
   const available=!!source.name;
   const byKey=mode==='key';
@@ -125,7 +125,7 @@ export function MergeSettings({main, source, config, update}: {
       {fields.length>0 && <details className="tool-wide"
           open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some((f: ModelResult)=>conflicts(f.column)))}>
         <summary>{t('Output field names')} ({fields.length})</summary>
-        {fields.map(({column,field}: { column: any; field: string },i: number)=><label key={column}>
+        {fields.map(({column,field}: { column: string; field: string },i: number)=><label key={column}>
           <span>{column}</span>
           <input value={field} data-merge-field={column} onChange={e=>rename(i,e.target.value)}/>
         </label>)}

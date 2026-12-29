@@ -2,8 +2,23 @@ import {errorMessage} from '../shared/errorMessage.ts';
 import type {ModelResult} from '../shared/types.ts';
 // Classic worker. WORKERFS exposes only the in-memory files provided below.
 // Use one isolated instance per conversion, with no user-supplied GDAL flags.
+interface Dataset {
+  type: string;
+  info?: LayerInfo;
+}
+interface LayerInfo {
+  driverShortName: string;
+  layers: ModelResult[];
+}
+interface VectorReader {
+  open(files: File[]): Promise<{datasets: Dataset[]}>;
+  ogrinfo(dataset: Dataset): Promise<LayerInfo>;
+  ogr2ogr(dataset: Dataset, args: string[], name: string): Promise<string>;
+  getFileBytes(file: string): Promise<Uint8Array>;
+}
+
 declare const self: DedicatedWorkerGlobalScope & {
-  initGdalJs(options: {useWorker:false; path:string}): Promise<any>;
+  initGdalJs(options: {useWorker:false; path:string}): Promise<VectorReader>;
   encodeVector(gdal:unknown, files:File[], target:string):Promise<unknown>;
 };
 importScripts('./gdal3.js');
@@ -31,7 +46,7 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
       if(layer===null)return self.postMessage({layers});
       const selected=layers.find((l: ModelResult)=>l.name===layer);
       if(selected?.tableOnly){
-        const fields=info.layers.find((l: ModelResult)=>l.name===layer).fields;
+        const fields=info.layers.find(l=>l.name===layer)!.fields;
         if(!fields?.length||fields.length>512)throw Error('Choose a table with 1–512 columns.');
         const max=Math.min(100000,Math.floor(8000000/fields.length));
         const types={Integer:'INTEGER',Integer64:'VARCHAR',Real:'DOUBLE',String:'VARCHAR',Date:'VARCHAR',Time:'VARCHAR',DateTime:'VARCHAR'};
@@ -45,11 +60,11 @@ self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{
         if(bytes.length>64*1024*1024)throw Error('Converted table exceeds 64 MiB.');
         const {features}=JSON.parse(new TextDecoder().decode(bytes));
         if(!features.length||features.length>max)throw Error('Choose 1–100,000 rows and at most eight million cells.');
-        const rows=features.map(({properties:p}: { properties: any })=>columns.map(([name]: [string])=>p&&Object.hasOwn(p,name)?p[name]:null));
+        const rows=features.map(({properties:p}: { properties: Record<string, unknown> | null })=>columns.map(([name]: [string])=>p&&Object.hasOwn(p,name)?p[name]:null));
         return self.postMessage({columns,rows});
       }
       if(!selected?.crs)throw Error('Select a feature layer with a supported EPSG code.');
-      info.layers=[info.layers.find((l: ModelResult)=>l.name===layer)];
+      info.layers=[info.layers.find(l=>l.name===layer)!];
     }else if(info.driverShortName!=='MapInfo File')throw Error('Expected MapInfo data.');
     const p=info.layers[0]?.geometryFields?.[0]?.coordinateSystem?.projjson;
     let epsg=p?.id?.authority==='EPSG'?p.id.code:undefined;

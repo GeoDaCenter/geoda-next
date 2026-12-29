@@ -10,7 +10,7 @@ import {pcaReportFile,transformLabels,pc,number,scoreSteps,summarizeInput,report
 const pct = (n: number) => (100*n).toFixed(2)+'%';
 
 
-export function PcaSettings({solver,transform,onOptions}: { solver: any; transform: any; onOptions: (...args: any[]) => any }) {
+export function PcaSettings({solver,transform,onOptions}: { solver: string; transform: string; onOptions: (value: {solver: string; transform: string}) => void }) {
   const t=usePlotText();
   return <>
     <label style={{marginTop:12}}>{t('Method')}
@@ -26,7 +26,7 @@ export function PcaSettings({solver,transform,onOptions}: { solver: any; transfo
   </>;
 }
 
-export function PcaAxes({axes,setAxes,fields}: { axes: number[]; setAxes: (...args: any[]) => any; fields: string[] }) {
+export function PcaAxes({axes,setAxes,fields}: { axes: number[]; setAxes: (slots: number[]) => void; fields: string[] }) {
   const t=usePlotText();
   return <div className="abar">
     {axes.map((selected,index)=><label key={index}>{t(index?'Y axis':'X axis')}
@@ -42,7 +42,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
   fields: string[];
   labelFor: (field: string) => string;
   result: ModelResult;
-  transform: any;
+  transform: string;
   onSelect: SelectSlots;
 }){
   const t=usePlotText();
@@ -72,7 +72,7 @@ function ScoreWorksheet({data,fields,labelFor,result,transform,onSelect}: {
     <div style={{overflow:'auto'}}><table aria-label={t('Score calculation')}>
       <thead><tr><th>{t('Variable')}</th><th>{t('Value')}</th><th>{t(result.pca.solver==='Eigen'?'RMS-scaled input':transformLabels[transform as keyof typeof transformLabels])}</th>
         <th>{t('Loading')}</th><th>{t('Product')}</th><th>r²</th></tr></thead>
-      <tbody>{rows.map(({field,value,input,loading,product,r2}: { field: string; value: any; input: any; loading: boolean; product: any; r2: any })=>
+      <tbody>{rows.map(({field,value,input,loading,product,r2}: { field: string; value: string; input: ModelResult; loading: boolean; product: ModelResult; r2: number })=>
         <tr key={field} data-score-name={field} data-score-r2={r2} data-score-product={product}>
           <th scope="row">{labelFor(field)}</th>
           {[value,input,loading,product].map((v,i)=><td key={i} title={String(v)}>{number(v)}</td>)}
@@ -93,7 +93,7 @@ export function PcaResults({epoch,reports,fields,labelFor=f=>f,options,run,fit,r
   options: ModelResult;
   run: RunModel;
   fit: ModelResult;
-  reversed: any;
+  reversed: number;
   data: StudyData;
   result: ModelResult;
   onSelect: SelectSlots;
@@ -264,7 +264,7 @@ export function ContributionPlot({fields,data,labelFor=f=>f,result,selected,inde
     <button data-bottom-decile="" onClick={()=>onSelect(bottom,'replace')}>{t('Select bottom 10%')} ({bottom.length})</button>
     <svg viewBox="0 0 500 220" aria-label={t('Standardized contributors')}>
       <path d="M68 112H432" stroke="#99afbd" strokeDasharray="3 4"/>
-      {top.map(({name,squared}: { name: string; squared: any },i)=><g key={name}>
+      {top.map(({name,squared}: { name: string; squared: number },i)=><g key={name}>
         <line x1={x(i)} x2={x(i)} y1={30} y2={194} stroke="#7394a6"/>
         <text x={x(i)} y={18} fontSize={11} textAnchor="middle" fill="currentColor">{labelFor(name)}</text>
         <text x={x(i)} y={211} fontSize={11} textAnchor="middle" fill="currentColor">{pct(squared)}</text>

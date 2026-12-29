@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {StudyData, ModelResult} from './types.ts';
 import React from 'react';
 import { Distance22 } from './Distance22.tsx';
 
@@ -7,7 +7,7 @@ const shapes={
   epanechnikov:['Epanechnikov','¾ (1 − z²)'],quartic:['Quartic','15/16 (1 − z²)²'],
   gaussian:['Gaussian','exp(−z² / 2) / √(2π)']
 };
-export function Advanced22({params,onChange,...props}: { params: ModelResult; onChange: (...args: any[]) => any; [attribute: string]: any }){
+export function Advanced22({params,onChange,...props}: { params: ModelResult; onChange: (value: ModelResult) => void; data: StudyData; [attribute: string]: unknown }){
   const {data}=props;
   const {family='inverse',kernel='epanechnikov',bandwidth='manual',diagonal=false,power=1}=params;
   const inverse=family==='inverse';

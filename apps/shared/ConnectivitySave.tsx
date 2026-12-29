@@ -24,11 +24,11 @@ export function StudySelection({state,run,close}: { state: ModelResult; run: Run
 export function ConnectivitySave({selection,study,name,selected,revision,run,close}: {
   selection: boolean;
   study?: boolean;
-  name: any;
-  selected: any;
-  revision: any;
+  name: string;
+  selected: number;
+  revision: number;
   run: RunModel;
-  close: (...args: any[]) => any;
+  close: () => void;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
   const [field,setField]=useState(selection?'SELECTED':'NUM_NBRS');

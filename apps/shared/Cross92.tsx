@@ -1,10 +1,10 @@
-import type {ModelResult, RunModel} from './types.ts';
+import type {SelectSlots, ModelResult, RunModel} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useState,useMemo} from 'react';
 import {screen} from './lisa26.mjs';
 import {Knn28} from './Neighbor28.tsx';
 
-const weightTitle=(name: string,k?: any)=>name==='@knn'?k+' nearest neighbors':name==='@rook'?'Rook':name||'Queen';
+const weightTitle=(name: string,k?: unknown)=>name==='@knn'?k+' nearest neighbors':name==='@rook'?'Rook':name||'Queen';
 const category=(result: ModelResult)=>{
   const low=(x: ModelResult)=>x.at<=x.k/2;
   const [x,y]=result.breaks;
@@ -14,14 +14,14 @@ const category=(result: ModelResult)=>{
 const weightOptions=(names: string[])=>[...new Set(['','@rook','@knn',...names])];
 
 export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...props}: {
-  Panel: any;
+  Panel: typeof import('./Lisa26.tsx').Panel;
   run: RunModel;
   name: string;
   weightNames: string[];
   knn: ModelResult;
-  execute: (...args: any[]) => any;
+  execute: (callback: () => void) => void;
   disabled: boolean;
-  [attribute: string]: any;
+  geo: ModelResult; keys: string[]; selected: number[]; onSelect: SelectSlots; result: ModelResult; view: ModelResult; [attribute: string]: unknown;
 }){
   const {result,view,onSelect}=props;
   const multi=result.fields.length>1&&!result.noColocation;

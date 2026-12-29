@@ -24,7 +24,7 @@ export function scoreMap(hierarchy: ModelResult,layer: keyof typeof labels){
 }
 
 export function ScoreLegend({score,selected,onSelect,mode}: {
-  score: any;
+  score: ModelResult;
   selected: Set<number>;
   onSelect: SelectSlots;
   mode: SelectionMode;
@@ -56,9 +56,9 @@ export function ZoomTree({width,children}: { width: number; children: React.Reac
   const t=usePlotText();
   const ref=useRef<SVGSVGElement>(null);
   const [view,set]=useState({z:1,x:0,y:0});
-  const zoom=(ratio: number,at?: any)=>set(old=>{
+  const zoom=(ratio: number,at?: DOMPoint)=>set(old=>{
     const z=Math.min(16,Math.max(1,old.z*ratio));
-    const anchor=(span: number,key: string)=>{
+    const anchor=(span: number,key: "x" | "y")=>{
       const p=at?at[key]:old[key as keyof typeof old]+span/(2*old.z);
       return Math.max(0,Math.min(span-span/z,p-(p-old[key as keyof typeof old])*old.z/z));
     };

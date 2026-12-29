@@ -1,4 +1,4 @@
-import type {ModelResult, SelectSlots} from './types.ts';
+import type {StudyData, ModelResult, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {Regions,swatch} from './Advanced.tsx';
 
@@ -6,14 +6,14 @@ const fmt=(x: number)=>x.toFixed(6);
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function Coordinates99({data,result,selected,onSelect,onPreview,onCancel,unit,show,view}: {
-  data: any;
-  result: any;
-  selected: any;
+  data: StudyData;
+  result: ModelResult;
+  selected: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
   unit: string;
-  show: any;
+  show: (value: number) => void;
   view: number;
 }){
   const active=new Set(selected),z=result.scaled;

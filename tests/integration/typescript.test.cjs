@@ -58,6 +58,16 @@ test('Strict coverage rejects weakened compiler options and unchecked sources', 
     assert.throws(() => check({[flag]:false}), new RegExp('Disabled options: ' + flag));
   assert.throws(() => check({noCheck:true}), /Disabled options: type checking/);
   assert.throws(() => check({}, ['apps/data.ts']), /view\.tsx/);
+  write('apps/data.ts', 'export const any = "any"; // any');
+  assert.equal(check(), 2);
+  for (const bad of ['type Items = Array<any>', 'const f = (x: any) => x', 'const x = 0 as any', 'type Row = { [key:string]: any }']) {
+    write('apps/data.ts', bad);
+    assert.throws(() => check(), /Explicit any types at\napps[\\/]data\.ts:1:/);
+  }
+  write('apps/data.ts', 'export const data = 1;');
+  fs.mkdirSync(path.join(root, 'apps/shared'));
+  write('apps/shared/types.ts', 'export interface ModelResult { [field: string]: any; bad: any }');
+  assert.throws(() => check(), /Explicit any types at/);
   write('apps/view.tsx', '// @ts-nocheck\nexport const view = 1;');
   assert.throws(() => check(), /File-level type checking disabled/);
   write('apps/legacy.jsx', 'export const legacy = 1;');
@@ -93,4 +103,45 @@ test('Worker accepts null for begin and dropped previews but requires study data
   const missing = client.command({op:'study'});
   worker.reply(null);
   await assert.rejects(missing, /Missing worker reply for study/);
+});
+
+test('Worker recovery checks the layer stack and replays the last selection', async () => {
+  const bundle = buildSync({
+    entryPoints:['apps/web/client.ts'], bundle:true, write:false, format:'cjs',
+  });
+  const entry = {exports:{}};
+  const project = {layers:[{visible:true, opacity:1}], camera:[0,0,1], background:true};
+  const scene = {rowCount:2, keys:['a','b'], theme:{}, project};
+  let replayLayers = [];
+  const workers = [];
+  class FakeWorker {
+    constructor() {
+      workers.push(this);
+      queueMicrotask(() => this.onmessage({data:{ready:{dedicated:true, wasm:true}}}));
+    }
+    terminate() { this.terminated = true; }
+    postMessage({id, message}) {
+      const result = {epoch:'1'};
+      switch (message.op) {
+        case 'open':
+          result.scene = workers.length === 1 ? scene : {...scene, project:{...project, layers:replayLayers}};
+          result.selected = Uint32Array.of(1);
+          break;
+        case 'theme': result.scene = {...scene}; break;
+        case 'layer': result.project = project; break;
+        case 'recover': result.selected = message.slots; break;
+        default: throw Error('Unexpected operation ' + message.op);
+      }
+      queueMicrotask(() => this.onmessage({data:{id, result}}));
+    }
+  }
+  new Function('module', 'Worker', bundle.outputFiles[0].text)(entry, FakeWorker);
+  const client = await entry.exports.connect();
+  await client.open([]);
+  await assert.rejects(client.restore(), /source layers changed/);
+  assert.equal(workers[1].terminated, true);
+  replayLayers = project.layers;
+  const restored = await client.restore();
+  assert.deepEqual(Array.from(restored.selected), [1]);
+  assert.equal(client.workerInfo().restarts, 2);
 });

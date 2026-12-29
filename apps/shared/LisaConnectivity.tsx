@@ -21,7 +21,7 @@ export function useLisaConnectivity(){
   return {options,configure};
 }
 
-export function ConnectivityMenu({state:{options:o,configure},defaults=initial}: { state: ModelResult; defaults?: any }){
+export function ConnectivityMenu({state:{options:o,configure},defaults=initial}: { state: ModelResult; defaults?: ModelResult | null }){
   const t=usePlotText();
   function toggle(key: string,label: string,disabled=false){
     return <label><input type="checkbox" data-connect={key} checked={o[key]} disabled={disabled}
@@ -49,22 +49,22 @@ export function ConnectivityMenu({state:{options:o,configure},defaults=initial}:
   </>;
 }
 
-export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: number[],hover: number | null,split: boolean,z: number){
+export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: number[],hover: number | null,split: ModelResult | null | undefined | boolean,z: number){
   const {options:o,configure}=display.connectivity;
   const [loaded,receive]=useState<ModelResult | null>(null);
-  const live=useRef<any>(undefined);
+  const live=useRef<ModelResult | null>(undefined);
   live.current=display;
   const enabled=!split&&(o.showGraph||o.showNeighbors);
   const key=JSON.stringify([display.epoch,display.graphSpec]);
   useEffect(()=>{
     if(!enabled||loaded?.key===key&&loaded.neighbors)return;
     let current=true;
-    const {name,params}=live.current.graphSpec;
-    live.current.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors,centers}: { neighbors: ModelResult; centers: ModelResult })=>{
+    const {name,params}=live.current!.graphSpec;
+    live.current!.run({model:'weights22',options:{action:'lisaGraph',name,params}}).then(({neighbors,centers}: { neighbors: ModelResult; centers: ModelResult })=>{
       if(params.centroids&&centers?.length!==neighbors.length)throw Error('Missing graph centers.');
       if(current)receive({key,neighbors,centers});
     }).catch((e: Error)=>{
-      if(current){live.current.warn?.(e.message);receive({key,error:e.message})}
+      if(current){live.current!.warn?.(e.message);receive({key,error:e.message})}
     });
     return ()=>{current=false};
   },[key,enabled]);
@@ -137,11 +137,11 @@ export function useLisaGraph(display: ModelResult,geo: ModelResult,selected: num
 // Map overlays pin a named matrix when the user enables them. The label in
 // the picker may follow the active matrix until then. A reset releases it.
 export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],centers,project,selected}: {
-  saved:any; run:(request:any)=>Promise<any>; epoch:string | number; activeWeights:string; weightNames?:string[];
+  saved:ModelResult; run:(request:ModelResult)=>Promise<ModelResult>; epoch:string | number; activeWeights:string; weightNames?:string[];
   centers?:number[][]; project?:(point:[number,number])=>number[]; selected:Iterable<number>;
 }){
   const t=usePlotText();
-  const [settings,set]=useState(saved);
+  const [settings,set]=useState<ModelResult | undefined>(saved);
   const [hover,inspect]=useState<number | null>(null);
   const name=settings?.matrix||activeWeights||weightNames[0]||'';
   const available=weightNames.includes(name);
@@ -180,7 +180,7 @@ export function useMapGraph({saved,run,epoch,activeWeights,weightNames=[],center
     graph:enabled&&available&&ready?graph:null};
 }
 
-export function graphMark(graph: ModelResult,i: number,selected: number[],props: ModelResult){
+export function graphMark(graph: ModelResult,i: number,selected: Set<number> | number[],props: ModelResult){
   if(!graph)return props;
   const {fill,stroke,width,opacity,linked}=graph.symbol(i,selected,props.fill,props.stroke,props.strokeWidth);
   return {...props,fill,stroke,strokeWidth:width,opacity:graph.hidden?0:opacity,'data-neighbor':linked};

@@ -20,11 +20,11 @@ export function mapPeriods(fields: string[],time: ModelResult,options: ModelResu
 }
 
 export function MapPeriod({period,time,index,select,change}: {
-  period: any;
+  period: ModelResult;
   time: ModelResult;
   index: number;
-  select: (...args: any[]) => any;
-  change: (...args: any[]) => any;
+  select: (name: string) => void;
+  change: (key: string, value: string | boolean | undefined) => void;
 }){
   const {group,field,synced,syncKey,referenceKey,method,reference}=period;
   if(!group)return null;

@@ -12,10 +12,10 @@ function label(part: string,value: number,t: (text: string) => string){
 }
 
 export function Calculation96({profile,active,ready,select}: {
-  profile: any;
+  profile: ModelResult;
   active: ModelResult;
-  ready: any;
-  select: (...args: any[]) => any;
+  ready: boolean;
+  select: (slots: number[]) => void;
 }) {
   const t=usePlotText();
   const {part,stats,missing,groups,low,high,emptyDate}=profile;

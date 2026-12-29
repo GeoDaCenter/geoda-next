@@ -44,7 +44,7 @@ async function run(ctx: ModelResult) {
       },
       async open(menu: string, kind: string) {
         const title = await click(menu, kind);
-        return async (...args: any[]) => {
+        return async (...args: unknown[]) => {
           const value = await inspect(kind, ...args);
           if (args[0] === 'run') check(title === value.title, 'menu path');
           return value;
@@ -75,7 +75,7 @@ async function run(ctx: ModelResult) {
         await frame();
         return tr.dataset.key;
       },
-      async close(drive: (...args: any[]) => any) {
+      async close(drive: (action: string) => unknown) {
         await drive('close');
         await until(() => !q('[data-study]'), 'close window');
       },

@@ -18,13 +18,13 @@ const css=`
 
 // Keep the original observation slots for both directions of brushing.
 export function Connected54({summary,view,result,data,selected,onSelect,change,close,busy}: {
-  summary: any;
+  summary: ModelResult;
   view: ModelResult;
   result: ModelResult;
   data: StudyData;
   selected: number[];
   onSelect: SelectSlots;
-  change: (...args: any[]) => any;
+  change: (mutual?: boolean) => void;
   close: () => void;
   busy: boolean;
 }){

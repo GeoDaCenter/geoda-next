@@ -53,7 +53,7 @@ export function Reachability51({data,result:r,o,selected,onSelect,...link}: {
   o: ModelResult;
   selected: Set<number>;
   onSelect: SelectSlots;
-  [attribute: string]: any;
+  [attribute: string]: unknown;
 }){
   const {neighbors,parents,distances,trace}=r.inspection;
   const {keys}=data,n=keys.length,small=n<=15;
@@ -76,7 +76,7 @@ export function Reachability51({data,result:r,o,selected,onSelect,...link}: {
   const route=step==null?chain(parents[source],to):[];
   const directions=parents[source].flatMap((j: number,i: number)=>j!=null&&source!==i?[i]:[]);
   const metric=Math.max(r.core[source],r.core[to],distances[source][to]);
-  const point=(name: string,value: number,change: (...args: any[]) => any)=><label>{name}
+  const point=(name: string,value: number,change: (index: number) => void)=><label>{name}
     <select aria-label={name+' point'} value={value} onChange={e=>{move(null);change(+e.target.value)}}>
       {keys.map((key: string,i: number)=><option key={i} value={i}>{key}</option>)}
     </select></label>;

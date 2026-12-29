@@ -19,11 +19,11 @@ import refresh from '../../assets/icons/24x24/36.png';
 export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
   project: ModelResult;
   counts: ModelResult[];
-  onAdd: (...args: any[]) => any;
-  onInvert: (...args: any[]) => any;
+  onAdd: () => void;
+  onInvert: () => void;
   settings: () => void;
-  change: (...args: any[]) => any;
-  open: (...args: any[]) => any;
+  change: (action: string, value: unknown) => void;
+  open: () => void;
 }){
   const t=usePlotText();
   const {mapTool='select',camera,coverage,background}=project;
@@ -56,7 +56,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}: {
     window.addEventListener('geoda-map-options',open);
     return ()=>window.removeEventListener('geoda-map-options',open);
   },[spatial]);
-  function tool(id: string,icon: string,title: string,action: React.MouseEventHandler<HTMLButtonElement>,blocked: boolean,pressed?: any,text?: any){
+  function tool(id: string,icon: string,title: string,action: React.MouseEventHandler<HTMLButtonElement>,blocked: boolean,pressed?: boolean,text?: React.ReactNode){
     return <button type="button" id={'layer-'+id}
       aria-label={t(title)} title={id==='pan'?t('Pan')+' · '+t(mapPan.tip):t(
         id==='zoomIn'?'Zoom In · Drag a rectangle, or hold Shift to zoom out':

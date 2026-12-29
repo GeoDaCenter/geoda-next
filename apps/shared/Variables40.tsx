@@ -1,4 +1,4 @@
-import type {ModelResult} from './types.ts';
+import type {StudyData, ModelResult} from './types.ts';
 // GeoDa VariableSettingsDlg uses three or four independent list boxes.
 // The third list also sets the fourth. A subsequent color choice overrides it.
 import {groupOf,periodColumns} from './time20.mjs';
@@ -7,13 +7,13 @@ import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}: {
   kind: string;
-  data: any;
+  data: StudyData;
   columns: string[];
   initial: string[];
   apply: (fields:string[])=>void;
   cancel: () => void;
   facet?: string;
-  time: any;
+  time: ModelResult;
 }) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
   const t=usePlotText();
@@ -61,7 +61,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
       return (i: number)=>Number.isFinite(data.columns[name]?.[i]);
     });
     let valid=0;
-    for(let i=0;i<data.keys.length;i++)if(used.every((available: (...args: any[]) => any)=>available(i)))valid++;
+    for(let i=0;i<data.keys.length;i++)if(used.every((available: (index: number) => void)=>available(i)))valid++;
     return valid;
   },[values,data,condition]);
   const choose=(i: number,value: string)=>{

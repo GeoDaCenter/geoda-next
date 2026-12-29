@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, SelectSlots, RunModel} from './types.ts';
+import type {StudyData, ModelResult, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
@@ -8,13 +8,13 @@ import {counterpart123,cuts123,edgeId123} from './cuts123.mjs';
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
 
 export function TwinTrees123({result:r,options:o,onCompare,Overlay,data,run,selected,onSelect,onPreview,onCancel}: {
-  result: any;
-  options: any;
-  onCompare: (...args: any[]) => any;
-  Overlay: any;
-  data: any;
+  result: ModelResult;
+  options: ModelResult;
+  onCompare: (enabled: boolean) => void;
+  Overlay: typeof import('./Regional21.tsx').TreeOverlay;
+  data: StudyData;
   run?: RunModel;
-  selected: any;
+  selected: number[];
   onSelect?: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;

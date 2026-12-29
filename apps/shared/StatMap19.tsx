@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, RunModel, RecordView} from './types.ts';
+import type {SelectSlots, ModelResult, RunModel, RecordView} from './types.ts';
 import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
 import {useDark,displayMap} from './Appearance.tsx';
 import {LegendDock,useLegendClick} from './LegendDock.tsx';
@@ -49,23 +49,23 @@ import {Choices,Compare34,types73} from './Compare34.tsx';
 const format=(x: number)=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
 export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation:bindNavigation,navigationOverlay}: {
-  title: any;
-  layout: any;
-  style: any;
-  keys: any;
-  links: any;
-  selected: any;
-  values: any;
-  compare: boolean;
-  bars?: any;
-  method?: any;
-  sharedColors?: any;
-  tools?: any;
+  title: string;
+  layout: ModelResult;
+  style: ModelResult;
+  keys: string[];
+  links: { onSelect: SelectSlots; onPreview: SelectSlots; onCancel: () => void; shape?: string; };
+  selected: Set<number>;
+  values: number[];
+  compare?: boolean;
+  bars?: boolean;
+  method?: string;
+  sharedColors?: [ModelResult, React.Dispatch<React.SetStateAction<ModelResult>>];
+  tools?: ModelResult;
   settingsButton?: React.ReactNode;
-  backdrop?: any;
-  legendOrder?: any;
-  changeOrder?: any;
-  navigation?: any;
+  backdrop?: ModelResult;
+  legendOrder?: ModelResult;
+  changeOrder?: (order: number[]) => void;
+  navigation?: ReturnType<typeof useSvgNavigation>['bind'];
   navigationOverlay?: React.ReactNode;
 }){
   const t=tools?.t??((name: string)=>name),network=tools?.network;
@@ -76,12 +76,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const order=legendOrder??style.coOrder?.filter((i: number)=>!legend[i].hidden)??localOrder;
   const localColors=useState<ModelResult>({});
   const [colors,paint]=sharedColors||localColors;
-  const [hover,inspect]=useState<number | null>(null);
+  const [hover,inspect]=useState<number | string | null>(null);
   const [hovering,showHits]=useState<number[]>([]);
   const points=useMemo(()=>tools?.single&&!areas?pointPicker(locations):null,[tools?.single,locations,areas]);
   function mapHits(point: number[]){
-    const svg=navigation.ref.current as SVGSVGElement;
-    if(!svg||tools.stack.visible===false)return [];
+    const svg=navigation!.ref.current as SVGSVGElement;
+    if(!svg||tools!.stack.visible===false)return [];
     if(points)return points(point as [number,number],svg.getScreenCTM()?.a||1);
     const p=new DOMPoint(...point);
     return Array.from(svg.querySelectorAll<SVGPathElement>('path[data-slot]')).filter(path=>path.isPointInFill(p))
@@ -105,7 +105,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   }
   React.useLayoutEffect(()=>{
     if(!tools?.single)return;
-    return registerLisaMap(tools.epoch+'/'+tools.owner,'mapPick',{read({point,revision,shift}: { point: any; revision: string; shift: any }){
+    return registerLisaMap(tools.epoch+'/'+tools.owner,'mapPick',{read({point,revision,shift}: { point: number[]; revision: string; shift: ModelResult }){
       if(String(tools.revision)!==revision)throw Error('Selection changed. Read again.');
       const hits=mapHits(point);
       return {keys:(shift?hits:hits.filter(i=>!selected.has(i))).map(i=>keys[i]),matched:hits.length};
@@ -113,10 +113,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   });
   const hitTest=tools?.single?containsCenter:inside;
   const {bind,overlay}=useBrush(layout,
-    (box: ModelResult)=>radius?cartogramHits(layout,box,links.shape):locations.flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
+    (box: ModelResult)=>radius?cartogramHits(layout as {locations: number[][]; radius: number[]},box,links.shape):locations.flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
     radius||tools?.single?{...links,circleSelection:true}:links,
     radius?([x,y]: number[],slot: unknown,mode: string)=>{
-      const hits=cartogramHits(layout,[x,y,x,y],'circle');
+      const hits=cartogramHits(layout as {locations: number[][]; radius: number[]},[x,y,x,y],'circle');
       return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
     }:tools?.single?clickMap:(_,slot)=>slot==null?[]:[+slot]);
   const navigation=bindNavigation?.(bind);
@@ -141,7 +141,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const stack=tools?.stack;
   const mapAppearance={
     summary:{outlines:visual?.outlines,boundary:visual?.boundary,background:visual?.map_background},
-    configure:({outlines,boundary,background}: { outlines: any; boundary: any; background: any })=>tools.changeAppearance((old: ModelResult)=>({
+    configure:({outlines,boundary,background}: { outlines: ModelResult; boundary: ModelResult; background: ModelResult })=>tools!.changeAppearance((old: ModelResult)=>({
       ...old,
       ...(outlines!=null?{outlines,boundary:false}:{}),
       ...(boundary!=null?{boundary}:{}),
@@ -162,7 +162,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   },[navigation?.ref,tools?.resizeMap]);
   const output=style.cartogram?'Cartogram':tools?.single?'Map':null;
   function capture(){
-    if(tools.heat?.pending||tools.heat?.error||tools.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
+    if(tools!.heat?.pending||tools!.heat?.error||tools!.shapes?.ready===false||backdrop?.ready===false||network?.summary?.ready===false||stack?.ready===false)throw Error('Wait for the map to finish drawing.');
     const body=freezeMap((navigation?.ref??surface).current,visual.map_background,backdrop?.image);
     const rows=order.map((i: number)=>legendLabel(legendTheme,legend[i].label,compact,visual)+' ('+legend[i].count.toLocaleString('en-US')+')');
     const colors={...visual,colors:order.map(fill),categoryOutlines:order.map(stroke)};
@@ -171,7 +171,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       transparent&&!!backdrop?.underlay);
     return {body,legend:key,size:{width:1592,height:1106}};
   }
-  function render(part: string,size?: any,layout?: any,format='png'){
+  function render(part: string,size?: {width: number; height: number; dpi: number},layout?: ModelResult,format='png'){
     if(part==='legend')return legendPng(legendTheme,{...legendTheme.mapStyle,...visual},compact);
     if(!output)throw Error('Choose a ready plot with the requested output.');
     const scene=capture();
@@ -179,11 +179,11 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     return layoutImage(scene,{...layout,...dimensions},format);
   }
   usePlotPng(tools?.epoch,tools?.owner,!!legendTheme,render,
-    (part: string,size: number,layout: ModelResult)=>render(part,size,layout,'bmp'),(part: string,size: number,layout: ModelResult)=>render(part,size,layout,'svg'));
+    (part: string,size: {width: number; height: number; dpi: number},layout?: ModelResult)=>render(part,size,layout,'bmp'),(part: string,size: {width: number; height: number; dpi: number},layout?: ModelResult)=>render(part,size,layout,'svg'));
   async function image(copy: boolean){
     reportImageError('');
     try{
-      if(copy)await plotImage(true,render('plot'),tools.epoch,output);
+      if(copy)await plotImage(true,render('plot'),tools!.epoch,output);
       else showPreview(capture());
     }catch(e){reportImageError(errorMessage(e))}
   }
@@ -218,18 +218,18 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     pageLabel={tools?.t} pages={tools?.single?{...tools.pages,Color:<MapColors appearance={mapAppearance} areas={!!areas}/>} :tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
       {output&&<>
-        <button data-cart-copy={style.cartogram?'':undefined} data-map-copy={tools.single?'':undefined} onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
-        <button data-cart-image={style.cartogram?'':undefined} data-map-image={tools.single?'':undefined} onClick={()=>image(false)}>{t('Save Image As…')}</button>
+        <button data-cart-copy={style.cartogram?'':undefined} data-map-copy={tools!.single?'':undefined} onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
+        <button data-cart-image={style.cartogram?'':undefined} data-map-image={tools!.single?'':undefined} onClick={()=>image(false)}>{t('Save Image As…')}</button>
       </>}
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>{t('Clear Selection')}</button>
       <button onClick={()=>links.onSelect(keys.map((_: unknown,i: number)=>i).filter((i: number)=>!selected.has(i)),'replace')}>{t('Invert Selection')}</button>
     </>}>
     {imageError&&<small role="alert">{t(imageError)}</small>}
     {preview&&<div className="xp-root" style={{display:'contents'}}>
-      <LisaLayoutPreview vector mapTitle={tools.single} scene={preview} plotTitle={output} epoch={tools.epoch} close={()=>showPreview(null)}/>
+      <LisaLayoutPreview vector mapTitle={tools!.single} scene={preview} plotTitle={output} epoch={tools!.epoch} close={()=>showPreview(null)}/>
     </div>}
     {editing!=null&&legendTheme&&<LegendOptions independent allowBoundary={tools?.single&&!!areas} cartogram={style.cartogram} index={editing} theme={legendTheme} compact={compact}
-      apply={(next: ModelResult)=>{
+      apply={(next: ModelResult | null)=>{
         const {colors,order,...appearance}=next??{};
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
@@ -240,7 +240,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       {stack?.below.map((item: ModelResult)=>item.artwork)}
       {!tools?.heat?.top&&tools?.heat?.circles}
       {stack?.visible!==false&&locations.map(([cx,cy]: number[],i: number)=>{
-        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
+        const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop!.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
           stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',vectorEffect:tools?.single?'non-scaling-stroke':undefined,strokeWidth:(areas||radius) ? .55 : .95});
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
@@ -272,12 +272,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       </div>)}
     </div>
     </Dock>
-    {tools?.single&&tools.status&&<MapStatus {...{keys,selected,hover,hovering,t}}
+    {tools?.single&&tools.status&&typeof hover!=='string'&&<MapStatus {...{keys,selected,hover,hovering,t}}
       neighbors={network?.graph?.adjacency}
       value={hover==null||method==='themeless'?'':values?t(format(values[hover])):labelFor(classes[hover])}/>}
     {style.cartogram&&tools?.status&&<footer className="cart-status">
       {selected.size.toLocaleString()} / {keys.length.toLocaleString()} {t('selected')}
-      {hover!=null&&Number.isInteger(hover)&&<> · #{hover+1} ({format(values[hover!])}, {format(style.values[hover!])})</>}
+      {typeof hover==='number'&&Number.isInteger(hover)&&<> · #{hover+1} ({format(values[hover])}, {format(style.values[hover])})</>}
     </footer>}
   </WindowFrame>;
 }
@@ -288,7 +288,7 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
   meta: ModelResult;
   state: ModelResult;
   query: RunModel;
-  send: (...args: any[]) => any;
+  send: (value: ModelResult) => void;
   owner: string;
   record: RecordView;
   onClose: () => void;
@@ -300,8 +300,8 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
   const period=group?group.fields.indexOf(field):Math.min(lastPeriod,(time?.labels.length??1)-1);
   const columns=useMemo(()=>periodColumns(meta.fields,time,period),[meta.fields,time,period]);
   const [descending,sort]=useState(opts?.descending??false);
-  const [answer,receive]=useState<{settings:typeof settings; result?:any; error?:string}>();
-  const queue=useRef(Promise.resolve()),live=useRef<any>(undefined);
+  const [answer,receive]=useState<{settings:typeof settings; result?:ModelResult | null; error?:string}>();
+  const queue=useRef(Promise.resolve()),live=useRef<ModelResult | null>(undefined);
   live.current={query,record};
   const settings=useMemo(()=>({model:'statmap',method:'movie',x:[field],options:{descending}}),[field,descending]);
   useEffect(()=>{
@@ -310,10 +310,10 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const result=await live.current.query(settings);
+        const result=await live.current!.query(settings);
         if(!stale)receive({settings,result});
       }catch(e){
-        if(!stale){receive({settings,error:errorMessage(e)});live.current.record?.(null,null)}
+        if(!stale){receive({settings,error:errorMessage(e)});live.current!.record?.(null,null)}
       }
     });
     return ()=>{stale=true};
@@ -324,26 +324,26 @@ function Animation({meta,state,query,send,owner,record,onClose}: {
   return <div className="stat-view animation" data-study="movie" data-count={selected.size} data-revision={state.rev}
       data-slots={state.probe?JSON.stringify([...selected].sort((a,b)=>a-b)):undefined}>
     <style>{css}</style>
-    <Movie result={current?.result} fields={settings.x} keys={meta.keys} rev={state.rev} showSettings
+    <Movie result={current?.result!} fields={settings.x} keys={meta.keys} rev={state.rev} showSettings
       movieRevision={state.movieRevision} startPlaying={state.moviePlay} controls={{columns,group,time,period,choose:(f: string)=>{setPeriod(period);choose(f)},sort,onClose,error:current?.error}}
       {...{links,descending,selected,opts,record}}/>
   </div>;
 }
 
 function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,startPlaying,controls}: {
-  result: any;
-  keys: any;
-  links: any;
-  fields: any;
-  descending: any;
-  selected: any;
-  rev: any;
-  opts: any;
+  result: ModelResult | null;
+  keys: string[];
+  links: ModelResult;
+  fields: string[];
+  descending: boolean;
+  selected: Set<number>;
+  rev: ModelResult;
+  opts: ModelResult;
   record: RecordView;
-  showSettings: any;
-  movieRevision: any;
-  startPlaying?: any;
-  controls?: any;
+  showSettings: boolean;
+  movieRevision: ModelResult;
+  startPlaying?: ModelResult;
+  controls?: ModelResult;
 }){
   const field=fields[0];
   const t=usePlotText();
@@ -405,7 +405,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   },[playing,request,shown,frame,count,delay,loop,reverse]);
   if(!order&&!controls)return null;
   const slot=order?.[frame-1];
-  const change=(action: (...args: any[]) => any)=>{
+  const change=(action: () => void)=>{
     play(false);
     typeCutoff('');
     if(frame)show(frame);
@@ -493,11 +493,11 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
 
 function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outline}: {
   record: RecordView;
-  openSource: (...args: any[]) => any;
+  openSource: (name: string) => void;
   kind: string;
   state: ModelResult;
   owner: string;
-  send: (...args: any[]) => any;
+  send: () => void;
   query: RunModel;
   onClose: () => void;
   meta: ModelResult;
@@ -549,7 +549,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const profiles=state.theme?.profiles;
   const [periods,configure]=useState(()=>({sync:opts?.sync??false,syncSecond:opts?.syncSecond??false,
     reference:opts?.reference,secondReference:opts?.secondReference}));
-  const change=(key: string,value: boolean | undefined)=>configure(p=>({...p,[key]:value}));
+  const change=(key: string,value: string | boolean | undefined)=>configure(p=>({...p,[key]:value}));
   const mapsAtTime=mapPeriods(sources,time,{...periods,style,secondary},profiles);
   const x=mapsAtTime.map((p: ModelResult)=>p.field);
   function select(i: number,field: string){
@@ -572,7 +572,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   // a classification or the resolved time period changes.
   const settings=useMemo(()=>JSON.parse(settingsKey),[settingsKey]);
   const [data,display]=useState<ModelResult | null>(null),[error,fail]=useState(''),[busy,wait]=useState(false);
-  const live=useRef<any>(undefined),queue=useRef(Promise.resolve());
+  const live=useRef<ModelResult | null>(undefined),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const [shape,setShape]=useState(opts?.shape??'rectangle');
   const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(opts));
@@ -586,10 +586,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const stack=useLisaLayers({geo:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
   const shapes=useShapeLayers({epoch:state.epoch,geo:backdrop.layout,enabled:single,zoom:camera[2],
     data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find((l: ModelResult)=>l.active)?.name??'Map'},
-    run:query,display:shapeStyle,setDisplay:setShapeStyle});
+    run:query,display:shapeStyle!,setDisplay:setShapeStyle});
   const [heatStyle,setHeatStyle]=useState(()=>mapHeatStyle(single?opts:undefined)??mapHeatStyle()!);
   function readField(field: string){
-    const read=queue.current.then(()=>live.current.query({model:'statmap',method:'mapView',x:[field],options:{style:'geoequal',k:2}}));
+    const read=queue.current.then(()=>live.current!.query({model:'statmap',method:'mapView',x:[field],options:{style:'geoequal',k:2}}));
     queue.current=read.then(()=>{},()=>{});
     return read.then(result=>result.values);
   }
@@ -627,7 +627,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const active=useRef(false);
   function emit(phase: string,slots: number[]=[],mode='replace'){
-    live.current.send({owner,phase,slots,mode,base:live.current.rev});
+    live.current!.send({owner,phase,slots,mode,base:live.current!.rev});
     active.current=['start','preview'].includes(phase);
   }
   const links={
@@ -645,7 +645,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       if(choosing||match&&x.length<2)return;
       if(x.some((v: number)=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
-        const next=await live.current.query(settings);
+        const next=await live.current!.query(settings);
         if(settings.options.naturalSeed!=null&&next.breaks.length){
           const ramp=palette('sequential',next.breaks.length+1);
           next.legend=next.legend.map((item: ModelResult,i: number)=>ramp[i]?{...item,color:ramp[i]}:item);
@@ -795,10 +795,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
 }
 
 export function SaveCodes({save,close,match=false,output}: {
-  save: any;
-  close: (...args: any[]) => any;
+  save: (field: string) => void;
+  close: () => void;
   match?: boolean;
-  output?: any;
+  output?: ModelResult;
 }){
   const choice=match?'Coloc Indices':output?.label;
   const t=usePlotText(),[include,check]=useState(true);

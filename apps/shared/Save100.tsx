@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {StudyData, RunModel} from './types.ts';
+import type {ModelResult, StudyData, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
@@ -8,7 +8,7 @@ import React,{useState} from 'react';
 export function Save100({data,labels,raw,run,cancel}: {
   data: StudyData;
   labels: string[];
-  raw: any;
+  raw: ModelResult;
   run: RunModel;
   cancel: () => void;
 }) {

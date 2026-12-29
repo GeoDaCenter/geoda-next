@@ -11,7 +11,7 @@ export function TimeExport({state,query,close,initial}: {
   state: ModelResult;
   query: RunModel;
   close: () => void;
-  initial: any;
+  initial: string | boolean;
 }){
   const t=usePlotText();
   const {theme:{time},epoch,rev,activeWeights}=state;
@@ -21,7 +21,7 @@ export function TimeExport({state,query,close,initial}: {
   const [target,setTarget]=useDatabaseTarget(database,create);
   const [format,choose]=useState('csv'),[busy,wait]=useState(false),[weights,offer]=useState<ModelResult | null>(null);
   const [error,warn]=useState(''),[status,notify]=useState('');
-  const current=useRef<any>(undefined);
+  const current=useRef<string | number | null>(undefined);
   const version=JSON.stringify([epoch,String(rev),time,activeWeights,state.hasAnalysis]);
   current.current=version;
   React.useEffect(()=>()=>{current.current=null},[]);

@@ -5,15 +5,17 @@ import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
 import {schemes,coLegend} from './colocation.cjs';
 
+type CoSettings = { coScheme: string; coOrder: string[]; coColors: string[]; excludeCodes: number[] };
+
 export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
   columns: string[];
   x: string[];
-  choose: (...args: any[]) => any;
-  co: ModelResult;
-  configureCo: (...args: any[]) => any;
+  choose: (names: string[]) => void;
+  co: CoSettings;
+  configureCo: (value: CoSettings) => void;
   data: ModelResult | null;
   coloc: ModelResult | null;
-  editCo: (...args: any[]) => any;
+  editCo: (order: number[], colors: string[]) => void;
 }){
   const t=usePlotText();
   return <>
@@ -68,9 +70,9 @@ export function CoFields({columns,x,choose,co,configureCo,data,coloc,editCo}: {
 // immediately, even while the host is answering a previous request.
 export function CoDialog({run,close,open,integer}: {
   run: RunModel;
-  close: (...args: any[]) => any;
-  open: any;
-  integer?: any;
+  close: (enabled: boolean) => void;
+  open: (fields: string[], options: ModelResult) => void;
+  integer?: string[];
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null),query=useRef(run),queue=useRef(Promise.resolve());
   query.current=run;

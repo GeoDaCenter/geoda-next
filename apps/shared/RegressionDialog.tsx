@@ -13,7 +13,7 @@ import {regressionText} from './RegressionReport.tsx';
 function SaveResults({fit,columns,submit,cancel,t}: {
   fit: ModelResult;
   columns: string[];
-  submit: (...args: any[]) => any;
+  submit: (columns: ReturnType<typeof saveColumns>) => Promise<void>;
   cancel: () => void;
   t: (label: string) => string;
 }){
@@ -33,7 +33,7 @@ function SaveResults({fit,columns,submit,cancel,t}: {
     </div>)}
     {message&&<p role="alert">{message}</p>}
     <footer><button onClick={cancel}>{t('Close')}</button>
-      <button data-commit="" disabled={!fields} onClick={()=>submit(fields)}>{t('OK')}</button></footer>
+      <button data-commit="" disabled={!fields} onClick={()=>submit(fields!)}>{t('OK')}</button></footer>
   </dialog>;
 }
 
@@ -78,7 +78,7 @@ export function RegressionDialog(props: ModelResult){
   function show(text: string){
     host?.publish('regressionReport',{renderer:'regressionReport',title:t('Regression Report'),text,keys:data.keys},true);
   }
-  async function execute(fit?: any,open=true){
+  async function execute(fit?: unknown,open=true){
     if(!valid||pending.current)return;
     pending.current=true;working(true);warn('');
     try{

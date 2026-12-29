@@ -7,10 +7,10 @@ import {read128,save128} from './preferences128.mjs';
 // Explicit UI edits set the profile default. Restoring a saved fit and
 // supplying a seed through the tool API never write to the user's profile.
 export function SeedControl({fixed,seed,onFixed,onSeed}: {
-  fixed: any;
+  fixed: boolean;
   seed: number;
-  onFixed: (...args: any[]) => any;
-  onSeed: (...args: any[]) => any;
+  onFixed: (enabled: boolean) => void;
+  onSeed: (index: number) => void;
 }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null),input=useRef<HTMLInputElement>(null);

@@ -66,9 +66,9 @@ async function run(ctx: ModelResult) {
     pointer('move', b);
     pointer('up', b);
   }
-  const row = (i: number, mods?: any) =>
+  const row = (i: number, mods?: MouseEventInit) =>
     (q('tbody') as HTMLTableElement).rows[i].dispatchEvent(new MouseEvent('click', { bubbles: true, ...mods }));
-  async function test(label: string, action?: any) {
+  async function test(label: string, action?: () => void) {
     step = label;
     const prior = state();
     if (action) {
@@ -161,7 +161,7 @@ async function run(ctx: ModelResult) {
   if (GEODA_SELECTION16) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
     const calculator=await driveCalculator17();
-    const measured=await exercise16({drive:action16,features,async verify(label: string,keys: string[],op: (...args: any[]) => any){
+    const measured=await exercise16({drive:action16,features,async verify(label: string,keys: string[],op: () => unknown){
       if(op) {
         const before=state();
         await op();
@@ -217,7 +217,7 @@ async function run(ctx: ModelResult) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
     const measured=await exercise15({
       drive:action15, features, capture:async()=>{},
-      async verify(label: string, expected: unknown, operation: (...args: any[]) => any) {
+      async verify(label: string, expected: unknown, operation: () => unknown) {
         if (operation) {
           const seq=state();
           if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
@@ -250,7 +250,7 @@ async function run(ctx: ModelResult) {
     const measured=await exercise14({
       drive:action14,sql:sqlAction,capture:async()=>{},
       file:new File([await (await fetch('./regions.fgb')).blob()],'regions.fgb'),
-      async verify(label: string, expected: unknown, operation: (...args: any[]) => any) {
+      async verify(label: string, expected: unknown, operation: () => unknown) {
         if (operation) {
           const seq=state();
           if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
@@ -282,7 +282,7 @@ async function run(ctx: ModelResult) {
     const file=async (name: string)=>new File([await (await fetch('./'+name)).blob()],name);
     const measured=await sqlExercise({
       files:{scatter:[],hist:[]},drive:sqlAction,capture:undefined,
-      async verify(label: string, expected: ModelResult, operation: (...args: any[]) => any) {
+      async verify(label: string, expected: ModelResult, operation: () => unknown) {
         if (operation) {
           if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
           else await operation();
@@ -305,7 +305,7 @@ async function run(ctx: ModelResult) {
   }
   if (GEODA_BRUSH12) return report(await replayBrush(ctx,test,check,records));
   if (GEODA_M9) {
-    const verify = async (name: string, keys: string[], action: (...args: any[]) => any) => {
+    const verify = async (name: string, keys: string[], action: () => unknown) => {
       await action();
       await until(() => Array.from(state().selected as ArrayLike<number>, i => state().scene.keys[i]).sort().join() === keys.join());
       await settled();

@@ -9,11 +9,11 @@ const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=
 const fmt=(v: number)=>v.toFixed(5);
 
 export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect,onPreview,onCancel,run}: {
-  onDisplay: (...args: any[]) => any;
+  onDisplay: (enabled: boolean) => void;
   data: StudyData;
   origin: ModelResult;
   target: ModelResult;
-  titles: any;
+  titles: string[];
   selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
@@ -42,7 +42,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
     catch(e){fail(errorMessage(e))}
     finally{wait(false)}
   }
-  const change=(fn: (...args: any[]) => any)=>(e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>)=>{fn(e.target.value);show(null);fail('')};
+  const change=(fn: (name: string) => void)=>(e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>)=>{fn(e.target.value);show(null);fail('')};
   const field=(value: string,fn: (value: string) => void,label: string)=><label>{label}<select value={value} onChange={change(fn)}>
     {cols.map(c=><option key={c}>{c}</option>)}</select></label>;
   function chart(name: string,m: string){

@@ -67,13 +67,13 @@ const matrixStyle=`
 `;
 
 function Variables({time,fields,include,update,limit,close,apply}: {
-  time: any;
+  time: ModelResult;
   fields: string[];
   include: string[];
-  update: (...args: any[]) => any;
-  limit: any;
+  update: (value: string[]) => void;
+  limit: number;
   close: () => void;
-  apply: (...args: any[]) => any;
+  apply: () => void;
 }) {
   const t=usePlotText();
   const [help,toggle]=useState(false);
@@ -135,7 +135,7 @@ function Variables({time,fields,include,update,limit,close,apply}: {
 }
 
 const labels={multicolor:'Color by bin',linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: ModelResult; set: (...args: any[]) => any; save: (...args: any[]) => any; rows: number; open: (...args: any[]) => any; t: (label: string) => string; format: string; chooseFormat: (...args: any[]) => any }) {
+function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: ModelResult; set: (action: string, value: unknown) => void; save: () => void; rows: number; open: (name: string) => void; t: (label: string) => string; format: string; chooseFormat: (name: string) => void }) {
   const toggle=(id: string)=><label key={id}>
     <input type="checkbox" data-matrix-option={id} checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{t(labels[id as keyof typeof labels])}
   </label>;
@@ -179,10 +179,10 @@ function matrixPages({v,set,save,rows,open,t,format,chooseFormat}: { v: ModelRes
 }
 
 function PairDetails({results,data,regimes,set,onSelect}: {
-  results: any;
+  results: ModelResult;
   data: StudyData;
-  regimes: any;
-  set: (...args: any[]) => any;
+  regimes: ModelResult;
+  set: (action: string, value: unknown) => void;
   onSelect: SelectSlots;
 }) {
   const t=usePlotText();
@@ -246,9 +246,9 @@ function PairDetails({results,data,regimes,set,onSelect}: {
 
 function Estimates({results,regimes,data,set,onSelect}: {
   results: ModelResult;
-  regimes: any;
+  regimes: ModelResult;
   data: StudyData;
-  set: any;
+  set: (action: string, value: unknown) => void;
   onSelect: SelectSlots;
 }) {
   const t=usePlotText();
@@ -265,7 +265,7 @@ function Estimates({results,regimes,data,set,onSelect}: {
         <th>Y</th><th>X</th><th>n</th><th>{t(results.standard?'Correlation':'Slope')}</th><th>p</th>
         {regimes&&<><th>{t('Selected n')}</th><th>{t('Selected slope')}</th><th>{t('Other slope')}</th></>}
       </tr></thead>
-      <tbody>{results.cells.map(({row,col,fit,error}: { row: any; col: any; fit: ModelResult; error: any })=><tr key={row+'-'+col} title={error}>
+      <tbody>{results.cells.map(({row,col,fit,error}: { row: number; col: number; fit: ModelResult; error: string })=><tr key={row+'-'+col} title={error}>
         <td>{results.axisLabels[row]}</td><td>{results.axisLabels[col]}</td>
         <td>{fit?.n??'—'}</td><td>{coefficient(fit?.full)}</td>
         <td>{fit?.full?.slope.p?.toPrecision(4)??'—'}</td>
@@ -277,7 +277,7 @@ function Estimates({results,regimes,data,set,onSelect}: {
 }
 
 export function Matrix19({time,state,epoch,owner,view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}: {
-  time: any;
+  time: ModelResult;
   state: ModelResult;
   epoch: number;
   owner: string;
@@ -302,12 +302,16 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   const [panel,show]=useState(restored?'':'variables');
   const [v,configure]=useState(()=>({...defaults,...(restored?view.options:{}),intervals:Math.min(data.keys.length,restored&&view.options.intervals||matrixIntervals(data.keys.length))}));
   const [details,expand]=useState(restored&&!!view.options.details);
-  const [fit,showFit]=useState<{key:string; values:Record<string, any>}>(),[lines,showLines]=useState<{key:string; values:Record<string, any>}>(),[error,warn]=useState('');
+  const [fit,showFit]=useState<{key:string; values:ModelResult}>(),[lines,showLines]=useState<{key:string; values:ModelResult}>(),[error,warn]=useState('');
   const names=panel==='variables'?draft:committed;
   const labelKey=JSON.stringify(names.map((field: string)=>periodLabel(time,field)));
   const axisLabels=useMemo(()=>JSON.parse(labelKey),[labelKey]);
   const ready=names.length>=2;
-  const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef<any>(undefined);
+  const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef<{
+    (background?: string): Promise<Blob>;
+    (background: string | undefined, canvas: true): HTMLCanvasElement;
+    layout(title: string): ModelResult;
+  }>(undefined);
   submit.current=run;
   const group=v.regimes?selected:null;
   const key=JSON.stringify([names,v.standard,v.regimes,v.regimes?revision:null]);
@@ -347,7 +351,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
     }).catch(e=>{if(!obsolete){configure((old: ModelResult)=>({...old,lowess:false}));warn(e.message);}});
     return ()=>{obsolete=true;};
   },[smoothKey,ready,v.lowess,curves]);
-  const pairs=useMemo(()=>results?.cells.map(({row,col,fit,error}: { row: any; col: any; fit: ModelResult; error: any })=>({
+  const pairs=useMemo(()=>results?.cells.map(({row,col,fit,error}: { row: number; col: number; fit: ModelResult; error: ModelResult })=>({
       ...(error?{error}:{}),
       row,col,n:fit?.n,value:fit?.full?.slope.value,p:fit?.full?.slope.p,marked:fit?.marked,
       selected:fit?.selected?.slope.value,other:fit?.other?.slope.value,
@@ -366,7 +370,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
         fitted:results.cells.filter((c: ModelResult)=>c.fit).length,curves:v.lowess?curves!.cells.filter((c: ModelResult)=>c.points?.length).length:0});
     }
   },[panel,results,curves,committed,v,details,axisLabels]);
-  const set=(id: string,value: number)=>configure((prev: ModelResult)=>{
+  const set=(id: string,value: unknown)=>configure((prev: ModelResult)=>{
     if(id!=='resetColors')return {...prev,[id]:value};
     const {point,line,...rest}=prev;
     return rest;
@@ -375,12 +379,12 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
   const close=()=>show('');
   const [format,chooseFormat]=useState('png');
   function bmp(){
-    const canvas=exportPlot.current(undefined,true);
+    const canvas=exportPlot.current!(undefined,true);
     const {width,height}=canvas;
     if(width*height>25000000)throw Error('Check image size and resolution.');
-    return bitmap(canvas.getContext('2d').getImageData(0,0,width,height),300);
+    return bitmap(canvas.getContext('2d')!.getImageData(0,0,width,height),300);
   }
-  usePlotPng(epoch,owner,Boolean(ready&&panel!=='variables'&&results&&(!v.lowess||curves)),()=>exportPlot.current(),bmp);
+  usePlotPng(epoch,owner,Boolean(ready&&panel!=='variables'&&results&&(!v.lowess||curves)),()=>exportPlot.current!(),bmp);
   async function save(){
     try {
       if(ready&&exportPlot.current)await plotImage(false,format==='bmp'?bmp():exportPlot.current(),epoch,'Scatter Plot Matrix',format);
@@ -407,7 +411,7 @@ export function Matrix19({time,state,epoch,owner,view,record,revision,data,selec
       {...{limit,close}} apply={()=>{commit(draft);close()}}/>}
     {panel==='lowess'&&<LowessDialog settings={v} close={close} apply={patch=>configure((prev: ModelResult)=>({...prev,...patch}))}/>}
     {panel==='precision'&&<PrecisionDialog axes digits={v.axisDigits} fixed={v.axisFixed} max={8}
-      close={close} apply={(axisDigits: ModelResult,axisFixed: ModelResult)=>configure((prev: ModelResult)=>({...prev,axisDigits,axisFixed}))}/>}
+      close={close} apply={(axisDigits,axisFixed)=>configure((prev: ModelResult)=>({...prev,axisDigits,axisFixed}))}/>}
     {!ready?<div className="xp-empty" style={{paddingRight:panel?'min(365px,50%)':0}} role="status">
       {k===1?<span><b>{axisLabels[0]}</b> · {t('Please add at least one additional variable.')}</span>:
        t(limit<2?'Choose a layer with at least two numeric variables.':'Select at least two variables.')}

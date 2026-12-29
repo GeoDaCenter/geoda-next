@@ -1,10 +1,11 @@
+import type {ModelResult} from './types.ts';
 import React,{useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
 const initial={span:.2,iterations:5,delta:.02};
-export function Smoother112({menu,value,change}: { menu: any; value: any; change: (...args: any[]) => any }){
+export function Smoother112({menu,value,change}: { menu: boolean; value: Record<string, number | string>; change: (value: ModelResult | null) => void }){
   const t=usePlotText();
-  const [form,set]=useState(value||initial);
+  const [form,set]=useState<Record<string, number | string>>(value||initial);
   const controls: [string,string,number,number,number][]=[['span','Bandwidth',.01,1,.01],['iterations','Iterations',0,10,1],['delta','Delta',.01,1,.01]];
   const ready=controls.every(([key,,min,max])=>form[key]!==''&&Number.isFinite(+form[key])&&+form[key]>=min&&+form[key]<=max)&&
     Number.isInteger(+form.iterations);

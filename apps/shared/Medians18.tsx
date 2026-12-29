@@ -19,12 +19,12 @@ import {samplingDefaults} from './analysisViews.cjs';
 export {samplingDefaults};
 export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
   options: ModelResult;
-  change: (...args: any[]) => any;
+  change: (value: ModelResult) => void;
   n: number;
   k: number;
   keys: string[];
   fixed?: boolean;
-  onFixed: (...args: any[]) => any;
+  onFixed: (enabled: boolean) => void;
 }){
   const t=usePlotText();
   const clara=o.method==='clara',clarans=o.method==='clarans';
@@ -84,14 +84,14 @@ export function PamSettings({options:o,change,n,k,keys,fixed=true,onFixed}: {
 }
 
 export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,points}: {
-  d: any;
-  sizes: any;
-  labels: any;
-  selected: any;
+  d: ModelResult;
+  sizes: number[];
+  labels: string[];
+  selected: Set<number>;
   onSelect: SelectSlots;
-  medoids?: any;
-  keys?: any;
-  points?: any;
+  medoids?: number[];
+  keys?: string[];
+  points?: number[][];
 }){
   const t=usePlotText();
   const f=(v: number)=>v.toFixed(6);
@@ -110,7 +110,7 @@ export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,p
               onClick={()=>onSelect(slots,'replace')}>C{i+1}</button></td>
             <td>{selected.size?slots.filter((id: number)=>selected.has(id)).length+' / ':''}{n}</td>
             {medoids && <td><button type="button" data-medoid-slot={medoids[i]}
-              onClick={()=>onSelect([medoids[i]],'replace')}>{keys[medoids[i]]}</button> <small data-medoid-row={medoids[i]+1}>#{medoids[i]+1}</small></td>}
+              onClick={()=>onSelect([medoids[i]],'replace')}>{keys![medoids[i]]}</button> <small data-medoid-row={medoids[i]+1}>#{medoids[i]+1}</small></td>}
             {points && points[i].map((v: number,j: number)=><td key={j}>{v.toFixed(2)}</td>)}
             <td>{f(d.groups[i])}</td><td>{f(d.groups[i]/n)}</td>
           </tr>
@@ -125,8 +125,8 @@ export function PamSummary({data,result:r,run,selected,onSelect,compute,output}:
   run: RunModel;
   selected: Set<number>;
   onSelect: SelectSlots;
-  compute: any;
-  output: any;
+  compute: (event: React.MouseEvent<HTMLButtonElement>, slots: number[]) => void;
+  output: [string, (value: string) => void];
 }){
   const t=usePlotText();
   return <>

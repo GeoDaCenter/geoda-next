@@ -13,7 +13,7 @@ async function wait(test: () => unknown,name: string){
   }
   throw Error(name);
 }
-async function click(title: string,cmd: string,parent?: any){
+async function click(title: string,cmd: string,parent?: string | null){
   q('[data-menu="'+title+'"]').click();
   const sel='[data-command="'+cmd+'"]';
   await wait(()=>q(sel),cmd);

@@ -11,9 +11,9 @@ const widths={light:.5,normal:1,strong:2};
 
 // Output from the Rust geometry model is in degrees. Use the exact Mercator
 // transform of the owning map. Refitting an overlay would shift its features.
-function artwork(result: ModelResult,{projection,extent}: { projection: any; extent: any },zoom: number){
+function artwork(result: ModelResult,{projection,extent}: ModelResult,zoom: number){
   const [left,top,w,h]=extent??[],rad=Math.PI/180;
-  const project=projection?(point: ModelResult)=>layoutPoint(projection,point):([x,y]: number[])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
+  const project=projection?(point: number[])=>layoutPoint(projection,point):([x,y]: number[])=>[(x*rad-left)*584/w,(-Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))-top)*370/h];
   const points=result.points.map(project);
   if(result.method==='tree')return <path data-tree-edges={result.edges.length} vectorEffect="non-scaling-stroke"
     d={result.edges.map(([a,b]: number[])=>'M'+points[a]+'L'+points[b]).join('')}/>;
@@ -23,10 +23,10 @@ function artwork(result: ModelResult,{projection,extent}: { projection: any; ext
 }
 
 function TreeFile({request,run,close,layer}: {
-  request: (...args: any[]) => any;
+  request: (name: string) => Promise<ModelResult>;
   run: RunModel;
   close: () => void;
-  layer: any;
+  layer: string;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
   const [tree,set]=useState<ModelResult | null>(null),[field,select]=useState(''),[adding,add]=useState(false);
@@ -84,7 +84,7 @@ function TreeFile({request,run,close,layer}: {
 
 function ShapeFields({method,request,close,run}: {
   method: string;
-  request: (...args: any[]) => any;
+  request: (name: string) => Promise<ModelResult>;
   close: () => void;
   run: RunModel;
 }){
@@ -129,11 +129,16 @@ function ShapeFields({method,request,close,run}: {
 }
 
 export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}: {
-  epoch:string | number; data:any; geo:any; run:(spec:any)=>Promise<any>; display:any; setDisplay:(value:any)=>void;
-  enabled:boolean; treeResult?:any; zoom?:number;
+  epoch: string | number;
+  data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: ModelResult[]};
+  geo: ModelResult;
+  run: RunModel;
+  display: ModelResult;
+  setDisplay: React.Dispatch<React.SetStateAction<ModelResult>>;
+  enabled:boolean; treeResult?:ModelResult; zoom?:number;
 }){
   const t=usePlotText();
-  const points=useMemo(()=>data.pointsOnly??data.geometry.every((g: ModelResult)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
+  const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g: ModelResult)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
   const [ready,setReady]=useState<ModelResult>({});
   const [error,report]=useState('');
   const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);

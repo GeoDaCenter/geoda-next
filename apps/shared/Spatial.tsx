@@ -23,8 +23,8 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const labels = (legend: {code: number; label: string}[]) => new Map<number,string>(legend.map(({ code, label }: { code: any; label: string }) => [code, label]));
-function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: ModelResult; stats: ModelResult; keys: string[]; cluster_legend: any; significance_legend: any }, selected: number[]) {
+const labels = (legend: {code: number; label: string}[]) => new Map<number,string>(legend.map(({ code, label }: { code: number; label: string }) => [code, label]));
+function csv({ config, stats, keys, cluster_legend, significance_legend }: { config: ModelResult; stats: ModelResult; keys: string[]; cluster_legend: Parameters<typeof labels>[0]; significance_legend: Parameters<typeof labels>[0] }, selected: number[]) {
   const clusters = labels(cluster_legend),
     significance = labels(significance_legend);
   // IDs are untrusted text. Protect formulas when opened with a spreadsheet.
@@ -90,7 +90,7 @@ function binaryGwt(gal: string) {
 
 // Inspect the directed neighborhood without publishing a brush transaction.
 // For dense graphs keep the full ID list below the bounded preview.
-function NeighborGraph({ origin, names, inspect }: { origin: any; names: string[]; inspect: (...args: any[]) => any }) {
+function NeighborGraph({ origin, names, inspect }: { origin: string; names: string[]; inspect: (name: string) => void }) {
   const shown = names.slice(0, 12);
   if (!shown.length) return null;
   const node = (id: string, x: number, y: number, center = false) => (
@@ -143,7 +143,7 @@ function NeighborGraph({ origin, names, inspect }: { origin: any; names: string[
     </>
   );
 }
-function Neighbors({ keys, gal, first }: { keys: string[]; gal: string; first: any }) {
+function Neighbors({ keys, gal, first }: { keys: string[]; gal: string; first: number }) {
   const [key, setKey] = useState(keys[first]);
   const lines = useMemo(() => gal.split('\n'), [gal]);
   const i = keys.indexOf(key);
@@ -171,7 +171,7 @@ function Neighbors({ keys, gal, first }: { keys: string[]; gal: string; first: a
 function sameWeights(a: ModelResult, b: ModelResult) {
   return ['method', 'k', 'distance', 'gal'].every((key) => a[key] === b[key]);
 }
-function SignificanceFilter({ analysis, apply }: { analysis: ModelResult; apply: (...args: any[]) => any }) {
+function SignificanceFilter({ analysis, apply }: { analysis: ModelResult; apply: (value: ModelResult) => void }) {
   const { config, inference } = analysis;
   const [kind, set] = useState('fdr');
   const [custom, edit] = useState(String(config.alpha));
@@ -210,10 +210,10 @@ function SignificanceFilter({ analysis, apply }: { analysis: ModelResult; apply:
 function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: {
   analysis: ModelResult;
   selected: number[];
-  onDownload: (...args: any[]) => any;
-  onViews?: ((...args: any[]) => any) | null;
+  onDownload: (name: string, text: string) => void;
+  onViews?: (() => void) | null;
   onClear: () => void;
-  onApply: (...args: any[]) => any;
+  onApply: (config: ModelResult) => Promise<void>;
 }) {
   const { config, stats, keys, weights } = analysis;
   const clusters = labels(analysis.cluster_legend);
@@ -320,9 +320,9 @@ function Results({ analysis, selected, onDownload, onViews, onClear, onApply }: 
 function Form({ theme, analysis, onRun, recent, forget }: {
   theme: ModelResult;
   analysis: ModelResult;
-  onRun: (...args: any[]) => any;
+  onRun: (config: ModelResult) => Promise<void>;
   recent: ModelResult[];
-  forget: any;
+  forget: () => void;
 }) {
   const [fields, setFields] = useState({
     field: theme.columns.includes('Litercy') ? 'Litercy' : theme.field,
@@ -513,18 +513,18 @@ export function Spatial({
   onDownload = download,
   disabled = false,
 }: {
-  theme: any;
-  analysis: any;
-  selected?: any;
-  onRun: (...args: any[]) => any;
+  theme: ModelResult;
+  analysis: ModelResult | null;
+  selected?: number[];
+  onRun: (config: ModelResult, signal: ModelResult) => Promise<void>;
   onCancel?: () => void;
   canCancel?: boolean;
   progress?: number;
-  onClear: (...args: any[]) => any;
-  onViews?: (...args: any[]) => any;
+  onClear: () => void;
+  onViews?: () => void;
   standalone?: boolean;
-  onExpand?: (...args: any[]) => any;
-  onDownload?: (...args: any[]) => any;
+  onExpand?: (enabled: boolean) => void;
+  onDownload?: (name: string, text: string) => void;
   disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -555,7 +555,7 @@ export function Spatial({
       setTask(null);
     }
   }
-  function cancel(event?: any) {
+  function cancel(event?: React.FormEvent) {
     if (task && !canCancel) {
       event?.preventDefault();
       return;
@@ -649,7 +649,7 @@ export function Spatial({
           <div className="sp-body">
             <Form
               theme={theme}
-              analysis={analysis}
+              analysis={analysis!}
               onRun={start}
               recent={recent.filter((r) => !analysis || !sameWeights(r.config, analysis.config))}
               forget={() => remember([])}

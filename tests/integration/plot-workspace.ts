@@ -58,7 +58,7 @@ async function run(ctx: ModelResult) {
     );
   }
   const read = async () => {
-    const result: Record<string,any> = {};
+    const result: Record<string, Awaited<ReturnType<NonNullable<HTMLCanvasElement['geodaPixels']>>>> = {};
     for (const kind of kinds) result[kind] = await (plot(kind) as HTMLCanvasElement).geodaPixels!();
     return result;
   };
@@ -92,7 +92,11 @@ async function run(ctx: ModelResult) {
     );
     plots[k as keyof typeof plots] = { primitives: a.primitives, ink: a.ink, orange: b.orange, uploads: b.uploads };
   }
-  const report: Record<string,any> = { rows, setupMs, plots, devices: devices.size, worker: ctx.workerInfo() };
+  const report: {
+    rows: number; setupMs: number; plots: typeof plots; devices: number; worker: ModelResult;
+    brushes?: {slot: number; hashes: Record<string, number>}[];
+    fallback?: {views: number; slot: number};
+  } = { rows, setupMs, plots, devices: devices.size, worker: ctx.workerInfo() };
   if (DENSE_PLOTS) {
     // Move a singleton selection without changing its cardinality. Stale
     // frames and accidentally re-uploaded layouts must both fail this probe.

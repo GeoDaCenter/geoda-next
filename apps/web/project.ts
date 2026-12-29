@@ -1,7 +1,10 @@
 import type {ModelResult} from '../shared/types.ts';
 import format from '../shared/project-db.cjs';
 import * as duckdb from '@duckdb/duckdb-wasm';
-async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (...args: any[]) => any){
+type Query = (sql: string) => Promise<unknown[][]>;
+function database(bytes: null, use: (run: Query) => unknown): Promise<Uint8Array<ArrayBuffer>>;
+function database<T>(bytes: Uint8Array<ArrayBuffer>, use: (run: Query) => T): Promise<Awaited<T>>;
+async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) => unknown){
   const base = new URL('./sql/', self.location.href);
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
@@ -33,7 +36,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (...args: any
 
 export async function pack(text: string,views: ModelResult){
   text=format.attachViews(text,views);
-  const bytes=await database(null,(run: ModelResult)=>format.write(run,text));
+  const bytes=await database(null,run=>format.write(run,text));
   format.header(bytes);
   if(await database(bytes.slice(),format.read)!==text)throw Error('Database round trip changed project data.');
   return bytes;

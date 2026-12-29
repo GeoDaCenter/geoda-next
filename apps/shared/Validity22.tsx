@@ -44,7 +44,7 @@ const style=regionStyle+`
 export function overlap22(result: ModelResult,i: number | null,j: number | null){
   return result.origin.values.flatMap((v: number,id: number)=>(i==null||v===i+1)&&(j==null||result.target.values[id]===j+1)?[id]:[]);
 }
-function ValidityTable({name,part:p,select}: { name: string; part: ModelResult; select: (...args: any[]) => any }){
+function ValidityTable({name,part:p,select}: { name: string; part: ModelResult; select: (index: number, event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const b=p.balance,t=usePlotText();
   return <details open><summary>{name} · {t(p.connected?'Connected regions':'Fragmentation')}</summary>
     <div className="measure22">
@@ -76,20 +76,20 @@ function ValidityTable({name,part:p,select}: { name: string; part: ModelResult; 
 }
 
 export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,selected,onSelect,onPreview,onCancel,run,mapIndex,showMap,mapStyle,hideMap,pooled}: {
-  title?: any;
-  data: any;
-  result: any;
-  settings: any;
-  selected?: any;
+  title?: (value: string) => string;
+  data: StudyData;
+  result: ModelResult;
+  settings: ModelResult;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
   run: RunModel;
   mapIndex: number;
-  showMap: any;
-  mapStyle: any;
-  hideMap: any;
-  pooled: any;
+  showMap: (i: number) => void;
+  mapStyle: ModelResult;
+  hideMap: boolean;
+  pooled: (enabled: boolean) => void;
 }){
   const t=usePlotText(),{origin:a,target:b,comparison:c}=r;
   const [checked,check]=useState([o.origin==='skater'?1:0]),[mask,setMask]=useState(false);
@@ -175,18 +175,18 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   title: (value:string)=>string;
   r: ModelResult;
   o: ModelResult;
-  data: ModelResult;
+  data: StudyData;
   run: RunModel;
-  update: (...args: any[]) => any;
+  update: (value: ModelResult) => void;
   labels: string[];
-  mapStyle: any;
-  [attribute: string]: any;
+  mapStyle: ModelResult;
+  onSelect: SelectSlots; selected: number[]; onPreview?: SelectSlots; onCancel?: () => void;
 }){
   const t=usePlotText();
   const [pair,pick]=useState(()=>o.mapIndex?[0,o.mapIndex]:[0,1]);
   const [rates,setRates]=useState(false);
   const {selected,onSelect,onPreview,onCancel}=link;
-  const showMap=(mapIndex: ModelResult)=>{
+  const showMap=(mapIndex: number)=>{
     update({mapIndex});
     if(!pair.includes(mapIndex))pick(mapIndex?[0,mapIndex]:[0,1]);
   };
@@ -195,7 +195,7 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   return <>
     {o.inspectConnectivity&&<Connectivity95 index={o.mapIndex} key={o.mapIndex} result={r} {...{labels,data,mode,mapStyle,showMap,...link}}/>}
     {r.matrix&&<Matrix63 result={r} labels={labels} current={pair} choose={v=>{pick(v);setRates(false);update({mapIndex:v[0]})}}/>}
-    {r.target?<ValidityResults onSelect={link.onSelect} title={title} key={pair.join('-')} result={pair63(r,...pair)}
+    {r.target?<ValidityResults title={title} key={pair.join('-')} result={pair63(r,...pair)}
       settings={{inspectConnectivity:o.inspectConnectivity,origin:indicatorKeys(o)[pair[0]],target:indicatorKeys(o)[pair[1]]}}
       pooled={setRates} mapIndex={pair.indexOf(o.mapIndex)} showMap={(i: number)=>showMap(pair[i])}
       hideMap={o.inspectConnectivity||rates} {...{mapStyle,data,run,...link}}/>:<>
@@ -212,7 +212,7 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
 }
 
 export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,record,initialFit,...link}: {
-  time: any;
+  time: ModelResult;
   kind: string;
   data: StudyData;
   reportLog?: string[];
@@ -221,8 +221,8 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
   epoch: number;
   view: ModelResult;
   record: RecordView;
-  initialFit: any;
-  [attribute: string]: any;
+  initialFit: ModelResult;
+  onSelect: SelectSlots; selected: number[]; onPreview?: SelectSlots; onCancel?: () => void;
 }){
   const t=usePlotText(),report=useRef<HTMLElement>(null),cols=expandedColumns(Object.keys(data.columns),time),demo=cearaExample(data);
   const labelFor=(f: string)=>periodLabel(time,f),title=(v: string)=>indicatorTitle(v,labelFor);
@@ -247,7 +247,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
     next.additional=next.targetIndicator?next.additional.filter((k: number)=>k!==next.originIndicator&&k!==next.targetIndicator):[];
     set(next);
   }
-  async function submit(e?: any){
+  async function submit(e?: React.FormEvent){
     e?.preventDefault();if(busy)return;
     wait(true);fail('');
     try{show(await run(indicatorSpec({kind,fields:inputs,options:o})));}

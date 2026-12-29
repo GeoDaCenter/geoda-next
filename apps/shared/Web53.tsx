@@ -23,7 +23,7 @@ export function wfsLayers(xml: string){
   return [...entries.values()];
 }
 
-export function Web53({onWeb,onClose,entry}: { onWeb: (...args: any[]) => any; onClose: () => void; entry: ModelResult }){
+export function Web53({onWeb,onClose,entry}: { onWeb: (bytes: BlobPart) => void; onClose: () => void; entry: ModelResult | undefined }){
   const t=usePlotText();
   const [kind,choose]=useState(entry?.source==='wfs'?'wfs':'geojson'),[address,edit]=useState(entry?.address??'');
   const [layers,list]=useState<ModelResult[]>([]),[version,useVersion]=useState(entry?.version??'2.0.0'),[layer,select]=useState(entry?.layer??'');

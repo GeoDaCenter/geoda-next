@@ -108,10 +108,10 @@ function chooseFields(kind: string,columns: string[],data: ModelResult,facet: un
 function Select({label,options,value,change,visible=label,...attrs}: {
   label: string;
   options: (number | string)[] | Record<string, string>;
-  value: any;
-  change: (...args: any[]) => any;
+  value: string | number;
+  change: (name: string) => void;
   visible?: string | number;
-  [attribute: string]: any;
+  [attribute: string]: unknown;
 }){
   const t=usePlotText();
   const items: [string | number, string][] = Array.isArray(options)?options.map(v=>[v,String(v)]):Object.entries(options);
@@ -121,15 +121,15 @@ function Select({label,options,value,change,visible=label,...attrs}: {
 }
 function Classification({locked,label,method,change,k,count,split,profiles,cuts,setCuts}: {
   locked?: boolean;
-  label: any;
-  method: any;
-  change: any;
-  k: any;
-  count: any;
+  label: string;
+  method: string;
+  change: (method: string) => void;
+  k: number;
+  count: (k: number) => void;
   split?: boolean;
-  profiles: any;
-  cuts: any;
-  setCuts: any;
+  profiles: ModelResult;
+  cuts: ModelResult;
+  setCuts: (value: ModelResult) => void;
 }){
   const saved=Object.fromEntries(profiles.map((p: ModelResult)=>['custom:'+p.title,p.title]));
   return <>
@@ -142,12 +142,12 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
 // Mirror PCPCanvas::MoveControlLine. Drop into the gap bounded by the
 // other axes, not the nearest tick. Either gap beside the source is a no-op.
 function AxisHandles({time,names,reorder,stats,color,paint}: {
-  time: any;
+  time: ModelResult;
   names: string[];
-  reorder: (...args: any[]) => any;
-  stats: any;
+  reorder: (index: number, index2: number) => void;
+  stats: ModelResult;
   color: string;
-  paint: (...args: any[]) => any;
+  paint: (name: string) => void;
 }){
   const drag=useRef<ModelResult>(null),guide=useRef<HTMLElement>(null);
   function move(e: React.PointerEvent<HTMLElement | SVGElement>){
@@ -255,13 +255,13 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   state: ModelResult;
   draftFields: string[];
   epoch: number;
-  activeWeights: any;
+  activeWeights: ModelResult;
   owner: string;
   view: ModelResult;
   record: RecordView;
   kind: string;
   data: StudyData;
-  profiles?: any;
+  profiles?: ModelResult;
   initialFacet?: string;
   selected: number[];
   onSelect: SelectSlots;
@@ -295,8 +295,8 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [colorField,setColorField]=useState(opts?.colorField??(bubble&&names[2]||names[0]));
   const [theme,setTheme]=useState(opts?.theme??(bubble?'stddev':conditional?'box15':'none'));
   const [k,setK]=useState(opts?.k??6);
-  const [colorCuts,setColorCuts]=useState(()=>cuts('colorCuts'));
-  const [hCuts,setHCuts]=useState(()=>cuts('hCuts')),[vCuts,setVCuts]=useState(()=>cuts('vCuts'));
+  const [colorCuts,setColorCuts]=useState<ModelResult>(()=>cuts('colorCuts'));
+  const [hCuts,setHCuts]=useState<ModelResult>(()=>cuts('hCuts')),[vCuts,setVCuts]=useState<ModelResult>(()=>cuts('vCuts'));
   const definitions=JSON.stringify(profiles);
   const [hm,setHm]=useState(opts?.hm??'geoquantile');
   const [vm,setVm]=useState(opts?.vm??(cols.length<4?'none':'geoquantile'));
@@ -316,7 +316,11 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState<ModelResult | null>(null);
-  const exportPlot=useRef<any>(undefined),queue=useRef(Promise.resolve()),executor=useRef<any>(undefined);
+  const exportPlot=useRef<{
+    (background?: string): Promise<Blob>;
+    (background: string | undefined, canvas: true): HTMLCanvasElement;
+    layout(title: string): ModelResult;
+  }>(undefined),queue=useRef(Promise.resolve()),executor=useRef<RunModel>(undefined);
   executor.current=run;
   const micromap=conditional&&facet==='map';
   const cube=useCube({data,time,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
@@ -417,7 +421,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       try{
-        const result=await executor.current(request);
+        const result=await executor.current!(request);
         if(!stale)setAnswer({request,result:pc?pcpStyle(result):result});
       }catch(e){if(!stale)setAnswer({request,error:errorMessage(e)});}
     });
@@ -431,7 +435,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   // Record the exact CSS-pixel geometry used for hit testing. Ignore
   // reports from a previous variable set, standardization or size.
   const [layout,setLayout]=useState<ModelResult | null>(null);
-  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: any })=>
+  const reportBubbles=useMemo(()=>bubbleScale&&data.keys.length<=1000?({width,height,circles}: { width: number; height: number; circles: ModelResult[] })=>
     setLayout(old=>old?.axes===bubbleScale&&old.scale===scale&&old.canvas.width===width&&old.canvas.height===height
       ?old:{axes:bubbleScale,scale,canvas:{width,height},circles}):null,[bubbleScale,scale,data.keys.length]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
@@ -469,11 +473,11 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     if(!onStatistics||!current||!result||!request)return;
     if(conditional){
       onStatistics({fields:request.x,smoother:request.options.lowess||null,
-        panels:result.panels.map(({slots,curve}: { slots: number[]; curve: any })=>({slots,curve}))});
+        panels:result.panels.map(({slots,curve}: { slots: number[]; curve: ModelResult })=>({slots,curve}))});
       return;
     }
     if(!(bubble||cube3))return;
-    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:any}={n:result.n,fields:request.x};
+    const stats: {n:number; fields:string[]; sample?:number[]; pairs?:ModelResult}={n:result.n,fields:request.x};
     if(bubble){
       Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
       stats.sample=result.radii.slice(0,5);
@@ -507,22 +511,22 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   const [format,chooseFormat]=useState('png');
   const direct=conditional&&!micromap;
   function captureImage(){
-    if(micromap)return exportPlot.current.layout(legendTitle);
+    if(micromap)return exportPlot.current!.layout(legendTitle);
     if (!spec) throw Error("This plot has no legend.");
     return canvasLayout(exportPlot,display.background??background,legendTitle,spec.style,
       spec.theme.legend.map((c: ModelResult)=>(c.label?formattedLabel(spec,c.label)+' ':'')+'('+c.count+')'));
   }
-  function renderLayout(size: ModelResult,layout: ModelResult,format: string){
+  function renderLayout(size: ModelResult | undefined,layout: ModelResult | undefined,format: string){
     const scene=captureImage();
     const dimensions=plotDimensions(scene.size,size?.width||size?.height?size:{width:scene.size.width,dpi:size?.dpi});
     return layoutImage(scene,{...layout,...dimensions},format);
   }
-  function renderBmp(part?: any,size?: any,layout?: any){
+  function renderBmp(part?: unknown,size?: {width: number; height: number; dpi: number},layout?: ModelResult){
     if(!direct)return renderLayout(size,layout,'bmp');
-    const canvas=exportPlot.current(display.background,true);
+    const canvas=exportPlot.current!(display.background,true);
     const {width,height}=canvas;
     if(width*height>25000000)throw Error('Check image size and resolution.');
-    return bitmap(canvas.getContext('2d').getImageData(0,0,width,height),300);
+    return bitmap(canvas.getContext('2d')!.getImageData(0,0,width,height),300);
   }
   async function act(action: string){
     warn('');
@@ -549,13 +553,13 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
   if((pc||micromap&&!display.legendFixed)&&spec)Object.assign(spec.style,{trimZeros:true});
   const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'} as Record<string, string>)[theme])||methods[theme as keyof typeof methods]||theme.replace(/^custom:/,'')),periodLabel(time,classes.theme.field)].join(' · '):classes?.theme.field;
-  function renderPng(part: string,size?: any,layout?: any){
+  function renderPng(part: string,size?: {width: number; height: number; dpi: number},layout?: ModelResult){
     if(layout||size)return renderLayout(size,layout,'png');
     if(part==='legend'){
       if(!spec)throw Error('This plot has no legend.');
       return legendPng(spec,legendTitle);
     }
-    return exportPlot.current(cube3?cube.background:display.background);
+    return exportPlot.current!(cube3?cube.background:display.background);
   }
   usePlotPng(epoch,owner,ready&&current&&result&&!variables,renderPng,renderBmp);
   const Selector=pc?Variables68:Variables40;
@@ -683,7 +687,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     {preview&&<LisaLayoutPreview scene={preview} plotTitle={titles[kind as keyof typeof titles]} epoch={epoch} close={()=>previewImage(null)}/>}
     {panel==='selection'?<StudySelection state={state} run={run} close={()=>open('')}/>:conditional&&['axes','digits','intervals'].includes(panel)?<ConditionalSettings {...{panel,digits,setDigits,intervals,setIntervals}}
       n={data.keys.length} style={display} set={update} close={()=>open('')}/>:panel==='pcp'?<PrecisionDialog digits={digits} max={6} fixed={display.displayFixed}
-      apply={(v: number,displayFixed: ModelResult)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
+      apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
       resize={setScale} field={field} rename={name} save={()=>act('categories')} copy={()=>act('legend')} background={background}/>}
     {variables&&<Selector time={time} {...{kind,data,facet}} columns={cols}
       initial={micromap&&opening?['','',cols[0]]:conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
@@ -693,7 +697,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {(!result||!current&&(micromap||bubble||pc))?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error?t(answer.error):t('Calculating…')}</div>:<>
         {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label={t('Nearest pairs')}>
-          {result.pairs.map(({slots,distance,dimensions,grid}: { slots: number[]; distance: number; dimensions: any; grid: any })=><button key={dimensions}
+          {result.pairs.map(({slots,distance,dimensions,grid}: { slots: number[]; distance: number; dimensions: number; grid: number })=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
             onClick={()=>onSelect(slots,'replace')}>
             {dimensions}D · {grid} {t('grid points')} · {t('min')} {+distance.toPrecision(5)}
@@ -706,7 +710,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
             onPosition={p=>update({legendPosition:p??undefined})} width={display.legendWidth}
             onWidth={(w,p)=>update({legendWidth:w||undefined,...(p?{legendPosition:p}:{})})}>
             {classes?<Legend side spec={spec!} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
-          </LegendDock><ConditionalMap20 time={time} layout={mapLayout} {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec:spec!,point,exportPlot}}
+          </LegendDock><ConditionalMap20 time={time} layout={mapLayout!} {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec:spec!,point,exportPlot}}
             options={{...display,digits,background:display.background??background}}/></div>:
           <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
             {cube3&&cube.controls}

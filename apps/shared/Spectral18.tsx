@@ -9,11 +9,11 @@ export {affinityChoices};
 export const isSpirals=(data: StudyData)=>data.keys.length===300 && ['x','y','cl'].every(k=>Object.hasOwn(data.columns,k));
 export const spiralDefaults=(base: ModelResult)=>({...base,k:2,neighbors:3,sigma:.707107,iterations:300});
 export function SpectralChoices({spirals,params,fields,rows,change}: {
-  spirals: any;
+  spirals: boolean;
   params: ModelResult;
   fields: string[];
   rows: number;
-  change: (...args: any[]) => any;
+  change: (value: ModelResult) => void;
 }){
   const t=usePlotText();
   const key=params.affinity==='gaussian'?'sigma':'neighbors';
@@ -102,8 +102,8 @@ export function SpectralSummary({data,result:r,run,onSelect,selected,params,outp
   run: RunModel;
   onSelect: SelectSlots;
   selected: Set<number>;
-  params: any;
-  output: any;
+  params: ModelResult;
+  output: [string, (value: string) => void];
 }){
   const t=usePlotText();
   const s=r.statistics;

@@ -37,7 +37,7 @@ function BinaryColumn({names,field,time,index,onChange}: {
   field: string;
   time: ModelResult;
   index: number;
-  onChange: (...args: any[]) => any;
+  onChange: (v: string) => void;
 }){
   const t=usePlotText(),group=groupOf(time,field);
   const [clock,seek]=useState(time?.index??0);
@@ -115,12 +115,12 @@ const css=`
 `;
 export function Lisa29({data,time,kind,fields,onChange,options,update,warning}: {
   data: StudyData;
-  time: any;
+  time: ModelResult;
   kind: string;
   fields: string[];
-  onChange: (...args: any[]) => any;
+  onChange: (v: string[]) => void;
   options: ModelResult;
-  update: (...args: any[]) => any;
+  update: (value: ModelResult) => void;
   warning: ModelResult | null;
 }){
   const t=usePlotText();

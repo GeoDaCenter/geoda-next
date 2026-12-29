@@ -8,8 +8,8 @@ export function ErrorTrace52({trace,frames,index,limit,seek,final}: {
   trace: {iteration:number;error:number}[];
   frames: ModelResult[];
   index: number;
-  limit: any;
-  seek: (...args: any[]) => any;
+  limit: number;
+  seek: (i: number) => void;
   final: number;
 }){
   const t=usePlotText();
@@ -37,7 +37,7 @@ export function ErrorTrace52({trace,frames,index,limit,seek,final}: {
       <text textAnchor="end" x={471} y={105} fontSize={11}>{frames.at(-1)!.iteration}</text>
       <polyline points={trace.map(t=>x(t.iteration)+','+y(t.error)).join(' ')} stroke="#027f80" strokeWidth={1.6} fill="none"/>
       <line x1={x(frames[index].iteration)} x2={x(frames[index].iteration)} y1={10} y2={89} stroke="#c45013" pointerEvents="none"/>
-      {trace.map(({iteration,error}: { iteration: any; error: number },i)=>{
+      {trace.map(({iteration,error}: { iteration: number; error: number },i)=>{
         const at=byIteration.get(iteration);
         const enabled=at!=null&&at<=limit;
         return <circle key={iteration} cx={x(iteration)} cy={y(error)} r={i===active?4:2}

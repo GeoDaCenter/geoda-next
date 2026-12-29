@@ -6,11 +6,11 @@ export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelec
   result: ModelResult;
   data: StudyData;
   o: ModelResult;
-  colorForCluster: any;
+  colorForCluster: (i: number) => string;
   mode: SelectionMode;
   selected: Set<number>;
   onSelect: SelectSlots;
-  [attribute: string]: any;
+  [attribute: string]: unknown;
 }){
   const {seeds,conflicts}=r.borders;
   const [reverse,flip]=useState(false);
@@ -52,7 +52,7 @@ export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelec
     </div>
     {conflicts.length>0&&<div style={{maxHeight:220,overflow:'auto'}}><table>
       <thead><tr><th>Border ID</th><th>Source</th><th>Reverse</th><th>Nearest core in each group · distance</th></tr></thead>
-      <tbody>{conflicts.map(({slot,contacts,reverse:other}: { slot: number; contacts: [number,number,number][]; reverse: any })=>
+      <tbody>{conflicts.map(({slot,contacts,reverse:other}: { slot: number; contacts: [number,number,number][]; reverse: number })=>
         <tr key={slot} data-ambiguous={slot} style={{background:selected.has(slot)?'#ffe6d2':'white'}}>
           <th><button onClick={select([slot])}>{data.keys[slot]}</button></th>
           <td>C{r.values[slot]}</td><td>C{other}</td>

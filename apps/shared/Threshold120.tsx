@@ -4,10 +4,10 @@ import {usePlotText} from './locale.tsx';
 import {components120,units120} from './components120.mjs';
 
 export function Threshold120({warning,epsg,onClose,onCreate}: {
-  warning: any;
-  epsg: any;
+  warning: ModelResult;
+  epsg: number;
   onClose: () => void;
-  onCreate: (...args: any[]) => any;
+  onCreate: () => void;
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null);
   const {edit,summary,minimum}=warning;

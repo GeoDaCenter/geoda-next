@@ -26,10 +26,10 @@ const css=regionStyle+`
 .region21 .match-choices label{margin:3px 0}`;
 
 export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}: {
-  time: any;
+  time: ModelResult;
   data: StudyData;
   view: ModelResult;
-  initialFit: any;
+  initialFit: ModelResult;
   record: RecordView;
   epoch: number;
   onClose: () => void;
@@ -59,7 +59,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
   const update=(p: ModelResult)=>set((prev: ModelResult)=>({...prev,...p}));
   const clear=()=>{if(r)record(null,null);show(null);fail('')};
   function change(p: ModelResult){clear();update(p)}
-  async function compute(e?: any){
+  async function compute(e?: React.FormEvent){
     e?.preventDefault();
     if(busy)return;
     clear();wait(true);

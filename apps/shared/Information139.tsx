@@ -4,7 +4,7 @@ import {information139} from './information139.mjs';
 
 const fmt=(v: number)=>v.toFixed(6);
 
-function CellTable({r,select}: { r: ModelResult; select: (...args: any[]) => any }){
+function CellTable({r,select}: { r: ModelResult; select: (index: number, other: number | null, event: React.MouseEvent) => void }){
   const [bits,unit]=useState(false),[at,choose]=useState([0,0]);
   const m=useMemo(()=>information139(r.comparison.counts,bits),[r.comparison.counts,bits]);
   const {origin:a,target:b}=r;
@@ -12,7 +12,7 @@ function CellTable({r,select}: { r: ModelResult; select: (...args: any[]) => any
   const bottom=all.reduce((best: ModelResult,c: ModelResult)=>best.contribution<c.contribution?best:c);
   const top=all.reduce((best: ModelResult,c: ModelResult)=>best.contribution>c.contribution?best:c);
   const max=Math.max(Math.abs(bottom.contribution),Math.abs(top.contribution),1e-12);
-  function inspect(c: ModelResult,e: unknown){
+  function inspect(c: ModelResult,e: React.MouseEvent){
     choose([c.i,c.j]);
     if(c.observed)select(c.i,c.j,e);
   }

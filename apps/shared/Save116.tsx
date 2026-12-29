@@ -6,13 +6,13 @@ import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
 export function Save116({preset,panel,results,close,epoch,revision,write}: {
-  preset: any;
+  preset: ModelResult;
   panel: ModelResult;
-  results: any;
+  results: ModelResult;
   close: () => void;
   epoch: number;
   revision: number;
-  write: any;
+  write: (value: ModelResult) => void;
 }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);

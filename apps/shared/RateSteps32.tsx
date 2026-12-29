@@ -1,17 +1,17 @@
-import type {SelectSlots} from './types.ts';
+import type {SelectionMode, StudyData, ModelResult, SelectSlots} from './types.ts';
 import React from 'react';
 
 import {usePlotText} from './locale.tsx';
 
 // The posterior uses the rate parameterization of Gamma(α, β).
 export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
-  data: any;
-  kind: any;
-  fields: any;
-  result: any;
+  data: StudyData;
+  kind: string;
+  fields: string[];
+  result: ModelResult;
   onSelect?: SelectSlots;
-  selected?: any;
-  mode?: any;
+  selected: Set<number>;
+  mode: SelectionMode;
 }){
   const t=usePlotText();
   if(!['rate','risk','eb'].includes(kind))return null;
@@ -26,8 +26,8 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
   const alpha=beta!=null?mu*beta:null;
   const weight=weights[i]??null;
   const estimate=result.values[i]/scale;
-  const posterior=beta!=null?(events+alpha)/(base+beta):mu;
-  const details=[
+  const posterior=beta!=null?(events+alpha!)/(base+beta):mu;
+  const details: [string, number | null][]=[
     ['Events · O',events],['Base · P',base],['Crude rate · O / P',raw*per],
     ['Reference rate · μ = ∑O / ∑P',mu*per],
     ['Expected events · μP',expected],['Relative risk · O / (μP)',expected>0?events/expected:null]
@@ -45,7 +45,7 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
     ['Posterior variance · (O + α) / (P + β)²',beta!=null?posterior/(base+beta)*per**2:0],
     ['Mapped rate · w × crude + (1 − w) × μ',estimate*per]
   );
-  const fmt=(v: number)=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
+  const fmt=(v: number | null)=>Number.isFinite(v)?String(+v!.toPrecision(7)):'—';
   function extreme(direction: number){
     let at=0;
     for(let j=1;j<y.length;j++)if(direction*y[j]>direction*y[at])at=j;
@@ -60,7 +60,7 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}: {
           onSelect?.([slot],mode(e));
         }}>{t(title)}</button>)}
     </div>
-    <p>{t(selected.size?'Selected':'First record')} · {data.keys[i]}{selected.size>1?' ('+t('first of {n}').replace('{n}',selected.size)+')':''}
+    <p>{t(selected.size?'Selected':'First record')} · {data.keys[i]}{selected.size>1?' ('+t('first of {n}').replace('{n}',String(selected.size))+')':''}
       {eb&&' · '+t('rates per 100,000, variances in squared units')}</p>
     {eb&&variance>0&&<p data-bayes64="">
       <strong>{t('Bayes’ rule')}</strong> · {t('Posterior ∝ likelihood × prior')}<br/>

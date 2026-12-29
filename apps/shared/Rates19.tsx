@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
+import type {SelectionMode, ModelResult, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
@@ -38,7 +38,7 @@ const classicThemes=['geoquantile','percentile','box15','box30','stddev','geojen
 export function RateFields({columns,fields,choose,time,scope='rate'}: {
   columns: string[];
   fields: string[];
-  choose: (...args: any[]) => any;
+  choose: (next: string[]) => void;
   time: ModelResult;
   scope?: string;
 }){
@@ -64,15 +64,15 @@ export const rateHeading=(kind: string)=>kind==='risk'?'Excess Risk Map Variable
 // Retain the committed map and its queryable class codes until the new
 // calculation succeeds. Escape and validation errors leave it untouched.
 export function RateRevision({time,kind,fields:current,columns,scale,weightsName,weightNames,run,apply,cancel}: {
-  time: any;
+  time: ModelResult;
   kind: string;
   fields: string[];
   columns: string[];
   scale: number;
-  weightsName: any;
+  weightsName: ModelResult;
   weightNames: string[];
   run: RunModel;
-  apply: (...args: any[]) => any;
+  apply: (next: ModelResult, options: ModelResult, fit: ModelResult) => void;
   cancel: () => void;
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null);
@@ -107,8 +107,8 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
         <RateFields scope="revise" {...{time,columns,fields}} choose={v=>{fail('');choose(v)}}/>
         {local&&<RateWeights22 names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
         <RateSettings cases={[]} {...{kind,classification}}
-          change={(v: number)=>change({classification:v})}
-          naturalBreaks={classification==='geojenks'?naturalBreaks:null} setSolver={(v: number)=>change({naturalBreaks:v})}/>
+          change={v=>change({classification:v})}
+          naturalBreaks={classification==='geojenks'?naturalBreaks:null} setSolver={v=>change({naturalBreaks:v})}/>
         {kind!=='risk'&&<div className="rate-variables">
           <label>{t('Rate multiplier')}<input data-setting="scale" required type="number" min="0.00000001" max="1000000000000" step="any"
             value={draft.scale} onChange={e=>change({scale:e.target.value})}/></label>
@@ -126,20 +126,20 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
 }
 
 export function RateSettings({cases,kind,classification,definition,change,preset,naturalBreaks,setSolver}: {
-  cases: any;
-  kind: any;
-  classification: any;
-  definition?: any;
-  change: any;
-  preset?: any;
-  naturalBreaks: any;
-  setSolver: any;
+  cases: ModelResult;
+  kind: string;
+  classification: string;
+  definition?: ModelResult;
+  change: (name: string) => void;
+  preset?: (c: ModelResult) => void;
+  naturalBreaks: string;
+  setSolver: (name: string) => void;
 }){
   const t=usePlotText();
   return <>
     {cases.length>0 && <div className="abar">
       {cases.map((c: ModelResult)=><button type="button" key={c.label} data-rate-case={c.x[0]}
-        onClick={()=>preset(c)}>{t(c.label)}</button>)}
+        onClick={()=>preset!(c)}>{t(c.label)}</button>)}
     </div>}
     {kind==='risk'?<p>{t('Six bands compare observed and expected values. A ratio of 1 matches the overall rate.')}</p>:
       <label>{t('Map Themes')}
@@ -161,13 +161,13 @@ const fmt=(v: number)=>Number.isFinite(v)?String(+v.toPrecision(6)):'—';
 export const rateLabel=(label: string)=>label.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,(x: string)=>fmt(Number(x)));
 
 function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
-  data: any;
-  kind: any;
-  fields: any;
-  result: any;
+  data: StudyData;
+  kind: string;
+  fields: string[];
+  result: ModelResult;
   onSelect: SelectSlots;
-  selected?: any;
-  mode?: any;
+  selected: Set<number>;
+  mode: SelectionMode;
 }){
   const t=usePlotText();
   const [sort,setSort]=useState(kind==='risk'?'high':'small');
@@ -209,7 +209,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
       <thead><tr><th>{t('Key')}</th><th>{fields[1]}</th><th>{t('Raw')}</th>
         {weights.length>0 && <th title={t('Weight on the raw rate')}>{t('Weight')}</th>}
         <th>{t(risk?'Ratio':'Mapped')}</th></tr></thead>
-      <tbody>{shown.map(({i,key,base,raw,value}: { i: number; key: string; base: any; raw: any; value: any })=><tr key={key} data-rate-slot={i}
+      <tbody>{shown.map(({i,key,base,raw,value}: { i: number; key: string; base: number; raw: number; value: number })=><tr key={key} data-rate-slot={i}
         className={selected.has(i)?'rate-selected-row':undefined}>
         <td><button type="button" onClick={e=>onSelect?.([i],mode(e))}>{key}</button></td>
         <td>{base}</td><td>{fmt(raw)}</td>{weights.length>0 && <td>{fmt(weights[i])}</td>}<td>{fmt(value)}</td>
@@ -218,7 +218,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}: {
   </details>;
 }
 function SingleVariableMap({initial,columns,source,run,cancel}: {
-  initial: any;
+  initial: string;
   columns: string[];
   source: ModelResult;
   run: RunModel;
@@ -263,27 +263,27 @@ function SingleVariableMap({initial,columns,source,run,cancel}: {
 
 export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,inputLabels,network,legend,rateState,apply,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}: {
   time: ModelResult;
-  rateSync: any;
-  setRateSync: (...args: any[]) => any;
+  rateSync: ModelResult;
+  setRateSync: React.Dispatch<React.SetStateAction<boolean[]>>;
   ratePeriods: ModelResult | null;
-  failedPeriod: any;
-  inputLabels: any;
+  failedPeriod: number | undefined;
+  inputLabels: ModelResult;
   network: ModelResult;
-  legend: any;
+  legend: React.ReactNode;
   rateState: ModelResult;
-  apply: (...args: any[]) => any;
-  referenceRate: any;
-  setReferenceRate: (...args: any[]) => any;
+  apply: (next: ModelResult, options: ModelResult, fit: ModelResult) => void;
+  referenceRate: string;
+  setReferenceRate: (name: string) => void;
   data: StudyData;
   kind: string;
   fields: string[];
   result: ModelResult;
   run: RunModel;
   children: React.ComponentProps<typeof RatePair64>['children'];
-  switchRate: (...args: any[]) => any;
+  switchRate: (id: string) => void;
   rawOptions: ModelResult;
   weightNames: string[];
-  [attribute: string]: any;
+  selected: Set<number>; mode: SelectionMode; onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const t=usePlotText();
   const [name,setName]=useState(rateFields[kind as keyof typeof rateFields]);
@@ -425,13 +425,13 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     {ratePeriods&&<div role="status" data-rate-period-status="">
       {failedPeriod!==undefined&&<span>{t('Could not calculate this period. Keeping the previous rate.')} · {time.labels[failedPeriod]}</span>}
       {!!ratePeriods.conflicts?.length&&<span>{t('The same variable would be used twice. Keeping the previous rate.')}</span>}
-      {!!ratePeriods.missingPeriods.length&&<span>{t('No variable for this period')} · {ratePeriods.missingPeriods.map(({slot,period}: { slot: number; period: any })=>
+      {!!ratePeriods.missingPeriods.length&&<span>{t('No variable for this period')} · {ratePeriods.missingPeriods.map(({slot,period}: { slot: number; period: number })=>
         groupOf(time,fields[slot]).name+' ('+time.labels[period]+')').join(', ')}</span>}
     </div>}
     <div onContextMenu={context}>
       <div className="rate-host">
-      {raw&&local?<Pair124 onSelect={selection.onSelect} {...{raw,kind,result,source,...selection}} classification={rawOptions.classification}
-        label={rateLabel}>{children}</Pair124>:raw?<RatePair64 onSelect={selection.onSelect} {...{raw,kind,result,...selection}} classification={rawOptions.classification}
+      {raw&&local?<Pair124 {...{raw,kind,result,source,...selection}} classification={rawOptions.classification}
+        label={rateLabel}>{children}</Pair124>:raw?<RatePair64 {...{raw,kind,result,...selection}} classification={rawOptions.classification}
         label={rateLabel}>{children}</RatePair64>:
         <div className="rate-pane">{legend}{children}</div>}
       </div>
@@ -463,7 +463,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
           <summary style={{cursor:'pointer',padding:6}}>{t('Time Variable Options')}</summary>
           {fields.map((field,i)=>groupOf(time,field)&&<label key={i} style={{display:'flex',alignItems:'center',gap:6,padding:6}}>
             <input type="checkbox" data-rate-follow={i} checked={rateSync[i]}
-              onChange={e=>{const enabled=e.target.checked;setRateSync((flags: ModelResult[])=>flags.map((flag: ModelResult,j)=>j===i?enabled:flag))}}/>
+              onChange={e=>{const enabled=e.target.checked;setRateSync((flags: boolean[])=>flags.map((flag,j)=>j===i?enabled:flag))}}/>
             {inputLabels[i]} · {t('Synchronize with Time Player')}
           </label>)}
         </details>}
@@ -481,7 +481,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
       {inputLabels[0]} · {events.toLocaleString('en-US')}　/　{inputLabels[1]} · {population.toLocaleString('en-US')}
       {'　'}{t('Reference rate')} · {fmt(reference)}
     </p>
-    <CompareRates onSelect={selection.onSelect} {...{kind,data,fields,result,...selection}}/>
+    <CompareRates {...{kind,data,fields,result,...selection}}/>
     <RateSteps32 {...{kind,data,fields,result,...selection}}/>
   </>;
 }

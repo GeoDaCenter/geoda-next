@@ -20,7 +20,7 @@ import classicMaps from '../shared/classicMaps.cjs';
 
 import {WindowList} from './WindowList.tsx';
 import {menuText,studyTitle} from '../shared/translations.cjs';
-function mapItem(open: (...args: any[]) => any,t: (label: string) => string,{id,label,children,kind,facet}: ModelResult){
+function mapItem(open: (name: string, value: ModelResult) => void,t: (label: string) => string,{id,label,children,kind,facet}: ModelResult){
   const caption=menuText(t,id,label);
   return children?<details key={id}><summary data-command={id}>{caption}</summary>
     {children.map((item: ModelResult)=>mapItem(open,t,item))}</details>:
@@ -35,13 +35,13 @@ import { Study, labels } from '../shared/Study.tsx';
 
 function FloatingView({ item, focus, close, z, ...props }: {
   item: ModelResult;
-  focus: any;
+  focus: () => void;
   close: () => void;
-  z: any;
-  [attribute: string]: any;
+  z: number;
+  state: ModelResult; [attribute: string]: unknown;
 }) {
   const t=usePlotText();
-  const drag = useRef<any>(undefined);
+  const drag = useRef<[number, number] | null>(undefined);
   const [hidden, hide] = useState(false);
   const pos = useRef<HTMLDivElement>(null);
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
@@ -155,24 +155,24 @@ const tableTools = {
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
-  files: (...args: any[]) => any;
+  files: () => ReturnType<ReturnType<typeof import('../shared/project-files.cjs').projectFiles>['describe']>;
   snapshot: ModelResult;
   automation: ModelResult;
-  restored?: ModelResult;
+  restored?: ModelResult[];
   state: ModelResult;
   query: RunModel;
-  send: (...args: any[]) => any;
+  send: (brush: ModelResult) => void;
   disabled: boolean;
-  onSample: (...args: any[]) => any;
+  onSample: (name: string) => void;
   onOpen: (entry?: string) => void;
-  onTable: (...args: any[]) => any;
+  onTable: () => void;
   onShowMap: (() => void) | null;
   onSave: () => void;
-  onSaveProject: (...args: any[]) => any;
-  saving: any;
-  onEncode: (...args: any[]) => any;
-  onCloseProject: (...args: any[]) => any;
-  demo: any;
+  onSaveProject: () => void;
+  saving: boolean;
+  onEncode: () => void;
+  onCloseProject: () => void;
+  demo: boolean;
 }) {
   const t=usePlotText();
   const [info,information]=useState(false);
@@ -233,7 +233,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{
-    snapshot.current=(owner: ModelResult)=>views.map((item: ModelResult)=>{
+    snapshot.current=(owner?: number | string)=>views.map((item: ModelResult)=>{
       const saved=snapshotView(item);
       if(!saved)return null;
       const {resumeWeights,...view}=saved;
@@ -318,7 +318,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
   },[disabled]);
-  function open(kind: string, facet?: any, savedView?: any) {
+  function open(kind: string, facet?: unknown, savedView?: unknown) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
     if(kind==='table-encode')return onEncode();

@@ -7,7 +7,7 @@ export function Dissimilarity103({result:r,keys,onCut,onSelect,selected}: {
   keys: string[];
   onCut?: (k: number) => void;
   onSelect: SelectSlots;
-  selected: number[];
+  selected: Set<number>;
 }){
   const [i,pick]=useState(0);
   const {metric,counts,total,within,between,contributions,nearest,withinSS}=r.loss;

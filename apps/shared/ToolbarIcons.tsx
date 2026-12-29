@@ -70,7 +70,7 @@ function read(){
   }catch{}
   return defaultIcons;
 }
-function subscribe(listener: (...args: any[]) => any){
+function subscribe(listener: () => void){
   const sync=(e: Event)=>{if(e.type===event||e instanceof StorageEvent&&(e.key===key||e.key===null))listener()};
   window.addEventListener(event,sync);
   window.addEventListener('storage',sync);
@@ -93,8 +93,8 @@ export function saveToolbarIcons(style: string){
 }
 export function ToolbarIcon({id,bitmap,style,size=26}: {
   id: string;
-  bitmap: any;
-  style: any;
+  bitmap: string;
+  style: string;
   size?: number;
 }){
   if(style==='classic-hd')return <ClassicIcon id={id} size={size}/>;
@@ -102,7 +102,7 @@ export function ToolbarIcon({id,bitmap,style,size=26}: {
     <img width={size} height={size} src={bitmap} alt="" draggable={false}/>;
 }
 const examples=['OPEN','MAP','HISTOGRAM','SCATTER'].map(id=>icons.find(t=>t[0]===id)!);
-export function ToolbarAppearance({value,change}: { value: any; change: (...args: any[]) => any }){
+export function ToolbarAppearance({value,change}: { value: string; change: (name: string) => void }){
   const t=usePlotText();
   return <fieldset className="toolbar-choices">
     <legend>{t('Main toolbar icons')}</legend>

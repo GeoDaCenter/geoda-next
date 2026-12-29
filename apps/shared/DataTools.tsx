@@ -53,7 +53,7 @@ function options(entries: Record<string, string>,t=(x: string)=>x) {
   ));
 }
 
-function Insert({ label, entries, insert }: { label: string; entries: any; insert: (...args: any[]) => any }) {
+function Insert({ label, entries, insert }: { label: string; entries: ModelResult; insert: (text: string) => void }) {
   return (
     <select aria-label={label} value="" onChange={(e) => insert(e.target.value)}>
       <option disabled value="">
@@ -66,20 +66,20 @@ function Insert({ label, entries, insert }: { label: string; entries: any; inser
 
 function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }: {
   tables: ModelResult[];
-  client: any;
+  client: ModelResult;
   stats: ModelResult;
   field: string;
-  setField: (...args: any[]) => any;
+  setField: (name: string) => void;
   expression: string;
-  setExpression: (...args: any[]) => any;
+  setExpression: (name: string) => void;
   settings: ModelResult;
-  update: (...args: any[]) => any;
-  warning: any;
-  target: ModelResult | null;
-  chooseTarget: any;
-  existing: any;
-  assignTo: any;
-  restore: any;
+  update: (value: ModelResult) => void;
+  warning: string;
+  target: React.ComponentProps<typeof Result117>['target'];
+  chooseTarget: React.ComponentProps<typeof Result117>['choose'];
+  existing: string;
+  assignTo: (value: string) => void;
+  restore: () => void;
 }) {
   const t=usePlotText();
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -203,14 +203,14 @@ const spatialMethods = {
 
 function SpatialSettings({ method, changeMethod, columns, group, setGroup, distance, setDistance, units, setUnits }: {
   method: string;
-  changeMethod: (...args: any[]) => any;
+  changeMethod: (name: string) => void;
   columns: ModelResult[];
-  group: any;
-  setGroup: (...args: any[]) => any;
-  distance: any;
-  setDistance: (...args: any[]) => any;
-  units: any;
-  setUnits: (...args: any[]) => any;
+  group: string;
+  setGroup: (name: string) => void;
+  distance: string;
+  setDistance: (name: string) => void;
+  units: string;
+  setUnits: (name: string) => void;
 }) {
   const t=usePlotText();
   return (
@@ -260,11 +260,11 @@ function SpatialSettings({ method, changeMethod, columns, group, setGroup, dista
 }
 
 function Preview({ stats, client, result, busy, fail }: {
-  stats: any;
+  stats: ModelResult;
   client: ModelResult;
   result: ModelResult;
   busy: boolean;
-  fail: any;
+  fail: (e: Error) => void;
 }) {
   const t=usePlotText();
   const { epoch, rev, selected, selectedSlots } = stats;
@@ -390,16 +390,16 @@ export function DataTools(props: ModelResult) {
 }
 
 function ToolPanel({ remote, presetLayer, initial, stats, client, statement, backToSql, close, openSql, changed }: {
-  remote: any;
-  presetLayer: any;
-  initial: any;
+  remote: string;
+  presetLayer: string;
+  initial: string;
   stats: ModelResult;
   client: ModelResult;
-  statement: any;
-  backToSql: any;
+  statement: string;
+  backToSql: boolean;
   close: () => void;
-  openSql: (...args: any[]) => any;
-  changed: (...args: any[]) => any;
+  openSql: (name: string, enabled?: boolean) => void;
+  changed: (value: ModelResult) => void;
 }) {
   const t=usePlotText();
   const { epoch } = stats;
@@ -416,7 +416,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState<ModelResult>(specialDefaults);
-  const [customTarget, setTarget]=useState<{kind:string;digits:number;position:string} | null>(null);
+  const [customTarget, setTarget]=useState<{kind:string;digits:string;position:string} | null>(null);
   const [savedTarget,setSavedTarget]=useState('');
   const resultTime=stats.time??stats.theme?.time;
   function assignTo(name: string){
@@ -431,7 +431,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const resultGroup=groupOutput(settings.mode)&&resultTime?.groups.find((g: ModelResult)=>g.name===existing);
   const mismatch=existing&&!resultGroup&&allTimes(settings);
   const target=single&&!existing?customTarget:null;
-  function chooseTarget(value: {kind:string;digits:number;position:string} | null){
+  function chooseTarget(value: {kind:string;digits:string;position:string} | null){
     setTarget(value);
     setResult(null);
     setError('');
@@ -579,7 +579,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const request = (payload: ModelResult) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e: Error) => setError(t(e.message || String(e)));
 
-  async function execute(task: (...args: any[]) => any) {
+  async function execute(task: (current: () => boolean) => Promise<void>) {
     const id = ++generation.current;
     const current = () => id === generation.current;
     setBusy(true);
@@ -593,12 +593,12 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     }
   }
 
-  async function catalog(current: (...args: any[]) => any, next: string) {
+  async function catalog(current: () => boolean, next?: string) {
     const info = await request({ op: 'catalog' });
     if (current()) updateCatalog(info, next);
   }
 
-  function updateCatalog(info: ModelResult, next: string) {
+  function updateCatalog(info: ModelResult, next?: string) {
     setTables(info.tables);
     if(grouped&&next==null){
       const cols=info.tables.find((t: ModelResult)=>t.name==='geoda')?.columns||[];
@@ -629,7 +629,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   }, [result]);
 
   function manage(op: string) {
-    execute(async (current: (...args: any[]) => any) => {
+    execute(async (current: () => boolean) => {
       const name = rename.trim();
       const info = await request({ op, table: active.name, name });
       if (current()) updateCatalog(info, op === 'drop' ? 'geoda' : name);
@@ -652,8 +652,8 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
     await execute((current: ()=>boolean)=>catalog(current,'overlay'));
   }
 
-  function upload(input: ModelResult,layer?: any) {
-    execute(async (current: (...args: any[]) => any) => {
+  function upload(input: ModelResult,layer?: string) {
+    execute(async (current: () => boolean) => {
       const files = await spatialFiles(input);
       if (!current()) return;
       if(!layer){
@@ -700,7 +700,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
       return;
     }
     setResult(null);
-    execute(async (current: (...args: any[]) => any) => {
+    execute(async (current: () => boolean) => {
       const name = existing || field.trim();
       async function show(next: ModelResult){
         if(existing){
@@ -739,7 +739,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           ? {...settings,fixedShuffle:true,shuffleSeed:String((calculatorOptions(settings,true) as ModelResult).seed)}:settings;
         const next=await seriesPreview({
           time:stats.time??stats.theme?.time,settings:series,target:name,count:stats.rows,current,
-          calculate:({rate,settings}: { rate: any; settings: ModelResult })=>rate
+          calculate:({rate,settings}: { rate: ModelResult; settings: ModelResult })=>rate
             ? client.rates({epoch,settings})
             : client.calculator({epoch,options:calculatorOptions(settings,true)}),
         });

@@ -14,7 +14,7 @@ export function Lisa27({data,time,kind,fields,onChange}: {
   time: ModelResult;
   kind: string;
   fields: string[];
-  onChange: (...args: any[]) => any;
+  onChange: (v: string[]) => void;
 }){
   const t=usePlotText();
   if(['gearyLocal','getis','getisStar'].includes(kind))return <VariableLists single {...{data,time,fields,onChange}}/>;

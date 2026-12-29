@@ -67,7 +67,7 @@ function Worksheet({data,fields,labelFor=f=>f,result,transform,onSelect}: {
   fields: string[];
   labelFor?: (field: string) => string;
   result: ModelResult;
-  transform: any;
+  transform: string;
   onSelect: SelectSlots;
 }){
   const t=usePlotText();

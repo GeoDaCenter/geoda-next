@@ -9,7 +9,7 @@ export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
   result: ModelResult;
   options: ModelResult;
   onSelect: SelectSlots;
-  onEdge: (...args: any[]) => any;
+  onEdge: (value: number[] | null) => void;
 }){
   const t=usePlotText();
   const [report,show]=useState<ModelResult | null>(null),[index,move]=useState(0),[error,fail]=useState('');
@@ -35,7 +35,7 @@ export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
       <label>{t('Tree edge · highest minimum coverage first')}
         <select data-edge119="" value={index} onChange={e=>{
           const i=Number(e.target.value);move(i);onEdge(report.cuts[i].edge);
-        }}>{report.cuts.map(({edge,valid,group}: { edge: number[]; valid: any; group: any },i: number)=><option key={i} value={i}>
+        }}>{report.cuts.map(({edge,valid,group}: { edge: number[]; valid: boolean; group: number },i: number)=><option key={i} value={i}>
           {t(valid?'Eligible':'Blocked')} · C{group} · {edge.map(slot=>data.keys[slot]).join(' ↔ ')}
         </option>)}</select>
       </label>
@@ -43,7 +43,7 @@ export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
         <thead><tr><th>{t('Select')}</th><th>{t('Rows')} ≥ {o.minSize}</th>
           {o.bound>0&&<th>{o.boundField} ≥ {Number(o.bound).toLocaleString()}</th>}
           <th>{t('Still needed')}</th></tr></thead>
-        <tbody>{cur.children.map(({slots,size,sum,short,deficit}: { slots: number[]; size: number; sum: ModelResult; short: any; deficit: number },i: number)=><tr key={i} data-count={size}
+        <tbody>{cur.children.map(({slots,size,sum,short,deficit}: { slots: number[]; size: number; sum: ModelResult; short: number; deficit: number },i: number)=><tr key={i} data-count={size}
           data-sum={sum} data-short={short} data-deficit={deficit}>
           <td><button type="button" data-child119={i} onClick={()=>onSelect(slots,'replace')}>{t('Side')} {i+1}</button></td>
           <td>{size}</td>{o.bound>0&&<td>{sum.toLocaleString()}</td>}

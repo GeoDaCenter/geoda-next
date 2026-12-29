@@ -25,10 +25,10 @@ const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const formatCount=(x: number)=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=(key: string)=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg,time}: {
-  entry: any;
+  entry: ModelResult;
   matrix: ModelResult;
-  epsg: any;
-  time: any;
+  epsg: number;
+  time: ModelResult;
 }){
   const t=usePlotText();
   const {id,kind,summary:s,params:p}=entry;
@@ -68,7 +68,7 @@ function Properties({entry,matrix,epsg,time}: {
   </dl>;
 }
 
-function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: any; cancel: () => void; confirm: any }){
+function RemoveWeights({plan:{name,dependents},cancel,confirm}: { plan: ModelResult; cancel: () => void; confirm: () => void }){
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[]);
@@ -91,9 +91,9 @@ function PrecisionHelp({close}: { close: () => void }){
 }
 
 function IntervalDialog({intervals,entry,apply,close}: {
-  intervals: any;
+  intervals: number;
   entry: ModelResult;
-  apply: (...args: any[]) => any;
+  apply: (index: number) => void;
   close: () => void;
 }){
   const t=usePlotText(),dialog=useRef<HTMLDialogElement>(null);
@@ -118,17 +118,17 @@ function IntervalDialog({intervals,entry,apply,close}: {
 }
 
 export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,record,data,names=[],active:currentWeights,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}: {
-  time: any;
+  time: ModelResult;
   epoch: number;
   revision: number;
   owner: string;
-  allowTiles: any;
+  allowTiles: boolean;
   view: ModelResult;
   record: RecordView;
   data: StudyData;
   names?: string[];
   active: boolean;
-  theme: any;
+  theme: ModelResult;
   initialFacet: string;
   onClose: () => void;
   run: RunModel;
@@ -147,7 +147,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   const [id,setId]=useState(draft?.id??'');
   const [marked,mark]=useState<string[]>([]);
   const selectedNames=marked.filter(n=>n!==active&&names.includes(n));
-  const [removing,remove]=useState<'' | {name:string; dependents:any[]}>('');
+  const [removing,remove]=useState<'' | {name:string; dependents:unknown[]}>('');
   const [name,setName]=useState(draft?.name??data.name.replace(/[/\\"]/g,'_')+'_q');
   const [addId,setAddId]=useState(false);
   const [help,setHelp]=useState(false),explained=useRef(false);
@@ -201,7 +201,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
   },[]);
   function query(options: ModelResult){return submit({model:'weights22',options})}
   const current=useRef(0);
-  async function job(task: (...args: any[]) => any){
+  async function job(task: (index: number) => void){
     const ticket=++current.current;
     setError('');setBusy(true);
     try {await task(ticket)}
@@ -225,14 +225,14 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     });
     return ()=>{current.current++};
   },[signature]);
-  function requestRemoval(plan?: any){
+  function requestRemoval(plan?: ModelResult){
     if(!active||busy||plan&&plan.name!==active)return;
     job(async (ticket: number)=>{
       const spec={model:'weights_removal',name:active};
       if(!plan){
         plan=await submit(spec);
         if(ticket!==current.current)return;
-        if(plan.dependents.length){remove(plan);return}
+        if(plan.dependents.length){remove(plan as {name:string; dependents:unknown[]});return}
       }
       await submit({...spec,closeWindows:plan.closeWindows});
       mark([]);
@@ -246,7 +246,7 @@ export function Weights22({time,epoch,revision,owner,allowTiles,view:savedView,r
     if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
       setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
   }
-  function handle(action: string,other?: any){
+  function handle(action: string,other?: ModelResult){
     job(async (ticket: number)=>{
       const edit=other||{action:'create',id,name:name.trim(),kind:kind==='block'?'distance':kind==='distance'&&params.family==='kernel'?'advanced':kind,
         params:precisionOn?{...params,precision:+params.precision}:params};

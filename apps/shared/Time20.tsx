@@ -130,7 +130,7 @@ function Editor({state,query,onSelect}: { state: ModelResult; query: RunModel; o
       pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
     });
   }
-  async function define(nextGroups: ModelResult,after: (...args: any[]) => any,periods=labels,change: ModelResult | null=null){
+  async function define(nextGroups: ModelResult,after: () => void,periods=labels,change: ModelResult | null=null){
     wait(true);warn('');info('');
     try{
       const edit=change?{action:'period',before:time,change}:
@@ -293,7 +293,7 @@ function Player({state,query}: { state: ModelResult; query: RunModel }){
   const [playing,play]=useState(false),[reverse,invert]=useState(false),[loop,repeat]=useState(true);
   const [speed,pace]=useState(33),[error,warn]=useState(''),[busy,wait]=useState(false);
   const length=time?.labels.length||0;
-  const next=useRef<any>(undefined);
+  const next=useRef<() => void>(undefined);
   async function seek(index: number){
     if(index==null){play(false);return}
     if(busy||index===time.index)return;
@@ -315,7 +315,7 @@ function Player({state,query}: { state: ModelResult; query: RunModel }){
   useEffect(()=>{
     if(!time){play(false);return}
     if(!playing||busy)return;
-    const timer=setTimeout(()=>next.current(),periodDelay(speed));
+    const timer=setTimeout(()=>next.current!(),periodDelay(speed));
     return ()=>clearTimeout(timer);
   },[playing,busy,time?.index,length,reverse,loop,speed]);
   if(!time)return <section className="t20-playback">{t('Create a grouped variable in Time → Time Editor to start playback.')}</section>;
@@ -353,7 +353,7 @@ export function Time20({kind,state,query,onClose,owner,send}: {
   query: RunModel;
   onClose: () => void;
   owner: string;
-  send: (...args: any[]) => any;
+  send: (value: ModelResult) => void;
 }){
   const t=usePlotText();
   const editing=kind==='timeEditor';

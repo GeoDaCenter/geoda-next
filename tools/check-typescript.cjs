@@ -20,13 +20,40 @@ function checkTypeScript(root) {
   }
   const checked = new Set(fileNames.map(name => path.resolve(name)));
   const files = ['apps', 'tools', 'tests'].flatMap(dir =>
-    ts.sys.readDirectory(path.join(root, dir), ['.js', '.jsx', '.ts', '.tsx'])
+    ts.sys.readDirectory(path.join(root, dir), ['.js', '.jsx', '.ts', '.tsx', '.mts', '.cts'])
   );
   const missed = files.filter(file => /\.jsx?$/.test(file) || !checked.has(path.resolve(file)));
   if (missed.length) throw Error('Expected TypeScript sources included in tsconfig.json\n' +
     missed.map(file => path.relative(root, file)).join('\n'));
   const unchecked = files.filter(file => /^\s*\/\/\/?\s*@ts-nocheck\b/m.test(ts.sys.readFile(file)));
   if (unchecked.length) throw Error('File-level type checking disabled: ' + unchecked.join(', '));
+  // Track the existing open model record separately so every new occurrence
+  // fails, including another annotation in the shared declaration file.
+  const explicit = [];
+  let modelIndex;
+
+  for (const file of fileNames) {
+    if (!/\.[cm]?tsx?$/.test(file)) continue;
+    const source = ts.createSourceFile(file, ts.sys.readFile(file), ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if (node.kind === ts.SyntaxKind.AnyKeyword) {
+        const {line, character} = source.getLineAndCharacterOfPosition(node.getStart(source));
+        const location = path.relative(root, file) + ':' + (line + 1) + ':' + (character + 1);
+        const index = node.parent;
+        if (!modelIndex && file === path.join(root, 'apps/shared/types.ts') &&
+            ts.isIndexSignatureDeclaration(index) && index.type === node &&
+            ts.isInterfaceDeclaration(index.parent) && index.parent.name.text === 'ModelResult') {
+          modelIndex = location;
+        } else {
+          explicit.push(location);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  if (modelIndex) console.warn('Remaining explicit any on the dynamic ModelResult index at ' + modelIndex);
+  if (explicit.length) throw Error('Explicit any types at\n' + explicit.join('\n'));
   return files.length;
 }
 

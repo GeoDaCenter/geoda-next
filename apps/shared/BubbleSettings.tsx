@@ -27,26 +27,26 @@ export function formattedLabel(spec: ModelResult,label: string){
 
 export function legendPng(spec: ModelResult,title: string){
   const canvas=legendImage({...spec.theme,field:title||spec.theme.field},spec.style);
-  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
+  return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
 }
 
 export function BubbleSettings({panel,close,style,set,scale,resize,field,rename,save,copy,background}: {
-  panel: any;
+  panel: string;
   close: () => void;
   style: ModelResult;
-  set: (...args: any[]) => any;
+  set: (patch: ModelResult) => void;
   scale: number;
-  resize: (...args: any[]) => any;
+  resize: (index: number) => void;
   field: string;
-  rename: (...args: any[]) => any;
-  save: (...args: any[]) => any;
-  copy: any;
-  background: any;
+  rename: (name: string) => void;
+  save: () => void;
+  copy: () => void;
+  background: string;
 }){
   const t=usePlotText();
   const [include,check]=useState(true);
   if(panel==='axes')return <PrecisionDialog axes digits={style.axisDigits} fixed={style.axisFixed}
-    apply={(axisDigits: ModelResult,axisFixed: ModelResult)=>set({axisDigits,axisFixed})} close={close}/>;
+    apply={(axisDigits,axisFixed)=>set({axisDigits,axisFixed})} close={close}/>;
   const title=t(({size:'Bubble Size Adjust Dialog',categories:'Save Categories',legend:'Legend Options'} as Record<string, string>)[panel]);
   return <PlotDialog title={title} close={close}>
     <form onSubmit={e=>{e.preventDefault();if(panel==='categories')save();close()}}>

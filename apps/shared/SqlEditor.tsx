@@ -9,7 +9,7 @@ import { spatialFiles, vectorFiles } from './DataTools.mjs';
 
 const pageSize = 100;
 const count = (n: number) => n.toLocaleString('en-US');
-const text = (value: ModelResult) => {
+const text = (value: unknown) => {
   if (value == null) return 'NULL';
   if (value instanceof Uint8Array) return count(value.byteLength) + ' bytes';
   if (typeof value === 'object')
@@ -17,7 +17,7 @@ const text = (value: ModelResult) => {
   return String(value);
 };
 
-const SqlCell = React.memo(function SqlCell({ value }: {value:any}) {
+const SqlCell = React.memo(function SqlCell({ value }: {value:unknown}) {
   const label = text(value);
   return (
     <td title={label.slice(0, 2048)} className={value == null ? 'missing' : typeof value}>
@@ -30,11 +30,11 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
   stats: ModelResult;
   client: ModelResult;
   sql: string;
-  change: (...args: any[]) => any;
+  change: (name: string) => void;
   close: () => void;
-  initialTool: any;
-  stackRequest: any;
-  closeStack: any;
+  initialTool: string;
+  stackRequest: ModelResult;
+  closeStack: () => void;
 }) {
   const [tool, setTool] = useState(initialTool);
   const [fromSql, setFromSql] = useState(false);
@@ -73,7 +73,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [ordered, start]);
 
-  async function run(input?: any, statement=sql) {
+  async function run(input?: ModelResult[] | null, statement=sql) {
     if (busy) return;
     const id = ++generation.current;
     const valid = () => id === generation.current;

@@ -13,7 +13,7 @@ function Coverage71({run,fields,settings,legacy,result,onSelect}: {
   run: RunModel;
   fields: string[];
   settings: ModelResult;
-  legacy: any;
+  legacy: ModelResult;
   result: ModelResult;
   onSelect: SelectSlots;
 }){
@@ -71,7 +71,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
   run: RunModel;
   fields: string[];
   settings: ModelResult;
-  legacy: any;
+  legacy: ModelResult;
 }){
   const {points,inspection:d}=result;
   const [angle,setAngle]=useState(d.theta),[cell,pick]=useState(0),[edge,choose]=useState(0);
@@ -83,7 +83,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
   const q=1/((1+delta[0]**2+delta[1]**2)*view.z);
   const eps=1.1754943508222875e-38;
   const term=p*Math.log((p+eps)/(q+eps));
-  const all=points.concat(cells.flatMap(({center,half}: { center: any; half: any })=>[[center[0]-half[0],center[1]-half[1]],[center[0]+half[0],center[1]+half[1]]]));
+  const all=points.concat(cells.flatMap(({center,half}: { center: ModelResult; half: ModelResult })=>[[center[0]-half[0],center[1]-half[1]],[center[0]+half[0],center[1]+half[1]]]));
   const extent=[0,1].map(dim=>{
     const values=all.map((t: number[])=>t[dim]);
     return [Math.min(...values),Math.max(...values)];
@@ -117,7 +117,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
       θ = 0 opens all internal cells. Coincident points may occupy one leaf.</p>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:10}}>
       <svg data-boxes={angle} viewBox="0 0 420 320" style={{width:'100%',maxHeight:360,background:'#f8fbff'}} aria-label="Barnes–Hut cells">
-        {cells.map(({center:c,half:h,count,slots}: { center: any; half: any; count: number; slots: number[] },k: number)=>
+        {cells.map(({center:c,half:h,count,slots}: { center: ModelResult; half: ModelResult; count: number; slots: number[] },k: number)=>
           <rect key={k} x={px(c[0]-h[0],0)} y={px(c[1]+h[1],1)} width={2*scale*h[0]} height={2*scale*h[1]}
             fill={cell===k?'#a8e2dd':count>1?'#dcebf7':'white'} stroke={cell===k?'#007579':'#84abc7'} strokeWidth=".7"
             style={{cursor:'pointer'}} data-box={k} data-mass={count} onClick={()=>select(k)}>

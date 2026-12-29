@@ -93,7 +93,7 @@ export function densitySettings(kind: string,data: StudyData){
 }
 export function densitySpec(o: ModelResult,fields: string[],data: ModelResult){
   const {method,minPts,minSize,distance,transform,selection,alpha,allowSingle,legacyScores,coreField}=o;
-  const options: Record<string, any>={method,distance,transform};
+  const options: Record<string, unknown>={method,distance,transform};
   if(method!=='heat')options.minPts=minPts;
   if(method==='star'||method==='hdbscan')options.minSize=minSize;
   if(method!=='hdbscan'&&o.radius!=='')options.radius=+o.radius;
@@ -108,7 +108,7 @@ export function densitySpec(o: ModelResult,fields: string[],data: ModelResult){
   return {model:'cluster_tool',method:'density30',x,options};
 }
 
-export function densityValues(r: ModelResult,mds: ModelResult){
+export function densityValues(r: ModelResult,mds: boolean){
   if(r.counts)return {HEAT_N:r.counts};
   const fields={CL:r.values};
   if(r.hierarchy)Object.assign(fields,{HDB_CORE:r.core,HDB_PVAL:r.hierarchy.membership,HDB_OUT:r.hierarchy.outlier});
@@ -117,11 +117,11 @@ export function densityValues(r: ModelResult,mds: ModelResult){
 }
 function Save({result:r,mds,data,run,output,onSaved,method}: {
   result: ModelResult;
-  mds: any;
+  mds: boolean;
   data: StudyData;
   run: RunModel;
-  output: any;
-  onSaved?: (...args: any[]) => any;
+  output: ModelResult | undefined;
+  onSaved?: () => void;
   method: string;
 }){
   const t=usePlotText();
@@ -169,16 +169,16 @@ function Points({mapStyle,data,result:r,pointColors,selected,layer,color,opacity
   mapStyle?: ModelResult | null;
   data: StudyData;
   result: ModelResult;
-  pointColors: any;
+  pointColors: string[];
   selected: Set<number>;
-  layer: any;
+  layer: string;
   color: string;
   opacity: number;
   graph: ModelResult;
-  show: any;
+  show: boolean;
   settings: ModelResult;
   score: ModelResult | null;
-  [attribute: string]: any;
+  onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
   const brush=useMapBrush(xy,{...link,shape:mapStyle?.shape});
@@ -301,37 +301,37 @@ function Condensed({result:r,selected,onSelect}: { result: ModelResult; selected
 }
 
 export function DensityResults({time,epoch,reports=[],output,update,menu,popup,switchLayer,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}: {
-  time: any;
-  epoch: any;
-  reports?: any;
-  output: any;
-  update: any;
+  time: ModelResult;
+  epoch: number;
+  reports?: ModelResult;
+  output: ModelResult | undefined;
+  update: (value: ModelResult) => void;
   menu: boolean;
-  popup: any;
-  switchLayer: any;
-  view: any;
+  popup: (value: boolean) => void;
+  switchLayer: (name: string) => void;
+  view: ModelResult;
   record: RecordView;
-  data: any;
-  result: any;
-  o: any;
-  fields: any;
+  data: StudyData;
+  result: ModelResult;
+  o: ModelResult & Parameters<typeof distanceUnits>[0];
+  fields: string[];
   run: RunModel;
-  selected: any;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview?: SelectSlots;
   onCancel?: () => void;
-  recut: any;
-  recompute: any;
+  recut: (radius: number) => Promise<void>;
+  recompute: (patch: ModelResult) => Promise<void>;
 }){
   const t=usePlotText();
 
-  const labelFor=(f: number)=>periodLabel(time,f);
+  const labelFor=(f: string)=>periodLabel(time,f);
   const layer=o.layer??'cluster';
   const [color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
   const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set<number>(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
-  const [settings,configure]=useState({single:view?.options.single??false,top:view?.options.top??false,
+  const [settings,configure]=useState<ModelResult>({single:view?.options.single??false,top:view?.options.top??false,
     stroke:view?.options.stroke??null,core:hdb?view?.options.coreField??'':'',
     group:view?.options.group??'',radius:view?.options.heatRadius??null});
   const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
@@ -368,7 +368,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
     aria-pressed={slots.length>0&&active.size===slots.length&&slots.every((i)=>active.has(i))} onClick={e=>onSelect?.(slots,mode(e))}>
     <i style={{background:db?dbColor(index):palette(index)}}/>{name} ({slots.length})</button>;
   const high=heat?Math.max(...r.counts):0;
-  const slots=(fn: (...args: any[]) => any)=>r.values.flatMap((g: number,i: number)=>fn(g,i)?[i]:[]);
+  const slots=(fn: (group: number, index: number) => boolean)=>r.values.flatMap((g: number,i: number)=>fn(g,i)?[i]:[]);
   return <>
     {heat?<div className="d30-summary">Max-min bandwidth · <strong data-bandwidth={r.bandwidth}>{fmt(r.bandwidth)}</strong>
       {'　'}Peak neighbors · <strong data-peak={high}>{high}</strong>
@@ -455,7 +455,7 @@ export function DensityResults({time,epoch,reports=[],output,update,menu,popup,s
       <p>{t('Noise excluded')} · {t('Within SS')} {fmt(r.metrics.withinSS)} · {t('Total SS')} {fmt(r.metrics.totalSS)} · BSS / TSS {fmt(r.metrics.fit)}</p>
       <strong>{t('Cluster centers · original units')}</strong>
       <div style={{overflow:'auto'}}><table><thead><tr><th>{t('Cluster')}</th><th>N</th>
-        {(o.source==='mds'?['V1s','V2s']:o.source==='points'?['X','Y']:fields).map((c: number)=><th key={c}>{o.source==='fields'?labelFor(c):c}</th>)}<th>{t('Within SS')}</th>
+        {(o.source==='mds'?['V1s','V2s']:o.source==='points'?['X','Y']:fields).map((c: string)=><th key={c}>{o.source==='fields'?labelFor(c):c}</th>)}<th>{t('Within SS')}</th>
       </tr></thead><tbody>{r.originalCenters.map((row: number[],i: number)=><tr key={i}><td>{i+1}</td><td>{r.groups[i].length}</td>
         {row.map((v: number,j)=><td key={j}>{fmt(v)}</td>)}<td>{fmt(r.within[i])}</td></tr>)}</tbody></table></div>
       <details data-density-text="">
@@ -477,7 +477,7 @@ function densityStatistics(keys: string[],r: ModelResult,hdb: boolean){
   const stats={...clusterSummary(keys,r.values,r.groups.map((ids: number[])=>ids.length),r.noise.length,hdb?r:null),
     originalCenters:r.originalCenters,groupSS:r.within,withinSS:r.metrics.withinSS,totalSS:r.metrics.totalSS};
   if(hdb)return {...stats,retained:r.hierarchy.branches.filter((b: ModelResult)=>b.selected).map((b: ModelResult)=>b.id),
-    branches:keys.length<=1000?r.hierarchy.branches.map(({id,parent,birth,death,stability,size,selected}: { id: string; parent: any; birth: any; death: any; stability: any; size: number; selected: number[] })=>({id,parent,birth,death,stability,size,selected})):undefined,
+    branches:keys.length<=1000?r.hierarchy.branches.map(({id,parent,birth,death,stability,size,selected}: { id: string; parent: ModelResult; birth: ModelResult; death: ModelResult; stability: ModelResult; size: number; selected: number[] })=>({id,parent,birth,death,stability,size,selected})):undefined,
     scoreBreaks:r.hierarchy.scoreBreaks,tieOrder:r.tieOrder,tiedEdges:r.tiedEdges,fit:r.metrics.fit};
   const roles=r.values.map((_: unknown,i: number)=>densityRole(r,i));
   if(stats.members)Object.assign(stats.members,{roles,core:r.core});
@@ -512,17 +512,17 @@ function useThreshold(db: boolean,o: ModelResult,fields: string[],data: ModelRes
 }
 
 export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClose,selected,...link}: {
-  time: any;
+  time: ModelResult;
   epoch: number;
   view: ModelResult;
   record: RecordView;
-  initialFit: any;
+  initialFit: ModelResult;
   kind: string;
   data: StudyData;
   run: RunModel;
   onClose: () => void;
   selected: number[];
-  [attribute: string]: any;
+  onSelect: SelectSlots; [attribute: string]: unknown;
 }){
   const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=expandedColumns(Object.keys(data.columns),time),n=data.keys.length;
   const labelFor=(f: string)=>periodLabel(time,f);

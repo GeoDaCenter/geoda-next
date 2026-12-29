@@ -33,7 +33,7 @@ export function geographic(data: StudyData){
   // Our lightweight GeoJSON copy stores WGS84 vertices.
   return {k:6,metric:'euclidean',epsg:sdoh(data)?3435:data.epsg||4326};
 }
-export function Knn28({config,change,prefix='lisa28'}: { config: ModelResult; change: (...args: any[]) => any; prefix?: string }){
+export function Knn28({config,change,prefix='lisa28'}: { config: ModelResult; change: (value: ModelResult) => void; prefix?: string }){
   const t=usePlotText();
   const set=(patch: ModelResult)=>change({...config,...patch});
   return <>
@@ -48,10 +48,10 @@ export function Knn28({config,change,prefix='lisa28'}: { config: ModelResult; ch
 }
 export function Variables28({data,time,kind,fields,onChange,expanded=false}: {
   data: StudyData;
-  time: any;
+  time: ModelResult;
   kind: string;
   fields: string[];
-  onChange: (...args: any[]) => any;
+  onChange: (v: string[]) => void;
   expanded?: boolean;
 }){
   const t=usePlotText();
@@ -82,7 +82,7 @@ export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,pro
   onPreview: SelectSlots;
   onCancel: () => void;
   selected: number[];
-  probe: any;
+  probe: boolean;
 }){
   const t=usePlotText();
   const options=useMemo(()=>({kind:'pcp',t,columns:data.columns,names:result.fields,labels:result.labels,standard:true,shape:'rectangle'}),[result.fields,result.labels,data.columns,t]);
@@ -157,22 +157,22 @@ export function useMatchImages(epoch: number,warn: (message: string) => void){
 }
 
 export function MatchMap({time,viewport,result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay,shapeLayers,heat,display=matchDisplay}: {
-  time: any;
-  viewport: any;
-  result: any;
-  data: any;
-  geo: any;
-  network: any;
-  selected: any;
+  time: ModelResult;
+  viewport: ModelResult;
+  result: ModelResult;
+  data: ModelResult;
+  geo: ModelResult;
+  network: string;
+  selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
   onCancel: () => void;
-  view?: any;
-  geary?: any;
-  overlay?: any;
+  view?: ModelResult;
+  geary?: ModelResult;
+  overlay?: ModelResult;
   shapeLayers: React.ReactNode;
-  heat: any;
-  display?: any;
+  heat: React.ReactNode;
+  display?: ModelResult;
 }){
   const t=usePlotText();
   const {nav,base,stack,redraw,capture}=viewport;
@@ -193,7 +193,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
   function fill(i: number){
     if(display.hideMap)return 'transparent';
     if(!active.has(i)&&neighbors.has(i))return display.neighborColor;
-    const color=view?legend.get(view.cluster[i]).color:swatch(result.card[i]);
+    const color=view?legend!.get(view.cluster[i])!.color:swatch(result.card[i]);
     if(!active.has(i)||!display.selectedOpacity)return color;
     if(display.selectedOpacity===100)return display.selectedFill;
     return `color-mix(in srgb, ${display.selectedFill} ${display.selectedOpacity}%, ${color})`;
@@ -219,7 +219,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
         stroke={active.has(i)?display.highlight:display.hideMap||!display.outlines?'none':'#809aa6'} strokeWidth={active.has(i)?1.6:.25}
         vectorEffect="non-scaling-stroke" fillOpacity={stack.opacity}
         opacity={(active.size&&!active.has(i)&&!neighbors.has(i) ? .32 : 1)*(base.opacity??1)}>
-        <title>{data.keys[i]} · {view?t(legend.get(view.cluster[i]).label):result.card[i]+' '+t('shared')}{(!view||geary)&&' · '+t('Probability')+' '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
+        <title>{data.keys[i]} · {view?t(legend!.get(view.cluster[i])!.label):result.card[i]+' '+t('shared')}{(!view||geary)&&' · '+t('Probability')+' '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
       {stack.above.map((v: ModelResult)=>v.artwork)}
       {shapeLayers}
@@ -243,7 +243,7 @@ export function MatchMap({time,viewport,result,data,geo,network,selected,onSelec
 export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel,owner,epoch,view:restored,initialResult,record}: {
   state: ModelResult;
   data: StudyData;
-  time: any;
+  time: ModelResult;
   kind: string;
   onClose: () => void;
   run: RunModel;
@@ -254,7 +254,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   onCancel: () => void;
   owner: string;
   epoch: number;
-  view: any;
+  view: ModelResult;
   initialResult: ModelResult;
   record: RecordView;
 }){
@@ -268,7 +268,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
     <input data-match-style={key} disabled={key==='neighborColor'&&!display.neighbors} type={color?'color':'checkbox'} {...(color?{value:display[key]}:{checked:display[key]})}
       onChange={e=>setDisplay({...display,[key]:color?e.target.value:e.target.checked})}/>{t(label)}</label>;
   const [draft,stage]=useState<ModelResult | null>(null);
-  const [config,configure]=useState(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
+  const [config,configure]=useState<ModelResult>(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [transform,scale]=useState(saved?.matchTransform??'standardize'),[distance,metric]=useState(saved?.distance??'euclidean');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(initialResult?.match??null);
   const [mode,show]=useState(saved?.matchPanel??'cardinality');
@@ -341,14 +341,14 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
   React.useLayoutEffect(()=>{
     if(!result||!ready)return;
     const keys=data.keys,marked=new Set(selected);
-    return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}: { key: string; group: any; page?: number; cardinality: any }){
+    return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}: { key: string; group: string; page?: number; cardinality: ModelResult }){
       const meta={fields,inputLabels,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:(view as ModelResult | null)?.cutoff??null};
       if(key!==undefined){
         const slot=keys.indexOf(key);
         if(slot<0)throw Error('Unknown row key');
         const params={fields,geographic:config,distance,transform,inspect:slot};
         const {rows,slot:_,...detail}=await run({model:'weights22',options:{action:'neighborMatch',params}});
-        return {...meta,key,...detail,rows:rows.map(({slot,...row}: { slot: number; [attribute: string]: any })=>({key:keys[slot],...row}))};
+        return {...meta,key,...detail,rows:rows.map(({slot,...row}: { slot: number; [attribute: string]: unknown })=>({key:keys[slot],...row}))};
       }
       if(cardinality>config.k)throw Error('Cardinality exceeds k');
       if(group==='gearyOnly'&&!isGeary)throw Error('Use referenceOnly for this comparison');
@@ -368,7 +368,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
     if(!autoRestore(initial,data)||config.k>=data.keys.length){warn(t('Review the variables and neighbor count before running.'));return}
     submit('restore');
   },[]);
-  function acceptGeary(value: number){defer(0);setGeary(value)}
+  function acceptGeary(value: ModelResult | null){defer(0);setGeary(value)}
   function clear(){defer(0);record?.(null,null);show('cardinality');setGeary(null);set(null);warn('');open('');message('');}
   async function submit(action: string){
     if(busy)return;

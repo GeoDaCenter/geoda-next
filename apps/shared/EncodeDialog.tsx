@@ -45,7 +45,7 @@ export function EncodeDialog({index,stats,page,client,close}: {
       close();
     }catch(e){fail(errorMessage(e));save(false)}
   }
-  function codec(id: string,label: string,items: string[],value: string,update: (...args: any[]) => any){
+  function codec(id: string,label: string,items: string[],value: string,update: (name: string) => void){
     return <label>{t(label)}
       <select id={'encode-'+id} value={value} onChange={e=>{fail('');update(e.target.value)}}>
         {items.map((k)=><option value={k} key={k}>{t(labels[k as keyof typeof labels])}</option>)}

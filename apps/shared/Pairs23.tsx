@@ -1,5 +1,5 @@
 import {errorMessage} from './errorMessage.ts';
-import type {ModelResult, StudyData, RunModel, RecordView} from './types.ts';
+import type {SelectSlots, ModelResult, StudyData, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
 import {expandedColumns,periodLabel,periodColumns,groupOf} from './time20.mjs';
@@ -34,12 +34,12 @@ async function save(r: ModelResult | null,format: string,epoch: number,project: 
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}: {
-  lo: any;
-  hi: any;
+  lo: number;
+  hi: number;
   top: number;
   bottom: number;
-  bound: any;
-  units: any;
+  bound: number;
+  units: string;
   precision: number;
   horizontal?: boolean;
 }){
@@ -63,7 +63,7 @@ const palette76={line:null,points:null,background:null};
 function LoessSetup({o,busy,apply,close}: {
   o: ModelResult;
   busy: boolean;
-  apply: (...args: any[]) => any;
+  apply: (patch: ModelResult) => Promise<void>;
   close: () => void;
 }){
   const t=usePlotText();
@@ -86,7 +86,7 @@ function LoessSetup({o,busy,apply,close}: {
 }
 function LowessEditor({current,apply,close,busy}: {
   current: ModelResult;
-  apply: (...args: any[]) => any;
+  apply: (next: ModelResult) => Promise<void>;
   close: () => void;
   busy: boolean;
 }){
@@ -121,12 +121,12 @@ function spline(points: ModelResult){
   return d+'L'+at(points.length-1);
 }
 function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
-  svg: any;
+  svg: React.RefObject<SVGSVGElement | null>;
   r: ModelResult;
   precision: number;
-  axis: any;
-  showStatus: any;
-  statistics: any;
+  axis: number;
+  showStatus: ModelResult;
+  statistics: ModelResult;
   linked: ModelResult;
   smooth: ModelResult;
 }){
@@ -203,13 +203,13 @@ function Corr({svg,r,precision,axis,showStatus,statistics,linked,smooth}: {
 }
 
 function Scatter({svg,r,points,range,precision,axis,showStatus,palette,linked}: {
-  svg: any;
+  svg: React.RefObject<SVGSVGElement | null>;
   r: ModelResult;
-  points: any;
-  range: any;
+  points: number[][];
+  range: number[] | null;
   precision: number;
-  axis: any;
-  showStatus: any;
+  axis: number;
+  showStatus: ModelResult;
   palette: ModelResult;
   linked: ModelResult;
 }){
@@ -286,7 +286,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   view: ModelResult;
   record: RecordView;
   initialFit: ModelResult;
-  [attribute: string]: any;
+  onSelect: SelectSlots; selected: number[]; [attribute: string]: unknown;
 }){
   const t=usePlotText();
   const saved=view?.kind===kind?view:null,v=saved?.options;
@@ -312,13 +312,13 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       metric:v.metric,bins:v.intervals,sample:!!v.sampleSize,size:v.sampleSize||(scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000),fixed:true,seed:v.seed,
       sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
       ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
-  function samplingSeed({fixed,seed}: { fixed: any; seed: number }){return {fixed,seed}}
+  function samplingSeed({fixed,seed}: { fixed: boolean; seed: number }){return {fixed,seed}}
   useEffect(()=>observe128((next: ModelResult)=>configure((prev: ModelResult)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
   const [r,result]=useState<ModelResult | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const svg=useRef<SVGSVGElement>(null);
-  const [imageSize,resize]=useState<ModelResult | null>(null);
+  const [imageSize,resize]=useState<{width: number; height: number} | null>(null);
   useEmbeddingPng(epoch,owner,!!r&&!busy,svg);
-  async function image(copy: boolean,size?: any){
+  async function image(copy: boolean,size?: {width: number; height: number; dpi: number}){
     try{await plotImage(copy,embeddingPng(svg,size),epoch,title)}
     catch(err){note(errorMessage(err))}
   }
@@ -370,7 +370,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   // Preserve a locally chosen period until the player actually moves.
   // Coalesce steps while the native calculation is in flight.
   const previous=useRef(time?.index);
-  const latest=useRef<any>(undefined);
+  const latest=useRef<string>(undefined);
   latest.current=group?.fields[time?.index];
   useEffect(()=>{
     if(scatter||busy||previous.current===time?.index)return;
@@ -424,7 +424,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   }
   function edit(p: ModelResult){reset();configure({...o,...(('source' in p||'metric' in p||'x' in p||'y' in p)?{cutoff:''}:{}),...p})}
   const options=names.map((n: string)=><option key={n} value={n}>{labelFor(n)}</option>);
-  function pick(k: string,label: string,dict?: any){
+  function pick(k: string,label: string,dict?: Record<string, string>){
     return <label>{t(label)}<select aria-label={label} value={o[k]} onChange={e=>edit({[k]:e.target.value})}>
       {dict?Object.entries<string>(dict).map(([s,v])=><option key={s} value={s}>{t(v)}</option>):options}
     </select></label>
@@ -433,10 +433,10 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
     return <label>{t(label)}<input type="number" aria-label={label} value={o[k]} min={min} max={max} step={step}
           required onChange={e=>edit({[k]:e.target.value})}/></label>
   }
-  function check(label: string,checked: boolean,onChange: (...args: any[]) => any){
+  function check(label: string,checked: boolean,onChange: (enabled: boolean) => void){
     return <label className="pair-flag"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/>{t(label)}</label>
   }
-  async function submit(e?: any){
+  async function submit(e?: React.FormEvent){
     e?.preventDefault();reset();setBusy(true);
     try{
       const config=pairOptions(kind,fields,recipe(o.sample&&!o.fixed?randomSeed128():+o.seed));
@@ -461,7 +461,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
   </div>;
   const axisPage=scatter&&<>
     {axisControl}
-    {check('Enable User Defined Value Range of Y-Axis',!!range,(b: number)=>{note('');adjust(b?[0,2]:null)})}
+    {check('Enable User Defined Value Range of Y-Axis',!!range,(b: boolean)=>{note('');adjust(b?[0,2]:null)})}
     {range&&<form className="pair-range" onSubmit={e=>{
       e.preventDefault();
       const [a,b]=[+e.target.low.value,+e.target.high.value];
@@ -485,7 +485,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       <button data-copy-plot="" onClick={()=>image(true)}>{t('Copy Image To Clipboard')}</button>
       <button data-save-plot="" onClick={()=>resize(svg.current!.viewBox.baseVal)}>{t('Save Image As')}…</button>
     </>}}>
-    {imageSize&&r&&<ImageDimensions box={imageSize} save={(size: number)=>image(false,size)} close={()=>resize(null)}/>}
+    {imageSize&&r&&<ImageDimensions box={imageSize} save={size=>image(false,size)} close={()=>resize(null)}/>}
     <style>{style}</style>
     <form onSubmit={submit} className="pair-params">
       <h3>{t(scatter?'Distance Plot Parameters':'Correlogram Parameters')}</h3>
@@ -520,7 +520,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
         {pick('metric','Geographic Distance',{euclidean:'Euclidean Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'})}
         {o.source==='geo'&&o.metric==='euclidean'&&data.epsg===4326&&<small>{t('Coordinates are in degrees. Use Arc Distance for kilometers or miles.')}</small>}
         {!scatter&&number('bins','Number of Bins',2,200)}
-        {check('Max Distance',o.limit,(limit: number)=>edit({limit}))}
+        {check('Max Distance',o.limit,(limit: boolean)=>edit({limit}))}
         {o.limit&&<>
           {scatter&&<label>{t('Slider limit')}<select aria-label="Slider limit" value={o.diagonal?'diagonal':'pairs'}
             onChange={e=>{
@@ -531,7 +531,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
             <option value="pairs">{t('Maximum pairwise distance')}</option>
             <option value="diagonal">{t('1/2 diagonal of bounding box')}</option>
           </select></label>}
-          {check('Half of maximum distance',o.half,(half: ModelResult)=>edit({half,diagonal:false}))}
+          {check('Half of maximum distance',o.half,(half: boolean)=>edit({half,diagonal:false}))}
           {!o.half&&number('cutoff','Distance cutoff',0,undefined,'any')}
           {slider&&<label>
             <input type="range" data-max-distance="" aria-label={t('Max Distance')} min="0" max="1000"

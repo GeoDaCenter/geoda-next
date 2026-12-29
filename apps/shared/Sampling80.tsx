@@ -10,11 +10,11 @@ const labels={
 
 export function DrawOptions80({o,edit,scatter,number,pick,check}: {
   o: ModelResult;
-  edit: (...args: any[]) => any;
-  scatter: any;
-  number: (...args: any[]) => any;
-  pick: (...args: any[]) => any;
-  check: (...args: any[]) => any;
+  edit: (value: ModelResult) => void;
+  scatter: boolean;
+  number: (name: string, name2: string, index: number, value: number) => React.ReactNode;
+  pick: (name: string, name2: string, value: ModelResult) => React.ReactNode;
+  check: (name: string, value: boolean, callback: (value: boolean) => void) => React.ReactNode;
 }){
   const t=usePlotText();
   const [changing,set]=useState(false),line=useRef<HTMLDivElement>(null);
@@ -22,7 +22,7 @@ export function DrawOptions80({o,edit,scatter,number,pick,check}: {
   return <>
     {!scatter&&pick('sampling','Draw method',{distinct:'Distinct unordered pairs',legacy:'Original GeoDa · with replacement'})}
     {number('size','Sample size',1,scatter?200000:1000000)}
-    {check('Use Specified Seed',o.fixed,(v: number)=>{set(false);edit({fixed:v})})}
+    {check('Use Specified Seed',o.fixed,v=>{set(false);edit({fixed:v})})}
     {o.fixed&&<div className="seed80" ref={line}>
       {changing?number('seed','Seed',0,4294967295):<span>{t('Seed')} {o.seed}</span>}
       <button type="button" onClick={()=>{
@@ -46,7 +46,7 @@ export function DrawReport80({r}: { r: ModelResult }){
 export function PairDetails80({r,fields,metric,linked,data}: {
   r: ModelResult;
   fields: string[];
-  metric: any;
+  metric: string;
   linked: ModelResult;
   data: StudyData;
 }){

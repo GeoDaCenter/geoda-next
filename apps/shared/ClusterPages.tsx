@@ -8,7 +8,7 @@ export {clusterColors} from './clusterViews.cjs';
 
 // Export a copy of the visible SVG and the labels in their current order.
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}: {
-  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:any; update:(patch:any)=>void;
+  t:(label:string)=>string; report:React.RefObject<HTMLElement | null>; style:ModelResult; update:(patch:ModelResult)=>void;
   epoch:string | number; fail:(message:string)=>void; title:string; fit?:{sizes:number[]};
   colors?:(i:number)=>string; legend?:{label:string; color:string; count:number}[];
 }){
