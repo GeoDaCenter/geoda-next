@@ -12,7 +12,7 @@ for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync('tests/reference/
 const advancedCases=JSON.parse(fs.readFileSync('tests/reference/spreg-parity.json')).cases;
 assert.equal(Object.keys(advancedCases).length,61);
 for(const [key,v] of Object.entries(advancedCases)) cases['parity/'+key]=v;
-for (const [suite, count] of [['simulation', 39], ['controls', 35], ['completion', 40], ['expansion', 44], ['defaults', 45], ['compatibility', 60], ['regional', 44], ['split', 71], ['inference', 98], ['reporting', 168], ['optimization', 90], ['contracts', 73]]) {
+for (const [suite, count] of [['simulation', 39], ['controls', 35], ['completion', 40], ['expansion', 44], ['defaults', 45], ['compatibility', 60], ['regional', 44], ['split', 71], ['inference', 98], ['reporting', 168], ['optimization', 90], ['contracts', 73], ['boundaries', 70]]) {
   const group = JSON.parse(fs.readFileSync('tests/reference/spreg-' + suite + '.json')).cases;
   assert.equal(Object.keys(group).length, count);
   for (const [key, v] of Object.entries(group)) cases[suite + '/' + key] = v;
@@ -77,7 +77,7 @@ for (const [sample, file] of Object.entries({...large,...(frozenOnly ? {} : {str
   const recipe = Object.fromEntries(Object.entries(cases).filter(([,v])=>v.sample===sample).map(([k,v])=>[k,v.spec]));
   const study = path.join(dir, sample+'.json');
   fs.writeFileSync(study,JSON.stringify(recipe));
-  const native = JSON.parse(execFileSync(path.join(target,'release/examples',process.platform==='win32'?'study.exe':'study'),[file,study],{maxBuffer:10000000}));
+  const native = JSON.parse(execFileSync(path.join(target,'release/examples',process.platform==='win32'?'study.exe':'study'),[file,study],{maxBuffer:16*1024*1024}));
   const data = fs.readFileSync(file);
   const {epoch} = dispatch({op:'open',name:sample,format:'geojson',sizes:[data.length,0,0,0]},data);
   for(const [name,spec] of Object.entries(recipe)) {
@@ -111,5 +111,5 @@ for (const [sample, file] of Object.entries({...large,...(frozenOnly ? {} : {str
 if (!frozenOnly) fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,1044 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
+assert.equal(Object.keys(byCase).length,1114 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

@@ -95,7 +95,7 @@ def skater_cases(sp, x):
                 'regionalization/cuts/0/score': fit._trace[-1][1].score}
 
 
-def nslx_cases(sp, d, x, stable=False):
+def nslx_cases(sp, d, x, stable=False, sensitivity=False):
     from spreg.nslx import nlmod, nslxobj
     from spreg.utils import make_wnslx
     coords = np.column_stack([d['east'], d['north']])
@@ -117,7 +117,7 @@ def nslx_cases(sp, d, x, stable=False):
                 def objective(v):
                     return nslxobj(v, y, design, xw, [w], [kind], False).item()
 
-                def jac(v):
+                def derivatives(v):
                     # The likelihood derivative differs from the exponential
                     # reporting derivative in spreg. Compute it independently.
                     wy = nlmod(v[3:], xw, [w], [kind])
@@ -131,6 +131,10 @@ def nslx_cases(sp, d, x, stable=False):
                         z.data = np.exp(a * log) * slope
                         deriv.append(z @ xw[:, j])
                     slopes = np.column_stack([design, *deriv])
+                    return slopes, u, steps
+
+                def jac(v):
+                    slopes, u, steps = derivatives(v)
                     score = -2 * slopes.T @ u
                     return score + steps * (slopes**2).sum(axis=0) if stable else score
 
@@ -140,6 +144,18 @@ def nslx_cases(sp, d, x, stable=False):
                 fit = minimize(objective, start, method='BFGS', jac=jac, options=settings)
                 assert fit.success and np.all(fit.x[3:] > 0)
                 sigma = fit.fun / len(y)
+                if sensitivity:
+                    J = derivatives(fit.x)[0]
+                    decay = np.sqrt(np.diag(np.linalg.inv(J.T @ J))[3:] * sigma)
+                    settings_json = dict(return_all=True)
+                    if width == 1:
+                        settings_json['hess_inv0'] = settings['hess_inv0'].tolist()
+                    yield f'signal_{kind}_{k}_{width}', model(
+                        'nslx','none',dep,**opts,var_flag=0,conv_flag=True,options=settings_json), {
+                            'solver/decay_se':decay, 'solver/decay_signal':fit.x[3:]/decay,
+                            'solver/gradient_inf':np.max(np.abs(fit.jac)), 'solver/termination':'gradient',
+                            'solver/inverse_hessian':fit.hess_inv, 'beta':fit.x}
+                    continue
                 report = nlmod(fit.x[3:], xw, [w], [kind], gradflag=1)
                 for flag in [0, 1]:
                     vm = fit.hess_inv * sigma

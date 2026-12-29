@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('geo',{
   rememberLesson:index=>ipc.send('remember-lesson',index),
   resumeLesson:()=>ipc.invoke('resume-lesson'),
   close:()=>ipc.send('dialog-close'),
+  browse:(epoch,type,pending)=>ipc.invoke('connect-browse',epoch,type,pending),
   file:(epoch,type,layer)=>ipc.send('action','OPEN',epoch,layer,type),
   drop:(file,epoch)=>ipc.send('open-drop',webUtils.getPathForFile(file),epoch),
   sample:(name,epoch)=>ipc.send('open-sample',name,epoch),

@@ -866,8 +866,14 @@ function promptProject(filename){
   const name=projectName(filename??origins.describe(latest.project).projectFile)||'Project.gda';
   panel('saveProject',{entry:name});
 }
-async function fileDialog(action,filter,layer) {
-  const project = { name: 'GeoDa Next project', extensions: ['gda','gdan'] };
+ipcMain.handle('connect-browse',(event,epoch,filter,pending)=>{
+  if(!fromPanel(event,'connect')||sourceMode(event)||epoch!==latest.epoch||loading||pendingCsv||
+     !['','project'].includes(filter))throw Error('Inactive file dialog.');
+  return fileDialog('OPEN',filter,undefined,{event,pending});
+});
+async function fileDialog(action,filter,layer,connect) {
+  const extras=connect?require('../shared/legacy-files.cjs').companions:[];
+  const project = { name: 'GeoDa Next project', extensions: ['gda','gdan',...extras] };
   try {
     if (action === 'SAVE') {
       if(projectSave)return;
@@ -887,24 +893,34 @@ async function fileDialog(action,filter,layer) {
     const epoch=latest?.epoch;
     const extensions = dataExtensions;
     const chosen = fileTypes.filter(filter);
-    const result = await dialog.showOpenDialog(win, {
+    const result = await dialog.showOpenDialog(connect?panels.get('connect').window:win, {
       title: add ? 'Add layer' : filter==='project'?'Open Project':'Open project or data',
       filters: filter==='project'?[project]:[
         ...(chosen?[{name:chosen[1],extensions:chosen[2]}]:[]),
         {
           name: 'Spatial data, CSV, TSV, DBF, XLS, XLSX or ODS' + (add ? '' : ' or project'),
-          extensions: add ? extensions : [...extensions, ...project.extensions],
+          extensions: add ? extensions : [...new Set([...extensions, ...project.extensions])],
         },
       ],
-      properties: ['openFile'],
+      properties: connect?['openFile','multiSelections']:['openFile'],
     });
     if (closing || result.canceled || epoch!==latest?.epoch) return;
     const file=result.filePaths[0];
+    if(connect){
+      if(!fromPanel(connect.event,'connect'))return;
+      const selected=await require('./legacy-files.cjs').selectedProject(result.filePaths,connect.pending);
+      if(selected)return selected;
+      if(result.filePaths.length!==1||/\.(gal|gwt)$/i.test(result.filePaths[0]))
+        throw Error('Choose one dataset or a project with its companion files.');
+      if(!fromPanel(connect.event,'connect')||loading||pendingCsv||pendingAnalysis||pendingEdit)return;
+    }
     if(filter==='project'&&!/\.gdan?$/i.test(file))throw Error('Choose a GeoDa project (.gda or .gdan).');
+    if(connect)dismissPanel('connect');
     if(add===true&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
     const source=add?null:await localSource(file);
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source,layer);
   } catch (error) {
+    if(connect&&fromPanel(connect.event,'connect'))throw error;
     dialog.showErrorBox(menuLanguage==='zh'?'文件错误':'File error', projectTarget.explain(error.message,menuLanguage));
   }
 }

@@ -57,11 +57,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 1,241 cases and 432,768 numerical comparisons. This includes 69 joint GMM
+requires 1,311 cases and 434,540 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 1,064 recipes. See [extensions](regression-extended.md) for
+fields from 1,134 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -108,7 +108,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 1,044 self-contained recipes. The standard host run adds nine generated
+for 1,114 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -179,37 +179,37 @@ the mappings in the acceptance script.
 | GM_ErrorPooled | panel_gm_error_pool | Balanced panels | phase5 + extended + reporting |
 | GM_ErrorRE | panel_gm_error_re | Balanced panels | phase5 + extended |
 | GM_Error_Het | gm_error_het | Tested specifications | gmm + reporting |
-| GM_Error_Het_Regimes | gm_error_het + regimes | Separate and joint | phase5 + extended |
+| GM_Error_Het_Regimes | gm_error_het + regimes | Separate and joint | phase5 + extended + boundaries |
 | GM_Error_Hom | gm_error_hom | Tested specifications | gmm + reporting |
 | GM_Error_Hom_Regimes | gm_error_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
 | GM_KKP | panel_gm_error_re | Common and grouped coefficients | compatibility + parity |
-| GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 + reporting + optimization |
+| GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 + reporting + optimization + boundaries |
 | GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Fixed or automatic count and final fit options | extended + regional + split |
-| GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity + split |
+| GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity + split + boundaries |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| ML_Error | error / sdem | Tested specifications | legacy |
+| ML_Error | error / sdem | Tested specifications | legacy + boundaries |
 | ML_ErrorFE | panel_error_fe | Balanced panels | phase5 + extended |
 | ML_ErrorPooled | panel_error_pool | Balanced panels | phase5 + extended + reporting |
 | ML_ErrorRE | panel_error_re | Balanced panels | phase5 + extended |
-| ML_Error_Regimes | error + regimes | Separate and joint | phase5 + extended |
-| ML_Lag | lag / sdm | Tested specifications | legacy |
+| ML_Error_Regimes | error + regimes | Separate and joint | phase5 + extended + boundaries |
+| ML_Lag | lag / sdm | Tested specifications | legacy + boundaries |
 | ML_LagFE | panel_lag_fe | Balanced panels | phase5 + extended |
 | ML_LagRE | panel_lag_re | Balanced panels | phase5 + extended |
-| ML_Lag_Regimes | lag + regimes | Separate and joint | phase5 + extended |
+| ML_Lag_Regimes | lag + regimes | Separate and joint | phase5 + extended + boundaries |
 | MoranRes | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| NSLX | nslx | Binary or nonlinear | phase5 + parity + regional + optimization |
-| OLS | ols / slx | Tested specifications | legacy + reporting |
+| NSLX | nslx | Binary or nonlinear | phase5 + parity + regional + optimization + boundaries |
+| OLS | ols / slx | Tested specifications | legacy + reporting + boundaries |
 | OLS_Endog_Regimes | ols_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
-| OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended |
+| OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended + boundaries |
 | PanelFE | panel_fe | Balanced panels | phase5 + extended + reporting |
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
 | Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
 | Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
-| Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion + regional |
+| Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion + regional + boundaries |
 | Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
 | PooledOLS | panel_pool | Balanced panels | phase5 + extended + reporting |
-| Probit | probit | Binary or nonlinear | phase5 + parity + regional + optimization |
+| Probit | probit | Binary or nonlinear | phase5 + parity + regional + optimization + boundaries |
 | Regimes_Frame | — | Helper, no standalone API | Not applicable |
 | RegressionPropsVM | — | Helper, no standalone API | Not applicable |
 | RegressionPropsY | — | Helper, no standalone API | Not applicable |
@@ -218,9 +218,9 @@ the mappings in the acceptance script.
 | SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity + split |
 | SURlagIV | sur_lag_iv | Tested specifications | extended + parity |
 | Skater_reg | skater_reg | OLS, TSLS, GM Lag and attribute cut scores | extended + parity + regional + optimization |
-| TSLS | tsls | Tested specifications | phase2 + reporting + optimization |
+| TSLS | tsls | Tested specifications | phase2 + reporting + optimization + boundaries |
 | TSLS_Endog_Regimes | tsls_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
-| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional + split |
+| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional + split + boundaries |
 | ThreeSLS | three_sls | Tested specifications | extended + parity |
 | Wald | wald_test | Linear restrictions | parity |
 | gets_gns | gets_gns | Search function | extended + parity |
@@ -228,6 +228,55 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 128–137
+
+The [boundary suite](../../tests/reference/regression_boundaries.py) adds
+70 live cases and 1,772 numerical comparisons. The [frozen cases](../../tests/reference/spreg-boundaries.json)
+include 13 regime calls, 33 other constructor calls, three diagnostic
+requests, one panel refit, 16 sensitivity checks and four iteration limits.
+
+- **128–130**. Joint NSLX uses the stable forward quotient described below
+  even with explicit `options.eps`. Version 10 preserves direct differencing
+  for earlier recipes with explicit steps. Use `gradient: "forward"` for
+  direct SSE differences on a new fit. With `conv_flag: true`, the joint
+  solver records its termination reason and gradient infinity norm.
+  `decay_se` uses the diagonal of (SSE/n)(JᵀJ)⁻¹ for the decay parameters,
+  where J includes X and the nonlinear prediction derivatives.
+  `decay_signal` divides each estimate by that local uncertainty. Singular
+  designs can leave the measure unavailable. These diagnostics leave the
+  selected model covariance unchanged. The default rejects nonconvergence.
+  `return_last: true` requests joint BFGS and allows a provisional estimate
+  with a warning and status 1 for the iteration limit or 2 for precision
+  loss. Do not use provisional estimates for inference.
+- **131–133**. Regime models accept `cols2regi: "all"` and `cores: false`.
+  ML Error regimes accept `regime_lag_sep: false`. Zero WX order checks
+  mask width and ignores the selected columns. Positive order on OLS
+  selects SLX. Robust covariance and NSLX distance names ignore case.
+- **134–135**. Single-regime OLS, TSLS, GM Lag, ML Lag and Error, their
+  supported WX variants, Probit and NSLX accept `name_ds`, `name_y`,
+  `name_x`, `vm` and `latex`. Use `name_coords` for NSLX and `name_w`
+  for weights. Report labels leave the input field references intact.
+  The host exports a LaTeX coefficient table and optional covariance.
+  The `diagnostics` command accepts OLS and SLX test IDs `r2`, `ar2`,
+  `akaike`, `schwarz`, `log_likelihood`, `condition_index`, `se_betas`
+  and `t_stat`. Each selected row returns its result under `values`.
+- **136–137**. An archived Panel_RE_Error fit now carries a checksum of
+  its ordered numeric inputs and binary graph. Changed inputs require a
+  refit. Older archives without the checksum report `source_checked: false`.
+  A graph-only spectrum remains reusable for new predictors. The native
+  CI jobs and Linux Wasm job compare native and Wasm results on Windows,
+  macOS and Linux. Cross-compilation alone verifies build compatibility.
+
+The [public sweep](../../tests/reference/regression_nslx_defaults.py)
+checks 16 additional exponential fits with explicit absolute steps. With
+spreg 6bcc75a on macOS ARM64, 13 matched on coefficients and standard
+errors. Two double-decay fits at 1e-9 differed on standard errors.
+At 10 neighbors, two decays and 1e-6 both optimizers reported precision
+loss. The sweep guards the successful cases and the affected fields.
+The separate 32 default fits are described below. Neither sweep contributes
+to the totals above. The upstream GM_Lag call with WX order two and mask
+`[false, true]` raised a boolean indexing error on this grid.
 
 ## Phases 118–127
 
@@ -242,8 +291,8 @@ sweep below still has discrepancies.
 - **118–119**. Joint NSLX uses `gradient: "stable_forward"` by default.
   For the realized parameter step h, residual u and prediction slope D
   over that step, the SSE difference quotient is −2 uᵀD + h DᵀD.
-  The kernel uses expm1 to evaluate D. Explicit `options.eps` selects
-  direct SSE differencing (`"forward"`) unless stable differencing is
+  The kernel uses expm1 to evaluate D. In version 9, explicit `options.eps`
+  selected direct SSE differencing (`"forward"`) unless stable differencing is
   requested. The analytic Jacobian remains available as `"analytic"`.
   With `var_flag: 0`, requesting the trace also returns the unscaled
   `solver.inverse_hessian`. These checks use SciPy with an independently
@@ -351,7 +400,7 @@ covariates and both covariance methods. At spreg 6bcc75a on macOS ARM64,
 eight power fits returned nonfinite covariance entries. The two-variable
 power fit with eight neighbors also exceeded the coefficient tolerance for
 both covariance methods. The default sweep is recorded in `nslx-defaults.json`
-and checked separately from the 1,241 cases. The passing combinations are
+and checked separately from the 1,311 cases. The passing combinations are
 guarded individually. The following command requires all 32 to pass and
 currently exits unsuccessfully after writing the differences.
 
@@ -612,7 +661,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 1,018 settings through JSON and 116 in Chrome. See the commands above.
+  also check 1,085 settings through JSON and 126 in Chrome. See the commands above.
 
 ## Phases 37–47
 
@@ -760,7 +809,7 @@ reduced-form expansion.
 - Single-decay NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
   requests the BFGS inverse SSE Hessian multiplied by SSE/n. The optional
   nested `options` object selects joint optimization with `gtol`, `maxiter`,
-  `c1`, `c2` and `xrtol`. See phases 118–119 for the gradient defaults
+  `c1`, `c2` and `xrtol`. See phases 128–130 for the gradient defaults
   and the effect of `eps`. The last BFGS updates can differ. Limits
   for this path are 1e-6 absolute for covariance and 2e-5 for standard
   errors, each plus 1e-6 relative. Coefficients retain the phase 5 gate.

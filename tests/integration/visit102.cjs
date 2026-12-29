@@ -14,20 +14,29 @@ async function paired102(task,xml,data){
   }
   if(task==='load'){
     q('#classic-open').click();
-    if(!window.geo?.action)await wait(()=>!q('#classic-files')&&q('.gda-legend')?.dataset.method===(xml||'custom:IBEU & Services'),'classic project');
+    if(!window.geo?.action)await wait(()=>!q('#connect-source')&&q('.gda-legend')?.dataset.method===(xml||'custom:IBEU & Services'),'classic project');
     return true;
   }
   await wait(()=>q('[data-source="File"]'),'File tab');
   q('[data-source="File"]').click();
-  await wait(()=>q('#classic-files'),'classic input');
+  await wait(()=>q('#connect-file')&&q('.co-drop'),'general file input');
+  if(q('#classic-files,#classic-browse')||q('.co-file').textContent.includes('Legacy XML'))throw Error('Separate project picker');
   const bytes=data?await new Response(new Blob([Uint8Array.from(atob(data),v=>v.charCodeAt(0))]).stream().pipeThrough(
     new DecompressionStream('gzip'))).arrayBuffer():await (await fetch('/Ceara.geojson')).arrayBuffer();
-  async function upload(content,expected){
+  async function upload(content,expected,layer=true){
     const transfer=new DataTransfer();
-    transfer.items.add(new File([content],'Ceara102.gda'));
-    transfer.items.add(new File([bytes],'Ceara.geojson'));
-    const el=q('#classic-files');
-    el.files=transfer.files;el.dispatchEvent(new Event('change',{bubbles:true}));await pause();
+    if(content)transfer.items.add(new File([content],'Ceara102.gda'));
+    if(layer)transfer.items.add(new File([bytes],'Ceara.geojson'));
+    if(content||window.geo?.drop){
+      q('.co-drop').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
+    }else{
+      const el=q('.bar input[type=file]');
+      el.addEventListener('click',e=>e.preventDefault(),{once:true});
+      q('#connect-file').click();
+      if(!el.multiple||!['.gda','.geojson','.gal','.gwt'].every(ext=>el.accept.split(',').includes(ext)))throw Error('Missing project filter');
+      el.files=transfer.files;el.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    await pause();
     await wait(()=>q(expected),expected);
   }
   const invalid=[
@@ -38,10 +47,12 @@ async function paired102(task,xml,data){
     '<!DOCTYPE project>'+xml
   ];
   for(const bad of invalid){
-    await upload(bad,'#classic-error');
+    await upload(bad,'#connect-source [role=alert]');
     if(q('#classic-open'))throw Error('Stale preview');
   }
-  await upload(xml,'#classic-open:enabled');
+  await upload(xml,'#project-missing',false);
+  if(!q('#project-missing').textContent.includes('Ceara.geojson')||q('#classic-open'))throw Error('Missing layer');
+  await upload(null,'#classic-open:enabled');
   return {rejected:invalid.length,name:q('#classic-name').textContent,choice:q('#classic-choice').selectedOptions[0].label};
 }
 

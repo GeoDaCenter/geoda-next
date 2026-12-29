@@ -1,4 +1,4 @@
-"""Generate a lightweight picker index, with one representative point per observation."""
+"""Index textbook sample metadata. The picker uses GeoDa Next WebGPU previews."""
 from pathlib import Path
 import json
 
@@ -19,26 +19,15 @@ def build():
         rows = json.loads(Path("assets/demo",name+".geojson").read_bytes())["features"]
         if len(rows) != n or len({f["id"] for f in rows}) != n:
             raise ValueError(name)
-        points = []
         for f in rows:
-            g = f["geometry"]
             if key != "id" and int(f["properties"][key]) != int(f["id"]):
                 raise ValueError("Unexpected ID "+name)
-            ring = g["coordinates"]
-            if g["type"] == "Point":
-                points.append(ring)
-            else:
-                if g["type"] == "MultiPolygon":
-                    ring = max(ring,key=lambda p:len(p[0]))
-                points.append([sum(axis)/len(axis) for axis in zip(*ring[0])])
-        x,y = zip(*points)
-        w,h = max(x)-min(x),max(y)-min(y)
-        scale = min(230/w,128/h)
-        dots = "".join(f"M{round((a-min(x)-w/2)*scale+125)} {round((max(y)-b-h/2)*scale+72)}h.1"
-                     for a,b in points)
+        types = {f["geometry"]["type"] for f in rows}
+        if types != {"Point"} and not types <= {"Polygon","MultiPolygon"}:
+            raise ValueError("Unexpected sample geometry "+name)
         fields = sorted({k for f in rows for k in f["properties"]})
         entries[name] = dict(rows=n,volumes=volumes,place=place,description=description,key=key,
-            geometry="Points" if g["type"]=="Point" else "Polygons",fields=fields,dots=dots)
+            geometry="Points" if types=={"Point"} else "Polygons",fields=fields)
     return entries
 
 if __name__=="__main__":

@@ -20,6 +20,7 @@ import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {mapPan} from '../shared/panShortcut.ts';
 import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
 import mapInfo from '../shared/mapinfo208.cjs';
+import {companions} from '../shared/legacy-files.cjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
@@ -123,12 +124,16 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       sample(lisaExample.sample(example)).then(files=>load(files,undefined,false,null,null,lisaExample.views(example))).catch(report);
     }else sample(name).then(files=>load(files)).catch(report);
   }
-  function choose(add: boolean | 'overlay',type: string) {
+  type Receiver=(files: File[])=>Promise<void>;
+  const receiveFiles=useRef<Receiver | undefined>(undefined);
+  function choose(add: boolean | 'overlay',type: string,receive?: Receiver) {
     if(!input.current)return;
     adding.current = add;
     preferred.current=['kml','sqlite','gpkg'].includes(type)&&picker&&typeof picker==='object'?picker.layer:undefined;
-    input.current.multiple=type!=='project';
+    receiveFiles.current=receive;
+    input.current.multiple=!!receive||type!=='project';
     input.current.accept=fileTypes.accept(type).split(',').filter(x=>!add||!/^\.gdan?$/i.test(x)).join(',');
+    if(receive)input.current.accept+=companions.map(ext=>',.'+ext).join('');
     input.current.click();
   }
   async function pick(files: File[], add: boolean | 'overlay', source=add?null:browserSource(files),layer=sourceOptions?.layer) {
@@ -232,7 +237,8 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         const add=overlay||sourceOptions?.database?.add;
         const version=await load([result.file??result],result.options,add,undefined,undefined,[],true);
         if(add==='overlay')setSettingsEpoch(version);
-      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
+      }} onBrowse={(type,receive)=>choose(false,type,receive)}
+        onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
         onSample={overlay?name=>sample(name).then(files=>load(files,undefined,overlay)).catch(report):openSample} />}
     </>;
   const fileInput=(
@@ -242,9 +248,13 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           multiple
           type="file"
           accept={fileTypes.accept()}
+          onCancel={()=>{receiveFiles.current=undefined}}
           onChange={(e) => {
             const files=[...(e.target.files??[])];
-            if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
+            const receive=receiveFiles.current;
+            receiveFiles.current=undefined;
+            if(receive)void receive(files);
+            else if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
             else pick(files, adding.current,undefined,preferred.current);
             adding.current = false;
             e.target.value = '';

@@ -12,6 +12,7 @@ const choices = {
   scalem:['phimean','xmean'], transform:['power','exponential'],
   spat_impacts:['none','full','power','simple','all'], estimator:['het','hom','kp98']
 };
+const reportModels=new Set(['ols','slx','lag','error','sdm','sdem','tsls','gm_lag','gm_sdm','probit','nslx']);
 const intervals = {var_flag:[0,1],slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[1,4999],
   quorum:[1,2000000],n_clusters:[2,32]};
 function check(ok) {
@@ -60,7 +61,8 @@ function normalize(spec,field) {
   check(object(spec.options));
   const o={};
   for (const [k,v] of Object.entries(spec.options)) {
-    if (flags.has(k)) check(typeof v==='boolean');
+    if (k==='regime_lag_sep'&&spec.model==='error')check(v===false&&spec.options.regimes!=null);
+    else if (flags.has(k)) check(typeof v==='boolean');
     else if ((k==='spat_impacts'||k==='BSK_list')&&Array.isArray(v)){
       check(v.length>0&&new Set(v).size===v.length&&v.every(m=>choices[k].includes(m)&&!['none','all'].includes(m)));
     }else if(k==='legacy_tsls')check(spec.model==='tsls'&&spec.options.regimes!=null&&spec.options.regime_err_sep===true&&typeof v==='boolean');
@@ -69,21 +71,30 @@ function normalize(spec,field) {
     else if(k==='return_last'){
       const iterativeGmm=spec.model==='panel_gm_error_pool'||(modelsGmm.has(spec.model)&&/_(hom|het)$/.test(spec.model))||
         (spec.model==='gmm_error'&&spec.options.estimator!=='kp98');
-      check((spec.model==='probit'||iterativeGmm)&&typeof v==='boolean');
+      check((['probit','nslx'].includes(spec.model)||iterativeGmm)&&typeof v==='boolean');
     }
     else if(k==='legacy_optimizer')check(['probit','nslx'].includes(spec.model)&&typeof v==='boolean');
     else if(k==='ogmm_mode')check(['tsls','gm_lag','gm_sdm'].includes(spec.model)&&spec.options.regimes==null&&
-      spec.options.robust==='ogmm'&&['spreg','optimal'].includes(v));
-    else if(k==='name_y'||k==='name_x'){
-      const label=s=>typeof s==='string'&&s.trim().length>0&&!/[\x00-\x1f\x7f-\x9f]/.test(s);
-      check(spec.model==='probit'&&(k==='name_y'?label(v):Array.isArray(v)&&v.length===x.length&&v.every(label)));
+      spec.options.robust?.toLowerCase()==='ogmm'&&['spreg','optimal'].includes(v));
+    else if(['name_y','name_x','name_ds','name_w','name_coords','latex'].includes(k)){
+      check(reportModels.has(spec.model)&&spec.options.regimes==null);
+      const label=s=>name(s)&&s.trim().length>0&&!/[\x00-\x1f\x7f-\x9f]/.test(s);
+      if(k==='latex')check(typeof v==='boolean');
+      else if(k==='name_x'||k==='name_coords'){
+        check(k!=='name_coords'||spec.model==='nslx');
+        check(Array.isArray(v)&&v.length===(k==='name_x'?x.length:2)&&v.every(label));
+        o[k]=v.slice();continue;
+      }else check(label(v)&&(k!=='name_w'||spec.model!=='nslx'));
     }
-    else if(k==='latex')check(spec.model==='probit'&&typeof v==='boolean');
+    else if(k==='cores')check(v===false&&spec.options.regimes!=null);
+    else if(k==='cols2regi'&&typeof v==='string')check(spec.options.regimes!=null&&v.toLowerCase()==='all');
+    else if(k==='robust'&&typeof v==='string')check(choices.robust.includes(v.toLowerCase()));
+    else if(k==='distance_metric'&&typeof v==='string')check(['arc','euclidean'].includes(v.toLowerCase()));
     else if(k==='verbose')check(spec.model==='nslx'&&typeof v==='boolean');
     else if(k==='gradient')check(spec.model==='nslx'&&['analytic','forward','stable_forward'].includes(v)&&!(v==='analytic'&&spec.options.options?.eps!=null));
     else if(k==='legacy_scoring')check(spec.model==='skater_reg'&&spec.options.criterion==='attributes'&&typeof v==='boolean');
     else if(k==='slx_vars'&&typeof v==='string'&&v.toLowerCase()==='all')check(['ols','lag','error','slx','sdm','sdem','tsls','gm_lag','gm_sdm','gns','probit','nslx','gmm_error'].includes(spec.model)||modelsGmm.has(spec.model)||spec.model.startsWith('panel_'));
-    else if(k==='slx_lags'&&v===0)check(!Array.isArray(spec.options.slx_vars)&&(['ols','lag','error','tsls','gm_lag','probit','gmm_error'].includes(spec.model)||modelsGmm.has(spec.model)||spec.model.startsWith('panel_')));
+    else if(k==='slx_lags'&&v===0)check((['ols','lag','error','tsls','gm_lag','probit','gmm_error'].includes(spec.model)||modelsGmm.has(spec.model)||spec.model.startsWith('panel_')));
     else if(k==='neighbors'&&v===1)check(spec.model==='nslx'&&spec.options.transform!=='power');
     else if(k==='predflag')check(spec.model==='probit'&&typeof v==='boolean');
     else if(k==='conv_flag')check(spec.model==='nslx'&&[true,false,0,1].includes(v));
@@ -124,7 +135,8 @@ function normalize(spec,field) {
       list(v.eigenvectors,v.eigenvalues.length,v.eigenvalues.length,row=>
         check(Array.isArray(row)&&row.length===v.eigenvalues.length&&row.every(Number.isFinite)));
     }else if(k==='legacy_state'){
-      check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===3);
+      check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).every(key=>['lambda','phi','eigenvectors','source'].includes(key)));
+      if(Object.hasOwn(v,'source'))check(typeof v.source==='string'&&/^v1-[0-9a-f]{16}$/.test(v.source));
       check(Number.isFinite(v.lambda)&&Math.abs(v.lambda)<1&&Number.isFinite(v.phi)&&v.phi>=0&&v.phi<=10000);
       list(v.eigenvectors,2,128,row=>check(Array.isArray(row)&&row.length===v.eigenvectors.length&&row.every(Number.isFinite)));
     }else if(k==='options'){
@@ -209,10 +221,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:9,spec}};
+  return {fields,options:{version:10,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2,3,4,5,6,7,8,9].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3,4,5,6,7,8,9,10].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -235,6 +247,9 @@ function restoreRegression({fields,options}) {
     const wx=Array.isArray(o.slx_vars)?o.slx_vars.filter(Boolean).length:config.x.length;
     if((config.model==='probit'&&['ncg','bfgs'].includes(o.optim))||
        (config.model==='nslx'&&(wx>1||o.var_flag===0||o.options)))o.legacy_optimizer=true;
+  }
+  if(options.version<10 && !o?.legacy_optimizer && config.model==='nslx' && o?.options?.eps!=null){
+    o.gradient??='forward';
   }
   if(options.version<9 && o){
     const wx=Array.isArray(o.slx_vars)?o.slx_vars.filter(Boolean).length:config.x.length;
@@ -294,4 +309,4 @@ function sameRecipe(a,b){
   return Object.keys(a).length===Object.keys(b).length &&
     Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameRecipe(a[k],b[k]));
 }
-module.exports={models,saveRegression,restoreRegression,checkedRegression,sameRecipe};
+module.exports={reportModels,models,saveRegression,restoreRegression,checkedRegression,sameRecipe};

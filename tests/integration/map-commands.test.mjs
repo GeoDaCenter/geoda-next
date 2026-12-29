@@ -682,3 +682,13 @@ test('Every preset matches class count and custom colors preserve missing values
   assert.deepEqual(cmd('palette',{colors}).value.style.colors,['#445566','#aabbcc','#aaaaaa']);
   assert.deepEqual(mapState(state).colors,['#111111','#000000']);
 });
+
+import {classicSamples,practiceSamples} from '../../apps/shared/sample-menu.cjs';
+import bundledSamples from '../../apps/shared/samples.json' with {type:'json'};
+test('the classic catalog and practice menu expose every bundled sample once',()=>{
+  const catalog=Object.keys(classicSamples),practice=Object.keys(practiceSamples);
+  assert.equal(catalog.length,12);
+  assert.deepEqual([...catalog,...practice].sort(),Object.keys(bundledSamples).sort());
+  assert.equal(classicSamples.ChicagoCCA,'Chicago Community Areas');
+  assert.equal(practiceSamples.Chicago,'Chicago · Median income');
+});

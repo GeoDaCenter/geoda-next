@@ -4,6 +4,7 @@
 pub mod csr;
 use csr::SparseRows;
 mod advanced;
+mod report;
 mod tests_api;
 pub use tests_api::{
     ak_test, individual_multipliers, likelihood_ratio, ols_diagnostics, post_estimation,
@@ -903,41 +904,93 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
-    // Public constructors accept explicit defaults. Normalize once before
-    // selecting an estimator, including when called through a diagnostic.
-    let defaults = matches!(
-        model,
-        "ols" | "lag" | "error" | "gm_lag" | "tsls" | "probit" | "gmm_error"
-    ) || gmm::supports(model)
-        || model.starts_with("panel_");
-    let all = (defaults || matches!(model, "slx" | "sdm" | "sdem" | "gm_sdm" | "gns" | "nslx"))
-        && options["slx_vars"]
-            .as_str()
-            .is_some_and(|v| v.eq_ignore_ascii_case("all"));
-    let zero = defaults && options["slx_lags"] == 0;
-    let auto = model == "probit" && options["bstart"] == false;
-    let mut normalized;
-    let options = if all || zero || auto {
-        normalized = options.clone();
-        let o = normalized
-            .as_object_mut()
-            .ok_or("Expected regression options")?;
-        if all {
+    // Normalize public constructor spellings before dispatch, including
+    // calls from standalone diagnostics, without changing saved inputs.
+    let mut owned;
+    let mut model = model;
+    let mut report = None;
+    let options = if let Some(obj) = options.as_object().filter(|o| !o.is_empty()) {
+        owned = Value::Object(obj.clone());
+        let o = owned.as_object_mut().unwrap();
+        let base = matches!(
+            model,
+            "ols" | "lag" | "error" | "gm_lag" | "tsls" | "probit" | "gmm_error"
+        ) || gmm::supports(model)
+            || model.starts_with("panel_");
+        let is_all = |v: &Value| v.as_str().is_some_and(|s| s.eq_ignore_ascii_case("all"));
+        if (base || matches!(model, "slx" | "sdm" | "sdem" | "gm_sdm" | "gns" | "nslx"))
+            && o.get("slx_vars").is_some_and(is_all)
+        {
             o.remove("slx_vars");
         }
-        if zero {
-            if o.contains_key("slx_vars") {
-                return Err("A spatial lag mask needs positive slx_lags".into());
+        if base && o.get("slx_lags") == Some(&json!(0)) {
+            // spreg ignores a mask with zero order. Still validate the
+            // shape so that malformed recipes fail before they are saved.
+            if let Some(mask) = o.remove("slx_vars") {
+                let mask: Vec<bool> = serde_json::from_value(mask).map_err(|e| e.to_string())?;
+                if mask.len() != x.len() {
+                    return Err("Expected one WX flag per predictor".into());
+                }
             }
             o.remove("slx_lags");
         }
-        if auto {
+        if model == "ols"
+            && o.get("slx_lags")
+                .and_then(Value::as_u64)
+                .is_some_and(|n| n > 0)
+        {
+            model = "slx";
+        }
+        if model == "probit" && o.get("bstart") == Some(&json!(false)) {
             o.remove("bstart");
         }
-        &normalized
+        if o.contains_key("regimes") {
+            if o.get("cols2regi").is_some_and(is_all) {
+                o.remove("cols2regi");
+            }
+            if o.get("cores") == Some(&json!(false)) {
+                o.remove("cores");
+            }
+            if model == "error" && o.get("regime_lag_sep") == Some(&json!(false)) {
+                o.remove("regime_lag_sep");
+            }
+        }
+        if let Some(Value::String(s)) = o.get_mut("robust") {
+            s.make_ascii_lowercase();
+        }
+        if model == "nslx" {
+            if let Some(Value::String(s)) = o.get_mut("distance_metric") {
+                if s.eq_ignore_ascii_case("euclidean") {
+                    *s = "Euclidean".into();
+                }
+                if s.eq_ignore_ascii_case("arc") {
+                    *s = "Arc".into();
+                }
+            }
+        }
+        report = report::Options::extract(model, o, x.len())?;
+        &owned
     } else {
         options
     };
+    let mut out = fit_normalized(ds, weights, model, y, x, options)?;
+    if let Some(report) = report {
+        if report.vm {
+            tests_api::attach_covariance(ds, weights, model, y, x, options, &mut out)?;
+        }
+        report.attach(&mut out, model, y, x)?;
+    }
+    Ok(out)
+}
+
+fn fit_normalized(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+) -> Result<Value, String> {
     if options.get("classic_report").is_some() {
         return tests_api::classic_report(ds, weights, model, y, x, options);
     }

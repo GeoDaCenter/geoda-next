@@ -34,7 +34,7 @@ Read the [architecture](architecture.en.md), [selection contracts](interfaces.en
 | Spatially lagged X, instruments and GMM | [SLX, TSLS and GM_Lag](regression-phase2.md) · [IV and spatial error GMM](regression-gmm.md) |
 | Other estimators and data generation | [Regimes, Probit, nonlinear SLX and panels](regression-phase5.md) · [Extensions](regression-extended.md) · [Simulation](regression-simulation.md) |
 
-The [delivery plan](delivery.en.md), [interactive board](board.en.html) and [verification criteria](verification.en.md) describe the original design and proposed targets. For implementation details, see the [core](../../crates/core/README.md) and [bindings](../../bindings/README.md).
+The [delivery plan](delivery.en.md), [interactive board](board.en.html) and [verification criteria](verification.en.md) describe the original design and proposed targets. For implementation details, see the [core](../../crates/core/README.md), [bindings](../../bindings/README.md) and [sample previews](../../assets/samples/README.md).
 
 ## Read the development record
 

@@ -2,8 +2,8 @@
 
 [Documentation](README.en.md) · [Architecture](architecture.en.md) · [Selection protocol](interfaces.en.md)
 
-Use `.tsx` for React views and `.ts` for browser modules, workers and
-browser integration tests. The [coverage check](../../tools/check-typescript.cjs)
+Use `.tsx` for React views and `.ts` for browser modules, workers, sample
+previews and browser integration tests. The [coverage check](../../tools/check-typescript.cjs)
 rejects new `.js` or `.jsx` sources in `apps/`, `tools/` and `tests/`, files
 omitted from the compiler input, disabled file checks and weakened strict settings.
 

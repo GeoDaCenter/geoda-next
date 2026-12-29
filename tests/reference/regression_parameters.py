@@ -19,7 +19,7 @@ LIMITED = {
     'gwk':'kernel settings only',
     'inv_method':'accepted with or without step 1c for Het IV, used in step 1c',
     'slx_vars':'boolean column mask',
-    'cols2regi':'boolean column mask',
+    'cols2regi':'all or boolean column mask',
     'spat_impacts':'supported impact methods only',
     'robust':'supported covariance estimators only',
     'regimes':'one grouping column',
@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts','boundaries'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -80,6 +80,13 @@ def recipes():
 def classify(name, p, group, cases):
     if group=='utility':
         return 'utility', 'outside standalone estimator API', None
+    models={'OLS':'ols','ML_Lag':'lag','ML_Error':'error','TSLS':'tsls','GM_Lag':'gm_lag','Probit':'probit','NSLX':'nslx'}
+    if name in models and (p=='name_ds' and name!='NSLX' or p in ('vm','latex') and name!='Probit'
+                           or name=='NSLX' and p in ('name_x','name_coords')):
+        key={'name_ds':'name','name_x':'name','name_coords':'coords'}.get(p,p)
+        return 'exercised','report option','boundaries/'+models[name]+'_'+key
+    if name=='ML_Error_Regimes' and p=='regime_lag_sep':
+        return 'fixed','false only','boundaries/regimes_error_lagsep'
     if name=='Probit' and p in ('name_x','name_y','vm','latex','bstart','maxiter'):
         return 'exercised','Probit fit and report options','contracts/labels_1'
     if name=='NSLX' and p=='verbose':
@@ -168,8 +175,7 @@ def classify(name, p, group, cases):
         return 'integrated','White test for estimable auxiliary designs',None
     if p in ('nonspat_diag','spat_diag','white_test','moran'):
         return 'fixed','no independent toggle, see command diagnostics',None
-    if (name,p) in {('OLS_Regimes','sig2n_k'),
-                    ('ML_Error_Regimes','regime_lag_sep')}:
+    if name=='OLS_Regimes' and p=='sig2n_k':
         return 'fixed','estimator default only',None
     raise ValueError(f'Unreviewed parameter {name}.{p}')
 

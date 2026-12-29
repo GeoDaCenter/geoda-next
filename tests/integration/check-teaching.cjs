@@ -50,14 +50,16 @@ function verify(t, report, native) {
   for (const [id, parts] of Object.entries(legacy.menu)) equal(menu[id], parts, id);
   equal(menu.lowess, ['Explore', 'LOWESS']);
   if (native) {
-    equal(menu['sample-chicago'], ['File', 'Sample Data', 'Chicago Community Areas']);
+    equal(menu['sample-chicagocca'], ['File', 'Sample Data', 'Chicago Community Areas']);
+    equal(menu['sample-chicago'], ['File', 'Sample Data', 'Chicago · Median income']);
     // Compare the two original popup routes in this older exercise.
     // The complete toolbar is independently checked by book31.
     equal(t.popups.filter(id=>['conditional','clusters'].includes(id)), ['conditional', 'clusters']);
     const tools = t.tools.filter(([id]) => legacy.tools.some(([key]) => key === id));
     equal(tools, legacy.tools);
   } else {
-    equal(menu.Chicago, ['Sample Data', 'Chicago Community Areas']);
+    equal(menu.ChicagoCCA, ['Sample Data', 'Chicago Community Areas']);
+    equal(menu.Chicago, ['Sample Data', 'Chicago · Median income']);
     equal(t.keyboard, true);
   }
   equal(Object.keys(lessons).sort(), [...workflows].sort());

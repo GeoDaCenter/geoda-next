@@ -214,6 +214,10 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   return <Connect entry={entry} queryDatabase={(input: LegacyRecord)=>api.readDatabase(epoch,input)} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={(entry as LegacyRecord)?.overlay?undefined:name=>api.practice(name,epoch)}
     onTable={bytes=>api.postgisTable(epoch,bytes)}
     onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer,kind)=>api.packageFile(epoch,bytes,layer,kind)}
+    onBrowse={async(type,receive,pending)=>{
+      const selected=await api.browse(epoch,type,pending);
+      if(selected)await receive(selected.map(({name,bytes})=>new File([bytes],name)));
+    }}
     onClose={close} onFiles={files=>api.drop!(files[0],epoch)}
     onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type,(entry as LegacyRecord)?.layer)}/>;
 }

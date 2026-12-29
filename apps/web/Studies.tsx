@@ -26,7 +26,7 @@ function mapItem(open: (name: string, value: LegacyRecord) => void,t: (label: st
     {children.map((item: LegacyRecord)=>mapItem(open,t,item))}</details>:
     <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{caption}</button>;
 }
-import samples from '../shared/samples.json';
+import {classicSamples,practiceSamples} from '../shared/sample-menu.cjs';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import conditional from '../shared/conditional.json';
@@ -152,7 +152,7 @@ const tableTools = {
   'table-subset':'Save Selected As Layer…', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
-const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
+const menuSamples={...classicSamples,...practiceSamples,...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label]))};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
   files: () => ReturnType<ReturnType<typeof import('../shared/project-files.cjs').projectFiles>['describe']>;

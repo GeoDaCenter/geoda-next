@@ -14,6 +14,7 @@ pub(super) struct Spectrum {
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LegacyState {
+    source: Option<String>,
     lambda: f64,
     phi: f64,
     eigenvectors: Matrix,

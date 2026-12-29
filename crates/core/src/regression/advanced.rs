@@ -152,32 +152,6 @@ pub(super) fn run(
         };
         let (data, names) =
             extensions::slx_design(ds, w.ok_or("Probit WX requires weights")?, y, x, &slx)?;
-        if ["name_x", "name_y", "vm", "latex"]
-            .iter()
-            .any(|key| options.get(key).is_some())
-        {
-            let labels: Vec<String> = match options.get("name_x") {
-                Some(names) => serde_json::from_value(names.clone()).map_err(|e| e.to_string())?,
-                None => (1..=x.len()).map(|i| format!("var_{i}")).collect(),
-            };
-            if labels.len() != x.len() {
-                return Err("Expected one Probit label per original predictor".into());
-            }
-            let mut expanded = labels.clone();
-            for lag in 1..=slx.slx_lags {
-                let prefix = if lag == 1 {
-                    "W".to_string()
-                } else {
-                    format!("W{lag}")
-                };
-                for (i, label) in labels.iter().enumerate() {
-                    if slx.slx_vars.as_ref().is_none_or(|mask| mask[i]) {
-                        expanded.push(format!("{prefix}_{label}"));
-                    }
-                }
-            }
-            options["name_x"] = json!(expanded);
-        }
         let mut v = nonlinear::probit(&data, options)?;
         v["names"] = json!(names);
         v["model"] = json!(model);

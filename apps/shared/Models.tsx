@@ -16,7 +16,7 @@ import {partitions,partitionSpec,partitionSummary} from './clusterViews.cjs';
 import {VariablePicker} from './VariablePicker.tsx';
 import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './Partition18.tsx';
-import {saveRegression,restoreRegression,sameRecipe} from './regression-view.cjs';
+import {reportModels,saveRegression,restoreRegression,sameRecipe} from './regression-view.cjs';
 import { useBrush, useMapBrush } from './Brush.tsx';
 import { SensitiveCut55 } from './Compare55.tsx';
 import {Dissimilarity103} from './Dissimilarity103.tsx';
@@ -105,7 +105,7 @@ function download(name: string, body: string) {
 }
 
 const advancedKeys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter',
-  'return_last','gradient','verbose','name_y','name_x','latex','bstart','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
+  'return_last','gradient','verbose','bstart','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
 const cutsOnly = (r: LegacyRecord) => !!r.regionalization && !r.beta;
 function tableData(keys: string[], r: LegacyRecord) {
   if(cutsOnly(r))return {headings:['Key','Regression region'],row:(i: number)=>[keys[i],r.regionalization.labels[i]]};
@@ -273,6 +273,9 @@ function report(name: string, config: LegacyRecord, r: LegacyRecord, textOnly=fa
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     r.diagnostics.forEach((d: LegacyRecord) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
+  if(r.report?.name_ds)lines.push('Data set label  '+r.report.name_ds);
+  if(r.report?.name_w)lines.push('Weights label  '+r.report.name_w);
+  if(r.report?.name_coords)lines.push('Coordinate labels  '+r.report.name_coords.join(', '));
   if(r.report)lines.push('Response  '+r.report.name_y,'Coefficient labels  '+r.report.name_x.join(', '));
   if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map((row: LegacyRecord[])=>row.join('\t')));
   if(textOnly)return lines.join('\n')+'\n';
@@ -955,7 +958,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
           <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():report(data.name,config,r,false,labelFor)}>
             {t('Save to File')}
           </button>{' '}
-          {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download('probit.tex',r.report.latex+'\n')}>LaTeX</button>}
+          {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download(config.model+'.tex',r.report.latex+'\n')}>LaTeX</button>}
           <button type="button" id="model-csv" onClick={() => exportCSV(data.keys, r)}>
             {t('Results CSV')}
           </button>
@@ -1092,7 +1095,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [y, setY] = useState(restored?.y??startY);
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
-  const extraKeys=model==='probit'?[...advancedKeys,'vm']:advancedKeys;
+  const extraKeys=reportModels.has(model)?[...advancedKeys,'name_ds','name_y','name_x',
+    model==='nslx'?'name_coords':'name_w','latex','vm']:advancedKeys;
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
     extraKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
   const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
@@ -1104,8 +1108,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
   const spatialDefault=(m: string,o: LegacyRecord)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
-  const [robust, setRobust] = useState(opts.robust==='ogmm'&&!opts.regimes&&opts.ogmm_mode!=='optimal'?'spreg_ogmm':opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
-  const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
+  const robustOption=opts.robust?.toLowerCase();
+  const [robust, setRobust] = useState(robustOption==='ogmm'&&!opts.regimes&&opts.ogmm_mode!=='optimal'?'spreg_ogmm':robustOption==='classic'?'':robustOption??(opts.regimes && spatialDefault(model,opts)?'white':''));
+  const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&robustOption!=='hac'));
   const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
   const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
   const [updates, setUpdates] = useState(opts.max_iter??1);
@@ -1119,7 +1124,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [center,setCenter]=useState(opts.center??'mean');
   const [reduction,setReduction]=useState(opts.reduction??'sum');
   const scoreIV=model==='skater_reg'&&scorer==='tsls';
-  const [regionalCov,setRegionalCov]=useState(opts.robust??'default');
+  const [regionalCov,setRegionalCov]=useState(robustOption??'default');
   const [regionalDf,setRegionalDf]=useState(opts.sig2n_k==null?'default':opts.sig2n_k?'df':'n');
   const [regionalTests,setRegionalTests]=useState(opts.spat_diag==null?'default':opts.spat_diag?'yes':'no');
   const [autoRegions,setAutoRegions]=useState(endogenousRegions && opts.n_clusters==null);
@@ -1154,7 +1159,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [mixed,setMixed]=useState(!!opts.regimes && opts.regime_mode!=='separate' &&
     (opts.regime_mode==='joint' || opts.constant_regi==='one' || !!opts.cols2regi?.includes(false) ||
      (lagByGroup||combo ? !opts.regime_lag_sep :
-      ['ols','slx'].includes(model) ? !!opts.cols2regi || !!opts.constant_regi || opts.regime_err_sep===false :
+      ['ols','slx'].includes(model) ? Array.isArray(opts.cols2regi) || !!opts.constant_regi || opts.regime_err_sep===false :
       opts.regime_err_sep!==true && opts.regime_lag_sep!==true)));
   const [gmmWX,setGmmWX]=useState(gmmRegimes ? opts.slx_lags??0 : 0);
   const [a1,setA1]=useState(opts.A1??'default');
@@ -1168,7 +1173,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [localLag,setLocalLag]=useState(opts.regime_lag_sep??false);
   const [step1c,setStep1c]=useState(opts.step1c??false);
   const [exactIV,setExactIV]=useState(opts.inv_method==='true_inv');
-  const [arc,setArc]=useState(opts.distance_metric==='Arc');
+  const [arc,setArc]=useState(opts.distance_metric?.toLowerCase()==='arc');
   const [optim,setOptim]=useState(opts.optim??'newton');
   const [distance,setDistance]=useState(opts.dissimilarity??'euclidean');
   const [islands,setIslands]=useState(opts.islands??'reject');

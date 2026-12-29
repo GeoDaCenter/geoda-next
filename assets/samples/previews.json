@@ -1,0 +1,134 @@
+{
+  "ChicagoCCA": {
+    "file": "ChicagoCommunityAreas.png",
+    "width": 880,
+    "height": 644,
+    "rows": 77,
+    "geometry": "Polygons",
+    "field": "2000_ASIAN",
+    "method": "geoquantile",
+    "source": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+    "sha256": "b2ac56f93c77ae0720d42b51f021b22d24bf8a583322073292f93c22fc3b38ef"
+  },
+  "Carjackings": {
+    "file": "ChicagoCarjackings.png",
+    "width": 440,
+    "height": 322,
+    "rows": 1412,
+    "geometry": "Points",
+    "field": "Beat",
+    "method": "geoquantile",
+    "source": "72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a",
+    "sha256": "53f0f6877fce8c9a429d7491bfd1c81f368012328a97f20b8a4f4ac59e1be067"
+  },
+  "ChicagoSDOH": {
+    "file": "ChicagoSDOH.png",
+    "width": 880,
+    "height": 644,
+    "rows": 791,
+    "geometry": "Polygons",
+    "field": "BLCK50PCT",
+    "method": "geoquantile",
+    "source": "1182717536ef8391aa090d598b252b8475e390816ab8dd1c3097746c4bd1823d",
+    "sha256": "aabb8617e6e3dfe6e93d03e07eda55eaa565b70255c5c7406ca9aa28f98b47f2"
+  },
+  "Ceara": {
+    "file": "CearaZika.png",
+    "width": 880,
+    "height": 644,
+    "rows": 184,
+    "geometry": "Polygons",
+    "field": "acu_mic_4q",
+    "method": "geoquantile",
+    "source": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+    "sha256": "05cbc1fe7e20f24d05bc5a35b230e20eee0465604ee966630960a9ea763a33c9"
+  },
+  "Oaxaca": {
+    "file": "OaxacaDevelopment.png",
+    "width": 880,
+    "height": 644,
+    "rows": 570,
+    "geometry": "Polygons",
+    "field": "AFRO20",
+    "method": "geoquantile",
+    "source": "67d112a1178f072cc4309b869ce1336fec7f86def2acc62037d13b9d60fe2254",
+    "sha256": "aa3175cb0eef9b871c53a6b0b05264ef659af85a5ed21d8dd03c600b17d7cfc3"
+  },
+  "ItalyBanks": {
+    "file": "ItalyCommunityBanks.png",
+    "width": 880,
+    "height": 644,
+    "rows": 261,
+    "geometry": "Points",
+    "field": "CAPRAT11",
+    "method": "geoquantile",
+    "source": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+    "sha256": "80c6c32666802df09e7c6c5690c706781d92330f8954e9aa064b55ec3fbc603f"
+  },
+  "Spirals": {
+    "file": "Spirals.png",
+    "width": 880,
+    "height": 644,
+    "rows": 300,
+    "geometry": "Points",
+    "field": "cl",
+    "method": "geoquantile",
+    "source": "5a0507d8f6ba77b8e14400d7e8f7d08c32f8916ff61ed439c505956667c47fcc",
+    "sha256": "ef40287b23cb9200d3b9bcf737364cc8861cc352901525f50e334686146389cc"
+  },
+  "Guerry": {
+    "file": "Guerry.png",
+    "width": 880,
+    "height": 644,
+    "rows": 85,
+    "geometry": "Polygons",
+    "field": "Litercy",
+    "method": "geoquantile",
+    "source": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+    "sha256": "57af7193a21cc52321648bfa4f752de5895da343a2924e8589124ffbfad5e138"
+  },
+  "Counties": {
+    "file": "USHomicides.png",
+    "width": 880,
+    "height": 644,
+    "rows": 3085,
+    "geometry": "Polygons",
+    "field": "hr80",
+    "method": "geoquantile",
+    "source": "e471d736472572a664cc9706e44dc800180b52b782a20d5ddddc4b6a6a48b0d2",
+    "sha256": "68730386eec897fc9a858434332e248fb7d1beb06b4b5e5bcc467db0d9fcb7ed"
+  },
+  "Baltimore": {
+    "file": "BaltimoreHomeSales.png",
+    "width": 880,
+    "height": 644,
+    "rows": 211,
+    "geometry": "Points",
+    "field": "ac",
+    "method": "geoquantile",
+    "source": "a13ec4e6bd63c9c3bf0c94a39d032ab233e9dab43119c8ee3e7e68da7fb4dd73",
+    "sha256": "a108d408b590556171cc11360786a88909b4c476de985159e7fd8d660e6b58ce"
+  },
+  "Boston": {
+    "file": "BostonHomeSales.png",
+    "width": 880,
+    "height": 644,
+    "rows": 506,
+    "geometry": "Points",
+    "field": "age",
+    "method": "geoquantile",
+    "source": "046de906afccf329346728046154063efcc226c306f89e789ee0c08a1ac388d5",
+    "sha256": "943b3665fd09f2afad361c587fd79123e376b86a953bb5add1dc828f6ecfd953"
+  },
+  "NYC": {
+    "file": "NYCData.png",
+    "width": 880,
+    "height": 644,
+    "rows": 55,
+    "geometry": "Polygons",
+    "field": "bor_subb",
+    "method": "geoquantile",
+    "source": "bea213c6e8c9a7bd45d0459778929c44c73b63741ca377151ca84886823f7bef",
+    "sha256": "1b9184bdab84fc5ede29690f7ffe3d99d09631abc99c3237c9ff3d57ae9f0a7a"
+  }
+}
