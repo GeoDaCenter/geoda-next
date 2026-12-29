@@ -151,6 +151,7 @@ for (const ext of files) {
 for (const suffix of [
   'duckdb-browser-eh.worker.js',
   'duckdb-eh.wasm',
+  'v1.4.3/wasm_eh/parquet.duckdb_extension.wasm',
   'v1.4.3/wasm_eh/spatial.duckdb_extension.wasm',
 ])
   assets['/sql/' + suffix] = readFileSync(base + suffix);
