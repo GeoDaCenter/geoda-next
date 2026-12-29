@@ -6,6 +6,7 @@ Recreate with python3 tools/grid39.py > assets/demo/SpatialGrid.geojson.
 from math import cos, log, pi, sqrt
 from random import Random
 import json
+from textbook_math import ordered_sum
 
 def grid():
     rng=Random(123456789)
@@ -13,17 +14,10 @@ def grid():
     def neighbors(i):
         return [j for j in range(100) if abs(i//10-j//10)+abs(i%10-j%10)==1]
     rows=[neighbors(i) for i in range(100)]
-    def neighbor_total(values,row):
-        # Preserve the original left-to-right additions. Python 3.12 changed
-        # float sum(), which can change the last saved decimal after iteration.
-        total=0.0
-        for j in row:
-            total+=values[j]
-        return total
     def sar(rho):
         x=e[:]
         for _ in range(400):
-            y=[v+rho*neighbor_total(x,row)/len(row) for v,row in zip(e,rows)]
+            y=[v+rho*ordered_sum(x[j] for j in row)/len(row) for v,row in zip(e,rows)]
             if max(abs(a-b) for a,b in zip(x,y))<1e-14:
                 return y
             x=y
