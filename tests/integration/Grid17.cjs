@@ -47,7 +47,7 @@ async function exerciseGrid17() {
   await wait(()=>column(left).parentElement.getBoundingClientRect().width > width,'resize column');
   column(left).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
   await wait(()=>q('#selection-menu-columns'),'column commands');
-  await click('#selection-menu-columns');
+  q('#selection-menu-columns').click();
   await wait(()=>q('.grid-columns[open]'),'column menu');
   q('.grid-column-list input').click();
   await wait(()=>!column(left),'hide field');

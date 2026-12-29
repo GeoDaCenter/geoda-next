@@ -86,6 +86,7 @@ async function visit54(h){
   let firstFrame;
   const ui=async(step,arg=null)=>{
     const result=await h.study(multi54,kind,step,arg);
+    if(step==='cell')result.push(await h.linked('paired',require('./linked-marks.cjs'),'cluster',result[0]));
     if(step==='groups'){
       const hash=await h.parallel(require('./linked-parallel.cjs'),arg==='either'?4:3,true);
       if(firstFrame===hash)throw Error('PCP failed to redraw after group selection');

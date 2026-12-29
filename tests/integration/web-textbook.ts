@@ -59,14 +59,23 @@ async function run(ctx: ModelResult){
       await wait(()=>!q('[data-study=timePlayer]'),'close time player');
     },
     async closeAfterSave(){
-      if(q('.floating'))q('.floating button[title="Close window"]').click();
-      await wait(()=>!q('.floating'),'close saved study');
+      await this.close();
     },
     async close(){
-      q('.floating button[title="Close window"]').click();
-      await wait(()=>!q('.floating'),'close');
+      // A study can also publish a linked map, scatter or parallel plot.
+      for(const win of Array.from(document.querySelectorAll('.floating')).reverse()){
+        if(win.isConnected)win.querySelector<HTMLElement>('button[title="Close window"]')?.click();
+        await ctx.settled();
+      }
+      await wait(()=>!q('.floating'),'close studies');
     },
-    toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    async connect(fn:(...args:any[])=>any,...args:any[]){
+      if(!q('#connect-source[open]'))q('#OPEN').click();
+      await wait(()=>q('#connect-source[open]'),'Connect to Data Source');
+      return invoke(fn,...args);
+    },
+    csv:invoke,toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    linked:(_role:string,fn:(...args:any[])=>any,...args:any[])=>invoke(fn,...args),
     async capture(){},
     async mapFrame(){
       const img=await ctx.read();

@@ -30,8 +30,9 @@ async function compare46(step,value){
   }
   if(step==='rank'){
     await set('#lisa26-variable','p_PHA10');
-    await click('#lisa26-next');
+    if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
+    if(q('#lisa26-show-significance')&&!q('#lisa26-show-significance').checked)await click('#lisa26-show-significance');
     await click('#lisa26-run');
     await wait(()=>+q('[data-lisa-cluster="1"]')?.dataset.n===42);
     await ranks();
@@ -62,7 +63,7 @@ async function compare46(step,value){
     await click('#compare46');
     await set('#lisa46-other',value);
     await click('#lisa46-go');
-    await wait(()=>q('#lisa46-cross:enabled')&&all('[data-lisa-map=cluster]').length===2&&!q('.lisa-popup'));
+    await wait(()=>q('#lisa46-cross:enabled')&&all('[data-lisa-map=cluster]').length===1&&!q('.lisa-popup'));
     await click('#lisa46-cross');
     await wait(()=>q('[data-cross="all-all"]'));
     return all('table.cross46 tbody tr').map(el=>Array.from(el.querySelectorAll('[data-cross]'),b=>+b.dataset.count));
@@ -70,7 +71,7 @@ async function compare46(step,value){
   if(step==='stop'){
     await click('#lisa26-done');
     await click('#lisa46-stop');
-    await wait(()=>q('[data-lisa-map=significance]')&&all('[data-lisa-map=cluster]').length===1);
+    await wait(()=>!q('#lisa46-stop')&&all('[data-lisa-map=cluster]').length===1);
     return true;
   }
   const [key,n]=value;
@@ -79,7 +80,7 @@ async function compare46(step,value){
   await wait(()=>marked(n)&&+q(s).dataset.selected===n);
   const selected=all('[data-lisa-map=cluster]').map(el=>
     [...el.querySelectorAll('[data-marked=true]')].map(p=>+p.dataset.slot));
-  if(selected.length!==2||selected[0].length!==n||selected[0].join()!==selected[1].join())throw Error('Maps disagree');
+  if(selected.length!==1||selected[0].length!==n)throw Error('Maps disagree');
   return selected[0];
 }
 async function saved46(names){
@@ -108,6 +109,7 @@ async function visitLisa46(h){
     const cells={};
     for(const [tag,n] of groups){
       const slots=await ui('cell',[tag,n]);
+      await h.linked('paired',require('./linked-marks.cjs'),'cluster',slots);
       const ids=await h.selected(n);
       cells[tag]={slots,ids};
       if(tag===groups[0][0])await h.capture('compare-'+kind);

@@ -15,7 +15,9 @@ module.exports=async function({getState,getTable,getToolbar,previewCsv,studies,u
       const csv=path.join(out,'Chicago_2020_carjackings.csv');
       fs.writeFileSync(csv,prepare17(sample('Carjackings')));
       await previewCsv(csv);
-      await getToolbar().webContents.executeJavaScript('('+csvTable17.toString()+')()');
+      const csvWindow=await until(()=>require('electron').BrowserWindow.getAllWindows().find(w=>
+        w.webContents.getURL().endsWith('?dialog=csv')&&!w.webContents.isLoading()),'CSV preview');
+      await csvWindow.webContents.executeJavaScript('('+csvTable17.toString()+')()');
       await until(async()=>getState().rows===1412 && await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,'CSV');
       menu.getMenuItemById('table-points').click();

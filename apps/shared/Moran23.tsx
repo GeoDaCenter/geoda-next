@@ -99,7 +99,7 @@ function Panel({panel,fit,isolates,axis,sharedScale,settings,data,probe,exportPl
     ctx.beginPath();ctx.moveTo(x,Y(dx[0]));ctx.lineTo(x+w,Y(dx[1]));
     ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();ctx.restore();
   }
-  return <div className="mor-panel" data-moran-panel={panel} data-moran-bound={sharedScale?.limits[1]} style={{'--moran-paper':bg}}>
+  return <div className="mor-panel" data-moran-panel={panel} data-curve={fit?.curve?.length} data-moran-bound={sharedScale?.limits[1]} style={{'--moran-paper':bg}}>
     <header style={{color:dark?'#d9e4ff':palette[panel as keyof typeof palette]}}>
       <span>{t(description[panel as keyof typeof description])} {fit&&'· '+fit.n}
         {panel==='full'&&isolates>0&&<span data-moran-excluded={isolates}> · {isolates} {t('isolates excluded')}</span>}

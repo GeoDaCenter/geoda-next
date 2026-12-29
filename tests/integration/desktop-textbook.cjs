@@ -16,10 +16,10 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   }
   const result=await visit({
     attached,
-    async overview(fn){
+    async overview(fn,...args){
       mapPanel('overviewVariables');
       const win=await until(()=>find('overview'),'Overview variables');
-      await js(win,fn);
+      await js(win,fn,...args);
       await until(()=>getState().theme.x==='housing'&&getState().theme.y==='sanitation','Overview fields');
     },
     async openStyles(){
@@ -109,9 +109,10 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
-    async parallel(...args){
-      const child=await until(()=>[...studies.views.values()].find(v=>v.role==='localParallel'&&v.ready&&
-        studies.views.get(v.sourceId)?.win===study),'linked PCP');
+    parallel(...args){return this.linked('localParallel',...args);},
+    async linked(role,...args){
+      const child=await until(()=>[...studies.views.values()].find(v=>v.role===role&&v.ready&&
+        studies.views.get(v.sourceId)?.win===study),'linked '+role);
       return js(child.win,...args);
     },
     async toolbarWidths(inspect){
@@ -130,10 +131,18 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
         await until(()=>js(win,n=>innerWidth===n,width),'restore toolbar');
       }
     },
-    toolbar:(...args)=>js(getToolbar(),...args),
+    toolbar:require('./textbook-toolbar.cjs')({js,until,getToolbar,mapPanel,getState}),
+    async imported(n){
+      await until(()=>!find('connect')&&getState().rows===n,'Imported '+n+' records');
+    },
+    async connect(...args){
+      if(!find('connect'))await js(getToolbar(),()=>document.querySelector('#OPEN').click());
+      return js(await sourceReady(until),...args);
+    },
+    async csv(...args){return js(await until(()=>find('csv'),'CSV preview'),...args);},
     source:async(...args)=>js(await sourceReady(until),...args),
     async capture(name,source){
-      const frame=source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
+      const frame=source==='csv'?await until(()=>find('csv'),'CSV preview'):source==='connect'?await sourceReady(until):source==='styles'?styles:source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
       await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());

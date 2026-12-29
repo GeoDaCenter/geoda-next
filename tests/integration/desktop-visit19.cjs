@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {Menu}=require('electron');
 const {visit19}=require('./visit19.cjs');
-module.exports=async function({getState,getTable,getToolbar,studies,until,evidence,errors}){
+module.exports=async function({getState,getTable,getToolbar,studies,until,evidence,errors,mapPanel}){
   const menu=Menu.getApplicationMenu();
   const out=process.env.GEODA_RESULTS;
   const js=(win,fn,...args)=>win.webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
@@ -23,7 +23,7 @@ module.exports=async function({getState,getTable,getToolbar,studies,until,eviden
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
-    toolbar:(...args)=>js(getToolbar(),...args),
+    toolbar:require('./textbook-toolbar.cjs')({js,until,getToolbar,mapPanel,getState}),
     async capture(name){
       const image=await study.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+'19.png'),image.resize({width:study.getContentSize()[0]}).toPNG());

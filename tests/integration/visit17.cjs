@@ -91,7 +91,7 @@ async function exercise17(step, arg) {
     await wait(()=>fields.every(f=>q('[data-column="'+f+'"]')) && q('tbody tr[aria-selected="true"]'));
     const order=all('[data-column]').map(el=>el.dataset.column);
     const row=q('tbody tr[aria-selected="true"]');
-    return {key:row.dataset.key,values:fields.map(f=>Number(row.cells[1+order.indexOf(f)].innerText))};
+    return {key:row.dataset.key,values:fields.map(f=>Number(row.cells[1+order.indexOf(f)].title))};
   }
   throw Error('Unknown step '+step);
 }

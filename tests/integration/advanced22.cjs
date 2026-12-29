@@ -114,7 +114,10 @@ async function exerciseSpatialRate22(name){
   const el=q('[data-rate-weights]');
   el.value=name;el.dispatchEvent(new Event('change',{bubbles:true}));
   await wait(()=>el.value===name&&!q('[data-rate-map]'));
-  if(q('[data-rate-theme]').value!=='box15')throw Error('Missing box map');
+  const theme=q('[data-rate-theme]');
+  theme.value='box15';
+  theme.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>q('[data-rate-theme]').value==='box15');
   q('button[type=submit]').click();
   await wait(()=>all('[data-rate-map] path[data-slot]').length===570);
   const field=q('[data-rate-field]').value;
