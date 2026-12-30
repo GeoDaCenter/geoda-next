@@ -33,6 +33,7 @@
     "apps/shared/connectDefaults.ts",
     "apps/shared/pointPicker.ts",
     "apps/web/WindowList.tsx",
+    "apps/web/OfflineDownload.tsx",
     "apps/shared/png.d.ts",
     "apps/shared/source-request.ts",
     "apps/web/client.ts",

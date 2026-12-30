@@ -10,7 +10,7 @@ On an Apple Silicon Mac, open **GeoDa Next 0.1 Teaching Preview.app**. This loca
 python3 -m http.server 4173 --bind 127.0.0.1 --directory Web
 ```
 
-Keep the server running during the first visit to populate the offline cache. Online basemaps and links to the books need an internet connection.
+The browser loads resources on demand. Before going offline, choose **Download for offline use** on the start screen or in **File**. Keep the server running and the tab open until **Ready for offline use** appears. Reopen the same address in the same browser profile. If you clear site storage, download again. Save your projects separately. Online basemaps and links to the books need an internet connection.
 
 1. Start with the folder button **Open**. In **Connect to Data Source**, choose **Sample Data** and select **Guerry**. Expect 85 observations. Click **Table** to open the attribute table. Select Paris on the map and find key `75` in the table. Press Escape to clear the selection.
 2. Open **Histogram** and choose `Litercy`. Select a bar and check the highlighted features on the map. Open **Scatter Plot** to choose a separate pair of variables. Use the **Map** menu to make a classified map. Double-click a legend entry to open **Legend Options**. Change **Color scheme** and verify that the selection stays intact.

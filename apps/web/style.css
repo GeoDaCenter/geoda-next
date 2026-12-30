@@ -201,7 +201,14 @@ canvas {
 .empty-project{text-align:center;padding:clamp(60px,19vh,220px) 12px;color:#294761}
 .empty-project h2{font-size:19px;font-weight:550}
 .empty-project button{padding:9px 15px;margin:4px;border:1px solid #b8cadb;color:#134767;background:white;border-radius:6px;cursor:pointer}
-.empty-project button:first-of-type{background:#076e6c;border-color:#076e6c;color:white}
+.empty-project>button:first-of-type{background:#076e6c;border-color:#076e6c;color:white}
+.offline-download{margin-top:18px}
+.offline-download button{color:#006d70;border-color:transparent;background:transparent;font-weight:550}
+.offline-download button:enabled:hover{text-decoration:underline}
+.offline-download button:disabled{cursor:default;box-shadow:none}
+.gda-dropdown>button[data-offline]{border-top:1px solid #dce6eb;white-space:nowrap}
+button[data-offline] small{margin-inline-start:8px;color:#50667a;font-weight:400}
+button[data-offline=failed]{color:#a63220}
 .empty-project button:hover{box-shadow:0 2px 6px #21354e24}
 .board>.panel[hidden],.board>canvas[hidden]{display:none}
 .map-close{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;

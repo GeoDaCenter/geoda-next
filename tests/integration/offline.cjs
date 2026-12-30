@@ -36,8 +36,34 @@ async function exercise(token, sql, teaching) {
     const sample=teaching?await (await fetch(token+'/Chicago.gda')).blob():null;
     const versions = async () => (await caches.keys()).filter((k) => k.startsWith('geoda-next:'));
     const service = navigator.serviceWorker;
-    const reg = await service.register('/app/offline.js', { updateViaCache: 'none' });
-    await waitFor(() => reg.active?.state === 'activated', 'first install failed');
+    const tab = document.createElement('iframe');
+    tab.src = '/app/';
+    tab.width = 1250;
+    tab.height = 850;
+    document.body.append(tab);
+    const find = selector => tab.contentDocument?.querySelector(selector);
+    await waitFor(() => find('.empty-project [data-offline=idle]:enabled'), 'missing offline download');
+    check(!await service.getRegistration('/app/'), 'registered before opt-in');
+    check(!(await versions()).length, 'installed without opt-in');
+    await send({phase:'sample'});
+    find('[data-tool=OPEN]').click();
+    await waitFor(() => find('[data-sample=Guerry]'), 'missing sample');
+    find('[data-sample=Guerry]').click();
+    await waitFor(() => find('[data-tool=TABLE]:enabled'), 'online sample failed');
+    find('[data-menu=File]').click();
+    await waitFor(() => find('[data-offline=idle]:enabled'), 'missing File menu download');
+    await send({phase:'interrupted'});
+    find('[data-offline]').click();
+    await waitFor(() => find('[data-offline=failed]:enabled'), 'failed download did not allow retry');
+    check(!(await versions()).length, 'partial cache left by failed download');
+    await send({phase:'install'});
+    find('[data-offline]').click();
+    await waitFor(() => find('[data-offline=downloading]:disabled small'), 'no download progress');
+    await waitFor(() => find('[data-offline=ready]'), 'first install failed');
+    check(tab.contentWindow.navigator.serviceWorker.controller, 'download did not control current tab');
+    const reg = await service.getRegistration('/app/');
+    tab.remove();
+    await wait(250);
     const initial = await versions();
     check(initial.length === 1, 'expected one active build');
     const upgrade = async (phase) => {
@@ -72,6 +98,7 @@ async function exercise(token, sql, teaching) {
         await waitFor(() => q(selector), 'offline control missing '+selector);
         q(selector).click();
       };
+      await waitFor(() => q('.empty-project [data-offline=ready]'), 'offline status not restored');
       await press('[data-tool=OPEN]:enabled');
       await press('#connect-source[open] [data-sample=Guerry]');
       await press('[data-tool=TABLE]:enabled');
@@ -158,6 +185,7 @@ let child,
   phase = 'initial',
   hits = 0;
 const phases = [];
+const requests = {initial:[], sample:[]};
 let delayedAssetFinished = false;
 let rollbackWaited = false;
 const server = http.createServer((req, res) => {
@@ -176,12 +204,16 @@ const server = http.createServer((req, res) => {
       }
       try {
         assert.equal(data.passed, true, data.error);
-        assert.deepEqual(phases, ['broken', 'outage', 'retry', 'outage']);
+        assert.deepEqual(phases, ['sample', 'interrupted', 'install', 'broken', 'outage', 'retry', 'outage']);
+        assert.deepEqual(requests.initial.sort(), ['app.js','geoda.wasm','index.html','style.css','worker.js']);
+        assert.deepEqual(requests.sample, ['Guerry.geojson']);
+        const startupBytes = requests.initial.reduce((sum, file) => sum + fs.statSync(path.join(build,file)).size, 0);
+        console.log({requests, startupBytes});
         assert.equal(rollbackWaited, true, 'rollback left requests in flight');
         assert.equal(hits, 0, 'network requests escaped offline build');
         fs.writeFileSync(
           path.join(process.argv[2], process.env.GEODA_M14 ? 'web-transfer14.json' : 'offline.json'),
-          JSON.stringify({ ...data, phases, hits }, null, 2) + '\n'
+          JSON.stringify({ ...data, phases, requests, startupBytes, hits }, null, 2) + '\n'
         );
         console.log('PASS offline worker, bad upgrade, retry and second boot');
         finish();
@@ -212,12 +244,13 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
-  if (!/^\/app\/[\w.\-/]+$/.test(req.url) || req.url.includes('..')) {
+  if (!/^\/app\/[\w.\-/]*$/.test(req.url) || req.url.includes('..')) {
     res.writeHead(404);
     res.end();
     return;
   }
-  const key = req.url.slice(5);
+  const key = req.url.slice(5) || 'index.html';
+  requests[phase]?.push(key);
   const file = path.join(build, key);
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404);
@@ -225,12 +258,17 @@ const server = http.createServer((req, res) => {
     return;
   }
   let body = fs.readFileSync(file);
-  if (phase !== 'initial' && key === 'offline.js')
+  if (['broken','retry'].includes(phase) && key === 'offline.js')
     body = body.toString().replace(/const BUILD_ID="[a-f0-9]+"/, 'const BUILD_ID="test-' + phase + '"');
   if (phase === 'broken' && key === 'geoda.wasm') body = Buffer.from('damaged download');
+  if (phase === 'interrupted' && key === 'maplibre-gl-csp.js') {
+    res.writeHead(503);
+    res.end();
+    return;
+  }
   res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
   // Force another request to remain in flight when the bad Wasm arrives.
-  if (phase === 'broken' && key === 'guerry/Guerry.shx') {
+  if (phase === 'broken' && key === 'worker.js') {
     setTimeout(() => {
       delayedAssetFinished = true;
       res.end(body);
@@ -251,7 +289,8 @@ function finish(error) {
   server.close();
   child?.kill();
 }
-const timeout = setTimeout(() => finish(Error('offline test timed out during ' + phase)), 45000);
+// Chrome can delay a same-URL update for a minute after an interrupted install.
+const timeout = setTimeout(() => finish(Error('offline test timed out during ' + phase)), 120000);
 server.listen(0, '127.0.0.1', () => {
   child = spawn(
     process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',

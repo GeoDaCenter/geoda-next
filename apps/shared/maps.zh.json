@@ -1,4 +1,10 @@
 {
+  "Download for offline use": "下载以供离线使用",
+  "Downloading for offline use…": "正在下载离线资源…",
+  "Ready for offline use": "已可离线使用",
+  "Offline download failed. Retry": "离线下载失败，点击重试",
+  "Offline storage unavailable": "离线存储不可用",
+  "Check your connection and available browser storage.": "请检查网络连接和浏览器可用存储空间。",
   "<placeholder>": "<占位符>",
   "All available periods": "所有可用时期",
   "Time": "时间",

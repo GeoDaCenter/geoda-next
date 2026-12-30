@@ -35,6 +35,7 @@ import {readTableDigits} from '../shared/DataPreferences.tsx';
 import {menuText} from '../shared/translations.ts';
 import { Connect } from '../shared/Connect.tsx';
 import { Studies, type StudyAutomation } from './Studies.tsx';
+import { OfflineDownload } from './OfflineDownload.tsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CsvDialog } from '../shared/Csv.tsx';
@@ -319,6 +320,7 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
         <button data-menu="File" disabled={loading} aria-expanded={menu==='file'} onClick={()=>toggle(menu==='file'?false:'file')}>{t('File')} ▾</button>
         {menu==='file'&&<div className="gda-dropdown">
           {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{menuText(t,id,label)}</button>)}
+          <OfflineDownload t={t} />
         </div>}
       </div><div className="gda-menu">
         <button data-menu="Tools" disabled={loading} aria-expanded={menu==='tools'}
@@ -337,6 +339,7 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
       <h2>{loading?'Opening data…':'No project open'}</h2>
       <button disabled={loading} onClick={()=>open('sample')}>Connect to Data Source…</button>
       <button disabled={loading} onClick={()=>open('project')}>Open Project…</button>
+      <div className="offline-download"><OfflineDownload t={t} /></div>
     </main>
   </>;
 }

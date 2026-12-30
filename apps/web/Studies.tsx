@@ -22,6 +22,7 @@ import geometry from '../shared/geometry-actions.json';
 import * as classicMaps from '../shared/classicMaps.ts';
 
 import {WindowList} from './WindowList.tsx';
+import {OfflineDownload} from './OfflineDownload.tsx';
 import {menuText,studyTitle} from '../shared/translations.ts';
 function mapItem(open: (name: string, value?:unknown) => void,t: (label: string) => string,{id,label,children,kind,facet}: StudiesOptions){
   const caption=menuText(t,id,label);
@@ -537,6 +538,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
                   <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>{t('Project Information')}</button>
                   <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector<HTMLElement>('[data-tool=CLOSE]')?.click()}}>{t('Close')}</button>
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>{t('Export Legacy GeoDa XML (.gda)…')}</button>
+                  <OfflineDownload t={t} />
                 </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>{t('Weights Manager')}</button>

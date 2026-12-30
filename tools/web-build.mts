@@ -19,7 +19,6 @@ esbuild.buildSync({
   outdir: out,
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
-fs.copyFileSync('apps/web/index.html', out + 'index.html');
 esbuild.buildSync({entryPoints:['apps/shared/source-request-worker.ts'], bundle:true, outfile:out+'source-request-worker.js'});
 fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
 const samples = Object.keys(SamplesData);
@@ -60,6 +59,11 @@ const assets = [
     .sort()
     .map((name) => 'guerry/' + name),
 ];
+// Show the installed size without fetching the offline manifest on startup.
+const index = fs.readFileSync('apps/web/index.html', 'utf8');
+const bytes = assets.reduce((total, name) =>
+  total + (name === 'index.html' ? Buffer.byteLength(index) : fs.statSync(out + name).size), 0);
+fs.writeFileSync(out + 'index.html', index.replace('__OFFLINE_MIB__', String(Math.ceil(bytes / 2 ** 20))));
 const manifest = Object.fromEntries(assets.map((name) => [name, digest(fs.readFileSync(out + name))]));
 const template = esbuild.transformSync(fs.readFileSync('apps/web/offline.ts', 'utf8'), {loader:'ts'}).code;
 const version = digest(JSON.stringify(manifest) + template);

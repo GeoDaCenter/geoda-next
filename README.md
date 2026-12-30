@@ -1,10 +1,10 @@
 # GeoDa Next
 
-[English documentation](docs/next/README.en.md) · [简体中文](docs/next/README.md) · [Classroom exercises](docs/next/textbook.en.md)
+**[Open GeoDa Next online](https://geodacenter.github.io/geoda-next/)** · [English documentation](docs/next/README.en.md) · [简体中文](docs/next/README.md) · [Classroom exercises](docs/next/textbook.en.md)
 
 GeoDa Next is a desktop and web application for exploring spatial data. Select features on a map and follow the same records through tables, histograms, scatter plots, and spatial analyses. Save a project on one platform and reopen it on the other.
 
-The current milestone is the **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.en.md)** for local use on Apple Silicon Macs. See the [Chinese guide](docs/next/teaching-preview.md) or the [implementation plan and screenshots organized by GeoDa Cheat Sheet](docs/next/cheatsheet-plan.en.md).
+The **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.en.md)** runs in the browser and as a desktop app on Apple Silicon Macs. See the [Chinese guide](docs/next/teaching-preview.md) or the [implementation plan and screenshots organized by GeoDa Cheat Sheet](docs/next/cheatsheet-plan.en.md).
 
 ![GeoDa Next desktop toolbar](docs/next/results/chicago-toolbar.png)
 
@@ -42,13 +42,19 @@ Double-click [GeoDa Next.command](GeoDa%20Next.command) or run `npm start` from 
 
 ## Run the web app
 
-Install the `wasm32-unknown-unknown` Rust target and run `npm ci`. Start the server with `npm run web`, then open the [local workspace](http://127.0.0.1:4173/) in Chrome with WebGPU enabled. To build the static site separately, run `npm run build:web` and serve `dist/web/` over localhost or HTTPS.
+[Open GeoDa Next online](https://geodacenter.github.io/geoda-next/) in Chrome with WebGPU enabled. No installation is required. To try a sample, choose **Connect to Data Source → Sample Data → Guerry**.
+
+The web app loads samples, exercises, and database tools as you use them. For offline work, choose **Download for offline use** on the start screen or in **File**. Keep the tab open and connected until **Ready for offline use** appears. Reopen the same address in the same browser profile. The download includes the app, samples, and exercises. Save your own projects separately. Online basemaps still require a connection.
 
 Use **Open** for the same formats as on the desktop. For Shapefiles, select the matching `.shp` and `.dbf` together. You can include `.prj` and `.cpg` in the same selection. A local worker processes the files. When you save, the browser downloads a DuckDB `.gda` file containing the data for every layer.
 
 Both platforms support scroll-wheel zoom, linked selections on the active layer, offline basemaps, and four online MapLibre themes. See [map controls, colors, MCP, and WebMCP](docs/next/map-tools.en.md).
 
 CSV files need a header and at least one numeric column. Coordinates are optional. Supported coordinate systems include WGS84, Web Mercator, and WGS84 UTM zones. See [format limits and test results](docs/next/projects.en.md).
+
+### Run locally
+
+Install the `wasm32-unknown-unknown` Rust target and run `npm ci`. Start the server with `npm run web`, then open the [local workspace](http://127.0.0.1:4173/). To build the static site separately, run `npm run build:web` and serve `dist/web/` over localhost or HTTPS.
 
 ## Classroom exercises
 

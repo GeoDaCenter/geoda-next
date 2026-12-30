@@ -57,7 +57,7 @@
 
 ## 第一堂课
 
-1. 桌面端打开 **GeoDa Next 0.1 Teaching Preview.app**。Web 端在试用包目录运行 `python3 -m http.server 4173 --bind 127.0.0.1 --directory Web`，访问 本机页面 `http://127.0.0.1:4173/`。第一次加载请保持服务开启，等浏览器缓存完成。
+1. 桌面端打开 **GeoDa Next 0.1 Teaching Preview.app**。Web 端在试用包目录运行 `python3 -m http.server 4173 --bind 127.0.0.1 --directory Web`，访问本机页面 `http://127.0.0.1:4173/`。浏览器默认按需加载。需要离线使用时，在首页或 **File** 菜单选择 **下载以供离线使用（Download for offline use）**。保持服务和页面开启，等到显示 **已可离线使用（Ready for offline use）**。断网后用同一浏览器配置打开原网址。清除站点存储后须重新下载。个人项目请单独保存，在线底图仍需联网。
 2. 在 **Open → Sample Data** 选 Guerry（85 条记录）。点 **Table** 打开属性表，点 **Histogram** 选择 Litercy。点击地图上的巴黎，在表格确认选中行键为 `75`。按 Esc 清空选区，试着从表格反选，观察地图和直方图。
 3. 双击主地图图例项，在 **Legend Options** 展开 **Color scheme**，搜索 Ocean。按 Enter 选择，试用反转或编辑单个色块，点 **OK**。分类断点和选区应保持不变。
 4. 关闭当前项目，用 **File → Open Project** 打开试用包中的 `Chicago.gda`。该项目包含 77 个社区和 2020 年 1,412 条劫车记录。当前选区为 11 月的 207 条记录，涉及 55 个社区。字段 Month 和 Day 由 Date 计算，Flag 是练习字段。
