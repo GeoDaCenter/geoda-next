@@ -4,16 +4,16 @@ import {runModel, type MatrixFit, type MatrixSmooth} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {StudySelection} from './ConnectivitySave.tsx';
-import {periodLabel,expandedColumns} from './time20.mjs';
+import {periodLabel,expandedColumns} from './periods.ts';
 import {usePlotText} from './locale.tsx';
 import {useDark} from './Appearance.tsx';
-import {bitmap} from './image33.mjs';
+import {bitmap} from './image33.ts';
 import {PrecisionDialog,LowessDialog,usePlotPng,plotImage} from './PlotSettings.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {autoRestore} from './view-state.cjs';
+import {autoRestore} from './view-state.ts';
 import { Plot, style } from './Explore.tsx';
-import { defaults, matrixColors, matrixIntervals, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
+import { defaults, matrixColors, matrixIntervals, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix-layout.ts';
 
 type MatrixDisplay = LegacyRecord & {
   shape: string;

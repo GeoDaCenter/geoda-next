@@ -2,10 +2,10 @@ import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {SelectionMode, SelectSlots, RunModel} from './types.ts';
 import React, { useMemo, useRef, useState } from 'react';
-import {clusterMapKinds} from './clusterViews.cjs';
+import {clusterMapKinds} from './clusterViews.ts';
 import {usePlotText} from './locale.tsx';
 import { useBrush } from './Brush.tsx';
-import { wardTree } from './ward-tree.mjs';
+import { wardTree } from './ward-tree.ts';
 
 export type HierarchyOptions = ReturnType<typeof hierarchyDefaults> & {
   dissimilarity?: boolean;
@@ -46,15 +46,7 @@ type Hierarchy18Drag = {
   k: number;
 };
 
-type Hierarchy18Node = {
-  x: number;
-  after: number;
-  first: number;
-  y: number;
-  label: number;
-  start: number;
-  end: number;
-};
+type Hierarchy18Node = import('./ward-tree.ts').TreeNode;
 
 
 export const communityFields='INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng'.split(' ');

@@ -5,7 +5,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,rateShapes,mode,style as rateStyle} from './AnalysisTool.tsx';
-import {rateFields} from './rates19.cjs';
+import {rateFields} from './rateCalculations.ts';
 import {rateLabel} from './Rates19.tsx';
 import {Band64,pairStyle64} from './RatePair64.tsx';
 import {RegressionReport} from './RegressionReport.tsx';
@@ -20,12 +20,12 @@ import {MapColors,useLisaAppearance} from './LisaAppearance.tsx';
 import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.tsx';
 import {usePlotText} from './locale.tsx';
 import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.tsx';
-import {registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.mjs';
+import {type ImagePanel,registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {MapHost} from './MapWindow.tsx';
-import {groupOf,lisaPeriods} from './time20.mjs';
+import {groupOf,lisaPeriods} from './periods.ts';
 import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.tsx';
-import {levels} from './lisa26.mjs';
+import {levels} from './local-inference.ts';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.tsx';
 
 import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
@@ -193,7 +193,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   const id=epoch+'/'+owner;
   const panel: OutputMapPanel={...m,caption:m.title,status,selected,shape,setShape,...links};
   useLayoutEffect(()=>{
-    if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
+    if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel as ImagePanel);
   });
   const viewport=React.useMemo(()=>m.renderer==='rate'?rateShapes(m.geometry):null,[m]);
   const network=useMapGraph({saved:m.mapGraph,run,epoch,activeWeights:state.activeWeights,
@@ -298,7 +298,8 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     onClick={()=>setMenu({...menu,page})}>{t(label)}</button>;
   function image(action: string){
     if(display)return controls.current!.save(action);
-    exportLisaMap(panel,m.type,action,epoch).catch(e=>warn(e.message));
+    if(m.renderer!=='lisa')return;
+    exportLisaMap(panel as ImagePanel,m.type,action,epoch).catch(e=>warn(e.message));
   }
   return <div className="xp-root lisa-root" data-lisa-results="" data-linked-lisa="" data-conditional-lisa={m.split?'':undefined}
     onContextMenu={openMapMenu} onKeyDown={openMapMenu}>
@@ -319,7 +320,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
               const next={...recipe,[flag]:e.target.checked};
               next[key]=(lisaPeriods(time,null,null,next) as LegacyRecord)[key];
               apply(next);
-            }}/>{t('Synchronize with Time Player')} · {groupOf(time,recipe[key]).name}</label>;
+            }}/>{t('Synchronize with Time Player')} · {groupOf(time,recipe[key])?.name}</label>;
         })}
       </>:bins&&menu?.page==='bins'?breaks:bins&&menu?.page==='view'?<>
         {back('View')}

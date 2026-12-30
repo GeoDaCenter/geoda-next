@@ -1,33 +1,35 @@
+import type {WindowRecipe} from '../shared/layer-views.ts';
 import type {InferenceAction, InferenceHandler} from '../shared/Lisa26.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
-import {details as projectDetails} from '../shared/project-files.cjs';
-import {timeWindowBounds} from '../shared/time20.mjs';
+import {details as projectDetails} from '../shared/project-files.ts';
+import {timeWindowBounds} from '../shared/periods.ts';
 import {usePlotText} from '../shared/locale.tsx';
-import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.cjs';
-import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
-import {centroidDraft} from '../shared/regionalViews.cjs';
-import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,restoreLayout,studyWidth} from '../shared/view-state.cjs';
-import {geometry as windowGeometry} from '../shared/screen-rect.cjs';
-import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
+import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.ts';
+import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.ts';
+import {centroidDraft} from '../shared/regionalViews.ts';
+import {plotDraft,rateVariableMap,connectivityWindow} from '../shared/view-state.ts';
+import {fitWindow,restoreLayout,studyWidth} from '../shared/window-layout.ts';
+import {geometry as windowGeometry,type Placement} from '../shared/screen-rect.ts';
+import {describeWindow,recordWindow} from '../shared/workspaceCommands.ts';
 import {FloatingControls} from '../shared/WindowFrame.tsx';
 import {ProjectInfo} from '../shared/ProjectInfo.tsx';
 import {ClassicTools} from '../shared/ClassicTools.tsx';
 import menus from '../shared/toolbarMenus.json';
-import lisaExample from '../shared/lisa-example.cjs';
+import * as lisaExample from '../shared/lisa-example.ts';
 import lisaKinds from '../shared/lisa26.json';
 import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
-import classicMaps from '../shared/classicMaps.cjs';
+import * as classicMaps from '../shared/classicMaps.ts';
 
 import {WindowList} from './WindowList.tsx';
-import {menuText,studyTitle} from '../shared/translations.cjs';
+import {menuText,studyTitle} from '../shared/translations.ts';
 function mapItem(open: (name: string, value?:unknown) => void,t: (label: string) => string,{id,label,children,kind,facet}: StudiesOptions){
   const caption=menuText(t,id,label);
   return children?<details key={id}><summary data-command={id}>{caption}</summary>
     {children.map((item)=>mapItem(open,t,item))}</details>:
     <button key={id} data-command={id} onClick={()=>open(kind!,facet)}>{caption}</button>;
 }
-import {classicSamples,practiceSamples} from '../shared/sample-menu.cjs';
+import {classicSamples,practiceSamples} from '../shared/sample-menu.ts';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import conditional from '../shared/conditional.json';
@@ -137,7 +139,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
             // A pending calculation can invalidate savedView before its child opens.
             // Keep the independent window positions and display settings through that gap.
             if(item.savedView?.rect)item.restoredRect??=item.savedView.rect;
-            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets) as Outlets;
+            if(item.savedView?.outlets&&!item.outlets)item.outlets=placements(item.kind,item.savedView.outlets);
             if(recordWindow(item,version,fields,options,summary,props.state.activeWeights)&&!item.output)describe((['mds','tsne'].includes(item.kind)&&item.summary?.axisLabels||fields)?.join(' × '));
           }}
           onClose={close}
@@ -162,19 +164,8 @@ type StudiesOptions = {
   entry?: string;
 };
 
-type Placement = LegacyRecord & {
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  closed?: boolean;
-  mapGraph?: LegacyRecord;
-  outline?: LegacyRecord;
-  scatterStyle?: LegacyRecord;
-};
 type Outlets = Record<string, Placement>;
-type SavedStudy = LegacyRecord & {
-  fields: string[];
+type SavedStudy = WindowRecipe & {
   rect?: Placement;
   outlets?: Outlets | null;
   resumeWeights?: boolean;
@@ -212,8 +203,8 @@ type StudiesItem = LegacyRecord & {
 type StudiesState = Omit<import('../shared/Study.tsx').StudyState, 'selectedSlots'> & {
   selectedSlots: Uint32Array;
 };
-type StudiesSnapshot = React.RefObject<((owner?: number) => LegacyRecord[]) | null | undefined>;
-type StudyWindow = LegacyRecord & {id: string; kind: string; version: number};
+type StudiesSnapshot = React.RefObject<((owner?: number) => WindowRecipe[]) | null | undefined>;
+type StudyWindow = import('../shared/workspace-windows.ts').WindowDescription;
 type UpdateDisplay = (id: string, version: number, options: LegacyRecord) => void;
 
 export type StudyAutomation = {
@@ -231,13 +222,13 @@ export type StudyAutomation = {
   timeExport: () => boolean;
   show: (
     view: StudiesView, id?: string, allowTiles?: boolean, lisaRun?: StudiesItem['lisaRun'],
-    movieRevision?: number, moviePlay?: boolean
+    movieRevision?: string, moviePlay?: boolean
   ) => StudyWindow;
 };
 
 type StudiesAutomation = React.RefObject<StudyAutomation | null | undefined>;
 
-type StudiesView = SavedStudy & {kind: string};
+type StudiesView = SavedStudy;
 type StudiesPopup = {
   button: HTMLElement;
   only: string[] | null;
@@ -257,10 +248,10 @@ const tableTools = {
 const menuSamples={...classicSamples,...practiceSamples,...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label]))};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups, Window:{} };
 export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, onSaveProject, saving, onEncode, onCloseProject, demo }: {
-  files: () => ReturnType<ReturnType<typeof import('../shared/project-files.cjs').projectFiles>['describe']>;
+  files: () => ReturnType<ReturnType<typeof import('../shared/project-files.ts').projectFiles>['describe']>;
   snapshot: StudiesSnapshot;
   automation: StudiesAutomation;
-  restored?: number[][];
+  restored?: WindowRecipe[];
   state: StudiesState;
   query: (spec:LegacyRecord)=>Promise<unknown>;
   send: (brush: LegacyRecord) => void;
@@ -291,7 +282,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   function snapshotView(item: StudiesItem){
     const view=item.snapshot?.();
     if(!view)return null;
-    const outlets:Outlets=placements(item.kind,item.outlets??view.outlets) as Outlets;
+    const outlets:Outlets=placements(item.kind,item.outlets??view.outlets);
     for(const peer of views)if(peer.sourceId===item.id && peer.role && peer.getBounds)outlets[peer.role]=peer.getBounds();
     return {...view,...(Object.keys(outlets).length?{outlets}:{})};
   }
@@ -303,18 +294,19 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
   }
   function publish(source: StudiesItem,role: string,model: LegacyRecord,reopen: boolean){
     if(!validModel(source.kind,role,model,state.rows))return;
+    const output=model;
     update((all: StudiesItem[])=>{
       if(!all.includes(source))return all;
       const peer=all.find((v: StudiesItem)=>v.sourceId===source.id&&v.role===role);
-      source.outlets??=placements(source.kind,source.savedView?.outlets) as Outlets;
-      if(!model){
+      source.outlets??=placements(source.kind,source.savedView?.outlets);
+      if(!output){
         if(!peer)return all;
         if(peer.getBounds)source.outlets[role]=peer.getBounds();
         else delete source.outlets[role];
         return all.filter((v: StudiesItem)=>v!==peer);
       }
       if(peer){
-        peer.output=role==='outline'?{...model,outline:peer.outline}:role==='referenceRate'?{...model,mapGraph:peer.mapGraph}:scatterOutput(model,linkedDisplay(peer).scatterStyle);
+        peer.output=role==='outline'?{...output,outline:peer.outline}:role==='referenceRate'?{...output,mapGraph:peer.mapGraph}:scatterOutput(output,linkedDisplay(peer).scatterStyle);
         peer.version=(peer.version??0)+1;
         peer.ready=false;
         return all.slice();
@@ -328,7 +320,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
       return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,initialRect,
         outline:saved?.outline,
-        output:role==='outline'?{...model,outline:saved?.outline}:role==='referenceRate'?{...model,mapGraph:saved?.mapGraph}:scatterOutput(model,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
+        output:role==='outline'?{...output,outline:saved?.outline}:role==='referenceRate'?{...output,mapGraph:saved?.mapGraph}:scatterOutput(output,saved?.scatterStyle),mapGraph:saved?.mapGraph}];
     });
   }
   function infer(peer: StudiesItem,version:number,action: InferenceAction){
@@ -377,11 +369,11 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
         referenceGraph(lookup(id),version,graph);
         update((all:StudiesItem[])=>all.slice());
       },
-      analysisRows:(id: string)=>analysisRows(lookup(id) as Parameters<typeof analysisRows>[0]),
+      analysisRows:(id: string)=>analysisRows(lookup(id)),
       clusterMembers:(id: string)=>lookup(id).members,
       lisaRun:(id: string)=>lookup(id).lisaRun,
       infer:(id: string,version:number,action: InferenceAction)=>infer(lookup(id),version,action),
-      show(view: StudiesView,id?:string,allowTiles?:boolean,lisaRun?:StudiesItem['lisaRun'],movieRevision?:number,moviePlay?:boolean){
+      show(view: StudiesView,id?:string,allowTiles?:boolean,lisaRun?:StudiesItem['lisaRun'],movieRevision?:string,moviePlay?:boolean){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,connectivityView:prior?prior.connectivityView:view.kind==='weights22',lisaRun,movieRevision,moviePlay,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
@@ -616,7 +608,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
             query={async (spec: LegacyRecord)=>{
               if(spec.model==='save_reference_rate'){
                 if(!views.includes(v))throw Error('Window closed');
-                return query(referenceEdit(v,spec as Parameters<typeof referenceEdit>[1]));
+                return query(referenceEdit(v,spec));
               }
               if(spec.model==='open_centroids'){
                 if(views.filter((item: StudiesItem)=>item.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');

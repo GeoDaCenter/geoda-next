@@ -1,7 +1,7 @@
 import type {StudyData} from './types.ts';
 // GeoDa VariableSettingsDlg uses three or four independent list boxes.
 // The third list also sets the fourth. A subsequent color choice overrides it.
-import {groupOf,periodColumns} from './time20.mjs';
+import {groupOf,periodColumns} from './periods.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -33,8 +33,8 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
   const title=scatter?'Scatter Plot Variables':condition?'Conditional '+({map:'Map',box:'Box Plot',scatter:'Scatter Plot',histogram:'Histogram'}[facet!]||'Plot')+' Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
   const [values,set]=useState(initial);
   const [years,setYears]=useState(()=>initial.map((f: string)=>{
-    const index=groupOf(time,f)?.fields.indexOf(f);
-    return index>=0?index:time?.index;
+    const index=groupOf(time,f)?.fields.indexOf(f)??-1;
+    return index>=0?index:time?.index??0;
   }));
   const [sorted,sort]=useState(false);
   const [fields,conditions]=useMemo(()=>{
@@ -45,7 +45,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
       Object.hasOwn(data.columns,f)||Object.hasOwn(mask,f))):null];
   },[columns,sorted,data,condition]);
   const choices=(i: number)=>{
-    const available=condition&&i<2?conditions:fields;
+    const available=condition&&i<2&&conditions?conditions:fields;
     return periodColumns(available,time,years[i]).map(([field,label])=>{
       const g=groupOf(time,field);
       return [field,g?g.name+' ('+time.labels[g.fields.indexOf(field)]+')':label];
@@ -79,7 +79,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
     const next=values.slice();
     next[i]=value;
     const group=groupOf(time,value);
-    if(group)setYears((old: number[][])=>old.map((year: number[],j)=>i===j||bubble&&i===2&&j===3?group.fields.indexOf(value):year));
+    if(group)setYears((old: number[])=>old.map((year: number,j)=>i===j||bubble&&i===2&&j===3?group.fields.indexOf(value):year));
     if(bubble&&i===2&&value)next[3]=value;
     set(next);
   };
@@ -129,7 +129,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}:
                 const paired=bubble&&i===2;
                 setYears((old: number[])=>old.map((y: number,j)=>j===i||paired&&j===3?year:y));
                 const color=paired&&groupOf(time,values[3]);
-                if(color)choose(3,color.fields[year]||color.fields.find(Boolean));
+                if(color)choose(3,color.fields[year]||color.fields.find(Boolean)||values[3]);
               }
               else if(group.fields[year])choose(i,group.fields[year]);
             }}>{time.labels.map((label: string,j: number)=>{

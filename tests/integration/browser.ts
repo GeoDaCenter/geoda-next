@@ -15,7 +15,7 @@ import { boxAction, exercise } from './box-lesson.cjs';
 import { roundtrip } from './roundtrip.ts';
 // Test-only entry point. Never bundled into dist/web.
 import { mount } from '../../apps/web/app.tsx';
-import { witnesses } from '../../tools/witness.cjs';
+import { witnesses } from '../../tools/witness.mts';
 
 const report = (value: unknown) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
 let step = 'startup';

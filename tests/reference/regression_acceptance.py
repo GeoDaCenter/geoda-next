@@ -180,7 +180,7 @@ def main():
         run(sys.executable,'-B',HERE/'regression_nslx_defaults.py','--spreg-source',
             args.spreg_source.resolve(),'--report',out/'nslx-defaults.json')
         with (out/'hosts.json').open('w') as f:
-            run('node','tools/regression-hosts.cjs',stdout=f)
+            run('node','tools/regression-hosts.mts',stdout=f)
     stats=verify(out,origin)
     defaults=verify_nslx(json.loads((out/'nslx-defaults.json').read_bytes()),origin)
     report=dict(source=origin,checks=stats,coverage=matrix,nslx_defaults=defaults,

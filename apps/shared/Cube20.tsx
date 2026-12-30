@@ -1,9 +1,9 @@
 import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
-import {periodLabel} from './time20.mjs';
+import {periodLabel} from './periods.ts';
 import React,{useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {screenDelta} from './arcball.mjs';
-import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multiview20.mjs';
+import {screenDelta} from './arcball.ts';
+import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multiview20.ts';
 
 type Cube20Camera = {
   pan?: number[];
@@ -123,8 +123,8 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
   function wheel(e: React.WheelEvent){
     if(e.target instanceof Element&&e.target.tagName==='CANVAS')setZoom(z=>clamp(z*Math.exp(e.deltaY*.0015),.35,3));
   }
-  function overlay(links: LegacyRecord){
-    return (ctx: CanvasRenderingContext2D,view: object)=>cubeOverlay(ctx,view,{names,columns:data.columns,box,links,lineWidth,lineColor,radius});
+  function overlay(links: Parameters<typeof cubeOverlay>[2]['links']){
+    return (ctx: CanvasRenderingContext2D,view: object)=>cubeOverlay(ctx,view as Parameters<typeof cubeOverlay>[1],{names,columns:data.columns,box,links,lineWidth,lineColor,radius});
   }
   const tabs=['Data','Rendering'];
   const [page,switchTo]=useState(0);

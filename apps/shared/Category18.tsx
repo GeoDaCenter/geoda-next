@@ -3,14 +3,14 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.tsx';
 import {plotImage} from './PlotSettings.tsx';
-import {categoryScene,encodeImage} from './image33.mjs';
+import {categoryScene,encodeImage} from './image33.ts';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
 import {useMapText,usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
-import {categoryHistogram,fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './Category18.mjs';
-import {periodColumns,groupOf} from './time20.mjs';
+import {categoryHistogram,fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange,referencePeriods} from './category-draft.ts';
+import {periodColumns,groupOf} from './periods.ts';
 import {Project118} from './Project118.tsx';
 import {Projects98} from './Projects98.tsx';
 import {CategoryStyle} from './CategoryStyle18.tsx';
@@ -22,6 +22,7 @@ export type Category18State = ConnectivitySaveState & {
     k: number;
     breaks: number[];
     profiles: Category18ProfileItem[];
+    legend: {color:string;label:string}[];
     time?: Category18Time & {groups: Category18GroupItem[]};
     field: string;
     columns: string[];
@@ -35,7 +36,7 @@ export type Category18State = ConnectivitySaveState & {
 
 type Category18Preview = {
   options: Category18Options;
-  theme: {legend: CategorySwatch[]; field: string};
+  theme: {legend: CategorySwatch[]; field: string;breaks:number[]};
   classes: number[];
   range: number[];
   keys: string[];
@@ -48,7 +49,7 @@ type Category18LegendItem = {
 };
 
 type Category18Data = {
-  legend: {label?: string; color?: string}[];
+  legend: {color:string;label:string}[];
   breaks: number[];
 };
 
@@ -473,8 +474,10 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
         {action:'put',field,definition,prior:draft.prior};
       const result=await query!({model:'category_edit',edit:update});
       if(standard){onClose?.();return;}
-      if(deleting)setDraft(fresh(result,'new') as Category18Draft);
-      else setDraft(existing(definition,field) as Category18Draft);
+      if(deleting){
+        if(typeof result.field!=='string'||!Array.isArray(result.profiles))throw Error('Incomplete category list.');
+        setDraft(fresh({...live,field:result.field,profiles:result.profiles},'new') as Category18Draft);
+      }else if(definition&&field)setDraft(existing(definition,field) as Category18Draft);
       info(deleting?'Classification removed.':'Applied to map. Save the project to keep these categories.');
       confirm(false);
     }catch(e){report(errorMessage(e));}

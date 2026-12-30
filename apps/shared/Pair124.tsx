@@ -1,9 +1,8 @@
-import type {RatePair64Raw} from './RatePair64.tsx';
-import type {SelectionMode, LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectionMode, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
 import {Band64,ReferenceRate,rateHeading64} from './RatePair64.tsx';
-import {compare124} from './rates124.mjs';
-import {rateTools} from './rates19.cjs';
+import {compare124,type RateMap} from './rates124.ts';
+import {rateTools} from './rateCalculations.ts';
 import {usePlotText} from './locale.tsx';
 
 type Pair124Result = PairMap & {
@@ -12,7 +11,7 @@ type Pair124Result = PairMap & {
   weightsName: string;
 };
 
-type PairMap = {
+type PairMap = RateMap & {
   map: {legend: {label: string; color: string}[]};
 };
 
@@ -46,7 +45,7 @@ export function PairControls124({weightNames=[],kind,source,choose,current,busy,
 }
 
 export function Pair124({raw,kind,source,result,classification,selected,onSelect,mode,children,label}: {
-  raw: LegacyRecord;
+  raw: Pair124Result;
   kind: string;
   source: string;
   result: Pair124Result;
@@ -76,7 +75,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         onClick={e=>onSelect?.(added,mode(e))}>{t('New upper outliers')} · {added.length}</button>}
     </div>
     <div className="pair64">
-      <ReferenceRate method={['rate','eb'].includes(source)?source:kind} title={left+' · '+heading} raw={raw as RatePair64Raw} spatial>{children}</ReferenceRate>
+      <ReferenceRate method={['rate','eb'].includes(source)?source:kind} title={left+' · '+heading} raw={raw} spatial>{children}</ReferenceRate>
       <section data-side124="1" aria-label={right}>
         <h3>{right} <small>· {heading}</small></h3>
         <div className="rate-pane">
@@ -91,7 +90,7 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         {transitions.map(({from,to,slots})=><button type="button" key={from+'-'+to}
           data-shift124={from+'-'+to} data-n={slots.length}
           aria-pressed={slots.every((i: number)=>selected.has(i))} onClick={e=>onSelect?.(slots,mode(e))}>
-          {band(raw as PairMap,from)} → {band(result,to)} · {slots.length}
+          {band(raw,from)} → {band(result,to)} · {slots.length}
         </button>)}
       </div>
     </details>}

@@ -18,7 +18,7 @@ For the original check, set `GEODA_RESULTS` to one complete integration run cont
 
 ```sh
 python3 tests/lessons/check.py "$GEODA_RESULTS"
-node tools/classroom.cjs runs/verified-lessons.html "$GEODA_RESULTS/lessons.json"
+node tools/classroom.mts runs/verified-lessons.html "$GEODA_RESULTS/lessons.json"
 ```
 
 Compare the [measured values](results/m7/lessons.json) and [navigation checks](results/m7/guide.json). For all archived textbook batches use `npm run test:book:replay`.

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {kml}=require('../../apps/sql/kml205.cjs');
+const {kml}=require('../../apps/sql/kml205.ts');
 const point=n=>'<Placemark><name>'+n+'</name><Point><coordinates>2,1</coordinates></Point></Placemark>';
 const folder=s=>'<Folder><name>Set</name>'+s+'</Folder>';
 const data=Buffer.from('<kml><Document>'+point('top')+folder(point('a')+folder(point('b'))+point('c'))+folder('')+'</Document></kml>');

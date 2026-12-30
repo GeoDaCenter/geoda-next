@@ -2,10 +2,10 @@ import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
-import {kernelOptions,kernelNames,bandwidthNames} from './kernel22.mjs';
-import {expandedColumns,groupOf,periodColumns,periodLabel} from './time20.mjs';
+import {kernelOptions,kernelNames,bandwidthNames} from './kernel22.ts';
+import {expandedColumns,groupOf,periodColumns,periodLabel} from './periods.ts';
 import {VariablePicker} from './VariablePicker.tsx';
-import {blockParams} from './weightsCommand.mjs';
+import {blockParams} from './weightsCommand.ts';
 import {TieSettings} from './WeightOps39.tsx';
 
 export type Distance22Params = LegacyRecord &
@@ -145,7 +145,7 @@ export function Distance22({data,time,entries=[],params={},onChange,run,advanced
           <option key={name} value={name}>{groupOf(time,name)?.name??name}</option>)}
       </select>
       {!!time?.groups.length&&<select data-coordinate-period={axis} aria-label={t('Distance '+axis+' period')}
-        disabled={!group} value={period} onChange={e=>choose(group.fields[+e.target.value])}>
+        disabled={!group} value={period} onChange={e=>group&&choose(group.fields[+e.target.value])}>
         {time.labels.map((label: string,j: number)=><option key={j} value={j} disabled={!group?.fields[j]}>{label}</option>)}
       </select>}
     </label>;

@@ -2,12 +2,9 @@ import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
-import {inspectCuts119} from './bounds119.mjs';
+import {inspectCuts119} from './bounds119.ts';
 
-type FurtherCuts119Result = {
-  n: number;
-  k: number;
-};
+type FurtherCuts119Result = Parameters<typeof inspectCuts119>[0] & {n: number};
 
 type FurtherCuts119Options = {
   bound: number;
@@ -15,17 +12,7 @@ type FurtherCuts119Options = {
   boundField: string;
 };
 
-type FurtherCuts119Report = {
-  cuts: {
-    edge: number[];
-    valid: boolean;
-    group: number;
-    children: {slots: number[]; size: number; sum: number; short: number; deficit: number}[];
-  }[];
-  eligible: number;
-  blocked: number;
-};
-
+type FurtherCuts119Report = ReturnType<typeof inspectCuts119>;
 
 export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
   data: StudyData;
@@ -43,7 +30,7 @@ export function FurtherCuts119({data,result:r,options:o,onSelect,onEdge}: {
     if(report){show(null);move(0);onEdge(null);return}
     try{
       const next=inspectCuts119(r,o,data.columns[o.boundField]);
-      show(next);onEdge(next.cuts[0].edge);
+      show(next);onEdge(next.cuts[0]?.edge??null);
     }catch(e){fail(errorMessage(e))}
   }
   return <section>

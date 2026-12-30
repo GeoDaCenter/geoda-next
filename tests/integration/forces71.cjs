@@ -1,7 +1,7 @@
 // Cost and force comparison on the same 261-bank layout.
 const assert=require('node:assert/strict');
 const ref=require('../reference/forces71-legacy.json');
-const {coverage71}=require('../../apps/shared/coverage71.mjs');
+const {coverage71}=require('../../apps/shared/coverage71.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {hash}=require('./banks17.cjs');
 const engine=localAnalysis(process.argv[2],'ItalyBanks',ref);

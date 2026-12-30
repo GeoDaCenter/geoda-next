@@ -3,16 +3,16 @@ import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
-import {expandedColumns,periodLabel,periodColumns,groupOf} from './time20.mjs';
+import {expandedColumns,periodLabel,periodColumns,groupOf} from './periods.ts';
 import {VariablePicker} from './VariablePicker.tsx';
-import {pairSlider,pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.cjs';
-import {histogramColors} from './histogramColors.mjs';
+import {pairSlider,pairCsv,pairSpec,pairSummary,pairOptions} from './pairViews.ts';
+import {histogramColors} from './histogramColors.ts';
 import {embeddingPng,useEmbeddingPng} from './EmbeddingPlot.tsx';
 import {ImageDimensions} from './ImageDimensions.tsx';
 import {plotImage} from './PlotSettings.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {read128,observe128,randomSeed128} from './preferences128.mjs';
+import {read128,observe128,randomSeed128} from './randomization.ts';
 import {useBrush} from './Brush.tsx';
 import {DrawOptions80,DrawReport80,PairDetails80} from './Sampling80.tsx';
 
@@ -145,10 +145,11 @@ const sx=(d: number,bound: number)=>left+d/bound*(right-left);
 const mid=(b: Pairs23Bin)=>(b.lower+b.upper)/2;
 const orange='#f5681c',ink='currentColor';
 async function save(r: Pairs23Result | null,format: string,epoch: number|string,project: string){
+  if(!r)throw Error('Run the analysis before exporting.');
   const rows=format==='rowsCsv';
   const csv=pairCsv(r,format);
   const stem=String(project||'GeoDa').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,100);
-  const name=rows?(r!.pairs?'distance':'correlogram'):(r!.pairs?stem+'_dist':stem+'_correlogram');
+  const name=rows?(r.pairs?'distance':'correlogram'):(r.pairs?stem+'_dist':stem+'_correlogram');
   if(window.study?.savePairCsv)return window.study.savePairCsv({name,extension:'csv',epoch,bytes:new TextEncoder().encode(csv)});
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');
@@ -436,7 +437,7 @@ export function Pairs23({time,data,kind,epoch,owner,onClose,run,view,record,init
       sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
       ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
   function samplingSeed({fixed,seed}: { fixed: boolean; seed: number }){return {fixed,seed}}
-  useEffect(()=>observe128((next: LegacyRecord)=>configure((prev)=>({...prev,...samplingSeed(next as Parameters<typeof samplingSeed>[0])}))),[]);
+  useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState<Pairs23Result | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const svg=useRef<SVGSVGElement>(null);
   const [imageSize,resize]=useState<{width: number; height: number} | null>(null);

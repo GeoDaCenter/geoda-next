@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const steps = require('../../apps/desktop/smoke-steps.cjs');
+const steps = require('../../apps/desktop/smoke-steps.mts').smokeSteps;
 const frame = (rev, selected, calls) => ({selectionRev:String(rev), selected, calls, rows:100000});
 const run = steps();
 const actions = [[0,0,0],[0,0,0],[1,123,1],[1,123,1],[2,99877,1],[3,0,1],[4,345,2],[5,789,3]];

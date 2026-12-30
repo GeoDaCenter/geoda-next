@@ -4,7 +4,7 @@ import {Methods115} from './Methods115.tsx';
 import {SaveHierarchy} from './Hierarchy18.tsx';
 
 import {usePlotText} from './locale.tsx';
-import {affinityChoices} from './spectralOptions.cjs';
+import {affinityChoices} from './spectralOptions.ts';
 export {affinityChoices};
 export const isSpirals=(data: StudyData)=>data.keys.length===300 && ['x','y','cl'].every(k=>Object.hasOwn(data.columns,k));
 export const spiralDefaults=(base: LegacyRecord)=>({...base,k:2,neighbors:3,sigma:.707107,iterations:300});

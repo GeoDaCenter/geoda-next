@@ -1,7 +1,7 @@
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {onlineThemes} from './mapCommands.mjs';
+import {onlineThemes} from './mapCommands.ts';
 
 type OnlineMapFrame = LegacyRecord & {
   bounds: number[];

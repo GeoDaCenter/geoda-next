@@ -1,7 +1,7 @@
 // Vol. 1 §3.7. Compare both SQL engines against an independent ray crossing
 // implementation using the packaged GeoDa source features and stable ids.
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
-const {web}=require('./tools14.cjs');
+const {web}=require('./web.mts');
 const out=process.argv[2];
 const features=name=>JSON.parse(fs.readFileSync('assets/demo/'+name+'.geojson')).features;
 
@@ -65,8 +65,8 @@ async function exercise(make,createTools,payload) {
   console.log({unmatched,different:different.length});
   const arrow=name=>fs.readFileSync(path.join(out,name+'.arrow')).toString('base64');
   const payload=Buffer.from(JSON.stringify({a:arrow('Carjackings'),b:arrow('ChicagoCCA')}));
-  const native=await exercise(require('../../apps/sql/native.cjs').createEngine,
-    require('../../apps/shared/data-tools.cjs').createTools,payload);
+  const native=await exercise(require('../../apps/sql/native.mts').createEngine,
+    require('../../apps/shared/data-tools.ts').createTools,payload);
   const browser=await web(exercise,payload);
   const hosts={};
   for (const [name,{sa,sc,metrics,failures}] of [['native',native],['web',browser]]) {

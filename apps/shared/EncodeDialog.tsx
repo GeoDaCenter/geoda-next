@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {labels} from './encoding113.cjs';
-import {multibyte} from './multibyte.cjs';
-import {sources,encodings,reviewText,textEdit} from './recode.cjs';
+import {labels} from './encoding113.ts';
+import {multibyte} from './multibyte.ts';
+import {sources,encodings,reviewText,textEdit,type TextColumn} from './recode.ts';
 import {usePlotText} from './locale.tsx';
 
 type EncodeDialogStats = {
@@ -19,14 +19,14 @@ type EncodeDialogClient = {
   textColumn: (request: {
     epoch: string | number;
     field: string;
-  }) => Promise<Parameters<typeof reviewText>[0]>;
+  }) => Promise<TextColumn>;
   apply: import('./tableTypes.ts').ApplyTableEdit;
 };
 
 type EncodeDialogData = {
   epoch: number | string;
   field: string;
-  column: Parameters<typeof reviewText>[0];
+  column: TextColumn;
 };
 
 

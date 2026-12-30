@@ -1,6 +1,6 @@
 // Hold a real source response at the shared command boundary until the UI and
 // the transport have both observed the new layer. No timing-based race loop.
-const {workspaceCommand}=require('../../apps/shared/workspaceCommands.mjs');
+const {workspaceCommand}=require('../../apps/shared/workspaceCommands.ts');
 async function layerVersion({toolbar,call,table=toolbar,menu}){
   const wait=async f=>{
     for(let i=0;i<300;i++){const v=await f();if(v)return v;await new Promise(r=>setTimeout(r,24))}

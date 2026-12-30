@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {project}=require('../../apps/desktop/project.cjs');
-const example=require('../../apps/shared/lisa-example.cjs');
+const {project}=require('../../apps/desktop/project.mts');
+const example=require('../../apps/shared/lisa-example.ts');
 
 (async()=>{
   const out=process.argv[2];

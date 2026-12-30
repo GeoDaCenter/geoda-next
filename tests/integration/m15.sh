@@ -20,9 +20,9 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
 fi
 node tests/sql/spatial15.cjs "$GEODA_RESULTS"
 GEODA_SQL13=1 GEODA_DATA15=1 npm run test:link
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-data15.json" --data15
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-data15.json" --data15
 GEODA_SQL13=1 GEODA_LARGE15=1 npm run test:link
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-large15.json" --large15
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-large15.json" --large15
 python3 -B tools/m15_gate.py "$GEODA_RESULTS" verify
 if [[ "$1" == --focused ]]; then exit 0; fi
 cp "$GEODA_RESULTS/perf/native-damage15.json" "$GEODA_RESULTS/native-damage15.json"

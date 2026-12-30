@@ -228,7 +228,7 @@ const result = {
 };
 if (process.argv.includes('--chrome')) {
   const output = path.join(dir, 'worker.json');
-  execFileSync(process.execPath, ['tests/integration/chrome.cjs', output, '--ml-scale'], {
+  execFileSync(process.execPath, ['tests/integration/chrome.mts', output, '--ml-scale'], {
     stdio: 'inherit',
   });
   const web = JSON.parse(fs.readFileSync(output));

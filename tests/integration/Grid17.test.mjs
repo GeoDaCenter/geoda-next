@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from '../../apps/shared/Grid17.mjs';
+import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from '../../apps/shared/grid-layout.ts';
 
 test('sort cycle, repeated Move Selected to Top, and source order have unambiguous payloads', ()=>{
   const base={start:0,sort:null,desc:false};

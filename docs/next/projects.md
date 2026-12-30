@@ -54,7 +54,7 @@ FROM gda_features WHERE layer_id = 0 ORDER BY slot LIMIT 3;
 
 - 支持带表头的 UTF-8 CSV、TSV，可用逗号、分号、制表符或竖线分隔。引号、转义双引号、跨行字符串和 BOM 均有测试。空白字段为缺失值。保留前导零 ID，缺省行键按输入顺序生成。至少需要一列数值，只有一列数值时散点两轴都取该列。指定坐标后，坐标缺失或无效将取消本次导入。
 - GeoJSON、Shapefile 和空间 CSV 共用投影转换，支持 EPSG 4326、3857 和 WGS84 UTM 南北各 60 个分区。XY 按经度、纬度或东、北顺序输入。项目记录源坐标系，几何保存为 WGS84，渲染时投到 Web Mercator，原始属性列保留源单位。地图纬度范围约为南北 85.05° 之间。
-- [内核快照](../../crates/core/src/project.rs)和[数据库读写](../../apps/shared/project-db.cjs)共同定义恢复规则。单层 CRC32 用于发现数据损坏。Web Worker 的崩溃恢复依赖内存中的快照和最后一次确认的选择，无法替代主动保存。
+- [内核快照](../../crates/core/src/project.rs)和[数据库读写](../../apps/shared/project-db.ts)共同定义恢复规则。单层 CRC32 用于发现数据损坏。Web Worker 的崩溃恢复依赖内存中的快照和最后一次确认的选择，无法替代主动保存。
 
 ## 可复现验证
 

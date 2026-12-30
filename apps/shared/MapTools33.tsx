@@ -2,7 +2,7 @@ import type {LegacyRecord} from './types.ts';
 // Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
 import React,{useEffect,useState} from 'react';
 import {mapPan} from './panShortcut.ts';
-import {baseMenu,baseChoice} from './baseMenu.cjs';
+import {baseMenu,baseChoice} from './baseMenu.ts';
 import {BaseMap36} from './BaseMap36.tsx';
 import {usePlotText} from './locale.tsx';
 import select from '../../assets/icons/24x24/28.png';

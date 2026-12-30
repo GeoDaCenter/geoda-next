@@ -3,7 +3,7 @@ import type {SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {MatrixRow} from './WeightLab35.tsx';
-import {spaceTimeRow} from './weights32.mjs';
+import {spaceTimeRow} from './weights32.ts';
 
 type WeightsFile32Time = {
   labels: string[];

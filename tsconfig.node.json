@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.strict.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [
+      "node"
+    ],
+    "erasableSyntaxOnly": true
+  },
+  "include": [
+    "tools/**/*.mts",
+    "tools/**/*.cts",
+    "tests/**/*.mts",
+    "tests/**/*.cts",
+    "bindings/**/*.mts",
+    "bindings/**/*.cts"
+  ],
+  "exclude": [
+    "tools/link.mts",
+    "tools/sample-previews.mts",
+    "tests/integration/desktop-textbook.mts",
+    "tests/integration/source-window.mts",
+    "tests/sql/export17.mts"
+  ]
+}

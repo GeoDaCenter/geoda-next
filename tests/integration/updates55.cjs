@@ -2,7 +2,7 @@
 // matrix; compare Chicago cuts independently, with arbitrary cluster IDs.
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {compare55,update55}=require('../../apps/shared/hierarchy55.mjs');
+const {compare55,update55}=require('../../apps/shared/hierarchy55.ts');
 const seven=require('../reference/seven34-legacy.json');
 const z=require('../reference/hierarchy18-legacy.json');
 const range=require('../reference/sensitivity55-legacy.json');

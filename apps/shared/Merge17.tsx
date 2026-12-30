@@ -1,14 +1,15 @@
 import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, {useState} from 'react';
-import {include,variables,dbfFields,fieldProblem} from './Merge17.mjs';
+import {include,variables,dbfFields,fieldProblem} from './merge-plan.ts';
 
 type Merge17Main = {
-  columns: Merge17ColumnItem[];
+  columns: Merge17VariableItem[];
   spatial: boolean;
 };
 
 type Merge17Source = {
+  columns: Merge17VariableItem[];
   name: string;
   spatial: boolean;
 };
@@ -51,7 +52,7 @@ export function MergeSettings({main, source, config, update}: {
   const [left, setLeft] = useState<string[]>([]);
   const [right, setRight] = useState<string[]>([]);
   const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,dbf=false,name=''}=config;
-  const keyList = (table: LegacyRecord) => variables(table).filter((c: Merge17VariableItem)=>c.numeric || c.type==='VARCHAR')
+  const keyList = (table: Merge17Main) => variables(table).filter((c: Merge17VariableItem)=>c.numeric || c.type==='VARCHAR')
     .map((c: Merge17VariableItem)=><option key={c.name}>{c.name}</option>);
   const included = new Set(fields.map((f: Merge17FieldItem)=>f.column));
   const existing = new Set(main.columns.map((c: Merge17ColumnItem)=>c.name.toLowerCase()));
@@ -61,7 +62,7 @@ export function MergeSettings({main, source, config, update}: {
   function change(patch: LegacyRecord) {update({...config,...patch});}
   function switchMode(patch: LegacyRecord){
     setLeft([]);setRight([]);
-    const next={...config,skip:false,dbf:false,...patch,fields:[]};
+    const next: Merge17Config={...config,skip:false,dbf:false,...patch,fields:[]};
     next.fields=include(main,next,fields.map((f: Merge17FieldItem)=>f.column));
     update(next);
   }
@@ -118,7 +119,7 @@ export function MergeSettings({main, source, config, update}: {
         <label>{t('Exclude')} ({excluded.length})
           <select multiple size={5} id="merge-exclude" value={left}
             onDoubleClick={()=>add(left)} onChange={e=>setLeft(selected(e))}>
-            {excluded.map((c: number)=><option key={c}>{c}</option>)}
+            {excluded.map((c: string)=><option key={c}>{c}</option>)}
           </select>
         </label>
         <nav>

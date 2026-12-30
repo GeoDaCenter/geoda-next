@@ -1,6 +1,6 @@
 import {usePlotText} from './locale.tsx';
 import React,{useState,useRef,useLayoutEffect} from 'react';
-import {palette,presets} from './palette106.mjs';
+import {palette,presets} from './palette106.ts';
 
 type ColorRamp = {
   ramp: string[];
@@ -23,7 +23,7 @@ export function PalettePicker({colors,onChange,embedded=false}: { colors: string
   const [query,filter]=useState(''),[cursor,move]=useState(0),[open,toggle]=useState(false);
   const all=Object.entries<{label:string; group:string}>(presets).map(([id,{label,group}])=>({id,label,group,ramp:palette(id,colors.length)}));
   // Derive the name from the actual colors so reopened projects and hand edits agree.
-  const match=(r: number[])=>r.join()===colors.join().toLowerCase();
+  const match=(r: string[])=>r.join()===colors.join().toLowerCase();
   const selected=all.find(p=>match(p.ramp))||all.find(p=>match([...p.ramp].reverse()));
   const title=selected?t(selected.label)+(match(selected.ramp)?'':' · '+t('reversed')):t('Custom');
   const list=all.filter(p=>(p.group+' '+p.label+' '+t(p.group)+' '+t(p.label)).toLowerCase().includes(query.trim().toLowerCase()));

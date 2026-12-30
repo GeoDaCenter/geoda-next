@@ -4,20 +4,20 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {defaultPlotAlpha,usePlotAlpha} from './PlotTransparency.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
-import {plotNumber,histogramAxes} from './plot-number.mjs';
-import { arm, advance, inside } from './rectangle.mjs';
-import {schemes} from './colocation.cjs';
-import {matrixIntervals,matrixAxis} from './matrix19.mjs';
-import {boxSegments} from './plot-geometry.mjs';
-import { plotGPU } from './plot-gpu.mjs';
-import { standardAxes } from './plots32.mjs';
-import {arcball} from './arcball.mjs';
-import {circleBrush} from './statmaps19.mjs';
-import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
+import {plotNumber,histogramAxes} from './plot-number.ts';
+import { arm, advance, inside } from './rectangle.ts';
+import {schemes} from './colocation.ts';
+import {matrixIntervals,matrixAxis} from './matrix-layout.ts';
+import {boxSegments} from './plot-geometry.ts';
+import { plotGPU } from './plot-gpu.ts';
+import { standardAxes } from './plots32.ts';
+import {arcball} from './arcball.ts';
+import {circleBrush} from './statmaps19.ts';
+import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.ts';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-type ExploreOpts = ExploreOptions & {
+type ExploreOpts = ExploreOptions & import('./multiview20.ts').SceneOptions & {
   distribution: {
     summary: {text?: boolean; n: number};
     scale: ExploreScale;
@@ -107,7 +107,7 @@ type BoxMark = {
 };
 type PlotModel = ReturnType<typeof makeScene>;
 type ExploreDriver = {
-  gpu?: {draw(scene: PlotModel, selected: number[]): void; dispose(): void} | null;
+  gpu?: Awaited<ReturnType<typeof plotGPU>> | null;
   failed?: boolean;
   fallback?(error: unknown): void;
 };
@@ -119,7 +119,7 @@ type ExploreScene = PlotModel & {
   lastDrawn?: number[] | null;
   overlay?: (ctx: CanvasRenderingContext2D, axes: object) => void;
 };
-type ExploreGesture = {
+type ExploreGesture = ReturnType<typeof arm> & {
   box?: number[];
   rotation: {
     angles: number[];
@@ -131,14 +131,9 @@ type ExploreGesture = {
   } | null;
   start: number[];
   current: number[];
-  shape: string;
   preview?: boolean;
-  moved?: boolean;
-  id: number;
-  mode: string;
   action: string;
   menu?: boolean;
-  moving?: boolean;
 };
 
 type ExploreOptions = {
@@ -1118,7 +1113,7 @@ export function Plot<Axes extends object>({ options, data, probe, selected, onSe
     layer.hidden = false;
     el.dataset.renderer = 'pending';
     delete el.dataset.gpuError;
-    plotGPU(layer, probe, driver.fallback!)
+    plotGPU(layer, !!probe, driver.fallback!)
       .then((gpu) => {
         if (!mounted || driver.failed) return gpu.dispose();
         driver.gpu = gpu;

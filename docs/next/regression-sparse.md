@@ -68,7 +68,7 @@ export OPENBLAS_NUM_THREADS=1
 bash tools/cargo.sh build --release --locked -p geoda-plot-core --example study
 npm run build:web
 python3 -B tests/reference/regression_sparse.py --export-dir /tmp/large-grid --report /tmp/sparse.json
-GEODA_SPARSE_CASES=/tmp/large-grid node tools/regression-hosts.cjs
+GEODA_SPARSE_CASES=/tmp/large-grid node tools/regression-hosts.mts
 python3 -B tests/reference/regression_three_way.py --live-geoda --spreg-source ~/github/spreg --sparse-lu
 node tests/integration/ml-scale.cjs --rows=10000
 node tests/integration/ml-scale.cjs --rows=100000

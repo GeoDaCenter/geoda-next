@@ -5,7 +5,7 @@ const engine=require('./local-analysis.cjs').localAnalysis(process.argv[2],'Spir
 const {rows,check,write,send}=engine;
 const canonical=a=>a.map(g=>a.indexOf(g));
 (async()=>{
-  const {classicSpecs,affinity115,cuts115,compare115}=await import('../../apps/shared/spirals115.mjs');
+  const {classicSpecs,affinity115,cuts115,compare115}=await import('../../apps/shared/spirals115.ts');
   const x=['x','y'],options={...src.cases.knn3.options,statistics:true};
   const recipe={...classicSpecs(x,options.transform),spectral:{model:'cluster_tool',method:'spectral',x,options}};
   const results=check('spirals115',recipe);

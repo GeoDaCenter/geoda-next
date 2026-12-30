@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wkt,parseCRS} from '../../apps/shared/export-crs17.cjs';
-import {shapefile,dbase} from '../../apps/shared/export-shape17.cjs';
-import {createSession} from '../../apps/shared/sql-client.cjs';
+import {wkt,parseCRS} from '../../apps/shared/export-crs17.ts';
+import {shapefile,dbase} from '../../apps/shared/export-shape17.ts';
+import {createSession} from '../../apps/shared/sql-client.ts';
 
 test('Save As accepts only supported projections, including southern hemisphere UTM',()=>{
   for (const code of [4326,3857,3435,...Array.from({length:120},(_,i)=>i<60?32601+i:32701+i-60)]) {

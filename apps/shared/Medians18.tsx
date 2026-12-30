@@ -15,7 +15,7 @@ export const pamInput=(base: LegacyRecord,params: Partial<Medians18Options>)=>({
   ...(params.centroid?{centroid:params.centroid}:{}),
   ...(params.initialization==='lab'?{seed:params.seed}:{})
 });
-import {samplingDefaults} from './analysisViews.cjs';
+import {samplingDefaults} from './analysisViews.ts';
 
 
 export type Medians18Options = {

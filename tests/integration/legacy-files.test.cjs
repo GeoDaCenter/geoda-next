@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {selectedProject}=require('../../apps/desktop/legacy-files.cjs');
-const {maxWeightsBytes,xmlHeader}=require('../../apps/shared/legacy-files.cjs');
+const {selectedProject}=require('../../apps/desktop/legacy-files.mts');
+const {maxWeightsBytes,xmlHeader}=require('../../apps/shared/legacy-files.ts');
 
 test('distinguish UTF-8 project XML from a DuckDB header starting with <',()=>{
   assert(xmlHeader(Buffer.from('\uFEFF  \n<project>')));

@@ -2,8 +2,8 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useRef,useState} from 'react';
 import {useMapText} from './locale.tsx';
-import {existing} from './Category18.mjs';
-import {parse98,project98,maxXmlBytes} from './project98.mjs';
+import {existing} from './category-draft.ts';
+import {parse98,project98,maxXmlBytes,type Classification} from './project98.ts';
 
 type Projects98State = {
   name: string;
@@ -18,15 +18,11 @@ type Projects98Draft = {
 
 type Projects98Preview = {
   theme: {legend: {color: string; label: string}[]};
-  options: LegacyRecord;
+  options: {field: string; definition?: Classification};
   range: number[];
 };
 
-type Projects98Items = {
-  title: string;
-  name: string;
-  field: string;
-};
+type Projects98Items = ReturnType<typeof parse98>[number];
 
 type Projects98ProfileItem = {
   title: string;
@@ -85,7 +81,9 @@ export function Projects98({state,draft,ready,preview,edit}: {
   function save(){
     task(async()=>{
       const layer=name.trim().replace(/\.geojson$/i,'');
-      const xml=project98(layer,preview!.options,preview!.theme.legend,preview!.range);
+      if(!preview?.options.definition)throw Error('Preview a custom classification first.');
+      const {field,definition}=preview.options;
+      const xml=project98(layer,{field,definition},preview.theme.legend,preview.range);
       info(await saveClassic(layer,xml,state.epoch));
     });
   }

@@ -10,5 +10,5 @@ node -e '
     throw Error("Expected a verified M3 project");
 ' "$folder"
 bash tools/cargo.sh run --locked --release -p geoda-plot-core --example weights -- "$folder/returned.gdan" Litercy > "$folder/weights-native.json"
-node tests/integration/chrome.cjs "$folder/weights-web.json" --weights
+node tests/integration/chrome.mts "$folder/weights-web.json" --weights
 python3 tests/integration/weights.py "$folder"

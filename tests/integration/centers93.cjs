@@ -2,7 +2,7 @@
 // re-open both point variants and the derived Thiessen polygon layer.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
 const ref=require('../reference/figure93.json');
 const out=process.argv[2];
 const fixtures={
@@ -18,7 +18,7 @@ const geometry=method=>({model:'geometry',method,options:{epsg:3435,precise:true
 const page=(start,limit)=>({model:'geometry',method:'attributes',options:{start,limit}});
 const data={model:'data',geometry:true};
 async function main(){
-  const {shapeFile93}=await import('../../apps/shared/shape93.mjs');
+  const {shapeFile93}=await import('../../apps/shared/shape93.ts');
   const base=engine('ChicagoCCA');
   const {mean,centroid}=base.check('ShapeCenters93',{mean:geometry('mean'),centroid:geometry('centroid'),rows:page(0,77)});
   const coordinates=areas.map((f,i)=>[+f.id,f.properties.community,...mean.points[i],...centroid.points[i]]);

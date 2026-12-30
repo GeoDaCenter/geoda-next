@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {boxPeriods,groupedFields,groupGrid,nextPeriod,suggestedGroup,spaceTimeFiles} from '../../apps/shared/time20.mjs';
+import {boxPeriods,groupedFields,groupGrid,nextPeriod,suggestedGroup,spaceTimeFiles} from '../../apps/shared/periods.ts';
 
 const dir=process.argv[2]||'runs/time20';
 mkdirSync(dir,{recursive:true});

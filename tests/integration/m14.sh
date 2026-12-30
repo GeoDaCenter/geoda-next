@@ -22,7 +22,7 @@ bash tools/cargo.sh build -p geoda-plot-core --example arrow_batch_export --rele
 node tests/sql/batch14.cjs "$GEODA_RESULTS"
 node tests/sql/tools14.cjs "$GEODA_RESULTS"
 GEODA_SQL13=1 GEODA_DATA14=1 npm run test:link
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-data14.json" --data14
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-data14.json" --data14
 python3 -B tools/m14_gate.py "$GEODA_RESULTS" verify
 if [[ "$1" == --focused ]]; then exit 0; fi
 python3 -B tools/m14_gate.py "$GEODA_RESULTS" finish

@@ -5,11 +5,11 @@ import {usePlotText} from './locale.tsx';
 
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.tsx';
 import {TimeExportGaps} from './TimeExportGaps.tsx';
-import {changed,timeGaps,prepareTime,outputTypes as formats} from './time-export.mjs';
+import {changed,timeGaps,prepareTime,outputTypes as formats} from './time-export.ts';
 
 type TimeExportState = {
   name: string;
-  theme: {time: {labels: string[]}};
+  theme: {time: import('./time-export.ts').ExportTime};
   epoch: number | string;
   rev: number | string;
   activeWeights: string;
@@ -18,7 +18,7 @@ type TimeExportState = {
 };
 
 type TimeExportWeights = {
-  bytes: number;
+  bytes: Uint8Array<ArrayBuffer>;
   version: string;
 };
 
@@ -55,11 +55,13 @@ export function TimeExport({state,query,close,initial}: {
           window.study.encodeTime({epoch,params}):query({model:'time_file',params}),toTable?'postgis':format,time,String(rev),activeWeights);
       if(current.current!==version)throw Error(changed);
       if(toTable){
+        if(!batch)throw Error(changed);
         const result=await writeDatabase(create,epoch,rev,target,base,batch);
         notify(t('Created table')+' '+result+' '+t('rows'));
         offer(gal?{bytes:gal,version}:null);
         return;
       }
+      if(!bytes||!extension)throw Error(changed);
       if(bytes.length>96*1024*1024)throw Error('Space-time export exceeds 96 MiB.');
       const filename=base+'.'+extension;
       if(window.study?.saveTime){

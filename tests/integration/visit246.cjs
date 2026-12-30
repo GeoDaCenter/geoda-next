@@ -19,7 +19,7 @@ async function baseOptions({call,toolbar,menu,drive,capture,save,reopen}){
   await check(0);
   if(menu){
     await toolbar(()=>{localStorage.setItem('geoda-next.language','zh');window.dispatchEvent(new Event('geoda-next.language'))});
-    const {baseMenu}=require('../../apps/shared/baseMenu.cjs');
+    const {baseMenu}=require('../../apps/shared/baseMenu.ts');
     const items=baseMenu({coverage:false},()=>{});
     if(items[1].enabled||items[4].submenu[2].enabled||!items[3].checked||items[5].submenu.length!==4)throw Error('Menu');
     await open('config');

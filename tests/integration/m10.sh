@@ -21,7 +21,7 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
 fi
 run_ui() {
     GEODA_ADVANCED="$1" GEODA_CHAPTERS=1 npm run test:link
-    GEODA_ADVANCED="$1" node tests/integration/chrome.cjs "$GEODA_RESULTS/web-$1.json" --chapter-ui
+    GEODA_ADVANCED="$1" node tests/integration/chrome.mts "$GEODA_RESULTS/web-$1.json" --chapter-ui
 }
 run_ui advanced
 run_ui rates
@@ -30,8 +30,8 @@ if [[ "$1" == --focused ]]; then
     echo 'PASS advanced UI only. No performance result or milestone promotion.'
     exit 0
 fi
-node tools/classroom.cjs "$GEODA_RESULTS/m10-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS"
-node tests/integration/chrome.cjs "$GEODA_RESULTS/m10-guide.json" --classroom --advanced-guide
+node tools/classroom.mts "$GEODA_RESULTS/m10-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS"
+node tests/integration/chrome.mts "$GEODA_RESULTS/m10-guide.json" --classroom --advanced-guide
 python3 tools/m10_gate.py "$GEODA_RESULTS" finish
 python3 tools/m10_gate.py "$GEODA_RESULTS" require
 run_ui transfer

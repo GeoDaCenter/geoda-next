@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance,arm,inside,outline} from '../../apps/shared/rectangle.mjs';
-import {popupTemplate,shapes} from '../../apps/shared/Brush17.cjs';
+import {advance,arm,inside,outline} from '../../apps/shared/rectangle.ts';
+import {popupTemplate,shapes} from '../../apps/shared/brush-menu.ts';
 
 test('§20.2 · Heat Map belongs to the point map menu',()=>{
   for(const [map,pointLayer] of [[false,true],[true,false],[true,true]]){

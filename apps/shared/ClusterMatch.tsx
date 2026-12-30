@@ -1,3 +1,4 @@
+import type {ClusterId} from './validity63.ts';
 import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
@@ -7,11 +8,11 @@ import {AnalysisFrame} from './WindowFrame.tsx';
 import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.tsx';
 import {clusterPages} from './ClusterPages.tsx';
 import {Regions} from './Advanced.tsx';
-import {clusterSwatch} from './clusterViews.cjs';
-import {expandedColumns,periodLabel} from './time20.mjs';
-import {indicatorIds,column,indicators,indicatorSpec} from './indicatorViews.cjs';
-import {autoRestore} from './view-state.cjs';
-import {match63} from './validity63.mjs';
+import {clusterSwatch} from './clusterViews.ts';
+import {expandedColumns,periodLabel} from './periods.ts';
+import {indicatorIds,column,indicators,indicatorSpec} from './indicatorViews.ts';
+import {autoRestore} from './view-state.ts';
+import {match63} from './validity63.ts';
 import {SaveMatch63} from './Validation63.tsx';
 
 type ClusterMatchData = StudyData & {
@@ -33,8 +34,8 @@ type ClusterMatchView = {
 };
 
 type ClusterMatchResult = {
-  origin: {ids: string[]; sizes: number[]; values: number[]};
-  target: {ids: string[]; values: number[]};
+  origin: {ids: ClusterId[]; sizes: number[]; values: number[]};
+  target: {ids: ClusterId[]; values: number[]};
   comparison: {ari: number; nid: number; counts: number[][]};
 };
 
@@ -79,7 +80,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
   const {originIndicator:a,targetIndicator:b,originIds}=o;
   const pair=column(a)&&column(b),inputs=pair?[]:fields;
   const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
-  const checked=ids.flatMap((id: string,i: number)=>originIds.includes(id)?[i]:[]);
+  const checked=ids.flatMap((id: ClusterId,i: number)=>originIds.includes(id)?[i]:[]);
   const title=(v: string)=>column(v)?labelFor(column(v)):t(indicators[v as keyof typeof indicators]);
   const match=r&&checked.length?match63(r,checked):null;
   const update=(p: LegacyRecord)=>set((prev)=>({...prev,...p}));
@@ -121,7 +122,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
       </select>
     </label>;
   };
-  const legend=r&&match?[...r.target.ids.map((id: string,i: number)=>({label:id,count:match.sizes[i],color:color(i+1)})),
+  const legend=r&&match?[...r.target.ids.map((id: ClusterId,i: number)=>({label:String(id),count:match.sizes[i],color:color(i+1)})),
     ...(match.unmatched?[{label:t('Unmatched'),count:match.unmatched,color:color(0)}]:[])]:[];
   const pages=match&&data.geometry?.some(Boolean)?clusterPages({t,report,style:{background:o.background,shape:o.shape},update,epoch,fail,
     title:title(a)+' – '+title(b),fit:{sizes:match.sizes},legend}):{};
@@ -142,7 +143,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
           <RegionFields labelFor={labelFor} max={30} fields={fields} columns={cols} change={v=>{clear();choose(v)}}/>
         </>}
         {a&&<><h3>{t('Select Clusters to Compare')} · {title(a)}</h3>
-          <div className="match-choices">{ids.map((id: string,i: number)=><label key={id}>
+          <div className="match-choices">{ids.map((id: ClusterId,i: number)=><label key={id}>
             <input type="checkbox" data-origin-check={i} value={id} checked={originIds.includes(id)}
               onChange={e=>update({originIds:e.target.checked?[...originIds,id]:originIds.filter((x: string | number)=>x!==id)})}/> {id}
             {r?' ('+r.origin.sizes[i]+')':''}
@@ -161,13 +162,13 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
               onClick={e=>onSelect(match.masked.flatMap((v: number,j: number)=>v===code?[j]:[]),mode(e))}>
               <i style={{background:color}}/>{label} ({count})</button>;
           })}</div>
-          <Regions mapStyle={{...o,categoryLabels:[t('Unmatched'),...r.target.ids]}} {...{data,onSelect,onPreview,onCancel,mode}} selected={new Set(selected)} fit
+          <Regions mapStyle={{...o,categoryLabels:[t('Unmatched'),...r.target.ids.map(String)]}} {...{data,onSelect,onPreview,onCancel,mode}} selected={new Set(selected)} fit
             values={match.masked} pointColors={match.masked.map(color)}/>
         </div>
         <SaveMatch63 {...{data,run}} values={match.values} matchIds={r.target.ids}/>
         <details><summary>{t('Overlap table')}</summary>
           <p>ARI <b data-ari={r.comparison.ari}>{r.comparison.ari.toFixed(4)}</b> · NID {r.comparison.nid.toFixed(4)}</p>
-          <div style={{overflow:'auto'}}><table><thead><tr><th>{title(a)} ↓</th>{r.target.ids.map((id: string)=><th key={id}>{id}</th>)}</tr></thead>
+          <div style={{overflow:'auto'}}><table><thead><tr><th>{title(a)} ↓</th>{r.target.ids.map((id: ClusterId)=><th key={id}>{id}</th>)}</tr></thead>
             <tbody>{r.comparison.counts.map((row: number[],i: number)=><tr key={i}><th>{ids[i]}</th>{row.map((n: number,j)=><td key={j}>
               <button disabled={!n} data-overlap={i+'-'+j} onClick={e=>onSelect(r.origin.values.flatMap((v: number,k: number)=>v===i+1&&r.target.values[k]===j+1?[k]:[]),mode(e))}>{n}</button>
             </td>)}</tr>)}</tbody></table></div>

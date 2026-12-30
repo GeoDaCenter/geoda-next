@@ -1,3 +1,4 @@
+import type {GridLayout,GridQuery,GridMessage} from './gridMessages.ts';
 import type {Variable17Request} from './Variable17.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
@@ -5,18 +6,18 @@ import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
 import {useTableDigits} from './DataPreferences.tsx';
 import {usePlotText} from './locale.tsx';
-import { groupGrid } from './time20.mjs';
-import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
+import { groupGrid } from './periods.ts';
+import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './grid-layout.ts';
 import { ColumnDialog, WidthHandle } from './Grid17.tsx';
 import { NumberSeparators,readSeparators } from './NumberSeparators.tsx';
-import { displayValue, variableTools, typeNames } from './Variable17.mjs';
+import { displayValue, variableTools, typeNames } from './variable-format.ts';
 import {EncodeDialog} from './EncodeDialog.tsx';
 import { VariableDialog } from './Variable17.tsx';
 import { ShapeDialog } from './Shape17.tsx';
 import { SelectionButton } from './SelectionTool.tsx';
 import { SqlEditor } from './SqlEditor.tsx';
-import { templates } from './SqlRows.mjs';
-import { version } from './sql-client.cjs';
+import { templates } from './SqlRows.ts';
+import { version } from './sql-client.ts';
 
 type GridCell = LegacyRecord & {
   value: number | string;
@@ -57,12 +58,7 @@ export type GridClient = React.ComponentProps<typeof SqlEditor>['client'] &
     encode: () => void;
   };
 
-export type GridMessage = {epoch: number | string} & (
-  | {op: 'tableview'; view: GridLayout & GridQuery}
-  | {op: 'flags'; request: number; start: number; keys: string[]}
-  | ({op: 'page'; request: number; limit: number} & GridQuery)
-  | {op: 'rows'; base: number | string; mode: string; keys: string[]}
-);
+export type {GridMessage} from './gridMessages.ts';
 export type GridSource = {
   type: 'save-as' | 'merge-source' | 'join-source';
   source: string;
@@ -70,15 +66,13 @@ export type GridSource = {
   stackPlan?: LegacyRecord;
 };
 type GridLocate = {type: 'map-rank'; field: string; epoch: string | number; rank: number};
-type GridId =
+export type GridId =
   | GridSource
   | GridLocate
   | {type: 'separators'; preset: ReturnType<typeof readSeparators>}
   | {type: 'grid-reference'};
 type GridOpen = {editor: string | GridSource; stackRequest: GridSource};
 type GridSignal = {id: string; preset?: ReturnType<typeof readSeparators>; reference?: LegacyRecord};
-type GridLayout = {order: number[]; hidden: number[]; widths: Record<number, number>};
-type GridQuery = {start: number; sort: number | null; desc: boolean; front?: string};
 type GridViewport = React.RefObject<HTMLElement | null>;
 type GridPage = Omit<React.ComponentProps<typeof VariableDialog>['page'], 'items'> & {
   columns: string[];
@@ -177,7 +171,7 @@ const Cells = memo(
     variables: GridPage["variables"];
     sourceColumns: number;
     editor?: null | {index:number; node: React.ReactNode};
-    separators: object;
+    separators: import('./variable-format.ts').Separators|null;
     digits: number | null;
   }) {
     return order.map((index) => {
@@ -416,7 +410,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     [grouped, layout.order, layout.hidden]);
   useLayoutEffect(()=>{
     if(!page || !time)return;
-    const index=grouped.missing.has(grouped.resolve(sort))?null:grouped.resolve(sort);
+    const index=sort===null||grouped.missing.has(grouped.resolve(sort))?null:grouped.resolve(sort);
     if(index!==sort)setQuery({...query,start:0,sort:index});
     if(activeCell.current!=null)activeCell.current=grouped.resolve(activeCell.current);
   },[grouped,query]);
@@ -472,7 +466,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     rankTarget.current=null;
   },[query,ready,rankColumn]);
   const showRanks=rankColumn!==null&&rankColumn===sort&&!desc;
-  function order(column: LegacyRecord | null) {
+  function order(column: number | null) {
     ranked(null);
     setQuery(gridSort(query, column));
   }
@@ -490,7 +484,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
       .map((item: GridRow) => item.key);
     client.send({ op: 'rows', epoch, base: page.rev, mode, keys });
   }
-  function editCell(row: number, index: number, dialog=false) {
+  function editCell(row: number, index: number|undefined, dialog=false) {
     if (ready && typeof client.apply==="function" && index != null && !grouped.missing.has(index) && index < sourceColumns) {
       const item = items[row];
       clearTimeout(pickTimer.current);

@@ -2,7 +2,7 @@ const {dialog}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit85}=require('./visit85.cjs');
 const {read85}=require('./aggregate-files85.cjs');
-module.exports=require('./desktop-textbook.cjs')(85,h=>visit85({...h,async file(ext,save){
+module.exports=require('./desktop-textbook.mts').default(85,h=>visit85({...h,async file(ext,save){
   const name='Chicago_district_2020.'+ext;
   const file=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'district85-')),name);
   const original=dialog.showSaveDialog;

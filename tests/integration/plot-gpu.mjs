@@ -1,7 +1,7 @@
 // Independent checks of the byte layout consumed by plot-gpu.wgsl. The
 // browser/desktop integration tests also read back real shader output.
 import assert from 'node:assert/strict';
-import { describe, pack, selection, stride } from '../../apps/shared/plot-geometry.mjs';
+import { describe, pack, selection, stride } from '../../apps/shared/plot-geometry.ts';
 
 const scene = {
   rows: 3,

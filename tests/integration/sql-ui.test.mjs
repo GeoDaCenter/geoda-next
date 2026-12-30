@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { orderRows, rowSlots, sqlResult, templates } from '../../apps/shared/SqlRows.mjs';
+import { orderRows, rowSlots, sqlResult, templates } from '../../apps/shared/SqlRows.ts';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const keys = fixture('../../assets/demo/Guerry.geojson').features.map((f) => f.properties.CODE_DE);

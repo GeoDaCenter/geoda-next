@@ -1,4 +1,4 @@
-import { wardTree } from '../../apps/shared/ward-tree.mjs';
+import { wardTree } from '../../apps/shared/ward-tree.ts';
 import assert from 'node:assert/strict';
 for (const n of [2, 77, 160, 161, 100000]) {
   // Worst-case depth n-1. A recursive draw or traversal would overflow.

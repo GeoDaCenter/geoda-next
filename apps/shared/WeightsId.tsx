@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {StudyData} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
-import {validateVariable} from './Variable17.mjs';
+import {validateVariable} from './variable-format.ts';
 import {usePlotText} from './locale.tsx';
 
 type WeightsIdData = StudyData & {

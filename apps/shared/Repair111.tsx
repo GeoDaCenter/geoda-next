@@ -4,7 +4,7 @@ import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
-import {clusterSwatch as swatch} from './clusterViews.cjs';
+import {clusterSwatch as swatch} from './clusterViews.ts';
 
 export type Repair111Result = {
   spatial: {

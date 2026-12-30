@@ -2,8 +2,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const {readTable}=require('../../apps/sql/tabular65.cjs');
-const {dbase}=require('../../apps/shared/export-shape17.cjs');
+const {readTable}=require('../../apps/sql/tabular65.ts');
+const {dbase}=require('../../apps/shared/export-shape17.ts');
 function zip(entries){
   return execFileSync('python3',['-B','-c',[
     'from zipfile import ZipFile,ZIP_DEFLATED',

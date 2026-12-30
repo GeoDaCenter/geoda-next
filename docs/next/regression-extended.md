@@ -314,13 +314,13 @@ bash tools/cargo.sh build --release --locked -p geoda-plot-core --example study
 python3 -B tests/reference/regression_extended.py --spreg-source ~/github/spreg --report /tmp/extended.json
 npm run test:wasm
 npm run build:web
-node tools/regression-hosts.cjs
+node tools/regression-hosts.mts
 ```
 
 The [reference script](../../tests/reference/regression_extended.py)
 checks 143 specifications and 39,968 values against the local spreg source.
 Native and Wasm tests also check the frozen values. The separate
-[host comparison](../../tools/regression-hosts.cjs) compares all fields
+[host comparison](../../tools/regression-hosts.mts) compares all fields
 from the [standard study suite](regression-acceptance.md#simulation-and-parameter-checks), including the panel stress cases.
 Its numeric limit is 1e-9 times the larger of one and the native magnitude.
 

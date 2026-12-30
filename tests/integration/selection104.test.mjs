@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectionReport} from '../../apps/shared/selection16.mjs';
+import {selectionReport} from '../../apps/shared/selectionReport.ts';
 
 test('Repeated slots count once and range history has the reversible delta',()=>{
   const current=[1,2,1];

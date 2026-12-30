@@ -30,7 +30,7 @@ import { StatMap } from './StatMap19.tsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.tsx';
 import { Categories } from './Category18.tsx';
-export const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+export const labels:Record<string,string> = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
 import {Preferences128} from './Preferences128.tsx';
 import {MapHost} from './MapWindow.tsx';
@@ -90,7 +90,7 @@ type SavedView<C extends React.ElementType> = React.ComponentProps<C>['view'];
 
 export function Study({version,...props}: StudyWindowProps) {
   // A new recipe remounts the controls. Keep the report log local to the window.
-  const reportLog=React.useMemo<string[]>(()=>[],[props.owner,props.state.epoch,props.kind]);
+  const reportLog=React.useMemo<{text:string[];pca:import('./pca35.ts').PcaLog}>(()=>({text:[],pca:[]}),[props.owner,props.state.epoch,props.kind]);
   // Refresh linked results in place without resetting this window's brush or colors.
   const output=props.state.output;
   const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
@@ -105,7 +105,7 @@ function Content(props: StudyProps) {
 }
 
 function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, state, query, send, onClose, owner }: {
-  reportLog: string[];
+  reportLog: {text:string[];pca:import('./pca35.ts').PcaLog};
   mapReady: () => void;
   outputVersion: number;
   record: RecordView;
@@ -218,15 +218,15 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ) : kind==='match22' ? (
         <ClusterMatch {...props} view={state.savedView as SavedView<typeof ClusterMatch>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='validity22' ? (
-        <Validity22 {...props} view={state.savedView as SavedView<typeof Validity22>} reportLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <Validity22 {...props} view={state.savedView as SavedView<typeof Validity22>} reportLog={reportLog.text} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
         <Regional21 {...props} view={state.savedView as SavedView<typeof Regional21>} activeWeights={state.activeWeights} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} initialFacet={state.facet as React.ComponentProps<typeof Spatial21>['initialFacet']} view={state.savedView as SavedView<typeof Spatial21>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : analysis ? (
-        <AnalysisTool {...props} view={state.savedView as SavedView<typeof AnalysisTool>} rateState={state} owner={owner} pcaLog={reportLog} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
+        <AnalysisTool {...props} view={state.savedView as SavedView<typeof AnalysisTool>} rateState={state} owner={owner} pcaLog={reportLog.pca} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
-        <RegressionDialog {...props} view={state.savedView as SavedView<typeof RegressionDialog>} reportLog={reportLog} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
+        <RegressionDialog {...props} view={state.savedView as SavedView<typeof RegressionDialog>} reportLog={reportLog.text} fieldOrder={state.theme?.columns} epoch={epoch} initialFit={state.lisaResult?.fit} activeWeights={state.activeWeights}/>
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (
         <Models {...props} view={state.savedView as SavedView<typeof Models>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (

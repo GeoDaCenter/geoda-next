@@ -5,9 +5,9 @@ import {useDark,displayMap} from './Appearance.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotAlpha} from './PlotTransparency.tsx';
 import {SelectionTransparency} from './SelectionTransparency.tsx';
-import {coloredClasses,recolor,mapStyle,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.mjs';
+import {coloredClasses,recolor,mapStyle,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.ts';
 import {PalettePicker} from './PalettePicker.tsx';
-import {legendOrder} from './legend34.mjs';
+import {legendOrder} from './legend34.ts';
 
 export type Map33Theme = LegacyRecord & {
   profiles?: Map33ProfileItem[];
@@ -16,13 +16,15 @@ export type Map33Theme = LegacyRecord & {
       ties: {first: number; last: number; value: string}[];
       first: number;
       last: number;
-      min: string;
-      max: string;
+      min: number;
+      max: number;
     };
+    color:string;
     label: string;
     count: number;
   })[];
-  mapStyle?: LegacyRecord & {precision?: number};
+  mapStyle?: Partial<import('./palette106.ts').MapStyle>;
+  breaks?:number[];
   method?: string | null;
   field?: string;
 };
@@ -57,16 +59,16 @@ export function legendLabel(theme: Partial<Map33Theme>,label: string,auto: ((val
   return label.slice(0,start)+label.slice(start).replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,format);
 }
 
-export {mapEdit,mapStyle} from './palette106.mjs';
+export {mapEdit,mapStyle} from './palette106.ts';
 
-export function legendImage(theme: Map33Theme,style=mapStyle(theme),compact?: (value: string) => string){
-  style=displayMap(style,false);
+export function legendImage(theme: Map33Theme,original=mapStyle(theme),compact?: (value: string) => string){
+  const style=displayMap(original,false);
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d')!;
   const order=legendOrder(theme);
   const rows=order.map((i: number)=>theme.legend[i]).map((c: Map33MapItem)=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
   ctx.font='bold 15px system-ui';
-  const width=Math.max(215,Math.ceil(Math.max(...[theme.field,...rows].map(text=>ctx.measureText(text).width)))+51);
+  const width=Math.max(215,Math.ceil(Math.max(...[theme.field??'',...rows].map(text=>ctx.measureText(text).width)))+51);
   canvas.width=width*2;
   canvas.height=(48+26*rows.length)*2;
   ctx.scale(2,2);
@@ -74,13 +76,13 @@ export function legendImage(theme: Map33Theme,style=mapStyle(theme),compact?: (v
   ctx.fillRect(0,0,width,canvas.height/2);
   ctx.fillStyle=ink(style.background);
   ctx.font='bold 15px system-ui';
-  ctx.fillText(theme.field!,13,25);
+  ctx.fillText(theme.field??'',13,25);
   ctx.font='14px system-ui';
   rows.forEach((label: string,i: number)=>{
     const y=40+i*26;
     ctx.fillStyle=style.colors[order[i]];
     ctx.fillRect(13,y,18,17);
-    if(style.outlines){ctx.strokeStyle=style.categoryOutlines?.[order[i]]||style.outline;ctx.strokeRect(13,y,18,17)}
+    if(style.outlines){ctx.strokeStyle=style.categoryOutlines?.[order[i]]||style.outline||'#f7faff';ctx.strokeRect(13,y,18,17)}
     ctx.fillStyle=ink(style.background);
     ctx.fillText(label,39,y+14);
   });
@@ -91,7 +93,7 @@ export function ink(hex: Map33Hex){
   return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
 }
 
-export function legendPng(theme: Map33Theme,style: LegacyRecord,compact: (value: string) => string){
+export function legendPng(theme: Map33Theme,style: import('./palette106.ts').MapStyle,compact: (value: string) => string){
   const canvas=legendImage(theme,style,compact);
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
@@ -149,8 +151,8 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
   const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
-  const change=(patch: LegacyRecord)=>{set((old: LegacyRecord)=>({...old,...patch}));notify('')};
-  const fill=(color: string)=>change({colors:style.colors.map((c: number,i: number)=>i===index?color:c)});
+  const change=(patch: LegacyRecord)=>{set(old=>({...old,...patch}));notify('')};
+  const fill=(color: string)=>change({colors:style.colors.map((c: string,i: number)=>i===index?color:c)});
   useLayoutEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -201,7 +203,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       </div>
       {ranks&&inspect&&<div className="lg-ranks" style={{display:'grid',gap:6,marginTop:10}}>
         <button type="button" data-rank={ranks.first} onClick={()=>{close();inspect(ranks.first)}}>
-          View ranks {ranks.first}–{ranks.last} in Table · {compact(ranks.min)} to {compact(ranks.max)}
+          View ranks {ranks.first}–{ranks.last} in Table · {compact(String(ranks.min))} to {compact(String(ranks.max))}
         </button>
         {ranks.ties.length>0&&<small>Equal values stay together at a quantile break. Show the class in Table and go to a tie.</small>}
         {ranks.ties.map(({first,last,value}: { first: number; last: number; value: string })=><button type="button" data-rank-tie={first} key={first}

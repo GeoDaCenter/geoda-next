@@ -7,7 +7,7 @@ const { inspect, exercise } = require('./chapters.cjs');
 module.exports = async function ({ studies, errors, getState, js, snapshot, evidence, until }) {
   const out = process.env.GEODA_RESULTS;
   const sensitivity = process.env.GEODA_M10 === '1';
-  const plan = process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null;
+  const plan = process.env.GEODA_ADVANCED ? require('./advanced.mts').default(process.env.GEODA_ADVANCED) : null;
   let win;
   const windows = new Set();
   const menu = Menu.getApplicationMenu();

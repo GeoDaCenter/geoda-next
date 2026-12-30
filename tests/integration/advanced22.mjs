@@ -5,8 +5,8 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import rates from '../../apps/shared/rates19.cjs';
-import {toolPreview} from '../../apps/shared/DataTools.mjs';
+import * as rates from '../../apps/shared/rateCalculations.ts';
+import {toolPreview} from '../../apps/shared/table-preview.ts';
 
 const out=process.argv[2]||'runs/advanced22';
 mkdirSync(out,{recursive:true});

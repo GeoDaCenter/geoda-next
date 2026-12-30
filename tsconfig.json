@@ -23,14 +23,12 @@
     "noEmit": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
-    "allowJs": true,
+    "allowJs": false,
     "checkJs": false
   },
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
-    "tests/**/*.ts",
-    "tests/**/*.tsx",
     "tools/**/*.ts",
     "tools/**/*.tsx"
   ]

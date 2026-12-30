@@ -2,10 +2,10 @@
 // Read a pinned local data file and create new projects. No network access.
 const path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {project}=require('../../apps/desktop/project.cjs');
-const {checkedViews,conditionalNames}=require('../../apps/shared/view-state.cjs');
+const {project}=require('../../apps/desktop/project.mts');
+const {checkedViews,conditionalNames}=require('../../apps/shared/view-state.ts');
 (async()=>{
-  const {conditionalRequest,multiRequest}=await import('../../apps/shared/plots32.mjs');
+  const {conditionalRequest,multiRequest}=await import('../../apps/shared/plots32.ts');
   assert(process.argv[2],'Supply the nyc.geojson file from https://geodacenter.github.io/data-and-lab/data/nyc.zip');
   const fixture='befd09a112405711b2eb6798b61da42926ab3060752db6db58093bc557a0a56b';
   fs.mkdirSync('runs',{recursive:true});
@@ -58,7 +58,7 @@ const {checkedViews,conditionalNames}=require('../../apps/shared/view-state.cjs'
     Bubble:[bubble,{...axes,rect:cube.rect}],Space:[axes,cube],Periods:maps,
     Matrix:[matrix,grid],Scatter:[scatter],Backgrounds:backgrounds
   };
-  const {cubeSelection,cubeBounds}=await import('../../apps/shared/multiview20.mjs');
+  const {cubeSelection,cubeBounds}=await import('../../apps/shared/multiview20.ts');
   const data=Object.fromEntries(xyz.map(f=>[f,api.rows.map(r=>r[f])]));
   const bounds=cubeBounds(data,xyz);
   const fromBox=center=>cubeSelection(data,xyz,bounds,{center,size:cube.options.brushSize});

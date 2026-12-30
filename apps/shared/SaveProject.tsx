@@ -1,6 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {projectName} from './project-files.cjs';
+import {projectName} from './project-files.ts';
 
 export function SaveProject({filename,save,close}: { filename: string; save: (filename?: string) => void; close: () => void }){
   const t=usePlotText();

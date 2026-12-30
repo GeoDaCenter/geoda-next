@@ -1,3 +1,4 @@
+import type {RegressionWeights} from './regression-view.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React, {useState} from 'react';
@@ -7,7 +8,7 @@ type RegressionToolsConfig = {
   y?: string;
   weights?: string;
   options?: LegacyRecord;
-  csr?: boolean;
+  csr?: RegressionWeights;
 };
 type RegressionToolsLast = {key: string; download?: string; error?: string; output?: unknown};
 

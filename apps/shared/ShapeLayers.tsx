@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {gwt,layoutPoint} from './geometry18.mjs';
-import {shapeFields} from './geometry-outputs.cjs';
+import {gwt,layoutPoint} from './geometry-layout.ts';
+import {shapeFields} from './geometry-outputs.ts';
 import menu from './geometry18.json';
 import {usePlotText} from './locale.tsx';
 
@@ -21,7 +21,9 @@ type ShapeLayersOptions = {
 type ShapeLayersTree = {
   columns: string[];
   keys: string[];
-  identifiers: [string][];
+  identifiers: [string,string[]][];
+  points: number[][];
+  edges: number[][];
 };
 
 type ShapeLayersGeo = {
@@ -103,7 +105,7 @@ function TreeFile({request,run,close,layer}: {
       </>:<>
         <label>{t('Select ID Variable')}<select value={field} onChange={e=>select(e.target.value)}>
           <option value="">{t('Choose…')}</option>
-          {tree?.identifiers.map(([id]: [string])=><option key={id}>{id}</option>)}
+          {tree?.identifiers.map(([id])=><option key={id}>{id}</option>)}
         </select></label>
         <button type="button" data-add-id="" onClick={()=>add(true)}>{t('Add ID Variable…')}</button>
         <small>{t('Only complete unique IDs are listed.')}</small>

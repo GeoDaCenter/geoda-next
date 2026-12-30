@@ -1,12 +1,15 @@
 import type {StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {pairInspector} from './pairs66.mjs';
+import {pairInspector} from './pairs66.ts';
 import {usePlotText} from './locale.tsx';
-import {transformLabels,number} from './pca35.mjs';
+import {transformLabels,number} from './pca35.ts';
 
 type InspectFit66Result = {
   mds: {
+    scales?:number[];
+    third?:number[]|null;
     history: {
+      norms:number[];
       objective: number[];
       scoresSquared: number[];
       power: number[][][];

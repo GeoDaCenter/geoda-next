@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance,arm,containsCenter,inside} from '../../apps/shared/rectangle.mjs';
+import {advance,arm,containsCenter,inside} from '../../apps/shared/rectangle.ts';
 
 test('Map centers preserve directed segments and distinguish drag handles',()=>{
   assert.equal(containsCenter(null,[3,4]),false);

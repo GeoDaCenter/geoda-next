@@ -1,6 +1,6 @@
 import type {StudyData, SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {standardAxes} from './plots32.mjs';
+import {standardAxes} from './plots32.ts';
 
 export type Connected54Summary = {
   groups: number[][];

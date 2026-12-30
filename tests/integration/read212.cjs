@@ -1,8 +1,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const {readTable}=require('../../apps/sql/tabular65.cjs');
-const {kml}=require('../../apps/sql/kml205.cjs');
-const {kml:serialize}=require('../../apps/shared/documents212.cjs');
+const {readTable}=require('../../apps/sql/tabular65.ts');
+const {kml}=require('../../apps/sql/kml205.ts');
+const {kml:serialize}=require('../../apps/shared/documents212.ts');
 async function check(folder){
   for(const host of ['desktop','web']){
     const {files,keys}=JSON.parse(fs.readFileSync(folder+'/'+host+'.json'));

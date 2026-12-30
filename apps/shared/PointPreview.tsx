@@ -2,7 +2,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, {useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {coordinateError} from './Shape17.mjs';
+import {coordinateError} from './shape-input.ts';
 
 type PointPreviewResult = {
   sample: number[][];
@@ -13,8 +13,8 @@ type PointPreviewResult = {
 
 
 export function PointPreview({x,y,epsg,skip,request}: {
-  x: number;
-  y: number;
+  x: string;
+  y: string;
   epsg: number;
   skip: boolean;
   request: (value: LegacyRecord) => Promise<LegacyRecord>;

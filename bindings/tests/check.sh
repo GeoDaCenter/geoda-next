@@ -12,7 +12,7 @@ esac
 bash tools/cargo.sh build --locked --release -p geoda-bindings
 bash tools/cargo.sh build --locked --release -p geoda-plot-core --example study
 bash tools/cargo.sh build --locked --release -p geoda-plot-core --target wasm32-unknown-unknown
-node bindings/tests/fixtures.cjs "$out"
+node bindings/tests/fixtures.mts "$out"
 "${PYTHON:-python3}" -B bindings/tests/compare.py "target/release/$lib" "$out/cases.tsv"
 Rscript --vanilla bindings/tests/compare.R "target/release/$lib" "$out/cases.tsv"
 for include in "$@"; do

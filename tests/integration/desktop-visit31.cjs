@@ -1,6 +1,6 @@
 const {dialog,Menu}=require('electron');
 const {visit31}=require('./visit31.cjs');
-module.exports=async env=>require('./desktop-textbook.cjs')(31,async h=>{
+module.exports=async env=>require('./desktop-textbook.mts').default(31,async h=>{
   h.checkFileDialogs=async()=>{
     const menu=Menu.getApplicationMenu();
     const original=[dialog.showOpenDialog,dialog.showSaveDialog];

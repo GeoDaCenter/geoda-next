@@ -5,7 +5,7 @@ import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import {LinkedStat} from './MapWindow.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Panel as MapPanel,css as mapStyle} from './StatMap19.tsx';
-import {mapLayout} from './geometry18.mjs';
+import {mapLayout} from './geometry-layout.ts';
 
 type Periods76Maps = {
   entries: Periods76EntryItem[];

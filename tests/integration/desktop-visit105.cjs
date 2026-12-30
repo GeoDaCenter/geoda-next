@@ -1,7 +1,7 @@
 const {dialog,Menu}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit105}=require('./visit105.cjs');
-module.exports=require('./desktop-textbook.cjs')(105,h=>{
+module.exports=require('./desktop-textbook.mts').default(105,h=>{
   const out=process.env.GEODA_RESULTS;
   return visit105({...h,
     csv:fs.readFileSync(path.join(out,'Chicago105.csv'),'utf8'),

@@ -82,7 +82,7 @@ def package(out, *, occluded=False, nyc_geojson=None):
         require(all(NAME in f.read_text() for f in (app/"apps/desktop/index.html",
                     stage/"Web/index.html", stage/"Web/classroom.html")), "Version label missing")
         rpc = json.dumps(dict(jsonrpc="2.0", id=1, method="tools/list"))
-        reply = subprocess.check_output(["node", app/"tools/map-mcp.cjs"], cwd=stage,
+        reply = subprocess.check_output(["node", app/"tools/map-mcp.mts"], cwd=stage,
                                         input=rpc+"\n", text=True, timeout=15)
         tools = json.loads(reply)["result"]["tools"]
         registry = {t["name"]: t["inputSchema"] for t in tools}

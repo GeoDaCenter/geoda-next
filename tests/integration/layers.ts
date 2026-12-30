@@ -1,7 +1,7 @@
 import type {RendererLayerItem} from '../../apps/web/renderer.ts';
 import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
-// Run via node tests/integration/chrome.cjs <report.json> --layers after build:web.
+// Run via node tests/integration/chrome.mts <report.json> --layers after build:web.
 // Pin the compositing contract independently of the Rust thematic palettes.
 import { createRenderer } from '../../apps/web/renderer.ts';
 import { mount } from '../../apps/web/app.tsx';

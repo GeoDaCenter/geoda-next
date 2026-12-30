@@ -127,7 +127,7 @@ export async function connect<Snapshot extends {epoch:string;scene:Scene} = {epo
   // Rust acknowledges Begin with null. The queue may also drop previews.
   // Operations that require a payload expose a non-null reply to callers.
   function command(message: Command & {op:'open'|'theme'}): Promise<Reply & Snapshot>;
-  function command(message: Command & {op:'arrow'}):Promise<Reply & {bytes:Uint8Array;rows:number}>;
+  function command(message: Command & {op:'arrow'}):Promise<Reply & {bytes:Uint8Array<ArrayBuffer>;rows:number}>;
   function command(message: Command & {op: 'restore'}): Promise<Reply & Partial<Snapshot> & {selected: Uint32Array}>;
   function command(message: Command & {op: 'study' | 'ols' | 'weights'}): Promise<Reply & {result: NonNullable<Reply['result']>}>;
   function command(message: Command & {op: 'save'}): Promise<Reply & {text: string}>;

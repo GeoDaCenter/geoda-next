@@ -1,7 +1,7 @@
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
-import {groupOf} from './time20.mjs';
-import {operands,allTimes} from './table32.mjs';
+import {groupOf} from './periods.ts';
+import {operands,allTimes} from './series-preview.ts';
 
 import {usePlotText} from './locale.tsx';
 

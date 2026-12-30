@@ -1,5 +1,5 @@
-const {repeatLesson}=require('./lesson-session.cjs');
-const {workspaceCommand}=require('../../apps/shared/workspaceCommands.mjs');
+const {repeatLesson}=require('./lesson-session.mts');
+const {workspaceCommand}=require('../../apps/shared/workspaceCommands.ts');
 
 async function switchReplay({call,toolbar,table=toolbar,menu},cycles=0,progress=console.log){
   const count=cycles||2,start=cycles?0:43;

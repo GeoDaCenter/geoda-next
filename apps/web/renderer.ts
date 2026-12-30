@@ -1,6 +1,6 @@
-import {selectionAlpha} from '../shared/palette106.mjs';
-import {isDark} from '../shared/appearance.mjs';
-import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
+import {selectionAlpha} from '../shared/palette106.ts';
+import {isDark} from '../shared/displayPreference.ts';
+import { type Histogram, linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.ts';
 import {currentFrame} from '../shared/onlineMap.tsx';
 import shader from './renderer.wgsl';
 import associationShader from '../shared/association18.wgsl';
@@ -28,7 +28,7 @@ export type RendererScene = {
     coverage: boolean;
     // Older projects derive opacity from the active layer and its visibility.
     mapOpacity?: number;
-    associations?: boolean;
+    associations?: {layers:number[]}[];
   };
   theme?: {mapStyle: {outline: string; map_background: string; boundary: boolean; outlines: boolean}};
   overlays: (RendererOverlay | null)[];
@@ -64,7 +64,7 @@ interface RendererWindow extends WindowTarget {
   below?:GPUTexture|null;
   above?:GPUTexture|null;
   group?:GPUBindGroup|null;
-  histogram?:{selected:Uint32Array;total:Uint32Array};
+  histogram?:Histogram;
   bundle?:{binding:GPUBindGroup;points:boolean;top:boolean;commands:GPURenderBundle[]};
   base?:{texture:GPUTexture;last?:GPUTexture;binding:GPUBindGroup;key:string;revision?:number};
 }
@@ -795,7 +795,7 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
     }
     copied = 0;
     layers = 0;
-    const sources = windows && (independent ?? surfaceSources(windows));
+    const sources = windows ? (independent ?? surfaceSources(windows)) : [];
     const textures: GPUTexture[] | null = windows && !independent ? [] : null;
     const timed = windows && timing && Number.isInteger(state.inputSeq) && state.inputSeq! >= 0;
     const last = timed && Math.max(...sources);
@@ -821,8 +821,11 @@ export async function createRenderer(canvas: HTMLCanvasElement | null, onError =
         ({width, height} = target.canvas);
         texture = target.surface.getCurrentTexture();
         textures?.push(texture);
-        if (sources[i] !== i) {
-          encoder.copyTextureToTexture({ texture: textures![sources[i]] }, { texture }, [width, height]);
+        const source = sources[i];
+        if (source !== i) {
+          const prior = source === undefined ? undefined : textures?.[source];
+          if (!prior) throw Error('Missing detached source texture.');
+          encoder.copyTextureToTexture({ texture: prior }, { texture }, [width, height]);
           copied++;
           continue;
         }

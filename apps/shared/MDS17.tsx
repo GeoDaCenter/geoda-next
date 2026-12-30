@@ -3,24 +3,24 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React, {useMemo,useState} from 'react';
 import {ScoreDialog} from './ScoreDialog.tsx';
-import {transformLabels} from './pca35.mjs';
+import {transformLabels} from './pca35.ts';
 import {usePlotText} from './locale.tsx';
 import {InspectFit} from './InspectFit66.tsx';
-import {neighborsOf} from './mds36.mjs';
+import {neighborsOf} from './mds36.ts';
 
 type MDS17Options = {
   compare?: string[] | null;
   algorithm: string;
   power: boolean;
-  iterations: number;
-  epsilon: number;
+  iterations: number|string;
+  epsilon: number|string;
   distance: string;
   transform: string;
   dimensions: number;
-  inspectFit: boolean;
-  localFit: boolean;
-  match: string;
-  neighbors: number;
+  inspectFit?: boolean;
+  localFit?: boolean;
+  match?: string;
+  neighbors: number|string;
   ties: string;
 };
 
@@ -65,12 +65,12 @@ type MDS17Fit = {
 };
 
 
-export {mdsDefaults} from './analysisViews.cjs';
+export {mdsDefaults} from './analysisViews.ts';
 
 export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryName,setCategory,intFields}: {
   labelFor: (field: string) => string;
   options: MDS17Options;
-  onOptions: (value: LegacyRecord) => void;
+  onOptions: (value: MDS17Options) => void;
   fields: string[];
   columns: string[];
   categoryName: string;
@@ -78,7 +78,7 @@ export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryN
   intFields: string[];
 }){
   const t=usePlotText();
-  const modify=(patch: LegacyRecord)=>onOptions({...options,...patch});
+  const modify=(patch: Partial<MDS17Options>)=>onOptions({...options,...patch});
   const classic=options.algorithm==='classic';
   return <>
     <label>{t('Method')}
@@ -130,7 +130,7 @@ export function MdsSettings({labelFor,options,onOptions,fields,columns,categoryN
 export function NeighborSettings({labelFor=c=>c,columns,options,modify,label}: {
   labelFor?: (field: string) => string;
   columns: string[];
-  options: {compare?:string[]|null; localFit?:boolean; match?:string; neighbors:number; ties:string};
+  options: {compare?:string[]|null; localFit?:boolean; match?:string; neighbors:number|string; ties:string};
   modify: (value: LegacyRecord) => void;
   label: string;
 }){

@@ -1,16 +1,11 @@
 import type {SelectSlots} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { advance, arm, inside, containsCenter } from './rectangle.mjs';
+import { advance, arm, inside, containsCenter } from './rectangle.ts';
 
-type BrushActive = {
-  id: number;
+type BrushActive = ReturnType<typeof arm> & {
   preview?: boolean;
-  moved: boolean;
-  mode: string;
-  moving: boolean;
-  slot?: string;
+  slot?: string | undefined;
 };
-
 
 function local(e: React.MouseEvent<HTMLElement | SVGElement>): [number, number] {
   const el = e.currentTarget;
@@ -133,7 +128,8 @@ export function useBrush(identity: unknown, hits: (rect: number[]) => number[], 
 // Keep whole-shape clicks, but brush one mean center per record, including
 // all rings of multipart shapes, as in GeoDa's GdaPolygon.
 export function brushCenter(shape: string | number[] | null) {
-  if (!shape || Array.isArray(shape)) return shape;
+  if (!shape) return null;
+  if (Array.isArray(shape)) return shape;
   let x = 0,
     y = 0,
     n = 0;

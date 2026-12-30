@@ -87,7 +87,7 @@ async function inspect(names,projects,host){
 async function desktop(){
   process.argv.push('--map-mcp');
   dialog.showErrorBox=(title,text)=>{throw Error(title+' '+text)};
-  require(path.join(resources,'apps/desktop/main.cjs'));
+  require(path.join(resources,'dist/desktop/main.cjs'));
   await app.whenReady();
   const run=script=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/index.html')&&
     !w.webContents.isLoading())?.webContents.executeJavaScript(script);

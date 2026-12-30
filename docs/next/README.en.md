@@ -54,8 +54,8 @@ Keep Chinese source filenames stable. Add a sibling `name.en.md` for each Chines
 
 ```sh
 python3 docs/next/check.py
-node tools/textbook.cjs check
-node tools/teaching-audit.cjs
+node tools/textbook.mts check
+node tools/teaching-audit.mts
 ```
 
-After updating lesson data, run `node tools/textbook.cjs write` to rebuild both indexes. After editing the board plan, board template or timeline template, run `python3 docs/next/check.py --write`. Review the generated changes and repeat the checks. These commands check documentation and archived evidence. See the [test guide](../../README.md#tests-and-benchmarks) for live verification.
+After updating lesson data, run `node tools/textbook.mts write` to rebuild both indexes. After editing the board plan, board template or timeline template, run `python3 docs/next/check.py --write`. Review the generated changes and repeat the checks. These commands check documentation and archived evidence. See the [test guide](../../README.md#tests-and-benchmarks) for live verification.

@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit137}=require('./visit137.cjs');
-module.exports=require('./desktop-textbook.cjs')(137,h=>visit137({...h,async export98(save){
+module.exports=require('./desktop-textbook.mts').default(137,h=>visit137({...h,async export98(save){
   const output=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'classic137-')),'Panel.gda');
   const original=dialog.showSaveDialog;
   let once=false;

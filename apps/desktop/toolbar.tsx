@@ -2,7 +2,7 @@ import type {LayersProject} from '../shared/Layers.tsx';
 import type {OnlineMapProject} from '../shared/onlineMap.tsx';
 import type {BaseMap36Project} from '../shared/BaseMap36.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
-import '../shared/appearance.mjs';
+import '../shared/displayPreference.ts';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.tsx';
 import {SaveProject} from '../shared/SaveProject.tsx';
 import {ProjectInfo} from '../shared/ProjectInfo.tsx';
@@ -26,7 +26,7 @@ import scatter from '../../assets/icons/32x32/15.png';
 import invert from '../../assets/icons/24x24/29.png';
 import save from '../../assets/icons/32x32/03.png';
 
-import {observeMapAlpha,mapAlphaProfile} from '../shared/palette106.mjs';
+import {observeMapAlpha,mapAlphaProfile} from '../shared/palette106.ts';
 import {useTableDigits} from '../shared/DataPreferences.tsx';
 import {useLanguage} from '../shared/locale.tsx';
 

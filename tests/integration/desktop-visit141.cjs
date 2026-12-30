@@ -1,13 +1,13 @@
 const {visit141}=require('./visit141.cjs');
 const {calls,validate}=require('./map-automation.cjs');
-const {cycles,repeatLesson}=require('./lesson-session.cjs');
+const {cycles,repeatLesson}=require('./lesson-session.mts');
 const {workspaceExercise}=require('./workspace-automation.cjs');
-const {allTools}=require('../../apps/shared/mapCommands.mjs');
+const {allTools}=require('../../apps/shared/mapCommands.ts');
 const lisaLesson=require('./lisa-scenarios.cjs')(process.env.GEODA_LISA_MAP);
 // Keep the same stdio client connected while projects and layer IDs change.
 async function exerciseClient(h){
   const assert=require('node:assert/strict');
-  const client=require('node:child_process').spawn(process.execPath,['tools/map-mcp.cjs'],{
+  const client=require('node:child_process').spawn(process.execPath,['tools/map-mcp.mts'],{
     env:{...process.env,ELECTRON_RUN_AS_NODE:'1',GEODA_MAP_PID:String(process.pid)},
     stdio:['pipe','pipe','inherit']
   });
@@ -56,7 +56,7 @@ async function exerciseClient(h){
     }
   }
 }
-module.exports=require('./desktop-textbook.cjs')(141,async h=>{
+module.exports=require('./desktop-textbook.mts').default(141,async h=>{
   const workspace=process.argv.includes('--map-mcp')?await exerciseClient(h):undefined;
   if(lisaLesson)return workspace;
   return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};

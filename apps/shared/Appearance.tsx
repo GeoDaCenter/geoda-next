@@ -1,8 +1,9 @@
 import React,{useSyncExternalStore} from 'react';
 import {useLanguage} from './locale.tsx';
-import {isDark,preference,observeAppearance,chooseAppearance,appearances} from './appearance.mjs';
+import {isDark,preference,observeAppearance,chooseAppearance,appearances} from './displayPreference.ts';
 
 export type AppearanceStyle = {
+  order?: number[];
   hide_status?: boolean;
   background?: string;
   outlines?: boolean;
@@ -18,7 +19,7 @@ export function useDark(){
 }
 export const paper=(night: boolean)=>night?'#141d27':'#ffffff';
 // Resolve defaults only at paint time. Never save a display preference in a map edit.
-export function displayMap(style: AppearanceStyle,night: boolean){
+export function displayMap<T extends AppearanceStyle>(style: T,night: boolean){
   return {...style,background:style.background??(night?'#18222f':'#ffffff'),
     map_background:style.map_background??paper(night)};
 }

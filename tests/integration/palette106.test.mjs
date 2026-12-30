@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coloredClasses,recolor,palette} from '../../apps/shared/palette106.mjs';
-import {seed} from '../../apps/shared/Category18.mjs';
+import {coloredClasses,recolor,palette} from '../../apps/shared/palette106.ts';
+import {seed} from '../../apps/shared/category-draft.ts';
 import ref from '../reference/classic98.json' with {type:'json'};
 
 test('Original C++ colors for every available class count',()=>{

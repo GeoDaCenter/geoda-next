@@ -1,8 +1,6 @@
-declare module '*.wgsl' {
-  const source: string;
-  export default source;
+interface PointerEvent {
+  geodaTag?: number;
 }
-
 declare const GEODA_GPU_TIMING: boolean;
 type DesktopMessage = import('./shared/types.ts').LegacyRecord;
 type ReceiveMessage = (message: DesktopMessage) => void;
@@ -22,6 +20,7 @@ interface Window {
     mapAlpha(value: unknown): void;
     tableDigits(value: number | null): void;
     mapLanguage(code: string): void;
+    appearance?(choice: string): void;
     ready(): void;
     committed(revision: unknown, selected: unknown): void;
     theme(epoch: unknown, settings: DesktopMessage): void;
@@ -59,17 +58,18 @@ interface Window {
     confirmCsv(options: DesktopMessage | null): void;
   };
   geoTable: import('./shared/Grid.tsx').GridClient & {
-    onTool(callback: (id: string) => void): Unsubscribe;
+    onTool(callback: (id: string | import('./shared/Grid.tsx').GridId) => void): Unsubscribe;
+    shapeOutput(request: {epoch: string|number; shape: NonNullable<import('./shared/Export17.tsx').Export17Initial['shape']>; epsg: number}): Promise<DesktopMessage>;
     gridInit(): Promise<DesktopMessage | null>;
     closeGrid(): void;
-    onReview(callback: typeof import('./shared/DataTools.mjs').readTablePreview): void;
+    onReview(callback: typeof import('./shared/table-preview.ts').readTablePreview): void;
     onStats(callback: (snapshot:import('./desktop/table.tsx').TableSnapshot)=>void): Unsubscribe;
     onPage(callback: ReceiveMessage): Unsubscribe;
     send(message: DesktopMessage): void;
     verify: boolean;
     readDatabase(epoch: unknown, input: DesktopMessage): Promise<DesktopMessage>;
     saveExport?(message: DesktopMessage): Promise<string>;
-    createTable(message: DesktopMessage): Promise<string>;
+    createTable(message: DesktopMessage): Promise<import('./shared/database-input.ts').CreatedTable>;
   };
   study: {
     subscribe(callback: (snapshot:import('./desktop/study.tsx').StudySnapshot)=>void): void;
@@ -91,15 +91,12 @@ interface Window {
     saveReport(options: DesktopMessage): Promise<string>;
     saveShape(options: DesktopMessage): Promise<string>;
     saveTime(options: DesktopMessage): Promise<string>;
-    createTimeTable(options: DesktopMessage): Promise<string>;
+    createTimeTable(options: DesktopMessage): Promise<import('./shared/database-input.ts').CreatedTable>;
   };
   maplibregl: typeof import('maplibre-gl');
 }
 interface HTMLCanvasElement {
-  geodaPixels?: () => Promise<{
-    hash: number; orange: number; opaque: number; yellow: number; ink: number; width: number; height: number;
-    device: number; primitives: number; uploads: number; submissions: number;
-  }>;
+  geodaPixels?: Awaited<ReturnType<typeof import('./shared/plot-gpu.ts').plotGPU>>['read'];
   geodaLoseDevice?: () => void;
 }
 interface WindowEventMap {

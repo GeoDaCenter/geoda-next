@@ -11,7 +11,7 @@ FROM geoda AS a JOIN geoda AS b
 GROUP BY 1 ORDER BY 1`;
 
 async function packaged(app, file) {
-  const { createEngine } = require(path.join(app, 'apps/sql/native.cjs'));
+  const { createEngine } = require(path.join(app, 'apps/sql/native.mts'));
   const db = await createEngine();
   try {
     await db.register('geoda', fs.readFileSync(file));

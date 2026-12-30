@@ -20,10 +20,10 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
 fi
 run_ui() {
     GEODA_ADVANCED="$1" GEODA_CHAPTERS=1 npm run test:link
-    GEODA_ADVANCED="$1" node tests/integration/chrome.cjs "$GEODA_RESULTS/web-$1.json" --chapter-ui
+    GEODA_ADVANCED="$1" node tests/integration/chrome.mts "$GEODA_RESULTS/web-$1.json" --chapter-ui
 }
 GEODA_BRUSH12=1 npm run test:link
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-brush12.json" --brush12
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-brush12.json" --brush12
 run_ui regions
 if [[ "$1" == --focused ]]; then
     run_ui advanced
@@ -33,8 +33,8 @@ if [[ "$1" == --focused ]]; then
     exit 0
 fi
 python3 -B tests/reference/tsne12.py "$GEODA_RESULTS"
-node tools/classroom.cjs "$GEODA_RESULTS/m12-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS" --m12
-node tests/integration/chrome.cjs "$GEODA_RESULTS/m12-guide.json" --classroom --m12-guide
+node tools/classroom.mts "$GEODA_RESULTS/m12-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS" --m12
+node tests/integration/chrome.mts "$GEODA_RESULTS/m12-guide.json" --classroom --m12-guide
 python3 -B tools/m12_gate.py "$GEODA_RESULTS" finish
 python3 -B tools/m12_gate.py "$GEODA_RESULTS" require
 run_ui transfer12

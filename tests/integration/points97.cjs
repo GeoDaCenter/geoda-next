@@ -4,8 +4,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const {createHash}=require('node:crypto');
 const {prepare17}=require('./shape17.cjs');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const out=process.argv[2];
 const fixture='72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a';
 const engine=localAnalysis(out,'Carjackings',{fixture,revision:'I §2.3.1 · §3.2–3.3'});

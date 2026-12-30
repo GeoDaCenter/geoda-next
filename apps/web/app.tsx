@@ -2,37 +2,37 @@ import type {TableWeightsResult} from '../shared/tableTypes.ts';
 import type {Shape17Preset} from '../shared/Shape17.tsx';
 import {errorMessage} from '../shared/errorMessage.ts';
 import type {LegacyRecord} from '../shared/types.ts';
-import {shapePreset} from '../shared/geometry-outputs.cjs';
-import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.mjs';
-import {observeMapAlpha} from '../shared/palette106.mjs';
-import {observeAppearance} from '../shared/appearance.mjs';
+import {shapePreset} from '../shared/geometry-outputs.ts';
+import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.ts';
+import {observeMapAlpha} from '../shared/palette106.ts';
+import {observeAppearance} from '../shared/displayPreference.ts';
 import {flushSync} from 'react-dom';
-import lisaExample from '../shared/lisa-example.cjs';
-import {layerList,overlayShapes} from '../shared/map-windows.cjs';
+import * as lisaExample from '../shared/lisa-example.ts';
+import {layerList,overlayShapes} from '../shared/map-windows.ts';
 import {LayerSettings} from '../shared/Association18.tsx';
 import {LayerTree} from '../shared/LayerTree.tsx';
-import {layerViews} from '../shared/layer-views.cjs';
-import {resultViews,editViews} from '../shared/view-state.cjs';
+import {openLayerViews,type ViewArchive,type WindowRecipe} from '../shared/layer-views.ts';
+import {resultViews,editViews} from '../shared/view-state.ts';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.tsx';
-import {readLisaMap} from '../shared/lisa-image.mjs';
-import {readTablePreview} from '../shared/DataTools.mjs';
+import {readLisaMap} from '../shared/lisa-image.ts';
+import {readTablePreview} from '../shared/table-preview.ts';
 import {SaveProject} from '../shared/SaveProject.tsx';
-import {projectFiles,projectName} from '../shared/project-files.cjs';
-import {workspaceCommand} from '../shared/workspaceCommands.mjs';
+import {projectFiles,projectName} from '../shared/project-files.ts';
+import {workspaceCommand} from '../shared/workspaceCommands.ts';
 import {mapPan} from '../shared/panShortcut.ts';
-import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
-import mapInfo from '../shared/mapinfo208.cjs';
-import {companions} from '../shared/legacy-files.cjs';
-import fileTypes from '../shared/formats82.cjs';
-import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
-import { calculatorSpec } from '../shared/rates19.cjs';
-import { shapes, mapTools, rateTools } from '../shared/Brush17.cjs';
+import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.ts';
+import mapInfo from '../shared/mapinfo208.ts';
+import {companions} from '../shared/legacy-files.ts';
+import fileTypes from '../shared/formats82.ts';
+import { arm, advance, inside, outline } from '../shared/rectangle.ts';
+import { calculatorSpec } from '../shared/rateCalculations.ts';
+import { shapes, mapTools, rateTools } from '../shared/brush-menu.ts';
 import { BrushMenu } from './Brush17.tsx';
-import {recentFiles,browserSource} from '../shared/recent101.cjs';
+import {recentFiles,browserSource} from '../shared/recent101.ts';
 import {ClassicTools} from '../shared/ClassicTools.tsx';
 import menus from '../shared/toolbarMenus.json';
 import {readTableDigits} from '../shared/DataPreferences.tsx';
-import {menuText} from '../shared/translations.cjs';
+import {menuText} from '../shared/translations.ts';
 import { Connect } from '../shared/Connect.tsx';
 import { Studies, type StudyAutomation } from './Studies.tsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -72,7 +72,7 @@ function axes(lo: number, hi: number, axis: string) {
 function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
-function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: AppCore; opening: AppOpening; setLoading: (enabled: boolean) => void; setError: (name: string) => void; report: (value: unknown) => void; apply: (result: WebSnapshot, inputSeq?: number, views?: number[][], file?: string) => void; cancel: () => void; showTable: (value: boolean) => void; canOpen: boolean }){
+function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}: { core: AppCore; opening: AppOpening; setLoading: (enabled: boolean) => void; setError: (name: string) => void; report: (value: unknown) => void; apply: (result: WebSnapshot, inputSeq?: number, views?: ViewArchive, file?: string) => void; cancel: () => void; showTable: (value: boolean) => void; canOpen: boolean }){
   const input=useRef<HTMLInputElement>(null),adding=useRef<boolean | 'overlay'>(false),preferred=useRef<string>(undefined);
   const [csv,setCsv]=useState<AppCsv | null>(null);
   type SourceEntry = {overlay?:boolean; layer?:string; database?: {file:File; add:boolean | 'overlay'; layer?:string; layers?:unknown[]}};
@@ -163,7 +163,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       report(e);
     }
   }
-  async function load(files: File[], options?: object, add: boolean | 'overlay' = false, source?: AppSource | null, classic?: object|null, sampleViews: number[][]=[],dialogImport=false,layer?: string) {
+  async function load(files: File[], options?: object, add: boolean | 'overlay' = false, source?: AppSource | null, classic?: object|null, sampleViews: WindowRecipe[]=[],dialogImport=false,layer?: string) {
     const original=source?.name??sourceOptions?.database?.file?.name??browserSource(files??[])?.name;
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
@@ -191,7 +191,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         files=[converted];
         if('options' in result && result.options)options=result.options;
       }
-      let views=sampleViews;
+      let views: ViewArchive=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){
         if(add)throw Error('Open projects separately.');
         const workspace=await projectFile({file:files[0]});
@@ -235,9 +235,9 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
         if(overlay)setSettingsEpoch(version);
       }} onPackage={async(bytes,layer,kind)=>{
         const result=await packageFile(bytes,layer,kind);
-        if(layer===null)return result;
+        if('layers' in result)return result;
         const add=overlay||sourceOptions?.database?.add;
-        const version=await load([result.file??result],result.options,add,undefined,undefined,[],true);
+        const version=await load([result instanceof File?result:result.file],result instanceof File?undefined:result.options,add,undefined,undefined,[],true);
         if(add==='overlay'&&version)setSettingsEpoch(version);
       }} onBrowse={(type,receive)=>choose(false,type,receive)}
         onClose={()=>setPicker(false)} onFiles={files=>pick(files,overlay)} onFile={type=>choose(overlay,type)}
@@ -266,12 +266,12 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch};
 }
 
-function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: WebSnapshot, views?: number[][], file?: string) => void }){
+function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: WebSnapshot, views?: ViewArchive, file?: string) => void }){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [menu,toggle]=useState<false | 'file' | 'tools'>(false);
   const t=usePlotText();
   const [grid,showGrid]=useState<LegacyRecord | null>(null);
-  const generate=async({shape,epsg,name}: { shape?: LegacyRecord; epsg: number; name: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
+  const generate=async({shape,epsg,name}: { shape?: LegacyRecord; epsg: number; name?: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
   const gridClient={
     sql:gridFile,shapeOutput:generate,
     exportProject:async({spec}: { spec: Parameters<typeof generate>[0] })=>projectFile({text:await generate(spec),views:[]})
@@ -352,7 +352,7 @@ type AppCsv = {
   add: boolean | 'overlay';
   source?: AppSource | null;
 };
-type AppSource = {name: string};
+type AppSource = NonNullable<ReturnType<typeof browserSource>>;
 type TableReply<K extends 'calculator' | 'rates' | 'textColumn' | 'conversion' | 'selectionFilter'> =
   Awaited<ReturnType<GridClient[K]>>;
 
@@ -438,26 +438,16 @@ export type WebSnapshot = {
   legendCounts: number[];
 };
 
-type AppArgs = LegacyRecord & {
-  visible: boolean;
-  online: number;
-};
+type AppArgs = LegacyRecord;
 
 type PlotElement = (HTMLElement | SVGElement) & {fit?: number[]};
-type AppGesture = {
+type AppGesture = ReturnType<typeof arm> & {
   el: PlotElement;
   r: DOMRect;
-  anchor: number[];
   size: number[];
   tool?: string;
-  shape: string;
-  id: number;
-  prior?: number[];
   shortcut: boolean;
   view: number;
-  moved: boolean;
-  mode: string;
-  moving: boolean;
   camera: number[];
 };
 
@@ -483,8 +473,8 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   core: AppCore;
   initial: WebSnapshot;
   ready?: (context: BrowserContext) => void;
-  initialViews: number[][];
-  initialFile?: string | LegacyRecord;
+  initialViews: ViewArchive;
+  initialFile?: string;
   close: (epoch: string) => void;
   demo: boolean;
 }) {
@@ -544,9 +534,10 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   const recoveries = useRef(0);
   const drawn = useRef<WebSnapshot | null>(undefined);
   const studyProbe = useRef<((spec: LegacyRecord,result: LegacyRecord)=>void) | null>(undefined);
-  const studyWindows=useRef<((owner?: number)=>LegacyRecord[]) | null>(undefined),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef<StudyAutomation | null>(undefined),toolBusy=useRef(false);
+  const studyWindows=useRef<((owner?: number)=>WindowRecipe[]) | null>(undefined),automation=useRef<StudyAutomation | null>(undefined),toolBusy=useRef(false);
   const report = (e: unknown) => setError(errorMessage(e));
-  const layerWindows=React.useMemo(()=>layerViews(),[]);
+  const [{layerWindows,initialRecipes}]=useState(()=>openLayerViews(initial.scene.project,initialViews));
+  const restore=useRef({epoch:initial.epoch,views:initialRecipes});
   async function changeWeights(epoch: string,edit: AppEdit){
     const next=await core.command({op:'weights22',epoch,edit});
     if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
@@ -558,7 +549,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     close:(id: string)=>automation.current!.close(id),
     weights:changeWeights
   };
-  function apply(result:Partial<WebSnapshot>|null, inputSeq?: number, archive?: unknown[], file?: unknown) {
+  function apply(result:Partial<WebSnapshot>|null, inputSeq?: number, archive?: ViewArchive, file?: string) {
     if (!result) return;
     const next = { ...result, inputSeq, scene: result.scene || latest.current.scene } as WebSnapshot;
     const before=latest.current;
@@ -604,7 +595,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
     };
     return {
       encode:()=>choose(true,'csv'),
-      sql: sql.invoke,
+      sql: async (request: Parameters<typeof sql.invoke>[0])=>await sql.invoke(request)??{},
       openWeights(epoch: string|number){
         if(epoch===latest.current.epoch)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
       },
@@ -614,7 +605,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       async rates({epoch,settings}: { epoch: string|number; settings: LegacyRecord }) {
         return (await core.command({op:'study',epoch:String(epoch),spec:calculatorSpec(settings as Parameters<typeof calculatorSpec>[0])})).result as TableReply<'rates'>;
       },
-      async shapeOutput({epoch,shape,epsg}: { epoch: string|number; shape: string; epsg: number }){
+      async shapeOutput({epoch,shape,epsg}: { epoch: string|number; shape: LegacyRecord; epsg: number }){
         return (await core.command({op:'study',epoch:String(epoch),spec:{model:'shape_output',shape,epsg}})).result;
       },
       async exportProject({epoch,rev,spec}: { epoch: string|number; rev: string|number|null; spec: ProjectExportSpec }){
@@ -711,7 +702,8 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
   useLayoutEffect(()=>registerWebMaps(async(name: string,args: AppArgs)=>{
     if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
     if(name==='geoda_map_window'){
-      if(args.visible!=null)flushSync(()=>setMapWindow(args.visible));
+      const {visible}=args;
+      if(typeof visible==='boolean')flushSync(()=>setMapWindow(visible));
       return {visible:!mapPanel.current!.hidden,epoch:latest.current.epoch};
     }
     if(!name.startsWith('geoda_map_')){
@@ -724,7 +716,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first.');
             flushSync(()=>setSavePrompt({filename,epoch:latest.current.epoch}));
           },
-          basemapSettings(live: LegacyRecord){
+          basemapSettings(live: boolean){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             flushSync(()=>showMap(true));
             flushSync(()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:live?'transparency':'baseOptions'})));
@@ -771,7 +763,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           infer:(...args: Parameters<StudyAutomation["infer"]>)=>automation.current!.infer(...args),
           state(){
             const {scene,epoch}=latest.current;
-            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
+            return opening.current?null:{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch,rev:latest.current.rev,selectedSlots:latest.current.selected};
           },
           windows:(layout?: boolean)=>automation.current?.windows(layout)||[],
           windowAction:(id: string,action: string)=>automation.current!.windowAction(id,action),
@@ -797,7 +789,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       }finally{toolBusy.current=false}
     }
     const {scene,epoch}=latest.current;
-    const edit=mapCommand(name,args,{...scene,epoch});
+    const edit=mapCommand(name,args,{project:scene.project,theme:scene.theme,epoch});
     if(edit){
       if(edit.action==='basemap'&&args.online)enableTiles(epoch);
       if(edit.action==='refresh')window.dispatchEvent(new Event('geoda-refresh-map'));
@@ -1646,7 +1638,7 @@ export async function mount(ready?: (context: BrowserContext) => void) {
   const example=lisaExample.find(params.get('example'));
   async function session(base=0,demo=false){
     const core=await connect<WebSnapshot>(base);
-    function activate(initial: WebSnapshot | null,initialViews: number[][]=[],initialFile?: string | LegacyRecord){
+    function activate(initial: WebSnapshot | null,initialViews: ViewArchive=[],initialFile?: string){
       if (!initial) throw Error("The workspace did not load.");
       root.render(<Workspace {...{core,initial,initialViews,initialFile,ready,demo}} close={(epoch: string)=>{
         // Invalidate all clients of this worker before publishing the next project.

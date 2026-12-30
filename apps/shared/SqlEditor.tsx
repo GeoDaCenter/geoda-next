@@ -2,11 +2,11 @@ import type {Export17Stats} from './Export17.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.mjs';
+import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.ts';
 
 import { Export17 } from './Export17.tsx';
 import { DataTools } from './DataTools.tsx';
-import { spatialFiles, vectorFiles } from './DataTools.mjs';
+import { spatialFiles, vectorFiles } from './table-preview.ts';
 
 type SqlEditorStats = import('./DataTools.tsx').DataToolsStats &
   Export17Stats & {
@@ -19,22 +19,11 @@ type SqlEditorStats = import('./DataTools.tsx').DataToolsStats &
   };
 
 type SqlEditorClient = import('./DataTools.tsx').DataToolsClient & {
-  sql: (
-    request: import('./tableTypes.ts').TableSqlRequest
-  ) => Promise<{layer: string; epoch: number | string}>;
   selectSlots: import('./tableTypes.ts').SelectTableSlots;
   apply: import('./tableTypes.ts').ApplyTableEdit;
 };
 
-type SqlEditorResponse = {
-  links: Record<string, number[]>;
-  columns: string[];
-  keys: string[];
-  rows: Record<string, number[]>;
-  linked: number;
-  statement: string;
-  truncated: number;
-};
+type SqlEditorResponse = import('./SqlRows.ts').SqlResult & {statement:string};
 
 type SqlEditorInputItem = File;
 
@@ -133,7 +122,8 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
         if (!valid()) return;
         const loaded = await client.sql({ epoch, op: 'import', files: list });
         if (!valid()) return;
-        setLayer(loaded.layer as string);
+        if(typeof loaded.layer!=='string')throw Error('Missing imported layer.');
+        setLayer(loaded.layer);
         setMessage('Loaded ' + input[0].name + ' as ' + loaded.layer + '.');
         change(templates.join[1]);
       } else {
@@ -368,7 +358,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
             </tr>
           </thead>
           <tbody data-sql="" data-epoch={epoch} data-rev={rev} data-start={start}>
-            {page.map((id: string, index: number) => {
+            {page.map((id: number, index: number) => {
               const slots = response!.links[id];
               const picked = slots?.some((s: number) => active.has(s)) || false;
               return (
@@ -382,7 +372,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
                   onClick={(e) => select(e, index)}
                   onKeyDown={(e) => navigate(e, index)}
                 >
-                  {response!.rows[id].map((value: number, i: number) => (
+                  {response!.rows[id].map((value: unknown, i: number) => (
                     <SqlCell key={i} value={value} />
                   ))}
                 </tr>
@@ -392,7 +382,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
         </table>
       </section>
       <footer>
-        {linked ? (
+        {linked && response ? (
           <button
             id="sql-select"
             title="Select linked features across all returned pages"

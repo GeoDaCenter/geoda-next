@@ -1,4 +1,4 @@
-import {attachViews,detachViews} from '../../apps/shared/project-db.cjs';
+import {attachViews,detachViews} from '../../apps/shared/project-db.ts';
 test('cartogram companion keeps a bounded frame without geometry or the parent settings',()=>{
   const rect={x:0,y:0,width:480,height:420};
   const outlet=outline=>detachViews(attachViews('{}',[{kind:'cartogram',fields:['a','a'],options:{linkedMap:true},
@@ -18,19 +18,19 @@ test('linked scatter display excludes source and simulation parameters',()=>{
   for(const patch of [{weights:'Q'},{fields:['p']},{seed:1},{permutations:999},{span:0},{origin:1},{point:'red'},{keys:[5]}])
     assert.deepEqual(outlet({...style,...patch}),rect);
 });
-import {referenceEdit,validModel,position} from '../../apps/shared/map-windows.cjs';
+import {referenceEdit,validModel,position} from '../../apps/shared/map-windows.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
-import {palette,presets} from '../../apps/shared/palette106.mjs';
+import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.ts';
+import {palette,presets} from '../../apps/shared/palette106.ts';
 
-import {mapLayout} from '../../apps/shared/geometry18.mjs';
-import {resultViews,checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
+import {mapLayout} from '../../apps/shared/geometry-layout.ts';
+import {resultViews,checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.ts';
 
-import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mjs';
+import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.ts';
 
-import {coLegend,schemes} from '../../apps/shared/colocation.cjs';
-import {matchLegend,clusterSwatch} from '../../apps/shared/clusterViews.cjs';
+import {coLegend,schemes} from '../../apps/shared/colocation.ts';
+import {matchLegend,clusterSwatch} from '../../apps/shared/clusterViews.ts';
 
 test('Cluster map palette wraps at 60 and matching preserves signed target IDs, empty slots and nulls',()=>{
   assert.deepEqual([8,9,10,11,60].map(clusterSwatch),['#6a3d9a','#ffff99','#b15928','#ffffb3','#a6cee3']);
@@ -171,15 +171,15 @@ test('Map windows share Web Mercator geometry and never save permission to conne
 const state={project:{camera:[.5,.5,1],layers:[{active:true,epsg:4326,opacity:1}]},
   theme:{method:'unique',k:2,field:'test',breaks:[1],legend:['#000000','#111111','#aaaaaa'].map(color=>({color})),
     mapStyle:{colors:['#000000','#111111','#aaaaaa'],order:[1,2,0]}}};
-import {allTools} from '../../apps/shared/mapCommands.mjs';
-import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,describeWindow} from '../../apps/shared/workspaceCommands.mjs';
+import {allTools} from '../../apps/shared/mapCommands.ts';
+import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,describeWindow} from '../../apps/shared/workspaceCommands.ts';
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
-import {matchReference,matchGroups,lisaPartition} from '../../apps/shared/lisa26.mjs';
-import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
+import {matchReference,matchGroups,lisaPartition} from '../../apps/shared/local-inference.ts';
+import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.ts';
 
-import {pairedCounts} from '../../apps/shared/comparison46.mjs';
+import {pairedCounts} from '../../apps/shared/local-comparison.ts';
 
 test('Neighbor Match reference keys and predicates survive edits and exclude unknown values',()=>{
   const base=buildView({kind:'neighborMatch',fields:['a'],distance:'manhattan'},null,workspace);
@@ -683,7 +683,7 @@ test('Every preset matches class count and custom colors preserve missing values
   assert.deepEqual(mapState(state).colors,['#111111','#000000']);
 });
 
-import {classicSamples,practiceSamples} from '../../apps/shared/sample-menu.cjs';
+import {classicSamples,practiceSamples} from '../../apps/shared/sample-menu.ts';
 import bundledSamples from '../../apps/shared/samples.json' with {type:'json'};
 test('the classic catalog and practice menu expose every bundled sample once',()=>{
   const catalog=Object.keys(classicSamples),practice=Object.keys(practiceSamples);

@@ -1,10 +1,10 @@
 import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {request,labels} from './Postgis.tsx';
-import {validate,tableName} from './database-input.cjs';
+import {validate,tableName,createdTable} from './database-input.ts';
 
 type DatabaseTargetBatch = {
-  rows: number[];
+  rows: unknown[][];
 };
 
 
@@ -17,7 +17,7 @@ export function useDatabaseTarget(enabled: boolean,create: typeof window.geoTabl
     const initial={host:'',port:'',database:'',user:'',password:''};
     if(create)set(initial);
     else if(location.hostname==='127.0.0.1')request(null,controller.signal).then(({host,port,create})=>{
-      if(!controller.signal.aborted&&host&&port&&create)set({...initial,host,port});
+      if(!controller.signal.aborted&&typeof host==='string'&&typeof port==='string'&&create===true)set({...initial,host,port});
     }).catch(()=>{});
     return ()=>controller.abort();
   },[enabled,!!create]);
@@ -47,9 +47,9 @@ export async function writeDatabase(create: typeof window.geoTable.createTable |
   const input={...target,table,batch};
   let result;
   try{
-    result=await (create?create({epoch,rev,input}):request(input,undefined,true));
+    result=createdTable(await (create?create({epoch,rev,input}):request(input,undefined,true)));
   }catch{throw Error('Could not confirm table creation. Check permissions and the destination before retrying.')}
-  if(result.error)throw Error(result.error);
+  if('error' in result)throw Error(result.error);
   if(result.table!==table||result.rows!==batch.rows.length)throw Error('Check database settings.');
   return 'public.'+table+' · '+result.rows;
 }

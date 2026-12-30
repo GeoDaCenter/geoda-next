@@ -21,10 +21,4 @@ export type SelectTableSlots = (request: {
   slots: number[];
 }) => void;
 
-export type TableSqlRequest = {
-  epoch: string | number;
-  op: 'query' | 'close' | 'cancel' | 'tools' | 'import';
-  sql?: string;
-  files?: {name: string; bytes: Uint8Array}[];
-  request?: LegacyRecord;
-};
+export type TableSqlRequest = import('./sql-client.ts').SqlRequest;

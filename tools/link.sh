@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run prepare:data
-if [[ "${GEODA_SQL13:-}" == 1 ]]; then node apps/sql/build.cjs --native; fi
+if [[ "${GEODA_SQL13:-}" == 1 ]]; then node apps/sql/build.mts --native; fi
 npm run build:ui
 bash tools/cargo.sh build --release --locked --features pixel-probe
 trap 'bash tools/cargo.sh build --release --locked' EXIT

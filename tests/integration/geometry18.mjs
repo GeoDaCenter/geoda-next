@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {mapLayout,gwt} from '../../apps/shared/geometry18.mjs';
+import {mapLayout,gwt} from '../../apps/shared/geometry-layout.ts';
 const root=process.argv[2];
 const path='assets/demo/ChicagoCCA.geojson';
 const geo=fs.readFileSync(path);

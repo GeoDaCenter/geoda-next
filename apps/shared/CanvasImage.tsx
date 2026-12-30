@@ -2,7 +2,7 @@ import {errorMessage} from './errorMessage.ts';
 import React,{useState} from 'react';
 import {usePlotPng,plotImage} from './PlotSettings.tsx';
 import {ImageDimensions,plotDimensions} from './ImageDimensions.tsx';
-import {density,legendBox} from './image33.mjs';
+import {density,legendBox} from './image33.ts';
 import {darkPaper} from './Appearance.tsx';
 
 type PlotSnapshot = {
@@ -27,6 +27,7 @@ type CanvasImageSize = {
 };
 
 type CanvasImageStyle = {
+  colors:string[];
   background: string;
 };
 

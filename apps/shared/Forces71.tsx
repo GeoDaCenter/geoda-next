@@ -3,7 +3,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {Information90} from './Information90.tsx';
-import {coverage71} from './coverage71.mjs';
+import {coverage71} from './coverage71.ts';
 import {snePresets} from './SNE18.tsx';
 
 

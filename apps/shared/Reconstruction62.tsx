@@ -1,8 +1,8 @@
 import type {PcaResult} from './modelResults.ts';
 import type {StudyData, SelectSlots} from './types.ts';
 import React,{useId,useMemo,useState} from 'react';
-import {symmetric2,transform2,factors} from './factors62.mjs';
-import {number} from './pca35.mjs';
+import {symmetric2,transform2,factors} from './factors62.ts';
+import {number} from './pca35.ts';
 
 const style=`
 .factors62{padding:10px;border:1px solid #d5e3eb;border-radius:6px;background:#f9fbfd;margin:6px 0}

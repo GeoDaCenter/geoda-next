@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {combineSelection} from '../../apps/shared/selection16.mjs';
+import {combineSelection} from '../../apps/shared/selectionReport.ts';
 
 test('Guerry selections match the original range dialog without opening windows', () => {
   const fixture = name => JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
@@ -16,7 +16,7 @@ test('Guerry selections match the original range dialog without opening windows'
   assert.deepEqual([first,sub,append,missing],[cases[0],cases[1],cases[2],cases[4]]);
   assert.deepEqual(combineSelection(features.length,[],first,'sub'), first);
 });
-import { rangeRequest, saveRequest } from '../../apps/shared/SelectionForm.mjs';
+import { rangeRequest, saveRequest } from '../../apps/shared/SelectionForm.ts';
 
 test('range values preserve equal endpoints and reject malformed input', () => {
   assert.deepEqual(rangeRequest('Month','11','11'),{op:'selection',column:'Month',min:11,max:11});

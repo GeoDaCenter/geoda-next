@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {dialog}=require('electron');
-const textbook=require('./desktop-textbook.cjs');
+const textbook=require('./desktop-textbook.mts').default;
 const {visit33}=require('./visit33.cjs');
 module.exports=args=>textbook(33,h=>visit33({...h,
   async mapDownload(ext,save){

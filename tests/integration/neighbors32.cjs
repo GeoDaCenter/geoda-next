@@ -1,7 +1,7 @@
 // Exercises on the same projects as weights32. The map has a one-hop
 // overlay. Only the Selection Tool's Expand command grows the selection.
 const assert=require('node:assert/strict');
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 
 function create(study,name,id,kind,params){
   study.send({op:'weights22',edit:{action:'create',name,id,kind,params}});
@@ -94,7 +94,7 @@ function oaxaca(study){
   return {first:{...first,ratio:ratio[0]},queenNeighbors:reply.neighbors.length};
 }
 async function renderer(){
-  const {linkedViews}=await import('../../apps/web/linked-views.mjs');
+  const {linkedViews}=await import('../../apps/web/linked-views.ts');
   for(const polygons of [[],[{}]]){
     const linked=linkedViews({rowCount:4,rows:new Float32Array(16),polygons},[{view:[2,0,1]}]);
     linked.update([1],[2,3]);

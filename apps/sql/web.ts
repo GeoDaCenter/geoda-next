@@ -1,9 +1,10 @@
+import map from '../shared/mapinfo208.ts';
 import type {LegacyRecord} from '../shared/types.ts';
 import {vectorRead} from './vector-reader.ts';
-import {readTable} from './tabular65.cjs';
+import {readTable} from './tabular65.ts';
 import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
-import { LIMIT, literal, value, settings, engine } from './common.cjs';
+import { type Snapshot, LIMIT, literal, value, settings, engine } from './common.ts';
 
 type WebConn = duckdb.AsyncDuckDBConnection;
 
@@ -18,8 +19,7 @@ function transfer(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 
 // MapInfo sidecars require directory enumeration that the restricted
 // DuckDB-Wasm VFS cannot provide. Keep the SQL engine's permissions intact.
-async function readMapInfo(files: LegacyRecord,preserveCrs: boolean){
-  const map=require('../shared/mapinfo208.cjs');
+async function readMapInfo(files: {name: string; bytes: Uint8Array<ArrayBuffer>}[],preserveCrs: boolean){
   const fallback=map.header(files);
   const inputs=map.group(files).map(({name,bytes}: { name: string; bytes: BlobPart })=>new File([bytes],'input.'+map.suffix(name)));
   return vectorRead({files:inputs,fallback,preserveCrs});
@@ -54,6 +54,7 @@ export async function createEngine() {
       sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),
       async encodeVector(bytes: BlobPart,target: string){
         const reply=await vectorRead({files:[new File([bytes],'source.gpkg')],target});
+        if(!reply.parts)throw Error('Missing converted output.');
         return reply.parts;
       },
       async output(write: (file: string) => unknown){
@@ -67,7 +68,7 @@ export async function createEngine() {
           return bytes;
         }finally{await db.dropFile(file)}
       },
-      async stage<T>(files: {name: string; bytes: Uint8Array}[], use: (name: string) => T) {
+      async stage<T>(files: {name: string; bytes: Uint8Array}[], use: (name: string) => Promise<T>) {
         const names = [];
         try {
           for (const f of files) {
@@ -79,7 +80,8 @@ export async function createEngine() {
           for (const name of names) await db.dropFile(name);
         }
       },
-      async loadIPC<T>(bytes: Uint8Array, use: (name: string) => T) {
+      async loadIPC<T>(bytes: Snapshot, use: (name: string) => Promise<T>) {
+        if(!(bytes instanceof Uint8Array))throw Error('Expected Arrow bytes.');
         const name = '__input_' + crypto.randomUUID().replaceAll('-', '');
         await conn.insertArrowFromIPCStream(transfer(bytes), { name, create: true });
         try {

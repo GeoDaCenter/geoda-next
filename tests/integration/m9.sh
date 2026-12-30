@@ -9,9 +9,9 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
     cmp tests/reference/box-legacy.json "$out/box-legacy.json"
 fi
 GEODA_CHAPTERS=1 npm run test:link
-node tests/integration/chrome.cjs "$out/web-chapters.json" --chapter-ui
+node tests/integration/chrome.mts "$out/web-chapters.json" --chapter-ui
 python3 tools/m9_gate.py "$out" verify
-node tools/classroom.cjs "$out/ui-classroom.html" "$out/ui-lessons.json"
-node tests/integration/chrome.cjs "$out/ui-guide.json" --classroom --ui-guide
+node tools/classroom.mts "$out/ui-classroom.html" "$out/ui-lessons.json"
+node tests/integration/chrome.mts "$out/ui-guide.json" --classroom --ui-guide
 python3 tools/m9_gate.py "$out" finish
 bash tests/integration/m10-entry.sh "$out"

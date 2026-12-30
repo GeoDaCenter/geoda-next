@@ -3,10 +3,12 @@ import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
-import {schemes,coLegend} from './colocation.cjs';
+import {schemes,coLegend} from './colocation.ts';
 
 type CoFieldsData = LegacyRecord & {
   matches: number[];
+  labels: string[];
+  counts: number[];
   mismatch: string;
 };
 

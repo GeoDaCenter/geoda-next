@@ -1,12 +1,12 @@
 // Project storage is exercised across Wasm, native Rust and native DuckDB.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {project}=require('../../apps/desktop/project.cjs');
+const {project}=require('../../apps/desktop/project.mts');
 const {DuckDBInstance}=require('@duckdb/node-api');
-const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.ts');
 function checkViews(){
-  const {editViews,autoRestore}=require('../../apps/shared/view-state.cjs');
-  const cache=require('../../apps/shared/layer-views.cjs').layerViews();
+  const {editViews,autoRestore}=require('../../apps/shared/view-state.ts');
+  const cache=require('../../apps/shared/layer-views.ts').layerViews();
   const project=(viewIds,active)=>({viewIds,layers:viewIds.map((_,i)=>({name:'same',active:active===i}))});
   const v=[{kind:'matrix',fields:['b','a'],options:{}}];
   const a=project([0,1],0),b=project([0,1],1),reordered=project([1,0],0);
@@ -24,7 +24,7 @@ function checkViews(){
   cache.prune(project([0],0));
   assert.deepEqual(cache.switchTo(project([0],0),b,()=>[]),[]);
   assert.deepEqual(cache.open(reopened),[]);
-  const {fitWindow}=require('../../apps/shared/view-state.cjs');
+  const {fitWindow}=require('../../apps/shared/view-state.ts');
   const area={width:1280,height:720};
   assert.deepEqual(fitWindow({x:1800,y:102,width:498,height:901},area,360,420),
     {x:782,y:0,width:498,height:720});
@@ -71,7 +71,7 @@ function checkViews(){
   assert.throws(()=>attachViews(text,[{...online,options:{basemap:'unlisted'}}]),/Invalid comparison/);
   const plots=[matrix,conditional];
   assert.deepEqual(detachViews(attachViews(text,plots)),{text,views:plots});
-  const {conditionalFields,conditionalNames}=require('../../apps/shared/view-state.cjs');
+  const {conditionalFields,conditionalNames}=require('../../apps/shared/view-state.ts');
   assert.deepEqual(conditionalFields(conditionalNames(conditional),conditional.options),conditional.fields);
   for(const bad of [{...matrix,fields:['x','x']},{...matrix,fields:['x']},{...conditional,fields:['x']},
     ...[{facet:'script'},{colorCuts:[1,1]},{colorCuts:['1',2]},{vm:'none'},{vk:88},

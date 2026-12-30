@@ -5,19 +5,19 @@ import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import {usePlotText} from './locale.tsx';
-import {autoRestore} from './view-state.cjs';
-import {treeDefaults,regionSpec,regionKinds,treeWeights,treePayload} from './regionalViews.cjs';
+import {autoRestore} from './view-state.ts';
+import {treeDefaults,regionSpec,regionKinds,treeWeights,treePayload} from './regionalViews.ts';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
 import {TwinTrees123} from './TwinTrees123.tsx';
-import {edgeId123} from './cuts123.mjs';
+import {edgeId123} from './cuts123.ts';
 import {FurtherCuts119} from './FurtherCuts119.tsx';
 import {TreeSteps33} from './TreeSteps33.tsx';
-import {expandedColumns,periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel} from './periods.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {regionalText} from './Partition18.tsx';
 import {weightsChoices,RegionWeights,RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields} from './Spatial21.tsx';
 import {transforms,Dendrogram} from './Hierarchy18.tsx';
-import {clusterSwatch as swatch} from './clusterViews.cjs';
+import {clusterSwatch as swatch} from './clusterViews.ts';
 import {buildGeometry} from './Models.tsx';
 
 type Regional21Data = StudyData & {

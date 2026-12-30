@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { toolPreview } from '../../apps/shared/DataTools.mjs';
-import { rowSlots } from '../../apps/shared/SqlRows.mjs';
+import { toolPreview } from '../../apps/shared/table-preview.ts';
+import { rowSlots } from '../../apps/shared/SqlRows.ts';
 
 const input = {
   sourceKeys: ['01', '02', '03', '04'],

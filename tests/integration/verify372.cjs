@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {connection}=require('../../apps/shared/database-reader.cjs');
+const {connection}=require('../../apps/shared/database-reader.mts');
 async function verify(){
   const sql=connection({host:'127.0.0.1',port:'49632',database:'postgres',user:'writer333',password:'fixture-only-333'},true);
   try{

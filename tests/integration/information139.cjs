@@ -5,7 +5,7 @@ const {check,send,write,run}=engine;
 const close=(a,b)=>assert(Number.isFinite(a)&&Math.abs(a-b)<1e-11,a+' vs '+b);
 const canonical=v=>v.map(g=>v.indexOf(g));
 (async()=>{
-  const {information139}=await import('../../apps/shared/information139.mjs');
+  const {information139}=await import('../../apps/shared/mutualInformation.ts');
   const specs=Object.fromEntries(Object.keys(ref.pairs).map(key=>{
     const [origin,target]=key.split('-');
     return [key,{model:'cluster_tool',method:'validity22',x:ref.fields,options:{origin,target,k:12}}];

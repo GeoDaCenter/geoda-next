@@ -2,7 +2,7 @@
 
 [English](textbook.en.md) · [文档首页](README.md)
 
-由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
+由 `node tools/textbook.mts write` 根据教材目录和已归档的验收报告生成。
 
 共 698 个目录编号，含章标题、理论内容和操作小节。其中 615 个在本轮验收报告中被明确引用。每个编号只计一次。
 

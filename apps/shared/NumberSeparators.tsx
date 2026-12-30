@@ -1,18 +1,22 @@
+import {isRecord} from './guards.ts';
 type Separators = ReturnType<typeof systemSeparators>;
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {displayValue,validSeparators as valid,systemSeparators} from './Variable17.mjs';
+import {displayValue,validSeparators as valid,systemSeparators} from './variable-format.ts';
 
 const preference='geoda.table.separators';
-export function readSeparators(){
+export function readSeparators():Separators|null{
   try{
-    const saved=JSON.parse(localStorage.getItem(preference)??'null');
+    const saved:unknown=JSON.parse(localStorage.getItem(preference)??'null');
     if(saved==='system')return systemSeparators();
-    if(saved&&valid(saved))return saved;
+    if(isRecord(saved)&&typeof saved.decimal==='string'&&typeof saved.thousands==='string'){
+      const value={decimal:saved.decimal,thousands:saved.thousands};
+      if(valid(value))return value;
+    }
   }catch{}
   return null;
 }
-export function NumberSeparators({initial,apply,close}: { initial: Separators; apply: (value: Separators) => void; close: () => void }){
+export function NumberSeparators({initial,apply,close}: { initial: Separators|null; apply: (value: Separators) => void; close: () => void }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);
   const [value,update]=useState(()=>initial||systemSeparators());

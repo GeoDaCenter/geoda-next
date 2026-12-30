@@ -20,7 +20,7 @@ app.on('web-contents-created',(_,wc)=>{
   wc.on('console-message',(_,level,msg)=>{if(level>=2)console.error(msg)});
 });
 dialog.showErrorBox=(title,error)=>{throw Error(title+' '+error)};
-require('../../apps/desktop/main.cjs');
+require('../../dist/desktop/main.cjs');
 const page=kind=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/index.html'+(kind?'?dialog='+kind:'')));
 const js=(w,code)=>w.webContents.executeJavaScript(code);
 async function wait(f,name){

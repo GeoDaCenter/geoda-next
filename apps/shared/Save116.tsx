@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.tsx';
-import {outputTypes} from './time-export.mjs';
+import {outputTypes} from './time-export.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 
@@ -15,7 +15,7 @@ export function Save116({preset,panel,results,close,epoch,revision,write}: {
   close: () => void;
   epoch: number|string;
   revision: number|string;
-  write: (value: LegacyRecord) => void;
+  write: (value: LegacyRecord) => Promise<LegacyRecord>;
 }){
   const t=usePlotText();
   const ref=useRef<HTMLDialogElement>(null);
@@ -41,6 +41,7 @@ export function Save116({preset,panel,results,close,epoch,revision,write}: {
         checkTarget(target,base);
         const {batch}=await panel.encode('postgis',write);
         if(!ref.current?.open)return;
+        if(!batch)throw Error('Invalid database export.');
         const message=await writeDatabase(create,epoch,revision,target,base,batch);
         setTarget(null);
         notify(t('Created table')+' '+message+' '+t('rows'));
@@ -50,6 +51,7 @@ export function Save116({preset,panel,results,close,epoch,revision,write}: {
         download(panel.file(format),format);
       }else{
         const {bytes,extension}=await panel.encode(format,write);
+        if(!bytes||!extension)throw Error('Invalid panel export.');
         if(!ref.current?.open)return;
         if(window.study?.saveTime){
           const result=await window.study.saveTime({name:base,epoch,rev:revision,bytes,extension});

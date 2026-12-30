@@ -39,7 +39,8 @@ def assemble(folder):
     # This copy is private to the new bundle. Electron otherwise runs its
     # development launcher before looking for the packaged app entry.
     (app.parent/"default_app.asar").unlink()
-    run("node", "apps/sql/build.cjs", "--native")
+    run("npm", "run", "build:desktop")
+    run("node", "apps/sql/build.mts", "--native")
     for module in ("node-api", "node-bindings", "node-bindings-darwin-arm64"):
         folder = Path("node_modules/@duckdb") / module
         shutil.copytree(ROOT / folder, app / folder)
@@ -50,17 +51,20 @@ def assemble(folder):
     for asset in ("node.js","LICENSE","dist/package/gdal3.node.js","dist/package/gdal3WebAssembly.wasm","dist/package/gdal3WebAssembly.data"):
         (app/gdal/asset).parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT/gdal/asset,app/gdal/asset)
-    # Standalone UMD distribution, no transitive Node dependencies.
-    arrow=Path("node_modules/apache-arrow/Arrow.es2015.min.js")
-    (app/arrow).parent.mkdir(parents=True,exist_ok=True)
-    shutil.copy2(ROOT/arrow,app/arrow)
+    # Ship the same named Arrow exports as the ESM imports in the workers.
+    # The browser entry bundles without Node streams or extra runtime packages.
+    arrow = app / "node_modules/apache-arrow"
+    arrow.mkdir(parents=True, exist_ok=True)
+    run("node_modules/.bin/esbuild", "node_modules/apache-arrow/Arrow.dom.mjs",
+        "--platform=browser", "--bundle", "--minify", "--format=esm",
+        "--outfile=" + str(arrow / "index.mjs"))
+    (arrow / "package.json").write_text(json.dumps({"main":"./index.mjs"}))
     samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())
     demo = [f"assets/demo/{name}.geojson" for name in
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
-    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.ts", "dist/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
-                    "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
-                    "apps/shared/*.mjs",
-                    "tools/map-mcp.cjs","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
+    for pattern in ["apps/shared/*.mts", "apps/shared/*.ts", "apps/desktop/*.mts", "dist/desktop/*.cjs", "dist/request53.js", "apps/shared/*.json", "apps/sql/*.ts", "apps/sql/vector-export-node.mts", "apps/sql/native.mts", "apps/shared/package.json", "apps/sql/package.json", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
+                    "apps/desktop/*.html","apps/desktop/table.css",
+                    "tools/map-mcp.mts","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)
@@ -69,8 +73,8 @@ def assemble(folder):
     # Exercise the packaged command graph before signing. In particular,
     # the toolbar bundle does not cover the main process's ESM dependencies.
     subprocess.run(["node", "--input-type=module", "-e", """
-        import {workspaceTools} from './apps/shared/workspaceCommands.mjs';
-        import {mapTools} from './apps/shared/mapCommands.mjs';
+        import {workspaceTools} from './apps/shared/workspaceCommands.ts';
+        import {mapTools} from './apps/shared/mapCommands.ts';
         if (!workspaceTools.some(t => t.name === 'geoda_workspace_state') || !mapTools.length)
             throw Error('Incomplete MCP tools');
         console.log('PASS packaged MCP tools', workspaceTools.length, mapTools.length);

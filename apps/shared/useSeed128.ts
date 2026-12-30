@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
-import {read128,observe128,ranges128} from './preferences128.mjs';
+import {read128,observe128,ranges128} from './randomization.ts';
 
-function local(o: {fixed:boolean,seed:number}){
+function local(o: ReturnType<typeof read128>){
   return {fixed:o.fixed,seed:String(o.seed),ranges:String(ranges128(o))};
 }
 export function useSeed128(){

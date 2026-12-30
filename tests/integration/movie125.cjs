@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
 const fixture='d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c';
 async function main(){
-  const {movieFrame,manualFrame,nextFrame}=await import('../../apps/shared/statmaps19.mjs');
+  const {movieFrame,manualFrame,nextFrame}=await import('../../apps/shared/statmaps19.ts');
   const app=localAnalysis(process.argv[2],'Ceara',{fixture,revision:'I §5.5 • Map Movie'});
   const data=JSON.parse(fs.readFileSync('assets/demo/Ceara.geojson')).features;
   const field=(i,f)=>data[i].properties[f];

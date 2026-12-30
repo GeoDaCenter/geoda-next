@@ -1,15 +1,15 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { coordinateNames, coordinateError, gridProblem, parseGrid } from './Shape17.mjs';
+import { coordinateNames, coordinateError, gridProblem, parseGrid } from './shape-input.ts';
 import { CrsOptions } from './Csv.tsx';
 import { PointPreview } from './PointPreview.tsx';
 import {usePlotText} from './locale.tsx';
 import {Export17} from './Export17.tsx';
-import {spatialFiles} from './DataTools.mjs';
+import {spatialFiles} from './table-preview.ts';
 import {initialLayer} from './Database45.tsx';
 import type {Database45LayerItem} from './Database45.tsx';
-import { readExtent } from './Bounds77.mjs';
+import { readExtent } from './Bounds77.ts';
 
 export type Shape17Preset = {
   shape: {kind: string; bounds: number[]; epsg: number; rows: number; columns: number};
@@ -235,7 +235,7 @@ export function ShapeDialog({kind,stats,page,client,close,preset}: {
     } catch(e) {setAsciiName('');setBounds(['','','','']);setError(errorMessage(e));}
     finally {setBusy(false);}
   }
-  const variable=(id: string,label: string,value: number,change: (name: string) => void)=>(
+  const variable=(id: string,label: string,value: string,change: (name: string) => void)=>(
     <label>{t(label)}
       <select size={8} id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
         <option value="">{t('Choose variable…')}</option>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {key128,defaults128,read128,save128,observe128,ranges128} from '../../apps/shared/preferences128.mjs';
+import {key128,defaults128,read128,save128,observe128,ranges128} from '../../apps/shared/randomization.ts';
 
 function profile(){
   const host=new EventTarget(),map=new Map();

@@ -1,6 +1,6 @@
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
-import {groupOf} from './time20.mjs';
+import {groupOf} from './periods.ts';
 
 type MapPeriodsTime = LegacyRecord & {
   labels: string[];
@@ -15,7 +15,7 @@ type MapPeriodsOptions = LegacyRecord & {
 };
 
 type MapPeriodsPeriod = LegacyRecord & {
-  group: LegacyRecord & {fields: string[]; name: string};
+  group?: LegacyRecord & {fields: string[]; name: string};
   method: string;
   field: string;
   synced: boolean;
@@ -32,10 +32,10 @@ export function mapPeriods(fields: string[],time: MapPeriodsTime|undefined,optio
     const syncKey=i?'syncSecond':'sync',referenceKey=i?'secondReference':'reference';
     const group=groupOf(time,source);
     const synced=Boolean(group&&options[syncKey]);
-    const field=synced?group.fields[time!.index]:source;
+    const field=synced&&group?group.fields[time!.index]:source;
     const method=i&&options.secondary||options.style;
     const profile=profiles.find(p=>'custom:'+p.title===method);
-    const reference=method!=='unique'&&!method?.startsWith('custom:')&&group?.fields.includes(options[referenceKey])?
+    const reference=method!=='unique'&&!method?.startsWith('custom:')&&group?.fields.includes(options[referenceKey]??'')?
       options[referenceKey]:undefined;
     const label=group?group.name+' ('+time!.labels[group.fields.indexOf(field)]+')':field;
     return {source,group,syncKey,referenceKey,synced,field,method,reference,profile,label};

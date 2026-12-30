@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const {createTable}=require('../../apps/shared/database-writer.cjs');
-const {readDatabase,connection}=require('../../apps/shared/database-reader.cjs');
+const {createTable}=require('../../apps/shared/database-writer.mts');
+const {readDatabase,connection}=require('../../apps/shared/database-reader.mts');
 async function test(){
   const account={host:'127.0.0.1',port:'49632',database:'postgres',user:'writer333',password:'fixture-only-333'};
   const table='地名.测"试',columns=[{name:'id',numeric:true,type:'INTEGER'},{name:'名字'}];

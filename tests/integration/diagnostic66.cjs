@@ -22,7 +22,7 @@ function close(v,w,eps=1e-10){
   maxError=Math.max(maxError,err);checked++;
 }
 (async()=>{
-const {pairInspector}=await import('../../apps/shared/pairs66.mjs');
+const {pairInspector}=await import('../../apps/shared/pairs66.ts');
 const report={passed:true,fixture:hash(geo),cases:{},n,x};
 for(const [id,spec] of Object.entries(specs)){
   const {result:r}=send({op:'study',epoch,spec});

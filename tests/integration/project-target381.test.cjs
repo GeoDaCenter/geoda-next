@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {destination,revision,suggested,publish,explain}=require('../../apps/desktop/project-target.cjs');
-const {localSource}=require('../../apps/desktop/recent101.cjs');
+const {destination,revision,suggested,publish,explain}=require('../../apps/desktop/project-target.mts');
+const {localSource}=require('../../apps/desktop/recent101.mts');
 test('project picker and commit protect local DuckDB files',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gda381-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));

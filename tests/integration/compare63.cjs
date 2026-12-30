@@ -14,7 +14,7 @@ if(process.argv[3]==='--labels'){
   fs.writeFileSync(path.join(out,'labels63.json'),JSON.stringify({fixture:ref.sha256,labels}));
   process.exit(0);
 }
-const {pair63,example63,match63}=require('../../apps/shared/validity63.mjs');
+const {pair63,example63,match63}=require('../../apps/shared/validity63.ts');
 const base=require('../reference/validity63-legacy.json');
 const next=require('../reference/validity63-next.json');
 const names=['kmeans','ward','skater','schc','redcap','azp','init','maxp'];

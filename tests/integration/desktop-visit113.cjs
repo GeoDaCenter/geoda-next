@@ -1,7 +1,7 @@
 const {Menu,dialog}=require('electron');
 const path=require('node:path');
 const {visit113}=require('./visit113.cjs');
-module.exports=require('./desktop-textbook.cjs')(113,h=>visit113({...h,
+module.exports=require('./desktop-textbook.mts').default(113,h=>visit113({...h,
   async file(ext,run){
     const original=dialog.showOpenDialog;
     let once=false;

@@ -30,7 +30,7 @@ async function mapBrush({call,toolbar,menu}){
   }
   if(menu){
     const choose=[];
-    const items=require('../../apps/shared/Brush17.cjs').popupTemplate({map:true,shape:'circle',profiles:[{title:'Circle'}]},id=>choose.push(id),'zh');
+    const items=require('../../apps/shared/brush-menu.ts').popupTemplate({map:true,shape:'circle',profiles:[{title:'Circle'}]},id=>choose.push(id),'zh');
     const sub=items[0].submenu;
     if(items[0].label!=='选择形状'||sub.map(s=>s.label).join()!=='矩形,圆形,线段'||!sub[1].checked||
       !items.some(it=>it.submenu?.some(s=>s.id==='brush-custom-0'&&s.label==='Circle')))throw Error('Popup labels');

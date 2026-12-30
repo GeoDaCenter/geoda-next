@@ -10,7 +10,7 @@ const {createHash}=require('node:crypto');
 const out=process.argv[2],files={};
 const weights=options=>({model:'weights22',options});
 async function test(){
-  const {spaceTimeRow}=await import('../../apps/shared/weights32.mjs');
+  const {spaceTimeRow}=await import('../../apps/shared/weights32.ts');
   const study=localAnalysis(out,'ItalyBanks',{fixture:source.sha256,revision:source.revision});
   const meter={method:'knn',k:6,fields:['COORD_X','COORD_Y'],family:'inverse'};
   const km={...meter,fields:['XKM','YKM']};

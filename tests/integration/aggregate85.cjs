@@ -2,9 +2,9 @@
 // grouping of the 77 Chicago communities. Verify the exported files too.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
-const {groups}=require('../../apps/shared/group17.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
+const {groups}=require('../../apps/shared/aggregate.ts');
 const {read85}=require('./aggregate-files85.cjs');
 const out=process.argv[2],source='assets/demo/ChicagoCCA.geojson',raw=fs.readFileSync(source);
 fs.mkdirSync(out,{recursive:true});

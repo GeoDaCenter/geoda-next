@@ -3,8 +3,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),{join}=require('node:path');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {project}=require('../../apps/desktop/project.cjs');
-const {viewState}=require('../../apps/shared/view-state.cjs');
+const {project}=require('../../apps/desktop/project.mts');
+const {viewState}=require('../../apps/shared/view-state.ts');
 const reference=require('../reference/density30-classic.json');
 
 async function create(out){

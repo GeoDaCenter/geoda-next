@@ -24,7 +24,7 @@ type BubbleSettingsLegendItem = {
 
 type BubbleSettingsSpec = {
   theme: {field: string; legend: BubbleSettingsLegendItem[]};
-  style: LegacyRecord;
+  style: import('./palette106.ts').MapStyle;
 };
 
 type BubbleSettingsStyle = {

@@ -41,7 +41,7 @@ async function csvTypes({call,toolbar,drive,menu,table=toolbar,exportFormat}){
     await table(()=>document.querySelector('#export-cancel').click());
     await wait(()=>table(()=>!document.querySelector('#export-dialog')));
   }
-  const zip=require('../../apps/shared/archive82.cjs').directory(Uint8Array.from(atob(archive),c=>c.charCodeAt(0)),'CSV ZIP');
+  const zip=require('../../apps/shared/archive82.ts').directory(Uint8Array.from(atob(archive),c=>c.charCodeAt(0)),'CSV ZIP');
   const text=async file=>decoder.decode(await zip.read('features.'+file));
   const data=await text('csv'),types=(await text('csvt')).trim().split(',');
   const lines=data.trim().split(/\r?\n/),header=lines[0].split(',');

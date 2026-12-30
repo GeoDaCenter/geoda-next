@@ -1,7 +1,7 @@
 const {dialog,Menu}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit97}=require('./visit97.cjs');
-module.exports=require('./desktop-textbook.cjs')(97,h=>visit97({
+module.exports=require('./desktop-textbook.mts').default(97,h=>visit97({
   ...h,async command(id){
     if(id.startsWith('map-'))return h.open(id);
     Menu.getApplicationMenu().getMenuItemById(id).click();

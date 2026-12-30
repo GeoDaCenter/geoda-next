@@ -56,7 +56,7 @@ async function dbfWidths({call,toolbar,menu,table=toolbar,capture,save,reopen,ex
     await wait(()=>table(()=>!!document.querySelector('#export-save:enabled')));
     const base64=await exportFormat(filename+(type==='dbf'?'.dbf':'.zip'),wait);
     const file=Uint8Array.from(atob(base64),v=>v.charCodeAt(0));
-    const data=type==='dbf'?file:(await require('../../apps/shared/archive82.cjs').readShapeZip(file)).dbf;
+    const data=type==='dbf'?file:(await require('../../apps/shared/archive82.ts').readShapeZip(file)).dbf;
     const d=new DataView(data.buffer,data.byteOffset,data.length);
     const header=d.getUint16(8,true),stride=d.getUint16(10,true),decoder=new TextDecoder();
     let start=1;

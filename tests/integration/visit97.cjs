@@ -1,7 +1,7 @@
 // One CSV opened in Table mode, saved once per source plane. Exercise the
 // actual menus and validate source defaults before any manual corrections.
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
-const {parseCRS}=require('../../apps/shared/export-crs17.cjs');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
+const {parseCRS}=require('../../apps/shared/export-crs17.ts');
 const {csvTable17}=require('./shape17.cjs');
 async function drive97(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));

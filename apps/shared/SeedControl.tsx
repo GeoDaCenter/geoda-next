@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord} from './types.ts';
+import type {RandomizationDraft} from './randomization.ts';
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {read128,save128} from './preferences128.mjs';
+import {read128,save128} from './randomization.ts';
 
 // Explicit UI edits set the profile default. Restoring a saved fit and
 // supplying a seed through the tool API never write to the user's profile.
@@ -15,7 +15,7 @@ export function SeedControl({fixed,seed,onFixed,onSeed}: {
   const t=usePlotText();
   const dialog=useRef<HTMLDialogElement>(null),input=useRef<HTMLInputElement>(null);
   const [draft,setDraft]=useState(''),[error,fail]=useState('');
-  function persist(change: LegacyRecord){
+  function persist(change: Partial<RandomizationDraft>){
     try{
       fail('');
       return save128({...read128(),...change});

@@ -3,16 +3,16 @@ import React from 'react';
 
 type Calculation96Profile = {
   groups: [number, number[]][];
-  stats: Record<string, number>;
+  stats: Record<string, number|null> & {n: number};
   missing: number[];
-  part: string;
+  part: string|null;
   low: number[];
   high: number[];
   emptyDate: boolean;
 };
 
 
-const number=(v: number)=>v==null?'—':v.toLocaleString('en-US',{maximumSignificantDigits:6});
+const number=(v: number|null)=>v==null?'—':v.toLocaleString('en-US',{maximumSignificantDigits:6});
 const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 function label(part: string,value: number,t: (text: string) => string){

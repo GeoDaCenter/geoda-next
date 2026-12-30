@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
-import {movieFrame,nextFrame,moveItem,circleLayout,matchLegend} from '../../apps/shared/statmaps19.mjs';
+import {movieFrame,nextFrame,moveItem,circleLayout,matchLegend} from '../../apps/shared/statmaps19.ts';
 
 const dir=process.argv[2];
 const file='assets/demo/Ceara.geojson';

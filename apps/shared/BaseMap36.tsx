@@ -2,8 +2,8 @@ import type {LegacyRecord} from './types.ts';
 // Map toolbar and context menu share this GeoDa §4.5.3 configuration.
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {onlineThemes} from './mapCommands.mjs';
-import {defaultBase} from './baseMenu.cjs';
+import {onlineThemes} from './mapCommands.ts';
+import {defaultBase} from './baseMenu.ts';
 import {createPortal} from 'react-dom';
 
 export type BaseMap36Project = LegacyRecord & {

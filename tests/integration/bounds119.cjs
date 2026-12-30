@@ -6,7 +6,7 @@ const {check,write,send,rows}=engine;
 const pair=([i,j])=>Math.min(i,j)*rows.length+Math.max(i,j);
 const canonical=a=>a.map(g=>a.indexOf(g));
 (async()=>{
-  const {inspectCuts119}=await import('../../apps/shared/bounds119.mjs');
+  const {inspectCuts119}=await import('../../apps/shared/bounds119.ts');
   const specs=Object.fromEntries(Object.entries(ref.cases).map(([k,c])=>[k,{
     model:'cluster_tool',method:'regional21',x:fields,options:c.options
   }]));

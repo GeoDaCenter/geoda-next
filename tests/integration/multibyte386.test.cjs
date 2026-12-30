@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {reviewText,textEdit}=require('../../apps/shared/recode.cjs');
-const {inverse}=require('../../apps/shared/multibyte.cjs');
+const {reviewText,textEdit}=require('../../apps/shared/recode.ts');
+const {inverse}=require('../../apps/shared/multibyte.ts');
 
 test('Recover uniquely reversible East Asian sequences without best-fit substitutions',()=>{
   const cases=[

@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {panelCSV} from '../../apps/shared/panel20.mjs';
+import {panelCSV} from '../../apps/shared/panel20.ts';
 
 const dir=process.argv[2],file='assets/demo/Oaxaca.geojson';
 const geo=readFileSync(file),rows=JSON.parse(geo).features;

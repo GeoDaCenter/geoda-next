@@ -90,8 +90,8 @@
 
 ```sh
 python3 docs/next/check.py
-node tools/textbook.cjs check
-node tools/teaching-audit.cjs
+node tools/textbook.mts check
+node tools/teaching-audit.mts
 node_modules/.bin/tsc --strict --noEmit --target es2020 --module esnext --moduleResolution bundler docs/next/contracts/*.ts
 node --experimental-strip-types docs/next/contracts/selection.test.ts
 # 修改 work.json 后重新生成任务板

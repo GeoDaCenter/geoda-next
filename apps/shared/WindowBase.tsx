@@ -2,10 +2,10 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {mapLayout} from './geometry18.mjs';
+import {mapLayout} from './geometry-layout.ts';
 import {BaseMap36} from './BaseMap36.tsx';
 import {OnlineMap,keyFor} from './onlineMap.tsx';
-import {onlineThemes} from './view-state.cjs';
+import {onlineThemes} from './view-state.ts';
 
 type WindowBaseTiles = {
   palette: {water: number[]; land: number[]; river: number[]};
@@ -43,6 +43,7 @@ type WindowBaseStyle = Omit<WindowBaseOpts, 'basemap'> & {
 };
 
 type WindowBaseFrame = {
+  image: CanvasImageSource;
   key: string;
   bounds: number[];
   url: string;
@@ -87,7 +88,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
   const projected=enabled||overlays;
-  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline as {points: number[][]; outlines: number[][]; rings: number[][]},projected),[outline,projected,viewportExtent]);
+  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline as Parameters<typeof mapLayout>[0],projected),[outline,projected,viewportExtent]);
   // In an independent map keep geometry in its original layout, but fetch
   // the basemap for the whole displayed rectangle, including wide margins.
   const frameBox=useMemo(()=>{
@@ -100,7 +101,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const extent=frameBox?.extent??layout.extent;
   const project=useMemo(()=>{
     if(!single)return null;
-    const [x,y,w,h]=extent||mapLayout(outline as {points: number[][]; outlines: number[][]; rings: number[][]},true).extent!,t=Math.PI/8;
+    const [x,y,w,h]=extent||mapLayout(outline as Parameters<typeof mapLayout>[0],true).extent!,t=Math.PI/8;
     return {baseMap:enabled?style:null,background:enabled,coverage:enabled,
       mapLibreCoverage:x>=-t&&x+w<=t&&y>=-4*t&&y+h<=-t,
       layers:[{active:true,opacity:1}],mapExtent:extent,camera:[.5,.5,1]};

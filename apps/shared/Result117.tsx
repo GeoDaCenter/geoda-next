@@ -1,7 +1,7 @@
 import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
-import {typeNames} from './Variable17.mjs';
+import {typeNames} from './variable-format.ts';
 
 export function InsertPosition({id,fields,position,choose}: {
   id: string;

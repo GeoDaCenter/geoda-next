@@ -2,7 +2,7 @@
 // calculations and the applicable archived C++ results, then inspect terms.
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 const source=require('../reference/weightlab35-legacy.json');
 const legacy=source.ItalyBanks;
 const {rows,same,check,run,send,write}=localAnalysis(process.argv[2],'ItalyBanks',

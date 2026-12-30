@@ -18,7 +18,7 @@ run('bash', [
   'tools/cargo.sh', 'test', '--release', '--locked', '-p', 'geoda-plot-core',
   '--test', 'cluster_scale', '--', '--nocapture',
 ]);
-run(process.execPath, ['tests/integration/chrome.cjs', path.join(dir, 'browser.json'), '--cluster-scale']);
+run(process.execPath, ['tests/integration/chrome.mts', path.join(dir, 'browser.json'), '--cluster-scale']);
 const read = (name) => fs.readFileSync(path.join(dir, name));
 const { csv, rows, worker, models } = JSON.parse(read('browser.json'));
 assert.equal(rows, 100000);

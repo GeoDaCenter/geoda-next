@@ -1,11 +1,11 @@
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
-import {groupOf} from './time20.mjs';
+import {groupOf} from './periods.ts';
 import {TimeOperands32} from './Table32.tsx';
 import { Lag22, RateWeights22 } from './Lag22.tsx';
-import { calculatorRates } from './rates19.cjs';
+import { calculatorRates } from './rateCalculations.ts';
 import {usePlotText} from './locale.tsx';
-import { operations,specialDefaults,dateDefaults } from './Calculator17.mjs';
+import { operations,specialDefaults,dateDefaults } from './calculator-operations.ts';
 
 type Calculator17Fields = LegacyRecord & {
   name: string;
@@ -135,7 +135,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
         </select>
       </label>;
   function describe(key: 'x'|'y',constant: string){
-    const group=settings[key+'All']&&groupOf(stats.time??stats.theme?.time,settings[key]);
+    const group=!!settings[key+'All']&&groupOf(stats.time??stats.theme?.time,settings[key]);
     return group?group.name+' ('+t('All Times')+')':settings[key]||constant||'…';
   }
   const left=describe('x',a),right=describe('y',b);

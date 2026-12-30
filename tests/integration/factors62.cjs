@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {x}=require('./banks17.cjs');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {symmetric2,transform2,factors}=require('../../apps/shared/factors62.mjs');
+const {symmetric2,transform2,factors}=require('../../apps/shared/factors62.ts');
 const fixture='77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168';
 const {rows,check,write}=localAnalysis(process.argv[2],'ItalyBanks',{fixture});
 const columns=Object.fromEntries(x.map(f=>[f,rows.map(row=>row[f])]));

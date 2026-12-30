@@ -1,31 +1,32 @@
+import type {ClusterId} from './validity63.ts';
 import type {Hierarchy18Data} from './Hierarchy18.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {match63,pair63} from './validity63.mjs';
+import {match63,pair63} from './validity63.ts';
 import {Information139} from './Information139.tsx';
 import {Pooled131} from './Pooled131.tsx';
 import {Connectivity95} from './Connectivity95.tsx';
 import {Counts63,Matrix63,SaveMatch63} from './Validation63.tsx';
 import {Regions} from './Advanced.tsx';
-import {clusterSwatch as swatch} from './clusterViews.cjs';
+import {clusterSwatch as swatch} from './clusterViews.ts';
 import {MapHost} from './MapWindow.tsx';
-import {validationReportFile} from './indicatorViews.cjs';
+import {validationReportFile} from './indicatorViews.ts';
 import {ValidationSummary,validationText} from './ValidationSummary.tsx';
 import {regionInputs,RegionFields,regionStyle,RegionWeights,cearaFields,cearaExample} from './Spatial21.tsx';
 
 import {usePlotText} from './locale.tsx';
 import {clusterPages} from './ClusterPages.tsx';
 import {SaveHierarchy} from './Hierarchy18.tsx';
-import {autoRestore} from './view-state.cjs';
-import {expandedColumns,periodLabel} from './time20.mjs';
-import {indicatorIds,indicatorSpec,indicatorKeys,column,indicators} from './indicatorViews.cjs';
+import {autoRestore} from './view-state.ts';
+import {expandedColumns,periodLabel} from './periods.ts';
+import {indicatorIds,indicatorSpec,indicatorKeys,column,indicators} from './indicatorViews.ts';
 
 export type Validity22Result = {
   origin: Validity22Part;
   target: Validity22Part;
-  matrix?: {columns: Validity22ColItem[][]; additional: Validity22Part[]};
+  matrix?: {columns: Validity22Result['comparison'][][]; additional: Validity22Part[]};
   comparison: Validity22ColItem & {
     counts: number[][];
     mi: number;
@@ -48,7 +49,7 @@ type Validity22Part = {
     max: number;
   };
   detail: Validity22DetailItem[];
-  ids: string[];
+  ids: ClusterId[];
   sizes: number[];
   values: number[];
   connected: boolean;
@@ -89,11 +90,6 @@ type Validity22Settings = {
   origin: string;
   inspectConnectivity: boolean;
   target: string;
-};
-
-type ValidationReportOptions = {
-  mapIndex: number;
-  inspectConnectivity: boolean;
 };
 
 type ValidationOptions = {
@@ -221,10 +217,10 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
       </div>
       {[a,b].map((p,k)=><section key={k} hidden={k!==mapIndex}>
         <h3 style={{color:colors[k]}}>{t(k?'Target':'Origin')} · {title(k?o.target:o.origin)}</h3>
-        <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,mode,onSelect,onPreview,onCancel}} selected={active}
+        <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids.map(String)]}} {...{data,mode,onSelect,onPreview,onCancel}} selected={active}
           values={k&&mask?masked:p.values} pointColors={(k&&mask?masked:p.values).map((v: number)=>v?swatch(v-1):'#ffffff')}/>
         <div className="legend22">
-          {p.ids.map((id: string,i: number)=>{
+          {p.ids.map((id: ClusterId,i: number)=>{
             const count=k&&mask?sizes[i]:p.sizes[i];
             return <button key={id} data-cluster={k+'-'+i} disabled={!count}
                 onClick={e=>k?mask?onSelect?.(matchedSlots(i),mode(e)):select(null,i,e):select(i,null,e)}>
@@ -238,7 +234,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     <div className="top21">
       <label>{t('Origin cluster')}
         <select value={focus} data-match-origin="" onChange={e=>setFocus(+e.target.value)}>
-          {a.ids.map((id: string,i: number)=><option value={i} key={id}>{id} ({a.sizes[i]})</option>)}
+          {a.ids.map((id: ClusterId,i: number)=><option value={i} key={id}>{id} ({a.sizes[i]})</option>)}
         </select>
       </label>
       <button data-mask="" aria-pressed={mask} onClick={()=>{setMask(!mask);showMap(1)}}>{t(mask?'Show all targets':'Map matching categories')}</button>
@@ -246,7 +242,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     </div>
     <details>
       <summary>{t('Select clusters to compare')}</summary>
-      <div className="legend22">{a.ids.map((id: string,i: number)=><label key={id}>
+      <div className="legend22">{a.ids.map((id: ClusterId,i: number)=><label key={id}>
         <input type="checkbox" data-origin-check={i} checked={checked.includes(i)}
           disabled={checked.length===1&&i===focus} onChange={e=>{
             check(e.target.checked?[...checked,i]:checked.filter(k=>k!==i));
@@ -258,7 +254,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     <div style={{overflowX:'auto'}}>
       <table className="matrix22">
         <thead><tr><th>{t('Origin ↓')}</th>
-          {b.ids.map((v: string,j: number)=><th key={v}><button onClick={e=>select(null,j,e)}>{dot(j)}{v}</button></th>)}<th>N</th></tr>
+          {b.ids.map((v: ClusterId,j: number)=><th key={v}><button onClick={e=>select(null,j,e)}>{dot(j)}{v}</button></th>)}<th>N</th></tr>
         </thead>
         <tbody>{c.counts.map((row: number[],i: number)=><tr key={i}>
           <th><button aria-pressed={checked.includes(i)} onClick={e=>select(i,null,e)}>{dot(i)}{a.ids[i]}</button></th>
@@ -278,7 +274,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
 function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   title: (value:string)=>string;
   r: Validity22Result;
-  o: ValidationReportOptions;
+  o: ValidationOptions;
   data: Validity22Data;
   run: RunModel;
   update: (value: LegacyRecord) => void;
@@ -299,15 +295,15 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   return <>
     {o.inspectConnectivity&&<Connectivity95 index={o.mapIndex} key={o.mapIndex} result={r} {...{labels,data,mode,mapStyle,showMap,...link}}/>}
     {r.matrix&&<Matrix63 result={r} labels={labels} current={pair} choose={v=>{pick(v);setRates(false);update({mapIndex:v[0]})}}/>}
-    {r.target?<ValidityResults title={title} key={pair.join('-')} result={pair63(r,...pair)}
+    {r.target?<ValidityResults title={title} key={pair.join('-')} result={pair63(r,pair[0],pair[1])}
       settings={{inspectConnectivity:o.inspectConnectivity,origin:indicatorKeys(o)[pair[0]],target:indicatorKeys(o)[pair[1]]}}
       pooled={setRates} mapIndex={pair.indexOf(o.mapIndex)} showMap={(i: number)=>showMap(pair[i])}
       hideMap={o.inspectConnectivity||rates} {...{mapStyle,data,run,...link}}/>:<>
         <h3>{t('Spatial Validation')} · {labels[0]}</h3>
         <div className="valid-map" hidden={o.inspectConnectivity}>
-          <aside>{p.ids.map((id: string,i: number)=><button key={id} data-cluster={'0-'+i} onClick={()=>select(i)}>
+          <aside>{p.ids.map((id: ClusterId,i: number)=><button key={id} data-cluster={'0-'+i} onClick={()=>select(i)}>
             {dot(i)}{id} ({p.sizes[i]})</button>)}</aside>
-          <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,mode,onSelect,onPreview,onCancel}}
+          <Regions mapStyle={{...mapStyle,categoryLabels:[null,...p.ids.map(String)]}} {...{data,mode,onSelect,onPreview,onCancel}}
             selected={new Set(selected)} values={p.values} pointColors={p.values.map((v: number)=>swatch(v-1))}/>
         </div>
         <ValidityTable name={labels[0]} part={p} select={select}/>
@@ -392,7 +388,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
     if(text&&openReport.current)publishReport(false);
   },[text,reportTitle]);
   const candidates=React.useMemo(()=>expandedColumns(data.fields??cols,time)
-    .filter((c: number)=>!Object.hasOwn(data.columns,c)||indicatorIds(data.columns[c])),[data.fields,data.columns,time]);
+    .filter(c=>!Object.hasOwn(data.columns,c)||indicatorIds(data.columns[c])),[data.fields,data.columns,time]);
   const choices={...Object.fromEntries(candidates.map((c: string)=>['field:'+c,t('Table')+' · '+labelFor(c)])),...solutions};
   const settings={...o,origin,target};
   const {select,numeric}=regionInputs(settings,(part: Partial<ValidationOptions> & {origin?:string;target?:string})=>{
@@ -402,7 +398,7 @@ export function Validity22({time,kind,data,reportLog=[],run,onClose,epoch,view,r
   },t);
   const mapStyle={shape:o.shape,background:o.background};
   const pages=active?clusterPages({t,report,style:mapStyle,update,epoch,fail,title:labels[o.mapIndex],fit:active,
-    legend:active.ids.map((label: string,i: number)=>({label,count:active.sizes[i],color:swatch(i)}))}):{};
+    legend:active.ids.map((label: ClusterId,i: number)=>({label:String(label),count:active.sizes[i],color:swatch(i)}))}):{};
   return <AnalysisFrame heading={t('Validation')} keepSettings pageLabel={t} pages={pages} result={r} selected={link.selected} rows={data.keys.length}
     shortcuts={active&&<button data-open-validation-report="" onClick={()=>publishReport(true)}>{reportTitle}</button>}
     actions={active&&<button onClick={()=>report.current!.querySelector<HTMLElement>('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}

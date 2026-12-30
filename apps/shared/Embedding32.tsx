@@ -5,8 +5,8 @@ import React,{useRef,useState} from 'react';
 // The active layer and matrix names are managed by the same Weights Manager
 // as a .gal import. Use the current iteration and all unprojected MDS axes.
 import {Distance22} from './Distance22.tsx';
-import {kernelOptions} from './kernel22.mjs';
-import {embeddingRequest} from './embeddingWeights.mjs';
+import {kernelOptions} from './kernel22.ts';
+import {embeddingRequest} from './embeddingWeights.ts';
 import {usePlotText} from './locale.tsx';
 
 export type Embedding32Data = StudyData & {

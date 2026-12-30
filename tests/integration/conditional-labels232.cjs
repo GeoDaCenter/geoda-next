@@ -12,7 +12,7 @@ for(const [method,raw,expected] of [['box15','Lower outlier < -1.25','下侧离�
   const spec=legendSpec({theme:{method,legend:[{label:raw}]}},{displayDigits:2},'#ffffff',t);
   assert.equal(formattedLabel(spec,spec.theme.legend[0].label),expected);
 }
-import('../../apps/shared/multiview20.mjs').then(({conditionTicks})=>{
+import('../../apps/shared/multiview20.ts').then(({conditionTicks})=>{
   const axis={vertical:{theme:{legend:[{label:'A'},{label:'B'}]}},rows:[1,0]};
   assert.deepEqual(conditionTicks(axis,'vertical'),[{at:.5,label:'B'},{at:1.5,label:'A'}]);
   assert.deepEqual(conditionTicks({...axis,verticalDividers:[null]},'vertical'),[]);

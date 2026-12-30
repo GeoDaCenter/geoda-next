@@ -1,7 +1,7 @@
-const textbook=require('./desktop-textbook.cjs');
+const textbook=require('./desktop-textbook.mts').default;
 const {visit47}=require('./visit47.cjs');
 const {Menu}=require('electron');
-const {popupTemplate}=require('../../apps/shared/Brush17.cjs');
+const {popupTemplate}=require('../../apps/shared/brush-menu.ts');
 module.exports=args=>textbook(47,h=>visit47({...h,
   // Build the same native menu without starting macOS's modal tracking loop.
   // The checkbox click dispatches the production 'map-options' IPC.

@@ -1,25 +1,28 @@
+import {isRecord,isList} from './guards.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {showPostgisMetadata} from './DataPreferences.tsx';
-import {validate} from './database-input.cjs';
+import {validate} from './database-input.ts';
 
 type PostgisLayerItem = {
-  tableOnly: boolean;
+  tableOnly?: boolean;
   name: string;
-  geometry: string;
-  crs: string;
+  geometry?: string;
+  crs?: string;
 };
 
 
 export const labels={host:'Database Host',port:'Database Port',database:'Database/Instance Name',user:'User name',password:'Password'};
 const endpoint='/geoda-database';
-export async function request(input: LegacyRecord | null,signal: AbortSignal | undefined,write=false){
+export async function request(input: LegacyRecord | null,signal: AbortSignal | undefined,write=false):Promise<LegacyRecord>{
   const response=await fetch(endpoint,{method:input?'POST':'GET',signal,redirect:'error',cache:'no-store',
     credentials:'omit',headers:{...(write&&{'X-GeoDa-Create':'1'}),'X-GeoDa-Source':'1','Content-Type':'application/json'},
     body:input&&JSON.stringify(input)});
   if(!response.ok)throw Error();
-  return response.json();
+  const result:unknown=await response.json();
+  if(!isRecord(result))throw Error('Invalid database response.');
+  return result;
 }
 
 export function Postgis({onWeb,onTable,onClose,query,preferred}: {
@@ -39,7 +42,7 @@ export function Postgis({onWeb,onTable,onClose,query,preferred}: {
     active.current=controller;
     // Only the dedicated Web launcher on loopback can host this form.
     if(!query&&location.hostname==='127.0.0.1')request(null,controller.signal).then(({host,port})=>{
-      if(!controller.signal.aborted&&host&&port){
+      if(!controller.signal.aborted&&typeof host==='string'&&typeof port==='string'&&host&&port){
         set(o=>({...o,host,port}));enable(true);
       }
     }).catch(()=>{});
@@ -55,15 +58,20 @@ export function Postgis({onWeb,onTable,onClose,query,preferred}: {
       const input={...form,showMetadata:!!onTable&&metadata,...(layers&&{layer})};
       const reply=await (query?query(input):request(input,signal));
       if(signal.aborted)return;
-      if(reply.error)return warn(reply.error);
+      if(typeof reply.error==='string')return warn(reply.error);
       if(!layers){
-        const match=metadata&&preferred&&reply.layers.find((l: PostgisLayerItem)=>l.tableOnly&&l.name===preferred);
-        list(reply.layers);
-        choose(match?.name??reply.layers[0].name);
+        const layers=reply.layers;
+        if(!isList(layers)||!layers.length||!layers.every((item):item is PostgisLayerItem=>
+          isRecord(item)&&typeof item.name==='string'&&(item.tableOnly===true||
+            typeof item.geometry==='string'&&typeof item.crs==='string')))throw Error('Invalid layer list.');
+        const match=metadata&&preferred?layers.find(l=>l.tableOnly&&l.name===preferred):undefined;
+        list(layers);
+        choose(match?.name??layers[0]!.name);
         if(metadata&&preferred&&!match)warn('The requested metadata table is unavailable. Choose a layer.');
       }else{
-        if(reply.csv)await onTable?.(new TextEncoder().encode(reply.csv));
-        else await onWeb(new TextEncoder().encode(reply.geojson));
+        if(typeof reply.csv==='string')await onTable?.(new TextEncoder().encode(reply.csv));
+        else if(typeof reply.geojson==='string')await onWeb(new TextEncoder().encode(reply.geojson));
+        else throw Error('Invalid database result.');
         if(!signal.aborted)onClose();
       }
     }catch{if(!signal.aborted)warn('Could not read the database. Check connection settings, TLS and layer permissions.')}

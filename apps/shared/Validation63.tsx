@@ -1,9 +1,10 @@
+import type {ClusterId} from './validity63.ts';
 import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
-import {example63,pair63} from './validity63.mjs';
+import {example63,pair63} from './validity63.ts';
 
 type Validation63Result = import('./Validity22.tsx').Validity22Result;
 
@@ -12,7 +13,7 @@ type Validation63Data = StudyData & {
 };
 
 type Validation63Part = {
-  ids: string[];
+  ids: ClusterId[];
   values: number[];
 };
 
@@ -27,12 +28,12 @@ export function Matrix63({result,labels,current,choose}: {
 }){
   const t=usePlotText();
   const parts=[result.origin,result.target,...result.matrix!.additional];
-  const [measure,pick]=useState('ari');
+  const [measure,pick]=useState<'ari'|'nid'>('ari');
   const ari=measure==='ari';
   return <section>
     <div className="top21">
       <strong>{t('Compare solutions')}</strong>
-      {['ari','nid'].map(key=><button type="button" key={key} data-index={key} aria-pressed={measure===key}
+      {(['ari','nid'] as const).map(key=><button type="button" key={key} data-index={key} aria-pressed={measure===key}
         onClick={()=>pick(key)}>{key.toUpperCase()}</button>)}
       <span>{ari?'Higher ARI':'Lower NID'} indicates closer agreement.</span>
     </div>
@@ -95,8 +96,8 @@ export function Counts63({r,data,focus,onSelect}: {
 export function SaveMatch63({data,run,values,matchIds}: {
   data: Validation63Data;
   run: RunModel;
-  values: number[];
-  matchIds?: string[];
+  values: (ClusterId|null)[];
+  matchIds?: ClusterId[];
 }){
   const t=usePlotText();
   const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');

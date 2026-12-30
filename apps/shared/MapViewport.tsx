@@ -15,6 +15,8 @@ export type MapViewportValue = {
     images?: LegacyRecord;
     camera: number[];
     setCamera: React.Dispatch<React.SetStateAction<number[]>>;
+    base: ReturnType<typeof useLisaBase>;
+    stack: ReturnType<typeof useLisaLayers>;
     ready: boolean;
   };
 };

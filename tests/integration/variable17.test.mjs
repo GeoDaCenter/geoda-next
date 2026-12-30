@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {displayValue,validateVariable} from '../../apps/shared/Variable17.mjs';
+import {displayValue,validateVariable} from '../../apps/shared/variable-format.ts';
 
 test('Display decimals never change a value, missingness or numeric-looking text',()=>{
   for (const value of ['00123','',null,undefined,false,true])
