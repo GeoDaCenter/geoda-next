@@ -12,7 +12,7 @@ from sustained import save
 NAMES=['native-visit40', 'web-visit40']
 IMAGES=[k+'40' for k in ['bubble-variables', 'cube-variables']]
 
-from figures40 import CASES,CHANGES
+from chart_figures import CASES,CHANGES
 
 def verify(folder):
     return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit40',same)

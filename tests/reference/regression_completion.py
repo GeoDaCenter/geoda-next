@@ -9,7 +9,7 @@ import numpy as np
 from libpysal.weights import W, lat2W
 from scipy.sparse import csr_matrix
 
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import ROOT, HERE, LIMITS, load_spreg, close
 
 

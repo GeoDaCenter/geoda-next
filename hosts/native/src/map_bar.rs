@@ -176,9 +176,21 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     macro_rules! icons {
         ($($n:literal),+) => {vec![$(Pixmap::decode_png(include_bytes!(concat!("../../../assets/icons/24x24/",$n,".png"))).unwrap()),+]};
     }
-    let icons =
-        ICONS.get_or_init(|| icons!("28", "29", "39", "40", "30", "31", "32", "33", "34", "36"));
-    // Match MapTools33's contrast(.72) brightness(1.45) on premultiplied RGBA.
+    let icons = ICONS.get_or_init(|| {
+        icons!(
+            "select",
+            "invert-selection",
+            "add-layer",
+            "layers",
+            "zoom-in",
+            "zoom-out",
+            "pan",
+            "fit",
+            "basemap",
+            "refresh"
+        )
+    });
+    // Match MapToolbar's contrast(.72) brightness(1.45) on premultiplied RGBA.
     static NIGHT: OnceLock<Vec<Pixmap>> = OnceLock::new();
     let icons = if base.dark {
         NIGHT.get_or_init(|| {

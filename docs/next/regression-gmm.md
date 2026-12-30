@@ -4,7 +4,7 @@
 
 GeoDa Next uses the same Rust estimators in desktop and Web. Python is
 only needed for live comparisons. The existing `lag` and `error` commands
-continue to use maximum likelihood. See [phase 2](regression-phase2.md)
+continue to use maximum likelihood. See [phase 2](regression-spatial-estimators.md)
 for variable roles, instrument generation and reduced-form predictions.
 
 ## Model commands

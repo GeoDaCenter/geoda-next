@@ -3,7 +3,7 @@ import json
 import numpy as np
 from libpysal.weights import W, lat2W
 from regression_completion import check_cases, inline
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import HERE, ROOT, queen
 
 

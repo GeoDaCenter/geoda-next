@@ -1,6 +1,6 @@
 import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
-import {MapCategoryDialog} from './Category18.tsx';
+import {MapCategoryDialog} from './CategoryEditor.tsx';
 import {usePlotText} from './locale.tsx';
 import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.ts';
 

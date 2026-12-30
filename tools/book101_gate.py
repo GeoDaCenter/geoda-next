@@ -14,7 +14,7 @@ NAMES=['native-visit101','web-visit101','recent101']
 IMAGES=['gml3101','recent101']
 FILES=['Chicago101.geojson']
 COLUMNS=['area_num_1','community','shape_area','shape_len','districtno','district']
-FIGURE=ROOT/'tests/reference/figure101.json'
+FIGURE=ROOT/'tests/reference/gml-figure.json'
 
 
 def source(folder,m):

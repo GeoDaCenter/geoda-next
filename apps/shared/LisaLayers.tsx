@@ -3,8 +3,8 @@ import type {LegacyRecord} from './types.ts';
 import React,{useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {MapHost} from './MapWindow.tsx';
 import {usePlotText} from './locale.tsx';
-import add from '../../assets/icons/24x24/39.png';
-import settings from '../../assets/icons/24x24/40.png';
+import add from '../../assets/icons/24x24/add-layer.png';
+import settings from '../../assets/icons/24x24/layers.png';
 
 type LisaLayersScene = {
   extent: number[];

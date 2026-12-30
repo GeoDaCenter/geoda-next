@@ -60,42 +60,42 @@ if [[ "${1:-}" == --advance || "${1:-}" == --m2 ]]; then
     bash tests/integration/accept.sh "$GEODA_RESULTS" "$1"
 fi
 if [[ "${1:-}" == --m3 || "${1:-}" == --m4 || "${1:-}" == --m5 || "${1:-}" == --advance ]]; then
-    bash tests/integration/m3.sh "$GEODA_RESULTS"
+    bash tests/integration/m3-layers.sh "$GEODA_RESULTS"
 fi
 if [[ "${1:-}" == --m4 || "${1:-}" == --m5 || "${1:-}" == --advance ]]; then
     bash tests/integration/m4-full.sh "$GEODA_RESULTS"
 fi
 if [[ "${1:-}" == --m5 || "${1:-}" == --advance ]]; then
-    bash tests/integration/m5.sh "$GEODA_RESULTS"
+    bash tests/integration/m5-models.sh "$GEODA_RESULTS"
 fi
 if [[ "$stage" == --m6 ]]; then
-    bash tests/integration/m6.sh "$GEODA_RESULTS"
+    bash tests/integration/m6-teaching-preview.sh "$GEODA_RESULTS"
 fi
 if [[ "$stage" == --m7 ]]; then
-    bash tests/integration/m7.sh "$GEODA_RESULTS"
+    bash tests/integration/m7-classroom.sh "$GEODA_RESULTS"
 fi
 if [[ "$stage" == --m8 ]]; then
-    bash tests/integration/m8.sh "$GEODA_RESULTS"
+    bash tests/integration/m8-rendering.sh "$GEODA_RESULTS"
 fi
 if [[ "$stage" == --m9 || "$stage" == --m10 ]]; then
-    bash tests/integration/m8.sh "$GEODA_RESULTS"
-    bash tests/integration/m9.sh "$GEODA_RESULTS"
+    bash tests/integration/m8-rendering.sh "$GEODA_RESULTS"
+    bash tests/integration/m9-chapter-walkthroughs.sh "$GEODA_RESULTS"
 fi
 if [[ "$stage" == --m10 ]]; then
-    bash tests/integration/m10.sh "$GEODA_RESULTS"
+    bash tests/integration/m10-advanced-exercises.sh "$GEODA_RESULTS"
 fi
 if [[ "$m11" == 1 ]]; then
-    bash tests/integration/m11.sh "$GEODA_RESULTS"
+    bash tests/integration/m11-large-samples.sh "$GEODA_RESULTS"
 fi
 if [[ "$m12" == 1 ]]; then
-    bash tests/integration/m12.sh "$GEODA_RESULTS"
+    bash tests/integration/m12-brushing-and-clustering.sh "$GEODA_RESULTS"
 fi
 if [[ "$m13" == 1 ]]; then
-    bash tests/integration/m13.sh "$GEODA_RESULTS"
+    bash tests/integration/m13-spatial-sql.sh "$GEODA_RESULTS"
 fi
 if [[ "$m14" == 1 ]]; then
-    bash tests/integration/m14.sh "$GEODA_RESULTS"
+    bash tests/integration/m14-data-management.sh "$GEODA_RESULTS"
 fi
 if [[ "$m15" == 1 ]]; then
-    bash tests/integration/m15.sh "$GEODA_RESULTS"
+    bash tests/integration/m15-spatial-operations.sh "$GEODA_RESULTS"
 fi

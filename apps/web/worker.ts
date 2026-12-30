@@ -1,7 +1,7 @@
-import {convert} from '../shared/encoding113.ts';
+import {convert} from '../shared/text-encoding.ts';
 declare const self: DedicatedWorkerGlobalScope;
 
-import {readShapeZip} from '../shared/archive82.ts';
+import {readShapeZip} from '../shared/archive.ts';
 
 import type {CoreExports} from '../shared/core-exports.ts';
 

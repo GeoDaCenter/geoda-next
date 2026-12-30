@@ -2,7 +2,7 @@
 import {connection,quote} from './database-reader.mts';
 import {settings,tableName,type Server,type CreatedTable} from './database-input.ts';
 import {isRecord,isList,isStringList,oneOf,safeInteger} from './guards.ts';
-import {wkt} from './export-crs17.ts';
+import {wkt} from './export-crs.ts';
 
 function invalid():never{throw Error('Invalid table')}
 function plan(batch:unknown){

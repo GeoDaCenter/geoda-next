@@ -9,7 +9,7 @@ import numpy as np
 from libpysal.weights import W
 
 from regression_extended import normalize
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import LIMITS, ROOT, close, load_spreg, queen
 
 

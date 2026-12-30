@@ -1,12 +1,12 @@
 // Only typed, non-spatial batches enter this writer. Neither paths nor
 // DuckDB table expressions are provided by the renderer.
 import {ident} from '../sql/query.ts';
-import {geopackage} from './export-gpkg17.ts';
-import {ods} from './documents212.ts';
+import {geopackage} from './export-geopackage.ts';
+import {ods} from './export-documents.ts';
 import {isList,isStringList,finite} from './guards.ts';
 import {bytesForTransfer,type Sqlite,type Column,type Scalar,type TableWriter} from './exports.ts';
 import * as A from 'apache-arrow';
-import {MAX,dbase,zip} from './export-shape17.ts';
+import {MAX,dbase,zip} from './export-shapefile.ts';
 
 async function sqliteTable(sqlite:Sqlite,columns:Column[],rows:Scalar[][],table:string){
   const db=new (await sqlite()).Database();

@@ -1,8 +1,8 @@
-import {kernelOptions} from './kernel22.ts';
+import {kernelOptions} from './kernel-weights.ts';
 
 // Only the fitted window supplies coordinates. Raw axes are never public tool inputs.
 type Embedding = {keys: string[]; points: number[][]; source: string};
-type WeightSettings = import('./kernel22.ts').KernelSettings & {
+type WeightSettings = import('./kernel-weights.ts').KernelSettings & {
   kind: string; power?: number; ties?: string; tieSeed?: number; idField?: string; name?: string;
 };
 export function embeddingRequest({keys,points,source}: Embedding,

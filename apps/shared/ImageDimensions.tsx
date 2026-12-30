@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {dimensions} from './image33.ts';
+import {dimensions} from './map-image.ts';
 import {PlotDialog} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
 

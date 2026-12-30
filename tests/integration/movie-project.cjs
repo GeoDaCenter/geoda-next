@@ -5,7 +5,7 @@ const fs=require('node:fs'),{join}=require('node:path');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {project}=require('../../apps/desktop/project.mts');
 const {viewState}=require('../../apps/shared/view-state.ts');
-const {cutoffFrame}=require('../../apps/shared/statmaps19.ts');
+const {cutoffFrame}=require('../../apps/shared/statistical-maps.ts');
 
 async function create(out){
   fs.mkdirSync(out,{recursive:true});

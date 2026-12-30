@@ -1,18 +1,18 @@
-import {folder as gdbFolder} from './gdb209.ts';
+import {folder as gdbFolder} from './file-geodatabase.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {Appearance} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Lessons74 } from './Lessons74.tsx';
-import {pair102} from './project98.ts';
+import { ClassroomExercises } from './ClassroomExercises.tsx';
+import {pairLegacyProjectFiles} from './legacy-project.ts';
 import legacyFiles from './legacy-files.ts';
-import { Classic102 } from './Classic102.tsx';
+import { LegacyProjectImport } from './LegacyProjectImport.tsx';
 import { Recent } from './Recent.tsx';
-import { Web53 } from './Web53.tsx';
+import { WebDataSource } from './WebDataSource.tsx';
 import { Postgis } from './Postgis.tsx';
-import { Database45 } from './Database45.tsx';
-import fileTypes from './formats82.ts';
+import { DatabaseLayers } from './DatabaseLayers.tsx';
+import fileTypes from './file-formats.ts';
 import {datasetFiles} from './datasetFiles.ts';
 import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
@@ -63,7 +63,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
   }
   const [over,drag]=useState(false);
   const [format,setFormat]=useState(entry==='project'?'project':options?.format||'');
-  const [pair,setPair]=useState<Awaited<ReturnType<typeof pair102>> | null>(null);
+  const [pair,setPair]=useState<Awaited<ReturnType<typeof pairLegacyProjectFiles>> | null>(null);
   const revision=useRef(0);
   function resetSelection(){
     revision.current++;
@@ -83,7 +83,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
         if(legacy){
           setTab('File');
           if(format!=='project')setFormat('');
-          const result=await pair102(continuing?[...pair.files,...inputs]:inputs);
+          const result=await pairLegacyProjectFiles(continuing?[...pair.files,...inputs]:inputs);
           if(token===revision.current)setPair(result);
           return;
         }
@@ -168,12 +168,12 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
     <style>{css}</style>
     <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(activeDb?'Layer names':adding?'Add Map Layer':'Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    {activeDb?<Database45 {...{onPackage:onPackage!,onClose}} database={activeDb as React.ComponentProps<typeof Database45>["database"]}/>:<>
+    {activeDb?<DatabaseLayers {...{onPackage:onPackage!,onClose}} database={activeDb as React.ComponentProps<typeof DatabaseLayers>["database"]}/>:<>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
           <button key={label} data-source={label} aria-pressed={label===tab} onClick={()=>{prepareDb('');setTab(label)}}>{t(label)}</button>)}</div>
-    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb:onWeb!,onClose,entry:options}}/>:tab==='Database'?<>
+    {tab==='Textbook'?<ClassroomExercises {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<WebDataSource {...{onWeb:onWeb!,onClose,entry:options}}/>:tab==='Database'?<>
       <label style={{display:'grid',gap:6,padding:'16px 18px 12px'}}>{t('Database Type')}
         <select id="database-type" value={driver} onChange={e=>{prepareDb('');setDriver(e.target.value)}}>
           <option value="local">GeoPackage / SQLite</option>
@@ -182,7 +182,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
       </label>
       {driver==='postgis'?<Postgis query={queryDatabase!} preferred={options?.driver==='postgis'?options.layer:undefined}
         onTable={adding?undefined:onTable} {...{onWeb:onWeb!,onClose}}/>:
-        <Database45 key={dbPreset} {...{onPackage:onPackage!,onClose,dbPreset,onPractice}}/>}
+        <DatabaseLayers key={dbPreset} {...{onPackage:onPackage!,onClose,dbPreset,onPractice}}/>}
     </>:tab==='File' ? <div className="co-file">
       <div className="co-formats">
         <label>{t('Input file')}<select id="input-file82" value={format} onChange={e=>{resetSelection();setFormat(e.target.value);}}>
@@ -204,7 +204,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
       {adding&&<p data-add-hint>{t('The current map and selection stay active. New layers appear underneath.')}</p>}
       {!adding&&!pair&&(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {pair?.missing?<p role="status" id="project-missing">{t('Drop or browse for the remaining files')} · {pair.missing.join(', ')}</p>:
-        pair&&<Classic102 key={revision.current} state={pair} onOpen={onWeb!} onClose={onClose}/>}
+        pair&&<LegacyProjectImport key={revision.current} state={pair} onOpen={onWeb!} onClose={onClose}/>}
       {format==='mapinfo'&&<p>{t(window.geo?.drop?'Choose the .tab or .mif file. Keep its companion files in the same folder.':'Select .mif and .mid together, or .tab with its .dat, .map and .id files.')}</p>}
       {format==='parquet'&&<p>{t('Open WKB points or polygons with CRS metadata, or a table of scalar values.')}</p>}
       {format==='arrow'&&<p>{t('Open an Arrow IPC file with 2D points, polygons or a table. LZ4 and uncompressed files are supported.')}</p>}

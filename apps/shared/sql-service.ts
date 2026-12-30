@@ -1,6 +1,6 @@
 // Same layer names and row representation on both hosts.
 import {createTools,isInput} from './data-tools.ts';
-import {readShapeZip} from './archive82.ts';
+import {readShapeZip} from './archive.ts';
 import {isRecord,isList,isStringList,safeInteger,oneOf} from './guards.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {Engine,Snapshot,Input,CsvOptions,ReadOptions} from '../sql/common.ts';

@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createSession,rpc,version,readSpatial,gridFile,type LayerHandle} from '../shared/sql-client.ts';
 import {errorMessage} from '../shared/errorMessage.ts';
 import {isRecord,isStringList,isList,safeInteger} from '../shared/guards.ts';
-import {companions} from './recent101.mts';
+import {companions} from './recent-sources.mts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 type Epoch = string|number;

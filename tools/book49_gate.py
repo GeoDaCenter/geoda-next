@@ -18,7 +18,7 @@ IMAGES = ['first49','complete49','chicago49']
 # L. Anselin, Vol. I Figure 3.12, upper triangle without zeroes on the diagonal.
 PRINTED = [[18.03,47.43,30.41,36.06,45.28,54.08,63.25,77.62],[35,15.81,18.03,30.41,36.06,46.1,60.83],[42.72,29.15,50,33.54,51.48,65],[15,15,29.15,33.54,47.43],[21.21,18.03,30,45],[25,21.21,33.54],[18.03,31.62],[15]]
 # Independent projected positions, rounded to 1 cm or 10 cm for the two
-# constructions. To regenerate run python3 tests/reference/prim49.py.
+# constructions. To regenerate run python3 tests/reference/prim_tree.py.
 CITY = {
     'mean': (100,'23c1cec1574ff7d5bdb2d08c32f51b292f40500068e712722575edee7b7fd7e7'),
     'centroid': (10,'cb688ebcb410f81bd4abe1e8dca6468ef93e9ce9c81037253c40265cf89cac8c'),

@@ -2,13 +2,13 @@
 
 [English](lessons.en.md) · [文档首页](README.md)
 
-[M12 双卷练习册](results/m12/m12-classroom.html)提供 33 章和 39 组进阶参数。[M12 对照报告](m12.md)覆盖 1.01、1.07、1.08 的移动选框、2.04 的坐标复现和 2.11 的区域约束。
+[M12 双卷练习册](results/m12/m12-classroom.html)提供 33 章和 39 组进阶参数。[M12 对照报告](m12-brushing-and-clustering.md)覆盖 1.01、1.07、1.08 的移动选框、2.04 的坐标复现和 2.11 的区域约束。
 
-[M11 双卷练习册](results/m11/m11-classroom.html)可查 33 章和 31 组进阶参数。[M11 对照报告](m11.md)列出 1.21、2.04、2.07、2.08、2.11 的新操作与差异。
+[M11 双卷练习册](results/m11/m11-classroom.html)可查 33 章和 31 组进阶参数。[M11 对照报告](m11-large-samples.md)列出 1.21、2.04、2.07、2.08、2.11 的新操作与差异。
 
-[M10 进阶课堂实验](m10.md)提供第 1 卷第 6 章与第 2 卷第 4、8、11 章的参数组合、对照结果与限制。
+[M10 进阶课堂实验](m10-advanced-exercises.md)提供第 1 卷第 6 章与第 2 卷第 4、8、11 章的参数组合、对照结果与限制。
 
-[M9 双端课堂练习](m9.md)已增加 22 章真实界面验证。下表保留 M7、M8 计算基线与独立复算方法。
+[M9 双端课堂练习](m9-chapter-walkthroughs.md)已增加 22 章真实界面验证。下表保留 M7、M8 计算基线与独立复算方法。
 
 按 Luc Anselin [第一卷](https://lanselin.github.io/introbook_vol1/) 的 21 个编号章节和[第二卷](https://lanselin.github.io/introbook_vol2/) 的 12 个编号章节各安排一次实验。中文标题概括本次任务。每章的教材链接、数据、步骤、判分值和教学范围都在[离线目录](../../tests/lessons/catalog.json)。不计前言和参考文献。案例使用仓库里的样本，同一章其他数据和参数可能给出不同答案。
 

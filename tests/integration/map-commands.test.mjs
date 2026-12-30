@@ -22,12 +22,12 @@ import {referenceEdit,validModel,position} from '../../apps/shared/map-windows.t
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.ts';
-import {palette,presets} from '../../apps/shared/palette106.ts';
+import {palette,presets} from '../../apps/shared/map-palette.ts';
 
 import {mapLayout} from '../../apps/shared/geometry-layout.ts';
 import {resultViews,checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.ts';
 
-import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.ts';
+import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statistical-maps.ts';
 
 import {coLegend,schemes} from '../../apps/shared/colocation.ts';
 import {matchLegend,clusterSwatch} from '../../apps/shared/clusterViews.ts';

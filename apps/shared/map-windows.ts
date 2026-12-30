@@ -33,7 +33,7 @@ const slots: Record<string,string[]>={
   cartogram:['outline'],moranDiff:['period'],
   rate:['referenceRate'],risk:['referenceRate'],eb:['referenceRate'],spatialrate:['referenceRate'],spatialeb:['referenceRate']
 };
-import local from './lisa26.json' with {type:'json'};
+import local from './lisa-methods.json' with {type:'json'};
 function permitted(kind: string,role: string){
   if(role==='localParallel')return kind==='gearyMulti';
   return (local.includes(kind)&&kind!=='neighborMatch'?['paired','conditionalLisa','significance','box','continuous','localScatter']:slots[kind]||[]).includes(role);

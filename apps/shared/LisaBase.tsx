@@ -2,7 +2,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {useWindowBase} from './WindowBase.tsx';
-import basemap from '../../assets/icons/24x24/34.png';
+import basemap from '../../assets/icons/24x24/basemap.png';
 
 export type LisaBaseGeo = {
   extent?: number[];

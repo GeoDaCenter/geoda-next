@@ -9,7 +9,7 @@ from multi_gate import read
 from sustained import save
 import m11_gate as previous
 from m10_gate import hosts,controls,linked,keys,verify_case,REV,REF
-import azp,azp11,azp12,maxp12,tsne12
+import azp,azp_initial_labels,azp_constraints,maxp_constraints,tsne_ui,moving_brush
 
 FILES=['native-regions','web-regions','native-brush12','web-brush12','tsne12','m11',
        'm12-start','m12-guide','performance','native-bounds','web-bounds']
@@ -28,8 +28,8 @@ def references():
 def trace(out):
     ref=read(REF/'brush12-legacy.json')
     check(ref['revision']==REV and ref['observers']==3,'brush reference version')
-    for p in [ROOT/'assets/demo/Guerry.geojson',REF/'guerry-legacy.json',ROOT/'tests/integration/trajectory12.cjs']:
-        check(ref['inputs'][p.name]==digest(p), 'changed brush fixture '+p.name)
+    for key,p in moving_brush.INPUTS.items():
+        check(ref['inputs'][key]==digest(p), 'changed brush fixture '+p.name)
     a,b=[read(out/(h+'-brush12.json')) for h in ('native','web')]
     w=b['worker']
     check(a['passed'] and b['passed'] and a['windows']==6 and w['dedicated'] and w['wasm'] and not w['restarts'],
@@ -74,7 +74,7 @@ def regions(out):
           refs['fixture']==digest(ROOT/'assets/demo/Chicago.geojson'),'reference regions')
     records=hosts(out,'regions',2,8)
     trials=[]
-    for method,menu,n,module in [('azp','AZP',5,azp12),('maxp','max-p',3,maxp12)]:
+    for method,menu,n,module in [('azp','AZP',5,azp_constraints),('maxp','max-p',3,maxp_constraints)]:
         path=REF/(method+'12-legacy.json')
         data=read(path)
         check(data['revision']==REV and len(data['cases'])==n and digest(path)==refs['references'][path.name],
@@ -114,7 +114,7 @@ def require_previous(out):
     guide=read(out/'m12-guide.json')
     check(guide['passed'] and guide['comparisons']==39 and
           guide['bundled']==guide['measured']==read(out/'m11-guide.json')['measured'],'M12 workbook')
-    check(tsne12.verify(out)==read(out/'tsne12.json'),'strict t-SNE evidence')
+    check(tsne_ui.verify(out)==read(out/'tsne12.json'),'strict t-SNE evidence')
 
 
 def finish(out):
@@ -152,7 +152,7 @@ def advance(out):
     k=r['output']['metrics']['regions']
     check(len(labels)==85 and 2<=k<=85//7 and set(labels)==set(range(1,k+1)),'max-p labels')
     ss=0
-    with azp11.fixture('Guerry'):
+    with azp_initial_labels.fixture('Guerry'):
         for j in range(1,k+1):
             rows={i for i,v in enumerate(labels) if v==j}
             seen=set()

@@ -186,7 +186,7 @@ class Measurement(unittest.TestCase):
 
     def test_cost_policy(self):
         from perf_policy import choose
-        self.assertEqual(choose(["docs/next/m8.md"]), "functional")
+        self.assertEqual(choose(["docs/next/m8-rendering.md"]), "functional")
         self.assertEqual(choose(["apps/shared/Theme.tsx"]), "quick")
         self.assertEqual(choose(["hosts/native/src/gpu.rs", "README.md"]), "full")
         self.assertEqual(choose(["crates/core/src/selection.rs"]), "full")

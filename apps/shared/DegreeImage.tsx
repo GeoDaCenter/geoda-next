@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
-import type {Dimensions} from './image33.ts';
+import type {Dimensions} from './map-image.ts';
 import React,{useState} from 'react';
 import {plotDimensions,ImageDimensions} from './ImageDimensions.tsx';
-import {encodeImage} from './image33.ts';
+import {encodeImage} from './map-image.ts';
 import {plotImage} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
 import {registerLisaMap} from './lisa-image.ts';

@@ -1,5 +1,5 @@
 import type {WindowRecipe} from '../shared/layer-views.ts';
-import type {InferenceAction, InferenceHandler} from '../shared/Lisa26.tsx';
+import type {InferenceAction, InferenceHandler} from '../shared/LisaMaps.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
 import {details as projectDetails} from '../shared/project-files.ts';
 import {timeWindowBounds} from '../shared/periods.ts';
@@ -16,9 +16,9 @@ import {ProjectInfo} from '../shared/ProjectInfo.tsx';
 import {ClassicTools} from '../shared/ClassicTools.tsx';
 import menus from '../shared/toolbarMenus.json';
 import * as lisaExample from '../shared/lisa-example.ts';
-import lisaKinds from '../shared/lisa26.json';
-import maps from '../shared/statmaps19.json';
-import geometry from '../shared/geometry18.json';
+import lisaKinds from '../shared/lisa-methods.json';
+import maps from '../shared/statistical-map-labels.json';
+import geometry from '../shared/geometry-actions.json';
 import * as classicMaps from '../shared/classicMaps.ts';
 
 import {WindowList} from './WindowList.tsx';

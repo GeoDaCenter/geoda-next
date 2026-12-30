@@ -1,33 +1,33 @@
 import {isRecord,isStringList} from './guards.ts';
 import {fieldsOf,joinResult,mergeResult,stackResult,calculationResult,details} from './preview-response.ts';
-import type {Replace121ColumnItem} from './Replace121.tsx';
-import type {Database45LayerItem} from './Database45.tsx';
-import type {Export17Client} from './Export17.tsx';
+import type {ConfirmReplacementColumnItem} from './ConfirmReplacement.tsx';
+import type {DatabaseLayersLayerItem} from './DatabaseLayers.tsx';
+import type {DataExportClient} from './DataExport.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPage, trackPreview, vectorFiles } from './table-preview.ts';
-import { Export17 } from './Export17.tsx';
-import { Aggregate85, GroupMethod } from './Aggregate85.tsx';
-import { LayerChoice,initialLayer } from './Database45.tsx';
+import { DataExport } from './DataExport.tsx';
+import { AggregateDialog, GroupMethod } from './AggregateDialog.tsx';
+import { LayerChoice,initialLayer } from './DatabaseLayers.tsx';
 import {TableSource} from './TableSource.tsx';
 import {MergeCsv,showMergeCsv} from './MergeCsv.tsx';
-import { MergeSettings } from './Merge17.tsx';
+import { MergeSettings } from './MergeSettings.tsx';
 import { initialMerge, mergePreview, fieldProblem } from './merge-plan.ts';
 import {usePlotText} from './locale.tsx';
-import { Calculator17 } from './Calculator17.tsx';
-import { Result117 } from './Result117.tsx';
+import { FieldCalculator } from './FieldCalculator.tsx';
+import { ResultColumn } from './ResultColumn.tsx';
 import { resultEdit, resultProblem } from './result-edit.ts';
-import { ResultChoice121, Confirm121 } from './Replace121.tsx';
+import { ResultChoice121, Confirm121 } from './ConfirmReplacement.tsx';
 import { reviewReplacement, replaceEdit, seriesReview, seriesEdit } from './replacement.ts';
-import { Calculation96 } from './Calculation96.tsx';
+import { CalculationSummary } from './CalculationSummary.tsx';
 import { profile96 } from './calculationProfile.ts';
-import { LagDetail69 } from './Lag69.tsx';
+import { LagDetail69 } from './SpatialLagDetails.tsx';
 import { allTimes, seriesPreview, seriesPlan } from './series-preview.ts';
 import { calculatorFields as rateFields } from './rateCalculations.ts';
 import { groupOutput,groupedCalculation,specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, readDateFormats, enumerate } from './calculator-operations.ts';
 import { groups } from './aggregate.ts';
-import {SaveJoin,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.tsx';
+import {SaveJoin,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './SpatialJoin.tsx';
 import { rowSlots } from './SqlRows.ts';
 
 type DataToolsTables = LegacyRecord & {
@@ -40,8 +40,8 @@ type DataToolsTables = LegacyRecord & {
 };
 
 export type DataToolsClient = import('./calculator-operations.ts').PageClient & React.ComponentProps<typeof LagDetail69>['client'] &
-  Pick<Export17Client, 'exportProject'> &
-  React.ComponentProps<typeof Calculator17>['client'] & {
+  Pick<DataExportClient, 'exportProject'> &
+  React.ComponentProps<typeof FieldCalculator>['client'] & {
     sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
     calculator: (request: {
       epoch: string | number;
@@ -73,8 +73,8 @@ export type DataToolsStats = LegacyRecord & {
   rows: number;
 };
 
-type DataToolsSettings = import('./Calculator17.tsx').Calculator17Settings;
-type MergeConfig = import('./Merge17.tsx').Merge17Config;
+type DataToolsSettings = import('./FieldCalculator.tsx').FieldCalculatorSettings;
+type MergeConfig = import('./MergeSettings.tsx').MergeSettingsConfig;
 type OutputField = import('./table-preview.ts').Field;
 
 
@@ -104,7 +104,7 @@ type DataToolsResult = import('./table-preview.ts').Preview & Partial<{
   replacement: React.ComponentProps<typeof Confirm121>['review'];
   summaries: OutputField[];
   detail: ReturnType<typeof details>;
-  profile: React.ComponentProps<typeof Calculation96>['profile'];
+  profile: React.ComponentProps<typeof CalculationSummary>['profile'];
   review: React.ComponentProps<typeof MatchReport>['report'];
 
   seed: number;
@@ -153,7 +153,7 @@ type ToolColumn = LegacyRecord & {
   numeric: boolean;
 };
 
-type DataToolsNumericItem = Replace121ColumnItem &
+type DataToolsNumericItem = ConfirmReplacementColumnItem &
   DataToolsFieldItem &
   ToolColumn &
   DataToolsColumnItem &
@@ -175,7 +175,7 @@ type DataToolsColItem = LegacyRecord & {
   name: string;
 };
 
-type DataToolsLayerItem = Database45LayerItem &
+type DataToolsLayerItem = DatabaseLayersLayerItem &
   LegacyRecord & {
     name: string;
     crs: string;
@@ -247,8 +247,8 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   settings: DataToolsSettings;
   update: (value: Partial<DataToolsSettings>) => void;
   warning: string;
-  target: React.ComponentProps<typeof Result117>['target'];
-  chooseTarget: React.ComponentProps<typeof Result117>['choose'];
+  target: React.ComponentProps<typeof ResultColumn>['target'];
+  chooseTarget: React.ComponentProps<typeof ResultColumn>['choose'];
   existing: string;
   assignTo: (value: string) => void;
   restore: () => void;
@@ -281,14 +281,14 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   const fields = tables.find((t) => t.name === 'geoda')?.columns || [];
   return (
     <>
-      <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}}>
+      <FieldCalculator {...{field:existing||field, fields, settings, update, warning, client, stats}}>
       {(!allTimes(settings)||groupOutput(settings.mode))&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
         time={groupOutput(settings.mode)?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
-      {!existing&&<Result117 random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
+      {!existing&&<ResultColumn random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter((c: DataToolsFieldItem)=>!['geometry','__geoda_id'].includes(c.name)).map((c: DataToolsFilterItem)=>c.name)}/>}
       {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(groupOutput(settings.mode)&&(stats.time??stats.theme?.time)?.groups.some((g: CalculatorGroup)=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
-      </Calculator17>
+      </FieldCalculator>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
@@ -471,7 +471,7 @@ function Preview({ stats, client, result, busy, fail }: {
         {result.seed!=null&&<span data-draw-seed={result.seed}> · {t('Seed')} {result.seed}</span>}
         {result.linked ? ' · ' + format(selected) + ' '+t('selected in source') : ' · '+t('Unlinked')}
       </p>
-      {result.profile&&<Calculation96 profile={result.profile} {...{active,ready}}
+      {result.profile&&<CalculationSummary profile={result.profile} {...{active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.lagSteps&&result.apply&&'keys' in result.apply&&<LagDetail69 steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
@@ -556,11 +556,11 @@ function Preview({ stats, client, result, busy, fail }: {
 export function DataTools(props: DataToolsProps) {
   const {initial,...rest}=props;
   if (typeof initial!=='string') {
-    if(initial.type==='save-as')return <Export17 {...rest} initial={initial}/>;
+    if(initial.type==='save-as')return <DataExport {...rest} initial={initial}/>;
     return <ToolPanel {...rest} initial={initial.type==='merge-source'?'merge':'join'}
       remote={initial.source} presetLayer={initial.layer}/>;
   }
-  if(['export','export-selected'].includes(initial))return <Export17 {...rest} initial={initial}/>;
+  if(['export','export-selected'].includes(initial))return <DataExport {...rest} initial={initial}/>;
   return <ToolPanel {...rest} initial={initial}/>;
 
 
@@ -653,7 +653,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
   const [mergePlan,setMergePlan] = useState<DataToolsMergePlan | null>(null);
   const [database,setDatabase]=useState<DataToolsDatabase | null>(null);
   const join = tool === 'join';
-  const [metrics,setMetrics]=useState<import('./Join61.tsx').JoinMetric[]>([]);
+  const [metrics,setMetrics]=useState<import('./SpatialJoin.tsx').JoinMetric[]>([]);
   const [recordOrder,setRecordOrder]=useState(false);
   const mixed=join&&aggregate==='mixed';
   const layer = tool === 'layer';
@@ -1058,7 +1058,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
         }
       : close;
 
-  if(groupPreset)return <Export17 initial={{...groupPreset,backLabel:groupPreset.stackPlan?"Merge":spatial?"Dissolve":"Aggregate"}} stats={stats} client={client} close={()=>setGroupPreset(null)}/>;
+  if(groupPreset)return <DataExport initial={{...groupPreset,backLabel:groupPreset.stackPlan?"Merge":spatial?"Dissolve":"Aggregate"}} stats={stats} client={client} close={()=>setGroupPreset(null)}/>;
   return (
     <div
       className="sql-workspace tool-workspace"
@@ -1294,7 +1294,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
               </label>}
             </>
           )}
-          {grouped && <Aggregate85 key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
+          {grouped && <AggregateDialog key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
             count={aggregate==='count'}/>}
           {join && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
             {t('Additional variables')} · {extra.filter(c=>c!==variable).length} {t("selected")}

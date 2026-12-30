@@ -6,7 +6,7 @@ import {SeedControl} from './SeedControl.tsx';
 import {clusterSwatch} from './clusterViews.ts';
 import {usePlotText} from './locale.tsx';
 import { useMapBrush } from './Brush.tsx';
-import { ErrorTrace52 } from './ErrorTrace52.tsx';
+import { TsneErrorTrace } from './TsneErrorTrace.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildGeometry } from './Models.tsx';
 
@@ -443,7 +443,7 @@ export function Playback({ epoch, iterationLog, result, children, comparison, in
         <div style={{minWidth:0}}>{children(frames[index].points,frames[index].iteration,()=>play(false))}</div>
         {pair&&comparison?.(frames[index].points)}
       </div>
-      {result.trace?.length>0&&<ErrorTrace52 trace={result.trace} frames={frames}
+      {result.trace?.length>0&&<TsneErrorTrace trace={result.trace} frames={frames}
         index={index} limit={limit} seek={seek} final={result.metrics.kl}/>}
       <small>{frames.length} {t('sampled frames. Drag to pause and select.')}</small>
       {iterationLog&&<details className="region-audit" data-iteration-log="">

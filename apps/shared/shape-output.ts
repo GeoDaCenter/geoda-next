@@ -7,8 +7,8 @@ export type ShapeClient = {
   sql:(request:SqlRequest)=>Promise<Record<string,unknown>>;
 };
 const position=(coords:unknown):coords is number[]=>isList(coords)&&coords.length>=2&&coords.every(finite);
-import {shapefile,MAX,type Fields} from './export-shape17.ts';
-import {wkt} from './export-crs17.ts';
+import {shapefile,MAX,type Fields} from './export-shapefile.ts';
+import {wkt} from './export-crs.ts';
 
 // Detached Tools > Shape output. Coordinates and rows both come from the
 // same Rust-built layer, including filtering and actual projected vertices.

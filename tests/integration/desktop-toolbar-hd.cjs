@@ -14,7 +14,7 @@ async function desktopToolbar({toolbar,call,drive}){
   if(process.platform==='darwin')assert.equal(height,80);
   const initial=await toolbar(()=>document.querySelectorAll('nav[data-classic] > button:enabled').length);
   assert.equal(initial,1);
-  await require('./visit145.cjs').sample(toolbar,call,'Oaxaca');
+  await require('./scenarios/classic-menus.cjs').sample(toolbar,call,'Oaxaca');
   await wait(()=>toolbar(()=>document.querySelector('[data-tool=box]')?.disabled===false));
   const loaded=await toolbar(()=>({
     titles:Array.from(document.querySelectorAll('nav[data-classic] > button'),b=>b.title),

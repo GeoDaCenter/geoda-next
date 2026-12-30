@@ -158,7 +158,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |项目恢复|Guerry 单字段 Litercy，倒序、Reverse、速度 5、停在第 4 帧，另手选一条后保存。两端读取真实 DuckDB .gda，动画保持暂停，恢复手选记录。文件位置由测试驱动代选。|
 |有意差异与未测|保留数字阈值、Reset 和每秒步数。已有双字段项目和显式双字段脚本保留联动地图。此次未实测旧版连续播放速度、时间组下拉和全部缺失的变量，也未重跑旧双字段全套。|
 
-构建好 Desktop、Web 和 SQL 后，运行 `bash tests/integration/classic-animation.sh` 检查控制窗和选中键。`tests/integration/visit144.cjs` 负责项目恢复。测试 19 与 125 按新单字段路径检查，双字段兼容另见 `tests/integration/movie-seek.cjs`。
+构建好 Desktop、Web 和 SQL 后，运行 `bash tests/integration/classic-animation.sh` 检查控制窗和选中键。`tests/integration/scenarios/project-round-trip.cjs` 负责项目恢复。测试 19 与 125 按新单字段路径检查，双字段兼容另见 `tests/integration/movie-seek.cjs`。
 
 ## Cartogram、Category Editor 和自定义断点
 
@@ -176,7 +176,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |Assoc. Var.、Breaks、Categories、Color Scheme、Automatic Labels、断点单选与滑块|用 0.4、0.6、0.8、0.9 分五类，sanitation 得 0、75、95、12、2，改用 infra 得 16、139、28、1、0。断点无序时禁用应用。保留空类，预览按区间宽度绘制，缺失值单列在图例|
 |Save Categories to Table|编辑器将当前预览按键写入新列。主地图仍可显示 sanitation，写入 infra 的类别。Guerry 单独验证 DuckDB 项目，重开后命名方案、三类计数 23、39、23、颜色与标签、图例、状态栏和选择工具均恢复|
 
-对照脚本见 `tests/integration`。以下各行分别使用桌面驱动 `desktop-visit143.cjs` 和 Chromium 驱动 `chrome.mts`，在 JSON 输出路径后加对应参数。Desktop 通过本机 MCP 套接字，Web 通过注册的 WebMCP 工具操作。
+对照脚本见 `tests/integration`。以下各行分别使用桌面驱动 `scenarios/project-controls.desktop.cjs` 和 Chromium 驱动 `chrome.mts`，在 JSON 输出路径后加对应参数。Desktop 通过本机 MCP 套接字，Web 通过注册的 WebMCP 工具操作。
 
 |Desktop|Web|本次证据目录|
 |---|---|---|
@@ -211,7 +211,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |Scatter Plot → View / Color|固定纵横比、分组回归、统计、原点轴、状态栏、回归线色、点色与背景色|保留分组回归与 Chow 检验，统计和坐标轴精度分别设置。未对每种颜色、开关组合做像素比对。|
 |三个图的公共命令|显示精度、轴精度、选区保存、复制、另存图像|设置窗口支持定点格式。桌面通过原生保存对话框，Web 下载 PNG。本轮校验了桌面散点图 PNG，未覆盖系统剪贴板授权。|
 
-`tests/integration/visit161.cjs` 由 Electron 的 `--classic-plots` 和 Chromium 的 `--book161` 共用。桌面通过本地 MCP 套接字，Web 通过测试注册器调用 WebMCP。另用 `--toolbar-hd` 对比工具顺序、菜单、点击区域和首次取消。检查项目名和窗口类型，避免取到上一张图。
+`tests/integration/scenarios/classic-plots.cjs` 由 Electron 的 `--classic-plots` 和 Chromium 的 `--book161` 共用。桌面通过本地 MCP 套接字，Web 通过测试注册器调用 WebMCP。另用 `--toolbar-hd` 对比工具顺序、菜单、点击区域和首次取消。检查项目名和窗口类型，避免取到上一张图。
 
 ## 外观与地图配色
 
@@ -219,7 +219,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 默认底色在绘制时确定。更改分类、显示精度或状态栏不应固定地图和图例的背景。旧项目中已经保存的白色也视为显式设置。切换外观保留色带、底图和选区。
 - MCP 和 WebMCP 的 `geoda_map_legend` 用 `background` 设置图例底色，用 `map_background` 设置地图底色。两者都接受六位十六进制颜色。未设置时按主题显示。
-- `tests/integration/visit162.cjs` 通过 Electron 的 `--appearance` 和 Chromium 的 `--book162` 驱动同一流程。检查连接窗口、表格与散点图实际显示颜色，并校验切换后仍保留 Oaxaca 的回归斜率、选中键、窗口和自定义底色。原生地图的默认底色、标题栏与分类元数据由 `dark_paper_preserves_class_colors` 检查。其他分析窗口尚未逐一做像素核验。
+- `tests/integration/scenarios/appearance.cjs` 通过 Electron 的 `--appearance` 和 Chromium 的 `--book162` 驱动同一流程。检查连接窗口、表格与散点图实际显示颜色，并校验切换后仍保留 Oaxaca 的回归斜率、选中键、窗口和自定义底色。原生地图的默认底色、标题栏与分类元数据由 `dark_paper_preserves_class_colors` 检查。其他分析窗口尚未逐一做像素核验。
 
 ## 第 14 项　Scatter Plot Matrix
 
@@ -233,7 +233,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |Color / Save Image As|独立点色和线色，空心点、左侧与底部变量名。Desktop 从所属窗口保存 2148 像素宽 PNG，Web 验证下载 Blob。旧版重复的保存菜单合并成一项。未自动操作系统颜色选择器。|
 |项目与语言|桌面中文和 Web 英文各自保存、关闭、重开 DuckDB 项目，核对顺序、精度和标准化。无效选择不暴露旧的拟合结果。|
 
-复核入口为 `tests/integration/visit163.cjs`（Desktop `--phase163`、Chromium `--book163`）和 `tests/integration/matrix19.mjs`。共享 Rust 拟合和 LOWESS 沿用原有实现，点命中与图层绘制共用坐标。
+复核入口为 `tests/integration/scenarios/scatter-plot-matrix.cjs`（Desktop `--phase163`、Chromium `--book163`）和 `tests/integration/scatter-plot-matrix.mjs`。共享 Rust 拟合和 LOWESS 沿用原有实现，点命中与图层绘制共用坐标。
 
 另以 Web `--book110` 指定 8 组，首组刷选 12 条，范围刷选、换轴和标准化后保留相同 206 个键。
 
@@ -261,7 +261,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 在旧版 Explore → Conditional Plot 分别打开 Map、Histogram、Scatter Plot、Box Plot。先选水平、垂直分组，再选主题变量或 X、Y。对照[第一卷 §8.4 图 8.15–18](https://lanselin.github.io/introbook_vol1/conditionalplots.html) 与 Oaxaca 实窗，默认分位数保留空格，右键 Horizontal Bins Breaks → Unique Values 可展开二元变量。旧版还可将另一轴设为 Themeless。新版允许直接留空一个条件。
 - 右键对照了两个方向的分类、线性与 LOWESS、Hinge、Choose Intervals（默认 7）、Selection Shape、Map Color Classification、边界、背景、状态、保存分类和图片。共享 Rust 保留空格，直方图统一切点和频数上限。两端中英文界面及 geoda_view_open/update、geoda_class_select、geoda_view_save_categories 共享分面次序与参数，空格不可点。
-- phase167 的 multivariate20.cjs 比对原生与 Wasm；visit167 在中文 Electron 和英文 Chrome 通过。图 8.15 中列 190、191、189，斜率 0.389、0.341、0.348；图 8.16 六格 109、81、46、145、64、125，选中第二格联动 81。单轴 Region 得到 8 个箱线图，中位数首尾 15.8、35.8。直方图改为 10 组，最高频数 51。条件地图四格 151、136、130、153，PNG、关闭后重开 .gda 和 570 行分类写回通过。
+- phase167 的 multivariate-plots.cjs 比对原生与 Wasm；visit167 在中文 Electron 和英文 Chrome 通过。图 8.15 中列 190、191、189，斜率 0.389、0.341、0.348；图 8.16 六格 109、81、46、145、64、125，选中第二格联动 81。单轴 Region 得到 8 个箱线图，中位数首尾 15.8、35.8。直方图改为 10 组，最高频数 51。条件地图四格 151、136、130、153，PNG、关闭后重开 .gda 和 570 行分类写回通过。
 - 限制为最多 64 格。旧版地图显示位数、剪贴板实际粘贴及全部形状的鼠标操作仍需逐项验证。更新了第 112 阶段的旧断言及菜单路径，未重跑整套旧教材测试。
 
 ## 第 19 项　Clusters
@@ -400,13 +400,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 在旧版 Oaxaca 实开 Correlogram Parameters，核对变量、距离、10 组、Max Distance、All Pairs、Random Sample、种子和 Apply。570 个观测的全配对为 162,165。改 15 组运行并关闭参数框，图保留。右键自动化超时，Change Parameters、Edit LOWESS Parameters、View、Save Results 的菜单结构以 menus.xrc 和 CorrelParamsDlg.cpp 补核。尚未逐项实点旧版菜单和导出 CSV。
 - 对照[教材 §15.3](https://lanselin.github.io/introbook_vol1/spatial-correlogram.html)的频数图、空心点、零线和双图标尺。Rust 提供最近距离最小值和最大距离，大样本标明上界。千格滑块中点估算 17,095 对，估计与实测分列。Next 统计表纵向排布，Help 就地说明。默认不重复抽样，保留旧版有放回选项。
-- 桌面中文深色 Electron/Metal、Web 英文 Chromium/Wasm 实测 ItalyBanks 的 LLP_16、COORD_X/Y，150,000 内 6,579 对，15 组频数和自相关逐项对照，首次过零 52,203.683。右键 View 打开统计，末组 593 对联动 228 条，MCP/WebMCP 的 geoda_pair_rows 末页 8 个键。改 LOWESS 带宽后两端保存重开 .gda 恢复设置和分组。已修复桌面重开时距离范围与拟合并发争用。见 visit188.cjs 和 runs/phase188。
+- 桌面中文深色 Electron/Metal、Web 英文 Chromium/Wasm 实测 ItalyBanks 的 LLP_16、COORD_X/Y，150,000 内 6,579 对，15 组频数和自相关逐项对照，首次过零 52,203.683。右键 View 打开统计，末组 593 对联动 228 条，MCP/WebMCP 的 geoda_pair_rows 末页 8 个键。改 LOWESS 带宽后两端保存重开 .gda 恢复设置和分组。已修复桌面重开时距离范围与拟合并发争用。见 scenarios/correlogram.cjs 和 runs/phase188。
 
 ### 21.2　Distance Scatter Plot · 阶段 189
 
 - 旧版 Space → Distance Scatter Plot 实开 Oaxaca。变量列表、两种距离默认 Euclidean，最大距离启用，Maximum pairwise distance 滑块 500/1000、估算 81,367 对、All Pairs，抽样数 162,165 不可编辑。切换多选和抽样时辅助功能超时，未确认旧版点击结果。菜单和对话框另查 DistancePlotView.cpp、LoessPlotCanvas.cpp、menus.xrc，对照[教材 §15.4，图 15.9–12](https://lanselin.github.io/introbook_vol1/smoothed-distance-scatter-plot.html)。
 - Next 点选候选列，再点取消。Rust 按坐标来源提供半对角线上限。右键分 View、Color、Axis Option，LOESS Setup 独立改带宽、次数和拟合方式，Close 放弃草稿，保留选区。旧版 Normalize predictors 仅 D>1 生效（Algorithms/loess.c），此处唯一预测变量是地理距离，省略无效开关。Next 还提供配对检查，绘制上限 20 万。默认颜色随外观，横轴取指定阈值。经纬度对角线用两角弧长，与旧版平面对角线换算不同。
-- Electron/Metal 中文深色、Chromium/Wasm 英文和 MCP/WebMCP 验证 ItalyBanks，150,000 范围 6,579 对。双变量欧氏距离、旧版曼哈顿、单变量稳健拟合三条曲线各 20 个点与 pairs23.json 逐点比对，容差 1e-10 × max(1, |x|)。第 76 对键 128 和 165；配色、Y 轴 0–1.8、点开关和两个窗口保存重开通过。Web 补测传统抽样百万次（197,151 对、3,947 自身配对）和半对角线 27,338 对。见 visit189、visit80 和 runs/phase189。旧 visit23/76 更新选择器，未跑整章；CSV 导出仍待复核。
+- Electron/Metal 中文深色、Chromium/Wasm 英文和 MCP/WebMCP 验证 ItalyBanks，150,000 范围 6,579 对。双变量欧氏距离、旧版曼哈顿、单变量稳健拟合三条曲线各 20 个点与 tests/reference/distance-plots.json 逐点比对，容差 1e-10 × max(1, |x|)。第 76 对键 128 和 165；配色、Y 轴 0–1.8、点开关和两个窗口保存重开通过。Web 补测传统抽样百万次（197,151 对、3,947 自身配对）和半对角线 27,338 对。见 visit189、visit80 和 runs/phase189。旧 visit23/76 更新选择器，未跑整章；CSV 导出仍待复核。
 
 ### 22.1　Univariate Local Moran’s I · 阶段 190–191
 
@@ -477,14 +477,14 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 24.1　Averages Chart · 阶段 202
 
 - 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)和旧版 Oaxaca 临时工程。静态变量锁定时期，p_PHA 组间比较从 2000 / 2000 开始，All 锁定组别并默认 2000 / 2010。无选区时原版点击提示，Next 提前禁用并显示引导。右键 Axis Options 有跨期固定、自定义范围与精度。原版 Run 打开独立回归报告，勾选保存会再询问。Next 提供独立快照、复制与保存文本，并保留内嵌选项。
-- `visit202.cjs` 在 Electron 中文、Chromium 英文用同一套 MCP / WebMCP 操作，按 ALTID 1807–2616 选 190 行，p_PHA 2000 / 2020。核对 n=1140、R²=0.830374、因变量总体标准差 34.3691、交互项 9.902147、SE 1.78181、t 5.55735、log L −4638.68、AIC 9285.36、Schwarz 9305.51。组的显示顺序互换不改符号，反选 380 行后变成 −9.902147。All 2000 / 2010 R²=0.525070。项目重开恢复分组与时期。
+- `scenarios/averages-chart.cjs` 在 Electron 中文、Chromium 英文用同一套 MCP / WebMCP 操作，按 ALTID 1807–2616 选 190 行，p_PHA 2000 / 2020。核对 n=1140、R²=0.830374、因变量总体标准差 34.3691、交互项 9.902147、SE 1.78181、t 5.55735、log L −4638.68、AIC 9285.36、Schwarz 9305.51。组的显示顺序互换不改符号，反选 380 行后变成 −9.902147。All 2000 / 2010 R²=0.525070。项目重开恢复分组与时期。
 - 共享 Rust 计算报告指标。`geoda_averages_panel` 校验选区版本，分页返回虚拟变量及可选预测与残差，拒绝过时请求。首批 100 行和第二期首行通过。旧版 Save Dummy 的数据库目标、系统剪贴板读取及从报告按钮实际另存文本尚未验证，Next 面板文件为 CSV/TSV。
 
 ### 25.1　经典回归 · 阶段 203
 
 - 对照 [GeoDa Workbook 第 24–25 章](https://geodacenter.github.io/docs/geodaworkbook.pdf)图 24.2、24.6、25.4–25.5，在旧版用临时 Oaxaca 工程实测。双击先设 Y 再加 X，箭头可替换、增删和全选。勾选权重才开放空间模型，右侧按钮进入管理器。取消权重回到 Classic。Reset 保留预测与协方差选项，取消 White。改协变量后可以另存旧报告，不能写表。报告有右键 Copy 和文本另存入口。
 - 旧版加载同一份 Oaxaca Queen GAL。以 ppov_20 为 Y，ALTID 与 peduc_20 为 X，原版 OLS R²=0.490865，White=126.2638，截距方差 4.401083。滞后 ρ=0.560921，首行预测 84.28339、残差 6.76380、预测误差 9.31661。误差 λ=0.721112，首行依次 84.83662、7.26344、8.76338。
-- Electron 中文和 Chromium 英文 `visit203.cjs` 通过。工具栏、变量框、Weights Manager、独立报告、取消写表与重置走 UI。MCP / WebMCP 的 `geoda_view_open/update` 使用 regression，fields 首列 Y。共享 Rust 经典估计与协方差，内置 Queen 得到 ρ=0.560922、λ=0.721113，系数容差 0.000005，首行预测与残差容差 0.001。重开 .gda 后 `geoda_regression_rows/save` 验证重名拒绝及 570 行预测值加预测误差等于 Y，保留独立残差列。
+- Electron 中文和 Chromium 英文 `scenarios/classic-regression.cjs` 通过。工具栏、变量框、Weights Manager、独立报告、取消写表与重置走 UI。MCP / WebMCP 的 `geoda_view_open/update` 使用 regression，fields 首列 Y。共享 Rust 经典估计与协方差，内置 Queen 得到 ρ=0.560922、λ=0.721113，系数容差 0.000005，首行预测与残差容差 0.001。重开 .gda 后 `geoda_regression_rows/save` 验证重名拒绝及 570 行预测值加预测误差等于 Y，保留独立残差列。
 - 限制为 1–16 个协变量、完整数值列，自动运行上限 5000 行。已有高级模型通过 Advanced Models 或恢复已有工程打开。系统粘贴、实际文本写盘和数据库写入未在本项复核，原版与 Next 的 ML 末位略有差别。
 
 ### 1.1　Connect to Data Source · Web · 阶段 204
@@ -498,31 +498,31 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - [卷一 §2.2 文件类型菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File 文件夹 → Keyhole Markup Language → Open 直接打开 points205 地图。Table → Edit Variable Properties 有 Name、description 和 integer count，Calculator → Special → Result 可选 count。原版另列未填的样式字段，未列未声明类型的 code。Next 保留实际提供的文本代码，不生成空样式字段。
 - 同一份三点 KML，Desktop 中文与 Web 英文通过 MCP / WebMCP geoda_connect_source 的 file + format=kml 预选，用户选择文件后交给共享 Rust GeoJSON 路径。Desktop 用临时文件代选系统路径，Web 检查 .kml 过滤并交给文件输入。两端 geoda_table_read 核对实体、中文、整数 7–9、代码 001–003，保存和重开 DuckDB .gda 后键值相同，见 runs/phase205。中文深色窗口另行补拍，截图增加非空检查。
-- kml205.test.cjs 已核对多面内环、闭合、记录键、外部引用、非法坐标和拖放文件筛选。仅支持独立 UTF-8 点、面和多面，二维 WGS 84。按 Folder 分层见 1.8。暂未实现线、KMZ、样式复刻，时间为原始字符串。
+- kml-import.test.cjs 已核对多面内环、闭合、记录键、外部引用、非法坐标和拖放文件筛选。仅支持独立 UTF-8 点、面和多面，二维 WGS 84。按 Folder 分层见 1.8。暂未实现线、KMZ、样式复刻，时间为原始字符串。
 
 ### 1.3　MS Excel · 二进制 .xls · 阶段 206
 
 - 按[卷一 §2.2 菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)在旧版选 MS Excel (*.xls)，使用 xlwt 1.3.0 独立生成的双表工作簿。直接显示第一张 Intro 的 2 条记录。count 表头右键 → Edit Variable Properties，code、City 为 string，count 为 integer，ratio 为 real，显示 6 位小数。另有 Rename Variable、Calculator、Selection Tool、Encode 等。
 - Next 选中首张表，可预览、返回换表。Desktop 中文独立窗口和 Web 英文拖放实测，MCP/WebMCP 预选 workbook，核对第一张表后选「城市」导入，4 列 3 行，保存和重开 .gda 后 geoda_table_read 逐项匹配 001、上海、1.5、null 等，见 runs/phase206。预览显示原值，不固定补足六位。
-- 下载 Calamine 超时。使用锁定的 @e965/xlsx 0.20.3 仅在导入进程解析 BIFF，复用工作表校验、类型提示和 Rust 表格载入。xls206.test.cjs 独测日期、布尔、伪格式、无 Workbook 流及 VBA 存储拒绝。只读取已保存值，不执行宏或重算公式。未验证更早的 Excel 5 文件或密码保护工作簿。
+- 下载 Calamine 超时。使用锁定的 @e965/xlsx 0.20.3 仅在导入进程解析 BIFF，复用工作表校验、类型提示和 Rust 表格载入。xls-import.test.cjs 独测日期、布尔、伪格式、无 Workbook 流及 VBA 存储拒绝。只读取已保存值，不执行宏或重算公式。未验证更早的 Excel 5 文件或密码保护工作簿。
 
 ### 1.4　SQLite/SpatiaLite · Layer names · 阶段 207
 
 - 对照[卷一文件格式截图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版选择 towns207.sqlite → Layer names，默认 towns，列表含系统表。点 projected、OK 打开单一地图。File → Project Information 有 2 条、3 列、Mercator 米制边界，EPSG 却显示 4326。独立 GDAL 生成文件，SQLite geometry_columns 与 spatial_ref_sys 均确认 projected 是 3857。
-- Next 独立选层窗口只列可识别的空间层。中文 Electron 文件选择与英文 Chromium 拖放分别验证，MCP / WebMCP 用 geoda_connect_source 预选 sqlite，首层 3 条 4326，改选 2 条 3857，保存 .gda 重开后 geoda_table_read 和 geoda_project_info 均保留字符串 001、002 和 EPSG 3857，范围 [-87.69,41.88,-87.65,41.90]，容差 1e-7 度。见 runs/phase207，生成样本用 tests/integration/spatialite207.py。
+- Next 独立选层窗口只列可识别的空间层。中文 Electron 文件选择与英文 Chromium 拖放分别验证，MCP / WebMCP 用 geoda_connect_source 预选 sqlite，首层 3 条 4326，改选 2 条 3857，保存 .gda 重开后 geoda_table_read 和 geoda_project_info 均保留字符串 001、002 和 EPSG 3857，范围 [-87.69,41.88,-87.65,41.90]，容差 1e-7 度。见 runs/phase207，生成样本用 tests/integration/spatialite.py。
 - 选层交给 Rust 时保留可识别的原投影，其他投影经 DuckDB 转 WGS 84。原始数据库不写回。无几何表见 1.9，其他空间索引和多几何字段未全面验证。
 
 ### 1.5　MapInfo · MIF/MID 和 Native TAB · 阶段 208
 
 - [卷一文件类型](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)与本机按钮对照。旧版分别从 File → New → MapInfo 打开 towns208.mif 和 areas208.tab，自动读取配套文件，直接显示单一地图。Project Information 两次均为 3 行 3 列。MIF 经纬度范围 [-87.73,41.88,-87.65,41.92]，TAB 是米制 Mercator，旧版 EPSG 显示与投影不一致。
-- 两端 geoda_connect_source 选 mapinfo。Desktop 从 MID 和 TAB 主文件配齐同名文件，Web 拖放 MIF + MID 或 TAB + DAT + MAP + ID。geoda_table_read 和 geoda_project_info 逐条比对文本代码、城市、整数、EPSG 4326/3857、经纬度边界误差小于 3e-7 度。TAB 保存 .gda 后重开通过。见 runs/phase208、tests/integration/mapinfo208.py 和 mapinfo208.test.cjs。
+- 两端 geoda_connect_source 选 mapinfo。Desktop 从 MID 和 TAB 主文件配齐同名文件，Web 拖放 MIF + MID 或 TAB + DAT + MAP + ID。geoda_table_read 和 geoda_project_info 逐条比对文本代码、城市、整数、EPSG 4326/3857、经纬度边界误差小于 3e-7 度。TAB 保存 .gda 后重开通过。见 runs/phase208、tests/integration/mapinfo.py 和 mapinfo.test.cjs。
 - Web DuckDB 的 MapInfo 驱动尝试访问根目录。保留访问限制，单独的 GDAL WASM Worker 仅挂载本次选择的文件。离线包增加约 38 MiB，Desktop 沿用本地 DuckDB，均经 Rust 读取。拒绝缺件、混搭、重复文件、外部 TAB 引用。尚未验证非 UTF-8 属性或复杂的旧版 MapInfo 投影。
 
 ### 1.6　ESRI File Geodatabase · 阶段 209
 
 - [卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。实操旧版 File → New → ESRI File Geodatabase，选择 .gdb 目录后 Layer names 默认 towns。单击第二项 projected 后 OK，地图和项目信息显示 2 行、3 字段及米制范围。其 EPSG 标签与实际投影不一致，按源数据和 GDAL 的 EPSG:3857 核对。
 - Connect 新增目录选择和图层列表。MCP / WebMCP 的 geoda_connect_source 支持 source=file、format=gdb 和可选 layer，仅预选，仍需用户选择目录并确认。限单个目录 64 MiB，只采集顶层白名单数据文件。桌面用 DuckDB，浏览器以独立 GDAL Worker 绕开文件占用冲突，继续交给共享 Rust 导入。未实现写回 GDB。
-- tests/integration/filegdb209.py 用 ogr2ogr 生成两层。visit209 向真实目录控件注入 FileList（未自动点击系统选择器），Desktop 中文、Web 英文均核对顺序、3/2 行、投影、经纬边界误差 < 1e-7°、001/002 文本、City、count 及 .gda 重开。证据 runs/phase209。共用 Worker 调用改动后另核 Web MapInfo；book82 历史菜单按原始摘要回放，保留新采集的完整格式检查。
+- tests/integration/filegdb_layers.py 用 ogr2ogr 生成两层。visit209 向真实目录控件注入 FileList（未自动点击系统选择器），Desktop 中文、Web 英文均核对顺序、3/2 行、投影、经纬边界误差 < 1e-7°、001/002 文本、City、count 及 .gda 重开。证据 runs/phase209。共用 Worker 调用改动后另核 Web MapInfo；book82 历史菜单按原始摘要回放，保留新采集的完整格式检查。
 
 ### 3.1　Save As / Save Selected As · 阶段 210
 
@@ -534,19 +534,19 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版 File → Save As → 文件夹依次选 GeoParquet 和 GeoArrow，在本轮临时目录另存 projected。两次均保留源投影，选择路径后回到对话框，OK 后显示成功。以 [卷一 §3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection) 核对项目开关和 proj4 设置，教材未单列这两种编码。
 - 两端对话框及 geoda_save_as 同步增加 parquet、arrow。共用 DuckDB 做投影与筛选。GeoParquet 1.0 写入有界私有目录，GeoArrow IPC 同时提供 GDAL 识别的 WKT 及字段级 PROJJSON。几何用 WKB，旧版 Arrow 样本使用结构化点。Web 按摘要打包 Parquet 扩展，不放开 SQL 外部路径。
-- visit211 中文桌面与英文 Web 分别实存两个选中点，两端原选区不变。修正浏览器临时输出空文件和 Arrow 元数据歧义后，tests/integration/read211.py 用 GDAL 独立读取四个文件，检查字段、行键、EPSG:3857，重新投影后坐标误差 < 1e-7°。证据 runs/phase211。此处只验证导出，读入另查。
+- visit211 中文桌面与英文 Web 分别实存两个选中点，两端原选区不变。修正浏览器临时输出空文件和 Arrow 元数据歧义后，tests/integration/read_columnar.py 用 GDAL 独立读取四个文件，检查字段、行键、EPSG:3857，重新投影后坐标误差 < 1e-7°。证据 runs/phase211。此处只验证导出，读入另查。
 
 ### 3.3　KML 与 OpenDocument 电子表格 · 阶段 212
 
 - 对照[卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)及 §2.5.3。实操旧版在同一临时投影图层另存 KML 时出现 Failed to create field Name，文件为零字节，返回原窗口后改选 ODS 成功。独立读取 ODS 有两行、三列、文本 001/002，无几何。
 - 双语 Save As、Save Selected As 和 geoda_save_as 接入 kml、ods。KML 固定 WGS84，写入点、多边形、孔洞、UTF-8 键和 ExtendedData 属性。ODS 为 Data 表，多出用于标识行的 ID 列，不携带空间对象。
-- visit212 两端选中两条含 Name、中文、特殊符号及前导零的记录，核对选区未变。read212.cjs 用 GDAL 的 LIBKML、ODS 分别确认四份导出均两行；Next 回读核对文本、类型、坐标和行键，另测多边形内环。证据 runs/phase212。
+- visit212 两端选中两条含 Name、中文、特殊符号及前导零的记录，核对选区未变。read-documents.cjs 用 GDAL 的 LIBKML、ODS 分别确认四份导出均两行；Next 回读核对文本、类型、坐标和行键，另测多边形内环。证据 runs/phase212。
 
 ### 3.4　SQLite、MapInfo 和 File Geodatabase 导出 · 阶段 213
 
 - 参照[卷一 §2.2 格式列表](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)和 [§3.2.3 投影](https://lanselin.github.io/introbook_vol1/projections.html#reprojection)。临时图层旧版另存 SQLite 生成 WKB 数据库；MapInfo 生成 .tab/.dat/.map/.id。GDB 打开已有库或新建 .gdb 目录选择器，取消保留输入。
 - 两端通过同一份 GDAL Worker 代码转换临时 GeoPackage。SQLite 格式为 OGR WKB，保留字段名大小写；另三种在 ZIP 内分别生成完整 TAB、MIF/MID、.gdb 目录。需解压打开。新库不向已有目录写入。限制 MapInfo 文本 254 字节，驱动可能调整字段名。中英文操作提示与 geoda_save_as 的 sqlite、tab、mif、gdb 选项已接入。
-- visit213 两端真实另存，read213.py 验证 8 份文件的配套成员、CRC、行数、属性、键和投影，GDAL 反投影误差 < 1e-6°。MapInfo 的 MIF 坐标系在读要素后检查。证据 runs/phase213。独立组装 dist/GeoDa-Next-Teaching-213，签名校验通过；从仓库外加载包内 Arrow 并用包内 Worker 将 207 点转换为 20 个 GDB 文件。桌面回放使用开发构建，未替换任何已安装应用。
+- visit213 两端真实另存，read_vector.py 验证 8 份文件的配套成员、CRC、行数、属性、键和投影，GDAL 反投影误差 < 1e-6°。MapInfo 的 MIF 坐标系在读要素后检查。证据 runs/phase213。独立组装 dist/GeoDa-Next-Teaching-213，签名校验通过；从仓库外加载包内 Arrow 并用包内 Worker 将 207 点转换为 20 个 GDB 文件。桌面回放使用开发构建，未替换任何已安装应用。
 
 ### 4.1　Selection Tool · 阶段 214
 
@@ -581,7 +581,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 4.6　Calculator / Spatial Lag · 阶段 219
 
 - [卷一 §12.3.1 截图](https://lanselin.github.io/introbook_vol1/pics/pics12/12_06_lagincalc.png)。旧版无矩阵时三项仍可见，默认标准化开、对角线关、中位数关。选中对角线后切中位数，两项被取消且禁用，退出中位数复原默认值。Open weights file 打开 Weights Manager。返回计算器，缺矩阵 Apply 提示选择权重。
-- Next 从计算器直接打开独立管理器，保留变量。去掉 SERV_16 示例预选，空变量或缺权重禁用预览。geoda_spatial_lag 可分页、指定权重 ID 读取分项、新建列。Rust 共用 transform / lagdetail。桌面表格的 CSP 拒绝内嵌 style，明细迁入 table.css，实测两端 5 列不重叠。另发现 Grid、Aggregate85、Join61 有同类写法，列入后续对应项。
+- Next 从计算器直接打开独立管理器，保留变量。去掉 SERV_16 示例预选，空变量或缺权重禁用预览。geoda_spatial_lag 可分页、指定权重 ID 读取分项、新建列。Rust 共用 transform / lagdetail。桌面表格的 CSP 拒绝内嵌 style，明细迁入 table.css，实测两端 5 列不重叠。另发现 Grid、AggregateDialog、SpatialJoin 有同类写法，列入后续对应项。
 - runs/phase219 两端 Guerry，打开管理器并用工具新建 K4。行 01 的 4 邻居 38、39、69、71，Litercy 均值 44.75、和 179、中位数 38.5，含自身和 216、均值 43.2。逐项核算、选择邻居 4 行和保存 85 行通过。本轮未重验连续权重或核权重数值。
 
 ### 4.7　Calculator / Rates · 阶段 220
@@ -647,7 +647,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 6.2　Weights Manager / Intersection、Union、Make Symmetric · 阶段 230
 
 - 本机旧版 ChicagoCCA 用质心欧氏距离创建 KNN 4，分别关闭和选中 mutual 保存两个 GAL。⌘ 多选时启用交集并集、禁用对称化及 mutual，分别创建并集及交集。右键点击名称更改活动权重，未出现专用上下文菜单。参考卷一[§11.6](https://lanselin.github.io/introbook_vol1/manipulating-weights.html) 和[图 11.18](https://lanselin.github.io/introbook_vol1/pics/pics11/11_18_intersection_graph.png)。
-- Next 两端使用可多选列表、联动按钮、自动命名，保留已选的活动矩阵。不同 ID 阻止组合。geoda_weights 可指定 matrices，预览或创建，includeNeighbors 最多每页 1,000 条连接，用 Rust distance22 计算。同一目录的旧版 GWT、GAL 比对后记录在 tests/reference/weights230.json，每行依次为区域编号、原近邻、普通对称、相互近邻。旧版并集及交集分别等于后两列。
+- Next 两端使用可多选列表、联动按钮、自动命名，保留已选的活动矩阵。不同 ID 阻止组合。geoda_weights 可指定 matrices，预览或创建，includeNeighbors 最多每页 1,000 条连接，用 Rust distance22 计算。同一目录的旧版 GWT、GAL 比对后记录在 tests/reference/weights-operations.json，每行依次为区域编号、原近邻、普通对称、相互近邻。旧版并集及交集分别等于后两列。
 - runs/phase230 中文 Electron/Metal 及英文 Chromium 按 77 个 ID 逐行核对 K4 和四种输出，连接数 308、370、246、370、246。另验三矩阵预览及创建和无效输入拒绝。暗色直方图标签通过亮度检查。中文「联合」改为「并集」后只补跑中文端。截图后改孤立点提示配色和中英标签，随下一项复核。
 
 ### 6.3　Weights Manager / Remove · 阶段 231
@@ -660,7 +660,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 参照[卷一 §8.4.3 图 8.18](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)，旧版另用 ChicagoCCA，两个条件初始为空，地图主题默认首个数值。选 2000_POP、2010_POP 和 TOT_POP。默认 3×3，右键显示精度初始 3，未勾固定小数。改为固定一位，横轴 22675.0、43557.0，纵轴由下至上 21659.5、39693.5。六色图例 0、19、19、20、16、3。
 - Rust 对照 CatClassifData::GetBreakVal，用相邻类极值中点，只有一侧有数据就取该侧，无数据不标。自定义断点保留原值。地图和其他条件图共用分界标签，唯一值按格居中，未改变成员。MCP/WebMCP 返回 horizontalDividers、verticalDividers 和图例计数。条件字段目前只列数值，旧版的文本分组另核。
-- visit232 在中文 Electron/Metal 与英文 Chromium/Wasm 均通过。检查右键关闭放弃、固定一位、纵轴顺序、六色计数、九格 0/3/23、2/20/3、24/2/0 和 .gda 重开，再改为单轴，21999.25 和 45000.75 原样返回。截图核对后追加中文图例修正，conditional-labels232.cjs 核对两类离群点、保留用户文本、唯一值、空断点及三位小数。见 runs/phase232。
+- visit232 在中文 Electron/Metal 与英文 Chromium/Wasm 均通过。检查右键关闭放弃、固定一位、纵轴顺序、六色计数、九格 0/3/23、2/20/3、24/2/0 和 .gda 重开，再改为单轴，21999.25 和 45000.75 原样返回。截图核对后追加中文图例修正，conditional-labels.cjs 核对两类离群点、保留用户文本、唯一值、空断点及三位小数。见 runs/phase232。
 
 ### 7.2　文本分组与混合条件 · 阶段 233
 
@@ -718,7 +718,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 ### 跨端打包检查 · 阶段 241b
 
-旧桌面清单遗漏了 Category18、histogramClick、Calculator17 等命令依赖。组装时统一收集共享 .mjs，在包内实际导入两个工具注册表，失败则不能进入签名步骤。Teaching-241 本地构建验证 60 个工作区和 6 个地图工具加载、69 项资源校验和 macOS 深度严格签名通过。此项只检验打包与加载，逐项命令行为见各功能记录。
+旧桌面清单遗漏了 CategoryEditor、histogramClick、FieldCalculator 等命令依赖。组装时统一收集共享 .mjs，在包内实际导入两个工具注册表，失败则不能进入签名步骤。Teaching-241 本地构建验证 60 个工作区和 6 个地图工具加载、69 项资源校验和 macOS 深度严格签名通过。此项只检验打包与加载，逐项命令行为见各功能记录。
 
 ### 地图窗口 · Select、Invert Select · 阶段 242
 
@@ -767,13 +767,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 旧版实开 Carjackings 的 Beat、District、Ward，切换 Data 的 X-Y 投影、邻居与连线，查看 Options 三种颜色。两次自动拖动没有观察到旧版视角变化，旋转依据为 [卷一 §8.3.2 图 8.12](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) 及旧版 Explore/3DPlotView.cpp、Geom3D.cpp 的 Arcball 实现。
 - Desktop、Web 共用轨迹球与三轴反投影。平移选框沿当前屏幕方向移动，默认缩放按八个角适配。中英文翻滚角、geoda_view_update 的 roll、项目恢复和 geoda_plot_image 共用视角，旧项目 roll 默认为零。保留滚轮缩放与右键菜单，旧版双键平移和右拖缩放另核。
-- arcball250.mjs 覆盖 75 组角度的边界与反投影。visit250 两端实测相同拖动得方位 −84.494°、仰角 21.117°、翻滚 −34.504°，90° 视角右拖只改变 Y，PNG 分别为 1700×1136 和 718×519，保存重开视角一致。
+- arcball.mjs 覆盖 75 组角度的边界与反投影。visit250 两端实测相同拖动得方位 −84.494°、仰角 21.117°、翻滚 −34.504°，90° 视角右拖只改变 Y，PNG 分别为 1700×1136 和 718×519，保存重开视角一致。
 
 ### 16.2　三维图邻居、连线与切换权重 · 阶段 251
 
 - 旧版实开 ChicagoCCA，载入旧版生成的 Classic229knn.gwt，选 TOT_POP、2000_POP、2010_POP，对照[第一册图 8.14](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)的联动选择。旧版位置滑块 10000、尺寸 2700，截图显示黄球、半透明黄色邻居、细白线。取消邻居时线消失，连线勾选仍保留。透明度按旧版 3DPlotView.cpp 的 0.4、0.9。
 - 修复请求遗漏 weights=active 导致已加载权重时无法打开的问题，使用共享 Rust 权重拓扑。两端分别保存两个开关，邻居不加入选区。MCP 与 WebMCP 的窗口摘要返回 neighborCount 和 connectionCount（有向，不包括自环），仅显示投影时均为零。
-- visit251 以旧版导出的邻接表为参照，两端得到选中 12、额外邻居 31、连线 48，取消邻居、项目恢复、单独关闭连线、仅投影通过。visit252 单独验证保持同一窗口与同一个选中键，社区 35 无权重 → K4 → K2 → K4 得 0、4、2、4，两端均为 WebGPU。cube-links251.mjs 覆盖自环、缺值、共享邻居及着色掩码，Linked multivariate settings 边界测试通过。覆盖线按两端球半径收短，交叉处没有旧 OpenGL 的逐像素深度测试。
+- visit251 以旧版导出的邻接表为参照，两端得到选中 12、额外邻居 31、连线 48，取消邻居、项目恢复、单独关闭连线、仅投影通过。visit252 单独验证保持同一窗口与同一个选中键，社区 35 无权重 → K4 → K2 → K4 得 0、4、2、4，两端均为 WebGPU。cube-links.mjs 覆盖自环、缺值、共享邻居及着色掩码，Linked multivariate settings 边界测试通过。覆盖线按两端球半径收短，交叉处没有旧 OpenGL 的逐像素深度测试。
 
 ### 17.1　Parallel Coordinate Plot 拖轴与分位图例 · 阶段 253
 
@@ -1015,33 +1015,33 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 22.1.14　Show As Conditional Map 独立窗口 · 阶段 301
 
 - 旧版 Oaxaca，组变量 p_PHA (2010)，999 置换。在显著性图右键 Show As Conditional Map，Conditional LISA Map Variables 有水平与垂直双列表、空选项、OK 和 Cancel。选 p_PIND10，保留纵轴空，弹出独立聚类图，关闭后源图与显著性图仍在。对照[教材 §16.6 图 16.15](https://lanselin.github.io/introbook_vol1/pics/pics15/15_15_condcluster_hor.png)。
-- Desktop 中文和 Web 英文从显著性图右键验证取消、重开、确认、关闭和源图 570 行不变。新子窗使用同一批 Rust 局部检验结果，默认分位点 7.448166299500005 / 63.41219545，各 190 行。MCP / WebMCP 的 geoda_view_open 与 update 识别 conditionalWindow，沿用 horizontalField、hm、hk 等字段。geoda_lisa_map 用子窗 ID 和 cell 取行，显著性单图旁两组自然断点为 47.18112755，340 / 230。旧配方保留内嵌模式。见 tests/integration/visit301.cjs 和 runs/phase301/conditional.png。
+- Desktop 中文和 Web 英文从显著性图右键验证取消、重开、确认、关闭和源图 570 行不变。新子窗使用同一批 Rust 局部检验结果，默认分位点 7.448166299500005 / 63.41219545，各 190 行。MCP / WebMCP 的 geoda_view_open 与 update 识别 conditionalWindow，沿用 horizontalField、hm、hk 等字段。geoda_lisa_map 用子窗 ID 和 cell 取行，显著性单图旁两组自然断点为 47.18112755，340 / 230。旧配方保留内嵌模式。见 tests/integration/scenarios/conditional-lisa.cjs 和 runs/phase301/conditional.png。
 - 本项只验数值变量和横轴，时间组与字符串列表、仅纵轴、右键分组、精度和项目文件往返分别复核。
 
 ### 22.1.15　Conditional LISA 分组和显示精度 · 阶段 302
 
 - 旧版条件地图右键 Vertical Bins Breaks 在空纵轴禁用。Horizontal Bins Breaks → Natural Breaks → 2，随后 View → Set Display Precision 从 3 降到 2。按教材 §16.6 图 16.15 去除单元格边框和冗长区间，保留左侧总图例、灰色背景要素和组间刻度。右上角人数可点选整组。
-- Desktop 中文、Web 英文实测右键、两组重分、选择 230 行，刻度由 47.181 变为 47.18，底层断点仍为 47.18112755。用子窗 ID 调 geoda_view_update 原位切换百分位、两种箱线、标准差、无主题和 10 等距组，拒绝无效纵轴、阈值、11 组及未知方法。共享 Rust 分类，限 121 格，避免高基数交叉表冻结窗口。两项 conditional Local Moran 单测通过，含编辑项目中的字段改名、精度、10 组和缺失值。见 tests/integration/visit302.cjs 和 runs/phase302/bins.png。自定义断点和唯一值继续核验。
+- Desktop 中文、Web 英文实测右键、两组重分、选择 230 行，刻度由 47.181 变为 47.18，底层断点仍为 47.18112755。用子窗 ID 调 geoda_view_update 原位切换百分位、两种箱线、标准差、无主题和 10 等距组，拒绝无效纵轴、阈值、11 组及未知方法。共享 Rust 分类，限 121 格，避免高基数交叉表冻结窗口。两项 conditional Local Moran 单测通过，含编辑项目中的字段改名、精度、10 组和缺失值。见 tests/integration/scenarios/conditional-lisa-bins.cjs 和 runs/phase302/bins.png。自定义断点和唯一值继续核验。
 
 ### 22.1.16　仅纵轴、唯一值与 .gda 恢复 · 阶段 303
 
 - 旧版聚类图 Options → Show As Conditional Map，横向空、纵向 Region。默认 Quantile 显示 3.500 和 7.500，唯一值从上到下 8…1，与[教材 §8.4](https://lanselin.github.io/introbook_vol1/conditionalplots.html)的条件轴方向一致。核对旧版 CatClassifData::GetBreakVal，分位轴位置取相邻类别的观测极值中点。共享 Rust 仍返回原断点 4 和 7，显示用 ranks 的 min/max，不改变归类。
-- Desktop、Web 从聚类图打开，双空禁用确认，仅纵轴禁用横向断点，唯一值刻度居中，8 格按 121/70/68/20/155/41/50/45 排列。修复小格 SVG 原有 150px 最小高度截断地图。两端保存 DuckDB .gda，关闭项目并打开，验证新窗口 ID、仅纵轴、类别顺序和第 0 格 121 行。MCP / WebMCP 允许仅 verticalField，分开返回 breaks、ticks 或 labels。见 tests/integration/visit303.cjs、runs/phase303/region.png 和项目字段单测。
+- Desktop、Web 从聚类图打开，双空禁用确认，仅纵轴禁用横向断点，唯一值刻度居中，8 格按 121/70/68/20/155/41/50/45 排列。修复小格 SVG 原有 150px 最小高度截断地图。两端保存 DuckDB .gda，关闭项目并打开，验证新窗口 ID、仅纵轴、类别顺序和第 0 格 121 行。MCP / WebMCP 允许仅 verticalField，分开返回 breaks、ticks 或 labels。见 tests/integration/scenarios/vertical-lisa.cjs、runs/phase303/region.png 和项目字段单测。
 
 ### 22.1.17　条件地图 Custom Breaks → Create New Custom · 阶段 304
 
 - 旧版在纵轴 Region、唯一值 8 类下打开新分类，标题 Custom Breaks (Region)，随后 Category Editor 的 7 个断点为 1.5 到 7.5，关闭后名称出现在菜单。参照[教材 §4.6](https://lanselin.github.io/introbook_vol1/customclassification.html)和 §8.4，复用现有命名、编辑、滑块、直方图预览和保存的项目分类。这里只存储分类，保留底图主题与 LISA 聚类色。
-- Desktop 中文首轮通过。Web 首轮发现写入与父窗口读取有先后问题，修复仅在 store 时同步发布新分类，单独重验 Web 通过。首断点改 2.25 后保留空组，8 格 121/70/68/20/155/41/0/95，源聚类数不变。MCP / WebMCP 用子窗 geoda_view_update 切回分位数，再用 vm=custom:Custom Breaks (Region) 还原 8 组，菜单选中该项。见 tests/integration/visit304.cjs 和 runs/phase304/editor.png。
+- Desktop 中文首轮通过。Web 首轮发现写入与父窗口读取有先后问题，修复仅在 store 时同步发布新分类，单独重验 Web 通过。首断点改 2.25 后保留空组，8 格 121/70/68/20/155/41/0/95，源聚类数不变。MCP / WebMCP 用子窗 geoda_view_update 切回分位数，再用 vm=custom:Custom Breaks (Region) 还原 8 组，菜单选中该项。见 tests/integration/scenarios/custom-lisa.cjs 和 runs/phase304/editor.png。
 
 ### 22.1.18　文本条件与大矩阵分页 · 阶段 305
 
 - 旧版选 mun_name × Region，横轴强制 Unique Values，横向断点菜单不可用，纵轴分位数仍可改。旧版把 570 个名称挤到同一行。[教材 §8.4 唯一值图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_22_condscat2.png)的类别名称在格子中央。Next 沿用这个位置，超过 11 列或行分别按 4 列或 6 行分页。单个文本轴限 1000 个值，矩阵至多 4096 格，画布与 PNG 显示当前页，查询按全局格号。
-- 复用 Rust multivariate20 的原记录顺序和空值处理，分别构建原生和 WASM。Desktop、Web 由变量对话框选文本字段，确认锁定唯一值、570×3 格、总计 570 行、切页、定位末页、选择 Zimatlán de Álvarez、导出 PNG，并拒绝文本等距分类。MCP / WebMCP geoda_lisa_map 返回第 143 页在全图的偏移量及 cell 569 的唯一选中记录。见 tests/integration/visit305.cjs、runs/phase305/last.png。
+- 复用 Rust multivariate20 的原记录顺序和空值处理，分别构建原生和 WASM。Desktop、Web 由变量对话框选文本字段，确认锁定唯一值、570×3 格、总计 570 行、切页、定位末页、选择 Zimatlán de Álvarez、导出 PNG，并拒绝文本等距分类。MCP / WebMCP geoda_lisa_map 返回第 143 页在全图的偏移量及 cell 569 的唯一选中记录。见 tests/integration/scenarios/text-lisa.cjs、runs/phase305/last.png。
 
 ### 22.1.19　Univariate Local Moran 和条件轴的时间控制 · 阶段 306
 
 - 旧版分组 p_PHA (2000–2020) × Region，从 2010 用 Time Player 的 >> 切到 2020，图例和横轴变化，源结果图与条件图的 Options 均有 Time Variable Options。旧版条件图标题后半仍写 2010，取消同步后回退一期也未能可靠固定横轴。Next 标注实际计算年份，允许逐轴固定。参考[教材 §9.3](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html)及 §16.6。
-- Desktop 中文和 Web 英文实测分组选择、Time Variable Options、固定横轴、重连、同一条件窗口 ID。旧版与 Next 2010 分位刻度为 46.725 / 64.698、五类 454/40/48/12/16，2020 刻度 72.610 / 81.704、五类 416/52/71/15/16。固定横轴后退至 2010，只更新源分布，重连恢复 2010 横轴。MCP / WebMCP geoda_time_seek、geoda_view_update 用 sync 和 syncX/syncY。见 tests/integration/visit306.cjs 和 runs/phase306/pinned.png。源计算跟随限单变量 Local Moran，配对分析不自动重算。
+- Desktop 中文和 Web 英文实测分组选择、Time Variable Options、固定横轴、重连、同一条件窗口 ID。旧版与 Next 2010 分位刻度为 46.725 / 64.698、五类 454/40/48/12/16，2020 刻度 72.610 / 81.704、五类 416/52/71/15/16。固定横轴后退至 2010，只更新源分布，重连恢复 2010 横轴。MCP / WebMCP geoda_time_seek、geoda_view_update 用 sync 和 syncX/syncY。见 tests/integration/scenarios/timed-lisa.cjs 和 runs/phase306/pinned.png。源计算跟随限单变量 Local Moran，配对分析不自动重算。
 
 ### 22.2.1　差分局部 Moran 的两期选择与独立结果图 · 阶段 307
 
@@ -1150,12 +1150,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - [第一卷 §9.2](https://lanselin.github.io/introbook_vol1/time-editor.html)分组表与旧版 Time Editor 按钮。实跑 File 七项（Parquet、Arrow、GDB、SQLite、DBF、CSV、ODS），Database 有 PostGIS、Oracle、MySQL，取消返回编辑器。旧对话框显示通用 CRS，时空属性表本身无几何。
 - 新增双语另存面板，桌面由当前时间编辑器发起原生文件选择，Web 下载。两端由 Rust 按页读取已提交分组、选区和权重，检查时间定义和版本。MCP/WebMCP geoda_time_table 可读取类型化行、CSV 与同一批 GAL，页偏移从 0 开始，STID 从 1 开始。
-- visit327、两个工具契约测试和 check-time327.py 通过。桌面中文和 Web 英文的 Oaxaca CSV、GAL 字节相同。逐行检查 1,710 个 STID、三期选择标记、570 个缺测、时间哑变量和三个相同且不跨期的 Queen 图。见 runs/phase327。未验证远程写库，没有可用测试连接。
+- visit327、两个工具契约测试和 check_time_page.py 通过。桌面中文和 Web 英文的 Oaxaca CSV、GAL 字节相同。逐行检查 1,710 个 STID、三期选择标记、570 个缺测、时间哑变量和三个相同且不跨期的 Queen 图。见 runs/phase327。未验证远程写库，没有可用测试连接。
 
 ### 23.6　时空表本地文件格式 · 阶段 328
 
 - 按上一项旧版 File 菜单补齐另外六种格式。无几何的 Arrow IPC、Parquet、SQLite、DBF、ODS 和压缩 File Geodatabase 均用相同 Rust 类型化页，保留文本标识和缺失值。MCP/WebMCP geoda_time_table 可传 format 请求完整小文件（base64，文件上限 3 MiB），较大数据按页读取。没有启用未验证的远程写库。
-- visit328 在桌面、网页实存六种文件，工具返回的 Arrow 文件与同端 UI 一致。独立 GDAL 读取发现 SQLite 的 INTEGER PRIMARY KEY 被识别为内部行号，改成显式唯一列后只重测 SQLite，UI 及工具均通过。read328.py 逐行验证两端六种格式各 1,710 个 STID、ID、TIME、三列哑变量、p_CAR00/20 和 570 个空值。原结果见 runs/phase328，最终 SQLite 见 runs/phase328-sqlite。
+- visit328 在桌面、网页实存六种文件，工具返回的 Arrow 文件与同端 UI 一致。独立 GDAL 读取发现 SQLite 的 INTEGER PRIMARY KEY 被识别为内部行号，改成显式唯一列后只重测 SQLite，UI 及工具均通过。read_binary_time.py 逐行验证两端六种格式各 1,710 个 STID、ID、TIME、三列哑变量、p_CAR00/20 和 570 个空值。原结果见 runs/phase328，最终 SQLite 见 runs/phase328-sqlite。
 
 ### 24.2　Averages Chart 独立报告 · 阶段 329
 
@@ -1166,7 +1166,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 24.3　Save Dummy 和 Save Test Results · 阶段 330
 
 - 旧版 [§9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html) 对照：Save Dummy 打开与时空表相同的七种文件格式。Next 保留 TSV，增加 Arrow、Parquet、SQLite、ODS、DBF、压缩 File Geodatabase。Rust 按设计矩阵的单元顺序提供拟合值。MCP/WebMCP geoda_averages_panel 加 format 后返回完整小文件，继续校验选择版本。
-- 桌面中文、Web 英文 visit330 实测 SQLite 虚拟变量及勾选 Save Test Results 后确认保存 Parquet，两种文件各自与工具输出字节一致。read330.py 通过 GDAL 回读每份 1,140 行，按 ALTID 1807–2616 重算 4 个单元均值，核验 KEY、PERIOD、TIME、SPACE、INTERACT、预测和残差，误差低于 1e-9。两项反序和子组测试通过。其余共用写入器已在时空表测过，未在该窗口逐一实存。见 runs/phase330。
+- 桌面中文、Web 英文 visit330 实测 SQLite 虚拟变量及勾选 Save Test Results 后确认保存 Parquet，两种文件各自与工具输出字节一致。read_averages.py 通过 GDAL 回读每份 1,140 行，按 ALTID 1807–2616 重算 4 个单元均值，核验 KEY、PERIOD、TIME、SPACE、INTERACT、预测和残差，误差低于 1e-9。两项反序和子组测试通过。其余共用写入器已在时空表测过，未在该窗口逐一实存。见 runs/phase330。
 
 ### 25.2　回归报告与另存 · 阶段 331
 
@@ -1178,14 +1178,14 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 对照[卷一 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)图 2.2。实开旧版三种数据库选项，核对端口、主机、实例、用户和密码。PostgreSQL 与 MySQL 空表单先提示端口，再提示主机。临时 PostGIS 实测 Layer names、默认选中、OK 和 Cancel。旧版列出未获 SELECT 的 hidden，取消后主工具栏未恢复 New。Next 只列可读图层，取消回到参数页。
 - Desktop 在独立窗口直连。Web 另提供本地启动器，源码构建后运行 `node dist/web-database.cjs 127.0.0.1 5432`，打开显示的网址。阶段 332 预览包在目录内运行 `node web-database.cjs 127.0.0.1 5432`。主机和端口限定在启动时给定的目标，普通静态 Web 不接受登录。数据库服务在远端时要求有效 TLS。建议使用只读账号。MCP / WebMCP 的 geoda_connect_source 只接受 source=database、driver=postgis 打开表单，拒收密码。按只读事务取快照，重投影后使用已有 GeoJSON 与 Rust 数据通道。
-- 本机 PostgreSQL 14.11 缺 ICU 74，改用隔离的 14.25 + PostGIS 3.6 临时库，运行后关闭。database332.cjs 验证授权筛选、未列图层、空表、错误密码、坐标精度、Web 来源和指定目标。visit332 中英文两端检查输入、取消、双击、5 条中文记录属性、EPSG:3857 → WGS 84 范围和 .gda 重开。初次桌面调用失败已修正为独立窗口预加载。单独验证打包 Web 启动器返回 5 个要素，macOS 签名、69 个样例摘要、74+10 个工具和 75 个 Web 文件均通过。
+- 本机 PostgreSQL 14.11 缺 ICU 74，改用隔离的 14.25 + PostGIS 3.6 临时库，运行后关闭。postgis-reader.cjs 验证授权筛选、未列图层、空表、错误密码、坐标精度、Web 来源和指定目标。visit332 中英文两端检查输入、取消、双击、5 条中文记录属性、EPSG:3857 → WGS 84 范围和 .gda 重开。初次桌面调用失败已修正为独立窗口预加载。单独验证打包 Web 启动器返回 5 个要素，macOS 签名、69 个样例摘要、74+10 个工具和 75 个 Web 文件均通过。
 - 只读已知 SRID 的 geometry，需 public.geometry_columns，最多 10 万要素、32 MiB。不自动保存凭据、建表或回写。远端 TLS 实机、Oracle、MySQL 另测。
 
 ### 3.5　Save Selected As 到 PostGIS · 阶段 333
 
 - 安装版取消数据库图层后主菜单保持禁用，改用旧仓库 build/bin/GeoDa.app。Carjackings 中实开 File → Save As，反选后再开 Save Selected As，两者 Database 页都有主机、端口、实例、用户名、密码、表名、CRS、加载 CRS、创建项目及 OK、Cancel。对照[卷一 §2.5.3 图 2.26](https://lanselin.github.io/introbook_vol1/queries.html#saveselected)。
 - 两端导出页增加数据库目标。geoda_save_as 的 format=postgis 只预填参数。用户在窗口执行 Create table。Web 启动器默认只读，明确启用方式为 `node dist/web-database.cjs 127.0.0.1 5432 4174 --create-tables`。沿用 DuckDB 的筛选、字段与投影，事务新建 public 表，保留原始键为主键。限制为 10 万行、512 列、400 万单元格、32 MiB 及 63 字节列名，暂不追加或替换已有表。
-- pg332.sh 临时库中 database333.cjs 验第二批重复键回滚、中文带引号标识符、空值和同名保护。visit333 首次桌面在选区尚未同步时点了禁用按钮，改为等启用。中文桌面与英文 Web 各建一张表，verify333.cjs 独立查询两张表，分别核对 207 个键、11 月日期、EPSG:32616 和反投影位置。工作区版本及选择未变。MySQL 8.3 同样缺 ICU 74，Oracle 无可用测试实例，暂未纳入本次验证。
+- postgis.sh 临时库中 postgis-writer.cjs 验第二批重复键回滚、中文带引号标识符、空值和同名保护。visit333 首次桌面在选区尚未同步时点了禁用按钮，改为等启用。中文桌面与英文 Web 各建一张表，verify-postgis-save.cjs 独立查询两张表，分别核对 207 个键、11 月日期、EPSG:32616 和反投影位置。工作区版本及选择未变。MySQL 8.3 同样缺 ICU 74，Oracle 无可用测试实例，暂未纳入本次验证。
 
 ### 4.11.1　Merge 的 Database 和 Web 数据源 · 阶段 334
 
@@ -1209,7 +1209,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - 对照[卷一图 2.14](https://lanselin.github.io/introbook_vol1/pics/pics02/02_14_creategriddialog.png)。旧版在无项目状态可手填 0,0 到 8,5 创建 2×2 网格，已有层选项禁用。Create 后为 File 和 Database 页，文件夹按钮列出 GeoParquet、Shapefile、GeoArrow、FileGDB、GeoJSON、GeoPackage、SQLite、GML、KML、MapInfo、DBF、CSV、ODS。Cancel 保留输入。空项目入口另核。
 - 项目内网格、坐标点和派生几何共用另存为，两端中英文提供 14 个文件选项（MapInfo 分 TAB/MIF）和 PostGIS。Rust 生成投影坐标与属性，隔离的 SQL 服务内构建临时 Arrow 数据复用写出器，避免重复投影。MCP/WebMCP geoda_create_grid、geoda_points_from_table、geoda_geometry 的 saveAs 使用共享格式集合。用户保留文件和数据库确认权。
-- visit338 两端通过，源图层、版本与选区修订不变。gdal338.py 用独立 GDAL 读取两端 24 份新增格式文件，每份逐个校验 6 格编号与行列，空间格式另核闭环及顶点。另验 1,412 个坐标点 CSV。verify338.cjs 在临时 PostGIS 逐格验证 EPSG:3857、面积和位置。修正成功提示重复行数后重建，提示文字待下次写库核对。工具契约通过，已本地打包 dist/GeoDa-Next-Teaching-338，macOS 签名、69 项样本、74+10 工具、75 份 Web 文件校验通过。
+- visit338 两端通过，源图层、版本与选区修订不变。gdal_generated_files.py 用独立 GDAL 读取两端 24 份新增格式文件，每份逐个校验 6 格编号与行列，空间格式另核闭环及顶点。另验 1,412 个坐标点 CSV。verify-generated-files.cjs 在临时 PostGIS 逐格验证 EPSG:3857、面积和位置。修正成功提示重复行数后重建，提示文字待下次写库核对。工具契约通过，已本地打包 dist/GeoDa-Next-Teaching-338，macOS 签名、69 项样本、74+10 工具、75 份 Web 文件校验通过。
 
 ### 5.2.2　空工作区的 Create Grid · 阶段 339
 
@@ -1376,7 +1376,7 @@ visit362 中文桌面与英文 Web 实点 Hinge，MCP/WebMCP summary.axes 回读
 
 ### 12.3　箱线图 WebGPU 与 PNG 端线 · 阶段 366
 
-阶段 362 对照旧版两种 Hinge 和图 7.8 后，交叉检查发现 GPU 上传路径仍用半箱宽的端线。现在与 Canvas 导出共用 boxSegments，端线长度是中位线的 2/3。distribution19.mjs 补齐绘图模拟器的旋转方法，并对两套实际 GPU 缓冲区逐段量长。Oaxaca 原生与 Wasm 570 行、六种分布和八组双向选择通过。见 runs/phase366/distribution19.json。
+阶段 362 对照旧版两种 Hinge 和图 7.8 后，交叉检查发现 GPU 上传路径仍用半箱宽的端线。现在与 Canvas 导出共用 boxSegments，端线长度是中位线的 2/3。distribution.mjs 补齐绘图模拟器的旋转方法，并对两套实际 GPU 缓冲区逐段量长。Oaxaca 原生与 Wasm 570 行、六种分布和八组双向选择通过。见 runs/phase366/distribution19.json。
 
 ### 16.3　三维视图平移、右键缩放 · 阶段 367
 
@@ -1388,7 +1388,7 @@ visit367 中文桌面和英文 Web 在真实窗口分派指针事件，右拖 32
 
 实开旧版 ChicagoCCA，Exclude → >> → OK 后出现密集重叠，右键 View → Statistics。参考[卷一标准化图](https://lanselin.github.io/introbook_vol1/pics/pics08/08_16_pcp_standard.png)保留每轴的范围、均值及样本标准差位置。Next 支持 2–512 个不同变量，每段至多 32 轴，相邻段保留一根共同轴。完整记录筛选、标准化尺度和 Rust 统计都用全轴。MCP 和 WebMCP 用 axisPage 指定段号（1 起），summary.axisRange 返回从 0 起的起止下标（不含 end）和总段数。PNG 只导出当前段。
 
-visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行得到 7 段。切第 2 段、键盘移动 CARPOOL、验证 56 px 间隔、拒绝第 8 段、末段 187–209 轴标准化、导出高度 2594 / 1297、重开和缩回 4 轴通过。Web 首次驱动提前查询窗口，修为等待选择器。pcp-pages368.mjs 穷举所有支持的轴数，确认每对相邻轴只出现一次，矩阵仍保持原上限。见 runs/phase368/second.png。
+visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行得到 7 段。切第 2 段、键盘移动 CARPOOL、验证 56 px 间隔、拒绝第 8 段、末段 187–209 轴标准化、导出高度 2594 / 1297、重开和缩回 4 轴通过。Web 首次驱动提前查询窗口，修为等待选择器。parallel-coordinates-pages.mjs 穷举所有支持的轴数，确认每对相邻轴只出现一次，矩阵仍保持原上限。见 runs/phase368/second.png。
 
 ### 18.3　十分位条件图 · 阶段 369
 
@@ -1399,7 +1399,7 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 ### 19.16.2　max-p 候选与搜索前后分区 · 阶段 370
 
 - 回看[第二卷 §11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 422619 人下界地图。旧版 ChicagoCCA 载入四近邻对称并集，GAL 仅将首行键名 id 改为 area_num_1。再次核对 TOT_POP、WHITE、UNEMP，Min Region Size 10、Greedy、99、Z、Euclidean、指定种子 123456789。Run 后另存 CSV，按社区 ID 抽取 MX370 并与原输入逐行对齐。
-- 旧版这次为 12/11/11/11/11/11/10。独立调用 tests/reference/maxp12.py 的 4052f761 C++ 实现，按 maxp87.py 采集构造和搜索（Boost 1.90，单线程，见 runs/phase370/cpp.log）。旧版导出和 C++ 的 77 行图例编号完全相同。未确定阶段 277 当时 7×11 的原因，未为此修改 Rust 算法。
+- 旧版这次为 12/11/11/11/11/11/10。独立调用 tests/reference/maxp_constraints.py 的 4052f761 C++ 实现，按 maxp_growth.py 采集构造和搜索（Boost 1.90，单线程，见 runs/phase370/cpp.log）。旧版导出和 C++ 的 77 行图例编号完全相同。未确定阶段 277 当时 7×11 的原因，未为此修改 Rust 算法。
 - MCP/WebMCP geoda_cluster_rows 接受开启 inspectGrowth 后的一基 finalist，返回两阶段种子、代价、beforeSearch、afterSearch 与 reassigned。按构造编号比较变动，cluster 和 category 仍按获胜地图编号。保留原零基 winningIndex，新增与界面一致的 winningFinalist。切换较少候选的结果时避免越界，记录分页使用语言包。
 - runs/phase370 中文 Electron/Metal、英文 Chromium/Wasm 均通过。99 次构造中 5/6/7 区分别 10/55/34 次。34 个候选的最终区内平方和与 C++ 差均小于 1e−8。第 20 个候选从 155.310651 降到 119.702376，15 行变动，搜索前后各 77 行及最终地图编码均吻合。筛选分页、无效候选和界面 60+17 翻页通过。
 
@@ -1425,7 +1425,7 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 参考[卷一 §2.2 文件类型截图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。在旧版 File → New → Keyhole Markup Language 中打开测试用 Folders374.kml，Districts 一个面，Schools 三个点。旧版直接打开首层，地图显示一条记录。
 - Next 单层沿用直接打开，多层预选首个有记录的层，并列出可选图层、数量、几何及 CRS。按最近的容器归属处理直接记录、嵌套、同名与空文件夹，不混合不同层的字段。两端的 geoda_connect_source 可预选 layer，文件仍由用户指定。最多 512 层，整份文档仍拒绝外部链接和线。
-- runs/phase374 的 visit374 在中文桌面和英文 Web 核对首层 West 及预选 Schools。第二层保留 A & B、市中心、Lake 与整数 7、8、9。新嵌套和重名测试、原 kml205.test.cjs 均通过。暂未扩展至 KMZ、线和制图样式，未专项验证多层文件作为叠加层。
+- runs/phase374 的 visit374 在中文桌面和英文 Web 核对首层 West 及预选 Schools。第二层保留 A & B、市中心、Lake 与整数 7、8、9。新嵌套和重名测试、原 kml-import.test.cjs 均通过。暂未扩展至 KMZ、线和制图样式，未专项验证多层文件作为叠加层。
 
 ### 1.9　SQLite 普通表与混合库 · 阶段 375
 
@@ -1461,13 +1461,13 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 旧版先前实开 Annual totals 普通表及 Save As 的文件与数据库页。对照教材第一卷图 2.26 和 `DialogTools/ExportDataDlg.cpp` 的 is_table_only 分支，普通表去掉要求几何的格式。阶段 381 解锁后补测发现，该 SQLite 表实开 Save As 却仍列出全部 13 种格式和 CRS。Database 默认 PostgreSQL/PostGIS。无选区点 Save Selected As 提示 Please select features first。Next 按实际几何能力筛选格式，保留这项差别。
 - 两端的普通表现在可保存 CSV、DBF、ODS、Arrow、Parquet、SQLite、FileGDB，也可向 PostgreSQL 新建表。Desktop 中文和 Web 英文测试由 MCP / WebMCP 的 `geoda_save_as` 预填，拒绝 Shapefile 和指定投影，需用户确认写入。
-- `visit380.cjs` 从 SQLite 三行中只选后两行，`read380.py` 用 GDAL 独立回读两端新增四种文件，psql 查临时库的两张表。均无几何，行键、前导零、中文、空值和负小数一致。截图 `runs/phase380/table.png`。
+- `scenarios/table-formats.cjs` 从 SQLite 三行中只选后两行，`read_table_formats.py` 用 GDAL 独立回读两端新增四种文件，psql 查临时库的两张表。均无几何，行键、前导零、中文、空值和负小数一致。截图 `runs/phase380/table.png`。
 
 ### 3.8　快速保存与文件冲突 · 阶段 381
 
 - 旧版实开 SQLite 普通表的 Save Project，Yes 后是 Untitled.gda，Cancel 留在 Annual totals。与[卷一图 2.26](https://lanselin.github.io/introbook_vol1/queries.html#saveselected)的选区另存分开。Next 仍将原始数据嵌入项目，不改写外部数据文件。
 - 桌面打开或保存 .gda 后，工具栏快速保存会在系统选择器中定位原路径，保留覆盖确认。检查打开时和选择后文件版本，在 DuckDB 写入和读取校验后再核对一次。新文件用同目录硬链接排他发布，目标卷须支持硬链接。对已有文件的检查不能代替跨进程锁。Web 仍下载副本，MCP / WebMCP 不接收和返回绝对路径。
-- project-target381.test.cjs 验证符号链接、旧 XML、.wal、外部变更与晚到同名文件保护，覆盖双语冲突消息。visit381 英文 Electron/Metal 实测 Guerry 保存、重开、再次确认替换、模拟外部更改、拒绝覆盖后 85 行仍可读取，MCP 仅见文件名。系统选择器由测试驱动代选临时路径。Web 下载逻辑未变，沿用阶段 379。
+- project-target.test.cjs 验证符号链接、旧 XML、.wal、外部变更与晚到同名文件保护，覆盖双语冲突消息。visit381 英文 Electron/Metal 实测 Guerry 保存、重开、再次确认替换、模拟外部更改、拒绝覆盖后 85 行仍可读取，MCP 仅见文件名。系统选择器由测试驱动代选临时路径。Web 下载逻辑未变，沿用阶段 379。
 
 ### 4.3.1　Special 的单期与跨期目标 · 阶段 382
 
@@ -1479,7 +1479,7 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 
 - 在旧版 Special 的 Add Variable 实选 integer 后关闭，重开计算器仍是 ENUMERATE，切回 NORMAL RANDOM 默认参数 0 和 1.0。对照[卷一变量属性图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png)和 FieldNewCalcSpecialDlg.cpp 的整数分支。旧版按系统时间初始化静态引擎，本轮数值参照同一 Boost 分布的定种子 C++ 程序。
 - 新的随机数默认使用共享 Rust MT19937 和 Ziggurat 正态抽样。固定种子时可选旧预览版 SplitMix64。MCP / WebMCP 的 geoda_calculator 增加 stream 和 integer，单列整型向零截断，已有目标按列类型处理。均匀随机转整数的结果全为 0。保留其余运算的整数精度保护。
-- tests/reference/special383.py 对比 0、383、4294967295 三个种子，各 15 万次，均匀逐值一致，正态最大绝对差 1.85×10⁻¹⁴。visit383 中文桌面和英文 Web 分别核对 Oaxaca 570 行两种抽样与 Boost、新建整型、覆盖、工具输出与旧流首值。日志和截图见 runs/phase383。
+- tests/reference/calculator_random.py 对比 0、383、4294967295 三个种子，各 15 万次，均匀逐值一致，正态最大绝对差 1.85×10⁻¹⁴。visit383 中文桌面和英文 Web 分别核对 Oaxaca 570 行两种抽样与 Boost、新建整型、覆盖、工具输出与旧流首值。日志和截图见 runs/phase383。
 
 ### 4.5.1　Univariate 与 Bivariate 的时间组写入 · 阶段 384
 
@@ -1765,7 +1765,7 @@ visit428 中文 Electron / Metal、英文 Chromium / Wasm 通过。两个版本�
 
 旧版 Oaxaca 从 2010 前进 2020，再拖回 2000，逐窗核对 Window 菜单。Spatial Correlogram 没有同步开关，但标题和结果随播放器改变。Distance Scatter Plot 固定 2010 / 2020 的 148,104 对。双变量 Moran、EB 与双变量 LISA 保留一期偏移。参照卷一[播放器](https://lanselin.github.io/introbook_vol1/pics/pics09/09_05_timeplayer.png)和[相关图参数](https://lanselin.github.io/introbook_vol1/pics/pics14/14_13_correlogram_parms.png)。
 
-Next 在播放器移动后用原抽样种子、距离及平滑配置重新调用 Rust。缺期保留上期图，双语提示，MCP / WebMCP 的 geoda_time_seek 等待新摘要或 missingPeriod，拟合失败标记 failedPeriod。visit429.cjs 两端通过，Oaxaca 4,000 抽样、种子 77、15 组，首组均值依次 0.404486、−0.024535、0.417278。2020 与单独拟合逐箱相等，第三箱 284 个端点，.gda 重开后回到 2000 恢复原值。
+Next 在播放器移动后用原抽样种子、距离及平滑配置重新调用 Rust。缺期保留上期图，双语提示，MCP / WebMCP 的 geoda_time_seek 等待新摘要或 missingPeriod，拟合失败标记 failedPeriod。scenarios/correlation-clock.cjs 两端通过，Oaxaca 4,000 抽样、种子 77、15 组，首组均值依次 0.404486、−0.024535、0.417278。2020 与单独拟合逐箱相等，第三箱 284 个端点，.gda 重开后回到 2000 恢复原值。
 
 ### 24.5　均值图纵轴和时间组 · 阶段 430
 
@@ -1773,13 +1773,13 @@ Next 在播放器移动后用原抽样种子、距离及平滑配置重新调用
 
 Next 保留独立统计核心，按均值加 10% 边距和经典四段刻度绘图。空样本组只给轴提供基线，不虚构观测。调整与精度用独立对话框，取消保留原值，深色外观用浅色图例。geoda_view_open / update 支持 axisFixed，摘要含 yAxis、periodLabels、omittedPeriods。
 
-visit430.cjs 在 Electron 中文和 Chromium 英文通过。空期 2005 省略，轴为 0、21、42、63、84，范围交叉不可确认，调整后取消保留 −5 / 100，定点一位和 .gda 重开一致，MCP / WebMCP 复位。图例对比度至少 4.5。首轮自定义时触发旧变量引用，已修复，截图见 runs/phase430/range.png。
+scenarios/average-scale.cjs 在 Electron 中文和 Chromium 英文通过。空期 2005 省略，轴为 0、21、42、63、84，范围交叉不可确认，调整后取消保留 −5 / 100，定点一位和 .gda 重开一致，MCP / WebMCP 复位。图例对比度至少 4.5。首轮自定义时触发旧变量引用，已修复，截图见 runs/phase430/range.png。
 
 ### 25.3　跨期经典回归 · 阶段 431
 
 对照 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与旧版 Regression。Oaxaca 底部每个时间组逐年展开，双击 p_PHA (2020) 给 Y，p_PHA (2010) 给 X，Run 后独立报告右键可 Copy。570 行，旧版 R² 0.024698、截距 70.9664、斜率 0.0899919、F 14.3836。
 
-Next 的候选、移除再添加、因变量框、协变量框、独立报告及协方差表均用时期标签，跳过空期。MCP / WebMCP 保留 fields、names 的计算列，另有 inputLabels 和 coefficientLabels。geoda_regression_rows 读取当次报告，不随播放器改写。visit431.cjs 两端修正列表参数同名遮蔽后通过，R² 0.02469781、截距 70.96638945、斜率 0.08999193，核对 F、重开、Queen Lag 的 W_p_PHA (2020)。此项只改经典对话框和工具说明，未改估计器。
+Next 的候选、移除再添加、因变量框、协变量框、独立报告及协方差表均用时期标签，跳过空期。MCP / WebMCP 保留 fields、names 的计算列，另有 inputLabels 和 coefficientLabels。geoda_regression_rows 读取当次报告，不随播放器改写。scenarios/regression-periods.cjs 两端修正列表参数同名遮蔽后通过，R² 0.02469781、截距 70.96638945、斜率 0.08999193，核对 F、重开、Queen Lag 的 W_p_PHA (2020)。此项只改经典对话框和工具说明，未改估计器。
 
 ### 1.13　File Geodatabase 普通表 · 阶段 432
 
@@ -1787,7 +1787,7 @@ Next 的候选、移除再添加、因变量框、协变量框、独立报告及
 
 Desktop DuckDB ST_Read_Meta 和 Web GDAL Worker 都保留零几何列的表。两端复用 Parquet 的类型化表格转换与 Rust 表格导入，普通表无 CRS。MCP / WebMCP 的 geoda_connect_source 预选 gdb 和 layer，仍由用户指定目录。只读，标量，至多 512 列、100,000 行、八百万个单元格，64 MiB 输入与表格转换上限。
 
-visit432.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 FileList。Electron 中文、Chromium 英文各自通过。空间层可选，属性表显示无几何。核对 008 / 009、中文、负小数、空值和 geoda_id 列，保存 .gda 后重开键值保持。
+scenarios/gdb-table.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 FileList。Electron 中文、Chromium 英文各自通过。空间层可选，属性表显示无几何。核对 008 / 009、中文、负小数、空值和 geoda_id 列，保存 .gda 后重开键值保持。
 
 ### 1.14　GeoPackage 空间层和普通表 · 阶段 433
 
@@ -1795,7 +1795,7 @@ visit432.cjs 用 GDAL 生成相同属性的混合库，向目录控件注入 Fil
 
 Desktop 与 Web 在各自的 DuckDB Spatial 中用 ST_Read_Meta 列出要素层和普通表，只有一个图层且没有预选名时直接读取。geoda_connect_source 支持 format=gpkg 和可选 layer，用户确认文件与图层。GeoPackage 格式保持原样，两端读取无需新 SQLite 会话。
 
-visit433.cjs 双端通过。用 GDAL 建库，经文件选择器验证默认空间层 Point / EPSG:4326，再由 MCP / WebMCP 预选 Annual，双击确认，核对数据源文件名、列数、无边界、前导零、空值、中文与项目重开。
+scenarios/package-tables.cjs 双端通过。用 GDAL 建库，经文件选择器验证默认空间层 Point / EPSG:4326，再由 MCP / WebMCP 预选 Annual，双击确认，核对数据源文件名、列数、无边界、前导零、空值、中文与项目重开。
 
 ### 3.9　普通表、选择集与汇总另存 GeoPackage · 阶段 434
 
@@ -1803,7 +1803,7 @@ visit433.cjs 双端通过。用 GDAL 建库，经文件选择器验证默认空�
 
 Next 的表格与汇总另存菜单增加 GeoPackage。geoda_save_as 可选 selectedOnly，geoda_table_aggregate 可传 saveAs=gpkg，无几何时不提供坐标系。复用现有 GeoPackage 写入器和 SQLite 兼容层。Next 表名为 features，普通表另含 geoda_id。更新 223、342、380 菜单数量断言。
 
-visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py 分别检查六份文件的 SQLite 完整性、外键、attributes 元数据、空空间参考和空几何目录，用 GDAL 检查值和类型。汇总首列为 All，调整独立检查后用原文件验证计数 3、合计 65，未重新运行导出。
+scenarios/attribute-package.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read_attributes.py 分别检查六份文件的 SQLite 完整性、外键、attributes 元数据、空空间参考和空几何目录，用 GDAL 检查值和类型。汇总首列为 All，调整独立检查后用原文件验证计数 3、合计 65，未重新运行导出。
 
 ### 4.11.4　普通表 Stack · 阶段 435
 
@@ -1915,7 +1915,7 @@ visit434.cjs 两端导出全部 3 行、选择 2 行、汇总 1 行。read434.py
 ### 19.3.5　t-SNE 旧版应用与固定 C++ 核心分开验证 · 阶段 454
 
 - 重新查看 19.3.4 的旧版同一次运行，确认 seed 123456789，变量和次序 ALTID、ppov_10、ppov_20，Z、Euclidean、30、0.5、350、200、动量 0.5 / 0.8、第 250 次切换。参考[卷二迭代示例](https://lanselin.github.io/introbook_vol2/implementation-2.html)。旧项目使用的 GeoJSON 与 Next 示例文件逐字节一致，旧版 UI 在第 50 次已显示不同误差 56.615。
-- tests/reference/oaxaca_tsne454.py 沿用 tsne.py 锁定的 4052f761 C++ 单线程实现，关闭浮点乘加收缩。生成器输出与冻结文件一致。node tests/integration/oaxaca-tsne454.cjs 通过，Native 和 Wasm 默认搜索的 570 行首帧和末帧双精度坐标摘要、七次采样的六位有效数、最终代价 0.4290115966765609 均与该参考一致。没有修改计算逻辑。
+- tests/reference/oaxaca_tsne.py 沿用 tsne.py 锁定的 4052f761 C++ 单线程实现，关闭浮点乘加收缩。生成器输出与冻结文件一致。node tests/integration/oaxaca-tsne.cjs 通过，Native 和 Wasm 默认搜索的 570 行首帧和末帧双精度坐标摘要、七次采样的六位有效数、最终代价 0.4290115966765609 均与该参考一致。没有修改计算逻辑。
 - 单独以本机调试编译选项构建 C++ 驱动得到 0.42990042008004903，仍未复现应用界面的 0.452403。差异原因未确定，不以独立核心对照代替应用数值验收。
 
 ### 19.4.3　K Means 与 K Medians 聚类摘要（兼 19.5.3） · 阶段 455
@@ -2036,55 +2036,55 @@ Desktop 和 Web 点击时复用当前项目的时钟及普通编辑器，初次�
 
 对照[第一卷 §9.4](https://lanselin.github.io/introbook_vol1/treatment-effect-analysis---averages-chart.html)及旧版 Oaxaca。选择 All 后两个分组锁定，p_PHA 默认 2000 和 2010，时间带到相邻点的中线为止，右侧标出两期均值。Next 的 AverageChart.tsx 在明暗主题下将时间带、均值栏和右侧符号配对，跨期时点击图面保留两期。旧版在选择同一期时弹窗，Next 直接禁选，多期同组 MCP / WebMCP 拒绝相同及逆序时期。均值差标明第一期减第二期，回归 TIME 方向相反。
 
-严格类型检查、visit472.cjs 的 Electron 中文和 Chromium 英文通过。两端刻度 7/26/45/64/83，均值 13.31 / 53.38，F(1,1138)=1258.1423。geoda_averages_panel 核对 1,140 条、T2000_2010 系数 40.072874、SE 1.12976、t 35.4703、SSR、log L、AIC 及 Schwarz。另阶段 471 构建的本地包签名、69 项样本、76+10 项 MCP 与 75 个 Web 文件校验通过，含当时工作区回归改动，未安装。
+严格类型检查、scenarios/average-periods.cjs 的 Electron 中文和 Chromium 英文通过。两端刻度 7/26/45/64/83，均值 13.31 / 53.38，F(1,1138)=1258.1423。geoda_averages_panel 核对 1,140 条、T2000_2010 系数 40.072874、SE 1.12976、t 35.4703、SSR、log L、AIC 及 Schwarz。另阶段 471 构建的本地包签名、69 项样本、76+10 项 MCP 与 75 个 Web 文件校验通过，含当时工作区回归改动，未安装。
 
 ### 25.4　经典回归的候选顺序和权重草稿 · 阶段 473
 
 按 [Workbook 图 24.2](https://geodacenter.github.io/docs/geodaworkbook.pdf) 与本机旧版 Regression 操作。Y 为 ppov_20，加入 ALTID，勾选权重、Spatial Lag，移除全部 X，再加入 ppov_10。旧版保留权重和模型，暂时禁用 Run、权重和模型控件，White 不可用。候选列表右键未出现额外命令，独立报告可右键 Copy。
 
-RegressionVariables.tsx 保留原列表位置，移除的变量排入候选末尾，Reset 恢复初始顺序。报告保留运行时的实际权重名称。严格类型检查、visit473.cjs 在 Electron 中文和 Chromium 英文通过，用 geoda_weights 创建 OaxacaQueen473，按当前表顺序检查后继变量（原版临时工程与 Next 样本列序不同），geoda_regression_rows 核对报告。570 行，截距 −16.1654，斜率 0.921326，ρ 0.233896，R² 0.819309，log L −1975.76，AIC 3957.53，Schwarz 3970.56，方差 59.4344 与原版显示一致。
+RegressionVariables.tsx 保留原列表位置，移除的变量排入候选末尾，Reset 恢复初始顺序。报告保留运行时的实际权重名称。严格类型检查、scenarios/regression-lists.cjs 在 Electron 中文和 Chromium 英文通过，用 geoda_weights 创建 OaxacaQueen473，按当前表顺序检查后继变量（原版临时工程与 Next 样本列序不同），geoda_regression_rows 核对报告。570 行，截距 −16.1654，斜率 0.921326，ρ 0.233896，R² 0.819309，log L −1975.76，AIC 3957.53，Schwarz 3970.56，方差 59.4344 与原版显示一致。
 
 ### 1.15　切层后按版本读取窗口、选区和表格 · 阶段 474
 
 对照[卷一初始地图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_4_initial_commpop.png)，旧版 Quantile → Map Layer Settings 显示 Oaxaca (current map) (38/570 selected)，右键有全图、缩放至选区、设置和清除高亮关联、连线颜色。Next 工作区的多层切换属于扩展。geoda_workspace_state 增加可选 epoch、各层 visible 和本层 selectedCount，geoda_layer_activate 的 snapshot 也限定目标版本。
 
-visit474.cjs 中文 Desktop MCP 和英文 WebMCP 各做一次受控交错。将实际 Guerry 读取结果在共享命令处暂存，切回 Oaxaca，再交付暂存结果，两个端都明确拒绝版本 3 → 4 的过期结果和旧版本新请求。新直方图、570 行、表格版本 4 和选中行键 20001、20002、20174 一致。该实验不能确定历史第 45 轮错误的原因，已为后续长程检查增加预期版本和操作名，脚本通过语法检查。
+scenarios/layer-version.cjs 中文 Desktop MCP 和英文 WebMCP 各做一次受控交错。将实际 Guerry 读取结果在共享命令处暂存，切回 Oaxaca，再交付暂存结果，两个端都明确拒绝版本 3 → 4 的过期结果和旧版本新请求。新直方图、570 行、表格版本 4 和选中行键 20001、20002、20174 一致。该实验不能确定历史第 45 轮错误的原因，已为后续长程检查增加预期版本和操作名，脚本通过语法检查。
 
 ### 1.16　KML 子图层预选、叠加和项目恢复 · 阶段 475
 
 对照[第一卷图 2.3](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 Add Map Layer 的过滤器为 *.kml。选择 Folders374.kml 后直接采用首层 1 个区，原图保留 Oaxaca 38/570。附加层右键有范围、缩放选区、关联、颜色、轮廓、边界和移除。Next 仍提供分层选择，默认首层。
 
-geoda_layer_add 可预选文件格式，KML、GDB、SQLite 和 GeoPackage 另可给 layer，用户选择本地文件并确认，禁止项目或样本与文件混用。visit475.cjs 在英文 WebMCP 和中文 Desktop MCP 验证 ChicagoCCA 主层保留 2/77，新增 Schools 0/3。Web 首次通过，Desktop 修复原生文件选择器漏传图层名后单独通过。两端 DuckDB .gda 重开、激活和读回 A & B、 市中心、Lake 与数值 7、8、9 均通过。本次仅实测 KML，未新增 KMZ。
+geoda_layer_add 可预选文件格式，KML、GDB、SQLite 和 GeoPackage 另可给 layer，用户选择本地文件并确认，禁止项目或样本与文件混用。scenarios/overlay-folder.cjs 在英文 WebMCP 和中文 Desktop MCP 验证 ChicagoCCA 主层保留 2/77，新增 Schools 0/3。Web 首次通过，Desktop 修复原生文件选择器漏传图层名后单独通过。两端 DuckDB .gda 重开、激活和读回 A & B、 市中心、Lake 与数值 7、8、9 均通过。本次仅实测 KML，未新增 KMZ。
 
 ### 1.17　旧版多部件面 GeoArrow 与定点数 · 阶段 476
 
 旧版从 Oaxaca 选 38 行，File → Save Selected As → GeoArrow，保留 WGS84（[卷一图 3.3](https://lanselin.github.io/introbook_vol1/pics/pics03/03_3_newcrs.png)），接受重名 id → id_1。实测输出 437 个属性，其中 213 个 Decimal128。共享 Rust 按十进制比例一次转为分析用 f64，保留空值，绝对值达到 2^53 时拒绝。现有数值模型不保留定点精度信息。decimal_attributes 通过，原生与 Wasm 发布构建成功。
 
-visit476.cjs 中文 Desktop 与英文 Web 从实际导出文件读回 38 行、437 字段。用 geoda_project_info、geoda_table_read、geoda_geometry 和 geoda_view_open 复核范围、ID 与 id_1 的数字/文本类型、Ánimas Trujano、面积和 ppov_20 分位计数 8/7/8/7/8。三处多部件质心对照 PyArrow + Shapely 差异均小于 1e-9 度。tests/reference/arrow476.py 可在给定新路径重建 LZ4 小样，五个所测字段和几何逐行与旧版文件相等。
+scenarios/arrow-polygons.cjs 中文 Desktop 与英文 Web 从实际导出文件读回 38 行、437 字段。用 geoda_project_info、geoda_table_read、geoda_geometry 和 geoda_view_open 复核范围、ID 与 id_1 的数字/文本类型、Ánimas Trujano、面积和 ppov_20 分位计数 8/7/8/7/8。三处多部件质心对照 PyArrow + Shapely 差异均小于 1e-9 度。tests/reference/arrow_polygons.py 可在给定新路径重建 LZ4 小样，五个所测字段和几何逐行与旧版文件相等。
 
 ### 3.10　Update Field Name 与仅属性导出 · 阶段 477
 
 对照旧版 Oaxaca 的 File → Save Selected As。GeoArrow 重名 id 建议 id_1，另存 DBF 先询问是否去除几何，再分别验证 DBF 和 Shapefile 可保存。对照[卷一 §3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection)。Next 在常规另存和选区另存的 DBF / Shapefile 中按需打开可搜索的改名对话框，显示截短结果、保留待改项、标出冲突并禁用确认。仅属性导出使用行内说明。派生表继续沿用自动命名。
 
-Desktop MCP 与 WebMCP 的 geoda_save_as.dbfAliases 预填源名、输出名，工具、TSX 和实际写入共用校验。严格类型检查与 visit477.cjs 通过。中文 Electron、英文 Chromium 均选 ChicagoCCA 两行，在 233 列中调整 2000_POP → POP2000 和 community → City，检查大小写冲突、生成的行键、源字段、格式限制，读取两份实际 DBF 的列名、记录数及数值，并核对 ZIP 内 fields.json 与原表。
+Desktop MCP 与 WebMCP 的 geoda_save_as.dbfAliases 预填源名、输出名，工具、TSX 和实际写入共用校验。严格类型检查与 scenarios/export-names.cjs 通过。中文 Electron、英文 Chromium 均选 ChicagoCCA 两行，在 233 列中调整 2000_POP → POP2000 和 community → City，检查大小写冲突、生成的行键、源字段、格式限制，读取两份实际 DBF 的列名、记录数及数值，并核对 ZIP 内 fields.json 与原表。
 
 ### 1.18　Preferences 语言与菜单 · 阶段 478
 
 在旧版 Quantile: ppov_10 打开 GeoDa → Preferences… → System，Language 列出系统默认、中英法葡俄西。展开后 Escape 收起，Close 回到地图。对照卷一第 2 章打开数据菜单与格式图（02_2、02_3）。Next 当前提供 English / 简体中文，在 Preferences 选择后 Apply 或 OK 才改变个人设置。桌面原生菜单、工具栏弹出菜单和 Web 菜单共享词典，用命令 ID 路由。操作系统提供的菜单项仍由系统决定语言。未承诺其他四种语言已翻译。
 
-`visit478.cjs` 在 Desktop Electron/Metal 与 Chromium 各用 Oaxaca 切到中文再切回英文，核对 25 项工具提示和辅助标签、File → New、Explore → Matrix、Edit → Category、无时间组时禁用 Time Player。MCP 和 WebMCP 切换前后以同一 epoch 读取 ppov_10 前两行一致。语言是本机显示偏好，不改变工具参数。另用 `menu-labels478.cjs` 检查 125 项静态文字、New 菜单与新值语境及恰好名为 Map 的自定义标题。
+`scenarios/menu-language.cjs` 在 Desktop Electron/Metal 与 Chromium 各用 Oaxaca 切到中文再切回英文，核对 25 项工具提示和辅助标签、File → New、Explore → Matrix、Edit → Category、无时间组时禁用 Time Player。MCP 和 WebMCP 切换前后以同一 epoch 读取 ppov_10 前两行一致。语言是本机显示偏好，不改变工具参数。另用 `menu-labels.cjs` 检查 125 项静态文字、New 菜单与新值语境及恰好名为 Map 的自定义标题。
 
 ### 4.12.3　Preferences → Data 的表格显示精度 · 阶段 479
 
 旧版 GeoDa Preference Setup → Data 的默认显示位数为 6，Edit Variable Properties 的 Oaxaca 实数字段 ppov_10 等显示 6，ID 整数列留空。参考卷一第 2 章 02_8 的 Integer、Real、String 类型，以及 PreferenceDlg::OnDisplayDecimal 刷新已打开表格的逻辑。Next 用 System / Data 分页，支持键盘切换。自动实数列默认六位，也可选 0–15 或完整精度。按 Apply 确认，草稿可取消。列覆盖优先，存储精度和字段原值独立。Data 其他设置分项跟进。
 
-`visit479.cjs` 在 Electron/Metal 和 Chromium 用 Carjackings 实测，已打开表格中 Longitude 从 −87.648175 切到 −87.65，双击编辑仍为 −87.648174955，Latitude 独立 0 位显示 42。恢复默认后取消仍为 2。MCP 与 WebMCP 的 geoda_table_properties 返回 effectiveDigits 2 / 0，geoda_table_read 前两行不变。修复分页组件变量作用域后两端通过。严格 TS 检查通过，另用 TypeScript 检查 210 个 JSX 文件的未定义标识符，并通过内存移除 digits 声明的反例。
+`scenarios/table-defaults.cjs` 在 Electron/Metal 和 Chromium 用 Carjackings 实测，已打开表格中 Longitude 从 −87.648175 切到 −87.65，双击编辑仍为 −87.648174955，Latitude 独立 0 位显示 42。恢复默认后取消仍为 2。MCP 与 WebMCP 的 geoda_table_properties 返回 effectiveDigits 2 / 0，geoda_table_read 前两行不变。修复分页组件变量作用域后两端通过。严格 TS 检查通过，另用 TypeScript 检查 210 个 JSX 文件的未定义标识符，并通过内存移除 digits 声明的反例。
 
 ### 3.11　Save As 和 Save Selected As 的 CSVT 文件 · 阶段 480
 
 旧版 File → Save Selected As → 文件夹 → Comma Separated Value，保存框只选 CSV 名，取消返回设置再取消回地图。GeoDa Preference Setup → Data 的 Create CSVT when saving CSV file 默认关闭。对照卷一第 2 章 02_8 CSV 输入图、OGRDatasourceProxy 的 CREATE_CSVT 和本机 GDAL 导出示例。Next 在本机偏好之外允许本次另存覆盖。两端均使用一个 ZIP 保存同名 features.csv、features.csvt，有坐标时附 features.prj。这样在用户选择目标后只写一个文件。单独时间表与分析报告导出不走 File → Save As。
 
-`visit480.cjs` 的 Electron 与 Chromium 用 Carjackings 选两行，MCP / WebMCP geoda_save_as 继承偏好，csvt:false 保留单文件，拒绝其他格式配 csvt。两端 ZIP 字节相同，19 列一一对应，末两列 CoordX / CoordY，主键 String、经纬度 Real。解压后 CSV 与单文件一致。本机 ogrinfo 独立打开 ZIP，识别 2 个 Point 和 WGS 84。类型取自实际 DuckDB 输出列，不猜测文本日期。
+`scenarios/csv-types.cjs` 的 Electron 与 Chromium 用 Carjackings 选两行，MCP / WebMCP geoda_save_as 继承偏好，csvt:false 保留单文件，拒绝其他格式配 csvt。两端 ZIP 字节相同，19 列一一对应，末两列 CoordX / CoordY，主键 String、经纬度 Real。解压后 CSV 与单文件一致。本机 ogrinfo 独立打开 ZIP，识别 2 个 Point 和 WGS 84。类型取自实际 DuckDB 输出列，不猜测文本日期。
 
 ### 1.19　教学项目与练习册入口 · 阶段 481
 
@@ -2357,7 +2357,7 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 
 ### 1.31　连续课堂切层与表格撤销 · 阶段 526
 
-阶段 510 的双端驱动增加可选的完整连续运行模式。设置 GEODA_LESSON_CYCLES=45，Electron 使用 desktop-visit143.cjs 和 --phase510，Chrome 使用 GEODA_HEADLESS=1、chrome.mts 和 --book510。不设置轮数时仍只重建第 44、45 轮。按旧版切层与选择行为、教材时间和多变量练习复核，前序见 1.15、1.29。
+阶段 510 的双端驱动增加可选的完整连续运行模式。设置 GEODA_LESSON_CYCLES=45，Electron 使用 scenarios/project-controls.desktop.cjs 和 --phase510，Chrome 使用 GEODA_HEADLESS=1、chrome.mts 和 --book510。不设置轮数时仍只重建第 44、45 轮。按旧版切层与选择行为、教材时间和多变量练习复核，前序见 1.15、1.29。
 
 - 本次从第 1 轮开始，保留同一个工作区，每次复查绘制前等待 1 秒。两端各 1,268 条固定命令，90 次窗口恢复，135 次切期，累计选中 225 行次，45 次编辑撤销，135 次拒绝旧请求。第 1,244 条切回 Oaxaca 后的首次读取成功。最后在同层读取时更换选区，两端均拒绝版本 0 → 1 的混合结果，随后行键为 01 / 02 / 03。
 - runs/phase481/src/runs/phase526 下 desktop.json 与 web.json 完整对象深比较通过，含 90 次版本转换与各年分类数。历史错误没有复现，旧日志不足以归因。此项只验连续课堂操作，未测 24 窗并发或整天无人值守。
@@ -2367,13 +2367,13 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 [卷二图 4.2](https://lanselin.github.io/introbook_vol2/pics/pics22/22_01_tsnesettings.png) 给出 5,000 次的默认设置。本次在旧版 GeoDa 的 Italy Community Banks 选 xkm、ykm、distnn，使用 Z、Euclidean、perplexity 30、theta 0.5、学习率 200、动量 0.5 / 0.8、第 250 次切换、种子 123456789，改为 350 次以对照 19.3.5。
 
 - 旧版窗口七次误差为 50.8627、50.5969、50.6648、50.6545、50.6683、0.236663、0.204811，最终 KL 0.204652。GDAL 读取同名字段，用旧版算法对象文件直接链接的独立驱动复现全部七次误差和最终值 0.20465223661430804。
-- 在相同编译器和同一份驱动中仅更改 `-ffp-contract=on` / `off`，前者复现旧版窗口，后者 KL 0.20117954736035568。新冻结参考由 `python3 tests/reference/oaxaca_tsne454.py ItalyBanks` 生成。执行 `node tests/integration/oaxaca-tsne454.cjs ItalyBanks`，原生与 Wasm 共享 Rust 均匹配关闭合并的 C++ 参考，核对 261 行首末帧全部坐标摘要、七次误差和最终 KL。实验文件在 runs/phase527。未更改算法或放宽误差。
+- 在相同编译器和同一份驱动中仅更改 `-ffp-contract=on` / `off`，前者复现旧版窗口，后者 KL 0.20117954736035568。新冻结参考由 `python3 tests/reference/oaxaca_tsne.py ItalyBanks` 生成。执行 `node tests/integration/oaxaca-tsne.cjs ItalyBanks`，原生与 Wasm 共享 Rust 均匹配关闭合并的 C++ 参考，核对 261 行首末帧全部坐标摘要、七次误差和最终 KL。实验文件在 runs/phase527。未更改算法或放宽误差。
 - 此实验只解释 ItalyBanks。Oaxaca 使用原构建的目标文件和 GDAL 仍得 0.42990042008004903，未复现 19.3.4 的 0.452403。已重新打开同一份 GeoJSON 核对种子与默认参数，操作系统自动化未能在该窗口选中三行，未取得第二次界面输出。保留该差异。
 
 ## 复核依据
 
-- `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.ts` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。
-- `tests/integration/visit142.cjs` 与两端驱动记录类别、颜色及选中键。桌面像素检查需要启用 pixel-probe。自动化联动测试会主动打开表格作为观察窗口。
-- `tests/integration/visit143.cjs` 走空项目、Oaxaca、右键、改列、关闭和 Ceará 重开。均拒绝使用旧版本读取下一项目。桌面使用本机 MCP 套接字，Web 在 Chromium 内用测试注册器接收 WebMCP 回调。
-- `tests/integration/visit144.cjs` 验证 Guerry 的时间组、表格显示、保存和重开。两端 API 见 [AI 操作](map-tools.md)。执行 `bash tests/integration/project-controls.sh` 使用已有构建，结果写入独立目录。
+- `tests/integration/scenarios/classic-toolbar.cjs`、`scenarios/classic-toolbar.desktop.cjs`、`scenarios/classic-toolbar.web.ts` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。
+- `tests/integration/scenarios/empty-quantiles.cjs` 与两端驱动记录类别、颜色及选中键。桌面像素检查需要启用 pixel-probe。自动化联动测试会主动打开表格作为观察窗口。
+- `tests/integration/scenarios/project-controls.cjs` 走空项目、Oaxaca、右键、改列、关闭和 Ceará 重开。均拒绝使用旧版本读取下一项目。桌面使用本机 MCP 套接字，Web 在 Chromium 内用测试注册器接收 WebMCP 回调。
+- `tests/integration/scenarios/project-round-trip.cjs` 验证 Guerry 的时间组、表格显示、保存和重开。两端 API 见 [AI 操作](map-tools.md)。执行 `bash tests/integration/project-controls.sh` 使用已有构建，结果写入独立目录。
 - 普通启动与显式演示入口分开。桌面 `--demo`、Web `?demo` 和已有示例链接可保留预载工作区。测试中使用普通空项目入口检查禁用条件。

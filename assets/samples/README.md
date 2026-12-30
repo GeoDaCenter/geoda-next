@@ -48,4 +48,4 @@ Their GeoJSON copies preserve row order, original properties, and the
 
 After a catalog edit, regenerate the additional metadata with
 `node tools/sample-index.mts --write`. The preview test in
-`tests/integration/visit486.cjs` checks the rendered images on both hosts.
+`tests/integration/scenarios/sample-catalog.cjs` checks the rendered images on both hosts.

@@ -359,7 +359,8 @@ mod tests {
         assert_eq!(a["count"], 6579);
         assert_eq!(a["draws"]["selfPairs"], 0);
         let reference: Value =
-            serde_json::from_str(include_str!("../../../tests/reference/sampling80.json")).unwrap();
+            serde_json::from_str(include_str!("../../../tests/reference/pair-sampling.json"))
+                .unwrap();
         let mut params = raw.clone();
         params["sampling"] = json!("legacy");
         for example in reference["cases"].as_array().unwrap() {

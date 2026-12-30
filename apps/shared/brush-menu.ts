@@ -1,7 +1,7 @@
 // Menu identifiers are shared by Electron's native popup and Web's popup.
 // Picking a shape affects only the initiating plot, never all open maps.
 import {rateTools} from './rateCalculations.ts';
-import geometry from './geometry18.json' with {type:'json'};
+import geometry from './geometry-actions.json' with {type:'json'};
 import mapsZh from './maps.zh.json' with {type:'json'};
 import plotsZh from './plots.zh.json' with {type:'json'};
 const maps:Record<string,string>=mapsZh,plots:Record<string,string>=plotsZh;

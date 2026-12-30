@@ -44,7 +44,7 @@
 | [§2.4.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#tablemerge) | **教材** [book105](results/book105/book105.json) 对照图 2.23 的 10 行 × 9 列，坐标仅精确到图上六位小数。**自验** 由官方已合并版本拆分并打乱输入重组，未取得原书独立 CSV。DBF 列名有 10 字符限制。 |
 | [§2.5.1](https://lanselin.github.io/introbook_vol1/queries.html#selectiontool) 至 [§2.5.4.3](https://lanselin.github.io/introbook_vol1/queries.html#saveselectedvar2) | **教材** [book104](results/book104/book104.json) 复现图 2.25 的 11 月 207 起。**自验** 11 月 21 日 16 起，11–12 月共 356 起，非 11 月 1,205 起。[book57](results/book57/book57.json) 核对变量写回及撤销保留选区，[book18](results/book18/book18.json)、[book29](results/book29/book29.json) 检查导出后重读，包括 GeoPackage 和 Shapefile。 |
 
-**优先补证据**　找回图 2.23 两份原始输入时对主键、字段别名和未截断数值重新核对。编码选择、新增变量位置和计算器覆盖已有列另有 [编码](../../tests/integration/visit113.cjs)、[位置](../../tests/integration/visit117.cjs)、[覆盖](../../tests/integration/visit121.cjs) 操作脚本，在本次归档边界之外。下一轮增加包含重音的键、重复行、取消覆盖与撤销后逐列比对。
+**优先补证据**　找回图 2.23 两份原始输入时对主键、字段别名和未截断数值重新核对。编码选择、新增变量位置和计算器覆盖已有列另有 [编码](../../tests/integration/scenarios/text-encoding.cjs)、[位置](../../tests/integration/scenarios/result-column.cjs)、[覆盖](../../tests/integration/scenarios/confirm-replacement.cjs) 操作脚本，在本次归档边界之外。下一轮增加包含重音的键、重复行、取消覆盖与撤销后逐列比对。
 
 ## 3　投影、几何和多图层
 
@@ -90,7 +90,7 @@
 | [§6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) 至 [§6.3.2.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#saving-and-calculating-excess-risk) | **教材与自验** [book30](results/book30/book30.json)、[book64](results/book64/book64.json) 以 GDP 合计 77,865,442 除以人口 8,452,380 生成参考率。相对值超过 1 的有 9 个，最大为 Quixeré（2311504），实算 4.343995912，按教材保留两位为 4.34。 |
 | [§6.4.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#varianceinstability) 至 [§6.4.3.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#EBintable) | **原版与教材** [book20](results/book20/book20.json)、[book30](results/book30/book30.json)、[book64](results/book64/book64.json) 验证 2,262 例 / 8,904,459 人，约每十万人 25.4 例。152 个市原始率为零。Guaramiranga 人口 3,720，粗率为零，经验贝叶斯平滑后每十万人 5.547721333 例。图 6.9 的三市组合用可重复的选区检验，正文没有明确逐一列名。 |
 
-**教材差异**　[§6.4.3](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empirical-bayes-smoothed-rate-map) 正文称每类 31 或 32 个。184 个市分成六类，即使每类 31 个也需要 186 个。[计算测试](../../tests/integration/rates19.cjs) 给出平滑后 31、30、31、31、30、31，粗率为 0、0、0、152、1、31。自动验收应同时守住总数 184、零值并列和各组行键。下一轮直接导出每一类并与计数核对。
+**教材差异**　[§6.4.3](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empirical-bayes-smoothed-rate-map) 正文称每类 31 或 32 个。184 个市分成六类，即使每类 31 个也需要 186 个。[计算测试](../../tests/integration/rate-maps.cjs) 给出平滑后 31、30、31、31、30、31，粗率为 0、0、0、152、1、31。自动验收应同时守住总数 184、零值并列和各组行键。下一轮直接导出每一类并与计数核对。
 
 ## 7　单变量分布、散点图与空间异质性
 

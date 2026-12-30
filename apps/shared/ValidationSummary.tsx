@@ -6,7 +6,7 @@ type ValidationMetrics = {
   values: number[];
   balance: {n: number; entropy: number; stdEntropy: number; simpson: number; stdSimpson: number};
   detail: ValidationSummaryDetailItem[];
-  ids: import('./validity63.ts').ClusterId[];
+  ids: import('./partition-matching.ts').ClusterId[];
   sizes: number[];
   connected: boolean;
   neighbors: number;

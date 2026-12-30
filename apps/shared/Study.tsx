@@ -1,38 +1,38 @@
-import type {Moran23View} from './Moran23.tsx';
+import type {MoranScatterPlotView} from './MoranScatterPlot.tsx';
 import type {LegacyRecord, StudyData, RunModel, RecordView} from './types.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnalysisTool } from './AnalysisTool.tsx';
 import tools from './analysis-tools.json';
 import extensions from './extensions.json';
 import advanced from './advanced.json';
-import { Density30 } from './Density30.tsx';
+import { DensityClustering } from './DensityClustering.tsx';
 import {ClusterMatch} from './ClusterMatch.tsx';
-import { Validity22 } from './Validity22.tsx';
-import { Regional21 } from './Regional21.tsx';
-import { Spatial21 } from './Spatial21.tsx';
+import { ClusterValidation } from './ClusterValidation.tsx';
+import { RegionalClustering } from './RegionalClustering.tsx';
+import { SpatialClustering } from './SpatialClustering.tsx';
 import { Models } from './Models.tsx';
 import { Explore } from './Explore.tsx';
-import { Weights22 } from './Weights22.tsx';
-import { Pairs23 } from './Pairs23.tsx';
-import { Neighbor28 } from './Neighbor28.tsx';
-import { Lisa26 } from './Lisa26.tsx';
-import lisaKinds from './lisa26.json';
-import { Moran23 } from './Moran23.tsx';
-import { Multi20 } from './Multi20.tsx';
-import { Averages20 } from './Averages20.tsx';
-import { Scatter19 } from './Scatter19.tsx';
-import { Time20 } from './Time20.tsx';
-import { Matrix19 } from './Matrix19.tsx';
-import { Distribution19 } from './Distribution19.tsx';
+import { WeightsManager } from './WeightsManager.tsx';
+import { DistancePlots } from './DistancePlots.tsx';
+import { NeighborMatch } from './NeighborMatch.tsx';
+import { LisaMaps } from './LisaMaps.tsx';
+import lisaKinds from './lisa-methods.json';
+import { MoranScatterPlot } from './MoranScatterPlot.tsx';
+import { MultivariatePlots } from './MultivariatePlots.tsx';
+import { AveragesChart } from './AveragesChart.tsx';
+import { ScatterPlot } from './ScatterPlot.tsx';
+import { TimeGroups } from './TimeGroups.tsx';
+import { ScatterPlotMatrix } from './ScatterPlotMatrix.tsx';
+import { DistributionPlot } from './DistributionPlot.tsx';
 import commands from './commands.json';
-import maps from './statmaps19.json';
-import { StatMap } from './StatMap19.tsx';
-import geometry from './geometry18.json';
-import { GeometryView } from './Geometry18.tsx';
-import { Categories } from './Category18.tsx';
+import maps from './statistical-map-labels.json';
+import { StatMap } from './StatisticalMap.tsx';
+import geometry from './geometry-actions.json';
+import { GeometryView } from './GeometryView.tsx';
+import { Categories } from './CategoryEditor.tsx';
 export const labels:Record<string,string> = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
-import {Preferences128} from './Preferences128.tsx';
+import {Preferences} from './Preferences.tsx';
 import {MapHost} from './MapWindow.tsx';
 import {RegressionDialog} from './RegressionDialog.tsx';
 import {OutputMap} from './OutputMap.tsx';
@@ -90,22 +90,22 @@ type SavedView<C extends React.ElementType> = React.ComponentProps<C>['view'];
 
 export function Study({version,...props}: StudyWindowProps) {
   // A new recipe remounts the controls. Keep the report log local to the window.
-  const reportLog=React.useMemo<{text:string[];pca:import('./pca35.ts').PcaLog}>(()=>({text:[],pca:[]}),[props.owner,props.state.epoch,props.kind]);
+  const reportLog=React.useMemo<{text:string[];pca:import('./pca-report.ts').PcaLog}>(()=>({text:[],pca:[]}),[props.owner,props.state.epoch,props.kind]);
   // Refresh linked results in place without resetting this window's brush or colors.
   const output=props.state.output;
   const key=output?.renderer==='lisa'&&output.type==='significance'&&!output.paired?'significance':version;
   return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} outputVersion={version} {...props} query={props.query as RunModel} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props: StudyProps) {
-  if(props.kind==='preferences')return <Preferences128 {...props as React.ComponentProps<typeof Preferences128>}/>;
-  if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props as React.ComponentProps<typeof Time20>}/>;
+  if(props.kind==='preferences')return <Preferences {...props as React.ComponentProps<typeof Preferences>}/>;
+  if (Object.hasOwn(commands.Time,props.kind)) return <TimeGroups {...props as React.ComponentProps<typeof TimeGroups>}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props as React.ComponentProps<typeof StatMap>}/>;
   if(props.kind==='categories')return <Categories {...props as React.ComponentProps<typeof Categories>}/>;
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props as React.ComponentProps<typeof GeometryView>} /> : <StatisticalStudy {...props} />;
 }
 
 function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, state, query, send, onClose, owner }: {
-  reportLog: {text:string[];pca:import('./pca35.ts').PcaLog};
+  reportLog: {text:string[];pca:import('./pca-report.ts').PcaLog};
   mapReady: () => void;
   outputVersion: number;
   record: RecordView;
@@ -199,30 +199,30 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       style={{ position:'relative', height: '100%', width: '100%', minHeight: 0 }}
     >
       {linked?(
-        <Moran23 {...props} kind={linked.kind} view={linked as Moran23View} owner={owner} epoch={epoch} linkedTitle={state.output!.title}
+        <MoranScatterPlot {...props} kind={linked.kind} view={linked as MoranScatterPlotView} owner={owner} epoch={epoch} linkedTitle={state.output!.title}
           weightNames={state.weightNames}/>
       ):kind==='mapOutput'?(
         <OutputMap {...props} outputVersion={outputVersion} state={state} model={state.output as import('./OutputMap.tsx').OutputMapModel} {...{owner,epoch,mapReady}}/>
       ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
-        <Pairs23 {...props} view={state.savedView as SavedView<typeof Pairs23>} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit as React.ComponentProps<typeof Pairs23>['initialFit']}/>
+        <DistancePlots {...props} view={state.savedView as SavedView<typeof DistancePlots>} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit as React.ComponentProps<typeof DistancePlots>['initialFit']}/>
       ) : kind==='neighborMatch' ? (
-        <Neighbor28 state={state} {...props} view={state.savedView as SavedView<typeof Neighbor28>} owner={owner} epoch={epoch} initialResult={state.lisaResult as React.ComponentProps<typeof Neighbor28>['initialResult']}/>
+        <NeighborMatch state={state} {...props} view={state.savedView as SavedView<typeof NeighborMatch>} owner={owner} epoch={epoch} initialResult={state.lisaResult as React.ComponentProps<typeof NeighborMatch>['initialResult']}/>
       ) : lisaKinds.includes(kind) ? (
-        <Lisa26 {...props} view={state.savedView as SavedView<typeof Lisa26>} profiles={state.theme?.profiles} owner={owner} epoch={epoch} initialResult={state.lisaResult as React.ComponentProps<typeof Lisa26>['initialResult']} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
+        <LisaMaps {...props} view={state.savedView as SavedView<typeof LisaMaps>} profiles={state.theme?.profiles} owner={owner} epoch={epoch} initialResult={state.lisaResult as React.ComponentProps<typeof LisaMaps>['initialResult']} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (
-        <Moran23 {...props} view={state.savedView as SavedView<typeof Moran23>} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit as React.ComponentProps<typeof Moran23>['initialFit']} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
+        <MoranScatterPlot {...props} view={state.savedView as SavedView<typeof MoranScatterPlot>} owner={owner} epoch={epoch} initialFit={state.lisaResult?.fit as React.ComponentProps<typeof MoranScatterPlot>['initialFit']} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : kind==='weights22' ? (
-        <Weights22 {...props} initialFacet={state.facet as React.ComponentProps<typeof Weights22>['initialFacet']} view={state.savedView as SavedView<typeof Weights22>} epoch={epoch} owner={owner} allowTiles={state.allowTiles} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
+        <WeightsManager {...props} initialFacet={state.facet as React.ComponentProps<typeof WeightsManager>['initialFacet']} view={state.savedView as SavedView<typeof WeightsManager>} epoch={epoch} owner={owner} allowTiles={state.allowTiles} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
       ) : ['heat30','dbscan30','hdbscan30'].includes(kind) ? (
-        <Density30 epoch={epoch} {...props} view={state.savedView as SavedView<typeof Density30>} initialFit={state.lisaResult?.fit}/>
+        <DensityClustering epoch={epoch} {...props} view={state.savedView as SavedView<typeof DensityClustering>} initialFit={state.lisaResult?.fit}/>
       ) : kind==='match22' ? (
         <ClusterMatch {...props} view={state.savedView as SavedView<typeof ClusterMatch>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='validity22' ? (
-        <Validity22 {...props} view={state.savedView as SavedView<typeof Validity22>} reportLog={reportLog.text} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <ClusterValidation {...props} view={state.savedView as SavedView<typeof ClusterValidation>} reportLog={reportLog.text} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
-        <Regional21 {...props} view={state.savedView as SavedView<typeof Regional21>} activeWeights={state.activeWeights} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <RegionalClustering {...props} view={state.savedView as SavedView<typeof RegionalClustering>} activeWeights={state.activeWeights} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='scmeans' || kind==='makespatial' ? (
-        <Spatial21 {...props} initialFacet={state.facet as React.ComponentProps<typeof Spatial21>['initialFacet']} view={state.savedView as SavedView<typeof Spatial21>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+        <SpatialClustering {...props} initialFacet={state.facet as React.ComponentProps<typeof SpatialClustering>['initialFacet']} view={state.savedView as SavedView<typeof SpatialClustering>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : analysis ? (
         <AnalysisTool {...props} view={state.savedView as SavedView<typeof AnalysisTool>} rateState={state} owner={owner} pcaLog={reportLog.pca} epoch={epoch} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : kind==='regression' ? (
@@ -230,15 +230,15 @@ function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, st
       ) : ['kmeans', 'kmedians', 'ward'].includes(kind) ? (
         <Models {...props} view={state.savedView as SavedView<typeof Models>} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
-        <Distribution19 {...props} view={state.savedView as SavedView<typeof Distribution19>} {...{state:state as React.ComponentProps<typeof Distribution19>['state'],owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
+        <DistributionPlot {...props} view={state.savedView as SavedView<typeof DistributionPlot>} {...{state:state as React.ComponentProps<typeof DistributionPlot>['state'],owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (
-        <Averages20 {...props} view={state.savedView as SavedView<typeof Averages20>} {...{owner,epoch}} />
+        <AveragesChart {...props} view={state.savedView as SavedView<typeof AveragesChart>} {...{owner,epoch}} />
       ) : kind==='SCATTER' ? (
-        <Scatter19 {...props} view={state.savedView as SavedView<typeof Scatter19>} owner={owner} epoch={epoch} />
+        <ScatterPlot {...props} view={state.savedView as SavedView<typeof ScatterPlot>} owner={owner} epoch={epoch} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
-        <Multi20 {...props} view={state.savedView as SavedView<typeof Multi20>} state={state} draftFields={state.draftFields} activeWeights={state.activeWeights} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
+        <MultivariatePlots {...props} view={state.savedView as SavedView<typeof MultivariatePlots>} state={state} draftFields={state.draftFields} activeWeights={state.activeWeights} epoch={epoch} owner={owner} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
-        <Matrix19 {...props} view={state.savedView as SavedView<typeof Matrix19>} state={state} epoch={epoch} owner={owner} />
+        <ScatterPlotMatrix {...props} view={state.savedView as SavedView<typeof ScatterPlotMatrix>} state={state} epoch={epoch} owner={owner} />
       ) : (
         <Explore {...props} />
       )}

@@ -26,6 +26,6 @@
     "tools/sample-previews.mts",
     "tests/integration/desktop-textbook.mts",
     "tests/integration/source-window.mts",
-    "tests/sql/export17.mts"
+    "tests/sql/data-export.mts"
   ]
 }

@@ -2,7 +2,7 @@ import {periodLabel} from './periods.ts';
 import {validateVariable} from './variable-format.ts';
 import {selectionEdit} from './SelectionForm.ts';
 import {matrixOperation} from './matrixOps.ts';
-import {kernelOptions} from './kernel22.ts';
+import {kernelOptions} from './kernel-weights.ts';
 
 import {isRecord,isList,isStringList,oneOf} from './guards.ts';
 import type {WorkspaceArgs} from './workspace-tools.ts';

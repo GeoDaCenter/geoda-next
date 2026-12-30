@@ -67,23 +67,23 @@
       "build/native/demo/rivers_lake_centerlines.geojson",
       "f286e0ce978fde999ca2d7a78c764be08542e19b63cded52b05c12d5173ccc51"
     ],
-    "assets/icons/24x24/29.png": [
+    "assets/icons/24x24/invert-selection.png": [
       "rc/color/24x24/29.png",
       "584b17baa8b51b4c67fcef9094f6437d53ca8205792c96de6c1c883f56a271c1"
     ],
-    "assets/icons/32x32/02.png": [
+    "assets/icons/32x32/close.png": [
       "rc/color/32x32/02.png",
       "1630e89f7418aea7998388cf537b61ccaffc2e2915bffdd9bf01669f8b28fe25"
     ],
-    "assets/icons/32x32/09.png": [
+    "assets/icons/32x32/maps.png": [
       "rc/color/32x32/09.png",
       "9f9f8778a4f8dbd1b2759a3af13fa10652e0c0b5e7353f30609a545ebf3fcbcc"
     ],
-    "assets/icons/32x32/13.png": [
+    "assets/icons/32x32/histogram.png": [
       "rc/color/32x32/13.png",
       "5f104890a22b470ee22c23e3c6e60afb11b0e1814a2cc4cebd36ec941f23fb32"
     ],
-    "assets/icons/32x32/15.png": [
+    "assets/icons/32x32/scatter-plot.png": [
       "rc/color/32x32/15.png",
       "1586dfac019d8c9c671960215968a84ecba878fa2c5155950fa6d68993272a9a"
     ],

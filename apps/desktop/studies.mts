@@ -9,12 +9,12 @@ import {updateOutline,referenceGraph,referenceEdit,layerList,overlayShapes,posit
 import {timeWindowBounds} from '../shared/periods.ts';
 import menus from '../shared/toolbarMenus.json' with {type:'json'};
 import * as lisaExample from '../shared/lisa-example.ts';
-import lisaKinds from '../shared/lisa26.json' with {type:'json'};
+import lisaKinds from '../shared/lisa-methods.json' with {type:'json'};
 import groups from '../shared/commands.json' with {type:'json'};
 import {calculatorSpec,rateTools} from '../shared/rateCalculations.ts';
 import conditional from '../shared/conditional.json' with {type:'json'};
-import maps from '../shared/statmaps19.json' with {type:'json'};
-import geometry from '../shared/geometry18.json' with {type:'json'};
+import maps from '../shared/statistical-map-labels.json' with {type:'json'};
+import geometry from '../shared/geometry-actions.json' with {type:'json'};
 import * as classicMaps from '../shared/classicMaps.ts';
 import {plotZh,menuText,studyTitle} from '../shared/translations.ts';
 import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.ts';

@@ -12,7 +12,7 @@ from sustained import save
 NAMES=['native-visit85','web-visit85','aggregate85']
 IMAGES=['aggvars85','dissolvevars85','districts85']
 # Read directly from the published image, SHA-256 7feb0294b5841d154271fb1a710754c11e7f82bee71ec84f329e6b3417080730.
-# The optional tests/reference/district85.py checks the image digest and
+# The optional tests/reference/district_aggregation.py checks the image digest and
 # independently verifies all 77 current official DBF records.
 FIGURE='https://lanselin.github.io/introbook_vol1/pics/pics03/03_18_chicagodistricttable.png'
 BOOK=[

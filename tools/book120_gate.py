@@ -49,7 +49,7 @@ def inspect(text,keys):
 
 def distance(r):
     d=r['native-visit120']
-    ref=read(ROOT/'tests/reference/distance120.json')
+    ref=read(ROOT/'tests/reference/distance-threshold.json')
     f=features('ItalyBanks')
     keys=tuple(str(row['id']) for row in f)
     check(len(keys)==261 and all(str(int(row['properties']['idd']))==key for key,row in zip(keys,f))

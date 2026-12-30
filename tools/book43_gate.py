@@ -34,12 +34,12 @@ def counts(values, cuts, mixed=False):
 def spatial(r):
     u = r['native-visit43']['spatial']
     alt = [f['properties']['ALTID'] for f in features('Oaxaca')]
-    source = read(ROOT/'tests/reference/averages20.json')
+    source = read(ROOT/'tests/reference/averages-chart.json')
     check(source['scipy'] and source['sha256'] == digest(ROOT/'assets/demo/Oaxaca.geojson') and
           u['elevation'] == counts(alt, sixths(alt), mixed=True) and
           len(u['figures']) == len(source['panels']) == 6, 'elevation and reference')
     # Reference keys were independently reconstructed from the published
-    # map rectangles and original polygon coordinates in averages20.py.
+    # map rectangles and original polygon coordinates in averages_chart.py.
     numbers = []
     for i, (got, expected) in enumerate(zip(u['figures'], source['panels'])):
         s = got['stats']

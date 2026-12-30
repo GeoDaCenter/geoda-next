@@ -21,7 +21,7 @@ def match(r):
     report=r['native-visit84']
     compare=report['compare']
     ref=read(ROOT/'tests/reference/lisa54-legacy.json')
-    links=read(ROOT/'tests/reference/links84.json')
+    links=read(ROOT/'tests/reference/neighbor-links.json')
     rows=features('ChicagoSDOH')
     keys=ref['keys']
     check(digest(ROOT/'assets/demo/ChicagoSDOH.geojson')==ref['fixture']==links['sha256'] and

@@ -3,7 +3,7 @@ import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {gwt,layoutPoint} from './geometry-layout.ts';
 import {shapeFields} from './geometry-outputs.ts';
-import menu from './geometry18.json';
+import menu from './geometry-actions.json';
 import {usePlotText} from './locale.tsx';
 
 type ShapeLayersResult = {

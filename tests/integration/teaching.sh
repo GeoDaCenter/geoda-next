@@ -14,7 +14,7 @@ npm run build
 npm run build:web
 cmp dist/classroom.html dist/web/classroom.html
 bash tools/cargo.sh build -p geoda-plot-core --example study --release --locked
-node tests/integration/table57.cjs "$out"
+node tests/integration/table-assignment.cjs "$out"
 cp docs/next/results/m12/m12-classroom.html "$out/"
 node tests/integration/chrome.mts "$out/guide.json" --classroom --m12-guide
 npm run test:maps

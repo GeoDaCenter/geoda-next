@@ -83,7 +83,7 @@ async function main(){
   checkViews();
   const out=fs.mkdtempSync(path.join(process.argv[2],'roundtrip-'));
   const local=name=>path.join(out,name);
-  const api=localAnalysis(out,'Ceara',require('../reference/classic98.json'));
+  const api=localAnalysis(out,'Ceara',require('../reference/legacy-classifications.json'));
   const bytes=Buffer.from(JSON.stringify({type:'FeatureCollection',features:[3,1,4,2].map(id=>({
     type:'Feature',id,properties:{id,a:id+1,b:10-id},geometry:{type:'Point',coordinates:[id,id%2]}
   }))}));

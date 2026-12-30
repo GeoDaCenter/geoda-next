@@ -2,7 +2,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Postgis} from './Postgis.tsx';
-import {Web53} from './Web53.tsx';
+import {WebDataSource} from './WebDataSource.tsx';
 
 export function TableSource({source,epoch,upload,close}: {
   source: string;
@@ -29,6 +29,6 @@ export function TableSource({source,epoch,upload,close}: {
     {tab==='Database'?<>
       <p>{t('PostgreSQL/PostGIS Database')}</p>
       <Postgis query={query!} onTable={bytes=>upload([new File([bytes],'PostGIS.csv',{type:'text/csv'})])} onWeb={receive} onClose={close}/>
-    </>:<Web53 entry={{source}} onWeb={receive} onClose={close}/>}
+    </>:<WebDataSource entry={{source}} onWeb={receive} onClose={close}/>}
   </dialog>;
 }

@@ -12,7 +12,7 @@ Open **Help → Classroom Exercises** on desktop or **Sample Data → Classroom 
 
 ## Reproduce the original baseline
 
-The [catalog](../../tests/lessons/catalog.json) records data, instructions, expected values and limits. At M7, 11 chapters used UI evidence, three used [Rust examples](../../crates/core/examples/lessons.rs) and 19 used [supplemental calculations](../../tests/lessons/lab.py). Each check covers a specific exercise. Later [M9](m9.en.md), [M10](m10.en.md), [M11](m11.en.md) and [M12](m12.en.md) extended that coverage.
+The [catalog](../../tests/lessons/catalog.json) records data, instructions, expected values and limits. At M7, 11 chapters used UI evidence, three used [Rust examples](../../crates/core/examples/lessons.rs) and 19 used [supplemental calculations](../../tests/lessons/lab.py). Each check covers a specific exercise. Later [M9](m9-chapter-walkthroughs.en.md), [M10](m10-advanced-exercises.en.md), [M11](m11-large-samples.en.md) and [M12](m12-brushing-and-clustering.en.md) extended that coverage.
 
 For the original check, set `GEODA_RESULTS` to one complete integration run containing the verification, M3–M5, teaching and both model reports. Use an unused output filename.
 

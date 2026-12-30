@@ -16,7 +16,7 @@ IMAGES=['intersection104','append104','enumerate104']
 
 def queries(r):
     d=r['native-visit104']
-    cpp=read(ROOT/'tests/reference/order104.json')
+    cpp=read(ROOT/'tests/reference/selection-order.json')
     check(cpp['revision']=='4052f761b8c694d9a40d3902f6bed6c926881c95' and
           cpp['fixture']==digest(ROOT/'assets/demo/Carjackings.geojson'),'Pinned GeoDa and Chicago incidents')
     records={str(f['id']):datetime.strptime(f['properties']['Date'],'%m/%d/%Y %I:%M:%S %p')

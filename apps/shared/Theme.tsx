@@ -1,13 +1,13 @@
 import type {LegacyRecord} from './types.ts';
 import React,{useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
-import {legendOrder,transpose,moveCategory} from './legend34.ts';
-import {legendLabel,LegendOptions,ink,mapStyle} from './Map33.tsx';
+import {legendOrder,transpose,moveCategory} from './legend-order.ts';
+import {legendLabel,LegendOptions,ink,mapStyle} from './MapLegend.tsx';
 import { groupedFields } from './periods.ts';
-import methods18 from './category18.json';
+import categoryLabels from './category-labels.json';
 
 const methods = [
-  ...Object.entries(methods18).filter(([id])=>id!=='unique'&&!id.startsWith('box')),
+  ...Object.entries(categoryLabels).filter(([id])=>id!=='unique'&&!id.startsWith('box')),
   ['quantile', 'Quantile (legacy)'],
   ['equal', 'Equal interval (legacy)'],
   ['jenks', 'Natural breaks (legacy)'],

@@ -3,7 +3,7 @@ type Theme={method:string;profiles?:Profile[];field:string;breaks:number[];legen
 type Draft={k:number;source:string;field:string;scheme:string;title:string;colors:string[];breaks:string[]|null;
   labels:string[]|null;standard?:boolean;boundary:string;method?:string;naturalBreaks?:string};
 // Helpers for the editor draft. Only the Rust engine assigns classes.
-import {palette as ramp} from './palette106.ts';
+import {palette as ramp} from './map-palette.ts';
 import {histogramAxes} from './plot-number.ts';
 
 // The No data legend class has no numeric interval. Keep its count in the

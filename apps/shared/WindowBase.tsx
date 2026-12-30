@@ -3,7 +3,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {mapLayout} from './geometry-layout.ts';
-import {BaseMap36} from './BaseMap36.tsx';
+import {BasemapSettings} from './BasemapSettings.tsx';
 import {OnlineMap,keyFor} from './onlineMap.tsx';
 import {onlineThemes} from './view-state.ts';
 
@@ -132,7 +132,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const image=online&&allowed&&project&&frame?.key===keyFor(project)?frame:null;
   const [left,top,width,height]=image?.bounds||[];
   const prompt=<>
-    {dialog&&project&&<BaseMap36 project={project} change={apply} close={()=>show(false)}/>}
+    {dialog&&project&&<BasemapSettings project={project} change={apply} close={()=>show(false)}/>}
     {ready&&answer.error&&<span role="alert">{answer.error}</span>}
   </>;
   const controls=<>

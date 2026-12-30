@@ -1,4 +1,4 @@
-import {parseCRS} from './export-crs17.ts';
+import {parseCRS} from './export-crs.ts';
 import {finite,isList,isRecord} from './guards.ts';
 
 function scan(){

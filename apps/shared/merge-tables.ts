@@ -4,7 +4,7 @@ import {first,mapping,type Request,type Description,type Helpers} from './table-
 // both key domains before joining so repeated IDs never silently multiply rows.
 import {ident} from '../sql/query.ts';
 import {stack} from './stack-tables.ts';
-import {unfit} from './dbf105.ts';
+import {unfit} from './dbf-fields.ts';
 
 async function merge(request:Request, {tables,describe,query,project,scalar,label,layer}:Helpers) {
   const {table,mode,currentKey,importKey,fields} = request;

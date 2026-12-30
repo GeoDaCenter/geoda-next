@@ -25,8 +25,8 @@ function toolbar(title:string,labels:string[],count:number){
     assert.match(plotZh(labels[i]!),/\p{Script=Han}/u,'Missing Chinese tooltip for '+labels[i]);
   });
 }
-toolbar('主工具栏',[...read('apps/shared/ToolbarIcons.tsx').matchAll(/^ {2}\['[^']+','([^']+)',icon\d+/gm)].map(m=>m[1]!),25);
-toolbar('地图窗口工具栏',[...read('apps/shared/MapTools33.tsx').matchAll(/\{(?:tool|mode)\('[^']+',\w+,'([^']+)'/g)].map(m=>m[1]!),10);
+toolbar('主工具栏',[...read('apps/shared/ToolbarIcons.tsx').matchAll(/^ {2}\['[^']+','([^']+)',\w+Icon/gm)].map(m=>m[1]!),25);
+toolbar('地图窗口工具栏',[...read('apps/shared/MapToolbar.tsx').matchAll(/\{(?:tool|mode)\('[^']+',\w+,'([^']+)'/g)].map(m=>m[1]!),10);
 for(const [group,n] of [[19,19],[22,9]] as const){
   const positions=[...audit.matchAll(/^### (\d+)\.(\d+)\s/gm)].filter(m=>+m[1]! === group).map(m=>+m[2]!);
   assert.deepEqual(positions,Array.from({length:n},(_,i)=>i+1));

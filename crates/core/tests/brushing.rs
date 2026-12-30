@@ -1,5 +1,5 @@
 //! Shared scenarios for the native and WebAssembly selection paths. Expected
-//! source IDs are independently checked against the GeoJSON by brush17.test.mjs.
+//! source IDs are independently checked against the GeoJSON by brush-gestures.test.mjs.
 use geoda_plot_core::{
     brushing::BrushShape,
     dataset::Dataset,
@@ -52,7 +52,7 @@ fn chicago_shapes_preview_move_cancel_commit_and_undo_link_identical_ids() {
     d.set_theme("Longitude", "Latitude", "Longitude", "quantile", 5)
         .unwrap();
     let cases: Vec<Case> = serde_json::from_slice(include_bytes!(
-        "../../../tests/integration/brush17-cases.json"
+        "../../../tests/integration/brush-gestures-cases.json"
     ))
     .unwrap();
     assert_eq!(cases.len(), 6);

@@ -11,7 +11,7 @@
   "include": [
     "apps/web/offline.ts",
     "apps/web/worker.ts",
-    "apps/shared/request53-worker.ts",
-    "tests/integration/transport53.ts"
+    "apps/shared/source-request-worker.ts",
+    "tests/integration/source-transport.ts"
   ]
 }

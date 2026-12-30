@@ -3,7 +3,7 @@ type Mapping = {column:string;field:string;original?:string};
 type Config = {fields:Mapping[];skip?:boolean;stack?:boolean;overwrite?:boolean;dbf?:boolean};
 type Table = {columns:{name:string}[]};
 type Source = {columns:{name:string;numeric:boolean;type:string}[]};
-import {dbfSuggestions,unfit} from './dbf105.ts';
+import {dbfSuggestions,unfit} from './dbf-fields.ts';
 import {toolPreview} from './table-preview.ts';
 
 export function variables(table: Source) {

@@ -5,7 +5,7 @@ const {viewState,editViews,checkedViews,autoRestore}=require('../../apps/shared/
 const {models,saveRegression,restoreRegression,sameRecipe}=require('../../apps/shared/regression-view.ts');
 const viewOf=spec=>({kind:'regression',...saveRegression(spec)});
 const recipes=[];
-for (const name of ['phase2','gmm','phase5','extended','parity']) {
+for (const name of ['spatial-estimators','gmm','regimes-and-panels','extended','parity']) {
   const file=require('../reference/spreg-'+name+'.json');
   for(const group of file.samples?Object.values(file.samples):[file])
     for (const {spec} of Object.values(group.cases))recipes.push(spec);
@@ -119,7 +119,7 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
 
 test('all supported reference recipes survive save, JSON and restore',()=>{
   let count=0;
-  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts','boundaries']){
+  for(const suite of ['spatial-estimators','gmm','regimes-and-panels','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts','boundaries']){
     const data=require('../reference/spreg-'+suite+'.json');
     for(const group of Object.values(data.samples??{single:data})){
       for(const {spec} of Object.values(group.cases)){

@@ -10,7 +10,7 @@ Choose a workflow in the [Cheat Sheet crosswalk](cheatsheet-plan.en.md), find it
 | UX02 | [Four-way linking](parity.en.md) | Check all 12 source-target pairs by row key. |
 | UX03 | [Time, projection and export](projects.en.md) | Preserve keys, time groups and missing values across a round trip. |
 | MAP01 | [Map layers and legends](map-tools.en.md) | Test holes, multipart shapes, overlapping layers and boundaries. |
-| PLOT01 | [Exploratory plots](m7.en.md) | Compare bin membership with ties and missing values. |
+| PLOT01 | [Exploratory plots](m7-classroom.en.md) | Compare bin membership with ties and missing values. |
 | W01 | [Weights](spatial.en.md) | Inspect neighbors, isolates, normalization and ordering. |
 | ESDA01 | [Spatial association](volume1-advanced-audit.en.md) | Compare labels and p-values with fixed permutations. |
 | CL01 | [Clustering and regionalization](volume2-audit.en.md) | Check membership, connectivity, objective and seed. |

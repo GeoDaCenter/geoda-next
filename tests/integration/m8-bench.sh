@@ -22,7 +22,7 @@ case "$mode" in
     full)
         # The two readbacks are intentionally separate from the timing suite.
         GEODA_CAPTURE_DAMAGE=1 GEODA_RESULTS="$root" python3 tests/integration/native-hetero.py
-        python3 -B tests/integration/native-damage15.py "$root"
+        python3 -B tests/integration/native_damage.py "$root"
         GEODA_PIXEL_CHECK=1 measure pixels --frames 120 --host web
         GEODA_PIXEL_CHECK=1 GEODA_HETERO=0 measure duplicates --frames 120 --host web
         measure heterogeneous --pairs 3

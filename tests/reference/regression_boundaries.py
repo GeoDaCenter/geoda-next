@@ -5,7 +5,7 @@ import numpy as np
 from regression_compatibility import graph, stats
 from regression_completion import check_cases
 from regression_extended import model
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import HERE
 from regression_optimization import nslx_cases
 from regression_regional import portable

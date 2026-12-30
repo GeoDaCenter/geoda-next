@@ -2,60 +2,60 @@ import React,{useSyncExternalStore} from 'react';
 import {ClassicIcon} from './ClassicIcon.tsx';
 import {usePlotText} from './locale.tsx';
 import {ToolbarArt} from './ToolbarArt.tsx';
-import icon1 from '../../assets/icons/32x32/01.png';
-import icon2 from '../../assets/icons/32x32/02.png';
-import icon3 from '../../assets/icons/32x32/03.png';
-import icon4 from '../../assets/icons/32x32/04.png';
-import icon41 from '../../assets/icons/32x32/41.png';
-import icon5 from '../../assets/icons/32x32/05.png';
-import icon9 from '../../assets/icons/32x32/09.png';
-import icon10 from '../../assets/icons/32x32/10.png';
-import icon11 from '../../assets/icons/32x32/11.png';
-import icon12 from '../../assets/icons/32x32/12.png';
-import icon13 from '../../assets/icons/32x32/13.png';
-import icon14 from '../../assets/icons/32x32/14.png';
-import icon15 from '../../assets/icons/32x32/15.png';
-import icon16 from '../../assets/icons/32x32/16.png';
-import icon17 from '../../assets/icons/32x32/17.png';
-import icon18 from '../../assets/icons/32x32/18.png';
-import icon19 from '../../assets/icons/32x32/19.png';
-import icon20 from '../../assets/icons/32x32/20.png';
-import icon38 from '../../assets/icons/32x32/38.png';
-import icon21 from '../../assets/icons/32x32/21.png';
-import icon22 from '../../assets/icons/32x32/22.png';
-import icon23 from '../../assets/icons/32x32/23.png';
-import icon25 from '../../assets/icons/32x32/25.png';
-import icon26 from '../../assets/icons/32x32/26.png';
-import icon27 from '../../assets/icons/32x32/27.png';
+import openIcon from '../../assets/icons/32x32/open.png';
+import closeIcon from '../../assets/icons/32x32/close.png';
+import saveIcon from '../../assets/icons/32x32/save.png';
+import tableIcon from '../../assets/icons/32x32/table.png';
+import toolsIcon from '../../assets/icons/32x32/tools.png';
+import weightsIcon from '../../assets/icons/32x32/weights.png';
+import mapsIcon from '../../assets/icons/32x32/maps.png';
+import cartogramIcon from '../../assets/icons/32x32/cartogram.png';
+import mapMovieIcon from '../../assets/icons/32x32/map-movie.png';
+import categoryEditorIcon from '../../assets/icons/32x32/category-editor.png';
+import histogramIcon from '../../assets/icons/32x32/histogram.png';
+import boxPlotIcon from '../../assets/icons/32x32/box-plot.png';
+import scatterPlotIcon from '../../assets/icons/32x32/scatter-plot.png';
+import scatterPlotMatrixIcon from '../../assets/icons/32x32/scatter-plot-matrix.png';
+import bubbleChartIcon from '../../assets/icons/32x32/bubble-chart.png';
+import scatterPlot3dIcon from '../../assets/icons/32x32/scatter-plot-3d.png';
+import parallelCoordinatesIcon from '../../assets/icons/32x32/parallel-coordinates.png';
+import conditionalPlotIcon from '../../assets/icons/32x32/conditional-plot.png';
+import clustersIcon from '../../assets/icons/32x32/clusters.png';
+import moranScatterPlotIcon from '../../assets/icons/32x32/moran-scatter-plot.png';
+import correlogramIcon from '../../assets/icons/32x32/correlogram.png';
+import clusterMapsIcon from '../../assets/icons/32x32/cluster-maps.png';
+import timeIcon from '../../assets/icons/32x32/time.png';
+import averagesChartIcon from '../../assets/icons/32x32/averages-chart.png';
+import regressionIcon from '../../assets/icons/32x32/regression.png';
 
 // Display order from the original GeoDa main toolbar, kept on both hosts.
 // The tests use an independent XRC export and hashes of the actual images.
 export const icons: [string,string,string,boolean?,boolean?][]=[
-  ['OPEN','Open',icon1],
-  ['CLOSE','Close',icon2],
-  ['SAVE','Save',icon3],
-  ['TABLE','Table',icon4,true],
-  ['tools-menu','Tools',icon41,false,true],
-  ['weights22','Weights Manager',icon5],
-  ['MAP','Maps and Rates',icon9,true,true],
-  ['cartogram','Cartogram',icon10],
-  ['movie','Map Movie',icon11],
-  ['categories','Category Editor',icon12,true],
-  ['HISTOGRAM','Histogram',icon13,true],
-  ['box','Box Plot',icon14],
-  ['SCATTER','Scatter Plot',icon15],
-  ['matrix','Scatter Plot Matrix',icon16],
-  ['bubble','Bubble Chart',icon17],
-  ['3d','3D Scatter Plot',icon18],
-  ['pcp','Parallel Coordinate Plot',icon19],
-  ['conditional','Conditional Plot',icon20,false,true],
-  ['clusters','Clusters',icon38,true,true],
-  ['moran-menu','Moran Scatter Plot',icon21,true,true],
-  ['pair-menu','Spatial Correlogram',icon22,false,true],
-  ['lisa-menu','Cluster Maps',icon23,false,true],
-  ['time','Time',icon25,true],
-  ['averages','Averages Chart',icon26],
-  ['regression','Regression',icon27,true],
+  ['OPEN','Open',openIcon],
+  ['CLOSE','Close',closeIcon],
+  ['SAVE','Save',saveIcon],
+  ['TABLE','Table',tableIcon,true],
+  ['tools-menu','Tools',toolsIcon,false,true],
+  ['weights22','Weights Manager',weightsIcon],
+  ['MAP','Maps and Rates',mapsIcon,true,true],
+  ['cartogram','Cartogram',cartogramIcon],
+  ['movie','Map Movie',mapMovieIcon],
+  ['categories','Category Editor',categoryEditorIcon,true],
+  ['HISTOGRAM','Histogram',histogramIcon,true],
+  ['box','Box Plot',boxPlotIcon],
+  ['SCATTER','Scatter Plot',scatterPlotIcon],
+  ['matrix','Scatter Plot Matrix',scatterPlotMatrixIcon],
+  ['bubble','Bubble Chart',bubbleChartIcon],
+  ['3d','3D Scatter Plot',scatterPlot3dIcon],
+  ['pcp','Parallel Coordinate Plot',parallelCoordinatesIcon],
+  ['conditional','Conditional Plot',conditionalPlotIcon,false,true],
+  ['clusters','Clusters',clustersIcon,true,true],
+  ['moran-menu','Moran Scatter Plot',moranScatterPlotIcon,true,true],
+  ['pair-menu','Spatial Correlogram',correlogramIcon,false,true],
+  ['lisa-menu','Cluster Maps',clusterMapsIcon,false,true],
+  ['time','Time',timeIcon,true],
+  ['averages','Averages Chart',averagesChartIcon],
+  ['regression','Regression',regressionIcon,true],
 ];
 
 const key='geoda-next.toolbar-icons.v1';

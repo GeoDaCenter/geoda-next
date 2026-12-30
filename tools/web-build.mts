@@ -20,7 +20,7 @@ esbuild.buildSync({
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');
-esbuild.buildSync({entryPoints:['apps/shared/request53-worker.ts'], bundle:true, outfile:out+'request53.js'});
+esbuild.buildSync({entryPoints:['apps/shared/source-request-worker.ts'], bundle:true, outfile:out+'source-request-worker.js'});
 fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
 const samples = Object.keys(SamplesData);
 for (const name of samples)
@@ -43,7 +43,7 @@ function sqlFiles(dir:string):string[] {
 NodeChild_Process.execFileSync(process.execPath,['tools/maplibre.mts',out]);
 const assets = [
   'maplibre-gl-csp.js','maplibre-gl-csp-worker.js','MapLibre-GL-LICENSE.txt',
-  'request53.js',
+  'source-request-worker.js',
   'sql-worker.js',
   ...sqlFiles('sql/'),
   'classroom.html',

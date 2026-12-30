@@ -2,7 +2,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {registerLisaMap} from './lisa-image.ts';
-import {copyPng} from './Map33.tsx';
+import {copyPng} from './MapLegend.tsx';
 
 type PlotSettingsSettings = {
   span: number;

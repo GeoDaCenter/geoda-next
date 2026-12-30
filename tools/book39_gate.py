@@ -12,7 +12,7 @@ from sustained import save
 NAMES=['native-visit39', 'web-visit39', 'viz36', 'shuffle39', 'grid39']
 IMAGES=[k+'39' for k in ['basemap-settings', 'mds-region', 'mds-pair', 'mds-pcp', 'mds-rotate', 'compare-shuffle', 'grid-shuffle']]
 
-from grid39 import grid
+from spatial_grid import grid
 from book34_gate import contacts
 from statistics import mean
 from math import isclose

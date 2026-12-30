@@ -48,7 +48,7 @@ export default (number:number,visit:(actions:object)=>Promise<unknown>)=>async f
     },
     styles:(...args:Args)=>js(styles,...args),
     ...(number===76?{pairFile:require('./pair-export.cjs')}:{}),
-    ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
+    ...(number===29?require('./table-data-host.cjs')({out,menu}):{}),
     async load(name:string,n:number,format?:string){
       const epoch=getState().epoch;
       if(format==='add')openFile(path.resolve(import.meta.dirname,'../../assets/demo',name+'.geojson'),undefined,true);

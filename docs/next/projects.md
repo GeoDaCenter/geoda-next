@@ -70,11 +70,11 @@ FROM gda_features WHERE layer_id = 0 ORDER BY slot LIMIT 3;
 | Web → 桌面 | 重存字节一致，点层恢复 01，面层恢复 29、30、42、56、79、81、82，断点 13945、19602、26747 |
 | 渲染 | Metal 与 Chrome 各自读取实际像素。另测 12 种图层合成情况，Chrome 重开项目后的完整颜色缓冲区摘要一致 |
 
-[验收程序](../../tests/integration/check-m3.cjs)会检查上述结果与原始属性、几何和独立回归参照。测试通过后，在输出的 `runs/parity-*/` 下可以找到 `Guerry.gdan` 双图层示例、`Guerry-map.png`、传输文件及报告。输入由测试代码驱动，原生文件对话框、手工下载及物理鼠标延迟不在这组验证中。
+[验收程序](../../tests/integration/check-layer-parity.cjs)会检查上述结果与原始属性、几何和独立回归参照。测试通过后，在输出的 `runs/parity-*/` 下可以找到 `Guerry.gdan` 双图层示例、`Guerry-map.png`、传输文件及报告。输入由测试代码驱动，原生文件对话框、手工下载及物理鼠标延迟不在这组验证中。
 
 ## 自动进入 M4
 
-[入口脚本](../../tests/integration/m4.sh)核对 M3 通过标记和回读项目 SHA-256。原生 Rust 和 Chrome Worker 分别加载回读的项目，从面层重建 Queen 和 Rook 权重。原生端另测 GAL 读写。这里只开放了计算内核、命令行示例和 Worker 消息。
+[入口脚本](../../tests/integration/m4-reference.sh)核对 M3 通过标记和回读项目 SHA-256。原生 Rust 和 Chrome Worker 分别加载回读的项目，从面层重建 Queen 和 Rook 权重。原生端另测 GAL 读写。这里只开放了计算内核、命令行示例和 Worker 消息。
 
 Queen 使用精确共享顶点，Rook 使用方向无关的完整共边。按二进制邻接行标准化，孤岛的空间滞后为零。全局 Moran’s I 使用全部行计算均值与方差，用 n/S₀ 修正。拒绝行键顺序不匹配、缺失数值和常量变量。没有做容差吸附或拓扑修复。Guerry 部分原始面在 GEOS 有效性检查中未通过，因此结果仅适用于这里明确指定的顶点和边规则。
 

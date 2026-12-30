@@ -9,7 +9,7 @@ export type LayoutPanel={
   view:{legends:Record<string,{label:string;color:string;n:number}[]>};result:{fields:string[]};time?:unknown;
 };
 import {periodLabel} from './periods.ts';
-import {dimensions,encodeImage,legendBox} from './image33.ts';
+import {dimensions,encodeImage,legendBox} from './map-image.ts';
 
 export const layoutDefaults={width:1592,height:1130,dpi:300,show:true,transparent:true,x:.035,y:.04,scale:1};
 export const tileCredit='OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors';

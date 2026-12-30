@@ -19,7 +19,7 @@ def topology(r):
     d=r['native-visit108']
     src=features('Ceara')
     keys=[str(f['id']) for f in src]
-    cpp=read(ROOT/'tests/reference/topology108.json')
+    cpp=read(ROOT/'tests/reference/histogram-topology.json')
     check(cpp['fixture']==digest(ROOT/'assets/demo/Ceara.geojson') and cpp['precision']==1e-8 and
           cpp['revision']=='4052f761b8c694d9a40d3902f6bed6c926881c95' and len(keys)==184 and
           all(key==str(f['properties']['code7']) for key,f in zip(keys,src)), 'Original Ceará topology')

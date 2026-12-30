@@ -6,7 +6,7 @@ import {spectralDefaults} from './spectralOptions.ts';
 import {variableClasses} from './classicMaps.ts';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix-layout.ts';
 import {heatKeys,movieLimit,timedLisaKinds,conditionalRoles,conditionalAxes,quantileKinds,joinKinds,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,viewState,styles,multiKinds,onlineThemes} from './view-state.ts';
-import {palette} from './palette106.ts';
+import {palette} from './map-palette.ts';
 import {defaultIterations,automaticLimit,automaticCartogram} from './cartogram.ts';
 import {coLimit} from './colocation.ts';
 import {availablePeriods,groupOf} from './periods.ts';

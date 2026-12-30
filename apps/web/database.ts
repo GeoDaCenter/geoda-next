@@ -1,7 +1,7 @@
 import type {ViewArchive} from '../shared/layer-views.ts';
 import {isList,isRecord} from '../shared/guards.ts';
-import {attributeTable} from '../sql/columnar376.ts';
-import {validate as validateGdb} from '../shared/gdb209.ts';
+import {attributeTable} from '../sql/import-columnar.ts';
+import {validate as validateGdb} from '../shared/file-geodatabase.ts';
 import type {LegacyRecord} from '../shared/types.ts';
 import {vectorRead} from '../sql/vector-reader.ts';
 import {spatialFiles} from '../shared/table-preview.ts';

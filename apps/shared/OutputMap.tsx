@@ -1,25 +1,25 @@
-import type {Lisa26Time} from './Lisa26.tsx';
+import type {LisaMapsTime} from './LisaMaps.tsx';
 import type {StudyGeometry} from './types.ts';
-import type {Neighbor28Result} from './Neighbor28.tsx';
+import type {NeighborMatchResult} from './NeighborMatch.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,rateShapes,mode,style as rateStyle} from './AnalysisTool.tsx';
 import {rateFields} from './rateCalculations.ts';
-import {rateLabel} from './Rates19.tsx';
-import {Band64,pairStyle64} from './RatePair64.tsx';
+import {rateLabel} from './RateMaps.tsx';
+import {Band64,pairStyle64} from './RateReference.tsx';
 import {RegressionReport} from './RegressionReport.tsx';
 import {AverageReport} from './AverageReport.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import {style} from './Explore.tsx';
-import {CartogramOutline} from './Cartogram60.tsx';
-import {Panel as StatPanel,SaveCodes,css as statCss} from './StatMap19.tsx';
-import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './Neighbor28.tsx';
+import {CartogramOutline} from './CartogramView.tsx';
+import {Panel as StatPanel,SaveCodes,css as statCss} from './StatisticalMap.tsx';
+import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './NeighborMatch.tsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.tsx';
 import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.tsx';
 import {usePlotText} from './locale.tsx';
-import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.tsx';
+import {LisaPeriodNotice,FieldTimeOptions,ConditionalVariables,Scatter,Panel,PairMap,css as lisaCss} from './LisaMaps.tsx';
 import {type ImagePanel,registerLisaMap,exportLisaMap,lisaTitle,getisSaveTitle} from './lisa-image.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {MapHost} from './MapWindow.tsx';
@@ -77,7 +77,7 @@ type MapOutput = LegacyRecord & {
     | {renderer: 'validationReport'; text: string}
     | {renderer: 'regressionReport'; text: string}
     | ({renderer: 'averagesReport'} & React.ComponentProps<typeof AverageReport>['model'])
-    | ({renderer: 'localParallel'; probe: boolean; columns: StudyData['columns']} & Neighbor28Result)
+    | ({renderer: 'localParallel'; probe: boolean; columns: StudyData['columns']} & NeighborMatchResult)
     | {renderer: 'localScatter'; probe: boolean; result: React.ComponentProps<typeof Scatter>['result']}
     | {
         renderer: 'rate';
@@ -308,7 +308,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
     <LisaMenu anchor={menu} close={dismiss}>
       {(bins||sourceGroup||secondGroup||multiTime)&&menu?.page==='time'?<>
         {back('Time Variable Options')}
-        {multiTime&&<FieldTimeOptions time={time as Lisa26Time} fields={m.result.fields} flags={m.syncFields} update={syncFields=>infer({syncFields})}/>}
+        {multiTime&&<FieldTimeOptions time={time as LisaMapsTime} fields={m.result.fields} flags={m.syncFields} update={syncFields=>infer({syncFields})}/>}
         {sourceGroup&&<label><input type="checkbox" data-lisa-sync="" checked={m.sync}
           onChange={e=>infer({sync:e.target.checked})}/>{t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
         {secondGroup&&<label><input type="checkbox" data-lisa-sync-second="" checked={m.syncSecond}
@@ -385,7 +385,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
       close={close} apply={(conditional: LegacyRecord)=>{close();infer({conditional})}}/>}
     {opened==='save'&&host&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings linked t={t} result={m.result} correction={m.correction} close={close} apply={action=>{close();infer(action)}}/>}
-    <LisaPeriodNotice issue={m.periodIssue} time={time as Lisa26Time}/>
+    <LisaPeriodNotice issue={m.periodIssue} time={time as LisaMapsTime}/>
     {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}
     {pending&&<span role="status">{t('Updating linked maps…')}</span>}
     {error&&<p role="alert">{error}</p>}

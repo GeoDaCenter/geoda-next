@@ -1,6 +1,6 @@
 // Session data only. Do not serialize absolute paths into project files,
 // study snapshots, recent item summaries or automation responses.
-import {proj4} from './export-crs17.ts';
+import {proj4} from './export-crs.ts';
 type Layers = {viewIds?: number[]; layers: {name?: string; active?: boolean}[]};
 type FilePath = string|null|undefined;
 const basename=(path: FilePath)=>path?.split(/[\\/]/).pop()||null;

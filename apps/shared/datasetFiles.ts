@@ -1,5 +1,5 @@
-import mapInfo from './mapinfo208.ts';
-import {legacy,tabular} from './formats82.ts';
+import mapInfo from './mapinfo.ts';
+import {legacy,tabular} from './file-formats.ts';
 // A single logical dataset per drop. Desktop can discover sidecars next to
 // the supplied .shp. A browser receives only the files the user granted.
 export function datasetFiles(input: Iterable<File>,desktop=false){

@@ -22,6 +22,6 @@ The M4 fixture uses 85 rows in source order. Queen and Rook both give 420 direct
 
 The M4 comparison used sample standard deviations, row-standardized weights and Local I = z × Wz. Conditional sampling holds the target fixed and draws other rows without replacement. For B draws and count c, pseudo-p = (1 + min(c, B − c)) / (B + 1). A row passes at p ≤ α. The classic tie rule assigned zero z or Wz to HH in this fixture.
 
-The [comparison script](../../tests/integration/check-m4.cjs) checks [frozen classic results](../../tests/reference/guerry-legacy.json) with absolute tolerance 1e-12 and exact counts, labels, p-values and draw fingerprints. The test used exact vertices for Queen and complete shared edges for Rook. Distance weights, general weighted GWT, missing values and islands require separate evidence. See [later exercises](textbook.en.md#v1-c16).
+The [comparison script](../../tests/integration/check-reference-parity.cjs) checks [frozen classic results](../../tests/reference/guerry-legacy.json) with absolute tolerance 1e-12 and exact counts, labels, p-values and draw fingerprints. The test used exact vertices for Queen and complete shared edges for Rook. Distance weights, general weighted GWT, missing values and islands require separate evidence. See [later exercises](textbook.en.md#v1-c16).
 
 Run `npm run test:m4` under the [foreground test requirements](../../README.md#tests-and-benchmarks). The next [Chicago OLS check](results/m5-start.json) uses 77 community areas.

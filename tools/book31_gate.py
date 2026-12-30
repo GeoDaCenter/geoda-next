@@ -18,9 +18,9 @@ def toolbar(r, *, legacy=False):
     t=r['native-visit31']
     tools=t['list']
     check(len(tools)==len(ref['tools'])==25,'icon count')
+    icons={digest(p) for p in (ROOT/'assets/icons/32x32').glob('*.png')}
     for a,b in zip(tools,ref['tools']):
-        source=ROOT/'assets/icons'/Path(b['bitmap']).relative_to('color')
-        check(a['title']==b['title'] and a['sha256']==b['sha256']==digest(source),b['id'])
+        check(a['title']==b['title'] and a['sha256']==b['sha256'] and b['sha256'] in icons,b['id'])
     menus=['tools-menu','MAP','conditional','clusters','moran-menu','pair-menu','lisa-menu']
     if legacy:
         menus.append('time')

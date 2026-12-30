@@ -1,15 +1,15 @@
-import type {Rates19Result} from './Rates19.tsx';
-import type {Medians18Result} from './Medians18.tsx';
-import type {Spectral18Result} from './Spectral18.tsx';
-import type {MDS17Result} from './MDS17.tsx';
-import type {ZoningResult, MedoidSpectralResult, MedoidSpectralReportOptions} from './Partition18.tsx';
+import type {RateMapsResult} from './RateMaps.tsx';
+import type {MedoidClusteringResult} from './MedoidClustering.tsx';
+import type {SpectralClusteringResult} from './SpectralClustering.tsx';
+import type {MultidimensionalScalingResult} from './MultidimensionalScaling.tsx';
+import type {ZoningResult, MedoidSpectralResult, MedoidSpectralReportOptions} from './PartitionClustering.tsx';
 import type {EmbeddingPlotStyle} from './EmbeddingPlot.tsx';
-import type {SNE18Options} from './SNE18.tsx';
-import type {Search59Opts} from './Search59.tsx';
-import type {MDS17Frame} from './MDS17.tsx';
+import type {TsneSettingsOptions} from './TsneSettings.tsx';
+import type {AzpSearchOpts} from './AzpSearch.tsx';
+import type {MultidimensionalScalingFrame} from './MultidimensionalScaling.tsx';
 import type {StudyGeometry} from './types.ts';
-import type {Embedding32Data} from './Embedding32.tsx';
-import type {Medians18Options} from './Medians18.tsx';
+import type {EmbeddingWeightsData} from './EmbeddingWeightsPanel.tsx';
+import type {MedoidClusteringOptions} from './MedoidClustering.tsx';
 import {runModel, type PcaResult} from './modelResults.ts';
 
 import {errorMessage} from './errorMessage.ts';
@@ -26,13 +26,13 @@ import {PrecisionDialog} from './PlotSettings.tsx';
 import {EmbeddingPlot,embeddingAxes,embeddingDisplay,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.tsx';
 import {autoRestore} from './view-state.ts';
 import {mdsSettings,snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.ts';
-import {saveMembership} from './Hierarchy18.tsx';
+import {saveMembership} from './HierarchicalClustering.tsx';
 import {clusterSummary} from './clusterViews.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import {VariablePicker} from './VariablePicker.tsx';
 import { useBrush, useMapBrush } from './Brush.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import {PairedMap} from './PairedMap70.tsx';
+import {PairedMap} from './PairedMap.tsx';
 import tools from './analysis-tools.json';
 import profiles from './advanced.json';
 import extensions from './extensions.json';
@@ -46,33 +46,33 @@ import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.tsx';
 import { exportCSV } from './Models.tsx';
 import {ReportTextArea} from './TextReport.tsx';
-import {medoidSpectralText,zoningText} from './Partition18.tsx';
+import {medoidSpectralText,zoningText} from './PartitionClustering.tsx';
 import {spectralDefaults} from './spectralOptions.ts';
-import {isSpirals,SpectralChoices,SpectralSummary} from './Spectral18.tsx';
-import {ModeControls79,modeOptions79} from './Modes79.tsx';
-import {cearaFields,cearaExample} from './Spatial21.tsx';
-import {Enclaves91} from './Enclaves91.tsx';
-import {MoveWorksheet33} from './MoveWorksheet33.tsx';
-import {Forces71} from './Forces71.tsx';
-import {autoTabu59,prepareSearch59,Search59} from './Search59.tsx';
-import {populationFloor} from './Partition18.tsx';
-import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.tsx';
-import {GrowthControls87,Growth87} from './Growth87.tsx';
-import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.tsx';
-import { sdohFields } from './Partition18.tsx';
+import {isSpirals,SpectralChoices,SpectralSummary} from './SpectralClustering.tsx';
+import {ModeControls79,modeOptions79} from './SpectralModes.tsx';
+import {cearaFields,cearaExample} from './SpatialClustering.tsx';
+import {EnclaveAssignment} from './EnclaveAssignment.tsx';
+import {RegionMoves} from './RegionMoves.tsx';
+import {TsneForces} from './TsneForces.tsx';
+import {autoTabu59,prepareSearch59,AzpSearch} from './AzpSearch.tsx';
+import {populationFloor} from './PartitionClustering.tsx';
+import {ZoningSettings,ZoningSummary,zoningDefaults} from './ZoningSettings.tsx';
+import {GrowthControls87,MaxpGrowth} from './MaxpGrowth.tsx';
+import { PamSettings, PamSummary, pamDefaults, pamInput } from './MedoidClustering.tsx';
+import { sdohFields } from './PartitionClustering.tsx';
 import {useSneRun,SneProgress} from './SneProgress.tsx';
-import { SneSettings, snePresets, sneOptions } from "./SNE18.tsx";
-import { EmbeddingWeights } from './Embedding32.tsx';
-import { bank2013 } from './mds36.ts';
-import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.tsx';
-import {type PcaLog,rememberPca,pcaReports} from './pca35.ts';
-import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.tsx';
+import { SneSettings, snePresets, sneOptions } from "./TsneSettings.tsx";
+import { EmbeddingWeights } from './EmbeddingWeightsPanel.tsx';
+import { bank2013 } from './mds-neighbors.ts';
+import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MultidimensionalScaling.tsx';
+import {type PcaLog,rememberPca,pcaReports} from './pca-report.ts';
+import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PrincipalComponents.tsx';
 
 import {rateLegend,rateRows} from './rateCalculations.ts';
-import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.tsx';
-import { RateWeights22 } from './Lag22.tsx';
+import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './RateMaps.tsx';
+import { RateWeights22 } from './SpatialLag.tsx';
 
-export type AnalysisToolData = Embedding32Data &
+export type AnalysisToolData = EmbeddingWeightsData &
   StudyData & {
     geometry: StudyGeometry[];
     x: string;
@@ -107,8 +107,8 @@ export type AnalysisToolAnalysisResult = LegacyRecord & {
   map: LegacyRecord & {legend: (LegacyRecord & {color: string; label: string})[]; classes: number[]};
   neighbors?: number[][];
   frames: AnalysisToolFrameItem[];
-  mds: MDS17Result['mds'];
-  localFit: MDS17Result['localFit'];
+  mds: MultidimensionalScalingResult['mds'];
+  localFit: MultidimensionalScalingResult['localFit'];
   coordinates: number[][];
   pca: PcaResult['pca'];
   trace: {iteration: number; error: number}[];
@@ -120,17 +120,17 @@ export type AnalysisToolAnalysisResult = LegacyRecord & {
   } & (
     | ZoningResult['statistics']
     | MedoidSpectralResult['statistics']
-    | Spectral18Result['statistics']
+    | SpectralClusteringResult['statistics']
   );
-  modes: Spectral18Result['modes'];
-  sampling: Medians18Result['sampling'];
-  pamSteps: Medians18Result['pamSteps'];
+  modes: SpectralClusteringResult['modes'];
+  sampling: MedoidClusteringResult['sampling'];
+  pamSteps: MedoidClusteringResult['pamSteps'];
   points: number[][];
-  distances: MedoidSpectralResult['distances'] | Medians18Result['distances'];
-  growth: React.ComponentProps<typeof Growth87>['result']['growth'];
-  searchTrace: React.ComponentProps<typeof Search59>['result']['searchTrace'];
+  distances: MedoidSpectralResult['distances'] | MedoidClusteringResult['distances'];
+  growth: React.ComponentProps<typeof MaxpGrowth>['result']['growth'];
+  searchTrace: React.ComponentProps<typeof AzpSearch>['result']['searchTrace'];
   groups: (LegacyRecord & {label: string; slots: number[]})[];
-  graphRow: Spectral18Result['graphRow'];
+  graphRow: SpectralClusteringResult['graphRow'];
   medoids: number[];
   coordinatesOfMedoids: number[][];
   values: number[];
@@ -138,12 +138,12 @@ export type AnalysisToolAnalysisResult = LegacyRecord & {
   probabilities: number[];
   weightsName: string;
   searchOptions: Partial<
-    ZoningResult['searchOptions'] & React.ComponentProps<typeof Search59>['result']['searchOptions']
+    ZoningResult['searchOptions'] & React.ComponentProps<typeof AzpSearch>['result']['searchOptions']
   >;
-  intersection: MDS17Result['intersection'];
-  worksheet: React.ComponentProps<typeof MoveWorksheet33>['w'];
-  inspection: React.ComponentProps<typeof Forces71>['result']['inspection'];
-  rate: Rates19Result['rate'];
+  intersection: MultidimensionalScalingResult['intersection'];
+  worksheet: React.ComponentProps<typeof RegionMoves>['w'];
+  inspection: React.ComponentProps<typeof TsneForces>['result']['inspection'];
+  rate: RateMapsResult['rate'];
 };
 
 type AnalysisToolNetwork = LegacyRecord & {
@@ -213,7 +213,7 @@ type AnalysisToolPublication = LegacyRecord & {
   field: string;
 };
 
-type AnalysisToolPam = ReturnType<typeof pamDefaults> & Partial<Medians18Options>;
+type AnalysisToolPam = ReturnType<typeof pamDefaults> & Partial<MedoidClusteringOptions>;
 
 type AnalysisToolRatePeriods = LegacyRecord & {
   fields: string[];
@@ -230,7 +230,7 @@ export type AnalysisToolOptions = LegacyRecord & {
   weightsName: string;
 };
 
-type AnalysisToolSne = SNE18Options;
+type AnalysisToolSne = TsneSettingsOptions;
 
 type AnalysisToolFrameItem = LegacyRecord & {
   rank?: number;
@@ -998,7 +998,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         setPam(medoidOptions);
       }
       const useSaved=localRate && weightsName;
-      const zoneOptions=kind==='azp'?prepareSearch59(options as Search59Opts,data.keys.length,params,schc,searchSettings):
+      const zoneOptions=kind==='azp'?prepareSearch59(options as AzpSearchOpts,data.keys.length,params,schc,searchSettings):
         kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed128(),
           inspectGrowth:!!searchSettings.growth,serialSa:!!searchSettings.serial&&params.search==='sa'}:null;
       if(zoneOptions&&!searchSettings.seeded)setParams(p=>({...p,seed:Number(zoneOptions.seed)}));
@@ -1240,7 +1240,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           <small>{data.name} · {data.keys.length.toLocaleString()} {t('rows')}</small></div>:
           zoning?<h2>{t(kind==='azp'?'AZP Settings':'Max-p Settings')}</h2>:spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
-          {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam as Medians18Options} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
+          {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam as MedoidClusteringOptions} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
             {t('Use textbook variables')} ({example.length})
           </button>}
@@ -1438,19 +1438,19 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ labelFor, result, params, mode, onSelect, selected: active }} />
             )}
-            {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
+            {zoning && result.worksheet && <RegionMoves w={result.worksheet} selected={active}
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
-            {kind==='maxp' && result.worksheet && <Enclaves91 selected={active}
+            {kind==='maxp' && result.worksheet && <EnclaveAssignment selected={active}
               {...{data,fields,params,run,result,azExample,onSelect,onPreview,onCancel,mode}}/>}
-            {kind==='azp' && result.searchTrace && <Search59 {...{result:result as React.ComponentProps<typeof Search59>['result'],data,onSelect}}/>}
-            {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
+            {kind==='azp' && result.searchTrace && <AzpSearch {...{result:result as React.ComponentProps<typeof AzpSearch>['result'],data,onSelect}}/>}
+            {kind==='maxp' && result.growth && <MaxpGrowth {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary labelFor={labelFor} output={clusterOutput} {...{data,run,result,onSelect,kind}} selected={active}/>}
             {clusterText&&<details data-partition-report="">
               <summary>{t('Cluster summary')}</summary>
               <ReportTextArea title={t('Cluster summary')} name={kind+'-report'} text={clusterText} epoch={epoch} height={310}/>
             </details>}
-            {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result:result as Spectral18Result,onSelect,params}} selected={active}/>}
-            {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result:result as Medians18Result,onSelect,compute}} selected={active}/>}
+            {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result:result as SpectralClusteringResult,onSelect,params}} selected={active}/>}
+            {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result:result as MedoidClusteringResult,onSelect,compute}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">{t('Medoid keys')} · {result.medoids.map((i: number) => data.keys[i]).join(' / ')}</p>
             )}
@@ -1498,7 +1498,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 )}
               </Playback>
             )}
-            {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result:result as React.ComponentProps<typeof Forces71>['result'],onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
+            {tsne&&result.inspection&&<TsneForces {...{data,fields,run,result:result as React.ComponentProps<typeof TsneForces>['result'],onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {revising&&<RateRevision {...{time,kind,fields,columns,weightsName,weightNames,run}} scale={+params.scale}
               apply={applyRate} cancel={()=>revise(false)}/>}
             {isRate && result.map && <RateResult {...{inputLabels,time,rateSync,setRateSync,ratePeriods,failedPeriod}} network={network} key={rateVersion} legend={groupButtons} rateState={rateState} apply={applyRate} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
@@ -1549,7 +1549,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 </PairedMap>
               </div>
             )}
-            {(result.mds || tsne) && <MdsResults owner={owner} labelFor={labelFor} frame={frame as MDS17Frame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords!} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults owner={owner} labelFor={labelFor} frame={frame as MultidimensionalScalingFrame} pause={()=>pauseReplay.current?.()} prompt={mds&&prompt} fields={fields} transform={mdsOptions.transform} coords={coords!} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {kind === 'correlogram' && (
               <div className="aplot">

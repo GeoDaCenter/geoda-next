@@ -1,5 +1,5 @@
 import {oneOf,finite,isInteger,inRange,isRecord,isList} from './guards.ts';
-import themes from './category18.json' with {type:'json'};
+import themes from './category-labels.json' with {type:'json'};
 import facets from './conditional.json' with {type:'json'};
 type Options = Record<string,unknown>;
 function conditionalAxes(options: Options){

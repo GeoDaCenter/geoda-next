@@ -16,9 +16,9 @@ from bisect import bisect_right
 
 
 def palette(r):
-    reference=read(ROOT/'tests/reference/classic98.json')
+    reference=read(ROOT/'tests/reference/legacy-classifications.json')
     original=reference['colors']
-    check(original==read(ROOT/'apps/shared/GeoDaPalettes98.json') and reference['fixture']==digest(ROOT/'assets/demo/Ceara.geojson'),'original scheme data')
+    check(original==read(ROOT/'apps/shared/geoda-palettes.json') and reference['fixture']==digest(ROOT/'assets/demo/Ceara.geojson'),'original scheme data')
     a=r['native-visit106']
     cuts=[.759,.80500001,.84200001,.89899999]
     groups=[[] for _ in range(5)]

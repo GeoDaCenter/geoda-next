@@ -1,8 +1,8 @@
 import type {LegacyRecord} from './types.ts';
 
 export type TableWeightsResult = {
-  catalog: import('./Lag22.tsx').Lag22Catalog;
-  lagdetail: import('./Lag69.tsx').Lag69Data;
+  catalog: import('./SpatialLag.tsx').SpatialLagCatalog;
+  lagdetail: import('./SpatialLagDetails.tsx').SpatialLagDetailsData;
   selectionCount: import('./SelectionTool.tsx').SelectionToolPreview;
 };
 

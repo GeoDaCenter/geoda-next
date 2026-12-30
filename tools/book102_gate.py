@@ -16,7 +16,7 @@ FILES=['Ceara102.gda']
 
 
 def lesson(r):
-    ref=read(ROOT/'tests/reference/classic98.json')
+    ref=read(ROOT/'tests/reference/legacy-classifications.json')
     raw=r['project102']
     item=r['native-visit102']
     check(raw['fixture']==ref['fixture']==digest(ROOT/'assets/demo/Ceara.geojson') and
@@ -51,7 +51,7 @@ CHANGES=[
 def verify(folder):
     result=run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit102',same)
     file=folder/FILES[0]
-    check(file.read_text()==read(ROOT/'tests/reference/classic98.json')['xml'],'original .gda input')
+    check(file.read_text()==read(ROOT/'tests/reference/legacy-classifications.json')['xml'],'original .gda input')
     result['evidence'][file.name]=digest(file)
     return result
 

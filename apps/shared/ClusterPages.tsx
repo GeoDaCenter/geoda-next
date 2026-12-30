@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
-import {encodeImage} from './image33.ts';
+import {encodeImage} from './map-image.ts';
 import {plotImage} from './PlotSettings.tsx';
 
 export type ClusterPagesStyle = {

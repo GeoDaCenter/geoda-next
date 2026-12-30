@@ -1,14 +1,14 @@
 import type {MapTheme} from './Theme.tsx';
-import type {Neighbors32Project} from './Neighbors32.tsx';
+import type {NeighborSelectionProject} from './NeighborSelection.tsx';
 import type {LegacyRecord} from './types.ts';
 import React, { useRef, useState } from 'react';
-import {LayerSettings,Opacity} from './Association18.tsx';
-import {NeighborControls} from './Neighbors32.tsx';
+import {LayerSettings,Opacity} from './LayerSettings.tsx';
+import {NeighborControls} from './NeighborSelection.tsx';
 import {ThemeControls} from './Theme.tsx';
-import {MapTools} from './MapTools33.tsx';
+import {MapTools} from './MapToolbar.tsx';
 
-export type LayersProject = Neighbors32Project &
-  import('./Association18.tsx').Association18Project &
+export type LayersProject = NeighborSelectionProject &
+  import('./LayerSettings.tsx').LayerSettingsProject &
   React.ComponentProps<typeof MapTools>['project'] &
   LegacyRecord & {
     layers: LayersLayerItem[];

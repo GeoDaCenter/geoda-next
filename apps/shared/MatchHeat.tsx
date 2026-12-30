@@ -2,7 +2,7 @@ import type {StudyGeometry} from './types.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {HeatCircles51} from './HeatMenu51.tsx';
+import {HeatCircles51} from './HeatMapControls.tsx';
 
 type MatchHeatSettings = LegacyRecord & {
   heatUnit: string;

@@ -1,8 +1,8 @@
-import type {Map33Theme} from './Map33.tsx';
+import type {MapLegendTheme} from './MapLegend.tsx';
 import type {LegacyRecord} from './types.ts';
 import React,{useState} from 'react';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
-import {legendImage,legendLabel} from './Map33.tsx';
+import {legendImage,legendLabel} from './MapLegend.tsx';
 import {usePlotText} from './locale.tsx';
 
 type BubbleSettingsColor = {
@@ -24,7 +24,7 @@ type BubbleSettingsLegendItem = {
 
 type BubbleSettingsSpec = {
   theme: {field: string; legend: BubbleSettingsLegendItem[]};
-  style: import('./palette106.ts').MapStyle;
+  style: import('./map-palette.ts').MapStyle;
 };
 
 type BubbleSettingsStyle = {
@@ -55,7 +55,7 @@ export function legendSpec(color: Pick<BubbleSettingsColor,"theme">,options: Bub
   return {theme:{...theme,legend,mapStyle:style},style};
 }
 export function formattedLabel(spec: BubbleSettingsSpec,label: string){
-  return legendLabel(spec.theme as Map33Theme,label,undefined,spec.style);
+  return legendLabel(spec.theme as MapLegendTheme,label,undefined,spec.style);
 }
 
 export function legendPng(spec: BubbleSettingsSpec,title: string){

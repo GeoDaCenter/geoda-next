@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from libpysal.weights import Kernel
 
-from regression_phase2 import SAMPLES
+from regression_spatial_estimators import SAMPLES
 from regression_three_way import ROOT, HERE, W, LIMITS, load_spreg, close, queen
 
 

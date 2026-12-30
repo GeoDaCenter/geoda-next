@@ -20,7 +20,7 @@ def reference():
     raw=features('ChicagoSDOH')
     keys=[str(row['id']) for row in raw]
     joins=read(ROOT/'tests/reference/lisa88-legacy.json')
-    continuous=read(ROOT/'tests/reference/quantile92.json')
+    continuous=read(ROOT/'tests/reference/quantile-comparison.json')
     old=read(ROOT/'tests/reference/lisa29-legacy.json')['figure19_6']
     check(continuous['fixture']==joins['fixture']==digest(ROOT/'assets/demo/ChicagoSDOH.geojson') and
           continuous['revision']==joins['revision'] and

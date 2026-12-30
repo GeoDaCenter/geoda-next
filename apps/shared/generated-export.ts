@@ -5,7 +5,7 @@ import type {Engine} from '../sql/common.ts';
 import {bytesForTransfer,type Attribute,type Scalar} from './exports.ts';
 import {oneOf,isList,isRecord,finite,safeInteger} from './guards.ts';
 import * as A from 'apache-arrow';
-import {MAX} from './export-shape17.ts';
+import {MAX} from './export-shapefile.ts';
 import {exportData,type Writers} from './export-data.ts';
 
 async function generatedExport(request:Record<string,unknown>,engine:Engine,helpers:Writers){

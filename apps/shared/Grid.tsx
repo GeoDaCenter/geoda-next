@@ -1,5 +1,5 @@
 import type {GridLayout,GridQuery,GridMessage} from './gridMessages.ts';
-import type {Variable17Request} from './Variable17.tsx';
+import type {VariableDialogRequest} from './VariableDialog.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
@@ -8,12 +8,12 @@ import {useTableDigits} from './DataPreferences.tsx';
 import {usePlotText} from './locale.tsx';
 import { groupGrid } from './periods.ts';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './grid-layout.ts';
-import { ColumnDialog, WidthHandle } from './Grid17.tsx';
+import { ColumnDialog, WidthHandle } from './TableColumns.tsx';
 import { NumberSeparators,readSeparators } from './NumberSeparators.tsx';
 import { displayValue, variableTools, typeNames } from './variable-format.ts';
 import {EncodeDialog} from './EncodeDialog.tsx';
-import { VariableDialog } from './Variable17.tsx';
-import { ShapeDialog } from './Shape17.tsx';
+import { VariableDialog } from './VariableDialog.tsx';
+import { ShapeDialog } from './ShapeTools.tsx';
 import { SelectionButton } from './SelectionTool.tsx';
 import { SqlEditor } from './SqlEditor.tsx';
 import { templates } from './SqlRows.ts';
@@ -86,7 +86,7 @@ type GridPage = Omit<React.ComponentProps<typeof VariableDialog>['page'], 'items
   start: number;
 };
 
-type GridVariable = Variable17Request;
+type GridVariable = VariableDialogRequest;
 
 type GridInline = GridCell &
   LegacyRecord & {

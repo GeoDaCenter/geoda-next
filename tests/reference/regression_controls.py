@@ -3,7 +3,7 @@ import numpy as np
 from libpysal.weights import lat2W
 
 from regression_extended import model
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_grid import check_grid
 
 

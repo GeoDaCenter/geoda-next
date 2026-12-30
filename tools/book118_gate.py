@@ -15,7 +15,7 @@ IMAGES=[k+'118' for k in ['profiles', 'restore']]
 import xml.etree.ElementTree as ET
 
 def verify_profiles(r):
-    ref=read(ROOT/'tests/reference/classic98.json')
+    ref=read(ROOT/'tests/reference/legacy-classifications.json')
     data=features('Ceara')
     ui=r['native-visit118']
     check(ui['saved']['blocked'] and 'local GeoJSON layer' in ui['saved']['rejected'],'missing entries / unsafe path')

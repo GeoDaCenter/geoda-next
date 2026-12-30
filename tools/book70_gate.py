@@ -20,7 +20,7 @@ def mds(r):
     rows=[f['properties'] for f in features('ItalyBanks')]
     keys=[str(int(row['idd'])) for row in rows]
     check(original['fixture']==d['fixture']==digest(source) and original['revision']==d['revision'] and
-          original['queen']==read(ROOT/'tests/reference/distance22.json')['cases']['queen']['sha256'] and
+          original['queen']==read(ROOT/'tests/reference/distance-weights.json')['cases']['queen']['sha256'] and
           original['result']['keys']==keys and u['links']==1508 and d['checked']==1305 and d['delta']<1e-12
           and d['comparisons']>1500 and d['maxError']<1e-12,'GeoDa C++ and Thiessen weights')
     check(d['field']=='TE_OUT_13' and d['params']['fields']==['TE_OUT_13'] and

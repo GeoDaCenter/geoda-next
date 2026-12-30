@@ -248,7 +248,7 @@ fn compare_numbers(label: &str, actual: &Value, expected: &Value, atol: f64, rto
 
 /// Execute the same study commands as the native and browser model dialogs.
 pub fn phase2() -> u32 {
-    compare_models(fixture!("spreg-phase2.json"), 4669)
+    compare_models(fixture!("spreg-spatial-estimators.json"), 4669)
 }
 
 pub fn gmm() -> u32 {
@@ -374,7 +374,8 @@ fn frozen_covariance_and_gmm() {
 
 /// Reuse the same saved recipes and finite comparisons on native and Wasm.
 pub fn phase5() -> u32 {
-    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    let reference: Value =
+        serde_json::from_slice(fixture!("spreg-regimes-and-panels.json")).unwrap();
     let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
     let tol = &limits["phase5"];
     let mut count = 0;
@@ -613,7 +614,8 @@ pub fn check_panel_repeats() {
     }
     raw["features"] = Value::Array(rows);
     let ds = Dataset::from_geojson(&serde_json::to_vec(&raw).unwrap()).unwrap();
-    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    let reference: Value =
+        serde_json::from_slice(fixture!("spreg-regimes-and-panels.json")).unwrap();
     for model in ["panel_lag_fe", "panel_error_fe", "panel_error_pool"] {
         let case = &reference["cases"][format!("panel/{model}")];
         let result = Spec::parse(case["spec"].clone())
@@ -655,7 +657,8 @@ fn random_effects_restore_unit_order() {
     let mut raw: Value = serde_json::from_slice(fixture!("phase5-panel.geojson")).unwrap();
     raw["features"].as_array_mut().unwrap().reverse();
     let ds = Dataset::from_geojson(&serde_json::to_vec(&raw).unwrap()).unwrap();
-    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    let reference: Value =
+        serde_json::from_slice(fixture!("spreg-regimes-and-panels.json")).unwrap();
     for model in [
         "panel_lag_re",
         "panel_error_re",

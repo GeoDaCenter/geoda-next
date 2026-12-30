@@ -19,7 +19,7 @@ IMAGES=['conditions112','lowess-cells112','lowess-options112']
 def conditional(r, *, legacy=False):
     d=r['native-visit112']
     src=features('Oaxaca')
-    ref=read(ROOT/'tests/reference/conditional112.json')
+    ref=read(ROOT/'tests/reference/conditional-lowess.json')
     check(ref['fixture']==digest(ROOT/'assets/demo/Oaxaca.geojson') and len(src)==570 and
           ref['revision']=='4052f761b8c694d9a40d3902f6bed6c926881c95','Oaxaca and C++ source')
     names=['pch12','ALTID','peduc_20','pfood_20']

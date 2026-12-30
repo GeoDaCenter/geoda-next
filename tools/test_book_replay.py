@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from book_replay import RECORDED_UI, recorded_ui
 from textbook_math import ordered_sum
 from classroom_compute import RESULTS
-from grid39 import grid
+from spatial_grid import grid
 from multi_gate import read
 from prepare import ROOT
 

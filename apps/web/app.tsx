@@ -1,15 +1,15 @@
 import type {TableWeightsResult} from '../shared/tableTypes.ts';
-import type {Shape17Preset} from '../shared/Shape17.tsx';
+import type {ShapeToolsPreset} from '../shared/ShapeTools.tsx';
 import {errorMessage} from '../shared/errorMessage.ts';
 import type {LegacyRecord} from '../shared/types.ts';
 import {shapePreset} from '../shared/geometry-outputs.ts';
 import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.ts';
-import {observeMapAlpha} from '../shared/palette106.ts';
+import {observeMapAlpha} from '../shared/map-palette.ts';
 import {observeAppearance} from '../shared/displayPreference.ts';
 import {flushSync} from 'react-dom';
 import * as lisaExample from '../shared/lisa-example.ts';
 import {layerList,overlayShapes} from '../shared/map-windows.ts';
-import {LayerSettings} from '../shared/Association18.tsx';
+import {LayerSettings} from '../shared/LayerSettings.tsx';
 import {LayerTree} from '../shared/LayerTree.tsx';
 import {openLayerViews,type ViewArchive,type WindowRecipe} from '../shared/layer-views.ts';
 import {resultViews,editViews} from '../shared/view-state.ts';
@@ -21,14 +21,14 @@ import {projectFiles,projectName} from '../shared/project-files.ts';
 import {workspaceCommand} from '../shared/workspaceCommands.ts';
 import {mapPan} from '../shared/panShortcut.ts';
 import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.ts';
-import mapInfo from '../shared/mapinfo208.ts';
+import mapInfo from '../shared/mapinfo.ts';
 import {companions} from '../shared/legacy-files.ts';
-import fileTypes from '../shared/formats82.ts';
+import fileTypes from '../shared/file-formats.ts';
 import { arm, advance, inside, outline } from '../shared/rectangle.ts';
 import { calculatorSpec } from '../shared/rateCalculations.ts';
 import { shapes, mapTools, rateTools } from '../shared/brush-menu.ts';
-import { BrushMenu } from './Brush17.tsx';
-import {recentFiles,browserSource} from '../shared/recent101.ts';
+import { BrushMenu } from './BrushMenu.tsx';
+import {recentFiles,browserSource} from '../shared/recent-files.ts';
 import {ClassicTools} from '../shared/ClassicTools.tsx';
 import menus from '../shared/toolbarMenus.json';
 import {readTableDigits} from '../shared/DataPreferences.tsx';
@@ -42,9 +42,9 @@ import { Layers } from '../shared/Layers.tsx';
 import { Spatial } from '../shared/Spatial.tsx';
 import { Grid, type GridClient, type GridMessage, type GridNext } from '../shared/Grid.tsx';
 import { Legend, OverviewVariables } from '../shared/Theme.tsx';
-import {mapEdit} from '../shared/Map33.tsx';
-import {MapImage33} from '../shared/MapImage33.tsx';
-import {StandaloneGrid} from '../shared/Shape17.tsx';
+import {mapEdit} from '../shared/MapLegend.tsx';
+import {MapImageExport} from '../shared/MapImageExport.tsx';
+import {StandaloneGrid} from '../shared/ShapeTools.tsx';
 import { database, gridFile, convertSpatial, packageFile, readTable, projectFile } from './database.ts';
 import { connect } from './client.ts';
 import { createRenderer } from './renderer.ts';
@@ -311,7 +311,7 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
   const open=(entry: string)=>{toggle(false);openSource(entry)};
   return <>
     {dialogs}
-    {grid&&<StandaloneGrid preset={grid as Shape17Preset} client={gridClient} close={()=>showGrid(null)}/>}
+    {grid&&<StandaloneGrid preset={grid as ShapeToolsPreset} client={gridClient} close={()=>showGrid(null)}/>}
     <div className="bar" data-empty-project="" inert={!!csv}>
       <h1>GeoDa <span>Next</span></h1>
       {fileInput}
@@ -1474,7 +1474,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
           onStyle={()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'layers'}))}/>}
         {!mapVisible&&settingsEpoch===epoch&&<LayerSettings project={project} counts={data.associationCounts}
           selectionCount={selected.length} onChange={editLayer} close={()=>setSettingsEpoch(null)}/>}
-        <MapImage33 key={epoch} epoch={epoch} request={async()=>
+        <MapImageExport key={epoch} epoch={epoch} request={async()=>
           (await core.command({op:'study',epoch,spec:{model:'map_image'}})).result}/>
       </div>
       {error && (

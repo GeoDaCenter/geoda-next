@@ -7,7 +7,7 @@ import tempfile
 
 import numpy as np
 from libpysal.weights import lat2W
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import HERE, LIMITS, ROOT, close, load_spreg
 
 
@@ -337,7 +337,7 @@ def joint_gmm(sp,d,y,x):
 
 def panels(sp,path):
     from spreg import panel
-    from regression_phase5 import PANELS
+    from regression_regimes_and_panels import PANELS
     d=columns(path)
     order=np.lexsort((d['unit'],d['year']))
     y=d['y'][order,None]

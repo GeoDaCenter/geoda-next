@@ -1,19 +1,19 @@
-import type {ClusterId} from './validity63.ts';
+import type {ClusterId} from './partition-matching.ts';
 import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
-import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.tsx';
+import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './SpatialClustering.tsx';
 import {clusterPages} from './ClusterPages.tsx';
 import {Regions} from './Advanced.tsx';
 import {clusterSwatch} from './clusterViews.ts';
 import {expandedColumns,periodLabel} from './periods.ts';
 import {indicatorIds,column,indicators,indicatorSpec} from './indicatorViews.ts';
 import {autoRestore} from './view-state.ts';
-import {match63} from './validity63.ts';
-import {SaveMatch63} from './Validation63.tsx';
+import {match63} from './partition-matching.ts';
+import {SaveMatch63} from './PartitionComparison.tsx';
 
 type ClusterMatchData = StudyData & {
   geometry: StudyGeometry[];

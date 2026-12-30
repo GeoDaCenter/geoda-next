@@ -1,5 +1,5 @@
 // Both adapters drive the same requests against real running applications.
-const {calculator96}=require('./visit96.cjs');
+const {calculator96}=require('./scenarios/field-calculator.cjs');
 async function workspaceExercise(h,invoke,liveTiles=false){
   let epoch;
   const assert=(v,label)=>{if(!v)throw Error(label)};

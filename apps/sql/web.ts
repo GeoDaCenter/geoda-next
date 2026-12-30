@@ -1,7 +1,7 @@
-import map from '../shared/mapinfo208.ts';
+import map from '../shared/mapinfo.ts';
 import type {LegacyRecord} from '../shared/types.ts';
 import {vectorRead} from './vector-reader.ts';
-import {readTable} from './tabular65.ts';
+import {readTable} from './import-tabular.ts';
 import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { type Snapshot, LIMIT, literal, value, settings, engine } from './common.ts';

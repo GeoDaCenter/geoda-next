@@ -3,7 +3,7 @@ import numpy as np
 from regression_compatibility import chow, graph
 from regression_completion import check_cases
 from regression_extended import model, precise_sur_error
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_three_way import HERE, LIMITS
 
 

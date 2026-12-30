@@ -1,6 +1,6 @@
 import {usePlotText} from './locale.tsx';
 import React,{useState,useRef,useLayoutEffect} from 'react';
-import {palette,presets} from './palette106.ts';
+import {palette,presets} from './map-palette.ts';
 
 type ColorRamp = {
   ramp: string[];

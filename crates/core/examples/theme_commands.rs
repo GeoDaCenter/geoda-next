@@ -1,4 +1,4 @@
-//! Native command fixture for tests/integration/themes18.mjs. No GUI or GPU.
+//! Native command fixture for tests/integration/map-themes.mjs. No GUI or GPU.
 use geoda_plot_core::{dataset::Dataset, model::Data};
 use serde_json::{json, Value};
 

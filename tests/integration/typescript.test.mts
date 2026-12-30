@@ -7,6 +7,31 @@ import {checkTypeScript} from '../../tools/check-typescript.mts';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import scenarios from './scenarios.json' with {type:'json'};
+import {scenarioName} from './scenario-name.mts';
+
+test('Application modules and integration scenarios have descriptive filenames', () => {
+  const apps = path.resolve(import.meta.dirname, '../../apps');
+  const files = fs.readdirSync(apps, {recursive:true, encoding:'utf8'});
+  assert.deepEqual(files.filter(file => /\d\.(?:[cm]?tsx?|json|wgsl)$/.test(file)), []);
+
+  const entries = new Set(fs.readdirSync(path.join(import.meta.dirname, 'scenarios')));
+  const names = new Set(Object.values(scenarios));
+  assert.equal(names.size, Object.keys(scenarios).length, 'Duplicate scenario name');
+  for (const file of entries) {
+    const name = file.replace(/(?:\.desktop)?\.cjs$|\.web\.ts$/, '');
+    assert.ok(names.has(name), 'Unregistered scenario file '+file);
+  }
+  for (const id of Object.keys(scenarios).map(Number)) {
+    const name = scenarioName(id);
+    assert.match(name, /^[a-z][a-z0-9-]*[a-z]$/);
+    // Later desktop scenarios use the common project controls driver.
+    if (id <= 143) assert.ok(entries.has(name+'.desktop.cjs'), name);
+    if (id === 381) assert.ok(entries.has(name+'.cjs'), name);
+    else assert.ok(entries.has(name+'.web.ts'), name);
+  }
+  assert.throws(() => scenarioName(-1), /Unknown integration scenario/);
+});
 
 const require=createRequire(import.meta.url);
 type WorkerEvent={data:Record<string,unknown>};
@@ -19,15 +44,15 @@ function workerEntry(){return {exports:{}} as WorkerEntry}
 
 test('Pooled rates mount before the first model has been calculated', () => {
   const bundle = buildSync({
-    entryPoints: ['apps/shared/Pooled131.tsx'], bundle: true, write: false,
+    entryPoints: ['apps/shared/PooledRateComparison.tsx'], bundle: true, write: false,
     platform: 'node', format: 'cjs', packages: 'external',
     loader: {'.wgsl':'text', '.png':'dataurl'},
   });
-  const entry = {exports:{}} as {exports:{Pooled131:unknown}};
+  const entry = {exports:{}} as {exports:{PooledRates:unknown}};
   new Function('module', 'require', bundle.outputFiles[0]!.text)(entry, require);
   const {createElement} = require('react');
   const {renderToStaticMarkup} = require('react-dom/server');
-  const html = renderToStaticMarkup(createElement(entry.exports.Pooled131, {
+  const html = renderToStaticMarkup(createElement(entry.exports.PooledRates, {
     data: {columns: {events:[1], population:[10]}},
   }));
   assert.match(html, /Compare rates across regional boundaries/);
@@ -35,7 +60,7 @@ test('Pooled rates mount before the first model has been calculated', () => {
 
 test('Classic source worker returns a transferable result without a module loader', async () => {
   const bundle = buildSync({
-    entryPoints: ['apps/shared/request53-worker.ts'], bundle:true, write:false,
+    entryPoints: ['apps/shared/source-request-worker.ts'], bundle:true, write:false,
   });
   const messages: [{result:{rows:number;bytes:Uint8Array}},ArrayBuffer[]][] = [];
   const self = {postMessage: (...args:typeof messages[number]) => messages.push(args),

@@ -1,5 +1,5 @@
 // Same dialog actions and independent spreg checks in Chrome and Electron.
-const reference = {...require('../reference/spreg-phase5.json').cases};
+const reference = {...require('../reference/spreg-regimes-and-panels.json').cases};
 for (const [key, value] of Object.entries(require('../reference/spreg-extended.json').cases)) {
   if (Object.hasOwn(reference,key)) throw Error('Duplicate regression case '+key);
   reference[key]=value;

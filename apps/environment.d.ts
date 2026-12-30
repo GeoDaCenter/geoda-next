@@ -59,7 +59,7 @@ interface Window {
   };
   geoTable: import('./shared/Grid.tsx').GridClient & {
     onTool(callback: (id: string | import('./shared/Grid.tsx').GridId) => void): Unsubscribe;
-    shapeOutput(request: {epoch: string|number; shape: NonNullable<import('./shared/Export17.tsx').Export17Initial['shape']>; epsg: number}): Promise<DesktopMessage>;
+    shapeOutput(request: {epoch: string|number; shape: NonNullable<import('./shared/DataExport.tsx').DataExportInitial['shape']>; epsg: number}): Promise<DesktopMessage>;
     gridInit(): Promise<DesktopMessage | null>;
     closeGrid(): void;
     onReview(callback: typeof import('./shared/table-preview.ts').readTablePreview): void;

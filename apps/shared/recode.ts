@@ -1,6 +1,6 @@
 // Reconstruct bytes only for a known, reversible original decoding.
 // CSV import and column repair use the same strict target decoders.
-import {labels,decode,bom,single} from './encoding113.ts';
+import {labels,decode,bom,single} from './text-encoding.ts';
 import {multibyte,inverse} from './multibyte.ts';
 
 export type TextColumn={keys: string[]; values: (string|null)[]};

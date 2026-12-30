@@ -1,15 +1,15 @@
-import type {Export17Stats} from './Export17.tsx';
+import type {DataExportStats} from './DataExport.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.ts';
 
-import { Export17 } from './Export17.tsx';
+import { DataExport } from './DataExport.tsx';
 import { DataTools } from './DataTools.tsx';
 import { spatialFiles, vectorFiles } from './table-preview.ts';
 
 type SqlEditorStats = import('./DataTools.tsx').DataToolsStats &
-  Export17Stats & {
+  DataExportStats & {
     epoch: number | string;
     rev: number | string;
     selectedSlots: number[] | Uint32Array;
@@ -183,7 +183,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool, stac
     event.preventDefault();
   }
 
-  if(stackRequest)return <Export17 key={JSON.stringify(stackRequest)} initial={{...stackRequest,backLabel:'Merge'}}
+  if(stackRequest)return <DataExport key={JSON.stringify(stackRequest)} initial={{...stackRequest,backLabel:'Merge'}}
     stats={stats} client={client} close={closeStack}/>;
 
   if (tool !== 'sql')

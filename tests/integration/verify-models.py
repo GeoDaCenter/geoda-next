@@ -216,7 +216,7 @@ def clustering(result, method, values):
 
 
 def verify_extensions(host, values):
-    references = json.loads((REF / "spreg-phase2.json").read_bytes())["samples"]["Chicago"]
+    references = json.loads((REF / "spreg-spatial-estimators.json").read_bytes())["samples"]["Chicago"]
     extended = json.loads((REF / "spreg-gmm.json").read_bytes())["samples"]["Chicago"]
     require(extended["sha256"] == OLD["sha256"], "GMM sample")
     tolerances = json.loads((REF / "regression-tolerances.json").read_bytes())

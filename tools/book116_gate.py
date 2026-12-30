@@ -23,7 +23,7 @@ def near(x,y,eps=1e-9):
 
 def policy(r):
     d=r['native-visit116']
-    ref=read(ROOT/'tests/reference/averages116.json')
+    ref=read(ROOT/'tests/reference/averages-panel.json')
     src=features('Oaxaca')
     check(ref['fixture']==digest(ROOT/'assets/demo/Oaxaca.geojson') and len(src)==570 and
           ref['revision']=='4052f761b8c694d9a40d3902f6bed6c926881c95','Oaxaca sample and C++ revision')

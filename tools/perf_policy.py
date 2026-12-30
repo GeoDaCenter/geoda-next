@@ -33,7 +33,7 @@ FULL = {
     "apps/web/worker.ts", "apps/web/client.ts", "apps/web/linked-views.ts",
     "apps/web/renderer.ts", "apps/web/renderer.wgsl",
     "tests/integration/views.json", "tests/integration/sustained.ts",
-    "tests/integration/m8-bench.sh", "tests/integration/chrome.mts", "tests/integration/native-damage15.py",
+    "tests/integration/m8-bench.sh", "tests/integration/chrome.mts", "tests/integration/native_damage.py",
     "tools/sustained.py", "tools/benchmark.py", "tools/multi_gate.py",
     "tools/m8_gate.py", "tools/m8_views.py", "tools/window_ids.py",
 }

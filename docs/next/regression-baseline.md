@@ -5,7 +5,7 @@
 See the [coverage matrix and acceptance procedure](regression-acceptance.md)
 for all regression families and the saved project format.
 
-See [phase 2](regression-phase2.md) for SLX, TSLS and GM_Lag.
+See [phase 2](regression-spatial-estimators.md) for SLX, TSLS and GM_Lag.
 
 ## Scope
 

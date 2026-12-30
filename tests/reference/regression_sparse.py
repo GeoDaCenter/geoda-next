@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from libpysal.weights import lat2W
-from regression_phase5 import columns, large_panel, panels
+from regression_regimes_and_panels import columns, large_panel, panels
 from regression_three_way import ROOT, LIMITS, close, load_spreg
 
 SIDE = 23

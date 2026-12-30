@@ -28,7 +28,7 @@
 
 [原版探针](../../tests/reference/legacy.py)在独立构建目录运行 GeoDa `4052f761` 的 C++ 多边形邻接、LisaCoordinator 和 RandomizationPanel 数值代码。[驱动](../../tests/reference/legacy.cpp.in)固定单个 CPU 区间和均值模式，手动调用原版置换例程并记录抽样序列，避免默认并发调度。全局随机化使用原版 Randik。没有操作原版 GUI，也未验证不同线程分区或 GPU 随机化。新应用的运行和构建均无需 C++ 参照库。
 
-[验收脚本](../../tests/integration/check-m4.cjs)检查原始数据摘要、所有行键和边表，要求桌面与 Web 分析摘要完全相同，并对照[冻结结果](../../tests/reference/guerry-legacy.json)。浮点量绝对容差 1e-12，类别、计数、伪 p 和抽样指纹精确匹配。六个故意破坏两端结果的反例覆盖错误邻接、统计量、置换、类别和选区。
+[验收脚本](../../tests/integration/check-reference-parity.cjs)检查原始数据摘要、所有行键和边表，要求桌面与 Web 分析摘要完全相同，并对照[冻结结果](../../tests/reference/guerry-legacy.json)。浮点量绝对容差 1e-12，类别、计数、伪 p 和抽样指纹精确匹配。六个故意破坏两端结果的反例覆盖错误邻接、统计量、置换、类别和选区。
 
 ## 联动与恢复
 

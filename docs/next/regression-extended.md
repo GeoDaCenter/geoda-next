@@ -68,7 +68,7 @@ for NSLX covariance limits, SKATER scoring, OGMM modes and saved projects.
 
 ## Balanced panels
 
-The ten [panel commands](regression-phase5.md) support time indicators
+The ten [panel commands](regression-regimes-and-panels.md) support time indicators
 with `time_effects` and within-period WX with `slx_lags` and `slx_vars`.
 Lag FE and RE support impacts. With a graph, `spat_diag` provides lag,
 error and robust LM scores against the pooled regression. On RE, ML lag RE
@@ -87,7 +87,7 @@ together in Results CSV.
 
 ## Joint regimes
 
-Use `regime_mode: "separate"` for [separate fits](regression-phase5.md).
+Use `regime_mode: "separate"` for [separate fits](regression-regimes-and-panels.md).
 With only `regimes`, OLS and SLX keep independent fits. The spatial ML,
 IV and GMM families use a joint design. See [saved project compatibility](regression-acceptance.md#model-settings-and-project-compatibility).
 For joint OLS, ML Lag or ML Error, set `cols2regi` to one Boolean per

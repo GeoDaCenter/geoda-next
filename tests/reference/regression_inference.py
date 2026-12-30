@@ -6,7 +6,7 @@ from scipy.linalg import block_diag
 from regression_compatibility import chow, graph
 from regression_completion import check_cases
 from regression_extended import model
-from regression_phase5 import columns
+from regression_regimes_and_panels import columns
 from regression_split import structural
 from regression_three_way import HERE
 

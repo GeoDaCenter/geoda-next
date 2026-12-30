@@ -1,8 +1,8 @@
-import type {PartitionSettingsData} from './Partition18.tsx';
-import type {Hierarchy18Display, HierarchyOptions} from './Hierarchy18.tsx';
-import type {Dissimilarity103Result} from './Dissimilarity103.tsx';
-import type {TreeSteps33Result} from './TreeSteps33.tsx';
-import type {Partition18Result} from './Partition18.tsx';
+import type {PartitionSettingsData} from './PartitionClustering.tsx';
+import type {HierarchicalClusteringDisplay, HierarchyOptions} from './HierarchicalClustering.tsx';
+import type {ClusterDissimilarityResult} from './ClusterDissimilarity.tsx';
+import type {TreeStepsResult} from './TreeSteps.tsx';
+import type {PartitionClusteringResult} from './PartitionClustering.tsx';
 import type {StudyGeometry} from './types.ts';
 import {runModel, type PartitionRequest} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
@@ -11,7 +11,7 @@ import {expandedColumns,periodLabel} from './periods.ts';
 import {clusterColors,clusterPages} from './ClusterPages.tsx';
 import {usePlotText} from './locale.tsx';
 import {ReportTextArea} from './TextReport.tsx';
-import {partitionText} from './Partition18.tsx';
+import {partitionText} from './PartitionClustering.tsx';
 import {randomSeed128} from './randomization.ts';
 import {RegressionTools} from './RegressionTools.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
@@ -21,27 +21,27 @@ import {autoRestore} from './view-state.ts';
 import {partitions,partitionSpec,partitionSummary} from './clusterViews.ts';
 import {VariablePicker} from './VariablePicker.tsx';
 import {refit135,checked135} from './elbowCurve.ts';
-import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './Partition18.tsx';
+import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './PartitionClustering.tsx';
 import {type RegressionWeights,reportModels,saveRegression,restoreRegression,sameRecipe} from './regression-view.ts';
 import { useBrush, useMapBrush } from './Brush.tsx';
-import { SensitiveCut55 } from './Compare55.tsx';
-import {Dissimilarity103} from './Dissimilarity103.tsx';
-import { TreeSteps33 } from './TreeSteps33.tsx';
-import { Dendrogram, HierarchySettings, SaveHierarchy, saveMembership, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.tsx';
+import { SensitiveCut55 } from './LinkageComparison.tsx';
+import {ClusterDissimilarity} from './ClusterDissimilarity.tsx';
+import { TreeSteps } from './TreeSteps.tsx';
+import { Dendrogram, HierarchySettings, SaveHierarchy, saveMembership, describe, communityFields, hierarchyDefaults, recut } from './HierarchicalClustering.tsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 type SpatialImpact = {method: string; rows: ModelsRowItem[]};
 type EquationFields = {y: string; x: string[]; yend: string[]; q: string[]};
 
-type ClusterResult = Partition18Result & {
+type ClusterResult = PartitionClusteringResult & {
   valueName?: string;
   projected?: number[][];
   merges: number[][];
-  cuts: (Dissimilarity103Result['cuts'][number] & {ratio: number;sizes: number[]})[];
-  steps: TreeSteps33Result['steps'];
-  edges: TreeSteps33Result['edges'];
-  trace: TreeSteps33Result['trace'];
-  loss: Dissimilarity103Result['loss'];
+  cuts: (ClusterDissimilarityResult['cuts'][number] & {ratio: number;sizes: number[]})[];
+  steps: TreeStepsResult['steps'];
+  edges: TreeStepsResult['edges'];
+  trace: TreeStepsResult['trace'];
+  loss: ClusterDissimilarityResult['loss'];
   options: HierarchyOptions;
   warnings?: string[];
 };
@@ -250,7 +250,7 @@ type ModelsFilterItem = LegacyRecord & {
 };
 
 
-type ModelsTree = Hierarchy18Display & {
+type ModelsTree = HierarchicalClusteringDisplay & {
   page: string;
   change: (arg1: string) => void;
 };
@@ -1220,8 +1220,8 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
       </div>
       {r.merges?.length > 0 && <Dendrogram display={tree} result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
       {r.merges?.length>0&&r.options?.linkage&&<SensitiveCut55 key={data.name+":"+r.n} result={r} onSelect={onSelect}/>}
-      {r.loss?.contributions && <Dissimilarity103 result={r} keys={data.keys} {...{selected,onSelect,onCut}}/>}
-      {r.steps && <TreeSteps33 key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
+      {r.loss?.contributions && <ClusterDissimilarity result={r} keys={data.keys} {...{selected,onSelect,onCut}}/>}
+      {r.steps && <TreeSteps key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
       <h3 hidden={!!tree&&tree.page!=='summary'}>{t('Cluster centers · original units')}</h3>
       <section hidden={!!tree&&tree.page!=='summary'} className="md-scroll">
         <table>

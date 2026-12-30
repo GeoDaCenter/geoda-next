@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {exerciseData}=require('./clustering.cjs');
+const {createHash}=require('node:crypto');
+const ref=require('../reference/partition18-legacy.json');
+const src='assets/demo/ChicagoSDOH.geojson';
+const geo=fs.readFileSync(src);
+const features=JSON.parse(geo).features;
+assert.equal(features.length,791);
+assert.equal(ref.sha256,createHash('sha256').update(geo).digest('hex'));
+const exercise=specs=>exerciseData(specs,'ChicagoSDOH',src,geo);
+module.exports={exercise,ref,features};

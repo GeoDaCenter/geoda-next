@@ -1,7 +1,7 @@
 import {checkInput,makeTool,bool as boolean,choice,type Tool} from './command-schema.ts';
 import {workspaceTools,selectionAlphaSchema} from './workspace-tools.ts';
 import {isRecord} from './guards.ts';
-import {selectionAlpha,coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.ts';
+import {selectionAlpha,coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './map-palette.ts';
 
 import {baseChoice} from './baseMenu.ts';
 import {onlineThemes,baseSources as sources} from './view-state.ts';

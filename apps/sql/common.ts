@@ -1,16 +1,16 @@
 import type {SqlJsStatic} from 'sql.js';
-import type {readTable} from './tabular65.ts';
-import {featureKey} from '../shared/gml32.ts';
-import {parseCRS} from '../shared/export-crs17.ts';
-import {validate} from '../shared/gdb209.ts';
-import mapInfo from '../shared/mapinfo208.ts';
+import type {readTable} from './import-tabular.ts';
+import {featureKey} from '../shared/export-gml.ts';
+import {parseCRS} from '../shared/export-crs.ts';
+import {validate} from '../shared/file-geodatabase.ts';
+import mapInfo from '../shared/mapinfo.ts';
 import {finite,isStringList} from '../shared/guards.ts';
-import {featureLayers} from './package45.ts';
+import {featureLayers} from './geopackage-layers.ts';
 import {literal,ident,describe,rowCount,parseGeometry,type Query,type Column} from './query.ts';
-import {attributes} from './attributes375.ts';
-import {parquet,attributeTable} from './columnar376.ts';
-import {standalone} from './gml101.ts';
-import {kml} from './kml205.ts';
+import {attributes} from './sqlite-attributes.ts';
+import {parquet,attributeTable} from './import-columnar.ts';
+import {validateStandaloneGml} from './validate-standalone-gml.ts';
+import {kml} from './import-kml.ts';
 
 export type Bytes = Uint8Array<ArrayBuffer>;
 export type Input = {name:string;bytes:Bytes};
@@ -220,7 +220,7 @@ function engine({ readTable, readMapInfo, run, query, stage, output, encodeVecto
       if(ext==='gml'){
         // GML imports are standalone UTF-8 documents. Never follow remote
         // schema references, DTDs, XLinks or entity declarations.
-        standalone(bytes);
+        validateStandaloneGml(bytes);
       }
       inputs.push({ name: 'input.' + ext, bytes });
       seen.add(ext);

@@ -2,7 +2,7 @@
 // and operation are fixed here, never read from project-supplied JSON.
 import advanced from './advanced.json' with {type:'json'};
 import extensions from './extensions.json' with {type:'json'};
-import categories from './category18.json' with {type:'json'};
+import categories from './category-labels.json' with {type:'json'};
 import {isRecord,isShape,oneOf,finite,isList,isStringList} from './guards.ts';
 type Settings = Record<string,unknown>;
 type Check = (value: unknown)=>boolean;

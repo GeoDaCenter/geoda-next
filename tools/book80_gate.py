@@ -52,8 +52,8 @@ def check80(r):
     keys,pairs,count,diagonal=geometry()
     measures=view['multivariate']
     sample=view['sampling']
-    cpp=read(ROOT/'tests/reference/sampling80.json')
-    all_pairs=read(ROOT/'tests/reference/pairs23.json')
+    cpp=read(ROOT/'tests/reference/pair-sampling.json')
+    all_pairs=read(ROOT/'tests/reference/distance-plots.json')
     check(digest(ROOT/'assets/demo/ItalyBanks.geojson')==cpp['sha256']==all_pairs['sha256'] and
           cpp['revision']==all_pairs['revision'],'Original source and data')
     fine=all_pairs['correlograms']['fine']

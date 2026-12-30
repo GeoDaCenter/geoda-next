@@ -4,15 +4,15 @@
 import {ident,literal} from '../sql/query.ts';
 import type {Engine} from '../sql/common.ts';
 import type {StudyGeometry} from './types.ts';
-import {wkt} from './export-crs17.ts';
-import {shapefile,dbase,zip,MAX,type Fields,type Aliases} from './export-shape17.ts';
+import {wkt} from './export-crs.ts';
+import {shapefile,dbase,zip,MAX,type Fields,type Aliases} from './export-shapefile.ts';
 import {isStringList,isList,isRecord,finite,safeInteger,oneOf} from './guards.ts';
-import {gml,gml3} from './gml32.ts';
-import {geopackage} from './export-gpkg17.ts';
-import {metadata,geoArrow} from './columnar211.ts';
+import {gml,gml3} from './export-gml.ts';
+import {geopackage} from './export-geopackage.ts';
+import {metadata,geoArrow} from './export-columnar.ts';
 import {tableFormats} from './geometry-outputs.ts';
-import {projectId} from './dbf105.ts';
-import {kml,ods} from './documents212.ts';
+import {projectId} from './dbf-fields.ts';
+import {kml,ods} from './export-documents.ts';
 import {tableBytes} from './time-file.ts';
 import {bytesForTransfer,type Scalar,type Attribute,type TableWriter} from './exports.ts';
 

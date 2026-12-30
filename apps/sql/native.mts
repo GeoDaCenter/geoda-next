@@ -1,7 +1,7 @@
 import {DuckDBInstance} from '@duckdb/node-api';
 import {createRequire} from 'node:module';
 import {Worker} from 'node:worker_threads';
-import {readTable} from './tabular65.ts';
+import {readTable} from './import-tabular.ts';
 import type {SqlJsStatic} from 'sql.js';
 const require=createRequire(import.meta.url);
 import {mkdtemp,writeFile,rm,rename,stat,readFile} from 'node:fs/promises';

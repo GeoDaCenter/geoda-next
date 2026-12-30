@@ -3,7 +3,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useRef,useState} from 'react';
 import {PlotDialog,plotImage} from './PlotSettings.tsx';
 import {ImageDimensions} from './ImageDimensions.tsx';
-import {placeLegend,svg,uri} from './image33.ts';
+import {placeLegend,svg,uri} from './map-image.ts';
 import {layoutDefaults,layoutImage} from './lisa-layout.ts';
 import {usePlotText} from './locale.tsx';
 

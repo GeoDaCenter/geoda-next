@@ -49,7 +49,7 @@ def pairs(r):
     check(a['sha256']==digest(ROOT/'assets/demo/ItalyBanks.geojson') and
         a['maxHostDelta']<1e-10 and a['maxLegacyDelta']<1e-10 and a['sample']==2000 and
         a['comparisons']>=96000 and len(a['curves'])==7,'pair references')
-    curves=read(ROOT/'tests/reference/pairs23.json')['curves']
+    curves=read(ROOT/'tests/reference/distance-plots.json')['curves']
     c,s=a['correlograms'],u['scatter']
     for k,ref in [('full','all'),('cut','limit'),('fine','fine')]:
         item=c[ref]
@@ -62,7 +62,7 @@ def pairs(r):
     for view,k in [('gaussian','default'),('linear','linear'),('robust','robust'),('both','both')]:
         check(s[view]==[round(y,6) for x,y in curves[k]['grid']],view)
     check(s['first']==69 and len(set(u['selected']))==s['selected']==92 and s['painted']==3430 and
-        u['selected']==read(ROOT/'tests/reference/pairs23.json')['moved'],'both endpoints')
+        u['selected']==read(ROOT/'tests/reference/distance-plots.json')['moved'],'both endpoints')
     return dict(comparisons=a['comparisons'],maxError=a['maxLegacyDelta'],pairs=6579,loessPoints=140,
           range=c['fine']['range'],linked=[228,69,92],limitations=a['discrepancies'])
 

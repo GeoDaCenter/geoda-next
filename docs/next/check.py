@@ -345,8 +345,8 @@ def check_cheatsheet():
     def catalog(name):
         return json.loads((shared / (name + ".json")).read_text(encoding="utf-8"))
     commands = {key for group in catalog("commands").values() for key in group}
-    commands.update(catalog("statmaps19"))
-    commands.update(catalog("category18"))
+    commands.update(catalog("statistical-map-labels"))
+    commands.update(catalog("category-labels"))
     commands.update("conditional-" + key for key in catalog("conditional"))
     commands.update(item["id"] for item in catalog("toolbarMenus")["legacy"]["Map"])
     commands.add("heat30")

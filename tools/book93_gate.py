@@ -21,8 +21,8 @@ def close(actual,expected):
 
 
 def compare(m,u):
-    book=read(REF/'figure93.json')
-    ref=read(REF/'centers93.json')
+    book=read(REF/'shape-centers-figure.json')
+    ref=read(REF/'shape-centers.json')
     rows=ref['centerRows']
     check(ref['crs']==3435 and len(rows)==len(m['coordinates'])==77 and len(book['rows'])==10,'geometry reference')
     check(m['comparisons']>=352810 and m['negative']==['empty name','path','stale key','truncated','too many fields',

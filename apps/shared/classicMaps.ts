@@ -1,5 +1,5 @@
-import labels from './category18.json' with {type:'json'};
-import maps from './statmaps19.json' with {type:'json'};
+import labels from './category-labels.json' with {type:'json'};
+import maps from './statistical-map-labels.json' with {type:'json'};
 import commands from './commands.json' with {type:'json'};
 import toolbar from './toolbarMenus.json' with {type:'json'};
 const {Rates}=commands;

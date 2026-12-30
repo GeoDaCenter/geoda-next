@@ -1,5 +1,5 @@
 import {finite,isList,isInteger,isRecord,isStringList,safeInteger,oneOf} from './guards.ts';
-import type {Definition} from './plots32.ts';
+import type {Definition} from './plot-options.ts';
 import type {RunModel} from './types.ts';
 export type LocalFit={p:(number|null)[];quadrant:number[];labels:string[];colors:string[];permutations:number;kind:string;save?:string[]};
 export type LocalLegend={i:number;label:string;color:string;n:number;paletteIndex?:number;threshold?:number};
@@ -19,7 +19,7 @@ function readAxis(value:unknown):Axis{
       (v.ranks==null||isRecord(v.ranks)&&(v.ranks.min==null||finite(v.ranks.min))&&(v.ranks.max==null||finite(v.ranks.max)))))return invalid();
   return {classes:value.classes,theme:{field,method,breaks,legend,text:!!text}};
 }
-import {plotClass} from './plots32.ts';
+import {plotClass} from './plot-options.ts';
 
 // Freeze the reference independently of the live brush. A missing value
 // is untested, so it cannot count as a match-only observation.

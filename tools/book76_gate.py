@@ -77,8 +77,8 @@ def banks():
 def distance(r):
     view=r['native-visit76']
     corr,scatter=view['corr'],view['distance']
-    ref=read(ROOT/'tests/reference/pairs23.json')
-    legacy=read(ROOT/'tests/reference/lowess76.json')
+    ref=read(ROOT/'tests/reference/distance-plots.json')
+    legacy=read(ROOT/'tests/reference/period-lowess.json')
     check(ref['revision']==legacy['revision'] and ref['sha256']==legacy['sha256']==
           digest(ROOT/'assets/demo/ItalyBanks.geojson'),'GeoDa source and data')
     fine=ref['correlograms']['fine']

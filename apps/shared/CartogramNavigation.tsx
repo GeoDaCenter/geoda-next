@@ -5,14 +5,14 @@ type Pointer = React.PointerEvent<SVGSVGElement>;
 import {mapPan} from './panShortcut.ts';
 import {useMapText} from './locale.tsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import select from '../../assets/icons/24x24/28.png';
-import invert from '../../assets/icons/24x24/29.png';
-import zoomIn from '../../assets/icons/24x24/30.png';
-import zoomOut from '../../assets/icons/24x24/31.png';
-import pan from '../../assets/icons/24x24/32.png';
-import fit from '../../assets/icons/24x24/33.png';
+import select from '../../assets/icons/24x24/select.png';
+import invert from '../../assets/icons/24x24/invert-selection.png';
+import zoomIn from '../../assets/icons/24x24/zoom-in.png';
+import zoomOut from '../../assets/icons/24x24/zoom-out.png';
+import pan from '../../assets/icons/24x24/pan.png';
+import fit from '../../assets/icons/24x24/fit.png';
 
-import refresh from '../../assets/icons/24x24/36.png';
+import refresh from '../../assets/icons/24x24/refresh.png';
 
 type CartogramNavigationPoint = DOMPoint;
 

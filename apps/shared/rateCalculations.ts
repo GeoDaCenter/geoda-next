@@ -1,5 +1,5 @@
 import commands from './commands.json' with {type:'json'};
-import type {RateMap} from './rates124.ts';
+import type {RateMap} from './rate-comparison.ts';
 const {Rates}=commands;
 type Calculation = {
   op: string;x: string;y?: string|undefined;scale?: number|string|undefined;name?: string|undefined;

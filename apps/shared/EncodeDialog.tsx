@@ -1,6 +1,6 @@
 import {errorMessage} from './errorMessage.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {labels} from './encoding113.ts';
+import {labels} from './text-encoding.ts';
 import {multibyte} from './multibyte.ts';
 import {sources,encodings,reviewText,textEdit,type TextColumn} from './recode.ts';
 import {usePlotText} from './locale.tsx';

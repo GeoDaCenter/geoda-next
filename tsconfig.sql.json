@@ -10,23 +10,23 @@
     "skipLibCheck": true
   },
   "include": [
-    "apps/sql/gml101.ts",
-    "apps/sql/kml205.ts",
-    "apps/sql/tabular65.ts",
-    "apps/sql/attributes375.ts",
-    "apps/sql/columnar376.ts",
+    "apps/sql/validate-standalone-gml.ts",
+    "apps/sql/import-kml.ts",
+    "apps/sql/import-tabular.ts",
+    "apps/sql/sqlite-attributes.ts",
+    "apps/sql/import-columnar.ts",
     "apps/sql/query.ts",
     "apps/sql/common.ts",
     "apps/sql/native.mts",
     "apps/desktop/sql-worker.mts",
     "apps/shared/exports.ts",
-    "apps/shared/export-gpkg17.ts",
+    "apps/shared/export-geopackage.ts",
     "apps/shared/time-file.ts",
-    "apps/shared/columnar211.ts",
+    "apps/shared/export-columnar.ts",
     "apps/shared/export-data.ts",
     "apps/shared/generated-export.ts",
     "apps/shared/data-tools.ts",
     "apps/shared/sql-service.ts",
-    "tests/sql/export17.mts"
+    "tests/sql/data-export.mts"
   ]
 }

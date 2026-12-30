@@ -620,7 +620,7 @@ impl Gpu {
             label: Some("views"),
             source: g::ShaderSource::Wgsl(concat!(
                 include_str!("view.wgsl"),
-                include_str!("../../../apps/shared/association18.wgsl")
+                include_str!("../../../apps/shared/association-lines.wgsl")
             ).into()),
         });
         let segments = [g::VertexBufferLayout {
@@ -1317,7 +1317,7 @@ mod tests {
     fn association_shaders_validate_for_both_hosts() {
         use g::naga::{front::wgsl, valid::*};
         for host in [include_str!("view.wgsl"), include_str!("../../../apps/web/renderer.wgsl")] {
-            let source = format!("{host}{}", include_str!("../../../apps/shared/association18.wgsl"));
+            let source = format!("{host}{}", include_str!("../../../apps/shared/association-lines.wgsl"));
             let shader = wgsl::parse_str(&source).unwrap_or_else(|e|panic!("{}",e.emit_to_string(&source)));
             Validator::new(ValidationFlags::all(), Capabilities::empty())
                 .validate(&shader)

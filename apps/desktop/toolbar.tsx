@@ -1,6 +1,6 @@
 import type {LayersProject} from '../shared/Layers.tsx';
 import type {OnlineMapProject} from '../shared/onlineMap.tsx';
-import type {BaseMap36Project} from '../shared/BaseMap36.tsx';
+import type {BasemapSettingsProject} from '../shared/BasemapSettings.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/displayPreference.ts';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.tsx';
@@ -13,20 +13,20 @@ import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ThemeControls, Legend, OverviewVariables, compactLegend } from '../shared/Theme.tsx';
 import { CsvDialog } from '../shared/Csv.tsx';
-import {LayerSettings} from '../shared/Association18.tsx';
+import {LayerSettings} from '../shared/LayerSettings.tsx';
 import { Layers } from '../shared/Layers.tsx';
-import open from '../../assets/icons/32x32/01.png';
-import {mapEdit,LegendOptions} from '../shared/Map33.tsx';
-import {BaseMap36} from '../shared/BaseMap36.tsx';
-import {MapImage33,ImageDialog} from '../shared/MapImage33.tsx';
-import table from '../../assets/icons/32x32/04.png';
-import hist from '../../assets/icons/32x32/13.png';
-import map from '../../assets/icons/32x32/09.png';
-import scatter from '../../assets/icons/32x32/15.png';
-import invert from '../../assets/icons/24x24/29.png';
-import save from '../../assets/icons/32x32/03.png';
+import open from '../../assets/icons/32x32/open.png';
+import {mapEdit,LegendOptions} from '../shared/MapLegend.tsx';
+import {BasemapSettings} from '../shared/BasemapSettings.tsx';
+import {MapImageExport,ImageDialog} from '../shared/MapImageExport.tsx';
+import table from '../../assets/icons/32x32/table.png';
+import hist from '../../assets/icons/32x32/histogram.png';
+import map from '../../assets/icons/32x32/maps.png';
+import scatter from '../../assets/icons/32x32/scatter-plot.png';
+import invert from '../../assets/icons/24x24/invert-selection.png';
+import save from '../../assets/icons/32x32/save.png';
 
-import {observeMapAlpha,mapAlphaProfile} from '../shared/palette106.ts';
+import {observeMapAlpha,mapAlphaProfile} from '../shared/map-palette.ts';
 import {useTableDigits} from '../shared/DataPreferences.tsx';
 import {useLanguage} from '../shared/locale.tsx';
 
@@ -69,7 +69,7 @@ type ToolbarState = LegacyRecord & {
   legendCounts: number[];
 };
 
-type ToolbarProject = BaseMap36Project &
+type ToolbarProject = BasemapSettingsProject &
   LegacyRecord & {
     layers: ToolbarLayerItem[];
   };
@@ -169,7 +169,7 @@ function Toolbar() {
           )}
           <OnlineMap producerOnly={s.showLayers} viewport={s.mapViewport} project={s.project} epoch={s.epoch}/>
           {!s.showLayers && <ThemeControls theme={s.theme} onChange={settings=>window.geo.theme(s.epoch, settings)}/>}
-          <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
+          <MapImageExport key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           {!s.showLayers && <Legend theme={s.theme} selected={s.legendCounts}
             onSelect={(legend,rank)=>window.geo.theme(s.epoch,{...s.theme,legend,rank,base:s.selectionRev})}/>}
         </footer>
@@ -214,7 +214,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
       if(neighbors)colors();
     }
   },[]);
-  if(kind==='basemap')return <BaseMap36 live={live} project={project} close={close}
+  if(kind==='basemap')return <BasemapSettings live={live} project={project} close={close}
     change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex((l: ToolbarLayerItem)=>l.active),value})}/>;
   if(kind==='saveProject')return <SaveProject filename={entry as string} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;

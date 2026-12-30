@@ -69,9 +69,14 @@ def verify_signatures(current, expected):
         raise ValueError('Review changed spreg parameters and defaults for '+', '.join(changes))
 
 
+# Preserve the suite IDs used by existing acceptance reports.
+def suite_filename(suite):
+    return {'phase2':'spatial-estimators', 'phase5':'regimes-and-panels'}.get(suite, suite)
+
+
 def recipes():
     for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization','contracts','boundaries'):
-        data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
+        data=json.loads((HERE/f'spreg-{suite_filename(suite)}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
                 yield '/'.join(filter(None,(suite,sample,label))),case['spec']

@@ -18,7 +18,7 @@ The final column counts references in the slide deck. The middle column gives in
 
 ## Repeat a classroom session
 
-The [45-round run](results/teaching-preview/lesson45.json) covered 1,268 commands, 90 window restorations, 135 period changes, 45 undos and 135 rejected stale actions per platform. An earlier failure at request 1,244 lacked enough version information to identify its cause. [Visit 474](../../tests/integration/visit474.cjs) delays a read during a layer switch. [Visit 510](../../tests/integration/visit510.cjs) also tests a late selection on the same layer. The [session test](../../tests/integration/lesson-session.mts) records expected versions.
+The [45-round run](results/teaching-preview/lesson45.json) covered 1,268 commands, 90 window restorations, 135 period changes, 45 undos and 135 rejected stale actions per platform. An earlier failure at request 1,244 lacked enough version information to identify its cause. [Visit 474](../../tests/integration/scenarios/layer-version.cjs) delays a read during a layer switch. [Visit 510](../../tests/integration/scenarios/switch-replay.cjs) also tests a late selection on the same layer. The [session test](../../tests/integration/lesson-session.mts) records expected versions.
 
 Run `GEODA_LISA_MAP=flow npm run test:maps` after building both hosts. Use `analyses` or `ratesNew` for analysis keys or rate maps. The co-location checks use `coSetup`, `coLegend` and `coSources`. See the [legend](results/co-location/co-legend141.png) and [source map](results/co-location/co-source141.png).
 

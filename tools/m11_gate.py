@@ -8,9 +8,9 @@ from sustained import save
 from multi_gate import read
 import m10_gate as prior
 import azp
-import azp11
-import spectral11
-import tsne11
+import azp_initial_labels
+import spectral_large_sample
+import tsne_large_sample
 
 FILES = ['lessons11','azp11','spectral11','tsne11']
 REF = prior.REF
@@ -76,7 +76,7 @@ def validate(out):
             check(sample==c['sample'],'sample order')
             prior.controls(r,name,sample,menu,c)
             output=r['output']
-            func={'tsne':tsne11.check,'spectral':spectral11.check,'azp':azp11.check}.get(name,lesson)
+            func={'tsne':tsne_large_sample.check,'spectral':spectral_large_sample.check,'azp':azp_initial_labels.check}.get(name,lesson)
             verified=prior.verify_case(func,name,c,output)
             keys=prior.keys(sample)
             if name=='tsne':

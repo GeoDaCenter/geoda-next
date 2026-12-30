@@ -28,7 +28,7 @@ def compare(rows,keys,values,label):
 
 def calculate(r):
     d=r['native-visit96']
-    old=read(ROOT/'tests/reference/calculator96.json')
+    old=read(ROOT/'tests/reference/calculator-statistics.json')
     check(old['revision']=='4052f761b8c694d9a40d3902f6bed6c926881c95' and
           old['fixtures']=={name:digest(ROOT/('assets/demo/'+name+'.geojson')) for name in ['ChicagoCCA','Carjackings']},
           'Chicago source data')

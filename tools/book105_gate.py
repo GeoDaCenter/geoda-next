@@ -33,7 +33,7 @@ def source(folder,m):
 
 
 def compare(m,u):
-    book=read(ROOT/'tests/reference/figure105.json')
+    book=read(ROOT/'tests/reference/merge-figure.json')
     check(m['fixture']==digest(ROOT/'assets/demo/ChicagoCCA.geojson') and
           m['geometry']=='91fc12ca0fe5297a06432799c47adfb8c80b0cea6da9ddd56591fa0f1d10bd7f' and
           m['comparisons']>=924 and m['maxError']==0 and

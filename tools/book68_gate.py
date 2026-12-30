@@ -19,7 +19,7 @@ IMAGES=[name+'68' for name in ['distribution','axes','lines']]
 
 def histogram(r):
     view=r['native-visit68']['distribution']
-    reference=read(ROOT/'tests/reference/averages20.json')
+    reference=read(ROOT/'tests/reference/averages-chart.json')
     rows={str(f['id']):f['properties'] for f in features('Oaxaca')}
     elevation=[p['ALTID'] for p in rows.values()]
     check(reference['sha256']==digest(ROOT/'assets/demo/Oaxaca.geojson') and len(rows)==570 and

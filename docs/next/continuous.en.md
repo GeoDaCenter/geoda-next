@@ -21,4 +21,4 @@ Each update checked the count and an ordered 32-bit fingerprint. Final checks co
 
 The [web worker](../../apps/web/worker.ts) computes hits and results. The [client queue](../../apps/web/client.ts) coalesces pending previews while preserving end, cancel and file changes. On worker restart, restore confirmed state and discard unfinished drags and old history. The tests also exercised lost devices, a missing WebGPU adapter and native device recreation.
 
-Use `npm run test:continuous` for a paired development run. The original three-pair criteria required P95 ≤ 50 ms on desktop and ≤ 33 ms on web, with final confirmation within 100 ms. For capacity testing see [M6](m6.en.md) and [M8](m8.en.md).
+Use `npm run test:continuous` for a paired development run. The original three-pair criteria required P95 ≤ 50 ms on desktop and ≤ 33 ms on web, with final confirmation within 100 ms. For capacity testing see [M6](m6-teaching-preview.en.md) and [M8](m8-rendering.en.md).

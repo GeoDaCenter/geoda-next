@@ -1,3 +1,0 @@
-import {exercise} from './web-textbook.ts';
-import {visit30} from './visit30.cjs';
-exercise(visit30);

@@ -8,8 +8,8 @@ import subprocess
 import sys
 
 from regression_three_way import ROOT, HERE, load_spreg
-from regression_phase5 import PANELS, REGIMES
-from regression_parameters import audit
+from regression_regimes_and_panels import PANELS, REGIMES
+from regression_parameters import audit, suite_filename
 from regression_nslx_defaults import verify as verify_nslx
 
 EXPECTED = {
@@ -167,7 +167,7 @@ def main():
         run('npm','run','test:wasm')
         run('node','--test','tests/integration/regression-project.test.cjs')
         for key in EXPECTED:
-            script='three_way' if key.startswith('legacy') else key
+            script='three_way' if key.startswith('legacy') else suite_filename(key).replace('-', '_')
             opts=['--live-geoda'] if key.startswith('legacy') else []
             if key=='legacy-lu':
                 opts.append('--sparse-lu')

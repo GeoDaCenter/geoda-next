@@ -4,8 +4,7 @@ export function cycles(value:string|undefined){
   return count;
 }
 
-// Only a single numbered driver may be selected. The number is used to
-// construct local module names in both test harnesses.
+// The desktop and web harnesses resolve one stable CLI ID through the scenario index.
 function single(args: readonly string[],pattern: RegExp) {
   const ids=args.map(s=>pattern.exec(s)).filter(m=>m!==null).map(m=>Number(m[1]));
   if(!ids.length)return null;

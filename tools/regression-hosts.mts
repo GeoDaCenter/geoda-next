@@ -9,7 +9,7 @@ import * as NodeOs from 'node:os';
 // Execute the standard recipes and optional large-grid cases through both production command boundaries.
 const target = process.env.CARGO_TARGET_DIR || 'target';
 const readCases=(file:string):Record<string,Case>=>JSON.parse(fs.readFileSync(file,'utf8')).cases;
-const cases=readCases('tests/reference/spreg-phase5.json');
+const cases=readCases('tests/reference/spreg-regimes-and-panels.json');
 for (const [k, v] of Object.entries(readCases('tests/reference/spreg-extended.json'))){
   assert(!Object.hasOwn(cases, k), 'Duplicate case ' + k);
   cases[k] = v;
@@ -60,7 +60,7 @@ const stress = path.join(dir,'stress.geojson');
 // The CI job replays the self-contained fixtures without the Python generator.
 const frozenOnly = process.argv.includes('--frozen-only');
 if (!frozenOnly) {
-  execFileSync(process.env.PY || 'python3', ['-B','-c', "import sys; sys.path.insert(0,'tests/reference'); from pathlib import Path; from regression_phase5 import large_panel; large_panel(Path(sys.argv[1]))", stress]);
+  execFileSync(process.env.PY || 'python3', ['-B','-c', "import sys; sys.path.insert(0,'tests/reference'); from pathlib import Path; from regression_regimes_and_panels import large_panel; large_panel(Path(sys.argv[1]))", stress]);
   for (const model of ['panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool','panel_lag_re','panel_error_re','panel_gm_error_re','panel_gm_error_re_full']) {
     const spec = structuredClone(cases['panel/'+model]!.spec);
     if (model==='panel_gm_error_pool') spec.options.max_iter=50;

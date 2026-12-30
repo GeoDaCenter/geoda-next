@@ -52,12 +52,12 @@ CSV files need a header and at least one numeric column. Coordinates are optiona
 
 ## Classroom exercises
 
-Open the offline workbook from **Help → Classroom Exercises** on the desktop or **Sample Data → Classroom Exercises** on the web. Find exercises by volume, chapter, or method. Expand the results to check your work. Each card identifies the steps tested on both platforms. See [advanced exercises and limitations](docs/next/m12.en.md).
+Open the offline workbook from **Help → Classroom Exercises** on the desktop or **Sample Data → Classroom Exercises** on the web. Find exercises by volume, chapter, or method. Expand the results to check your work. Each card identifies the steps tested on both platforms. See [advanced exercises and limitations](docs/next/m12-brushing-and-clustering.en.md).
 
 - **Clustering and brushing.** With Chicago open, choose t-SNE, Spectral, AZP, or max-p from **Clusters**. Drag to draw a selection rectangle, release, then drag inside it to brush continuously. Right-click to dismiss the rectangle or press Esc during a drag to restore the previous selection.
 - **Rate maps.** With SIDS open, choose **Map → Rates-Calculated Map** to compare four rate maps. The [33-chapter workbook](docs/next/textbook.en.md) includes measured values, parameters, and results from classic GeoDa.
-- **Data management.** Use **Table → Calculator** to preview and add calculated fields. **Spatial Join** writes match counts and summaries to the active layer. **Data Manager** lets you inspect layers, import spatial tables, and manage temporary relations. Projects can store query layers and their selections. See the [classroom walkthrough and limitations](docs/next/m14.en.md).
-- **SQL.** In **Table → SQL Editor**, select **Neighbors** and run the query. Guerry should return 420 directed neighbor pairs. Click a result row to highlight the corresponding features in maps and charts. The selection persists when you return to the attribute table. See [spatial files, SQL templates, join keys, and limitations](docs/next/m13.en.md).
+- **Data management.** Use **Table → Calculator** to preview and add calculated fields. **Spatial Join** writes match counts and summaries to the active layer. **Data Manager** lets you inspect layers, import spatial tables, and manage temporary relations. Projects can store query layers and their selections. See the [classroom walkthrough and limitations](docs/next/m14-data-management.en.md).
+- **SQL.** In **Table → SQL Editor**, select **Neighbors** and run the query. Guerry should return 420 directed neighbor pairs. Click a result row to highlight the corresponding features in maps and charts. The selection persists when you return to the attribute table. See [spatial files, SQL templates, join keys, and limitations](docs/next/m13-spatial-sql.en.md).
 
 ## Package and verify the teaching preview
 
@@ -81,7 +81,7 @@ The script loads the packaged desktop resources in local Electron and opens the 
 
 The [section-by-section index for both volumes](docs/next/textbook.en.md) lists classroom steps, datasets, differences from classic GeoDa, and reports. The first two commands below run without opening windows. See the [archive replay status](docs/next/overnight.en.md#archive-replay-status) for the latest results and how the tests handle older UI captures.
 
-- `npm run test:book` regenerates numerical results and data files, then checks each section against archived desktop and web interactions and screenshots. Missing fresh calculations fail the test. The run directory’s `computed-lessons.json` records the sources and negative control counts for each batch.
+- `npm run test:book` regenerates numerical results and data files, then checks each section against archived desktop and web interactions and screenshots. The Python geometry checks use NumPy, SciPy, pyproj and Shapely. Make sure `python3` can import them before starting. The run directory’s `computed-lessons.json` records the sources and negative control counts for each batch.
 - `npm run test:book:replay` reads the archives offline to verify documentation and existing results.
 - `npm run test:book -- --ui` reopens each exercise window and records fresh interactions. Classroom verification skips the 24-window performance test.
 
@@ -98,9 +98,20 @@ Both platforms share the Rust data model, selection transactions, geometry hit t
 | [apps/desktop](apps/desktop) | Electron main process, preload scripts, React toolbar, and table |
 | [apps/web](apps/web) | Browser workspace, WebGPU renderer, and WebAssembly adapter |
 | [apps/shared](apps/shared) | Shared React table and thematic map controls |
+| [apps/sql](apps/sql) | DuckDB integration, file readers and vector data conversion |
 | [assets](assets) | Classic icons, offline vector tiles, rivers, place names, and checksums |
+| [tests/integration](tests/integration) | Desktop and browser drivers, shared scenarios and contract tests |
+| [tests/reference](tests/reference) | Independent calculations, fixture generators and expected results |
 | [tools](tools) | Data generation, builds, window benchmarks, and selection comparisons |
 | [docs/next](docs/next/README.en.md) | Design documents, draft interfaces, work packages, and verification plans |
+
+### Finding a feature and its tests
+
+For example, the [legacy project export dialog](apps/shared/LegacyProjectExport.tsx) calls the [XML serializer](apps/shared/legacy-project.ts). The [classification exchange panel](apps/shared/LegacyClassificationExchange.tsx) uses the same module to read and write custom breaks. The [export scenario](tests/integration/scenarios/legacy-project-export.cjs) exercises the dialog on both platforms.
+
+Name modules after their purpose. Use PascalCase for React components and descriptive names such as [validate-standalone-gml.ts](apps/sql/validate-standalone-gml.ts) for file handlers. Keep milestone and exercise numbers out of application filenames.
+
+The [scenario index](tests/integration/scenarios.json) maps existing command-line IDs to names. For example, `--book118` selects [the web driver](tests/integration/scenarios/legacy-project-export.web.ts) and `GEODA_BOOK118=1` selects [the desktop driver](tests/integration/scenarios/legacy-project-export.desktop.cjs). Keep these IDs stable so older commands and [archived reports](docs/next/results/book118/book118.json) remain usable.
 
 ### TypeScript
 
@@ -168,16 +179,16 @@ See the [architecture and roadmap](docs/next/README.en.md), [development board](
 
 | Milestone | Reports and examples |
 |---|---|
-| M15 | [Development preview, textbook examples, and headless verification](docs/next/m15.en.md) |
-| M14 | [Data management, field calculations, spatial joins, and query layers](docs/next/m14.en.md) |
-| M13 | [Arrow, SQL, and spatial joins](docs/next/m13.en.md) |
-| M12 | [Dynamic brushing, constrained regionalization, and t-SNE comparisons](docs/next/m12.en.md) |
-| M11 | [Large datasets, differences from classic GeoDa, and chapter checks](docs/next/m11.en.md) |
-| M10 | [Advanced textbook exercises and comparisons with classic GeoDa](docs/next/m10.en.md) |
-| M9 | [Classroom exercises on both platforms and box maps](docs/next/m9.en.md) |
-| M8 | [Independent rendering and performance comparisons](docs/next/m8.en.md) |
-| M7 | [Chapter exercises, GPU charts, and linked views](docs/next/m7.en.md) |
-| M6 | [Classroom compatibility and 24-window measurements](docs/next/m6.en.md) |
+| M15 | [Development preview, textbook examples, and headless verification](docs/next/m15-spatial-operations.en.md) |
+| M14 | [Data management, field calculations, spatial joins, and query layers](docs/next/m14-data-management.en.md) |
+| M13 | [Arrow, SQL, and spatial joins](docs/next/m13-spatial-sql.en.md) |
+| M12 | [Dynamic brushing, constrained regionalization, and t-SNE comparisons](docs/next/m12-brushing-and-clustering.en.md) |
+| M11 | [Large datasets, differences from classic GeoDa, and chapter checks](docs/next/m11-large-samples.en.md) |
+| M10 | [Advanced textbook exercises and comparisons with classic GeoDa](docs/next/m10-advanced-exercises.en.md) |
+| M9 | [Classroom exercises on both platforms and box maps](docs/next/m9-chapter-walkthroughs.en.md) |
+| M8 | [Independent rendering and performance comparisons](docs/next/m8-rendering.en.md) |
+| M7 | [Chapter exercises, GPU charts, and linked views](docs/next/m7-classroom.en.md) |
+| M6 | [Classroom compatibility and 24-window measurements](docs/next/m6-teaching-preview.en.md) |
 | M5 | [Regression, advanced charts, clustering, and classroom exercises](docs/next/models.en.md) |
 | M4 | [Spatial analysis and comparison with classic GeoDa](docs/next/spatial.en.md) and [multilayer projects and numerical verification](docs/next/projects.en.md) |
 | Earlier work | [Continuous brushing with 100,000 rows](docs/next/continuous.en.md), [desktop and web parity](docs/next/parity.en.md), [four-view screenshot](docs/next/results/workspace.png), and [early desktop verification](docs/next/guerry.en.md) |

@@ -9,7 +9,7 @@
 | I want to… | Start here |
 |---|---|
 | Select the same records across maps, charts and tables | [Guerry walkthrough](guerry.en.md) · [Brushing and recovery](continuous.en.md) |
-| Import data, add layers or exchange a project | [Projects and formats](projects.en.md) · [SQL and spatial files](m13.en.md) · [Calculator and joins](m14.en.md) |
+| Import data, add layers or exchange a project | [Projects and formats](projects.en.md) · [SQL and spatial files](m13-spatial-sql.en.md) · [Calculator and joins](m14-data-management.en.md) |
 | Style a map or automate the workspace | [Maps, MCP and WebMCP](map-tools.en.md) |
 | Construct weights and interpret a cluster map | [Moran’s I and LISA](spatial.en.md) |
 | Fit models and compare groups | [Chicago walkthrough](models.en.md) · [Regression acceptance](regression-acceptance.md) |
@@ -31,8 +31,8 @@ Read the [architecture](architecture.en.md), [selection contracts](interfaces.en
 | Regression topic | Reference |
 |---|---|
 | Baseline, spatial lag and error | [Shared implementation](regression-baseline.md) · [Sparse models](regression-sparse.md) |
-| Spatially lagged X, instruments and GMM | [SLX, TSLS and GM_Lag](regression-phase2.md) · [IV and spatial error GMM](regression-gmm.md) |
-| Other estimators and data generation | [Regimes, Probit, nonlinear SLX and panels](regression-phase5.md) · [Extensions](regression-extended.md) · [Simulation](regression-simulation.md) |
+| Spatially lagged X, instruments and GMM | [SLX, TSLS and GM_Lag](regression-spatial-estimators.md) · [IV and spatial error GMM](regression-gmm.md) |
+| Other estimators and data generation | [Regimes, Probit, nonlinear SLX and panels](regression-regimes-and-panels.md) · [Extensions](regression-extended.md) · [Simulation](regression-simulation.md) |
 
 The [delivery plan](delivery.en.md), [interactive board](board.en.html) and [verification criteria](verification.en.md) describe the original design and proposed targets. For implementation details, see the [core](../../crates/core/README.md), [bindings](../../bindings/README.md) and [sample previews](../../assets/samples/README.md).
 
@@ -43,10 +43,10 @@ These international editions summarize the original investigations. The Chinese 
 | Stage | Experiments |
 |---|---|
 | M1–M3 | [Four views](guerry.en.md) · [Cross-platform comparison](parity.en.md) · [Continuous input](continuous.en.md) · [Project exchange](projects.en.md) |
-| M4–M6 | [Spatial statistics](spatial.en.md) · [Regression](models.en.md) · [Chapter exercises](lessons.en.md) · [Candidate build](m6.en.md) |
-| M7–M9 | [Linked windows](m7.en.md) · [Independent rendering](m8.en.md) · [Chapter walkthroughs](m9.en.md) |
-| M10–M12 | [Advanced examples](m10.en.md) · [Larger samples](m11.en.md) · [Moving brushes and regional constraints](m12.en.md) |
-| M13–M15 | [Data experiment](data13.en.md) · [Spatial queries](m13.en.md) · [Data management](m14.en.md) · [Development preview](m15.en.md) · [Textbook verification log](overnight.en.md) |
+| M4–M6 | [Spatial statistics](spatial.en.md) · [Regression](models.en.md) · [Chapter exercises](lessons.en.md) · [Candidate build](m6-teaching-preview.en.md) |
+| M7–M9 | [Linked windows](m7-classroom.en.md) · [Independent rendering](m8-rendering.en.md) · [Chapter walkthroughs](m9-chapter-walkthroughs.en.md) |
+| M10–M12 | [Advanced examples](m10-advanced-exercises.en.md) · [Larger samples](m11-large-samples.en.md) · [Moving brushes and regional constraints](m12-brushing-and-clustering.en.md) |
+| M13–M15 | [Data experiment](arrow-and-duckdb.en.md) · [Spatial queries](m13-spatial-sql.en.md) · [Data management](m14-data-management.en.md) · [Development preview](m15-spatial-operations.en.md) · [Textbook verification log](overnight.en.md) |
 
 ## Maintain these pages
 

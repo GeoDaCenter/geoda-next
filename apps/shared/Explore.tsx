@@ -10,14 +10,14 @@ import {schemes} from './colocation.ts';
 import {matrixIntervals,matrixAxis} from './matrix-layout.ts';
 import {boxSegments} from './plot-geometry.ts';
 import { plotGPU } from './plot-gpu.ts';
-import { standardAxes } from './plots32.ts';
+import { standardAxes } from './plot-options.ts';
 import {arcball} from './arcball.ts';
-import {circleBrush} from './statmaps19.ts';
-import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.ts';
+import {circleBrush} from './statistical-maps.ts';
+import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multivariate-scenes.ts';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-type ExploreOpts = ExploreOptions & import('./multiview20.ts').SceneOptions & {
+type ExploreOpts = ExploreOptions & import('./multivariate-scenes.ts').SceneOptions & {
   distribution: {
     summary: {text?: boolean; n: number};
     scale: ExploreScale;

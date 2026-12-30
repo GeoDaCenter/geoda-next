@@ -1,3 +1,4 @@
+import {scenarioName} from './scenario-name.mts';
 // Serve only this build from a temporary loopback origin. A fresh Chrome
 // process runs the in-app test entry and returns its own observations.
 import fs from 'node:fs';
@@ -48,9 +49,9 @@ if(book && (sustained || capacity || process.env.GEODA_HEADLESS!=='1'))
 const cycles=[141,510].includes(book)?lessonCycles(process.env.GEODA_LESSON_CYCLES):0;
 const book17=book || weights22 || multivariate20 || rates19 || association18;
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = book ? 'web-visit'+book :
-  weights22 ? 'web-weights22' : multivariate20 ? 'web-multivariate20' :
-  rates19 ? 'web-rates19' : association18 ? 'web-association18' :
+const entry = book ? 'scenarios/'+scenarioName(book)+'.web' :
+  weights22 ? 'web-weights' : multivariate20 ? 'web-multivariate' :
+  rates19 ? 'web-rates' : association18 ? 'web-association' :
   sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
@@ -118,7 +119,7 @@ for (const name of [
   'style.css',
   'geoda.wasm',
   'worker.js',
-  'request53.js',
+  'source-request-worker.js',
   'Guerry.geojson',
   ...fs.readdirSync(build + 'guerry').map((n) => 'guerry/' + n),
 ])
@@ -127,7 +128,7 @@ files.set('/app.js', bundle);
 if([74,114,118].includes(book))for(const [name] of practice)
   files.set('/practice/'+name,fs.readFileSync(build+'practice/'+name));
 if(book===138)files.set('/desktop138.gda',fs.readFileSync(path.join(path.dirname(output),'desktop138.gda')));
-if(book===53)files.set('/transport53.js',esbuild.transformSync(fs.readFileSync('tests/integration/transport53.ts','utf8'),{loader:'ts'}).code);
+if(book===53)files.set('/source-transport.js',esbuild.transformSync(fs.readFileSync('tests/integration/source-transport.ts','utf8'),{loader:'ts'}).code);
 if (sql) {
   const add = (dir:string) => {
     for (const f of fs.readdirSync(build + dir, {withFileTypes:true})) {

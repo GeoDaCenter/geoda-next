@@ -1,14 +1,14 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
 import {dbfRange} from './variable-format.ts';
-import fileTypes from './formats82.ts';
+import fileTypes from './file-formats.ts';
 import httpPolicy from './http-timeout.json' with {type:'json'};
 import {methods} from './analysisViews.ts';
 import {partitions} from './clusterViews.ts';
 import {outputTypes} from './time-export.ts';
 import {outputFormats,tableFormats} from './geometry-outputs.ts';
 import {movieLimit,pcpLimit,axisPages,matchPanels,matchOperators,localMaps,lisaComparisons,styles,multiKinds,baseSources} from './view-state.ts';
-import {presets} from './palette106.ts';
+import {presets} from './map-palette.ts';
 import {calculatorRates} from './rateCalculations.ts';
 import {automaticLimit} from './cartogram.ts';
 import {schemes,coLimit,coField} from './colocation.ts';

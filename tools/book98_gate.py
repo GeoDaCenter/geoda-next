@@ -16,9 +16,9 @@ import xml.etree.ElementTree as ET
 
 
 def compare(r):
-    ref=read(ROOT/'tests/reference/classic98.json')
+    ref=read(ROOT/'tests/reference/legacy-classifications.json')
     check(ref['fixture']==digest(ROOT/'assets/demo/Ceara.geojson') and
-          ref['colors']==read(ROOT/'apps/shared/GeoDaPalettes98.json'),'Ceará and 27 C++ palettes')
+          ref['colors']==read(ROOT/'apps/shared/geoda-palettes.json'),'Ceará and 27 C++ palettes')
     u=r['native-visit98']
     xml=ET.fromstring(u['saved']['xml'])
     layer=xml.find('layers/layer')

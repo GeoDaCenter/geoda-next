@@ -1,9 +1,9 @@
-import {selectionAlpha} from '../shared/palette106.ts';
+import {selectionAlpha} from '../shared/map-palette.ts';
 import {isDark} from '../shared/displayPreference.ts';
 import { type Histogram, linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.ts';
 import {currentFrame} from '../shared/onlineMap.tsx';
 import shader from './renderer.wgsl';
-import associationShader from '../shared/association18.wgsl';
+import associationShader from '../shared/association-lines.wgsl';
 
 interface RendererLayer {
   appearance?: {boundary: boolean; visible: boolean; outline: number[]; fill?: number[]; radius?: number};

@@ -3,8 +3,8 @@ import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, { useMemo, useState } from 'react';
 import { coordinateNames, csvProblem, missingCell } from './shape-input.ts';
-import {columnChoices,inputTypes} from './Csv65.ts';
-import {labels,bom,decode} from './encoding113.ts';
+import {columnChoices,inputTypes} from './csv-columns.ts';
+import {labels,bom,decode} from './text-encoding.ts';
 
 type CsvProps = {
   book?: CsvBook;

@@ -1,3 +1,4 @@
+import {scenarioName} from '../tests/integration/scenario-name.mts';
 import assert from 'node:assert/strict';
 import { nativeImage } from 'electron';
 import fs from 'node:fs';
@@ -175,7 +176,7 @@ export async function link ({
   await until(()=>toolbar("!!document.querySelector('[data-tool=TABLE]')"),'toolbar ready');
   if(book===31){
     if(getTable())throw Error('Unexpected table for spatial data');
-    return require('../tests/integration/desktop-visit31.cjs')({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile});
+    return require('../tests/integration/scenarios/'+scenarioName(book)+'.desktop.cjs')({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile});
   }
   await click('TABLE');
   await until(()=>getTable()&&!getTable()!.webContents.isLoading(),'explicit table open');
@@ -204,32 +205,32 @@ export async function link ({
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
   if(book) {
-    const driver=require('../tests/integration/desktop-visit'+book+'.cjs');
+    const driver=require('../tests/integration/scenarios/'+scenarioName(book)+'.desktop.cjs');
     return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,mapPanel,
       ...([33,43,68,72].includes(book)?{brush,brushReports}:{})});
   }
   if (process.env.GEODA_SELECTION16==='1') {
     await usePlainPaper();
-    return require('../tests/integration/desktop-selection16.cjs')({
+    return require('../tests/integration/desktop-selection.cjs')({
       features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved
     });
   }
   if (process.env.GEODA_LARGE15 === '1')
-    return require('../tests/integration/desktop-large15.cjs')({js,getState,openFile,errors,saveFile,saved});
+    return require('../tests/integration/desktop-large-layers.cjs')({js,getState,openFile,errors,saveFile,saved});
   if (process.env.GEODA_DATA15 === '1')
-    return require('../tests/integration/desktop-data15.cjs')({
+    return require('../tests/integration/desktop-spatial-operations.cjs')({
       features, check, js, getState, getTable, until, brush, scatter, errors, evidence, saveFile, saved,
     });
   if (process.env.GEODA_DATA14 === '1')
-    return require('../tests/integration/desktop-data14.cjs')({
+    return require('../tests/integration/desktop-data-manager.cjs')({
       check, js, getState, getTable, until, brush, scatter, hist, errors, evidence, saveFile, saved, send,
     });
   if (process.env.GEODA_SQL13 === '1')
-    return require('../tests/integration/desktop-sql13.cjs')({
+    return require('../tests/integration/desktop-sql.cjs')({
       check, js, getState, openSpatial, getTable, until, brush, scatter, hist, errors, evidence,
     });
   if (process.env.GEODA_BRUSH12 === '1')
-    return require('../tests/integration/desktop-brush12.cjs')({
+    return require('../tests/integration/desktop-brush.cjs')({
       check, brush, brushReports, evidence, errors, until, getState, snapshot, js, send, reports, spatialVisible, surface,
     });
   if (process.env.GEODA_CHAPTERS === '1')
@@ -308,7 +309,7 @@ export async function link ({
       cancelAnalysis,
     });
   const m3 = () =>
-    require('../tests/integration/desktop-m3.cjs')({
+    require('../tests/integration/desktop-layers.cjs')({
       getState,
       previewCsv,
       send,

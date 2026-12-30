@@ -62,7 +62,7 @@ def assemble(folder):
     samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())
     demo = [f"assets/demo/{name}.geojson" for name in
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
-    for pattern in ["apps/shared/*.mts", "apps/shared/*.ts", "apps/desktop/*.mts", "dist/desktop/*.cjs", "dist/request53.js", "apps/shared/*.json", "apps/sql/*.ts", "apps/sql/vector-export-node.mts", "apps/sql/native.mts", "apps/shared/package.json", "apps/sql/package.json", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
+    for pattern in ["apps/shared/*.mts", "apps/shared/*.ts", "apps/desktop/*.mts", "dist/desktop/*.cjs", "dist/source-request-worker.js", "apps/shared/*.json", "apps/sql/*.ts", "apps/sql/vector-export-node.mts", "apps/sql/native.mts", "apps/shared/package.json", "apps/sql/package.json", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/table.css",
                     "tools/map-mcp.mts","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:

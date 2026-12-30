@@ -1,5 +1,5 @@
 """Vol I Figure 3.23. IDs read from highlighted rings, not printed in the text.
-See tests/reference/figure81.py for the independent image check.
+See tests/reference/verify_map_figure.py for the independent image check.
 """
 import math,sys
 from pathlib import Path
