@@ -2,9 +2,9 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React, { useMemo, useState } from 'react';
-import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
-import {columnChoices,inputTypes} from './Csv65.mjs';
-import {labels,bom,decode} from './encoding113.cjs';
+import { coordinateNames, csvProblem, missingCell } from './shape-input.ts';
+import {columnChoices,inputTypes} from './Csv65.ts';
+import {labels,bom,decode} from './encoding113.ts';
 
 type CsvProps = {
   book?: CsvBook;
@@ -118,9 +118,9 @@ export function CrsOptions() {
 
 export function CsvDialog(props: CsvProps) {
   if(props.book)return <Workbook {...props as React.ComponentProps<typeof Workbook>}/>;
-  return props.prefix?<Encoded {...props}/>:<Fields {...props as React.ComponentProps<typeof Fields>}/>;
+  return props.prefix?<Encoded {...props} prefix={props.prefix}/>:<Fields {...props as React.ComponentProps<typeof Fields>}/>;
 }
-function Encoded(props: CsvProps){
+function Encoded(props: CsvProps & {prefix: Uint8Array}){
   const t=usePlotText();
   const {prefix,truncated,onImport}=props;
   const [encoding,choose]=useState(()=>bom(prefix)||'utf-8');
@@ -223,10 +223,10 @@ function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, prob
     if (field==='x'||field==='y') next.mode=next.x || next.y ? 'points' : 'table';
     setOptions(next);
   }
-  const field = (key: string, label: string, empty: string) => (
+  const field = (key: 'x'|'y'|'id', label: string, empty: string) => (
     <label>
       {t(label)}
-      <select id={'csv-' + key} value={options[key as keyof typeof options]} onChange={(e) => update(key, e.target.value)}>
+      <select id={'csv-' + key} value={options[key]} onChange={(e) => update(key, e.target.value)}>
         <option value="">{t(empty)}</option>
         {fields.map((name, i) => (
           <option key={i} value={name}>

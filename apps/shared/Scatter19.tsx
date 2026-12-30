@@ -8,12 +8,12 @@ import {useDark,paper,darkPaper} from './Appearance.tsx';
 import {useCanvasImage} from './CanvasImage.tsx';
 import {PrecisionDialog,LowessDialog,smoothDefaults} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
-import {classicNumber,scatterAxis} from './plot-number.mjs';
+import {classicNumber,scatterAxis} from './plot-number.ts';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Variables40} from './Variables40.tsx';
 import {Plot,style} from './Explore.tsx';
-import {groupOf,periodColumns,scatterPeriods,missingAxes} from './time20.mjs';
+import {groupOf,periodColumns,scatterPeriods,missingAxes} from './periods.ts';
 
 type Scatter19View = {
   fields: string[];
@@ -39,7 +39,7 @@ type Scatter19ScatterPeriodItem = {
 
 type Scatter19AxesInfoItem = {
   label: string;
-  range: number[];
+  range: string[]|undefined;
 };
 
 type Scatter19GroupItem = {
@@ -48,7 +48,7 @@ type Scatter19GroupItem = {
 };
 
 type Scatter19GapItem = {
-  axis: number[];
+  axis: string;
   period: number;
 };
 

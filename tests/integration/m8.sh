@@ -5,7 +5,7 @@ out="${1:?fresh integration results}"
 bench="${2:-$out/perf}"
 export GEODA_RESULTS="$out"
 bash tests/integration/verify-lessons.sh "$out"
-node tests/integration/chrome.cjs "$out/dense-plots.json" --dense-plots
+node tests/integration/chrome.mts "$out/dense-plots.json" --dense-plots
 if [[ -n "${2:-}" ]]; then
     python3 tools/m8_gate.py "$bench"
 else

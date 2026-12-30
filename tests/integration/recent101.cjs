@@ -2,11 +2,11 @@
 // and available in the current data release. All rings are original.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const {createHash}=require('node:crypto');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {recentFiles,browserSource}=require('../../apps/shared/recent101.cjs');
-const {localSource,checkSource}=require('../../apps/desktop/recent101.cjs');
+const {recentFiles,browserSource}=require('../../apps/shared/recent101.ts');
+const {localSource,checkSource}=require('../../apps/desktop/recent101.mts');
 const {inspect}=require('./inspect101.cjs');
 const book=require('../reference/figure101.json');
 const out=process.argv[2];

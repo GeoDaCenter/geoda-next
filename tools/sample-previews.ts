@@ -2,7 +2,7 @@
 import type {WebSnapshot} from '../apps/web/app.tsx';
 import {connect} from '../apps/web/client.ts';
 import {createRenderer} from '../apps/web/renderer.ts';
-import {chooseAppearance} from '../apps/shared/appearance.mjs';
+import {chooseAppearance} from '../apps/shared/displayPreference.ts';
 
 declare global {
   interface Window {

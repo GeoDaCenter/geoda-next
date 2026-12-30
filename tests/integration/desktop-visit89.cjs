@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {Menu,dialog}=require('electron');
 const {visit89}=require('./visit89.cjs');
-module.exports=require('./desktop-textbook.cjs')(89,async h=>{
+module.exports=require('./desktop-textbook.mts').default(89,async h=>{
   const out=process.env.GEODA_RESULTS;
   const name='community_areas_proj.zip';
   const filename=path.join(fs.mkdtempSync(path.join(out,'state89-')),name);

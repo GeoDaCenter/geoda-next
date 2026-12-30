@@ -3,8 +3,8 @@ async function importWidths({call,toolbar,menu,source=toolbar,table=toolbar,csv=
     for(let i=0;i<300;i++){if(await f())return;await new Promise(r=>setTimeout(r,45))}
     throw Error('Import '+label+' '+await toolbar(()=>document.querySelector('[role=alert]')?.innerText));
   };
-  const {shapefile,dbase}=require('../../apps/shared/export-shape17.cjs');
-  const {wkt}=require('../../apps/shared/export-crs17.cjs');
+  const {shapefile,dbase}=require('../../apps/shared/export-shape17.ts');
+  const {wkt}=require('../../apps/shared/export-crs17.ts');
   const records=[['A',0.125,5,'city',null],['B',-1.25,2,'town',null],['C',4,3,'test',null]];
   const fields={LLP_15:{width:24,decimals:15},Count:{width:8,decimals:0},City:{width:25,decimals:0},Blank:{width:9,decimals:2}};
   const columns=['geoda_id','LLP_15','Count','City','Blank'].map((name,i)=>({name,numeric:[1,2,4].includes(i)}));

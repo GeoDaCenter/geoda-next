@@ -36,7 +36,7 @@ export function ModeControls79({choice,change}: { choice: string; change: (name:
   </section>;
 }
 
-export {modeOptions79} from './spectralOptions.cjs';
+export {modeOptions79} from './spectralOptions.ts';
 
 export function modeFields79(r: Modes79Result,prefix: string){
   const {groups,embedding}=r.modes;

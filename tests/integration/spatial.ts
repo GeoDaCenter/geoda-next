@@ -2,7 +2,7 @@ import type {BrowserContext} from '../../apps/web/app.tsx';
 // Real Chrome, one WebGPU canvas and six linked viewports. The four-view
 // Guerry regression remains separate so a missing analysis can't silently pass.
 import { mount } from '../../apps/web/app.tsx';
-import { witnesses } from '../../tools/witness.cjs';
+import { witnesses } from '../../tools/witness.mts';
 
 
 type SpatialLegendItem = {code: number; label: string; count: number; color: string};

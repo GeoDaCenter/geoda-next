@@ -2,7 +2,7 @@ import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {MapCategoryDialog} from './Category18.tsx';
 import {usePlotText} from './locale.tsx';
-import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.cjs';
+import {lisaMethods,lisaBins,lisaBinsByMethod} from './view-state.ts';
 
 type LisaBreaksMenu = LegacyRecord & {
   axis?: string;
@@ -17,7 +17,7 @@ type LisaBreaksRecipe = LegacyRecord & {
 type LisaBreaksSplit = LegacyRecord & {
   recipe: LegacyRecord & {horizontalField?: string; verticalField?: string};
   axes: (LegacyRecord & {labels: string[]; method: string; breaks: number[]; ticks: number[]})[];
-  legends: Record<string, {label?: string; color?: string}[]>;
+  legends: Record<string, {label: string; color: string}[]>;
 };
 
 type LisaBreaksDefinition = LegacyRecord & {

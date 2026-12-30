@@ -49,12 +49,12 @@ if [[ "${1:-}" == --m3 || "${1:-}" == --m4 || "${1:-}" == --m5 || "${1:-}" == --
 else
     npm run test:link
 fi
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web.json"
+node tests/integration/chrome.mts "$GEODA_RESULTS/web.json"
 node tests/integration/compare.cjs "$GEODA_RESULTS"
 node tests/integration/compare.test.cjs "$GEODA_RESULTS"
 if [[ "${1:-}" == --advance || "${1:-}" == --m2 ]]; then
     echo 'M2 · verified parity, starting sequential capacity tests'
-    node tests/integration/chrome.cjs "$GEODA_RESULTS/capacity.json" --capacity
+    node tests/integration/chrome.mts "$GEODA_RESULTS/capacity.json" --capacity
     python3 tools/sustained.py --pairs 3
     npm run bench -- scatter map long
     bash tests/integration/accept.sh "$GEODA_RESULTS" "$1"

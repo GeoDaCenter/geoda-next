@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {web} = require('./tools14.cjs');
+const {web} = require('./web.mts');
 const out = process.argv[2];
 
 async function exercise(createEngine, createTools, bytes) {
@@ -91,7 +91,7 @@ function verify({keys,values,negative,dates}, features, raw) {
 }
 
 (async()=>{
-  const {formula,dateFormula,dates,operations} = await import('../../apps/shared/Calculator17.mjs');
+  const {formula,dateFormula,dates,operations} = await import('../../apps/shared/calculator-operations.ts');
   const arrow = [...fs.readFileSync(path.join(out,'Guerry.arrow'))];
   const features = requireData('Guerry'), raw = requireData('Carjackings');
   function requireData(name) {
@@ -115,8 +115,8 @@ function verify({keys,values,negative,dates}, features, raw) {
   }).join(',');
   const payload=Buffer.from(JSON.stringify({arrow,expressions,invalid,dateRows,
     dates:Object.fromEntries(dates.map(part=>[part,dateFormula('Date','%m/%d/%Y %I:%M:%S %p',part)]))}));
-  const native = verify(await exercise(require('../../apps/sql/native.cjs').createEngine,
-    require('../../apps/shared/data-tools.cjs').createTools,payload),features,raw);
+  const native = verify(await exercise(require('../../apps/sql/native.mts').createEngine,
+    require('../../apps/shared/data-tools.ts').createTools,payload),features,raw);
   const wasm = verify(await web(exercise,payload),features,raw);
   const summary={passed:true,native,web:wasm};
   fs.writeFileSync(path.join(out,'calculator17.json'),JSON.stringify(summary,null,2)+'\n');

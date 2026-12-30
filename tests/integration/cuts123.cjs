@@ -5,7 +5,7 @@ const engine=require('./local-analysis.cjs').localAnalysis(process.argv[2],'Cear
 const {check,write,send}=engine;
 const canonical=a=>a.map(v=>a.indexOf(v));
 (async()=>{
-  const {counterpart123,cuts123,edgeId123}=await import('../../apps/shared/cuts123.mjs');
+  const {counterpart123,cuts123,edgeId123}=await import('../../apps/shared/cuts123.ts');
   const specs={},pairs={};
   for(const method of ['ward','single','average','complete','first']){
     const [left,right]=pairs[method]=method==='first'?['first','skater']:['redcap'+method,'schc'+method];

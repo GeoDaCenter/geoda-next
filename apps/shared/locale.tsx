@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from 'react';
 
 import zh from './maps.zh.json';
-import {plotZh} from './translations.cjs';
+import {plotZh} from './translations.ts';
 
 const identity=(label:string)=>label;
 export function usePlotText(): typeof identity {

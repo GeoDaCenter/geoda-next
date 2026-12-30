@@ -182,7 +182,7 @@ async function main() {
   const origHome = process.env.HOME;
   process.env.HOME = temp;
   const native = await check(
-    require('../../apps/sql/native.cjs').createEngine,
+    require('../../apps/sql/native.mts').createEngine,
     async (key) => (key === 'ipc' ? ipc : streams[key] ?? datasets[key]),
     files, !!profile
   );

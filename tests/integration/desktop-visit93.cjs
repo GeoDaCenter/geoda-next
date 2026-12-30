@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit93}=require('./visit93.cjs');
-module.exports=require('./desktop-textbook.cjs')(93,h=>visit93({...h,async file(name,save){
+module.exports=require('./desktop-textbook.mts').default(93,h=>visit93({...h,async file(name,save){
   const filename=name+'.zip';
   const output=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'shape93-')),filename);
   const original=dialog.showSaveDialog;

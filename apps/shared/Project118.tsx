@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, RunModel} from './types.ts';
+import type {RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {CategoryStyle} from './CategoryStyle18.tsx';
-import {project118} from './project98.mjs';
+import {project118,type Classification as Project118ProfileItem,type ProjectTime,type ClassificationExport} from './project98.ts';
 import {saveClassic} from './Projects98.tsx';
 
 type Project118State = {
@@ -11,16 +11,10 @@ type Project118State = {
     columns: string[];
     method: string;
     field: string;
-    time: LegacyRecord;
+    time?: ProjectTime | null;
   };
   name: string;
   epoch: number | string;
-};
-
-type Project118ProfileItem = {
-  boundary: string;
-  title: string;
-  colors: string[];
 };
 
 type Project118FilterItem = {
@@ -28,7 +22,7 @@ type Project118FilterItem = {
 };
 
 type Project118Result = {
-  theme: {legend: LegacyRecord};
+  theme: {legend: ClassificationExport['legend']};
   range: number[];
 };
 
@@ -49,9 +43,10 @@ export function Project118({state,query,onClose}: { state: Project118State; quer
     work(true);reset();
     try{
       const base=layer.trim().replace(/\.geojson$/i,'');
-      const items=[];
+      const items: ClassificationExport[]=[];
       for(const definition of entries){
         const field=fields.get(definition.title);
+        if(!field)throw Error('Select a variable for '+definition.title);
         const options={method:'custom:'+definition.title,k:definition.colors.length,field,definition};
         const result=await query({model:'category_preview',options}) as Project118Result;
         items.push({options,legend:result.theme.legend,range:result.range});

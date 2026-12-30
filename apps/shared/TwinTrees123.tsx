@@ -5,7 +5,7 @@ import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
-import {counterpart123,cuts123,edgeId123} from './cuts123.mjs';
+import {counterpart123,cuts123,edgeId123} from './cuts123.ts';
 
 type TwinTrees123Result = TwinTrees123Fit & {
   statistics: {fields: string[]};
@@ -32,6 +32,7 @@ type TwinTrees123Pair = {
 };
 
 type TwinTrees123Fit = {
+  k: number;
   metrics: {sizes: number[]; betweenRatio: number};
   edges: number[][];
   values: number[];

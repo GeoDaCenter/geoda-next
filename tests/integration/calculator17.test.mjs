@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formula, dateFormula, enumerate, shuffled } from '../../apps/shared/Calculator17.mjs';
-import { toolPreview } from '../../apps/shared/DataTools.mjs';
+import { formula, dateFormula, enumerate, shuffled } from '../../apps/shared/calculator-operations.ts';
+import { toolPreview } from '../../apps/shared/table-preview.ts';
 
 const keys = Array.from({length:208},(_,i)=>'key:'+(12*i));
 const result = {field:'rank',sourceKeys:keys,keys:keys.slice().sort(),values:keys.map(()=>1)};

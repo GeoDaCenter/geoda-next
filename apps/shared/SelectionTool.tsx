@@ -3,11 +3,11 @@ import type {LegacyRecord} from './types.ts';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {usePlotText} from './locale.tsx';
-import {variables as sourceFields} from './Merge17.mjs';
-import {groupedFields,groupOf} from './time20.mjs';
-import { selectionEdit, rangeRequest, saveRequest } from './SelectionForm.mjs';
-import { variableTools, validateVariable } from './Variable17.mjs';
-import { toolPreview } from './DataTools.mjs';
+import {variables as sourceFields} from './merge-plan.ts';
+import {groupedFields,groupOf} from './periods.ts';
+import { selectionEdit, rangeRequest, saveRequest } from './SelectionForm.ts';
+import { variableTools, validateVariable } from './variable-format.ts';
+import { toolPreview } from './table-preview.ts';
 
 import tableMenu from './tableMenu.json';
 
@@ -59,12 +59,14 @@ export type SelectionToolPreview = {
 };
 
 type SelectionToolTableItem = {
+  columns:SelectionToolColumnItem[];
   name: string;
 };
 
 type SelectionToolColumnItem = {
   name: string;
-  numeric: number;
+  numeric: boolean;
+  type:string;
 };
 
 type SelectionToolFilterItem = {
@@ -114,7 +116,7 @@ function FieldPeriod({variables,time,value,change,target=false}: {
     <label>{t(target?'Target Variable':'Selection Variable')}
       <select id={id} value={group?group.fields[time.index]:value} onChange={e=>change(e.target.value)}>
         <option value="">{t('Choose a variable')}</option>
-        {options.map(([field]: [string])=><option key={field} value={field}>{groupOf(time,field)?.name||field}</option>)}
+        {options.map(([field])=><option key={field} value={field}>{groupOf(time,field)?.name||field}</option>)}
       </select>
     </label>
     <label>{t('Time')}
@@ -196,7 +198,9 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
   async function load() {
     const {tables} = await request({op:'catalog'}) as {tables:SelectionToolTableItem[]};
     if (!alive.current) return;
-    const columns=sourceFields(tables.find((t: SelectionToolTableItem)=>t.name==='geoda'));
+    const source=tables.find(t=>t.name==='geoda');
+    if(!source)throw Error('Missing project table.');
+    const columns=sourceFields(source);
     setFields(columns.map((c: SelectionToolColumnItem)=>c.name));
     setVariables(columns.filter((c: SelectionToolColumnItem)=>c.numeric).map((c: SelectionToolFilterItem)=>c.name));
     setLoaded(true);

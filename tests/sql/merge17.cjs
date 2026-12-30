@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {web} = require('./tools14.cjs');
+const {web} = require('./web.mts');
 const out = process.argv[2];
 const sample = JSON.parse(fs.readFileSync('assets/demo/ChicagoCCA.geojson')).features;
 
@@ -59,13 +59,13 @@ async function exercise(createEngine, createTools, payload) {
 }
 
 (async()=>{
-  const {mergePreview}=await import('../../apps/shared/Merge17.mjs');
+  const {mergePreview}=await import('../../apps/shared/merge-plan.ts');
   const csv='GEOID,TOT_POP,MEDINC,GEOG\n'+sample.slice().reverse().map(({properties:p})=>
     [p.GEOID,p.TOT_POP,p.MEDINC,'"'+p.GEOG.replaceAll('"','""')+'"'].join(',')).join('\n');
   const ipc=Array.from(fs.readFileSync(path.join(out,'ChicagoCCA.arrow')));
   const input=Buffer.from(JSON.stringify({ipc,csv}));
-  const native=await exercise(require('../../apps/sql/native.cjs').createEngine,
-      require('../../apps/shared/data-tools.cjs').createTools,input);
+  const native=await exercise(require('../../apps/sql/native.mts').createEngine,
+      require('../../apps/shared/data-tools.ts').createTools,input);
   const wasm=await web(exercise,input);
   assert.deepEqual(native,wasm);
   const {keyed,order,partial,text,negative}=native;

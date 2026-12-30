@@ -4,12 +4,12 @@ import React,{useMemo} from 'react';
 import {usePlotText} from './locale.tsx';
 import {paper,useDark,darkPaper} from './Appearance.tsx';
 import {plotDimensions} from './ImageDimensions.tsx';
-import {encodeImage} from './image33.mjs';
+import {encodeImage} from './image33.ts';
 import {plotImage,usePlotPng} from './PlotSettings.tsx';
-import {standardAxes} from './plots32.mjs';
-import {classicNumber,scatterAxis} from './plot-number.mjs';
+import {standardAxes} from './plots32.ts';
+import {classicNumber,scatterAxis} from './plot-number.ts';
 import {useBrush} from './Brush.tsx';
-import {containsCenter} from './rectangle.mjs';
+import {containsCenter} from './rectangle.ts';
 
 type EmbeddingPlotSvg = React.RefObject<SVGSVGElement | null>;
 export type EmbeddingPlotStyle = {

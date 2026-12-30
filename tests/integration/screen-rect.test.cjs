@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {otherAreas,resolveScreen,localRect}=require('../../apps/shared/screen-rect.cjs');
-const {restoreLayout}=require('../../apps/shared/view-state.cjs');
-const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
+const {otherAreas,resolveScreen,localRect}=require('../../apps/shared/screen-rect.ts');
+const {restoreLayout}=require('../../apps/shared/view-state.ts');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.ts');
 
 const screen=(x,y,width,height)=>({bounds:{x,y,width,height},workArea:{x,y:y+25,width,height:height-25}});
 const home=screen(0,0,1440,1080),left=screen(-1920,-100,1920,1200);

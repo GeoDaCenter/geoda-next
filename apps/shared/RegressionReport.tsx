@@ -1,7 +1,7 @@
 import type {ClassicResult, ClassicOptions} from './modelResults.ts';
 import React from 'react';
 import {TextReport,pad} from './TextReport.tsx';
-import {estimators} from './classicRegression.cjs';
+import {estimators} from './classicRegression.ts';
 
 type ReportView = {fields: string[]; options: ClassicOptions; weightLabel?: string};
 

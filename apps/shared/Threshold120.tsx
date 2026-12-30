@@ -1,11 +1,11 @@
 import type {SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {components120,units120} from './components120.mjs';
+import {components120,units120} from './components120.ts';
 
 type Threshold120Warning = {
   summary: {links: number; islands: number; n: number};
-  edit: {params: {threshold: number}};
+  edit: {params: Parameters<typeof units120>[0] & {threshold: number}};
   minimum: number;
 };
 

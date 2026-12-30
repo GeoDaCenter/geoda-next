@@ -4,18 +4,18 @@ import type {ConnectivitySaveState} from './ConnectivitySave.tsx';
 import type {StudyGeometry} from './types.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
-import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './time20.mjs';
+import {groupOf,periodLabel,parallelPeriods,plotPeriods,periodLimits} from './periods.ts';
 import {LisaLayoutPreview} from './LisaLayoutPreview.tsx';
 import {canvasLayout} from './CanvasImage.tsx';
 import {plotDimensions} from './ImageDimensions.tsx';
-import {bitmap} from './image33.mjs';
-import {layoutImage} from './lisa-layout.mjs';
+import {bitmap} from './image33.ts';
+import {layoutImage} from './lisa-layout.ts';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.tsx';
 import {usePlotText} from './locale.tsx';
 import {BubbleSettings,categoryCodes,legendSpec,formattedLabel,legendPng} from './BubbleSettings.tsx';
 import {PrecisionDialog,usePlotPng,plotImage} from './PlotSettings.tsx';
-import {palette,coloredClasses} from './palette106.mjs';
+import {palette,coloredClasses} from './palette106.ts';
 import {ink as contrast} from './Map33.tsx';
 import {useDark,paper} from './Appearance.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
@@ -27,12 +27,12 @@ import {useCube} from './Cube20.tsx';
 import {Variables68} from './Variables68.tsx';
 import {Smoother112} from './Smoother112.tsx';
 import {Variables40} from './Variables40.tsx';
-import {bubbleAxes,bubbleOrigin,cubeLinks,shortLabel} from './multiview20.mjs';
+import {bubbleAxes,bubbleOrigin,cubeLinks,shortLabel} from './multiview20.ts';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
-import {pcpLimit,axisRange,autoRestore,canRestoreFields,conditionalRoles,conditionalFields,conditionalNames} from './view-state.cjs';
-import {multiRequest,custom32,conditionalRequest} from './plots32.mjs';
+import {pcpLimit,axisRange,autoRestore,canRestoreFields,conditionalRoles,conditionalFields,conditionalNames} from './view-state.ts';
+import {multiRequest,custom32,conditionalRequest} from './plots32.ts';
 import {Breaks32,Outliers32} from './PlotOptions32.tsx';
 
 type Multi20Data = StudyData & {
@@ -66,11 +66,11 @@ export type Multi20Result = import('./ConditionalSettings.tsx').ConditionalSetti
   color: Multi20Color;
   pairs: {slots: number[]; distance: number; dimensions: number; grid: number}[];
   radii: number[];
-  scales: LegacyRecord[];
-  neighbors: number;
+  scales: ([number,number]|null)[];
+  neighbors: number[][];
   n: number;
-  bounds: number[];
-  axes: LegacyRecord;
+  bounds: [number,number][];
+  axes: import('./plots32.ts').Axis[];
   mean: number;
   sd: number;
 };
@@ -163,7 +163,7 @@ type Multi20Answer = {request: Multi20Request} & (
 );
 
 type Multi20Periods = LegacyRecord & {
-  ranges: number[];
+  ranges: (string[]|null)[];
   axisLabels: string[];
   conflicts?: string[];
   missingPeriods: Multi20MissingPeriodItem[];
@@ -539,7 +539,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     if(periods&&!opening)follow(periods.fields);
   },[time?.index,periods,opening]);
   const timeOptions=hasPeriods&&<div data-time-options="">
-    {slots.map((field: number,i: number)=>groupOf(time,field)&&<label key={i}>
+    {slots.map((field: string,i: number)=>groupOf(time,field)&&<label key={i}>
       <input type="checkbox" data-follow={i} checked={syncFields[i]} onChange={e=>{
         const flags=syncFields.map((flag: LegacyRecord,j: number)=>i===j?e.target.checked:flag);
         if(conditional)sync(flagsByRole.map((flag: LegacyRecord,role: number)=>role===activeRoles[i]?flags[i]:flag));
@@ -632,7 +632,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
     if(!onStatistics||!current||!result||!request)return;
     if(conditional){
       onStatistics({fields:request.x,smoother:request.options.lowess||null,
-        panels:result.panels.map(({slots,curve}: { slots: number[]; curve: LegacyRecord })=>({slots,curve}))});
+        panels:result.panels.map(({slots,curve})=>({slots,curve}))});
       return;
     }
     if(!(bubble||cube3))return;
@@ -733,7 +733,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
   </label>;
   const editVariables=ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>{t('Variables…')}</button>;
   return <WindowFrame pageLabel={t} heading={t(conditional?'Conditional '+facets[facet as keyof typeof facets]:titles[kind as keyof typeof titles])+
-      (ready?' · '+(pc&&names.length>4?periodLabel(time,names[0])+' … '+periodLabel(time,names.at(-1)):(conditional?axisLabels??slots:axisLabels?.slice(0,names.length)??names).filter(Boolean).join(' × ')):'')}
+      (ready?' · '+(pc&&names.length>4?periodLabel(time,names[0])+' … '+periodLabel(time,names.at(-1)!):(conditional?axisLabels??slots:axisLabels?.slice(0,names.length)??names).filter(Boolean).join(' × ')):'')}
     count={selected.length} onClose={onClose} locked={!!variables||!!panel} optionProps={{'data-multi-options':''}}
     shortcuts={<>{pages}{editVariables}</>} actions={<>{editVariables}
       {conditional&&facet==='histogram'&&<button data-choose-intervals="" onClick={()=>open('intervals')}>{t('Choose Intervals')}…</button>}
@@ -748,7 +748,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
           {t(i?'Fixed y-axis scale over time':'Fixed x-axis scale over time')}</label>)}
       </>,
       Data:<>
-        {(bubble?names.slice(0,2):visible).map((n: number,index: number)=>{
+        {(bubble?names.slice(0,2):visible).map((n: string,index: number)=>{
           const j=pc?range.start+index:index;
           if((conditional&&j===1&&facet!=='scatter'))return null;
           const label=pc?t('Axis')+' '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
@@ -794,7 +794,7 @@ export function Multi20({time,state,draftFields,epoch,activeWeights,owner,view,r
       {bubble&&<>
         <button data-precision="axes" onClick={()=>open('axes')}>{t('Set Display Precision on Axes')}…</button>
         {[true,false].map(z=><button key={String(z)} data-standardize={z} aria-pressed={standard===z}
-          disabled={z&&result?.scales?.some((s: LegacyRecord)=>!s)} onClick={()=>setStandard(z)}>{t(z?'View Standardized Data':'View Original Data')}</button>)}
+          disabled={z&&result?.scales?.some((s)=>!s)} onClick={()=>setStandard(z)}>{t(z?'View Standardized Data':'View Original Data')}</button>)}
         <label><input data-origin="" type="checkbox" checked={display.origin}
           onChange={e=>update({origin:e.target.checked})}/>{t('Show Axes Through Origin')}</label>
       </>}

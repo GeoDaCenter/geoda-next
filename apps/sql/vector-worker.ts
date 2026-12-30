@@ -1,3 +1,4 @@
+import type {encodeVector,VectorExporter} from './vector-export.ts';
 import {errorMessage} from '../shared/errorMessage.ts';
 
 type Projection = {
@@ -32,16 +33,13 @@ interface LayerInfo {
   driverShortName: string;
   layers: VectorWorkerLayerItem[];
 }
-interface VectorReader {
-  open(files: File[]): Promise<{datasets: Dataset[]}>;
+interface VectorReader extends VectorExporter<Dataset> {
   ogrinfo(dataset: Dataset): Promise<LayerInfo>;
-  ogr2ogr(dataset: Dataset, args: string[], name: string): Promise<string>;
-  getFileBytes(file: string): Promise<Uint8Array>;
 }
 
 declare const self: DedicatedWorkerGlobalScope & {
   initGdalJs(options: {useWorker:false; path:string}): Promise<VectorReader>;
-  encodeVector(gdal:unknown, files:File[], target:string):Promise<unknown>;
+  encodeVector: typeof encodeVector;
 };
 importScripts('./gdal3.js');
 self.onmessage=async({data:{files,fallback,preserveCrs,gdb,layer,target}})=>{

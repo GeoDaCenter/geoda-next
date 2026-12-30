@@ -4,7 +4,7 @@ import {usePlotText} from './locale.tsx';
 import {MapWindow} from './MapWindow.tsx';
 import React,{useEffect,useState} from 'react';
 import {useSeed128} from './useSeed128.ts';
-import {randomSeed128} from './preferences128.mjs';
+import {randomSeed128} from './randomization.ts';
 
 type Match84Geo = LegacyRecord & {
   centers: (number[] | null)[];

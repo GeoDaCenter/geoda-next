@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {axisRange,axisPages,pcpLimit,viewState} from '../../apps/shared/view-state.cjs';
+import {axisRange,axisPages,pcpLimit,viewState} from '../../apps/shared/view-state.ts';
 
 test('Every consecutive axis pair appears once across all parallel coordinate pages',()=>{
   for(let length=2;length<=pcpLimit;length++){

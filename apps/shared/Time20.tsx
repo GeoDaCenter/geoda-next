@@ -3,8 +3,8 @@ import type {LegacyRecord, SelectSlots, RunModel} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {TimeExport} from './TimeExport.tsx';
-import {periodDelay,playbackStep,suggestedGroup} from './time20.mjs';
-import {readTimeGroups,maxXmlBytes} from './project98.mjs';
+import {periodDelay,playbackStep,suggestedGroup} from './periods.ts';
+import {readTimeGroups,maxXmlBytes} from './project98.ts';
 import {SpaceTime32} from './WeightsFile32.tsx';
 
 type Time20State = {
@@ -343,12 +343,12 @@ function Player({state,query}: { state: Time20State; query: RunModel }){
   function manual(i: number){play(false);seek(i)}
   function step(backwards: boolean,start=false){
     const {target}=playbackStep(time.index,length,backwards,loop,true);
-    play(start);seek(target);
+    play(start);if(target!==null)seek(target);
   }
   next.current=()=>{
     const {target,stop}=playbackStep(time.index,length,reverse,loop,false);
     if(stop)play(false);
-    seek(target);
+    if(target!==null)seek(target);
   };
   useEffect(()=>{
     if(!time){play(false);return}

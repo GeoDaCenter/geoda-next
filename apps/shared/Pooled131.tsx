@@ -3,7 +3,7 @@ import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
-import {pooled131,rateColumns131} from './pooled131.mjs';
+import {pooled131,rateColumns131} from './pooledRates.ts';
 
 type Pooled131Origin = import('./Validity22.tsx').Validity22Result['origin'];
 
@@ -52,6 +52,7 @@ export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect
     }catch(e){fail(errorMessage(e))}
   }
   async function save(){
+    if(!model)return;
     wait(true);fail('');
     try{await run?.({model:'save_mds',keys:data.keys,fields:rateColumns131(model,prefix)})}
     catch(e){fail(errorMessage(e))}

@@ -4,8 +4,8 @@ const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const http=require('node:http');
 const {spawn}=require('node:child_process');
-const {saveRegression}=require('../../apps/shared/regression-view.cjs');
-const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
+const {saveRegression}=require('../../apps/shared/regression-view.ts');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.ts');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'geoda-restore-'));
 const grid='tests/reference/phase5-grid.geojson';
 const specs={
@@ -114,7 +114,7 @@ const contents=`
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {Models} from './apps/shared/Models.tsx';
-import {sameRecipe} from './apps/shared/regression-view.cjs';
+import {sameRecipe} from './apps/shared/regression-view.ts';
 async function verify(){
 const {views,keys,specs,betas,data,wasm}=window.fixture;
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));

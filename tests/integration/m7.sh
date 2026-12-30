@@ -15,5 +15,5 @@ if [[ -z "${2:-}" ]]; then
 fi
 bash tests/integration/m6.sh "$out" "$bench/multi"
 python3 tools/m7_gate.py "$out" "$bench"
-node tests/integration/chrome.cjs "$out/dense-plots.json" --dense-plots
+node tests/integration/chrome.mts "$out/dense-plots.json" --dense-plots
 python3 tools/m7_gate.py "$out" "$bench" --advance

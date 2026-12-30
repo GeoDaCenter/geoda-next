@@ -2,8 +2,8 @@
 // The two injected controls are labeled explicitly: NullableDay is missing
 // in one area, ChicagoOverlap repeats one real polygon under a fresh ID.
 const {localAnalysis}=require('./local-analysis.cjs');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 
 function inside([x,y],geometry) {

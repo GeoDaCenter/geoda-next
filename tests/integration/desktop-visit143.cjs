@@ -20,7 +20,7 @@ if(process.argv.includes('--phase525')&&process.argv.includes('--probe-layers'))
     return child;
   };
 }
-require('../../apps/desktop/main.cjs');
+require('../../dist/desktop/main.cjs');
 const call=(name,args)=>new Promise((resolve,reject)=>{
   const socket=net.connect(path.join(tmp,'map-'+process.pid+'.sock'));
   let text='';
@@ -35,7 +35,7 @@ const csvWindow=()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL()
 const js=(w,fn)=>w.webContents.executeJavaScript('('+fn.toString()+')()');
 async function run(){
   await app.whenReady();
-  const cycles=process.argv.includes('--phase510')?require('./lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
+  const cycles=process.argv.includes('--phase510')?require('./lesson-session.mts').cycles(process.env.GEODA_LESSON_CYCLES):0;
   const timeout=setTimeout(()=>{console.error('Controls timeout');app.exit(1)},55000+40000*cycles);
   const project=path.join(tmp,'project.gda');
   const roundTrip=process.argv.includes('--save-restore');
@@ -534,7 +534,7 @@ async function run(){
       return w&&!w.webContents.isLoading()&&js(w,fn);
     },
     async capture(label,selector){
-      let w=label==='saveProject'?BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=saveProject')):label==='information'?BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=information')):label==='csv'?csvWindow():label==='connect'?require('./source-window.cjs').sourceWindow():windowFor(label==='table'?'table':'study');
+      let w=label==='saveProject'?BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=saveProject')):label==='information'?BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=information')):label==='csv'?csvWindow():label==='connect'?require('./source-window.mts').sourceWindow():windowFor(label==='table'?'table':'study');
       if(selector){
         w=null;
         for(const candidate of BrowserWindow.getAllWindows()){
@@ -557,7 +557,7 @@ async function run(){
     captureOnly:process.argv.includes('--capture-only'),
     folderFiles(fn){
       const json=fs.readFileSync(path.join(path.dirname(process.argv[2]),'folder209.json'),'utf8');
-      const w=require('./source-window.cjs').sourceWindow();
+      const w=require('./source-window.mts').sourceWindow();
       return w.webContents.executeJavaScript('('+fn.toString()+')('+json+')');
     },
     async gridDatabase(name){
@@ -580,7 +580,7 @@ async function run(){
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[f]});
     },
     source(fn){
-      const w=require('./source-window.cjs').sourceWindow();
+      const w=require('./source-window.mts').sourceWindow();
       return w&&!w.webContents.isLoading()&&js(w,fn);
     },
     toolbar:fn=>windowFor('index')&&js(windowFor('index'),fn),

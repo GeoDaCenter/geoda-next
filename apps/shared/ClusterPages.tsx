@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
-import {encodeImage} from './image33.mjs';
+import {encodeImage} from './image33.ts';
 import {plotImage} from './PlotSettings.tsx';
 
 export type ClusterPagesStyle = {
@@ -10,7 +10,7 @@ export type ClusterPagesStyle = {
 };
 
 
-export {clusterColors} from './clusterViews.cjs';
+export {clusterColors} from './clusterViews.ts';
 
 // Export a copy of the visible SVG and the labels in their current order.
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}: {

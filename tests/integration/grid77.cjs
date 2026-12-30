@@ -3,9 +3,9 @@
 // copy of the book's .shp. No installed desktop application is required.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
-const {shapes}=require('../../apps/shared/export-shape17.cjs');
-const {wkt}=require('../../apps/shared/export-crs17.cjs');
-const {createEngine}=require('../../apps/sql/native.cjs');
+const {shapes}=require('../../apps/shared/export-shape17.ts');
+const {wkt}=require('../../apps/shared/export-crs17.ts');
+const {createEngine}=require('../../apps/sql/native.mts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const out=process.argv[2],raw=name=>fs.readFileSync('assets/demo/'+name+'.geojson');
 const area='2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d';
@@ -26,8 +26,8 @@ const create=(name,options)=>{
   return d.layers[d.active].dataset;
 };
 async function test(db){
-  const {readExtent}=await import('../../apps/shared/Bounds77.mjs');
-  const {parseGrid}=await import('../../apps/shared/Shape17.mjs');
+  const {readExtent}=await import('../../apps/shared/Bounds77.ts');
+  const {parseGrid}=await import('../../apps/shared/shape-input.ts');
   const ext=await readExtent([geometry,crs]);
   const other=await readExtent([new File([raw('ChicagoCCA')],'areas.geojson')]);
   assert.equal(ext.features,77);assert.equal(ext.epsg,4326);assert(!ext.recomputed);

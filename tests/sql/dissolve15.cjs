@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {web} = require('./tools14.cjs');
+const {web} = require('./web.mts');
 const out = process.argv[2];
 
 async function dissolve(createEngine, createTools, data) {
@@ -31,8 +31,8 @@ async function dissolve(createEngine, createTools, data) {
 }
 (async()=>{
   const ipc=fs.readFileSync(path.join(out,'Guerry.arrow'));
-  const native=await dissolve(require('../../apps/sql/native.cjs').createEngine,
-    require('../../apps/shared/data-tools.cjs').createTools,ipc);
+  const native=await dissolve(require('../../apps/sql/native.mts').createEngine,
+    require('../../apps/shared/data-tools.ts').createTools,ipc);
   const wasm=await web(dissolve);
   assert.deepEqual(wasm,native);
   fs.writeFileSync(path.join(out,'dissolve15.json'), JSON.stringify({passed:true,native,web:wasm},null,2)+'\n');

@@ -13,7 +13,7 @@ import {describe,transforms,distances} from './Hierarchy18.tsx';
 
 // Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
-import {partitionDefaults,populationFloor} from './clusterViews.cjs';
+import {partitionDefaults,populationFloor} from './clusterViews.ts';
 
 export type PartitionSettingsData = ReturnType<typeof partitionDefaults> & {
   seedRows?: number[];
@@ -173,8 +173,8 @@ export {partitionDefaults,populationFloor};
 export function PartitionSettings({labelFor=v=>v,median,settings,change,names,data,fields,k}: {
   labelFor?: (field: string) => string;
   median: boolean;
-  settings: PartitionSettingsData;
-  change: (value: LegacyRecord) => void;
+  settings: PartitionSettingsData|null;
+  change: (value: PartitionSettingsData) => void;
   names: string[];
   data: StudyData;
   fields: string[];
@@ -295,7 +295,7 @@ export function orderClusters(r: LegacyRecord,order?: number[]){
   return updated;
 }
 
-function ElbowPanel({rows,k,onRefit}: { rows: ElbowPoint[]; k: number; onRefit?: (value: LegacyRecord) => void }){
+function ElbowPanel({rows,k,onRefit}: { rows: ElbowPoint[]; k: number; onRefit?: (value: ElbowPoint) => void }){
   const [n,pick]=React.useState(Math.min(rows.length,k));
   const point=rows[n-1],before=rows[n-2];
   return <details open>
@@ -520,7 +520,7 @@ export function PartitionSummary({labelFor=v=>v,result:r,onSelect,selected,dot,k
   selected: Set<number>;
   dot: (group: number) => string;
   keys: string[];
-  onRefit?: (point: LegacyRecord) => void;
+  onRefit?: (point: ElbowPoint) => void;
 }){
   const t=usePlotText();
   const x=r.x;

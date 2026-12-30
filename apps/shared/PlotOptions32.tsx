@@ -1,8 +1,8 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {custom32,outliers32} from './plots32.mjs';
+import {custom32,outliers32} from './plots32.ts';
 
 type PlotOptions32Cuts = {
   breaks: number[];
@@ -31,13 +31,13 @@ export function Outliers32({labels,names,columns,onSelect,axes}: {
   names: string[];
   columns: Record<string, number[]>;
   onSelect: SelectSlots;
-  axes: LegacyRecord;
+  axes: import('./plots32.ts').Axis[];
 }){
   const t=usePlotText();
   const outliers=useMemo(()=>outliers32(names.map(name=>columns[name]),axes),[names,columns,axes]);
   return <div className="m20-legend" aria-label={t('Values outside two standard deviations')}>
     {names.map((field,i)=><React.Fragment key={field}>
-      {['low','high'].map((side,j)=>{
+      {(['low','high'] as const).map((side,j)=>{
         const slots=outliers[i][side];
         return <button key={side} data-pcp-outliers={field+'-'+side} data-count={slots.length} disabled={!slots.length}
           onClick={e=>onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>

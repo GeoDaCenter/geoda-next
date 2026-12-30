@@ -67,7 +67,7 @@ By default, packaging requires unobstructed windows. On a locked Mac, run `npm r
 
 `npm run test:teaching` runs the build and teaching checks. It launches Electron and Chrome to check the workbook, offline recovery, color schemes, AI map tools, and project round trips between platforms. It checks the workbook against archived M12 answer pages. It skips the 24-window benchmark, a full rerun of every textbook section, and the complete M15 stability suite.
 
-The [feature comparison and preview checklist](docs/next/classic-ui-audit.en.md) records evidence and known differences. Run `node tools/teaching-audit.cjs` to check the toolbar, Chinese tooltips, textbook index, and automation entry points. Pass a local preview directory as an argument to also check the MCP tools, project lists in both guides, and file digests for the 18 projects and offline web assets.
+The [feature comparison and preview checklist](docs/next/classic-ui-audit.en.md) records evidence and known differences. Run `node tools/teaching-audit.mts` to check the toolbar, Chinese tooltips, textbook index, and automation entry points. Pass a local preview directory as an argument to also check the MCP tools, project lists in both guides, and file digests for the 18 projects and offline web assets.
 
 To verify all 18 bundled projects, replace the example directory below with the one you just built. **Use only a package you built yourself.** This command executes code from the supplied directory.
 
@@ -104,15 +104,15 @@ Both platforms share the Rust data model, selection transactions, geometry hit t
 
 ### TypeScript
 
-The desktop and web interfaces and browser integration tests use `.ts` and `.tsx`. See the [TypeScript guide](docs/next/typescript.md). Run `npm run typecheck` to check TypeScript sources in `apps/`, `tests/`, and `tools/`. The coverage check rejects new `.js` or `.jsx` files, omitted sources, disabled file checking, and weakened strict settings.
+The desktop and web interfaces and browser integration tests use `.ts` and `.tsx`. See the [TypeScript guide](docs/next/typescript.md). Run `npm run typecheck` to check TypeScript sources in `apps/`, `tests/`, `bindings/` and `tools/`. The coverage check rejects new `.js` or `.jsx` files, omitted sources, disabled file checking, and weakened strict settings.
 
-All migrated files use `strict`, including checks for implicit `any` and null values. Selected core modules and workers also use `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` through `tsconfig.strict.json` and `tsconfig.workers.json`.
+All migrated files use `strict`, including checks for implicit `any` and null values. Selected core modules, workers, Node scripts and Electron host modules also use `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 
-Run `npm run lint` to check TypeScript, React, and Node.js sources with ESLint. CI treats warnings as failures. The compiler coverage check also rejects explicit `any` types, including index signatures.
+Run `npm run lint` to check TypeScript, React, and Node.js sources with ESLint. CI treats warnings as failures. The compiler coverage check also rejects explicit `any` types, including index signatures. It checks for inferred `any` in exported application functions and values.
 
 For a supported analysis, call `runModel(run, request)` from [modelResults.ts](apps/shared/modelResults.ts). The request determines the result type, including the difference between fitting and smoothing a scatter plot matrix. Add new response shapes alongside the request and check inference in [modelResults.ts](tests/integration/modelResults.ts) under the integration tests. Run `npm run test:models` to check the serialized Rust outputs against those contracts. This check also runs during `npm test`.
 
-Node.js scripts and helpers still use `.cjs` and `.mjs`. TypeScript infers interfaces from imported JavaScript modules but does not type-check their implementations. esbuild generates the JavaScript that browsers load.
+Use strict TypeScript for application code, Node tools and bindings. The coverage check rejects `.cjs` and `.mjs` sources in those directories. Use `.mts` for directly executed Node 24 modules. esbuild generates CommonJS for the Electron entry point and sandboxed preloads. Migrate individual JavaScript tests as you change them.
 
 ## Tests and benchmarks
 

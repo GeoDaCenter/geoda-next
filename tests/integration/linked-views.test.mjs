@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from '../../apps/web/linked-views.mjs';
+import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from '../../apps/web/linked-views.ts';
 
 const views = JSON.parse(readFileSync(new URL('views.json', import.meta.url)));
 const windows = views.map(view => ({ view }));

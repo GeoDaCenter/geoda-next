@@ -1,4 +1,4 @@
-// Test bundle defines supplied by chrome.cjs
+// Test bundle defines supplied by chrome.mts
 declare const REGION_GUIDE: boolean;
 declare const EXTENDED_GUIDE: boolean;
 declare const ADVANCED_GUIDE: boolean;
@@ -26,9 +26,6 @@ declare const GEODA_OCCLUDED: boolean;
 interface Screen {
   availLeft: number;
   availTop: number;
-}
-interface PointerEvent {
-  geodaTag?: number;
 }
 interface Document {
   modelContext?: {

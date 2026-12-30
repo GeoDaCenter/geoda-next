@@ -14,20 +14,20 @@ import {runModel, type PcaResult} from './modelResults.ts';
 
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
-import {expandedColumns,periodLabel,groupOf,parallelPeriods} from './time20.mjs';
+import {expandedColumns,periodLabel,groupOf,parallelPeriods} from './periods.ts';
 import {useDark,paper} from './Appearance.tsx';
 import {useMapGraph,graphMark} from './LisaConnectivity.tsx';
 import {usePlotText} from './locale.tsx';
 import {clusterPages} from './ClusterPages.tsx';
-import {clusterSwatch as clusterColor} from './clusterViews.cjs';
-import {read128,randomSeed128} from './preferences128.mjs';
+import {clusterSwatch as clusterColor} from './clusterViews.ts';
+import {read128,randomSeed128} from './randomization.ts';
 import {ImageDimensions} from './ImageDimensions.tsx';
 import {PrecisionDialog} from './PlotSettings.tsx';
 import {EmbeddingPlot,embeddingAxes,embeddingDisplay,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.tsx';
-import {autoRestore} from './view-state.cjs';
-import {snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
+import {autoRestore} from './view-state.ts';
+import {mdsSettings,snePerplexity,methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.ts';
 import {saveMembership} from './Hierarchy18.tsx';
-import {clusterSummary} from './clusterViews.cjs';
+import {clusterSummary} from './clusterViews.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import {VariablePicker} from './VariablePicker.tsx';
 import { useBrush, useMapBrush } from './Brush.tsx';
@@ -47,7 +47,7 @@ import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } fro
 import { exportCSV } from './Models.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {medoidSpectralText,zoningText} from './Partition18.tsx';
-import {spectralDefaults} from './spectralOptions.cjs';
+import {spectralDefaults} from './spectralOptions.ts';
 import {isSpirals,SpectralChoices,SpectralSummary} from './Spectral18.tsx';
 import {ModeControls79,modeOptions79} from './Modes79.tsx';
 import {cearaFields,cearaExample} from './Spatial21.tsx';
@@ -63,12 +63,12 @@ import { sdohFields } from './Partition18.tsx';
 import {useSneRun,SneProgress} from './SneProgress.tsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.tsx";
 import { EmbeddingWeights } from './Embedding32.tsx';
-import { bank2013 } from './mds36.mjs';
+import { bank2013 } from './mds36.ts';
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.tsx';
-import {rememberPca,pcaReports} from './pca35.mjs';
+import {type PcaLog,rememberPca,pcaReports} from './pca35.ts';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.tsx';
 
-import {rateLegend,rateRows} from './rates19.cjs';
+import {rateLegend,rateRows} from './rateCalculations.ts';
 import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.tsx';
 import { RateWeights22 } from './Lag22.tsx';
 
@@ -157,6 +157,7 @@ type AnalysisToolViewport = LegacyRecord & {
 };
 
 type AnalysisToolProps = LegacyRecord & {
+  pcaLog: PcaLog;
   kind: string;
   view: LegacyRecord;
   activeWeights: string;
@@ -217,7 +218,7 @@ type AnalysisToolPam = ReturnType<typeof pamDefaults> & Partial<Medians18Options
 type AnalysisToolRatePeriods = LegacyRecord & {
   fields: string[];
   missingPeriods: {slot: number; period: number}[];
-  conflicts?: number[];
+  conflicts?: string[];
 };
 
 export type AnalysisToolOptions = LegacyRecord & {
@@ -692,7 +693,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   time: AnalysisToolTime;
   owner: number;
   rateState:React.ComponentProps<typeof RateResult>['rateState'];
-  pcaLog: LegacyRecord;
+  pcaLog: PcaLog;
   epoch: number|string;
   kind: string;
   view: AnalysisToolView;
@@ -852,12 +853,12 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     const options=analysisOptions(kind,next,{...rawOptions,weightsName});
     async function refresh(){
       try{
-        if(!options)throw Error('Check rate settings.');
+        if(!options||!next)throw Error('Check rate settings.');
         const fit=await run(analysisSpec({kind,fields:next,options})) as AnalysisToolAnalysisResult;
         if(!live)return;
         if(fit.values.length!==data.keys.length)throw Error('Row count changed');
         lastRateTime.current=period;
-        setFields(next!);show(options.weightsName?{...fit,weightsName:options.weightsName}:fit);
+        setFields(next);show(typeof options.weightsName==='string'&&options.weightsName?{...fit,weightsName:options.weightsName}:fit);
         setFailedPeriod(undefined);go(0);renew(n=>n+1);
       }catch{
         if(live){lastRateTime.current=period;setFailedPeriod(period)}
@@ -870,8 +871,8 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
   const [axes,chooseAxes]=useState(saved?.axes??[0,1]);
   const [angles,setAngles]=useState(saved?.angles??[0,0]);
   const [reverse,setReverse]=useState(saved?.reverse??false);
-  const [mdsOptions,setMdsOptions]=useState(()=>mds&&restored?
-    analysisSpec(view as Parameters<typeof analysisSpec>[0]).options:mdsDefaults);
+  const [mdsOptions,setMdsOptions]=useState<React.ComponentProps<typeof MdsSettings>['options']>(()=>
+    mds&&restored?mdsSettings(restored.settings):mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState<AnalysisToolSne>(tsne&&restored?restored.settings as AnalysisToolSne:initialSne);
   const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
@@ -1073,13 +1074,13 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     if(zoning){
       const {initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums}=result.metrics;
       if(result.growth&&summary.members)summary.members.finalists=result.growth.finalists;
-      if(recipe.boundField){
+      if(typeof recipe.boundField==='string'&&recipe.boundField&&typeof recipe.bound==='number'){
         const total=populationFloor(data.columns[recipe.boundField],100);
         summary.boundLabel=labelFor(recipe.boundField);
         summary.boundPercent=total>0?100*recipe.bound/total:null;
       }
-      if(recipe.upperField)summary.upperLabel=labelFor(recipe.upperField);
-      if(recipe.initialField)summary.initialLabel=labelFor(recipe.initialField);
+      if(typeof recipe.upperField==='string'&&recipe.upperField)summary.upperLabel=labelFor(recipe.upperField);
+      if(typeof recipe.initialField==='string'&&recipe.initialField)summary.initialLabel=labelFor(recipe.initialField);
       Object.assign(summary,{initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums,
         centers:result.statistics.centers,rawCenters:result.statistics.rawCenters,clusterWithin:result.statistics.within,seed:recipe.seed,chosen:result.searchTrace?.chosen,
         steps:result.searchTrace?.total,regions:result.groups.length,
@@ -1507,7 +1508,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {hasPca(result) && <>
-              <PcaResults epoch={epoch} reports={reports} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
+              <PcaResults epoch={epoch} reports={reports??[]} labelFor={labelFor} fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               {groupButtons}
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>

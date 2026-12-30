@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {automatic120,components120,units120} from '../../apps/shared/components120.mjs';
+import {automatic120,components120,units120} from '../../apps/shared/components120.ts';
 
 test('labels weakly connected and isolated points in stable source order',()=>{
   const rows=[[1],[],[1],[3],[5],[4],[7],[]];

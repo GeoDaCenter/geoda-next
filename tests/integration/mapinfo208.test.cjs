@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const m=require('../../apps/shared/mapinfo208.cjs');
+const m=require('../../apps/shared/mapinfo208.ts');
 const files=(...names)=>names.map(name=>({name}));
 test('MapInfo matching requires one family, primary first, and complete browser files',()=>{
   assert.equal(m.group(files('A.mid','a.MIF'))[0].name,'a.MIF');

@@ -1,5 +1,5 @@
 import type {LegacyRecord, StudyData} from './types.ts';
-import {periodLabel,expandedColumns} from './time20.mjs';
+import {periodLabel,expandedColumns} from './periods.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
@@ -24,7 +24,7 @@ const css=`
 .m20 .pcp68 footer button{min-width:66px}
 .m20 .pcp68 button[type=submit]{border-color:#077672;background:#077672;color:white}
 `;
-import {pcpLimit} from './view-state.cjs';
+import {pcpLimit} from './view-state.ts';
 export function Variables68({time,data,columns,initial,cancel,apply}: {
   time: LegacyRecord;
   data: StudyData;

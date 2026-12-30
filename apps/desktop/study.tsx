@@ -1,10 +1,10 @@
 import type {StudyState} from '../shared/Study.tsx';
 import type {LegacyRecord} from '../shared/types.ts';
-import '../shared/appearance.mjs';
+import '../shared/displayPreference.ts';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Study } from '../shared/Study.tsx';
-import {readLisaMap} from '../shared/lisa-image.mjs';
+import {readLisaMap} from '../shared/lisa-image.ts';
 
 export type StudySnapshot = StudyState & {
   kind: string;

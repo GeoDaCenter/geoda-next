@@ -10,12 +10,12 @@ import type {LegacyRecord} from './types.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {usePlotText} from './locale.tsx';
 import {useTableDigits} from './DataPreferences.tsx';
-import { dbfRange, displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
-import { formats, readDateFormats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
+import { dbfRange, displayValue, typeNames, validateVariable, variableTools } from './variable-format.ts';
+import { formats, readDateFormats, readPatterns, writePatterns, validPattern } from './calculator-operations.ts';
 import { InsertPosition } from './Result117.tsx';
-import { insertPosition } from './result117.mjs';
+import { insertPosition } from './result-edit.ts';
 
-import {affectedViews,viewFields} from './view-state.cjs';
+import {affectedViews,viewFields} from './view-state.ts';
 
 type Variable17Result = {
   problems: ConversionExample[];
@@ -91,9 +91,7 @@ type Variable17AssociationItem = {
   fields: string[];
 };
 
-type Variable17LinkedItem = {
-  kind: string;
-};
+type Variable17LinkedItem = import('./layer-views.ts').WindowRecipe;
 
 const studyTitles={matrix:'Scatter Plot Matrix',conditional:'Conditional Plot',hdbscan30:'HDBSCAN',ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
 const storagePatterns={date:'%Y-%m-%d',time:'%H:%M:%S',datetime:'%Y-%m-%d %H:%M:%S'};
@@ -375,7 +373,7 @@ export function VariableDialog({request,page,stats,client,close}: {
             <select id="variable-saved" value={saved.includes(pattern)?pattern:''}
               onChange={e=>setPattern(e.target.value)}>
               <option value="" disabled>{t('Choose a saved format')}</option>
-              {saved.map((p: number)=><option key={p}>{p}</option>)}
+              {saved.map((p: string)=><option key={p}>{p}</option>)}
             </select>
           </label>}
           {dateInput && <label className="full">{t('Input format')}

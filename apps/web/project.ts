@@ -1,10 +1,10 @@
-import type {LegacyRecord} from '../shared/types.ts';
-import format from '../shared/project-db.cjs';
+import type {Query} from '../shared/project-storage.ts';
+import type {ViewArchive} from '../shared/layer-views.ts';
+import * as format from '../shared/project-db.ts';
 import * as duckdb from '@duckdb/duckdb-wasm';
 
 type ProjectConn = duckdb.AsyncDuckDBConnection;
 
-type Query = (sql: string) => Promise<unknown[][]>;
 function database(bytes: null, use: (run: Query) => unknown): Promise<Uint8Array<ArrayBuffer>>;
 function database<T>(bytes: Uint8Array<ArrayBuffer>, use: (run: Query) => T): Promise<Awaited<T>>;
 async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) => unknown){
@@ -37,7 +37,7 @@ async function database(bytes: Uint8Array<ArrayBuffer> | null,use: (run: Query) 
   }
 }
 
-export async function pack(text: string,views: LegacyRecord){
+export async function pack(text: string,views: ViewArchive){
   text=format.attachViews(text,views);
   const bytes=await database(null,run=>format.write(run,text));
   format.header(bytes);

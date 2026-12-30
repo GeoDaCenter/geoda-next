@@ -1,18 +1,19 @@
+import {folder as gdbFolder} from './gdb209.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {Appearance} from './Appearance.tsx';
 import {usePlotText} from './locale.tsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.tsx';
-import {pair102} from './project98.mjs';
-import legacyFiles from './legacy-files.cjs';
+import {pair102} from './project98.ts';
+import legacyFiles from './legacy-files.ts';
 import { Classic102 } from './Classic102.tsx';
 import { Recent } from './Recent.tsx';
 import { Web53 } from './Web53.tsx';
 import { Postgis } from './Postgis.tsx';
 import { Database45 } from './Database45.tsx';
-import fileTypes from './formats82.cjs';
-import {datasetFiles} from './data32.mjs';
+import fileTypes from './formats82.ts';
+import {datasetFiles} from './datasetFiles.ts';
 import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {SampleBrowser} from './SampleBrowser.tsx';
 
@@ -36,7 +37,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
   onClose: () => void;
   onBrowse: (type: string, receive: (files: File[])=>Promise<void>, pending: boolean)=>Promise<void> | void;
   onFiles: (files: File[]) => void;
-  onPackage?: (bytes: BlobPart, layer: string | null, kind: string) => Promise<LegacyRecord | void>;
+  onPackage?: (bytes: Uint8Array<ArrayBuffer>, layer: string | null, kind: string) => Promise<LegacyRecord | void>;
   onWeb?: (bytes: BlobPart, classic?: LegacyRecord) => Promise<unknown>;
   onTable: (bytes: BlobPart) => void;
   onPractice?: (name: string) => Promise<LegacyRecord | ArrayBuffer | undefined> | void;
@@ -55,7 +56,7 @@ export function Connect({entry, queryDatabase, onFile, onBrowse, onSample, onClo
     if(!files.length)return;
     setReading(true);warning('');
     try{
-      const db=await require('./gdb209.cjs').folder(files);
+      const db=await gdbFolder(files);
       setFolder({...db,gdb:true,layer:options?.layer});
     }catch(e){warning(t(errorMessage(e)))}
     finally{setReading(false)}

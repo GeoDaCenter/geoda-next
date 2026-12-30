@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
-import {plotScale} from '../../apps/shared/plot-number.mjs';
-import {describe, pack, selection} from '../../apps/shared/plot-geometry.mjs';
+import {plotScale} from '../../apps/shared/plot-number.ts';
+import {describe, pack, selection} from '../../apps/shared/plot-geometry.ts';
 
 const out=process.argv[2] || 'runs/distribution19';
 mkdirSync(out,{recursive:true});

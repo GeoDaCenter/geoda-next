@@ -87,7 +87,7 @@ async function run(ctx: BrowserContext) {
   }
   await select(5);
   const selected = await read();
-  const plots: Record<string,Record<string, number>> = {};
+  const plots: Record<string,{primitives:ReturnType<typeof import('../../apps/shared/plot-geometry.ts').describe>['primitives'];ink:number;orange:number;highlights:number;uploads:number}> = {};
   for (const k of kinds) {
     const a = before[k],
       b = selected[k];

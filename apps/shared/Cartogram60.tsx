@@ -2,22 +2,22 @@ import type {AppearanceStyle} from './Appearance.tsx';
 import type {StatMap19Style,StatMap19Layout} from './StatMap19.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel, RecordView} from './types.ts';
-import {groupOf,periodLabel,plotPeriods} from './time20.mjs';
+import {groupOf,periodLabel,plotPeriods} from './periods.ts';
 import {VariableColumn} from './VariableColumn.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
-import {palette} from './palette106.mjs';
+import {palette} from './palette106.ts';
 import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.tsx';
 import {LinkedStat} from './MapWindow.tsx';
 import {useDark,displayMap} from './Appearance.tsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
 import {useCartogramNavigation,useSvgNavigation} from './CartogramNavigation.tsx';
-import {circleLayout} from './statmaps19.mjs';
-import {mapLayout} from './geometry18.mjs';
+import {circleLayout} from './statmaps19.ts';
+import {mapLayout} from './geometry-layout.ts';
 
 import {MapCategoryDialog} from './Category18.tsx';
 import {ShapeOptions} from './LisaOptions.tsx';
-import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.cjs';
+import {styles,cartClasses,cartStyle,automaticCartogram,defaultIterations,improvements} from './cartogram.ts';
 
 type Cartogram60Time = import('./VariableColumn.tsx').VariableColumnTime;
 
@@ -39,7 +39,7 @@ type Cartogram60GroupItem = LegacyRecord & {
 
 type Cartogram60Data = LegacyRecord & {
   color: StatMap19Style & {codes: number[]};
-  locations: number[][];
+  locations: [number,number][];
   radius: number[];
   iterations: number;
   size: number[];
@@ -356,7 +356,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const maxBatch=Math.max(1,Math.min(5000,Math.floor(500000000/(n*n))));
   const resetCount=Math.min(defaultIterations,maxBatch);
   const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts!.cartIterations));
-  const layout=useMemo(()=>data?circleLayout(data as Parameters<typeof circleLayout>[0]):null,[data?.locations]);
+  const layout=useMemo(()=>data?circleLayout(data):null,[data?.locations]);
   const selected=new Set<number>(state.selectedSlots||[]);
   const [legendWidth,setLegendWidth]=useState<number|undefined>(opts?.legendWidth);
   function resizeLegend(width:number,position?:number[]){
@@ -383,7 +383,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   type MapReplies = {cartogram:Cartogram60Data;cart_color:Cartogram60Data['color'];outlines:Parameters<typeof mapLayout>[0]};
   const ask=<K extends keyof MapReplies>(method:K,x:string[],options:Cartogram60Options)=>
     current.current!.query({model:'statmap',method,x,options}) as Promise<MapReplies[K]>;
-  async function run(next: Cartogram60Next,amount=resetCount,seconds=0,base: Cartogram60Base | null=null){
+  async function run(next: typeof spec,amount=resetCount,seconds=0,base: Cartogram60Base | null=null){
     const serial=++status.serial;
     status.stop=false;
     const start=performance.now(),prior=base?.iterations||0;
@@ -396,7 +396,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         const time=seconds?Math.min(120,seconds*1000-elapsed):120;
         const split=base||amount>resetCount?Math.max(1,Math.min(Math.ceil(time/average),Math.ceil(amount/2))):resetCount;
         const iterations=Math.min(maxBatch,remaining,split,500);
-        const options: Cartogram60Options={...cartStyle(next as Parameters<typeof cartStyle>[0],profiles),iterations};
+        const options: Cartogram60Options={...cartStyle(next,profiles),iterations};
         if(result){
           const {color,...checkpoint}=result;
           options.resume=checkpoint;

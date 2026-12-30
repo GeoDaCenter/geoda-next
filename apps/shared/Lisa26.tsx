@@ -12,17 +12,17 @@ import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from '.
 import {LisaSaveFields,validateLisaFields} from './LisaSaveFields.tsx';
 import {InferenceSettings} from './InferenceSettings.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
-import {groupOf,periodColumns,lisaPeriods,periodLabel} from './time20.mjs';
-import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.cjs';
-import {timedLisaKinds,quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
+import {groupOf,periodColumns,lisaPeriods,periodLabel} from './periods.ts';
+import {validMoranTime,scatterOnly,scatterRecipe} from './moranViews.ts';
+import {timedLisaKinds,quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.ts';
 import {LisaLayoutPreview} from './LisaLayoutPreview.tsx';
-import {captureLayout} from './lisa-layout.mjs';
-import {lisaOutline,getisSaveTitle,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {captureLayout} from './lisa-layout.ts';
+import {lisaOutline,getisSaveTitle,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.ts';
 import {useSeed128} from './useSeed128.ts';
 import {Box86} from './Box86.tsx';
 import {Sensitivity58} from './Sensitivity58.tsx';
 import {Connected54} from './Connected54.tsx';
-import {pairedCounts,overlapLabels} from './comparison46.mjs';
+import {pairedCounts,overlapLabels} from './local-comparison.ts';
 import {Ranking46,Comparison46} from './Comparison46.tsx';
 import {Plot,style} from './Explore.tsx';
 import {layout} from './Connectivity22.tsx';
@@ -34,7 +34,7 @@ import {ClassicIcon} from './ClassicIcon.tsx';
 import {joinWarning,initial29,Lisa29,ready29} from './Lisa29.tsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.tsx';
 import {initial27,Lisa27} from './Lisa27.tsx';
-import {filterParams,inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './lisa26.mjs';
+import {filterParams,inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './local-inference.ts';
 import commands from './commands.json';
 
 const format=(v: number)=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
@@ -190,6 +190,8 @@ type Lisa26AboveItem = LegacyRecord & {
 };
 
 type Lisa26Split = LegacyRecord & {
+  cells:(number|null)[];
+  missing:number;
   recipe: Lisa26Recipe & {conditionalWindow?: boolean};
   axes: ClusterAxis[];
   sheet?: {index: number; pages: number};
@@ -293,11 +295,11 @@ type Lisa26Issue = LegacyRecord & {
 };
 
 type Lisa26MissingPeriodItem = LegacyRecord & {
-  axis: string;
-  name: string;
+  axis?: string;
+  name?: string;
   period: number;
   field: string;
-  slot: number;
+  slot?: number;
 };
 
 type Lisa26Data = Neighbor28Data &
@@ -349,7 +351,7 @@ type Lisa26Controls = LegacyRecord & {
 };
 
 type Lisa26OutputItem = LegacyRecord & {
-  values: number[];
+  values: (number|null)[];
   label: string;
   field: string;
 };
@@ -381,7 +383,7 @@ type Lisa26SaveItem = LegacyRecord & {
   caption: string;
 };
 
-type Lisa26Config = Partial<Lisa26View['options']> & {
+type Lisa26Config = Lisa26Recipe & Partial<Lisa26View['options']> & {
   threshold?: number;
   compareKind?: string;
   compareField?: string;
@@ -725,7 +727,7 @@ function MoranPanel({type,display,...props}: {
         </button>)}</div>
       <div ref={base.canvas} className="lm-canvas" style={{backgroundColor:!props.split?appearance.summary.background??undefined:undefined}} onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect((e.target as HTMLElement).dataset.slot==null?null:Number((e.target as HTMLElement).dataset.slot))}>
-        {props.split?<ClusterGrid {...props} display={display} split={sheet} setPage={setPage}/>:
+        {props.split?<ClusterGrid {...props} display={display} split={sheet!} setPage={setPage}/>:
           <GeoMap key={redraw} {...props} type={type} navigation={nav} appearance={appearance} border={border} graph={graph} stack={stack} base={base} outlines/>}
       </div>
     </div>
@@ -1046,9 +1048,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   }
   const timeTarget=result&&!other&&time?lisaPeriods(time,kind,result.fields,{sync,syncSecond,syncFields,...split?.recipe}):null;
   const periodIssue=timeTarget&&(timeTarget.missingPeriods.length||timeTarget.conflicts.length)?{
-    missingPeriods:timeTarget.missingPeriods.map((g: Lisa26MissingPeriodItem)=>{
-      const field=g.axis?split!.recipe[g.axis==='X'?'horizontalField':'verticalField']:result?.fields[g.slot];
-      return {...g,field,name:groupOf(time,field)?.name};
+    missingPeriods:timeTarget.missingPeriods.map(g=>{
+      const field='axis' in g?split!.recipe[g.axis==='X'?'horizontalField':'verticalField']:result!.fields[g.slot];
+      return {...g,field:field??'',name:groupOf(time,field)?.name};
     }),conflicts:timeTarget.conflicts
   }:null;
   const period=React.useRef(time?.index);
@@ -1092,7 +1094,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     }
     return {...rawView,legends};
   },[rawView,colors,portable]);
-  const paired=useMemo(()=>other&&view?pairedCounts(view,otherView,pairType):null,[other,view,otherView,pairType]);
+  const paired=useMemo(()=>otherView&&view?pairedCounts(view,otherView,pairType):null,[other,view,otherView,pairType]);
   React.useLayoutEffect(()=>{
     if(!portable||!result||!view)return;
     record?.(result.fields,{
@@ -1254,7 +1256,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         const resultView={kind,fields,options:{...options,quantiles:bins,
           weights:name,permutations:n,seed:value,ranges:next.ranges,threshold:next.inference.alpha,correction:method,
           shape,status,clusterColors:colors.cluster,significanceColors:colors.significance,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})}};
-        await run({model:'save_lisa',keys:data.keys,fields:next.extra.slice(1).map(({field,values}: { field: string; values: number[] })=>({field,values})),resultView});
+        await run({model:'save_lisa',keys:data.keys,fields:next.extra.slice(1).map(({field,values})=>({field,values})),resultView});
         return;
       }
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
@@ -1337,8 +1339,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     });
   }
   function saveColumns(){
+    if(!result||!view)return [];
     const all=outputs(result,view);
-    return quantile?all.filter(({field,values}: { field: string; values: number[] },i: number)=>i<3||!data.columns[field]||
+    return quantile?all.filter(({field,values},i: number)=>i<3||!data.columns[field]||
       !values.every((v,j)=>v===data.columns[field][j])):all;
   }
   function saveChoices(items: Lisa26ValuesToSaveItem[] | null){
@@ -1385,7 +1388,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     exportLisaMap(pair,'comparison',action,epoch).catch(e=>warn(e.message));
   }
   function savePair(){if(!result||!other||!view||!otherView)return;
-    const side=(r: LegacyRecord,v: LegacyRecord,prefix: string)=>outputs(r,v).map((item: Lisa26OutputItem)=>({...item,
+    const side=(r: Lisa26Result,v: {cluster:number[]},prefix: string)=>outputs(r,v).map((item: Lisa26OutputItem)=>({...item,
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
     savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
@@ -1418,7 +1421,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     title:t(commands.Space[moran.kind as keyof typeof commands.Space])+' ('+(display.weightsLabel||name||'Queen')+'): '+titled!.fields.join(kind==='localBi'?' / '+t('Lagged')+' ':kind==='ebLocal'?' / ':' - ')}:null;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
-    (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind as keyof typeof commands.Space]);
+    (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled!,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind as keyof typeof commands.Space]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
   const knnControls=<Knn28 config={knn} change={patch=>{reset();configure(patch as Lisa26Knn)}}/>;
@@ -1567,10 +1570,10 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       </div>
       {pair&&<div className="lm-pair" hidden={page!=='overlap'}>
         <small className="aside">Select significant observations across both maps</small>
-        {Object.entries<string>(overlapLabels).map(([key,label])=>
+        {(Object.keys(overlapLabels) as (keyof typeof overlapLabels)[]).map(key=>
           (key!=='omitted'||pair.slots[key].length>0)&&<button key={key} data-overlap={key}
             disabled={!pair.slots[key].length||busy} onClick={e=>onSelect(pair.slots[key],mode(e))}>
-            {label} <strong>{pair.slots[key].length}</strong></button>)}
+            {overlapLabels[key]} <strong>{pair.slots[key].length}</strong></button>)}
         <hr/><button onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
       </div>}
     </LisaMenu>
@@ -1597,11 +1600,11 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map((f: string)=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} result={result} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} syncSecond={secondGroup?syncSecond:undefined} syncFields={multiTime?syncFields:undefined} variables={!join?variables:undefined} correction={method as React.ComponentProps<typeof InferenceSettings>['correction']} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} syncSecond={secondGroup?syncSecond:undefined} syncFields={multiTime?syncFields:undefined} variables={!join?variables:undefined} correction={method as React.ComponentProps<typeof InferenceSettings>['correction']} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled!,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}
-        caption={t('Conditional Map')+' · '+splitTitle+' · '+lisaTitle('cluster',titled,display.weightsLabel,t)}
+        caption={t('Conditional Map')+' · '+splitTitle+' · '+lisaTitle('cluster',titled!,display.weightsLabel,t)}
         display={display} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={detached?null:split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&!multi&&(mapType?<MapWindow role="localScatter"
@@ -1628,7 +1631,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       popup==='Show As Conditional Map'&&result?<ConditionalVariables variables={variables} field={result.fields[0]}
       recipe={split?.recipe} allowInline={portable&&!join} inline={join||!portable||!!split&&!detached}
       apply={conditional} close={()=>show('')} {...{busy,error}}/>:popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{result&&join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?getisSaveTitle(result,t):
+      <div className="xp-row"><h3>{result&&join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?getisSaveTitle(result!,t):
         t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}

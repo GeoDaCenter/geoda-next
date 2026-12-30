@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {groupOf,availablePeriods} from './time20.mjs';
+import {groupOf,availablePeriods} from './periods.ts';
 
 export type VariableColumnTime = {
   groups: VariableColumnGroupItem[];

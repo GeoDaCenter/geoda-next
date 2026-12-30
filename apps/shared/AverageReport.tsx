@@ -3,6 +3,7 @@ import {TextReport,pad} from './TextReport.tsx';
 import {usePlotText} from './locale.tsx';
 
 type AverageReportReport = {
+  fittedCells: number[];
   coefficients: {term: string; estimate: number; se: number; t: number; p: number}[];
   n: number;
   mean: number;

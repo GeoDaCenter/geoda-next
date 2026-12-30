@@ -1,16 +1,16 @@
 import {errorMessage} from './errorMessage.ts';
 import {languages,setLanguage,useLanguage,usePlotText} from './locale.tsx';
 import {showPostgisMetadata,savePostgisMetadata,defaultStop,readWeightStop,saveWeightStop,stoppingCriterion,showSqliteMetadata,saveSqliteMetadata,defaultHttpTimeout,readHttpTimeout,saveHttpTimeout,timeoutSeconds,DataPreferences,readCsvt,saveCsvt,defaultDigits,saveTableDigits,useTableDigits} from './DataPreferences.tsx';
-import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './Calculator17.mjs';
+import {defaultDateFormats,parseDateFormats,readDateFormats,saveDateFormats} from './calculator-operations.ts';
 import {showSamplePanel,saveSamplePanel} from './connectDefaults.ts';
 import {showMergeCsv,saveMergeCsv} from './MergeCsv.tsx';
 import {Appearance} from './Appearance.tsx';
-import {chooseAppearance} from './appearance.mjs';
-import {mapAlphaProfile,defaultMapAlpha,observeMapAlpha,saveMapAlpha} from './palette106.mjs';
+import {chooseAppearance} from './displayPreference.ts';
+import {mapAlphaProfile,defaultMapAlpha,observeMapAlpha,saveMapAlpha} from './palette106.ts';
 import {PlotTransparency,defaultPlotAlpha,savePlotAlpha,usePlotAlpha} from './PlotTransparency.tsx';
 import {SelectionTransparency} from './SelectionTransparency.tsx';
 import React,{useEffect,useState,useSyncExternalStore} from 'react';
-import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
+import {defaults128,read128,save128,observe128,type RandomizationDraft} from './randomization.ts';
 
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.tsx';
 
@@ -24,7 +24,7 @@ export function Preferences128({state,onClose}: { state: Preferences128State; on
   const plotProfile=usePlotAlpha();
   const [plotAlpha,setPlotAlpha]=useState<number | null>(null);
   const profileAlpha=useSyncExternalStore(observeMapAlpha,mapAlphaProfile);
-  const [alpha,setAlpha]=useState<readonly number[] | null>(null);
+  const [alpha,setAlpha]=useState<readonly [number,number] | null>(null);
   const [postgres,setPostgres]=useState<boolean>();
   const [metadata,setMetadata]=useState<boolean>();
   const [stop,setStop]=useState<string>();
@@ -42,11 +42,11 @@ export function Preferences128({state,onClose}: { state: Preferences128State; on
   // separate so a profile refresh cannot overwrite that first click.
   const [iconDraft,selectIcons]=useState<string | null>(null);
   const icons=iconDraft??appearance;
-  const [draft,update]=useState(()=>read128());
+  const [draft,update]=useState<RandomizationDraft>(()=>read128());
   const [error,warn]=useState(''),[saved,status]=useState(false);
-  function change(next: ReturnType<typeof read128>){warn('');status(false);update(next)}
+  function change(next: RandomizationDraft){warn('');status(false);update(next)}
   useEffect(()=>observe128(change),[]);
-  function patch(key: string,v: boolean | string){change({...draft,[key]:v})}
+  function patch<K extends keyof RandomizationDraft>(key: K,v: RandomizationDraft[K]){change({...draft,[key]:v})}
   function submit(close: boolean){
     try{
       const seconds=http===undefined?undefined:timeoutSeconds(http);

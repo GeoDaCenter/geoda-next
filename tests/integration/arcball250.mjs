@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
-import {arcball,cubeBasis,screenDelta} from '../../apps/shared/arcball.mjs';
-import {cubeFrame,project} from '../../apps/shared/multiview20.mjs';
+import {arcball,cubeBasis,screenDelta} from '../../apps/shared/arcball.ts';
+import {cubeFrame,project} from '../../apps/shared/multiview20.ts';
 const near=(a,b)=>assert(Math.abs(a-b)<1e-9,a+' vs '+b);
 const w=800,h=560;
 const center=[400,280],pole=[400,280*(1-Math.SQRT1_2)];

@@ -1,6 +1,6 @@
 const {app}=require('electron');
 const path=require('node:path');
-const run=require('./desktop-textbook.cjs')(128,require('./visit128.cjs').visit128);
+const run=require('./desktop-textbook.mts').default(128,require('./visit128.cjs').visit128);
 module.exports=async function(args){
   const dir=path.dirname(app.getPath('userData'));
   if(app.isPackaged||!process.argv.includes('--link-test')||

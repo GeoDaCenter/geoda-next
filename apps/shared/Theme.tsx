@@ -1,9 +1,9 @@
 import type {LegacyRecord} from './types.ts';
 import React,{useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
-import {legendOrder,transpose,moveCategory} from './legend34.mjs';
+import {legendOrder,transpose,moveCategory} from './legend34.ts';
 import {legendLabel,LegendOptions,ink,mapStyle} from './Map33.tsx';
-import { groupedFields } from './time20.mjs';
+import { groupedFields } from './periods.ts';
 import methods18 from './category18.json';
 
 const methods = [
@@ -143,7 +143,7 @@ export type MapTheme = LegacyRecord & {
   breaks: number[];
   mapStyle: import('./Appearance.tsx').AppearanceStyle;
   legend: (LegacyRecord & {
-    ranks?: LegacyRecord & {ties: RankTie[]; first: number; last: number; min: string; max: string};
+    ranks?: LegacyRecord & {ties: RankTie[]; first: number; last: number; min: number; max: number};
     count: number;
     label: string;
     color: string;
@@ -184,7 +184,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
   onWidth?: (width: number, position?: number[]) => void;
 }) {
   const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
-  const [chosen,show]=useState<number | null>(null),drag=useRef<LegacyRecord>(null);
+  const [chosen,show]=useState<number | null>(null),drag=useRef<number>(null);
   useEffect(()=>{
     if(!onStyle)return;
     const launch=(event:Event)=>{
@@ -204,7 +204,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
   if (!theme) return null;
   const style=theme.mapStyle;
   const order=legendOrder(theme);
-  function swap(from: LegacyRecord,to: LegacyRecord){
+  function swap(from: number,to: number){
     const draft=mapStyle(theme),next=transpose(order,draft.colors,from,to);
     if(next)onStyle?.({...draft,...next});
   }

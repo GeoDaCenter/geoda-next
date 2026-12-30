@@ -23,7 +23,7 @@
   "mcpServers": {
     "geoda-next": {
       "command": "node",
-      "args": ["/path/to/geoda-next/tools/map-mcp.cjs"]
+      "args": ["/path/to/geoda-next/tools/map-mcp.mts"]
     }
   }
 }
@@ -34,7 +34,7 @@
 ```toml
 [mcp_servers.geoda-next]
 command = "node"
-args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
+args = ["/path/to/geoda-next/tools/map-mcp.mts"]
 ```
 
 适配器通过当前用户私有目录下的 Unix socket 操作已开启接口的桌面会话。多个会话时用环境变量 `GEODA_MAP_PID` 指定进程号。允许访问此目录的同用户本地程序也能调用地图工具。关闭应用即停止服务。
@@ -53,13 +53,13 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit`。单独传 `{"statusBar":false}` 隐藏地图底部的选择状态栏，用 `geoda_map_state` 读取 `statusBar` |
 | `geoda_map_layer` | `{"index":0,"opacity":0.7}` | 按从零开始的图层索引设置不透明度或 `visible`。附加层可用同一索引和工作区返回的 `layerId` 另设 `radius`（点半径 1–32）、`fill`、`outline`、`outlines` 或 `boundary`（仅面外边界），`resetStyle:true` 恢复默认样式及不透明度 |
 
-先读状态，按可用来源和类别数提交修改。在线主题需显式传入 `online: true`。返回的设置表示地图引擎已接受修改，在线瓦片异步加载，可再读取状态中的 `tiles`。新增地图命令时同时更新 [共享声明和校验](../../apps/shared/mapCommands.mjs) 和 [双端测试](../../tests/integration/map-automation.cjs)。
+先读状态，按可用来源和类别数提交修改。在线主题需显式传入 `online: true`。返回的设置表示地图引擎已接受修改，在线瓦片异步加载，可再读取状态中的 `tiles`。新增地图命令时同时更新 [共享声明和校验](../../apps/shared/mapCommands.ts) 和 [双端测试](../../tests/integration/map-automation.cjs)。
 
 ## 工作区和联动窗口
 
 常规启动时先调用 `geoda_workspace_state`。返回 `empty: true` 时可按 `samples` 选择内置数据，也可以在界面打开项目。关闭项目后，旧的 `epoch` 和窗口标识失效。示例中的版本号应替换成当前值。工具不能通过打开示例覆盖已打开的项目。
 
-这些[工作区工具](../../apps/shared/workspaceCommands.mjs)共用上述连接方式。启用后，客户端可以读取打开图层的属性、修改单元格、改变选区及开关分析窗口。请为可信客户端启用。接口不接受文件路径、SQL 或任意脚本。写入只改变内存中的项目，用户可在应用中保存。下表中的版本和窗口 ID 仅为示例。
+这些[工作区工具](../../apps/shared/workspaceCommands.ts)共用上述连接方式。启用后，客户端可以读取打开图层的属性、修改单元格、改变选区及开关分析窗口。请为可信客户端启用。接口不接受文件路径、SQL 或任意脚本。写入只改变内存中的项目，用户可在应用中保存。下表中的版本和窗口 ID 仅为示例。
 
 | 工具 | 调用参数示例 | 作用 |
 | --- | --- | --- |

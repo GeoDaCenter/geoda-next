@@ -3,7 +3,7 @@ import type {StudyData} from './types.ts';
 import React from 'react';
 import {usePlotText} from './locale.tsx';
 import {Moran24,initial24,VariableLists} from './Moran24.tsx';
-import {groupOf} from './time20.mjs';
+import {groupOf} from './periods.ts';
 
 type Lisa27Data = Moran24Data &
   StudyData & {

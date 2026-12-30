@@ -7,5 +7,5 @@ mkdir -p runs
 out="$(mktemp -d "$PWD/runs/animation-XXXXXXXX")"
 echo "Animation evidence in $out"
 node_modules/.bin/electron tests/integration/desktop-visit143.cjs "$out/desktop.json" --animation
-node tests/integration/chrome.cjs "$out/web.json" --book155
+node tests/integration/chrome.mts "$out/web.json" --book155
 node tests/integration/animation-check.cjs "$out"

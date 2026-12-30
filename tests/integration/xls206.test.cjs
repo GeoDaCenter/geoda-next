@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {readTable}=require('../../apps/sql/tabular65.cjs');
+const {readTable}=require('../../apps/sql/tabular65.ts');
 const x=require('@e965/xlsx');
 const open=bytes=>readTable([{name:'sample.xls',bytes}],'Test');
 test('reject disguised files, missing BIFF streams and VBA storage',async()=>{

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {include,initialMerge,mergePreview} from '../../apps/shared/Merge17.mjs';
+import {include,initialMerge,mergePreview} from '../../apps/shared/merge-plan.ts';
 
 const col = name=>({name,type:'DOUBLE',numeric:true});
 const left = {name:'geoda',columns:['area_num_1','POP','POP_1'].map(col)};

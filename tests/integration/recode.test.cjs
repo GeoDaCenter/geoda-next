@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {reviewText,textEdit}=require('../../apps/shared/recode.cjs');
+const {reviewText,textEdit}=require('../../apps/shared/recode.ts');
 
 test('Reconstruct Latin-1 bytes before decoding multi-byte city names',()=>{
   for(const [encoding,hex,expected] of [['gbk','b5d8cdbc','地图'],['big5','a661b9cf','地圖'],['shift_jis','926e907d','地図']]){

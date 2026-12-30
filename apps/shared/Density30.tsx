@@ -8,11 +8,11 @@ import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from '.
 import {DistanceHint,distanceUnits} from './DistanceHint.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {densityText} from './Partition18.tsx';
-import {expandedColumns,periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel} from './periods.ts';
 import {usePlotText} from './locale.tsx';
 import {clusterPages} from './ClusterPages.tsx';
-import {autoRestore} from './view-state.cjs';
-import {clusterSummary} from './clusterViews.cjs';
+import {autoRestore} from './view-state.ts';
+import {clusterSummary} from './clusterViews.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useState,useMemo,useEffect,useRef} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.tsx';
@@ -29,7 +29,7 @@ const bankFields='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 
 const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'};
 const palette=(i: number)=>i?swatch(i-1):'#93a6b7';
 // GeoDa unique values, starting with the noise class (GdaConst.cpp).
-import {clusterSwatch as classicPalette} from './clusterViews.cjs';
+import {clusterSwatch as classicPalette} from './clusterViews.ts';
 
 export type DensityResult = Hierarchy56Result &
   Borders94Result &
@@ -702,7 +702,7 @@ export function Density30({time,epoch,view,record,initialFit,kind,data,run,onClo
           {numeric('minPts','Min Points',1,n)}
           {o.method==='dbscan'?<label>{t('Min Cluster Size')}<input type="number" disabled value={o.minPts}/></label>:!hdb&&numeric('minSize','Min Cluster Size',2,n)}
         </>}
-        {heat&&select('coreField','Specify Core Distance',{'':'Uniform bandwidth',...Object.fromEntries(cols.map((c: number)=>[c,c]))})}
+        {heat&&select('coreField','Specify Core Distance',{'':'Uniform bandwidth',...Object.fromEntries(cols.map(c=>[c,c]))})}
         {!hdb&&!o.coreField&&<label>{t(heat?'Bandwidth':'Distance Threshold (epsilon)')}
           <input type="number" data-radius="" min="0" step="any" value={o.radius} placeholder={suggested!=null?fmt(suggested):t("Auto · max-min")} onChange={e=>patch({radius:e.target.value})}/>
           <small>{t('Leave empty for max-min distance')}{suggested!=null&&<> · <output data-suggestion={suggested}>{fmt(suggested)}</output></>}</small>

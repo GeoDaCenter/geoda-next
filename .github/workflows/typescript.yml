@@ -20,5 +20,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
-      - run: node --test tests/integration/typescript.test.cjs tests/integration/pan-shortcut.test.mjs
+      - run: node --test tests/integration/sql-contracts.test.mts tests/integration/vector-worker.test.mts tests/integration/project-storage.test.mts tests/integration/preloads.test.mts tests/integration/typescript.test.mts tests/integration/pan-shortcut.test.mjs tests/integration/recode.test.cjs tests/integration/multibyte386.test.cjs tests/integration/legacy-files.test.cjs tests/integration/rates124.test.mts tests/integration/linked-views.test.mjs
       - run: npm run build:ui

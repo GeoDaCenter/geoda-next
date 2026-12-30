@@ -1,8 +1,9 @@
+import type {ClusterId} from './validity63.ts';
 import type {SelectionMode, StudyData, LegacyRecord, SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
-import {clusterSwatch} from './clusterViews.cjs';
+import {clusterSwatch} from './clusterViews.ts';
 
 type Connectivity95Point = {
   fit: {betweenRatio: number};
@@ -76,12 +77,12 @@ export function Connectivity95({result,labels,mode,data,selected,onSelect,onPrev
     <div className="top21">
       <strong>{labels[idx]}</strong>
       <label>{t('Cluster')} <select data-connect-group="" value={group} onChange={e=>pick(+e.target.value)}>
-        {p.ids.map((id: string,i: number)=><option value={i} key={i}>{id} ({p.sizes[i]})</option>)}
+        {p.ids.map((id: ClusterId,i: number)=><option value={i} key={i}>{id} ({p.sizes[i]})</option>)}
       </select></label>
       <button type="button" data-whole="" onClick={()=>select(members)}>{t('Select all')} {members.length}</button>
     </div>
     <div className="maps22" data-connect-map={idx}>
-      <Regions pointColors={p.values.map((v: number)=>clusterSwatch(v-1))} mapStyle={{...mapStyle,categoryLabels:[null,...p.ids]}} {...{data,values:p.values,mode,selected:active,onSelect,onPreview,onCancel}}>
+      <Regions pointColors={p.values.map((v: number)=>clusterSwatch(v-1))} mapStyle={{...mapStyle,categoryLabels:[null,...p.ids.map(String)]}} {...{data,values:p.values,mode,selected:active,onSelect,onPreview,onCancel}}>
         {d.path&&<Trace path={d.path}/>}
       </Regions>
       <section>

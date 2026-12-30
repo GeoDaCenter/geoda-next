@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {viewState,autoRestore,editViews,viewFields}=require('../../apps/shared/view-state.cjs');
+const {viewState,autoRestore,editViews,viewFields}=require('../../apps/shared/view-state.ts');
 const view=options=>viewState('validity22',[],{originIndicator:'field:Region',targetIndicator:'',...options});
 const single=view({});
 assert.equal(view({epsg:4326}).options.epsg,4326);

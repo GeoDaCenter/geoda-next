@@ -13,7 +13,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
   const toolbar=script=>getToolbar().webContents.executeJavaScript(script);
   async function browseProject(){
     await toolbar("document.querySelector('#OPEN').click()");
-    const w=await require('./source-window.cjs').sourceReady(until);
+    const w=await require('./source-window.mts').sourceReady(until);
     await w.webContents.executeJavaScript("document.querySelector('#connect-file').click()");
   }
   const check=async fn=>{

@@ -43,7 +43,7 @@ async function exportNames({call,toolbar,table=toolbar,menu,capture,exportFormat
     await table(()=>document.querySelector('#export-fields-ok').click());
     await wait(()=>table(()=>!document.querySelector('#export-fields')&&document.querySelector('#export-edit-fields').textContent.includes('(2)')));
     const data=Uint8Array.from(atob(await exportFormat('Alias477.'+(type==='dbf'?'dbf':'zip'),wait)),c=>c.charCodeAt(0));
-    const {dbf,fields:mapping}=type==='dbf'?{dbf:data}:await require('../../apps/shared/archive82.cjs').readShapeZip(data);
+    const {dbf,fields:mapping}=type==='dbf'?{dbf:data}:await require('../../apps/shared/archive82.ts').readShapeZip(data);
     if(type==='shp'&&(mapping?.POP2000!=='2000_POP'||mapping.City!=='community'))throw Error('Archive mapping');
     const d=new DataView(dbf.buffer,dbf.byteOffset,dbf.byteLength),header=d.getUint16(8,true),names=[];
     let at=header+1;

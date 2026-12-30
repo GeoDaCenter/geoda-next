@@ -1,6 +1,6 @@
 import {errorMessage} from '../shared/errorMessage.ts';
 import type {LegacyRecord} from '../shared/types.ts';
-import service from '../shared/sql-service.cjs';
+import service from '../shared/sql-service.ts';
 import {createEngine} from '../sql/web.ts';
 declare const self: DedicatedWorkerGlobalScope;
 const receive = service(createEngine, (result: LegacyRecord) => self.postMessage(result));

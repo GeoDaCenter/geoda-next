@@ -3,9 +3,9 @@
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
-const {shapefile}=require('../../apps/shared/export-shape17.cjs');
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
-const {wkt}=require('../../apps/shared/export-crs17.cjs');
+const {shapefile}=require('../../apps/shared/export-shape17.ts');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
+const {wkt}=require('../../apps/shared/export-crs17.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const out=process.argv[2];
@@ -42,7 +42,7 @@ sys.stdout.buffer.write(dest.getvalue())
 `,variant],{input:bytes,maxBuffer:5e6});
 }
 async function main(){
-  const {datasetFiles}=await import('../../apps/shared/data32.mjs');
+  const {datasetFiles}=await import('../../apps/shared/datasetFiles.ts');
   const report={passed:true,layers:{},rejected:[]};
   for(const [name,[base,fixture,names]] of Object.entries(fixtures)){
     const {send,check,metrics}=localAnalysis(out,name,{fixture,revision:'I §2.2.1'});

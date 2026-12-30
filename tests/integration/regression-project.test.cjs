@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
-const {viewState,editViews,checkedViews,autoRestore}=require('../../apps/shared/view-state.cjs');
-const {models,saveRegression,restoreRegression,sameRecipe}=require('../../apps/shared/regression-view.cjs');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.ts');
+const {viewState,editViews,checkedViews,autoRestore}=require('../../apps/shared/view-state.ts');
+const {models,saveRegression,restoreRegression,sameRecipe}=require('../../apps/shared/regression-view.ts');
 const viewOf=spec=>({kind:'regression',...saveRegression(spec)});
 const recipes=[];
 for (const name of ['phase2','gmm','phase5','extended','parity']) {

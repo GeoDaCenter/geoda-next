@@ -15,7 +15,7 @@ This international edition indexes the detailed engineering log by toolbar posit
 | Automation | 61 workbook destinations. Desktop and web share 86 tool schemas. Web adds `geoda_map_window`. |
 | Packages | [18 projects and 32 analysis or linked windows per host](results/teaching-preview/projects.json), [45 continuous rounds](results/teaching-preview/lesson45.json), [manifest](results/teaching-preview/preview.json) and [offline recovery](results/teaching-preview/offline.json). |
 
-Run `node tools/teaching-audit.cjs` for the offline inventory. Supply a local preview directory to check the packaged tools, guide project lists and asset hashes. For live opening tests follow the [package instructions](../../README.md#package-and-verify-the-teaching-preview).
+Run `node tools/teaching-audit.mts` for the offline inventory. Supply a local preview directory to check the packaged tools, guide project lists and asset hashes. For live opening tests follow the [package instructions](../../README.md#package-and-verify-the-teaching-preview).
 
 ## Known differences
 

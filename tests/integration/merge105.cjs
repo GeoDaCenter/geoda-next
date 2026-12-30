@@ -2,8 +2,8 @@
 // Reverse the CSV so an accidental record-order join cannot match the IDs.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const {createHash}=require('node:crypto');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {areas101}=require('./areas101.cjs');
 const book=require('../reference/figure105.json');
@@ -27,7 +27,7 @@ fs.writeFileSync(path.join(out,'Chicago105.csv'),csv(reversed));
 const {scene}=open(geo,'geojson');
 const negative=[];
 async function test(db){
-  const {initialMerge,include,dbfFields,fieldProblem}=await import('../../apps/shared/Merge17.mjs');
+  const {initialMerge,include,dbfFields,fieldProblem}=await import('../../apps/shared/merge-plan.ts');
   const api=createTools(db);
   await db.register('geoda',arrow());
   const load=records=>db.importFile('overlay',[{name:'Chicago105.csv',bytes:csv(records)}]);

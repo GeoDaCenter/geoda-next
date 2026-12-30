@@ -1,5 +1,5 @@
 // GeoDa Vol I §§18.3–18.5. C++ fixture uses the six original CPU ranges.
-import {screen,outputs} from "../../apps/shared/lisa26.mjs";
+import {screen,outputs} from "../../apps/shared/local-inference.ts";
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';

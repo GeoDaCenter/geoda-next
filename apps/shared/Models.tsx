@@ -7,22 +7,22 @@ import type {StudyGeometry} from './types.ts';
 import {runModel, type PartitionRequest} from './modelResults.ts';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
-import {expandedColumns,periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel} from './periods.ts';
 import {clusterColors,clusterPages} from './ClusterPages.tsx';
 import {usePlotText} from './locale.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {partitionText} from './Partition18.tsx';
-import {randomSeed128} from './preferences128.mjs';
+import {randomSeed128} from './randomization.ts';
 import {RegressionTools} from './RegressionTools.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
-import {autoRestore} from './view-state.cjs';
-import {partitions,partitionSpec,partitionSummary} from './clusterViews.cjs';
+import {autoRestore} from './view-state.ts';
+import {partitions,partitionSpec,partitionSummary} from './clusterViews.ts';
 import {VariablePicker} from './VariablePicker.tsx';
-import {refit135,checked135} from './elbow135.mjs';
+import {refit135,checked135} from './elbowCurve.ts';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './Partition18.tsx';
-import {reportModels,saveRegression,restoreRegression,sameRecipe} from './regression-view.cjs';
+import {type RegressionWeights,reportModels,saveRegression,restoreRegression,sameRecipe} from './regression-view.ts';
 import { useBrush, useMapBrush } from './Brush.tsx';
 import { SensitiveCut55 } from './Compare55.tsx';
 import {Dissimilarity103} from './Dissimilarity103.tsx';
@@ -37,7 +37,7 @@ type ClusterResult = Partition18Result & {
   valueName?: string;
   projected?: number[][];
   merges: number[][];
-  cuts: Dissimilarity103Result['cuts'];
+  cuts: (Dissimilarity103Result['cuts'][number] & {ratio: number;sizes: number[]})[];
   steps: TreeSteps33Result['steps'];
   edges: TreeSteps33Result['edges'];
   trace: TreeSteps33Result['trace'];
@@ -205,7 +205,7 @@ type ModelsConfig = {
   options?: ModelOptions;
   weights?: string;
   seed?: number;
-  csr?: boolean;
+  csr?: RegressionWeights;
 };
 
 type ModelsRowItem = LegacyRecord & {
@@ -269,9 +269,9 @@ type ModelsReport = React.RefObject<HTMLDivElement | null>;
 type ModelsReportData = {config: ModelsConfig; result: DialogResult};
 
 type ModelsView = LegacyRecord & {
-  options: HierarchyOptions &
-    LegacyRecord & {
+  options: HierarchyOptions & PartitionSettingsData & {
       k: number;
+      seed: number;
       treeOrientation: string;
       hierarchyPage: string;
       shape: string;
@@ -352,7 +352,7 @@ type ModelsRestored = LegacyRecord & {
   y: string;
   weights_transform: string;
   weights: string;
-  csr: boolean;
+  csr?: RegressionWeights;
 };
 
 type RegimeOptions = LegacyRecord & {
@@ -1277,7 +1277,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
   output: [string, (value: string) => void];
   data: ModelsData;
   reportData: ModelsReportData;
-  onRefit?: (point: LegacyRecord) => void;
+  onRefit?: (point: import('./elbowCurve.ts').ElbowPoint) => void;
   selected: Set<number>;
   onSelect: SelectSlots;
   changed: boolean | null;
@@ -1409,8 +1409,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
   const saved=kind==='ward'||partitions.includes(kind)?view:null;
-  const fitted=partitions.includes(saved?.kind??'')?partitionSpec(saved as Parameters<typeof partitionSpec>[0]):null;
-  const restored=useMemo<ModelsRestored | null>(()=>reg && view?.kind==='regression'?restoreRegression(view as Parameters<typeof restoreRegression>[0]) as ModelsRestored:null,[reg,view]);
+  const fitted=saved&&partitions.includes(saved.kind)?partitionSpec(saved):null;
+  const restored=useMemo<ModelsRestored | null>(()=>reg && view?.kind==='regression'?restoreRegression(view) as ModelsRestored:null,[reg,view]);
   const opts: Partial<ModelsRestored['options']>=restored?.options??{};
   const mask=(key: 'slx_vars' | 'cols2regi')=>restored?.x.filter((_: unknown,i: number)=>opts[key]?.[i]===false)??[];
   const restoredPeriods=()=>opts.wide?.y.slice(1).map((outcome: string,t: number)=>({
@@ -1434,7 +1434,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     if(rhs.current)rhs.current.scrollTop=0;
   }
   const initialPartition=()=>partitionDefaults(false,median);
-  const [partition,setPartition]=useState(()=>fitted?fitted.options??null:initialPartition());
+  const [partition,setPartition]=useState<PartitionSettingsData|null>(()=>fitted?fitted.options??null:initialPartition());
   const startX = chapter ? communityFields : partitions.includes(kind) ? [] : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
   const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
   const [x, setX] = useState(restored?.x??saved?.fields??startX);
@@ -1641,7 +1641,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     </select>
   );
   const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
-    [seed, setSeed] = useState(fitted?.seed??1);
+    [seed, setSeed] = useState<number|string>(fitted?.seed??1);
   const [latest, setLatest] = useState<ModelsLatest | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -1781,12 +1781,12 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     setError('');
     setLatest(null);
   }
-  async function applyElbow(point: LegacyRecord) {
+  async function applyElbow(point: import('./elbowCurve.ts').ElbowPoint) {
     if (busy || changed || !latest?.result.elbow) return;
     setBusy(true);
     setError('');
     try {
-      const result = await run(refit135(config,point));
+      const result = await run(refit135(config,point)) as ClusterResult;
       const next = checked135(config,latest.result.elbow,result);
       setK(next.config.k);
       setLatest(next);
@@ -1808,7 +1808,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       if(optionError)throw new Error(optionError);
       let snapshot=reg?saveRegression(config):null;
       const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed128()%2147480000}:config;
-      if(current!==config && 'seed' in current)setSeed(current.seed);
+      if(current!==config && 'seed' in current&&current.seed!==undefined)setSeed(current.seed);
       const result: DialogResult = partitionRequest(current)
         ? orderClusters(await runModel(run,current) as ClusterResult,order)
         : await run(current) as RegressionResult;
@@ -2395,7 +2395,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     </tr>
                   </thead>
                   <tbody>
-                    {(reg ? [y, ...x] : x).map((v: number) => {
+                    {(reg && y ? [y, ...x] : x).map(v => {
                       const col = data.columns[v],
                         bounds = box(col),
                         n = col.filter(Number.isFinite).length;

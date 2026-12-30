@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "electron"
+    ]
+  },
+  "exclude": [
+    "apps/sql/native.mts",
+    "apps/desktop/sql-worker.mts"
+  ],
+  "include": [
+    "apps/**/*.mts",
+    "apps/**/*.cts",
+    "tools/link.mts",
+    "tools/sample-previews.mts",
+    "tests/integration/desktop-textbook.mts",
+    "tests/integration/source-window.mts"
+  ]
+}

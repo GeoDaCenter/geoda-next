@@ -85,8 +85,8 @@ async function drive93(step,arg){
     q('#geometry-save').click();
   }
 }
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
-const {parseCRS}=require('../../apps/shared/export-crs17.cjs');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
+const {parseCRS}=require('../../apps/shared/export-crs17.ts');
 async function checkShape93(file){
   const {shp,dbf,fields,prj}=await readShapeZip(file);
   const view=new DataView(shp.buffer,shp.byteOffset,shp.byteLength);

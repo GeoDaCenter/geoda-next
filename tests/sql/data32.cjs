@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const {proj4,parseCRS}=require('../../apps/shared/export-crs17.cjs');
-const {gml}=require('../../apps/shared/gml32.cjs');
+const {proj4,parseCRS}=require('../../apps/shared/export-crs17.ts');
+const {gml}=require('../../apps/shared/gml32.ts');
 const out=process.argv[2]||'runs/data32';
 fs.mkdirSync(out,{recursive:true});
 process.argv[2]=out;
@@ -107,7 +107,7 @@ function verify(files,folder){
 }
 
 (async()=>{
-  const {datasetFiles}=await import('../../apps/shared/data32.mjs');
+  const {datasetFiles}=await import('../../apps/shared/datasetFiles.ts');
   const files=(...a)=>a.map(name=>({name}));
   assert.equal(datasetFiles(files('a.dbf','A.shp','a.prj','a.shx'))[0].name,'A.shp');
   assert.equal(datasetFiles(files('points.shp'),true)[0].name,'points.shp');
@@ -126,9 +126,9 @@ function verify(files,folder){
   assert.throws(()=>gml([{name:'a'}],[['\u0001']],[point],[0,0,0,0],4326));
   const payload=Buffer.from(JSON.stringify({car:arrow('Carjackings'),cca:arrow('ChicagoCCA'),ids}));
   arrow('Guerry');
-  const {web}=require('./tools14.cjs');
+  const {web}=require('./web.mts');
   const report={passed:true,projections:123,months:theme.legend.map(c=>c.count),november:ids.length};
-  const native=await work(require('../../apps/sql/native.cjs').createEngine,require('../../apps/shared/data-tools.cjs').createTools,payload);
+  const native=await work(require('../../apps/sql/native.mts').createEngine,require('../../apps/shared/data-tools.ts').createTools,payload);
   for(const host of ['native','wasm']){
     const result=host==='native'?native:await web(work,payload);
     const index=new Map(result.indicator.keys.map((key,i)=>[key,result.indicator.values[i]]));

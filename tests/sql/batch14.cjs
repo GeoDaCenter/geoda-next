@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {tableFromIPC} = require('apache-arrow');
 const esbuild = require('esbuild');
-const database = require('../../apps/desktop/database.cjs');
+const database = require('../../apps/desktop/database.mts').database;
 
 const out = process.argv[2];
 const sql = `SELECT count(*), count(DISTINCT __geoda_id), count(geometry),

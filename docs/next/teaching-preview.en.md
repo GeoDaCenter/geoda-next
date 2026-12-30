@@ -77,7 +77,7 @@ Use [Volume I](https://lanselin.github.io/introbook_vol1/) for the original figu
 
 This preview is for small classes. Windows and Linux desktop runs, the 24-window stress test and classroom feedback are still pending. Keep backups of the input data.
 
-Desktop MCP is opt-in. A connected client can read the active data, change selections and edit tables. Start the app from the unpacked folder with the command below. Configure the client to run Node 24 with the absolute path to `Contents/Resources/app/tools/map-mcp.cjs` inside the app. A browser with WebMCP support can discover tools on the page. See `tools.json` for the desktop tool schemas and `preview.json` for package checksums.
+Desktop MCP is opt-in. A connected client can read the active data, change selections and edit tables. Start the app from the unpacked folder with the command below. Configure the client to run Node 24 with the absolute path to `Contents/Resources/app/tools/map-mcp.mts` inside the app. A browser with WebMCP support can discover tools on the page. See `tools.json` for the desktop tool schemas and `preview.json` for package checksums.
 
 ```sh
 "./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp

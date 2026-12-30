@@ -1,7 +1,7 @@
 const {dialog,Menu}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {visit101}=require('./visit101.cjs');
-module.exports=require('./desktop-textbook.cjs')(101,h=>{
+module.exports=require('./desktop-textbook.mts').default(101,h=>{
   const out=process.env.GEODA_RESULTS;
   const dst=path.join(fs.mkdtempSync(path.join(out,'gml101-')),'Chicago_community_areas.gml');
   return visit101({...h,

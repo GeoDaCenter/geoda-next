@@ -1,2 +1,2 @@
 const {visit57}=require('./visit57.cjs');
-module.exports=require('./desktop-textbook.cjs')(57,visit57);
+module.exports=require('./desktop-textbook.mts').default(57,visit57);

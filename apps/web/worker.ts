@@ -1,26 +1,9 @@
+import {convert} from '../shared/encoding113.ts';
 declare const self: DedicatedWorkerGlobalScope;
 
-// esbuild resolves these CommonJS helpers into the browser worker.
-declare function require(path: '../shared/archive82.cjs'): {
-  readShapeZip(bytes: Uint8Array): Promise<{fields?:Record<string,string>} & Partial<Record<'shp'|'dbf'|'prj'|'cpg',Uint8Array<ArrayBuffer>>>>;
-};
-declare function require(path: '../shared/encoding113.cjs'): {
-  convert(bytes: Uint8Array, encoding:string): Uint8Array<ArrayBuffer>;
-};
+import {readShapeZip} from '../shared/archive82.ts';
 
-interface CoreExports extends WebAssembly.Exports {
-  memory: WebAssembly.Memory;
-  prepare_command(size: number): number;
-  dispatch(headerSize: number): number;
-  selected_slots_len(): number;
-  selected_slots_ptr(): number;
-  association_ptr(): number;
-  arrow_ipc_page(layer: number, offset: number): number;
-  arrow_ipc(layer: number): number;
-  reply_len(): number;
-  reply_ptr(): number;
-  project_bytes(): number;
-}
+import type {CoreExports} from '../shared/core-exports.ts';
 
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
@@ -61,7 +44,7 @@ async function connect() {
     if(set.length===1&&set[0]&&/\.zip$/i.test(set[0].name)){
       const file=set[0];
       if(file.size>64*1024*1024)throw Error('Choose a Shapefile ZIP up to 64 MiB.');
-      const {fields:mapping,...parts}=await require('../shared/archive82.cjs').readShapeZip(new Uint8Array(await file.arrayBuffer()));
+      const {fields:mapping,...parts}=await readShapeZip(new Uint8Array(await file.arrayBuffer()));
       fields=mapping;
       set=Object.entries<Uint8Array<ArrayBuffer>>(parts).map(([ext,bytes])=>new File([bytes],file.name.slice(0,-3)+ext));
     }
@@ -85,7 +68,7 @@ async function connect() {
       const {encoding,...config}=options;
       options=config;
       if(encoding!=='utf-8'){
-        parts[0]=require('../shared/encoding113.cjs').convert(new Uint8Array(parts[0]!),encoding).buffer;
+        parts[0]=convert(new Uint8Array(parts[0]!),encoding).buffer;
         sizes[0]=parts[0]!.byteLength;
       }
     }

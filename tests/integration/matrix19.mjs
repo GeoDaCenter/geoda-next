@@ -7,8 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
-import {drawMatrix,matrixAxis,defaults,maxVariables,stars} from '../../apps/shared/matrix19.mjs';
-import {describe,selection} from '../../apps/shared/plot-geometry.mjs';
+import {drawMatrix,matrixAxis,defaults,maxVariables,stars} from '../../apps/shared/matrix-layout.ts';
+import {describe,selection} from '../../apps/shared/plot-geometry.ts';
 
 const dir=process.argv[2]||'runs/matrix19';
 mkdirSync(dir,{recursive:true});

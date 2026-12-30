@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {calculatorSpec} from './rates19.cjs';
+import {calculatorSpec} from './rateCalculations.ts';
 
 type Lag69Settings = {
   name: string;
@@ -18,10 +18,7 @@ type Lag69Entry = {
   kind: string;
 };
 
-type Lag69Apply = {
-  fields: {values: number[]; integer: boolean; field: string}[];
-  keys: string[];
-};
+type Lag69Apply = import('./table-preview.ts').Write;
 
 type Lag69Client = {
   weights22: import('./tableTypes.ts').TableWeights;
@@ -81,7 +78,7 @@ export function LagFormula69({settings,entry,field}: { settings: Lag69Settings; 
 }
 const fmt=(v: number)=>v==null?'—':String(Number(v.toPrecision(8)));
 export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
-  steps: {settings:import('./Calculator17.tsx').Calculator17Settings;label:string}[];
+  steps: {settings:import('./Calculator17.tsx').Calculator17Settings;label?:string}[];
   apply: Lag69Apply;
   epoch: number|string;
   client: Lag69Client;
@@ -98,7 +95,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
   const [error,fail]=useState('');
   const [page,setPage]=useState(0);
   const step=steps[index];
-  const target=apply.fields?.[index]||apply;
+  const target=apply.fields?apply.fields[index]:apply;
   const first=active.size===1?active.values().next().value:null;
   useEffect(()=>{
     if(!expanded)return;
@@ -121,7 +118,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
       <button type="button" id="lag69-detail" aria-expanded={expanded} onClick={()=>show(!expanded)}>
         {expanded?'▾':'▸'} {tr('Show calculation')}</button>
       {expanded&&steps.length>1&&<select aria-label="Calculation period" id="lag69-period" value={index}
-        onChange={e=>period(+e.target.value)}>{steps.map(({label}: { label: string },i)=><option key={i} value={i}>{label}</option>)}</select>}
+        onChange={e=>period(+e.target.value)}>{steps.map(({label},i)=><option key={i} value={i}>{label}</option>)}</select>}
       {expanded&&<button type="button" id="lag69-current" disabled={first==null} onClick={()=>inspect({slot:first!})}>
         {tr('Use selected row')}</button>}
     </div>

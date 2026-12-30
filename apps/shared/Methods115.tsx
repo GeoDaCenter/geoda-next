@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
-import {affinity115,classicSpecs,compare115} from './spirals115.mjs';
+import {affinity115,classicSpecs,compare115} from './spirals115.ts';
 
 type Methods115Fit = {
   crossing: number[][];
@@ -85,7 +85,7 @@ export function Methods115({data,result:r,params,run,selected,onSelect,agreement
     pending(true);fail('');
     try{
       const graph=affinity115(data.keys.map((_,i)=>fields.map((f: string)=>data.columns[f][i])),params as Parameters<typeof affinity115>[1]);
-      const specs=classicSpecs(fields,params.transform);
+      const specs=classicSpecs(fields,String(params.transform));
       const kmeans=await run(specs.kmeans),pam=await run(specs.pam);
       show({fits:compare115(graph,{kmeans,pam,spectral:r}),points:plot(graph.points),edges:graph.edges.length});
     }catch(e){fail(errorMessage(e))}finally{pending(false)}

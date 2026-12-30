@@ -1,7 +1,7 @@
 // II §§3.4.1–3.4.3 visualization examples on the complete bank sample.
 const assert=require('node:assert/strict');
-const {neighborsOf,bank2013}=require('../../apps/shared/mds36.mjs');
-const {summarizeInput}=require('../../apps/shared/pca35.mjs');
+const {neighborsOf,bank2013}=require('../../apps/shared/mds36.ts');
+const {summarizeInput}=require('../../apps/shared/pca35.ts');
 const {x}=require('./banks17.cjs');
 const {localAnalysis}=require('./local-analysis.cjs');
 const fixture='77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168';

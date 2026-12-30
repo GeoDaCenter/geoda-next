@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arm, advance, inside } from '../../apps/shared/rectangle.mjs';
+import { arm, advance, inside } from '../../apps/shared/rectangle.ts';
 
 test('Reverse drawing, threshold and stable movement from an off-center anchor', () => {
   const g = arm({ pointerId: 7, shiftKey: true }, [250, 200]);

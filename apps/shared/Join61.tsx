@@ -2,18 +2,11 @@ import React,{useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
 
-type Join61Result = {
-  sourceKeys: string[];
-  keys: string[];
-  coverage: {unmatched: string[]};
-  values: number[];
-  fields: {field: string; values: number[]}[];
-  field: string;
-};
+type Join61Result = ReturnType<typeof import('./preview-response.ts').joinResult>;
 
 type Join61Report = {
   unmatched: number[];
-  summary: {unused: number; used: number; repeated: number; pairs: number};
+  summary: undefined|{unused: number; used: number; repeated: number; pairs: number};
   undefinedFields: {field: string; slots: number[]}[];
 };
 
@@ -131,8 +124,8 @@ export function reviewJoin(result: Join61Result){
   if(lookup.size!==result.keys.length||new Set(result.keys).size!==result.keys.length||
       !result.keys.every((k: string)=>lookup.has(k)))throw Error('The source row keys changed.');
   const positions=(keys: string[])=>keys.map((k)=>lookup.get(k)!).sort((a: number,b: number)=>a-b);
-  const unmatched=result.coverage?.unmatched||result.keys.filter((_: unknown,i: number)=>result.values[i]===-1);
-  const undefinedFields=(result.fields||[result]).flatMap(({field,values}: { field: string; values: number[] })=>{
+  const unmatched=result.coverage?.unmatched||result.keys.filter((_: unknown,i: number)=>result.fields[0].values[i]===-1);
+  const undefinedFields=result.fields.flatMap(({field,values})=>{
     const keys=result.keys.filter((_: unknown,i: number)=>values[i]==null);
     return keys.length?[{field,slots:positions(keys)}]:[];
   });

@@ -6,7 +6,7 @@ import {Loadings107} from './Loadings107.tsx';
 import {Reconstruction62} from './Reconstruction62.tsx';
 import React, {useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {pcaReportFile,transformLabels,pc,number,scoreSteps,summarizeInput,reportTables} from './pca35.mjs';
+import {pcaReportFile,transformLabels,pc,number,scoreSteps,summarizeInput,reportTables} from './pca35.ts';
 
 const pct = (n: number) => (100*n).toFixed(2)+'%';
 
@@ -214,7 +214,7 @@ export function PcaResults({epoch,reports,fields,labelFor=f=>f,options,run,fit,r
         <div style={{overflow:'auto',marginBottom:10}}>
           <table aria-label={t(label)}>
             <thead><tr><th scope="col">{t('Variable')}</th>{fields.map((f,i)=><th key={f} scope="col">{pc(i)}</th>)}</tr></thead>
-            <tbody>{rows.map(([name,...values]: [string, number[]])=><tr key={name}>
+            <tbody>{rows.map(([name,...values])=><tr key={name}>
               <th scope="row" style={{textAlign:'left',whiteSpace:'nowrap'}}>{label==='Variance decomposition'?t(name):name}</th>
               {values.map((v,j)=><td key={j} title={String(v)}>{number(v)}</td>)}
             </tr>)}</tbody>

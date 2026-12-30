@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const {readDatabase}=require('../../apps/shared/database-reader.cjs');
-const {bridge,endpoint}=require('../../tools/database-bridge.cjs');
+const {readDatabase}=require('../../apps/shared/database-reader.mts');
+const {bridge,endpoint}=require('../../tools/database-bridge.mts');
 async function main(){
   const user={host:'127.0.0.1',port:'49632',database:'postgres',user:'reader332',password:'fixture-only-332'};
   const read=patch=>readDatabase({...user,...patch});

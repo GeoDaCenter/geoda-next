@@ -1,6 +1,6 @@
 import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
-import {mapEdit,mapStyle} from './palette106.mjs';
+import {mapEdit,mapStyle} from './palette106.ts';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 
 type Association18LayerItem = LegacyRecord & {
@@ -364,7 +364,7 @@ function LayerMenu({menu,pointRadius,layer,source,targetLayer,link,picked,edit,d
 // its thematic legend. A row dialog follows the layer ID across reorderings.
 export function LayerSettings({project,counts,selectionCount,onChange,close,onStyle,layerId,theme}: {
   layerId?: string | number;
-  theme?: {field:string;method:string;k:number};
+  theme?: {field:string;method:string;k:number}&Parameters<typeof mapStyle>[0];
   project: Association18Project;
   counts: Association18CountItem[];
   selectionCount: number | null;

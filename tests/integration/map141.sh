@@ -21,7 +21,7 @@ fi
 trap 'bash tools/cargo.sh build --release --locked' EXIT
 bash tools/cargo.sh build --release --locked --features pixel-probe
 GEODA_BOOK141=1 node_modules/.bin/electron . --link-test --occluded --map-mcp
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-visit141.json" --book141
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-visit141.json" --book141
 node -e '
 const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;

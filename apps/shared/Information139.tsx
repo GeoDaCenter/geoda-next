@@ -1,12 +1,9 @@
+import type {ClusterId} from './validity63.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {information139} from './information139.mjs';
+import {information139} from './mutualInformation.ts';
 
 type Information139Result = import('./Validity22.tsx').Validity22Result;
-
-type Information139AllItem = {
-  contribution: number;
-};
 
 type ObservedCell = {
   i: number;
@@ -28,8 +25,8 @@ function CellTable({r,select}: { r: Information139Result; select: (index: number
   const m=useMemo(()=>information139(r.comparison.counts,bits),[r.comparison.counts,bits]);
   const {origin:a,target:b}=r;
   const now=m.terms[at[0]][at[1]],all=m.terms.flat();
-  const bottom=all.reduce((best: Information139AllItem,c: Information139AllItem)=>best.contribution<c.contribution?best:c);
-  const top=all.reduce((best: Information139AllItem,c: Information139AllItem)=>best.contribution>c.contribution?best:c);
+  const bottom=all.reduce((best,c)=>best.contribution<c.contribution?best:c);
+  const top=all.reduce((best,c)=>best.contribution>c.contribution?best:c);
   const max=Math.max(Math.abs(bottom.contribution),Math.abs(top.contribution),1e-12);
   function inspect(c: ObservedCell,e: React.MouseEvent){
     choose([c.i,c.j]);
@@ -53,7 +50,7 @@ function CellTable({r,select}: { r: Information139Result; select: (index: number
       <strong data-term139="">{fmt(now.contribution)}</strong> {bits?'bits':'nats'}</p>
     <div style={{overflow:'auto',maxHeight:370}}>
       <table className="matrix22">
-        <thead><tr><th>Origin ↓</th>{b.ids.map((id: string,j: number)=><th key={j}>{id}</th>)}<th>Row sum of terms</th></tr></thead>
+        <thead><tr><th>Origin ↓</th>{b.ids.map((id: ClusterId,j: number)=><th key={j}>{id}</th>)}<th>Row sum of terms</th></tr></thead>
         <tbody>{m.terms.map((row: Information139RowItem[],i: number)=><tr key={i}>
           <th><button type="button" data-origin139={i+1} onClick={e=>select(i,null,e)}>{a.ids[i]}</button></th>
           {row.map((c: Information139RowItem)=><td key={c.j} style={{background:tint(c.contribution)}}>

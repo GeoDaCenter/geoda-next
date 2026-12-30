@@ -16,7 +16,7 @@ cmp dist/classroom.html dist/web/classroom.html
 bash tools/cargo.sh build -p geoda-plot-core --example study --release --locked
 node tests/integration/table57.cjs "$out"
 cp docs/next/results/m12/m12-classroom.html "$out/"
-node tests/integration/chrome.cjs "$out/guide.json" --classroom --m12-guide
+node tests/integration/chrome.mts "$out/guide.json" --classroom --m12-guide
 npm run test:maps
 visit(){
   export GEODA_CAPTURE=$(mktemp -d "$out/frames-XXXXXXXX")
@@ -26,7 +26,7 @@ trap 'bash tools/cargo.sh build --release --locked' EXIT
 bash tools/cargo.sh build --release --locked --features pixel-probe
 for batch in 31 106 138; do
   visit "$batch"
-  node tests/integration/chrome.cjs "$out/web-visit$batch.json" "--book$batch"
+  node tests/integration/chrome.mts "$out/web-visit$batch.json" "--book$batch"
   python3 -B "tools/book${batch}_gate.py" "$out" finish
 done
 node tests/integration/project-db.cjs "$out" "$out/web138.gda"

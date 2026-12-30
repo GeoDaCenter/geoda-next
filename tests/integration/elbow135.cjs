@@ -6,7 +6,7 @@ const base={model:'kmeans',k:8,seed:1,x:ref.fields,options:{components:4,transfo
   distance:'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:true}};
 const canonical=v=>v.map(g=>v.indexOf(g));
 (async()=>{
-  const {interval135,table135,refit135,checked135}=await import('../../apps/shared/elbow135.mjs');
+  const {interval135,table135,refit135,checked135}=await import('../../apps/shared/elbowCurve.ts');
   const {r}=check('elbow135',{r:base});
   const rows=table135(r.elbow);
   assert.equal(rows.length,20);

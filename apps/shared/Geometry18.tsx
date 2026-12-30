@@ -2,11 +2,11 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useBrush} from './Brush.tsx';
-import {inside} from './rectangle.mjs';
+import {inside} from './rectangle.ts';
 import menu from './geometry18.json';
 import {PrimControls,PrimLines,primSteps} from './Prim49.tsx';
-import {gwt,mapLayout} from './geometry18.mjs';
-import {shapeFile93} from './shape93.mjs';
+import {gwt,mapLayout} from './geometry-layout.ts';
+import {shapeFile93} from './shape93.ts';
 
 type Geometry18State = LegacyRecord & {
   facet: string;
@@ -21,12 +21,14 @@ type Geometry18State = LegacyRecord & {
 export type GeometryResult = LegacyRecord & {
   columns: string[];
   points: number[][];
-  outlines: number[][][];
-  rings: number[];
-  keys: number[];
+  outlines: number[][][][];
+  rings: number[][][];
+  keys: string[];
+  method: string;
+  epsg: number;
   duplicates: (number | null)[];
   edges: [number, number, number][];
-  identifiers: [string][];
+  identifiers: [string,string[]][];
   band: [number, number, number][];
   areas?: boolean;
   order: number[];
@@ -226,7 +228,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
           <option value={1}>Light</option><option value={1.8}>Normal</option><option value={3.5}>Strong</option>
         </select></label><label>Edge Color<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label>
         <label>ID variable<select id="geometry-id" value={field} onChange={e=>setField(e.target.value)}>
-          {data?.identifiers.map(([f]: [string])=><option key={f}>{f}</option>)}</select></label></>:
+          {data?.identifiers.map(([f])=><option key={f}>{f}</option>)}</select></label></>:
          <><label>Output<select value={action} id="geometry-action" onChange={e=>setAction(e.target.value)}>
             <option value="layer">Save {title}</option>
             {centers?<option value="fields">Add {title} to Table</option>:<option value="duplicates">Save Duplicate IDs to Table</option>}

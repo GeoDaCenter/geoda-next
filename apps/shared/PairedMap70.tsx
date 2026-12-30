@@ -3,10 +3,10 @@ import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useSeed128} from './useSeed128.ts';
-import {randomSeed128} from './preferences128.mjs';
+import {randomSeed128} from './randomization.ts';
 import {layout} from './Connectivity22.tsx';
 import {useMapBrush} from './Brush.tsx';
-import {screen,levels} from './lisa26.mjs';
+import {screen,levels} from './local-inference.ts';
 
 const style=`
 .paired70 header{display:flex;align-items:center;gap:8px;margin:0 0 9px;flex-wrap:wrap}
@@ -69,7 +69,7 @@ type PairedMap70Data = StudyData & {
 };
 
 type PairedMap70Fit = {
-  lisa?: {p: number[]; seed: number; ranges: number; permutations: number};
+  lisa?: import('./local-inference.ts').LocalFit & {p: number[]; seed: number; ranges: number; permutations: number};
   quantile?: {theme: {legend: {label: string; color: string}[]}; classes: number[]};
   field: string;
 };

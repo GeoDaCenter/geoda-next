@@ -34,7 +34,7 @@
 
 ~~~sh
 python3 tests/lessons/check.py "$GEODA_RESULTS" &&
-node tools/classroom.cjs runs/verified-lessons.html "$GEODA_RESULTS/lessons.json"
+node tools/classroom.mts runs/verified-lessons.html "$GEODA_RESULTS/lessons.json"
 ~~~
 
 [验收脚本](../../tests/lessons/check.py) 检查章节顺序和完整性、四份数据摘要、集成测试通过标志、教学报告引用的 M5 摘要、两端选区和箱线图。逐章比对键名、值和数组顺序，浮点参考值保留八位小数，绝对容差 6e-9，相对容差 1e-12。每章再篡改一项实测值，要求 33 个负例都被拒绝。成功时在报告目录生成 `lessons.json`，记录 33 组 `expected` 与 `observed`、覆盖范围和输入证据摘要。旧报告只能复查旧版界面行为，发布前应重新运行两端集成测试。

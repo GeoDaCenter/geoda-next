@@ -1,11 +1,11 @@
 import {errorMessage} from './errorMessage.ts';
-import type {LegacyRecord} from './types.ts';
+import type {Dimensions} from './image33.ts';
 import React,{useState} from 'react';
 import {plotDimensions,ImageDimensions} from './ImageDimensions.tsx';
-import {encodeImage} from './image33.mjs';
+import {encodeImage} from './image33.ts';
 import {plotImage} from './PlotSettings.tsx';
 import {usePlotText} from './locale.tsx';
-import {registerLisaMap} from './lisa-image.mjs';
+import {registerLisaMap} from './lisa-image.ts';
 
 type DegreeImageChart = React.RefObject<SVGSVGElement | null>;
 
@@ -46,7 +46,7 @@ function snapshot(chart: DegreeImageChart){
   root.setAttribute('viewBox','0 0 '+width+' '+y);
   root.setAttribute('width','100%');root.setAttribute('height','100%');
   const body=new XMLSerializer().serializeToString(root);
-  return {width,height:y,encode:(size: LegacyRecord,format: string)=>encodeImage(body,{width:1,height:1},
+  return {width,height:y,encode:(size: Dimensions,format: string)=>encodeImage(body,{width:1,height:1},
     {...size,show:false,x:0,y:0,scale:1},format)};
 }
 

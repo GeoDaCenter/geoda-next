@@ -3,10 +3,10 @@
 // raw event and denominator columns and round-trip one grouped result.
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 const legacy=require('../reference/moran24-legacy.json');
 async function test(){
-  const {seriesPreview,seriesPlan}=await import('../../apps/shared/table32.mjs');
+  const {seriesPreview,seriesPlan}=await import('../../apps/shared/series-preview.ts');
   const study=localAnalysis(process.argv[2],'Oaxaca',legacy);
   const {rows,run,open,send,check,same,write}=study;
   const years=['00','10','20'];

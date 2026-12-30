@@ -1,12 +1,7 @@
-import type {LegacyRecord, SelectSlots} from './types.ts';
+import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {compare55,update55} from './hierarchy55.mjs';
+import {type MergeStep,compare55,update55} from './hierarchy55.ts';
 import {describe} from './Hierarchy18.tsx';
-
-type Compare55Step = {
-  pair: number[];
-  groups: number[][];
-};
 
 type Compare55Result = {
   options: {transform: string; linkage: string; distance: string};
@@ -33,8 +28,8 @@ const rules={
 };
 
 export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
-  step: Compare55Step;
-  next: LegacyRecord;
+  step: MergeStep;
+  next: MergeStep|undefined;
   linkage: string;
   keys: string[];
   onSelect: SelectSlots;

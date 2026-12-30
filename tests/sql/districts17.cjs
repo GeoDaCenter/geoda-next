@@ -1,10 +1,10 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {web}=require('./tools14.cjs');
-const {groups}=require('../../apps/shared/group17.cjs');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {web}=require('./web.mts');
+const {groups}=require('../../apps/shared/aggregate.ts');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const out=process.argv[2];
 const source=JSON.parse(fs.readFileSync('assets/demo/ChicagoCCA.geojson')).features;
 const fields=['2000_POP','2010_POP','TOT_POP'];
@@ -52,7 +52,7 @@ async function exercise(createEngine,createTools,bytes) {
   assert.deepEqual(native.dissolved,expected);
   const total=[1,2,3,4].map(i=>expected.reduce((s,r)=>s+r[i],0));
   assert.deepEqual(total,[77,2895668,2695598,2708500]);
-  const {sqlResult}=await import('../../apps/shared/SqlRows.mjs');
+  const {sqlResult}=await import('../../apps/shared/SqlRows.ts');
   const result=sqlResult({columns:['district','AGG_COUNT',...fields,'__geoda_ids'],rows:native.rows,keys:source.map(f=>f.id)},77);
   assert.equal(result.linked,9);
   assert.deepEqual(result.links.flat().sort((a,b)=>a-b),source.map((_,i)=>i));

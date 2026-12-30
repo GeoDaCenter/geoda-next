@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildView,recordWindow} from '../../apps/shared/workspaceCommands.mjs';
+import {buildView,recordWindow} from '../../apps/shared/workspaceCommands.ts';
 const theme={columns:['a','b','c'],time:{groups:[{fields:['a','b']}]}};
 const build=(fields,opts={})=>buildView({kind:'moranDiff',fields,...opts},null,{theme,rows:30});
 for(const fields of [['a','a'],['a','c'],['c'],[]])assert.throws(()=>build(fields));

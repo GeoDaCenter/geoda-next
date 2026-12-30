@@ -1,15 +1,11 @@
 import type {LegacyRecord} from './types.ts';
-import {matrixOperation} from './matrixOps.mjs';
+import {matrixOperation} from './matrixOps.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 
 type WeightOps39Entry = LegacyRecord & {
   id: string;
   name: string;
-};
-
-type WeightOps39Entries = LegacyRecord & {
-  id: string;
 };
 
 type WeightOps39Params = LegacyRecord & {
@@ -24,7 +20,7 @@ const names={intersection:'Intersection',union:'Union',inclusive:'Make Symmetric
 // active weights when a second (or subsequent) matrix is checked.
 export function WeightOperations({entry,entries,busy,create,selected}: {
   entry: WeightOps39Entry;
-  entries: WeightOps39Entries[];
+  entries: WeightOps39Entry[];
   busy: boolean;
   create: (value: LegacyRecord) => void;
   selected: string[];
@@ -40,12 +36,12 @@ export function WeightOperations({entry,entries,busy,create,selected}: {
     for(let i=2;entries.some(m=>m.name===title);i++)title=stem+'_'+i;
     return title;
   };
-  function derive(operation: string){
+  function derive(operation: keyof typeof names){
     const settings=matrixOperation(operation,[entry.name,...selected],entries);
     create({action:'create',name:name.trim()||suggested(operation),...settings});
   }
-  const action=(id: string,disabled: boolean)=><button id={'ops39-'+id} type="button" disabled={disabled}
-      onClick={()=>derive(id)}>{t(names[id as keyof typeof names])}</button>;
+  const action=(id: keyof typeof names,disabled: boolean)=><button id={'ops39-'+id} type="button" disabled={disabled}
+      onClick={()=>derive(id)}>{t(names[id])}</button>;
   return <fieldset data-weightops39="" disabled={busy}>
     <legend>{t('Weights operations')}</legend>
     {multiple&&<small>{t('Active')} · {entry.name}</small>}

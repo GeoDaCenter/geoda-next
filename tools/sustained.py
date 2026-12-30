@@ -102,7 +102,7 @@ def profile(folder, host, frames, diagnostic):
         require_display()
     output = folder / "trace.json"
     cmd = ([ROOT / "GeoDa Next.command", "--sustained"] if host == "desktop" else
-           ["node", "tests/integration/chrome.cjs", output, "--sustained"])
+           ["node", "tests/integration/chrome.mts", output, "--sustained"])
     env = dict(os.environ, GEODA_OUTPUT=str(output), GEODA_TRIAL=str(folder),
                GEODA_FRAMES=str(frames), GEODA_OCCLUDED=str(int(diagnostic)))
     samples, phases, names = [], {}, {}

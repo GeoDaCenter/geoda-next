@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 const source=require('../reference/weightlab35-legacy.json');
 const out=process.argv[2];
 function close(a,b,tol=.0005){
@@ -119,7 +119,7 @@ close(correlations.ebBlock,.996);
 const differing=mexico.got.k6.matrix.neighbors.filter((row,i)=>row.join()!==mexico.got.k6mean.matrix.neighbors[i].join()).length;
 assert.equal(differing,402);
 async function concepts(){
-  const {rowWeights,secondOrder,longLinks}=await import('../../apps/shared/weightlab35.mjs');
+  const {rowWeights,secondOrder,longLinks}=await import('../../apps/shared/weight-rows.ts');
   const {createHash}=require('node:crypto');
   const hash=m=>createHash('sha256').update(JSON.stringify(m)).digest('hex');
   // Exact six-unit layout in §10.2.1. Rows are indexed from one in the text.

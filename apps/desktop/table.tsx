@@ -1,10 +1,10 @@
-import '../shared/appearance.mjs';
+import '../shared/displayPreference.ts';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { StandaloneGrid } from '../shared/Shape17.tsx';
 import { Grid } from '../shared/Grid.tsx';
-import {readTablePreview} from '../shared/DataTools.mjs';
+import {readTablePreview} from '../shared/table-preview.ts';
 
 type TableOptions = {
   pageFlags?: {keys: string[]; flags: boolean[]};

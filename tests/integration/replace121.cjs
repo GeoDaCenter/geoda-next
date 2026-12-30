@@ -1,8 +1,8 @@
 // Exercise a real numeric target, stale input, reversed results, integer
 // restrictions, explicit confirmation and the previous-column savepoint.
 const assert=require('node:assert/strict');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const fixture='2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d';
 const {rows,send,open,write,check,same,arrow}=localAnalysis(process.argv[2],'ChicagoCCA',
@@ -24,7 +24,7 @@ function verify(id,values){
   same(table.rows,rows.map((r,i)=>table.fields.map(f=>f===field?values[i]:r[f])));
 }
 async function run(db){
-  const {reviewReplacement,replaceEdit}=await import('../../apps/shared/replace121.mjs');
+  const {reviewReplacement,replaceEdit}=await import('../../apps/shared/replacement.ts');
   const api=createTools(db);
   await db.register('geoda',arrow());
   send({op:'brush',brush:{owner:121,phase:'select',mode:'replace',base:'0',slots:[0]}});

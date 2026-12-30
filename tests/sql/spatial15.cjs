@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
-const {web} = require('./tools14.cjs');
+const {web} = require('./web.mts');
 const out = process.argv[2];
 
 async function exercise(createEngine,createTools,ipc) {
@@ -188,8 +188,8 @@ function verify(r,source,reference,aggregate) {
   const aggregation=JSON.parse(read('tests/reference/data14-legacy.json')).results.Guerry;
   assert.equal(createHash('sha256').update(file).digest('hex'),reference.sourceSHA256);
   assert.equal(aggregation.sha256,reference.sourceSHA256);
-  const native=await exercise(require('../../apps/sql/native.cjs').createEngine,
-    require('../../apps/shared/data-tools.cjs').createTools,ipc);
+  const native=await exercise(require('../../apps/sql/native.mts').createEngine,
+    require('../../apps/shared/data-tools.ts').createTools,ipc);
   const nativeErrors=verify(native,source,reference,aggregation.rows);
   const wasm=await web(exercise);
   const webErrors=verify(wasm,source,reference,aggregation.rows);

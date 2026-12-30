@@ -107,7 +107,7 @@ python3 -B tests/reference/regression_parameters.py --report /tmp/parameters.jso
 python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-signatures.json
 ```
 
-The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
+The CI host comparison uses `node tools/regression-hosts.mts --frozen-only`
 for 1,114 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 

@@ -5,7 +5,7 @@ import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from '.
 import {MoranIsolates} from './MoranIsolates.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {randomSeed128} from './preferences128.mjs';
+import {randomSeed128} from './randomization.ts';
 import {useSeed128} from './useSeed128.ts';
 import {Rates132} from './Rates132.tsx';
 import {Periods76} from './Periods76.tsx';
@@ -13,13 +13,13 @@ import {Boundary72,Interpret72} from './Interpret72.tsx';
 import {Inference34} from './Inference34.tsx';
 import {Plot,style} from './Explore.tsx';
 import {Moran24,initial24,Serial24,VariableLists} from './Moran24.tsx';
-import {groupOf,periodLabel,moranPeriods} from './time20.mjs';
+import {groupOf,periodLabel,moranPeriods} from './periods.ts';
 import commands from './commands.json';
 
 import {usePlotText} from './locale.tsx';
 import {plotImage,usePlotPng} from './PlotSettings.tsx';
 import {useDark,paper,darkPaper} from './Appearance.tsx';
-import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,moranRequest,validGeography,validMoranTime} from './moranViews.cjs';
+import {moranColumns,moranOutputs,moranDefaults as defaults,moranSpec,moranRequest,validGeography,validMoranTime} from './moranViews.ts';
 
 export type Moran23Fit = LegacyRecord & {
   z: number[];

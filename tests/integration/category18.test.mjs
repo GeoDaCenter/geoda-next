@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildSync} from 'esbuild';
 import {execFileSync} from 'node:child_process';
-import {fresh,request,seed,existing,nextTitle,palette,saveRequest} from '../../apps/shared/Category18.mjs';
+import {fresh,request,seed,existing,nextTitle,palette,saveRequest} from '../../apps/shared/category-draft.ts';
 
 const theme={x:'housing',y:'sanitation',columns:['housing','sanitation','infra'],field:'sanitation',
   k:5,method:'custom:Custom1',breaks:[.4,.6,.8,.9]};

@@ -3,7 +3,7 @@ import type {LegacyRecord} from './types.ts';
 import {showSqliteMetadata} from './DataPreferences.tsx';
 import {usePlotText} from './locale.tsx';
 import React,{useRef,useState} from 'react';
-import {spatialFiles} from './DataTools.mjs';
+import {spatialFiles} from './table-preview.ts';
 
 export type Database45LayerItem = {
   system: boolean;
@@ -67,7 +67,7 @@ export function initialLayer(layers: Database45LayerItem[]){
 }
 
 export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
-  onPackage: (bytes: BlobPart, layer: string | null, kind: string) => Promise<LegacyRecord | void>;
+  onPackage: (bytes: Uint8Array<ArrayBuffer>, layer: string | null, kind: string) => Promise<LegacyRecord | void>;
   onClose: () => void;
   dbPreset?: string;
   onPractice?: (name: string) => Promise<LegacyRecord | ArrayBuffer | undefined> | void;
@@ -96,6 +96,7 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}: {
     work(true);fail('');
     try{
       if(layer===null){setLayers([]);setFile(null);choose('');}
+      if(!source)throw Error('Choose a database file.');
       const [{bytes}]=await spatialFiles([source]);
       const result=(layer===null&&database?.layers?database:await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.kml$/i.test(source!.name)?'kml':/\.sqlite$/i.test(source!.name)?'sqlite':'gpkg')) as {layers: Database45LayerItem[]}|undefined;
       if(layer===null){

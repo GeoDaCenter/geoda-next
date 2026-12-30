@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState,useEffect,useMemo} from 'react';
-import {plotNumber} from './plot-number.mjs';
+import {plotNumber} from './plot-number.ts';
 import {usePlotText} from './locale.tsx';
 import {Plot,timeBoxInset} from './Explore.tsx';
 
@@ -32,7 +32,7 @@ type TimeBoxSettings = {
   axes: boolean;
   markColor: string;
   fixed: boolean;
-  boxAxis?: ReturnType<typeof import('./plot-number.mjs').plotScale>;
+  boxAxis?: ReturnType<typeof import('./plot-number.ts').plotScale>;
 };
 type BoxSeries = {key: string; series?: (BoxDistribution | null)[]; error?: string};
 

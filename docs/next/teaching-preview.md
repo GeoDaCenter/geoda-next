@@ -90,5 +90,5 @@
 ## 试用范围
 
 - 本版本用于小班试用，尚未完成正式公证、Windows/Linux 桌面验证、24 窗口稳定性验收和真实课堂反馈。请保留原始数据备份。
-- 桌面 MCP 默认关闭。开启后，本机有权限访问接口的客户端可以读取数据、改变选区和编辑表格。需要时从试用包目录执行 `"./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp`，客户端用 Node 24 运行包内 `Contents/Resources/app/tools/map-mcp.cjs` 的绝对路径。支持 WebMCP 的浏览器可直接发现同名工具。试用包根目录的 `tools.json` 列出工具名、参数和类型。
+- 桌面 MCP 默认关闭。开启后，本机有权限访问接口的客户端可以读取数据、改变选区和编辑表格。需要时从试用包目录执行 `"./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp`，客户端用 Node 24 运行包内 `Contents/Resources/app/tools/map-mcp.mts` 的绝对路径。支持 WebMCP 的浏览器可直接发现同名工具。试用包根目录的 `tools.json` 列出工具名、参数和类型。
 - 试用包中的 `preview.json` 列出版本、样例校验值、色带名称和离线资源数量。练习册中的预期值和历史验证记录供核对，实际操作结果取决于数据、选区和参数。

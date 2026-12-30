@@ -1,8 +1,8 @@
 // I §2.4.2 and Fig. 2.21. Its input boxes are empty. Exercise the five
 // Bivariate operators with the Chicago community profile fields.
 const assert=require('node:assert/strict');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const fixture='2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d';
 const {rows,send,open,write,check,same,arrow}=localAnalysis(process.argv[2],'ChicagoCCA',
@@ -17,8 +17,8 @@ function invalid(name,variable,pattern){
   negative.push(name);
 }
 async function run(db){
-  const {formula}=await import('../../apps/shared/Calculator17.mjs');
-  const {resultEdit,resultProblem}=await import('../../apps/shared/result117.mjs');
+  const {formula}=await import('../../apps/shared/calculator-operations.ts');
+  const {resultEdit,resultProblem}=await import('../../apps/shared/result-edit.ts');
   const api=createTools(db);
   await db.register('geoda',arrow());
   send({op:'brush',brush:{owner:117,phase:'select',mode:'replace',base:'0',slots:[0]}});

@@ -2,11 +2,11 @@ import type {OnlineMapProject} from './onlineMap.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {dimensions,sceneImage,svg,uri,placeLegend,legendBox,encodeImage} from './image33.mjs';
+import {dimensions,sceneImage,svg,uri,placeLegend,legendBox,encodeImage} from './image33.ts';
 import {ink,mapStyle,legendLabel,copyPng} from './Map33.tsx';
 import {compactLegend} from './Theme.tsx';
 import {currentFrame} from './onlineMap.tsx';
-import {legendOrder} from './legend34.mjs';
+import {legendOrder} from './legend34.ts';
 
 type MapImage33Theme = import('./Map33.tsx').Map33Theme;
 
@@ -17,10 +17,9 @@ type MapImage33MapItem = {
 
 type MapImageEvent = CustomEvent<string>;
 
-type MapImage33Scene = {
+type MapImage33Scene = import('./image33.ts').ImageSnapshot & {
   name: string;
   project: OnlineMapProject;
-  online?: {bounds: number[]; png: string};
   theme: MapImage33Theme;
 };
 
@@ -52,7 +51,10 @@ export function MapImage33({request,epoch}: { request: () => Promise<LegacyRecor
         const pending=request().then(value=>{
           const scene=value as MapImage33Scene;
           const frame=currentFrame(scene.project);
-          if(frame)scene.online={bounds:frame.bounds,png:(frame.image as HTMLCanvasElement).toDataURL()};
+          if(frame){
+            const [x,y,w,h]=frame.bounds;
+            scene.online={bounds:[x,y,w,h],png:(frame.image as HTMLCanvasElement).toDataURL()};
+          }
           return scene;
         });
         if(e.detail==='copyImage'){
@@ -81,11 +83,11 @@ export function ImageDialog({scene,error,epoch,close}: {
   const [busy,wait]=useState(false),[message,notify]=useState(error);
   const update=(next: LegacyRecord)=>{edit(prev=>({...prev,...next}));notify('')};
   const valid=!!scene&&dimensions(o);
-  const body=useMemo(()=>valid&&sceneImage(scene,o.width,o.height),[scene,valid,o.width,o.height]);
+  const body=useMemo(()=>valid?sceneImage(scene,o.width,o.height):'',[scene,valid,o.width,o.height]);
   const legend=useMemo(()=>scene&&legendFor(scene.theme),[scene]);
   const preview=useMemo(()=>valid&&uri(svg(o.width,o.height,body)),[valid,body,o.width,o.height]);
   const label=useMemo(()=>legend&&uri(svg(legend.width,legend.height,legend.body)),[legend]);
-  const place=valid&&placeLegend(legend,o);
+  const place=valid&&legend&&placeLegend(legend,o);
   useLayoutEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -93,7 +95,7 @@ export function ImageDialog({scene,error,epoch,close}: {
   },[]);
   const name=scene?.name?.replace(/[/\\:\x00-\x1F]/g,'_').replace(/^\.+/,'').slice(0,40)||'Map';
   async function save(copy: boolean){
-    if(!valid||busy)return;
+    if(!valid||busy||!legend)return;
     wait(true);notify('');
     try{
       const promise=encodeImage(body,legend,o,copy?'png':format);

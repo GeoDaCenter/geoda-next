@@ -15,14 +15,14 @@ export GEODA_RESULTS="$out"
 python3 -B tools/classroom_compute.py "$out" --plan
 npm run prepare:data
 npm run build:web
-node apps/sql/build.cjs --native
+node apps/sql/build.mts --native
 bash tools/cargo.sh build --release --locked -p geoda-plot-core --examples
 target/release/examples/arrow_axes assets/demo/Guerry.geojson "$out/Guerry.arrow" >/dev/null
 node tests/integration/samples17.test.cjs "$out"
 for test in sql/selection16 sql/calculator17 sql/merge17 integration/pca17 integration/contributions17 sql/districts17 integration/mds17 integration/neighbors17; do
   node "tests/$test.cjs" "$out"
 done
-for test in sql/export17.cjs integration/brush17-wasm.mjs integration/geometry18.mjs sql/assign18.cjs integration/sne18.cjs; do
+for test in sql/export17.mts integration/brush17-wasm.mjs integration/geometry18.mjs sql/assign18.cjs integration/sne18.cjs; do
   node "tests/$test" "$out"
 done
 GEODA_THEME18_BUILT=1 node tests/integration/themes18.mjs "$out"
@@ -112,17 +112,17 @@ if [[ ${1:-} == --ui || ${1:-} == --ui-occluded ]]; then
     env "$1=1" GEODA_CAPTURE="$capture" node_modules/.bin/electron . --link-test ${desktop_flag:+"$desktop_flag"}
   }
   run_visit GEODA_SELECTION16
-  node tests/integration/chrome.cjs "$out/web-selection16.json" --selection16
+  node tests/integration/chrome.mts "$out/web-selection16.json" --selection16
   batches=$(node -p 'require(process.argv[1]).join(" ")' "$out/planned-lessons.json")
   for n in $batches; do
     if [[ $n == 19 ]]; then
-      node tests/integration/chrome.cjs "$out/association18.json" --association18
+      node tests/integration/chrome.mts "$out/association18.json" --association18
     elif [[ $n == 20 ]]; then
-      node tests/integration/chrome.cjs "$out/web-rates19.json" --rates19
-      node tests/integration/chrome.cjs "$out/web-multivariate20.json" --multivariate20
+      node tests/integration/chrome.mts "$out/web-rates19.json" --rates19
+      node tests/integration/chrome.mts "$out/web-multivariate20.json" --multivariate20
     fi
     run_visit "GEODA_BOOK$n"
-    node tests/integration/chrome.cjs "$out/web-visit$n.json" "--book$n"
+    node tests/integration/chrome.mts "$out/web-visit$n.json" "--book$n"
     if [[ $n == 138 ]]; then
       node tests/integration/project-db.cjs "$out" "$out/web138.gda"
       GEODA_RETURN138=1 run_visit GEODA_BOOK138

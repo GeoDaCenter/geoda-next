@@ -12,7 +12,7 @@
 
 在已安装依赖、Rust Wasm 目标和 Chrome 的 Mac 上运行 `npm run verify`。可通过环境变量 `CHROME_BIN` 指定 Chrome 路径。保持屏幕解锁，显示设置见[主说明](../../README.md)。[串行脚本](../../tests/integration/verify.sh)为每次运行生成独立目录 `runs/parity-*`。任何上游失败都会阻止后续阶段。只想核对正确性时使用 `npm run test:parity`。
 
-- [桌面回放](../../tools/link.cjs)走原生指针逻辑与真实 React 事件，检查窗口编号、DOM、选区及 Metal 纹理。操作通过应用内事件回放，系统文件选择器和物理鼠标延迟不在验证范围内。
+- [桌面回放](../../tools/link.mts)走原生指针逻辑与真实 React 事件，检查窗口编号、DOM、选区及 Metal 纹理。操作通过应用内事件回放，系统文件选择器和物理鼠标延迟不在验证范围内。
 - [Chrome 回放](../../tests/integration/browser.ts)用隔离配置、本机临时服务器和单独的测试入口加载实际工作区。检查 Wasm 计算、DOM、GPU 纹理和控件。生产构建不包含测试上报逻辑。
 - [对照程序](../../tests/integration/compare.cjs)要求 24 个指定步骤齐全。每步严格比较排序后的全部行键、修订号、8 箱总量及选中量、极值、三组 OLS 系数、分类断点、每行颜色、字段名、图例和频数。另从源属性用独立两遍算法计算 OLS，误差上限为 1e-9 × max(1, |参考值|)。退化回归结果为 null。像素按每个省的内部点、未遮挡的散点和柱高核对，不要求底图与字体一致。
 

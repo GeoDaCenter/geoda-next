@@ -14,14 +14,14 @@ Natural Earth fills gaps while tiles load or the network is unavailable. Exports
 
 ## Connect a trusted client
 
-Desktop MCP is opt-in. From a built checkout start `npm run start:maps` or `"./GeoDa Next.command" --map-mcp`. Use Node 24 and replace the example path with the absolute path to [map-mcp.cjs](../../tools/map-mcp.cjs). Choose the configuration format used by your client.
+Desktop MCP is opt-in. From a built checkout start `npm run start:maps` or `"./GeoDa Next.command" --map-mcp`. Use Node 24 and replace the example path with the absolute path to [map-mcp.cjs](../../tools/map-mcp.mts). Choose the configuration format used by your client.
 
 ```json
 {
   "mcpServers": {
     "geoda-next": {
       "command": "node",
-      "args": ["/path/to/geoda-next/tools/map-mcp.cjs"]
+      "args": ["/path/to/geoda-next/tools/map-mcp.mts"]
     }
   }
 }
@@ -30,7 +30,7 @@ Desktop MCP is opt-in. From a built checkout start `npm run start:maps` or `"./G
 ```toml
 [mcp_servers.geoda-next]
 command = "node"
-args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
+args = ["/path/to/geoda-next/tools/map-mcp.mts"]
 ```
 
 The adapter uses a private local Unix socket. Other local processes with access to that directory can also call the tools. Set `GEODA_MAP_PID` when several enabled instances are running. Quit the app to stop the connection. A client can inspect attributes, edit cells, change selections and manage analysis windows. Save the project in the application to keep changes.
@@ -188,7 +188,7 @@ Build both hosts, then run `npm run test:maps`. Focus on a single case with `GEO
 
 ## Tool reference
 
-The table follows the [shared registration code](../../apps/shared/mapCommands.mjs) and [workspace definitions](../../apps/shared/workspaceCommands.mjs). The connected client's schema gives the complete argument types and allowed values. Only `geoda_map_window` is web-specific.
+The table follows the [shared registration code](../../apps/shared/mapCommands.ts) and [workspace definitions](../../apps/shared/workspaceCommands.ts). The connected client's schema gives the complete argument types and allowed values. Only `geoda_map_window` is web-specific.
 
 | Tool | Required arguments | Purpose |
 |---|---|---|

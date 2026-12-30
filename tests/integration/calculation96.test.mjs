@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {profile96} from '../../apps/shared/calculation96.mjs';
+import {profile96} from '../../apps/shared/calculationProfile.ts';
 
 const date={mode:'date',datePart:'Hour'};
 const sample={sourceKeys:['a','b','c','d'],keys:['a','d','b','c'],values:[0,12,null,0]};

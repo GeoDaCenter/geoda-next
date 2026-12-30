@@ -19,7 +19,7 @@
 |自动化|Cheat Sheet 61 条入口映射到可用分析、地图类型或工具。包内 86 个 MCP 工具与 WebMCP 共用参数定义，Web 另有 geoda_map_window。注册检查使用测试容器，具体调用见各阶段。|
 |课堂试用包|1.30 验收 18 个项目在每端共 32 个分析与联动窗口。[项目记录](results/teaching-preview/projects.json)和[连续切层记录](results/teaching-preview/lesson45.json)各保存两端深比较一致后的单份数据。1.31 验收 45 轮连续操作。[试用清单](results/teaching-preview/preview.json)和[断网恢复](results/teaching-preview/offline.json)对应同一个 Web 构建。|
 
-运行 `node tools/teaching-audit.cjs` 可检查入口与教材记录，追加试用目录可比对工具目录、双语讲义中的项目名、项目摘要和 Web 资源。该命令不启动应用。实际开窗检查见[仓库说明](../../README.md)。
+运行 `node tools/teaching-audit.mts` 可检查入口与教材记录，追加试用目录可比对工具目录、双语讲义中的项目名、项目摘要和 Web 资源。该命令不启动应用。实际开窗检查见[仓库说明](../../README.md)。
 
 **已知差异与范围**　19.3.6 记录旧版 t-SNE 编译选项对 ItalyBanks 的影响和 Oaxaca 界面轨迹未对齐的情况。3.12 用模拟屏幕验证拔屏回落，实体双屏和物理触控板未实测。数据库测试有本机 PostgreSQL / PostGIS 证据，未完成 MySQL / Oracle 实例验证。KML 仅支持 1.8 等条目所列输入。试用包使用临时签名，未公证。Windows / Linux、24 窗压力与真实课堂反馈未纳入本次试用验收。
 
@@ -176,7 +176,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |Assoc. Var.、Breaks、Categories、Color Scheme、Automatic Labels、断点单选与滑块|用 0.4、0.6、0.8、0.9 分五类，sanitation 得 0、75、95、12、2，改用 infra 得 16、139、28、1、0。断点无序时禁用应用。保留空类，预览按区间宽度绘制，缺失值单列在图例|
 |Save Categories to Table|编辑器将当前预览按键写入新列。主地图仍可显示 sanitation，写入 infra 的类别。Guerry 单独验证 DuckDB 项目，重开后命名方案、三类计数 23、39、23、颜色与标签、图例、状态栏和选择工具均恢复|
 
-对照脚本见 `tests/integration`。以下各行分别使用桌面驱动 `desktop-visit143.cjs` 和 Chromium 驱动 `chrome.cjs`，在 JSON 输出路径后加对应参数。Desktop 通过本机 MCP 套接字，Web 通过注册的 WebMCP 工具操作。
+对照脚本见 `tests/integration`。以下各行分别使用桌面驱动 `desktop-visit143.cjs` 和 Chromium 驱动 `chrome.mts`，在 JSON 输出路径后加对应参数。Desktop 通过本机 MCP 套接字，Web 通过注册的 WebMCP 工具操作。
 
 |Desktop|Web|本次证据目录|
 |---|---|---|
@@ -2357,7 +2357,7 @@ Next 保留默认只列空间图层，可在偏好设置和当前连接中显示
 
 ### 1.31　连续课堂切层与表格撤销 · 阶段 526
 
-阶段 510 的双端驱动增加可选的完整连续运行模式。设置 GEODA_LESSON_CYCLES=45，Electron 使用 desktop-visit143.cjs 和 --phase510，Chrome 使用 GEODA_HEADLESS=1、chrome.cjs 和 --book510。不设置轮数时仍只重建第 44、45 轮。按旧版切层与选择行为、教材时间和多变量练习复核，前序见 1.15、1.29。
+阶段 510 的双端驱动增加可选的完整连续运行模式。设置 GEODA_LESSON_CYCLES=45，Electron 使用 desktop-visit143.cjs 和 --phase510，Chrome 使用 GEODA_HEADLESS=1、chrome.mts 和 --book510。不设置轮数时仍只重建第 44、45 轮。按旧版切层与选择行为、教材时间和多变量练习复核，前序见 1.15、1.29。
 
 - 本次从第 1 轮开始，保留同一个工作区，每次复查绘制前等待 1 秒。两端各 1,268 条固定命令，90 次窗口恢复，135 次切期，累计选中 225 行次，45 次编辑撤销，135 次拒绝旧请求。第 1,244 条切回 Oaxaca 后的首次读取成功。最后在同层读取时更换选区，两端均拒绝版本 0 → 1 的混合结果，随后行键为 01 / 02 / 03。
 - runs/phase481/src/runs/phase526 下 desktop.json 与 web.json 完整对象深比较通过，含 90 次版本转换与各年分类数。历史错误没有复现，旧日志不足以归因。此项只验连续课堂操作，未测 24 窗并发或整天无人值守。

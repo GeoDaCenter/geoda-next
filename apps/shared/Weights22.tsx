@@ -3,14 +3,14 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {kernelNames,bandwidthNames} from './kernel22.mjs';
+import {kernelNames,bandwidthNames} from './kernel22.ts';
 import {WindowFrame} from './WindowFrame.tsx';
 import {ConnectivityMenu} from './LisaConnectivity.tsx';
-import {connectivityDisplay} from './view-state.cjs';
+import {connectivityDisplay} from './view-state.ts';
 import {useDegreeImage} from './DegreeImage.tsx';
 import {ConnectivitySave} from './ConnectivitySave.tsx';
 import {Connectivity22} from './Connectivity22.tsx';
-import {periodLabel} from './time20.mjs';
+import {periodLabel} from './periods.ts';
 import {BlockFields,Distance22,distanceProblem} from './Distance22.tsx';
 import {Advanced22} from './Advanced22.tsx';
 import {Isolates} from './Neighbors32.tsx';
@@ -19,7 +19,7 @@ import {WeightsId} from './WeightsId.tsx';
 import {WeightsFile32} from './WeightsFile32.tsx';
 
 import {Components120,Threshold120} from './Threshold120.tsx';
-import {automatic120,units120} from './components120.mjs';
+import {automatic120,units120} from './components120.ts';
 
 type Weights22Entry = LegacyRecord & {
   params: LegacyRecord & {
@@ -69,7 +69,7 @@ type Weights22Matrix = {neighbors: number[][]; values: number[][]};
 type Weights22Plan = LegacyRecord & {
   dependents: Weights22DependentItem[];
   name: string;
-  closeWindows: number;
+  closeWindows: string[];
 };
 
 type Weights22DependentItem = LegacyRecord & {
@@ -183,7 +183,7 @@ function Properties({entry,matrix,epsg,time}: {
   };
   return <dl className="wm-summary">
     {Object.entries(fields).map(([k,v])=><React.Fragment key={k}>
-      <dt>{t(k)}</dt><dd data-property={k}>{['Metric','Distance units'].includes(k)?t(v):v}</dd>
+      <dt>{t(k)}</dt><dd data-property={k}>{typeof v==='string'&&['Metric','Distance units'].includes(k)?t(v):v}</dd>
     </React.Fragment>)}
   </dl>;
 }

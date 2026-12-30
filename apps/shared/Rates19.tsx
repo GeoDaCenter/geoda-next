@@ -2,22 +2,22 @@ import type {AnalysisToolOptions, AnalysisToolAnalysisResult} from './AnalysisTo
 import {errorMessage} from './errorMessage.ts';
 import type {SelectionMode, LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useRef,useState} from 'react';
-import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
-import {defaults,analysisOptions,analysisSpec} from './analysisViews.cjs';
+import {rateFields,rateTools,rateRows,saveRates} from './rateCalculations.ts';
+import {rateDefaults,analysisOptions,analysisSpec} from './analysisViews.ts';
 import {CoDialog} from './CoFields.tsx';
 import {MapCategoryDialog} from './Category18.tsx';
-import {types} from './classicMaps.cjs';
+import {types} from './classicMaps.ts';
 import {RateWeights22} from './Lag22.tsx';
 import {usePlotText} from './locale.tsx';
 import {VariableColumn} from './VariableColumn.tsx';
-import {groupOf} from './time20.mjs';
-import {palette} from './palette106.mjs';
+import {groupOf} from './periods.ts';
+import {palette} from './palette106.ts';
 import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.tsx';
 import {RateSteps32} from './RateSteps32.tsx';
 import {RatePair64,pairStyle64} from './RatePair64.tsx';
 import {Pair124,PairControls124} from './Pair124.tsx';
-import {comparisonSpec124} from './rates124.mjs';
+import {comparisonSpec124} from './rates124.ts';
 
 export type Rates19Result = React.ComponentProps<typeof Pair124>['result'] & {
   values: number[];
@@ -65,7 +65,7 @@ type Rates19Source = {
 };
 
 type Rates19RatePeriods = {
-  conflicts?: number[];
+  conflicts?: string[];
   missingPeriods: {slot: number; period: number}[];
 };
 
@@ -163,13 +163,13 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
 }){
   const t=usePlotText(),ref=useRef<HTMLDialogElement>(null);
   const [fields,choose]=useState(current);
-  const [draft,edit]=useState({...defaults[kind as keyof typeof defaults],scale,weightsName,naturalBreaks:'classic'});
+  const [draft,edit]=useState({...rateDefaults[kind],scale,weightsName,naturalBreaks:'classic'});
   const [busy,wait]=useState(false),[error,fail]=useState('');
-  const local=Object.hasOwn(defaults[kind as keyof typeof defaults],'weightsName');
+  const local=Object.hasOwn(rateDefaults[kind],'weightsName');
   const {classification,classes,naturalBreaks}=draft;
   const variable=kind!=='risk'&&['geoquantile','geojenks','geoequal','quantile'].includes(classification);
   const same=fields[0]===fields[1];
-  const change=(patch: LegacyRecord)=>{fail('');edit((old: LegacyRecord)=>({...old,...patch}))};
+  const change=(patch: LegacyRecord)=>{fail('');edit(old=>({...old,...patch}))};
   React.useLayoutEffect(()=>{
     const el=ref.current!;el.showModal();
     return ()=>el.close();
@@ -194,7 +194,7 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
         {local&&<RateWeights22 names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
         <RateSettings cases={[]} {...{kind,classification}}
           change={v=>change({classification:v})}
-          naturalBreaks={classification==='geojenks'?naturalBreaks:null} setSolver={v=>change({naturalBreaks:v})}/>
+          naturalBreaks={classification==='geojenks'?naturalBreaks:undefined} setSolver={v=>change({naturalBreaks:v})}/>
         {kind!=='risk'&&<div className="rate-variables">
           <label>{t('Rate multiplier')}<input data-setting="scale" required type="number" min="0.00000001" max="1000000000000" step="any"
             value={draft.scale} onChange={e=>change({scale:e.target.value})}/></label>
@@ -512,7 +512,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
       {failedPeriod!==undefined&&<span>{t('Could not calculate this period. Keeping the previous rate.')} · {time.labels[failedPeriod]}</span>}
       {!!ratePeriods.conflicts?.length&&<span>{t('The same variable would be used twice. Keeping the previous rate.')}</span>}
       {!!ratePeriods.missingPeriods.length&&<span>{t('No variable for this period')} · {ratePeriods.missingPeriods.map(({slot,period}: { slot: number; period: number })=>
-        groupOf(time,fields[slot]).name+' ('+time.labels[period]+')').join(', ')}</span>}
+        groupOf(time,fields[slot])?.name+' ('+time.labels[period]+')').join(', ')}</span>}
     </div>}
     <div onContextMenu={context}>
       <div className="rate-host">

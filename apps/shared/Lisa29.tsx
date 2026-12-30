@@ -2,8 +2,8 @@ import type {LegacyRecord, StudyData} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {VariablePicker} from './VariablePicker.tsx';
 import {usePlotText} from './locale.tsx';
-import {quantileOptions} from './view-state.cjs';
-import {expandedColumns,groupOf,periodLabel} from './time20.mjs';
+import {quantileOptions} from './view-state.ts';
+import {expandedColumns,groupOf,periodLabel} from './periods.ts';
 
 export type Lisa29Data = StudyData & {
   x: string;
@@ -97,7 +97,7 @@ function BinaryColumn({names,field,time,index,onChange}: {
         if(group)onChange(group.fields[period]);
       }}>
         {time.labels.map((label: string,i: number)=>{
-          const value=group?.fields[i],disabled=!!group&&!allowed.has(value);
+          const value=group?.fields[i],disabled=!!group&&(!value||!allowed.has(value));
           return <option key={i} value={i} disabled={disabled}>
             {disabled?label+' · '+t(value?'Not binary':'<placeholder>'):label}
           </option>;

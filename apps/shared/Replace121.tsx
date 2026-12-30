@@ -25,17 +25,7 @@ type Replace121FilterItem = {
   name: string;
 };
 
-type Replace121Review = {
-  changed: number;
-  cleared: number;
-  filled: number;
-  missing: number;
-  field: string;
-  group?: number;
-  before: number[];
-  integer: boolean;
-};
-
+type Replace121Review = import('./replacement.ts').Review;
 
 export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
   columns: Replace121ColumnItem[];

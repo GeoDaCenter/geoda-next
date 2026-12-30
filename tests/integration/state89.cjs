@@ -4,12 +4,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
-const {shapefile}=require('../../apps/shared/export-shape17.cjs');
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
-const {wkt,parseCRS}=require('../../apps/shared/export-crs17.cjs');
+const {shapefile}=require('../../apps/shared/export-shape17.ts');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
+const {wkt,parseCRS}=require('../../apps/shared/export-crs17.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {createTools}=require('../../apps/shared/data-tools.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {createTools}=require('../../apps/shared/data-tools.ts');
 const out=process.argv[2];
 const src=name=>JSON.parse(fs.readFileSync('assets/demo/'+name+'.geojson')).features;
 const fixtures={
@@ -65,8 +65,8 @@ function compare(ref,result){
   return {vertices,max};
 }
 async function run(db){
-  const {readExtent}=await import('../../apps/shared/Bounds77.mjs');
-  const {coordinateError}=await import('../../apps/shared/Shape17.mjs');
+  const {readExtent}=await import('../../apps/shared/Bounds77.ts');
+  const {coordinateError}=await import('../../apps/shared/shape-input.ts');
   const cars=engine('Carjackings'),cca=engine('ChicagoCCA');
   const parts=await readShapeZip(zip);
   const extent=await readExtent([new File([zip],'Cars89.zip')]);

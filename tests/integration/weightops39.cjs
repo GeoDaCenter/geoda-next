@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 const ref=require('../reference/weightlab35-legacy.json');
 const out=process.argv[2];
 const model=localAnalysis(out,'ItalyBanks',{fixture:ref.ItalyBanks.fixture,revision:ref.revision});

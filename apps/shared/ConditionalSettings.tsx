@@ -15,7 +15,7 @@ export type ConditionalSettingsResult = {
     fit: ConditionalSettingsFit;
     bins: number[][];
     box: Record<string, number> & ConditionalSettingsBox;
-    curve: LegacyRecord;
+    curve: number[];
   }[];
   cols: number[];
   rows: number[];
@@ -24,8 +24,8 @@ export type ConditionalSettingsResult = {
   color: {theme: {legend: {label: string; count: number}[]}; classes: number[]};
   edges: number[];
   peak: number;
-  horizontalDividers: number;
-  verticalDividers: number;
+  horizontalDividers: number[];
+  verticalDividers: number[];
 };
 
 type ConditionalSettingsLayout = {
@@ -35,10 +35,12 @@ type ConditionalSettingsLayout = {
 };
 
 type ConditionalSettingsFit = {
+  intercept:{value:number};
   slope: {value: number; p: number};
 };
 
 type ConditionalSettingsBox = {
+  min:number;max:number;mean:number;q1:number;q3:number;iqr:number;
   median: number;
 };
 

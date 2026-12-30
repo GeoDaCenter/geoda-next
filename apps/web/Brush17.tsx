@@ -1,6 +1,6 @@
 import React,{useLayoutEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
-import {popupTemplate} from '../shared/Brush17.cjs';
+import {popupTemplate} from '../shared/brush-menu.ts';
 
 import {useLanguage,usePlotText} from '../shared/locale.tsx';
 

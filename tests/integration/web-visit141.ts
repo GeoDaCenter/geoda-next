@@ -1,9 +1,9 @@
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {exercise} from './web-textbook.ts';
 import {visit141} from './visit141.cjs';
-import {repeatLesson} from './lesson-session.cjs';
+import {repeatLesson} from './lesson-session.mts';
 import {workspaceExercise} from './workspace-automation.cjs';
-import {allTools} from '../../apps/shared/mapCommands.mjs';
+import {allTools} from '../../apps/shared/mapCommands.ts';
 import {calls,validate} from './map-automation.cjs';
 
 type WebVisit141Workspace = LegacyRecord & {
@@ -11,7 +11,7 @@ type WebVisit141Workspace = LegacyRecord & {
 };
 
 
-exercise(async (h: LegacyRecord)=>{
+exercise(async h=>{
   const host=document.modelContext;
   const tools=await host!.getTools();
   const states=[];

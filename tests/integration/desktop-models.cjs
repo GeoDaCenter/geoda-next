@@ -5,7 +5,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const drive = require('./drive-models.cjs');
-const { witnesses } = require('../../tools/witness.cjs');
+const { witnesses } = require('../../tools/witness.mts');
 module.exports = async ({
   getState,
   getToolbar,

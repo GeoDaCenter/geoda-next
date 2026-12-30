@@ -7,10 +7,10 @@ const path=require('node:path');
 const os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
-const {createEngine}=require('../../apps/sql/native.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
 const shared=path.resolve(process.env.GEODA_SELECTION_STAGE||'.','apps/shared');
-const {createTools}=require(path.join(shared,'data-tools.cjs'));
-const {createSession}=require(path.join(shared,'sql-client.cjs'));
+const {createTools}=require(path.join(shared,'data-tools.ts'));
+const {createSession}=require(path.join(shared,'sql-client.ts'));
 const out=process.argv[2];
 
 function legacy(rows) {
@@ -77,7 +77,7 @@ int main(){
 }
 
 (async()=>{
-  const {combineSelection:combine}=await import(path.join(shared,'selection16.mjs'));
+  const {combineSelection:combine}=await import(path.join(shared,'selectionReport.ts'));
   const e=await createEngine();
   const tools=createTools(e);
   const props=JSON.parse(fs.readFileSync('assets/demo/Guerry.geojson')).features.map(f=>f.properties);

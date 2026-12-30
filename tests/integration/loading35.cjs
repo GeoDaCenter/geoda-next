@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {x}=require('./banks17.cjs');
-const {reportText,scoreSteps,summarizeInput}=require('../../apps/shared/pca35.mjs');
+const {reportText,scoreSteps,summarizeInput}=require('../../apps/shared/pca35.ts');
 const fixture='77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168';
 const engine=localAnalysis(process.argv[2],'ItalyBanks',{fixture});
 const {check,rows,write,send}=engine;

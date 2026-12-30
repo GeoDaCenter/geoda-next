@@ -2,12 +2,12 @@ const assert=require('node:assert/strict');
 const ref=require('../reference/pooled131-legacy.json');
 const src=require('../reference/validity22-legacy.json');
 const engine=require('./local-analysis.cjs').localAnalysis(process.argv[2],'Ceara',{fixture:ref.sha256,revision:ref.revision});
-const {calculatorSpec}=require('../../apps/shared/rates19.cjs');
+const {calculatorSpec}=require('../../apps/shared/rateCalculations.ts');
 const {rows,send,run,check,write}=engine;
 const close=(a,b,eps=1e-10)=>assert(Number.isFinite(a)&&Math.abs(a-b)<eps);
 const recipe=(x,y)=>calculatorSpec({op:'rate',x,y,scale:100000});
 (async()=>{
-  const {pooled131,rateColumns131}=await import('../../apps/shared/pooled131.mjs');
+  const {pooled131,rateColumns131}=await import('../../apps/shared/pooledRates.ts');
   const specs={raw:recipe('zik_1q','pop_zikv')};
   for(const target of ['skater','redcap'])specs[target]={model:'cluster_tool',method:'validity22',x:src.fields,options:{origin:'schc',target,k:12}};
   const fits=check('pooled131',specs),keys=fits.raw.keys;

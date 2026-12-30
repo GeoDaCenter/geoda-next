@@ -2,7 +2,7 @@ import type {Neighbor28Config} from './Neighbor28.tsx';
 import type {SelectSlots, RunModel} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useState,useMemo} from 'react';
-import {screen} from './lisa26.mjs';
+import {screen} from './local-inference.ts';
 import {Knn28} from './Neighbor28.tsx';
 
 type Cross92Result = {
@@ -20,7 +20,7 @@ type Cross92Knn = Neighbor28Config & {
   k: number;
 };
 
-type Cross92Reference = {
+type Cross92Reference = import('./local-inference.ts').LocalFit & {
   inference: {tested: number};
   labels: string[];
 };

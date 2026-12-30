@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bubbleScene} from '../../apps/shared/multiview20.mjs';
+import {bubbleScene} from '../../apps/shared/multiview20.ts';
 
 test('GeoDa Bubble Chart uses five intervals and can include a sixth (Oaxaca)',()=>{
   const labels=[];

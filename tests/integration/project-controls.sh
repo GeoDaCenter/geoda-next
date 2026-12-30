@@ -6,9 +6,9 @@ mkdir -p runs
 out="$(mktemp -d "$PWD/runs/controls-XXXXXXXX")"
 echo "Project controls evidence in $out"
 node_modules/.bin/electron tests/integration/desktop-visit143.cjs "$out/desktop.json"
-node tests/integration/chrome.cjs "$out/web.json" --book143
+node tests/integration/chrome.mts "$out/web.json" --book143
 node_modules/.bin/electron tests/integration/desktop-visit143.cjs "$out/save-desktop.json" --save-restore
-node tests/integration/chrome.cjs "$out/save-web.json" --book144
+node tests/integration/chrome.mts "$out/save-web.json" --book144
 node - "$out" <<'JS'
 const assert=require('node:assert/strict');
 for(const prefix of ['','save-']){

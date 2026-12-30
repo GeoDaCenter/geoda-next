@@ -1,24 +1,15 @@
 import type {LegacyRecord, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useMemo,useState} from 'react';
-import {rankTests,classTable,comparisonValues} from './comparison46.mjs';
+import {type ComparisonSide,type ClassView,rankTests,classTable,comparisonValues} from './local-comparison.ts';
 
 type Comparison46Result = {
-  inference: Record<string, number> & {joinPopulation?: number; fdr: number};
+  inference: Record<string, number> & {tested:number;alpha:number;bonferroni:number;joinPopulation?: number; fdr: number};
   p: number[];
 };
 
-type ComparisonSide = {
-  keys: string[];
-  result: {fields: string[]; extra?: {label: string}[]};
-  view: {legends: Record<string, {i: number; label: string}[]>};
-};
 type Comparison46Pair = {left: ComparisonSide; right: ComparisonSide; type: string};
 
-
-type InferenceCutoff = {
-  cutoff: number;
-};
 
 const fmt=(x: number)=>String(+x.toPrecision(7));
 const colors={alpha:'Unadjusted',bonferroni:'Bonferroni',fdr:'FDR'};
@@ -106,7 +97,7 @@ function ComparisonRows({pair,selected,onSelect}: { pair: Comparison46Pair; sele
   const {left,right,type}=pair;
   const [start,seek]=useState(0);
   const at=Math.min(start,Math.floor((selected.length-1)/25)*25);
-  const number=(v: number)=>Number.isFinite(v)?fmt(v):'—';
+  const number=(v: number|null|undefined)=>v!=null&&Number.isFinite(v)?fmt(v):'—';
   const sides=[left,right];
   return <details>
     <summary>Inspect selected records ({selected.length})</summary>
@@ -141,8 +132,8 @@ function ComparisonRows({pair,selected,onSelect}: { pair: Comparison46Pair; sele
 }
 
 export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='cluster',pair}: {
-  a: InferenceCutoff;
-  b: InferenceCutoff;
+  a: ClassView;
+  b: ClassView;
   selected: number[];
   onSelect: SelectSlots;
   leftTitle: string;
@@ -169,7 +160,7 @@ export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='c
         {row.map((slots: number[],j)=>cell(slots,i+'-'+j))}
         {cell(row.flat(),i+'-all')}
       </tr>)}
-      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row: number[])=>row[j]),'all-'+j))}
+      <tr><th>Total</th>{right.map((_: unknown,j: number)=>cell(cells.flatMap((row)=>row[j]),'all-'+j))}
         {cell(cells.flat(2),'all-all')}</tr>
       </tbody>
     </table>

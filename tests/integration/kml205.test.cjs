@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {kml}=require('../../apps/sql/kml205.cjs');
+const {kml}=require('../../apps/sql/kml205.ts');
 const read=body=>JSON.parse(kml(Buffer.from('<kml><Document>'+body+'</Document></kml>')).geojson).features;
 const ring=(where,points)=>'<'+where+'BoundaryIs><LinearRing><coordinates>'+points+'</coordinates></LinearRing></'+where+'BoundaryIs>';
 const poly='<Polygon>'+ring('outer','0,0 4,0 4,4 0,4 0,0')+ring('inner','1,1 1,2 2,2 2,1 1,1')+'</Polygon>';
@@ -14,7 +14,7 @@ for(const bad of ['<NetworkLink/>','<LineString/>','<ExtendedData><SchemaData sc
 for(const coords of ['1,','1,93','-183,1','0,NaN','0,1 2,3'])assert.throws(()=>read('<Placemark>'+point.replace('0,0',coords)+'</Placemark>'));
 assert.throws(()=>kml(Buffer.from('<!DOCTYPE kml><kml><Placemark>'+point+'</Placemark></kml>')));
 assert.throws(()=>read('<Placemark>'+poly.replace('0,4 0,0','0,4')+'</Placemark>'));
-import('../../apps/shared/data32.mjs').then(({datasetFiles})=>{
+import('../../apps/shared/datasetFiles.ts').then(({datasetFiles})=>{
   assert.deepEqual(datasetFiles([{name:'areas.KML'}]),[{name:'areas.KML'}]);
   assert.throws(()=>datasetFiles([{name:'a.kml'},{name:'b.kml'}]));
   console.log('PASS KML rings, keys, drop validation and invalid documents');

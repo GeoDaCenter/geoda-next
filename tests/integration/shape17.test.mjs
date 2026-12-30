@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {coordinateNames, coordinateError, csvProblem, gridProblem, parseGrid} from '../../apps/shared/Shape17.mjs';
+import {coordinateNames, coordinateError, csvProblem, gridProblem, parseGrid} from '../../apps/shared/shape-input.ts';
 
 test('Volume 1 §2.3.1 uses Longitude as X even when Latitude is listed first',()=>{
   const sample=JSON.parse(readFileSync(new URL('../../assets/demo/Carjackings.geojson',import.meta.url)));

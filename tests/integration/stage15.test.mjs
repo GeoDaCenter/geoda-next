@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSession } from '../../apps/shared/sql-client.cjs';
-import service from '../../apps/shared/sql-service.cjs';
+import { createSession } from '../../apps/shared/sql-client.ts';
+import service from '../../apps/shared/sql-service.ts';
 
 const descriptor = {id:'preview', chunks:2, size:4};
 async function setup() {

@@ -3,7 +3,7 @@ import React from 'react';
 type Alpha = [number, number];
 type Props = {
   profile?: boolean;
-  value: Alpha;
+  value: Readonly<Alpha>;
   change: (value: Alpha) => void;
   t: (label: string) => string;
 };

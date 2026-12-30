@@ -3,7 +3,7 @@ import type {PartitionResult} from '../../apps/shared/modelResults.ts';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
 import gmmModels from '../../apps/shared/gmm.json';
 import { mount } from '../../apps/web/app.tsx';
-import { witnesses } from '../../tools/witness.cjs';
+import { witnesses } from '../../tools/witness.mts';
 import drive from './drive-models.cjs';
 import { checkControls } from './plot-controls.ts';
 

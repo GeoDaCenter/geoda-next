@@ -20,7 +20,7 @@ if [[ "${GEODA_REFRESH_REFERENCE:-0}" == 1 ]]; then
 fi
 run_ui() {
     GEODA_ADVANCED="$1" GEODA_CHAPTERS=1 npm run test:link
-    GEODA_ADVANCED="$1" node tests/integration/chrome.cjs "$GEODA_RESULTS/web-$1.json" --chapter-ui
+    GEODA_ADVANCED="$1" node tests/integration/chrome.mts "$GEODA_RESULTS/web-$1.json" --chapter-ui
 }
 for trial in fdr medoids counties places panel; do run_ui "$trial"; done
 if [[ "$1" == --focused ]]; then
@@ -30,8 +30,8 @@ if [[ "$1" == --focused ]]; then
 fi
 node tests/reference/azp11-scale.cjs
 node tests/reference/spectral11-scale.cjs
-node tools/classroom.cjs "$GEODA_RESULTS/m11-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS" --m11
-node tests/integration/chrome.cjs "$GEODA_RESULTS/m11-guide.json" --classroom --m11-guide
+node tools/classroom.mts "$GEODA_RESULTS/m11-classroom.html" "$GEODA_RESULTS/ui-lessons.json" "$GEODA_RESULTS" --m11
+node tests/integration/chrome.mts "$GEODA_RESULTS/m11-guide.json" --classroom --m11-guide
 python3 -B tools/m11_gate.py "$GEODA_RESULTS" finish
 python3 -B tools/m11_gate.py "$GEODA_RESULTS" require
 run_ui bounds

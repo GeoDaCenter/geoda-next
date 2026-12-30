@@ -1,1 +1,1 @@
-module.exports=require('./desktop-textbook.cjs')(19,require('./visit19.cjs').visit19);
+module.exports=require('./desktop-textbook.mts').default(19,require('./visit19.cjs').visit19);

@@ -8,13 +8,13 @@ import {useCanvasImage} from './CanvasImage.tsx';
 import {PlotDialog,PrecisionDialog} from './PlotSettings.tsx';
 import {MapCategoryDialog} from './Category18.tsx';
 import {usePlotText} from './locale.tsx';
-import {plotNumber,histogramAxes,plotScale} from './plot-number.mjs';
+import {plotNumber,histogramAxes,plotScale} from './plot-number.ts';
 import {WindowFrame} from './WindowFrame.tsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20,useBoxSeries} from './TimeBox20.tsx';
-import {availablePeriods,boxPeriods,groupOf,periodColumns} from './time20.mjs';
-import {histogramClick} from './histogramClick.mjs';
-import {histogramColors} from './histogramColors.mjs';
+import {availablePeriods,boxPeriods,groupOf,periodColumns} from './periods.ts';
+import {histogramClick} from './histogramClick.ts';
+import {histogramColors} from './histogramColors.ts';
 import { Plot, style } from './Explore.tsx';
 
 type LegendClass = {count: number; label: string; color: string};
@@ -301,7 +301,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const field=group?group.fields[index]:source;
   // A placeholder has no column. Retain the last real period with an explicit notice.
   useEffect(()=>{if(group&&sync&&field&&field!==source)choose(field)},[field,sync,source]);
-  const dynamic = !histogram && Boolean(group);
+  const dynamic = !histogram && !!group;
   const [hinge, changeHinge] = useState(view?.options.hinge??1.5);
   const text=Object.hasOwn(textFields,field);
   const [method, classify] = useState(view?.options.method??'histogram');
@@ -313,7 +313,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const pickingGroup=time?.groups.find((g: PeriodGroup)=>g.name===pickerField);
   const periodIds=dynamic?boxPeriods(availableIds.length,availableIds.indexOf(index),count).map(i=>availableIds[i]):[];
   const periodTitle=dynamic?group.name+' ('+time.labels[periodIds[0]]+
-    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
+    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)!]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
   const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
   const [statistics, stats] = useState(saved.showStats??!histogram);

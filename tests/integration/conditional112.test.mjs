@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conditionalScene} from '../../apps/shared/multiview20.mjs';
+import {conditionalScene} from '../../apps/shared/multiview20.ts';
 
 test('LOWESS clips both ends inside each cell and preserves point identities',()=>{
   const points=[],lines=[];

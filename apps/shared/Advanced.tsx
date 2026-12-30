@@ -3,7 +3,7 @@ import type {LegacyRecord, StudyData, SelectSlots, SelectionMode} from './types.
 import {ReportTextArea} from './TextReport.tsx';
 import {ClassicIcon} from './ClassicIcon.tsx';
 import {SeedControl} from './SeedControl.tsx';
-import {clusterSwatch} from './clusterViews.cjs';
+import {clusterSwatch} from './clusterViews.ts';
 import {usePlotText} from './locale.tsx';
 import { useMapBrush } from './Brush.tsx';
 import { ErrorTrace52 } from './ErrorTrace52.tsx';

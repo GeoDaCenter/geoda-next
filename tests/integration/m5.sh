@@ -9,7 +9,7 @@ if [[ "${GEODA_REFRESH_REFERENCE:-}" == 1 ]]; then
     cmp tests/reference/chicago-legacy.json "$GEODA_RESULTS/chicago-reference/models.json"
 fi
 GEODA_M5=1 npm run test:link
-node tests/integration/chrome.cjs "$GEODA_RESULTS/web-models.json" --models
+node tests/integration/chrome.mts "$GEODA_RESULTS/web-models.json" --models
 python3 tests/integration/verify-models.py "$GEODA_RESULTS"
 bash tools/cargo.sh run --release --locked -p geoda-plot-core --example study -- \
     assets/demo/Chicago.geojson tests/reference/teaching.json > "$GEODA_RESULTS/classroom.json"

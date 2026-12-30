@@ -6,31 +6,31 @@ import type {Cartogram60Meta} from './Cartogram60.tsx';
 import type {WindowBaseState} from './WindowBase.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots, LegacyRecord, RunModel, RecordView} from './types.ts';
-import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
+import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.ts';
 import {useDark,displayMap} from './Appearance.tsx';
 import {LegendDock,useLegendClick} from './LegendDock.tsx';
 import {plotImage,usePlotPng} from './PlotSettings.tsx';
 import {LisaLayoutPreview} from './LisaLayoutPreview.tsx';
 import {plotDimensions} from './ImageDimensions.tsx';
-import {freezeMap,layoutImage} from './lisa-layout.mjs';
-import {legendBox} from './image33.mjs';
+import {freezeMap,layoutImage} from './lisa-layout.ts';
+import {legendBox} from './image33.ts';
 import {LegendOptions,legendLabel,ink,legendPng} from './Map33.tsx';
-import {counts,variableClasses,types} from './classicMaps.cjs';
+import {counts,variableClasses,types} from './classicMaps.ts';
 import {useMapGraph,graphMark} from './LisaConnectivity.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import {CoFields,CoDialog} from './CoFields.tsx';
 import {LinkedStat} from './MapWindow.tsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.tsx';
-import {containsCenter,inside} from './rectangle.mjs';
+import {containsCenter,inside} from './rectangle.ts';
 import {pointPicker} from './pointPicker.ts';
-import {registerLisaMap} from './lisa-image.mjs';
+import {registerLisaMap} from './lisa-image.ts';
 import {MapStatus} from './MapStatus.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {usePlotAlpha} from './PlotTransparency.tsx';
 import {MapColors,useLisaPerimeter} from './LisaAppearance.tsx';
 import {useMatchHeat} from './MatchHeat.tsx';
-import {mapHeatStyle,mapShapeStyle} from './view-state.cjs';
+import {mapHeatStyle,mapShapeStyle} from './view-state.ts';
 import {useShapeLayers} from './ShapeLayers.tsx';
 import {ShapeOptions} from './LisaOptions.tsx';
 import {useWindowBase} from './WindowBase.tsx';
@@ -40,15 +40,15 @@ import basemapIcon from '../../assets/icons/24x24/34.png';
 import {MapCategoryDialog} from './Category18.tsx';
 import {Cartogram60} from './Cartogram60.tsx';
 import {usePlotText} from './locale.tsx';
-import {groupOf,availablePeriods,periodColumns} from './time20.mjs';
-import {movieLabel,movieRanks,movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
-import {coLegend,coLimit,coField} from './colocation.cjs';
-import {moveCategory,transpose} from './legend34.mjs';
+import {groupOf,availablePeriods,periodColumns} from './periods.ts';
+import {movieLabel,movieRanks,movieDelay,cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.ts';
+import {coLegend,coLimit,coField} from './colocation.ts';
+import {moveCategory,transpose} from './legend34.ts';
 import {compactLegend} from './Theme.tsx';
 import maps from './statmaps19.json';
 import {ClassBars} from './ClassBars73.tsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.tsx';
-import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.mjs';
+import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './palette106.ts';
 import {PalettePicker} from './PalettePicker.tsx';
 import {Choices,Compare34,types73} from './Compare34.tsx';
 
@@ -139,7 +139,7 @@ type StatMap19State = Category18State &
           legendOrder: number[];
           descending: boolean;
           clusterSource: string;
-          matchIds: boolean;
+          matchIds: number[];
           star: boolean;
           showSettings: boolean;
           secondary: string;
@@ -194,7 +194,7 @@ type StatMap19Opts = LegacyRecord & {
 };
 
 type StatMap19Controls = LegacyRecord & {
-  group: LegacyRecord & {fields: string[]; name: string};
+  group?: LegacyRecord & {fields: string[]; name: string};
   time: Category18State['theme']['time'];
   columns: string[][];
   period: number;
@@ -216,6 +216,7 @@ type StatMap19MapsAtTimeItem = LegacyRecord & {
 type StatMap19Data = StatMap19Style &
   React.ComponentProps<typeof Compare34>['result'] & {
     matches: number[];
+    counts: number[];
     labels: string[];
     settings: LegacyRecord;
     left: StatMap19Style;
@@ -415,7 +416,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     if(!visual||fixed(i))return;
     e.preventDefault();e.stopPropagation();click.cancel();setEditing(i);
   };
-  const drag=useRef<LegacyRecord>(null);
+  const drag=useRef<number>(null);
   function swap(from: number,to: number){
     const next=transpose(order,legend.map((_: unknown,i: number)=>fill(i)),from,to);
     if(!next)return;
@@ -579,16 +580,16 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   const [playing,play]=useState(!!startPlaying&&movieRevision===rev),[loop,repeat]=useState(opts?.loop??true);
   const [reverse,flip]=useState(opts?.reverse??false);
   const [timing,rate]=useState(()=>opts?.speed?{speed:opts.speed}:{movieSpeed:opts?.movieSpeed??33});
-  const delay=timing.speed?1000/timing.speed:movieDelay(timing.movieSpeed);
+  const delay=timing.speed?1000/timing.speed:movieDelay(timing.movieSpeed??33);
   const speed=timing.movieSpeed??Math.round(100-100*Math.sqrt((delay-50)/950));
   const [cutoff,typeCutoff]=useState('');
   const {order,left}=result||{},count=order?.length||0;
   const frame=Math.min(position?.rank??0,count);
   const request=useMemo(()=>order?movieFrame(order,frame,cumulative):null,
     [order,position,frame,cumulative]);
-  const ranks=useMemo(()=>movieRanks(result,frame,descending),[result,frame,descending]);
+  const ranks=useMemo(()=>result?movieRanks(result,frame,descending):null,[result,frame,descending]);
   const shown=request&&request.length===selected.size&&request.every((i: number)=>selected.has(i));
-  const last=useRef<LegacyRecord>(null),pending=useRef<number|string>(null);
+  const last=useRef<number[]>(null),pending=useRef<number|string>(null);
   useEffect(()=>{
     // One request per revision. A rapid drag keeps only the latest rank
     // while the shared selection is still applying the previous one.
@@ -661,7 +662,7 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     <form className="movie-seek" onSubmit={e=>{
       e.preventDefault();
       play(false);
-      show(cutoffFrame(result,(e.currentTarget.elements.namedItem("cutoff") as HTMLInputElement).valueAsNumber,descending));
+      if(result)show(cutoffFrame(result,(e.currentTarget.elements.namedItem("cutoff") as HTMLInputElement).valueAsNumber,descending));
     }}>
       <label htmlFor="movie-cutoff">{controls?t('Cutoff'):field} {descending?'≥':'≤'}</label>
       <input disabled={!count} id="movie-cutoff" name="cutoff" type="number" step="any" required value={cutoff}

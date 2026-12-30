@@ -63,7 +63,7 @@ async function unary({call,menu,toolbar,drive,capture}){
     const {rows}=await calc({op,x:full?'pop':x});
     if(rows.some(({key,value},i)=>key!==source[i].key||!near(value,!full&&values[i]==null?null:f(full?pop[i]:values[i]))))throw Error(op);
   }
-  const {shuffled}=await import('../../apps/shared/Calculator17.mjs');
+  const {shuffled}=await import('../../apps/shared/calculator-operations.ts');
   const keys=source.map(r=>r.key);
   const mixed=shuffled({keys,sourceKeys:keys,values},{mode:'univariate',op:'shuffle',fixedShuffle:true,shuffleSeed:'217'});
   const {rows}=await calc({op:'shuffle',x,seed:217});

@@ -3,15 +3,11 @@ import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useRef,useState} from 'react';
 import {PlotDialog,plotImage} from './PlotSettings.tsx';
 import {ImageDimensions} from './ImageDimensions.tsx';
-import {placeLegend,svg,uri} from './image33.mjs';
-import {layoutDefaults,layoutImage} from './lisa-layout.mjs';
+import {placeLegend,svg,uri} from './image33.ts';
+import {layoutDefaults,layoutImage} from './lisa-layout.ts';
 import {usePlotText} from './locale.tsx';
 
-export type LisaLayoutPreviewScene = {
-  legend: (arg1: unknown) => {width: number; height: number; body: number};
-  body: (arg1: unknown) => void;
-  size: LegacyRecord;
-};
+export type LisaLayoutPreviewScene=import('./lisa-layout.ts').LayoutScene;
 
 type LisaLayoutPreviewDrag = {
   id: number;

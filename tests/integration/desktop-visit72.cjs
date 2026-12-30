@@ -1,4 +1,4 @@
-const textbook=require('./desktop-textbook.cjs');
+const textbook=require('./desktop-textbook.mts').default;
 const {visit72}=require('./visit72.cjs');
 module.exports=args=>textbook(72,h=>visit72({...h,
   async mapPointer(phase,[x,y]){

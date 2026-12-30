@@ -1,7 +1,7 @@
 import type {SelectSlots, LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
 
-import {periodLabel} from './time20.mjs';
+import {periodLabel} from './periods.ts';
 import {usePlotText} from './locale.tsx';
 
 type Indicator88Result = {
@@ -15,7 +15,7 @@ type Indicator88Result = {
 
 type IndicatorColumn = {
   field: string;
-  values: number[];
+  values: (number|null)[];
 };
 
 type Indicator88OutputItem = {
@@ -38,8 +38,8 @@ export function groups(result: Indicator88Result,columns: Record<string,number[]
   const binary=result.local.map((value: number,i: number)=>{
     if(value==null)return -2;
     if(result.noColocation)return indicators[0][i]===1?1:indicators[1][i]===1?2:0;
-    if(indicators.every((v: number[])=>v[i]===1))return 1;
-    return indicators.some((v: number[])=>v[i]===1)?2:0;
+    if(indicators.every((v)=>v[i]===1))return 1;
+    return indicators.some((v)=>v[i]===1)?2:0;
   });
   const names=quantiles?fields:fields.map((f: string)=>periodLabel(time,f));
   const labels=fields.length===1?['0','1']:result.noColocation?

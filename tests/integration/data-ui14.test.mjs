@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quoted, tableQuery, spatialFiles, toolPreview, reviewIndices, reviewPage, trackPreview, readTablePreview } from '../../apps/shared/DataTools.mjs';
+import { quoted, tableQuery, spatialFiles, toolPreview, reviewIndices, reviewPage, trackPreview, readTablePreview } from '../../apps/shared/table-preview.ts';
 
 test('table names and inserted identifiers stay quoted', () => {
   assert.equal(quoted('A"B'), '"A""B"');

@@ -2,7 +2,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useEffect,useRef,useState} from 'react';
-import type {pair102} from './project98.mjs';
+import type {pair102} from './project98.ts';
 
 type ReadyProject=Extract<Awaited<ReturnType<typeof pair102>>,{items:unknown}>;
 export function Classic102({onOpen,onClose,state}: {

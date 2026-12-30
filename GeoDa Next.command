@@ -10,6 +10,7 @@ if [[ ! -f dist/maplibre-gl-csp-worker.js || ! -x target/release/geoda-winit || 
 elif [[ $# == 0 ]]; then
     bash tools/refresh-native.sh
 fi
+npm run build:desktop
 bin=node_modules/electron/dist/Electron.app/Contents/MacOS/Electron
 if [[ ! -x "$bin" ]]; then
     node -e "require('electron')"

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
-const {web} = require('./tools14.cjs');
+const {web} = require('./web.mts');
 const out = process.argv[2];
 
 async function reload(createEngine, _tools, bytes) {
@@ -20,8 +20,8 @@ async function reload(createEngine, _tools, bytes) {
 }
 
 (async()=>{
-  const {createEngine}=require('../../apps/sql/native.cjs');
-  const {createTools}=require('../../apps/shared/data-tools.cjs');
+  const {createEngine}=require('../../apps/sql/native.mts');
+  const {createTools}=require('../../apps/shared/data-tools.ts');
   const db=await createEngine();
   const file=path.join(out,'regions16.geojson');
   const target=path.join(out,'regions16.gpkg');

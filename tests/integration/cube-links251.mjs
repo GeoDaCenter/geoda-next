@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {cubeLinks} from '../../apps/shared/multiview20.mjs';
-import {selection} from '../../apps/shared/plot-geometry.mjs';
+import {cubeLinks} from '../../apps/shared/multiview20.ts';
+import {selection} from '../../apps/shared/plot-geometry.ts';
 
 // Kernel diagonal, two selected neighbors, a common unselected neighbor
 // and an incomplete XYZ observation. Only one slot gets the translucent mask.

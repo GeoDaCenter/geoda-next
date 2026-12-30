@@ -20,8 +20,8 @@ const ctx={beginPath(){},lineTo(){},stroke(){},fillText(){},strokeRect(){},fillR
 const code=buildSync({stdin:{resolveDir:process.cwd(),contents:
   "const {makeScene,hits}=require('./apps/shared/Explore.tsx');"+
   "const {conditionalPaths}=require('./apps/shared/ConditionalMap20.tsx');"+
-  "const {cubeSelection,cubeBounds}=require('./apps/shared/multiview20.mjs');"+
-  "const {describe,pack}=require('./apps/shared/plot-geometry.mjs');"+
+  "const {cubeSelection,cubeBounds}=require('./apps/shared/multiview20.ts');"+
+  "const {describe,pack}=require('./apps/shared/plot-geometry.ts');"+
   "module.exports={makeScene,hits,cubeBounds,cubeSelection,conditionalPaths,describe,pack};"},
   bundle:true,write:false,loader:{'.wgsl':'text','.png':'dataurl'},platform:'node',format:'cjs'});
 const ag={};new Function('module','require',code.outputFiles[0].text)(ag,require);

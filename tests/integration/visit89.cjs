@@ -83,8 +83,8 @@ async function drive89(step,payload) {
     return rows;
   }
 }
-const {readShapeZip}=require('../../apps/shared/archive82.cjs');
-const {parseCRS}=require('../../apps/shared/export-crs17.cjs');
+const {readShapeZip}=require('../../apps/shared/archive82.ts');
+const {parseCRS}=require('../../apps/shared/export-crs17.ts');
 async function visit89(h){
   await h.load('ChicagoCCA',77);
   if(h.saveAs)await h.saveAs();else await h.toolbar(drive89,'saveas');

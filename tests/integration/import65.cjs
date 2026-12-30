@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto');
-const {createEngine}=require('../../apps/sql/native.cjs');
-const {dbase}=require('../../apps/shared/export-shape17.cjs');
+const {createEngine}=require('../../apps/sql/native.mts');
+const {dbase}=require('../../apps/shared/export-shape17.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const out=process.argv[2];
 const area='2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d';

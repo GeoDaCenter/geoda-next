@@ -3,13 +3,13 @@ import type {Map33Theme} from './Map33.tsx';
 import type {Map33Hex} from './Map33.tsx';
 import type {LegacyRecord, StudyData, SelectSlots} from './types.ts';
 import {plotDimensions} from './ImageDimensions.tsx';
-import {periodLabel} from './time20.mjs';
-import {encodeImage,legendBox} from './image33.mjs';
+import {periodLabel} from './periods.ts';
+import {encodeImage,legendBox} from './image33.ts';
 import {ink,legendLabel} from './Map33.tsx';
 import React,{useId,useLayoutEffect,useRef} from 'react';
 import {brushCenter,useMapBrush} from './Brush.tsx';
 import {usePlotText} from './locale.tsx';
-import {conditionTicks,shortLabel,swatch} from './multiview20.mjs';
+import {conditionTicks,shortLabel,swatch} from './multiview20.ts';
 
 type ConditionalMap20Result = import('./Multi20.tsx').Multi20Result;
 
@@ -28,7 +28,7 @@ type ConditionalMap20Options = LegacyRecord & {
 
 type ConditionalMap20Spec = LegacyRecord & {
   theme: LegacyRecord & {legend: ConditionalMap20LegendItem[]; field: string};
-  style: LegacyRecord & {background: Map33Hex};
+  style: LegacyRecord & {background: Map33Hex;colors:string[]};
 };
 
 type ConditionalMap20Theme = LegacyRecord & {

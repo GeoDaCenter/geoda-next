@@ -3,7 +3,7 @@ import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState,useMemo,useEffect} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Plot,style} from './Explore.tsx';
-import {groupOf,availablePeriods,periodLabel} from './time20.mjs';
+import {groupOf,availablePeriods,periodLabel} from './periods.ts';
 import {Save100} from './Save100.tsx';
 
 function differencePair(group: Moran24Group|undefined,periods:number[]=[]){
@@ -11,7 +11,7 @@ function differencePair(group: Moran24Group|undefined,periods:number[]=[]){
   if(!group||indices.length<2)return [];
   const first=indices.includes(periods[0])?periods[0]:indices[1];
   const second=indices.includes(periods[1])&&periods[1]!==first?periods[1]:indices.find((i: number)=>i!==first);
-  return [group.fields[first],group.fields[second]];
+  return [group.fields[first],group.fields[second!]];
 }
 export function initial24(data: Moran24Data,time: Moran24Time,kind: string){
   if(kind==='moranDiff'){
@@ -128,7 +128,7 @@ export function Moran24({data,time,kind,fields,onChange}: {
       return <React.Fragment key={i}>
         {i===0&&<label>{t(title)}
           <select aria-label={t(title)} id={'moran24-variable-'+i} value={group?.fields.find(Boolean)||field||''}
-            onChange={e=>onChange(differencePair(groupOf(time,e.target.value),fields.map(f=>group?.fields.indexOf(f))))}>
+            onChange={e=>onChange(differencePair(groupOf(time,e.target.value),fields.map(f=>group?.fields.indexOf(f)??-1)))}>
             {options.map(([key,name])=><option key={key} value={key}>{name}</option>)}
           </select>
         </label>}

@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const path=require('node:path');
 const {visit65}=require('./visit65.cjs');
-module.exports=require('./desktop-textbook.cjs')(65,h=>visit65({
+module.exports=require('./desktop-textbook.mts').default(65,h=>visit65({
   ...h,async openLocal(ext,load){
     const original=dialog.showOpenDialog;
     let called=false;

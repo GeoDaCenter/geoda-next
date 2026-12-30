@@ -2,15 +2,15 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import {readCsvt} from './DataPreferences.tsx';
 import {ExportFieldNames} from './ExportFieldNames.tsx';
-import {suggestedNames,outputNames} from './dbf105.cjs';
+import {suggestedNames,outputNames} from './dbf105.ts';
 import {DatabaseTarget,checkTarget,useDatabaseTarget,writeDatabase} from './DatabaseTarget.tsx';
-import {tableFormats} from './geometry-outputs.cjs';
-import {shapeOutput} from './shape-output.mjs';
+import {tableFormats} from './geometry-outputs.ts';
+import {shapeOutput} from './shape-output.ts';
 import {usePlotText} from './locale.tsx';
 import React, {useLayoutEffect, useRef, useState} from 'react';
-import {parseCRS,wkt,proj4} from './export-crs17.cjs';
-import {spatialFiles,vectorFiles} from './DataTools.mjs';
-import {readShapeZip} from './archive82.cjs';
+import {parseCRS,wkt,proj4} from './export-crs17.ts';
+import {spatialFiles,vectorFiles} from './table-preview.ts';
+import {readShapeZip} from './archive82.ts';
 
 export type Export17Initial = LegacyRecord &
   Partial<{
@@ -38,7 +38,7 @@ export type Export17Initial = LegacyRecord &
   }>;
 
 export type Export17Stats = {
-  project: {layers: Export17LayerItem[]; dbfFields?: number};
+  project: {layers: Export17LayerItem[]; dbfFields?: import('./export-shape17.ts').Fields};
   name: string;
   selectedSlots: number[] | Uint32Array;
   rows: number;
@@ -47,8 +47,7 @@ export type Export17Stats = {
   selected: number;
 };
 
-export type Export17Client = {
-  sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
+export type Export17Client = import('./shape-output.ts').ShapeClient & {
   exportProject: (request: {
     epoch: string | number;
     rev: string | number | null;

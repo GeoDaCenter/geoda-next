@@ -19,9 +19,9 @@ the PNGs locally. Textbook filters retain their own order.
 With the WebAssembly target already built, run the following at the repo root.
 
 ```sh
-node_modules/.bin/electron tools/sample-previews.cjs
-node_modules/.bin/electron tools/sample-previews.cjs --write
-node tools/sample-index.cjs
+node_modules/.bin/electron tools/sample-previews.mts
+node_modules/.bin/electron tools/sample-previews.mts --write
+node tools/sample-index.mts
 python3 -B tools/prepare.py
 ```
 
@@ -47,5 +47,5 @@ Their GeoJSON copies preserve row order, original properties, and the
   York Long Island coordinates to WGS 84 for GeoJSON.
 
 After a catalog edit, regenerate the additional metadata with
-`node tools/sample-index.cjs --write`. The preview test in
+`node tools/sample-index.mts --write`. The preview test in
 `tests/integration/visit486.cjs` checks the rendered images on both hosts.

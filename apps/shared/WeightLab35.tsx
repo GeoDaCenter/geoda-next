@@ -1,7 +1,7 @@
 import type {LegacyRecord, SelectSlots, SelectionMode} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {rowWeights,secondOrder,longLinks} from './weightlab35.mjs';
+import {rowWeights,secondOrder,longLinks} from './weight-rows.ts';
 
 type WeightLab35Entry = LegacyRecord & {
   params: LegacyRecord & {method: string};
@@ -23,7 +23,7 @@ type WeightLab35Rows = LegacyRecord & {
 };
 
 
-const fmt=(v: number)=>Number.isFinite(v)?String(+v.toPrecision(7)):'—';
+const fmt=(v: number|null)=>v!==null&&Number.isFinite(v)?String(+v.toPrecision(7)):'—';
 
 // The preview is deliberately separate from the saved file. Looking at
 // standardized entries must never change the weights used by the project.
@@ -39,7 +39,7 @@ export function MatrixRow({entry,slot,matrix,ids,onSelect}: {
   const weighted=stored&&!!matrix.values;
   const info=useMemo(()=>open?rowWeights(matrix,slot,weighted):null,[open,slot,weighted,matrix]);
   const paths=useMemo(()=>open?secondOrder(matrix,slot):null,[open,slot,matrix]);
-  const first=info?.links.findIndex((i: number)=>i!==slot);
+  const first=info?.links.findIndex((i: number)=>i!==slot)??-1;
   let reciprocal=null;
   if(info&&first>=0){
     const back=rowWeights(matrix,info.links[first],weighted);
@@ -91,7 +91,7 @@ export function LinkRange({result,minimum,setMinimum,onSelect}: {
   const units=params.metric==='km'?'km':params.metric==='mi'?'mi':'distance units';
   const threshold=minimum===''?Infinity:+minimum;
   const {max,from,to,n,slots}=useMemo(()=>longLinks(matrix,threshold),[matrix,threshold]);
-  if(from===undefined)return null;
+  if(from===undefined||to===undefined)return null;
   return <div className="wm-tools" aria-label="Long links">
     <button id="links35-max" data-length={max} onClick={()=>onSelect([from,to],'replace')}
       title="Select both ends of the longest link">

@@ -29,7 +29,7 @@ Each layer retains its data, weights, time groups and view settings. Check the l
 |---|---|---|
 | Data, analysis and persistence | [Core](../../crates/core/src) · [Bindings](../../bindings) | Use the same inputs in native Rust and Wasm. Preserve nulls and stable keys. |
 | Native windows and rendering | [Event loop](../../hosts/native/src/main.rs) · [GPU](../../hosts/native/src/gpu.rs) · [Basemap](../../hosts/native/src/base.rs) | Share resources across surfaces. Resize, close and recreate one window while another stays interactive. |
-| Desktop shell | [Main process](../../apps/desktop/main.cjs) · [Toolbar](../../apps/desktop/toolbar.tsx) | Keep privileged file handling behind the host boundary. Validate IPC at runtime. |
+| Desktop shell | [Main process](../../apps/desktop/main.mts) · [Toolbar](../../apps/desktop/toolbar.tsx) | Keep privileged file handling behind the host boundary. Validate IPC at runtime. |
 | Web | [Worker](../../apps/web/worker.ts) · [Renderer](../../apps/web/renderer.ts) | Test device availability, resizing, hidden tabs, worker restart and offline reload. |
 | Shared controls | [TypeScript](typescript.md) · [Shared views](../../apps/shared) | Retain per-window variables, legends and camera settings. Try both languages. |
 

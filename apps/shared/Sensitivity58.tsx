@@ -1,6 +1,6 @@
 import type {LegacyRecord, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
-import {levels} from './lisa26.mjs';
+import {levels} from './local-inference.ts';
 
 type InferenceSample = {
   inference: Record<string, number>;

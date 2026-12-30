@@ -13,15 +13,15 @@ import {VariableLists,initial24} from './Moran24.tsx';
 import {Plot,style} from './Explore.tsx';
 import {layout} from './Connectivity22.tsx';
 import {Match84} from './Match84.tsx';
-import {expandedColumns,periodLabel} from './time20.mjs';
+import {expandedColumns,periodLabel} from './periods.ts';
 import {VariablePicker} from './VariablePicker.tsx';
-import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
+import {matchDisplay,autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.ts';
 import {MapViewport as MatchViewport} from './MapViewport.tsx';
 export {MatchViewport};
 import {LisaLayoutPreview} from './LisaLayoutPreview.tsx';
-import {captureLayout,layoutImage} from './lisa-layout.mjs';
-import {registerLisaMap} from './lisa-image.mjs';
-import {screen,matchReference,matchGroups} from './lisa26.mjs';
+import {captureLayout,layoutImage} from './lisa-layout.ts';
+import {registerLisaMap} from './lisa-image.ts';
+import {screen,matchReference,matchGroups} from './local-inference.ts';
 import {useMatchHeat} from './MatchHeat.tsx';
 import {useShapeLayers} from './ShapeLayers.tsx';
 import {useMapBrush} from './Brush.tsx';
@@ -167,7 +167,7 @@ type Neighbor28ClusterItem = LegacyRecord & {
 
 type Neighbor28InitialResult = LegacyRecord & {
   match: Neighbor28Result & {k: number; gal: string};
-  geary: LegacyRecord & {
+  geary: import('./local-inference.ts').LocalFit & LegacyRecord & {
     inference: LegacyRecord & {bonferroni: number};
     local: number[];
     p: number[];
@@ -226,10 +226,11 @@ const palette=['#e6f4fa','#82c9bd','#2ba465','#14774a','#075136'];
 const swatch=(n: number)=>palette[Math.min(palette.length-1,n)];
 const modes=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 export function useMatchImages(epoch: number|string,warn: (message: string) => void){
-  const t=usePlotText(),current=React.useRef<LegacyRecord>(null);
-  const [preview,open]=useState<LegacyRecord | null>(null);
+  const t=usePlotText(),current=React.useRef<import('./lisa-layout.ts').LayoutPanel|null>(null);
+  const [preview,open]=useState<LisaLayoutPreviewScene | null>(null);
   async function image(copy: boolean){
     try{
+      if(!current.current)throw Error('Wait for the map to finish drawing.');
       const scene=captureLayout(current.current,'matches',t);
       if(!copy){open(scene);return}
       const blob=layoutImage(scene,{width:1600,height:900},'png');
@@ -240,7 +241,7 @@ export function useMatchImages(epoch: number|string,warn: (message: string) => v
   }
   const actions=<><button data-match-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
     <button data-match-export="" onClick={()=>image(false)}>{t('Save Image As…')}</button></>;
-  const dialog=preview&&<LisaLayoutPreview scene={preview as LisaLayoutPreviewScene} close={()=>open(null)} epoch={epoch} type="matches"/>;
+  const dialog=preview&&<LisaLayoutPreview scene={preview} close={()=>open(null)} epoch={epoch} type="matches"/>;
   return {actions,dialog,current};
 }
 
@@ -423,7 +424,7 @@ export function Neighbor28({state,data,time,kind,onClose,run,onStatistics,select
       matchPermutations:isGeary?(geary?.permutations??pending):0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
       ranges:geary?.ranges??saved?.ranges??matchDefaults.ranges};
     record?.(fields,settings,{inputLabels,members:{keys:data.keys,columns:[result.card,result.p]},counts:groups.map(([card,slots])=>({card,n:slots.length})),
-      matches:sites.all.length,...(display.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:display.heatUnit}:{}),...(view?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
+      matches:sites.all.length,...(display.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:display.heatUnit}:{}),...(sites.both?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
         omittedMatches:sites.omitted.length,...(isGeary?{gearyOnly:sites.reference.length}:{})}:{} )});
   },[display,heat.bandwidth,result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready,inputLabels]);
   React.useLayoutEffect(()=>{
