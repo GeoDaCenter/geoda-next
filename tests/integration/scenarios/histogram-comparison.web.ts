@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit108} from './histogram-comparison.cjs';
-exercise(visit108);
+import {visitHistogramComparison} from './histogram-comparison.cjs';
+exercise(visitHistogramComparison);

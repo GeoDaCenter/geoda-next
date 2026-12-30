@@ -12,8 +12,8 @@ import {clusterSwatch} from './clusterViews.ts';
 import {expandedColumns,periodLabel} from './periods.ts';
 import {indicatorIds,column,indicators,indicatorSpec} from './indicatorViews.ts';
 import {autoRestore} from './view-state.ts';
-import {match63} from './partition-matching.ts';
-import {SaveMatch63} from './PartitionComparison.tsx';
+import {matchPartitions} from './partition-matching.ts';
+import {SavePartitionMatch} from './PartitionComparison.tsx';
 
 type ClusterMatchData = StudyData & {
   geometry: StudyGeometry[];
@@ -82,7 +82,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
   const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
   const checked=ids.flatMap((id: ClusterId,i: number)=>originIds.includes(id)?[i]:[]);
   const title=(v: string)=>column(v)?labelFor(column(v)):t(indicators[v as keyof typeof indicators]);
-  const match=r&&checked.length?match63(r,checked):null;
+  const match=r&&checked.length?matchPartitions(r,checked):null;
   const update=(p: LegacyRecord)=>set((prev)=>({...prev,...p}));
   const clear=()=>{if(r)record(null,null);show(null);fail('')};
   function change(p: LegacyRecord){clear();update(p)}
@@ -165,7 +165,7 @@ export function ClusterMatch({time,data,view,initialFit,record,epoch,onClose,run
           <Regions mapStyle={{...o,categoryLabels:[t('Unmatched'),...r.target.ids.map(String)]}} {...{data,onSelect,onPreview,onCancel,mode}} selected={new Set(selected)} fit
             values={match.masked} pointColors={match.masked.map(color)}/>
         </div>
-        <SaveMatch63 {...{data,run}} values={match.values} matchIds={r.target.ids}/>
+        <SavePartitionMatch {...{data,run}} values={match.values} matchIds={r.target.ids}/>
         <details><summary>{t('Overlap table')}</summary>
           <p>ARI <b data-ari={r.comparison.ari}>{r.comparison.ari.toFixed(4)}</b> · NID {r.comparison.nid.toFixed(4)}</p>
           <div style={{overflow:'auto'}}><table><thead><tr><th>{title(a)} ↓</th>{r.target.ids.map((id: ClusterId)=><th key={id}>{id}</th>)}</tr></thead>

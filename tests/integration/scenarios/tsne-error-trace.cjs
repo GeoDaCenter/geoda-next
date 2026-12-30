@@ -1,5 +1,5 @@
 // Vol II §4.4. Drive only saved t-SNE frames. Stop freezes replay, not the fit.
-async function exercise52(task){
+async function exerciseTsneErrorTrace(task){
   const root=()=>document.querySelector('[data-study="tsne"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -84,12 +84,12 @@ async function exercise52(task){
   q('[data-iteration]').scrollIntoView({block:'center'});
   return {kl,early,next,middle,late,final,slots:[66]};
 }
-async function visit52(h){
+async function visitTsneErrorTrace(h){
   await h.load('ItalyBanks',261);
   const reports={};
   for(const task of ['base','momentum']){
     await h.open('tsne','Clusters');
-    const r=await h.study(exercise52,task);
+    const r=await h.study(exerciseTsneErrorTrace,task);
     r.keys=await h.selected(r.slots.length);
     reports[task]=r;
     await h.capture('tsne-'+task);
@@ -97,4 +97,4 @@ async function visit52(h){
   }
   return {...reports,passed:true};
 }
-module.exports={visit52};
+module.exports={visitTsneErrorTrace};

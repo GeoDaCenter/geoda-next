@@ -1,6 +1,6 @@
 // I §3.5. Exercise the visible variable lists and the file dialog. Old
 // single-select shortcuts are exercised independently by visits 17 and 32.
-async function drive85(step,spatial=false){
+async function driveAggregation(step,spatial=false){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
   const fields=['2000_POP','2010_POP','TOT_POP'];
@@ -105,23 +105,23 @@ async function drive85(step,spatial=false){
   throw Error(step);
 }
 
-async function visit85(h){
+async function visitAggregateAndDissolve(h){
   await h.load('ChicagoCCA',77);
   const results={};
   for(const name of ['aggregate','dissolve']){
     const spatial=name==='dissolve';
     await h[name]();
-    const input=await h.table(drive85,'fields',spatial);
+    const input=await h.table(driveAggregation,'fields',spatial);
     await h.capture(spatial?'dissolvevars':'aggvars');
-    const file=await h.file(spatial?'zip':'csv',()=>h.table(drive85,'save',spatial));
-    const values=await h.table(drive85,'pick',spatial);
+    const file=await h.file(spatial?'zip':'csv',()=>h.table(driveAggregation,'save',spatial));
+    const values=await h.table(driveAggregation,'pick',spatial);
     const keys=await h.selected(spatial?5:12);
     results[name]={input,file,values,keys};
-    if(!spatial)await h.table(drive85,'close');
+    if(!spatial)await h.table(driveAggregation,'close');
   }
-  const applied=await h.table(drive85,'apply');
+  const applied=await h.table(driveAggregation,'apply');
   const selected=await h.selected(1);
   await h.capture('districts');
   return {passed:true,...results,applied,selected};
 }
-module.exports={visit85};
+module.exports={visitAggregateAndDissolve};

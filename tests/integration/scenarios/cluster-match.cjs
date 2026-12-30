@@ -1,4 +1,4 @@
-async function match22({menu,toolbar,call,drive,capture}){
+async function runClusterMatch({menu,toolbar,call,drive,capture}){
   const wait=async(f,label)=>{
     for(let i=0;i<410;i++){if(await f())return;await new Promise(r=>setTimeout(r,25))}
     throw Error('MATCH22: '+(label||f));
@@ -53,4 +53,4 @@ async function match22({menu,toolbar,call,drive,capture}){
   const out=await call('geoda_cluster_save',{epoch,id,field:'CL_COM'});
   return {counts:a.counts,unmatched:a.unmatched,common:result.matches,indicators:c.summary.targetIds.length,saved:out.rows};
 }
-module.exports={match22};
+module.exports={runClusterMatch};

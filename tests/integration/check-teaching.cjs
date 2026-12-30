@@ -11,7 +11,7 @@ const folder = process.argv[2];
 const input = (name) => JSON.parse(fs.readFileSync(path.join(folder, name + '.json')));
 const desktop = input('native-models'),
   web = input('web-models'),
-  m5 = input('m5');
+  modelReport = input('m5');
 const rows = JSON.parse(fs.readFileSync('assets/demo/Chicago.geojson')).features.map((f) => String(f.id));
 const sources = [
   'GeoDa rc/menus.xrc, rc/dialogs.xrc and rc/toolbar.xrc at ' + legacy.revision,
@@ -39,10 +39,10 @@ const methods = {
 const workflows = [...Object.keys(methods), ...Object.keys(plots)];
 const equal = assert.deepStrictEqual;
 equal(legacy.revision, ref.revision);
-assert(m5.passed && m5.numericPass && m5.reverseLinks && m5.controlTests);
-equal(m5.sha256, ref.sha256);
+assert(modelReport.passed && modelReport.numericPass && modelReport.reverseLinks && modelReport.controlTests);
+equal(modelReport.sha256, ref.sha256);
 for (const [host, report] of Object.entries({ desktop, web })) {
-  equal(report.links, m5.selectedKeys, host);
+  equal(report.links, modelReport.selectedKeys, host);
   assert(report.returnLinks && report.existingViews === 7);
 }
 function verify(t, report, native) {

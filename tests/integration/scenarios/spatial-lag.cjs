@@ -1,6 +1,6 @@
 // Actual Weights Manager creation, right-click Table > Calculator and
 // per-neighbor decomposition. CPU and GPU linking is checked by the host.
-async function weights69(){
+async function configureLagWeights(){
   const q=s=>document.querySelector('[data-study=weights22] '+s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test){
@@ -61,7 +61,7 @@ async function weights69(){
   return result;
 }
 
-async function table69(step,opt={}){
+async function readLagTable(step,opt={}){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test){
@@ -168,12 +168,12 @@ async function table69(step,opt={}){
   }
   throw Error(step);
 }
-async function visit69(h){
+async function visitSpatialLag(h){
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  const links=await h.study(weights69);
+  const links=await h.study(configureLagWeights);
   await h.close();
-  const active=await h.table(table69,'start');
+  const active=await h.table(readLagTable,'start');
   const cases={},result={passed:true,links,active,cases};
   for(const [key,name,field] of [
     ['mean','d73k6','W1_SERV16'],['sum','d73k6','W2_SERV16'],
@@ -181,25 +181,25 @@ async function visit69(h){
     ['window','d73k6','W4_SERV16'],['meters','idm','ID_SERV16'],
     ['squared','idk2','ID2_SERV16'],['scaled','idk','IDK_SERV16'],['standard','idk','IDR_SERV16'],
     ['inverseWindow','idk','IDW_SERV16'],['kernel','epa','EPA_SERV16']]){
-    cases[key]=await h.table(table69,'run',{key,name,field});
+    cases[key]=await h.table(readLagTable,'run',{key,name,field});
     if(key==='mean'){
-      result.isolates=await h.table(table69,'missing');
-      result.selectedLag=await h.table(table69,'linked');
+      result.isolates=await h.table(readLagTable,'missing');
+      result.selectedLag=await h.table(readLagTable,'linked');
       result.neighbor=await h.selected(1);
-      await h.table(table69,'neighbors',{count:6});
+      await h.table(readLagTable,'neighbors',{count:6});
       result.linked=await h.selected(6);
       await h.capture('meanlag');
     }
     if(key==='scaled')await h.capture('potential');
     if(key==='inverseWindow')await h.capture('lagwindow');
     if(key==='kernel'){
-      await h.table(table69,'neighbors',{count:7});
+      await h.table(readLagTable,'neighbors',{count:7});
       result.support=await h.selected(7);
       await h.capture('lagkernel');
-      result.saved=await h.table(table69,'save',{field});
+      result.saved=await h.table(readLagTable,'save',{field});
       result.after=await h.selected(1);
     }
   }
   return result;
 }
-module.exports={visit69};
+module.exports={visitSpatialLag};

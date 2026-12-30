@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit44} from './kmeans-relocation.cjs';
-exercise(visit44);
+import {visitKmeansRelocation} from './kmeans-relocation.cjs';
+exercise(visitKmeansRelocation);

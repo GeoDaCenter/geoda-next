@@ -9,7 +9,7 @@ function spectralDefaults(n: number,p: number){
   const choices=affinityChoices(n,p);
   return {neighbors:choices.neighbors[0]??1,sigma:choices.sigma[0]??1,iterations:300};
 }
-function modeOptions79(choice: string|undefined,affinity: unknown){
+function spectralModeOptions(choice: string|undefined,affinity: unknown){
   return choice&&choice!=='standard'&&affinity!=='gaussian'?{modeDetails:true,singleProjection:choice==='single'}:{};
 }
-export {affinityChoices,spectralDefaults,modeOptions79};
+export {affinityChoices,spectralDefaults,spectralModeOptions};

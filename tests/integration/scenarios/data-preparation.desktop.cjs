@@ -1,36 +1,36 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {Menu,BrowserWindow}=require('electron');
-const {exercise17,visit17}=require('./data-preparation.cjs');
-const {prepare17,csvTable17,shape17}=require('../shape-tools.cjs');
-const {driveMerge17}=require('../merge-tables.cjs');
+const {exerciseDataPreparation,visitDataPreparation}=require('./data-preparation.cjs');
+const {preparePointRows,makeCsvTable,driveShapeTools}=require('../shape-tools.cjs');
+const {driveTableMerge}=require('../merge-tables.cjs');
 module.exports=async function({getState,getTable,previewCsv,studies,until,evidence,errors}){
   const menu=Menu.getApplicationMenu();
   let study;
   const out=process.env.GEODA_RESULTS;
   const js=(fn,...args)=>getTable().webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   const sample=n=>JSON.parse(fs.readFileSync('assets/demo/'+n+'.geojson')).features;
-  const result=await visit17({
+  const result=await visitDataPreparation({
     async points(){
       const csv=path.join(out,'Chicago_2020_carjackings.csv');
-      fs.writeFileSync(csv,prepare17(sample('Carjackings')));
+      fs.writeFileSync(csv,preparePointRows(sample('Carjackings')));
       await previewCsv(csv);
       const dialog=await until(()=>BrowserWindow.getAllWindows().find(w=>
         w.webContents.getURL().endsWith('?dialog=csv')&&w.isVisible()&&!w.webContents.isLoading()),'CSV preview');
-      await dialog.webContents.executeJavaScript('('+csvTable17.toString()+')()');
+      await dialog.webContents.executeJavaScript('('+makeCsvTable.toString()+')()');
       await until(async()=>getState().rows===1412 && await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,'CSV');
       menu.getMenuItemById('table-points').click();
-      return js(shape17,'points');
+      return js(driveShapeTools,'points');
     },
     async grid(){
       menu.getMenuItemById('table-grid').click();
-      return js(shape17,'grid');
+      return js(driveShapeTools,'grid');
     },
     async merge(){
       menu.getMenuItemById('table-merge').click();
       const profiles=sample('ChicagoCCA').map(({properties:p})=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
-      return js(driveMerge17,profiles,{select:true,apply:true});
+      return js(driveTableMerge,profiles,{select:true,apply:true});
     },
     async load(name,n){
       menu.getMenuItemById('sample-'+name.toLowerCase()).click();
@@ -47,7 +47,7 @@ module.exports=async function({getState,getTable,previewCsv,studies,until,eviden
     },
     async drive(step,arg){
       const win=step==='stored'?getTable():study||getTable();
-      return win.webContents.executeJavaScript('('+exercise17.toString()+')(...'+JSON.stringify([step,arg])+')');
+      return win.webContents.executeJavaScript('('+exerciseDataPreparation.toString()+')(...'+JSON.stringify([step,arg])+')');
     },
     async capture(name){
       const win=study||getTable();

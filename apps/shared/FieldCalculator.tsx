@@ -1,8 +1,8 @@
 import type {LegacyRecord} from './types.ts';
 import React from 'react';
 import {groupOf} from './periods.ts';
-import {TimeOperands32} from './TimeOperands.tsx';
-import { SpatialLag, RateWeights22 } from './SpatialLag.tsx';
+import {TimeOperands} from './TimeOperands.tsx';
+import { SpatialLag, RateWeightsPicker } from './SpatialLag.tsx';
 import { calculatorRates } from './rateCalculations.ts';
 import {usePlotText} from './locale.tsx';
 import { operations,specialDefaults,dateDefaults } from './calculator-operations.ts';
@@ -165,7 +165,7 @@ export function FieldCalculator({children,field, fields, settings, update, warni
           {numeric.map(c=><option key={c.name}>{c.name}</option>)}
         </select>
       </label>)}
-      <RateWeights22 names={stats.project?.weightNames} value={settings.name} active={stats.project?.activeWeights}
+      <RateWeightsPicker names={stats.project?.weightNames} value={settings.name} active={stats.project?.activeWeights}
         required={op.startsWith('spatial')} onChange={name=>change({name})} open={()=>client.openWeights(stats.epoch)}/>
       <small className="tool-wide">{t(op.startsWith('spatial')?'Each area and its neighbors count once.':
         op==='risk'?'Observed events divided by expected events.':
@@ -217,6 +217,6 @@ export function FieldCalculator({children,field, fields, settings, update, warni
         {t(warning || hints[op as keyof typeof hints])}
       </small>}
     </>}
-    <TimeOperands32 {...{settings,change,time,resultGroup}}/>
+    <TimeOperands {...{settings,change,time,resultGroup}}/>
   </>;
 }

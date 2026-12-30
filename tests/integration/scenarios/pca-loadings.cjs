@@ -1,4 +1,4 @@
-async function loading107(step,arg){
+async function inspectPcaLoadings(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(check,label){
@@ -40,7 +40,7 @@ async function loading107(step,arg){
     await click('[data-loadings-panel] summary');
     await click('[data-use-kaiser]');
     await wait(()=>q('[data-loading-grid="4"]'),'Kaiser');
-    const n0=+q('[data-tail=high]').dataset.size;
+    const initialHighCount=+q('[data-tail=high]').dataset.size;
     await click('[data-loading-flip="3"]');
     await click('[data-loading-flip="1"]');
     const cells=all('[data-loading-cell]');
@@ -49,7 +49,7 @@ async function loading107(step,arg){
     const high=strong();
     const n=await tail('high');
     q('[data-loading-grid]').scrollIntoView({block:'start'});
-    return {weights,high,n,n0,variance:+q('[data-loading-grid]').dataset.variance};
+    return {weights,high,n,n0:initialHighCount,variance:+q('[data-loading-grid]').dataset.variance};
   }
   if(step==='below'){
     await set('[data-loading-limit]','0.29');
@@ -80,23 +80,23 @@ async function loading107(step,arg){
   await wait(()=>q('[data-partition-ratio]'),'K Means');
   return {ratio:+q('[data-partition-ratio]').dataset.partitionRatio,fields:all('#model-x [data-candidate]:checked').map(e=>e.value)};
 }
-async function visit107(h){
+async function visitPcaLoadings(h){
   await h.load('ChicagoSDOH',791);
   await h.open('pca','Clusters');
   const result={passed:true};
   for(const step of ['above','below']){
-    const r=await h.study(loading107,step);
+    const r=await h.study(inspectPcaLoadings,step);
     r.keys=await h.selected(r.n);
     await h.capture(step);
     result[step]=r;
   }
-  await h.study(loading107,'save');
-  result.saved=await h.table(loading107,'saved');
+  await h.study(inspectPcaLoadings,'save');
+  result.saved=await h.table(inspectPcaLoadings,'saved');
   await h.closeAfterSave();
   result.after=await h.selected(112);
   await h.open('kmeans','Clusters');
-  result.kmeans=await h.study(loading107,'kmeans');
+  result.kmeans=await h.study(inspectPcaLoadings,'kmeans');
   await h.close();
   return result;
 }
-module.exports={visit107};
+module.exports={visitPcaLoadings};

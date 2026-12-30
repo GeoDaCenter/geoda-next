@@ -1,11 +1,11 @@
 const path=require('node:path');
 const fs=require('node:fs');
-const {action15,exercise15}=require('./drive-spatial-operations.cjs');
+const {spatialOperationAction,exerciseSpatialOperations}=require('./drive-spatial-operations.cjs');
 module.exports=async function desktop({features,check,js,getState,getTable,until,brush,scatter,errors,evidence,saveFile,saved}){
   const out=process.env.GEODA_RESULTS;
   const links={};
-  const report=await exercise15({
-    drive:(...args)=>js('('+action15.toString()+')(...'+JSON.stringify(args)+')'), features,
+  const report=await exerciseSpatialOperations({
+    drive:(...args)=>js('('+spatialOperationAction.toString()+')(...'+JSON.stringify(args)+')'), features,
     async verify(label,keys,operation) {
       await check(label,keys || scatter,typeof operation==='string'?()=>brush(operation):operation);
       const {keys:ids,bins}=evidence.at(-1);

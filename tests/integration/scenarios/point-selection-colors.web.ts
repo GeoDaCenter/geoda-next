@@ -6,8 +6,8 @@ type SelectionTestHarness = {
     box: DOMRect;
     img: {pixels: Uint8Array; width: number; height: number};
   }>;
-  load: (arg1: string, arg2: number) => Promise<void>;
-  selected: (arg1: number) => Promise<string[]>;
+  load: (sample: string, rowCount: number) => Promise<void>;
+  selected: (count: number) => Promise<string[]>;
 };
 
 

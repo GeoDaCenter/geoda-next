@@ -1,6 +1,6 @@
-const {read96}=require('./field-calculator.cjs');
+const {readCalculatedFields}=require('./field-calculator.cjs');
 
-async function matrices124(){
+async function comparisonWeights(){
   const q=s=>document.querySelector('[data-study=weights22] '+s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,22));
   async function wait(test){
@@ -50,7 +50,7 @@ async function matrices124(){
   return result;
 }
 
-async function rates124(step,source,target){
+async function driveRateComparison(step,source,target){
   const root=()=>document.querySelector(step==='reference'?'[data-study=mapOutput]':'[data-study=spatialrate],[data-study=spatialeb]');
   const q=s=>root()?.querySelector(s),all=s=>Array.from(root()?.querySelectorAll(s)||[]);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,22));
@@ -118,19 +118,19 @@ async function rates124(step,source,target){
     maps:[values(1)]};
 }
 
-async function visit124(h){
+async function visitRateComparison(h){
   await h.load('Oaxaca',570);
   await h.open('weights22','Tools');
-  const matrices=await h.study(matrices124);
+  const matrices=await h.study(comparisonWeights);
   await h.close();
   const d={passed:true,matrices};
   for(const name of ['q1','q2','idk6','region']){
     const kind=name==='region'?'spatialeb':'spatialrate';
     await h.open(kind,'Rates');
     async function exercise(step,source,target){
-      const result=await h.study(rates124,step,source,target);
+      const result=await h.study(driveRateComparison,step,source,target);
       if(h.attached)await h.attached('mapOutput');
-      const first=await h.study(rates124,'reference',null,step==='select'?target:0);
+      const first=await h.study(driveRateComparison,'reference',null,step==='select'?target:0);
       if(h.attached)await h.attached(kind);
       if(step==='select')return [first,result];
       result.maps.unshift(first);
@@ -155,14 +155,14 @@ async function visit124(h){
       d.enteredWide=await exercise('select','upper',1);
       d.one=await h.selected(1);
       await h.capture('eb-wide');
-      await h.study(rates124,'save');
+      await h.study(driveRateComparison,'save');
       await h.closeAfterSave();
-      d.saved=await h.table(read96,['R_EBS','R_SPAT_EBS'],570);
+      d.saved=await h.table(readCalculatedFields,['R_EBS','R_SPAT_EBS'],570);
     }else {
-      await h.study(rates124,'end');
+      await h.study(driveRateComparison,'end');
       await h.close();
     }
   }
   return d;
 }
-module.exports={visit124};
+module.exports={visitRateComparison};

@@ -1,6 +1,6 @@
 // Execute inside a Category Editor opened from Map > Custom Breaks > Create
 // New Custom on the original Ceara sample. Same DOM driver on both hosts.
-async function exerciseCategories19(){
+async function exerciseCategories(){
   const q=s=>document.querySelector('.category-editor '+s);
   async function wait(condition,stage){
     for(let i=0;i<400;i++){
@@ -43,7 +43,7 @@ async function exerciseCategories19(){
 
 // Run on the main toolbar (Desktop) or workspace (Web). Every case checks
 // the returned Rust legend before selecting a real, nonempty class.
-async function exerciseThemes19(){
+async function exerciseThemes(){
   const q=id=>document.getElementById('theme-'+id);
   const root=()=>document.querySelector('.gda-legend[data-map-field="housing"]');
   const items=()=>Array.from(root()?.querySelectorAll('button[data-legend-item]')||[]);
@@ -90,7 +90,7 @@ async function exerciseThemes19(){
   return result;
 }
 
-async function exerciseLegend19(method,field,index){
+async function exerciseLegend(method,field,index){
   const legend=()=>Array.from(document.querySelectorAll('.gda-legend')).find(el=>
     el.dataset.method===method&&el.dataset.mapField===field);
   const items=()=>Array.from(legend()?.querySelectorAll('button[data-legend-item]')||[]);
@@ -108,7 +108,7 @@ async function exerciseLegend19(method,field,index){
   throw Error('Map legend '+method+' '+field+' index '+index);
 }
 
-async function saveCategories19(){
+async function saveCategories(){
   for(let i=0;i<400;i++){
     const button=document.querySelector('#categories-save:enabled');
     if(button){
@@ -122,4 +122,4 @@ async function saveCategories19(){
   throw Error('Save Categories not ready');
 }
 
-module.exports={exerciseThemes19,exerciseCategories19,exerciseLegend19,saveCategories19};
+module.exports={exerciseThemes,exerciseCategories,exerciseLegend,saveCategories};

@@ -3,13 +3,13 @@ import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {usePlotText} from './locale.tsx';
 import {Regions} from './Advanced.tsx';
-import {pooled131,rateColumns131} from './pooledRates.ts';
+import {poolRates,pooledRateColumns} from './pooledRates.ts';
 
 type PooledRatesOrigin = import('./ClusterValidation.tsx').ClusterValidationResult['origin'];
 
 type PooledRatesTarget = import('./ClusterValidation.tsx').ClusterValidationResult['origin'];
 
-type PooledRatesModel = ReturnType<typeof pooled131>;
+type PooledRatesModel = ReturnType<typeof poolRates>;
 
 type PooledRatesGroupItem = {
   id: number;
@@ -48,13 +48,13 @@ export function PooledRates({onDisplay,data,origin,target,titles,selected,onSele
     fail('');show(null);
     try{
       if(!scale||!minimum||x===y)throw Error('Choose different fields and complete the multiplier and minimum base.');
-      show(pooled131(data.columns[x],data.columns[y],origin.values,target.values,+minimum,+scale));
+      show(poolRates(data.columns[x],data.columns[y],origin.values,target.values,+minimum,+scale));
     }catch(e){fail(errorMessage(e))}
   }
   async function save(){
     if(!model)return;
     wait(true);fail('');
-    try{await run?.({model:'save_mds',keys:data.keys,fields:rateColumns131(model,prefix)})}
+    try{await run?.({model:'save_mds',keys:data.keys,fields:pooledRateColumns(model,prefix)})}
     catch(e){fail(errorMessage(e))}
     finally{wait(false)}
   }

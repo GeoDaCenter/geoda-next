@@ -6,7 +6,7 @@ import {isList,isStringList} from './guards.ts';
 import {shapefile} from './export-shapefile.ts';
 import {wkt} from './export-crs.ts';
 
-export async function shapeFile93(data:{keys:string[];columns:string[];points:number[][];rings?:number[][][];method:string;epsg:number},
+export async function createShapefile(data:{keys:string[];columns:string[];points:number[][];rings?:number[][][];method:string;epsg:number},
     query:RunModel,name:string){
   const {keys,columns,points,rings,method,epsg}=data;
   const base=name.trim().replace(/\.(?:zip|shp)$/i,'');

@@ -66,7 +66,7 @@ def density():
     return {"核心点": len(core), "分组人数": sizes, "未分组": len(graph) - len(core)}
 
 
-def volume1(core, reports):
+def exploratory_lessons(core, reports):
     g = read("assets/demo/Guerry.geojson")["features"]
 
     def column(name):
@@ -99,9 +99,9 @@ def volume1(core, reports):
     pooled = 1000 * sum(r["sid74"] for r in counties) / sum(r["bir74"] for r in counties)
     delta = [b - a for a, b in zip(rates["a"], rates["b"])]
     cp = {v["label"]: v for v in reports["verified"]["checkpoints"]}
-    proj, m4, m5 = (reports[k] for k in ("m3", "m4", "m5"))
-    cases = m4["cases"]
-    links = m5["selectedKeys"]
+    proj, reference_report, model_report = (reports[k] for k in ("m3", "m4", "m5"))
+    cases = reference_report["cases"]
+    links = model_report["selectedKeys"]
     return [
         {"CODE_DE": cp["map Paris"]["keys"], "直方图计数": sum(cp["map Paris"]["bins"])},
         {"范围": sorted(cp["table Shift range"]["keys"]), "撤销后": cp["undo"]["keys"]},
@@ -115,7 +115,7 @@ def volume1(core, reports):
         {"上界": fence, "CODE_DE": [k for k, t in zip(keys, donations) if t > fence]},
         {"总体率": pooled, "县均值": mean(rates["a"]), "断点": rates["theme"]["breaks"]},
         {"五数": reports["native-models"]["box"], "选区": links["box"]},
-        {"平行坐标": links["pcp"], "矩阵": links["matrix"], "反向联动": m5["reverseLinks"]},
+        {"平行坐标": links["pcp"], "矩阵": links["matrix"], "反向联动": model_report["reverseLinks"]},
         {
             "上升": sum(v > 0 for v in delta),
             "持平": delta.count(0),
@@ -134,7 +134,7 @@ def volume1(core, reports):
         correlogram(list(map(center, g)), x),
         {
             "不显著、高高、低低": cases["queen"]["clusters"][:3],
-            "选区": m4["selectionCounts"]["significance"],
+            "选区": reference_report["selectionCounts"]["significance"],
         },
         {"局部 Geary": [mean((u[i] - u[j]) ** 2 for j in graph[i]) for i in idx]},
         {"局部乘积": [biv[i] for i in idx]},
@@ -190,7 +190,7 @@ def move(groups, graph, z):
     return {"可行移动": len(choices), "最佳行": str(i + 1), "平方和降幅": gain}
 
 
-def volume2(core, reports):
+def clustering_lessons(core, reports):
     c = read("assets/demo/Chicago.geojson")["features"]
     keys = core["keys"]
     if keys != [str(f["id"]) for f in c]:

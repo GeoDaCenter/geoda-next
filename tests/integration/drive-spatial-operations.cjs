@@ -1,5 +1,5 @@
 // Run unchanged in the real Electron Table and in the browser workspace.
-async function action15(op, settings = {}) {
+async function spatialOperationAction(op, settings = {}) {
   const q = s => document.querySelector(s);
   const sleep = () => new Promise(r => setTimeout(r, 20));
   const wait = async (condition, name) => {
@@ -80,7 +80,7 @@ async function action15(op, settings = {}) {
     Number(r.dataset.members),r.cells[3] ? Number(r.cells[3].textContent) : null]);
 }
 
-async function exercise15({drive, verify, capture, features}) {
+async function exerciseSpatialOperations({drive, verify, capture, features}) {
   const report = {};
   const pick = key => () => drive('pick',key);
   const expect = (x,reason) => { if (!x) throw Error(reason+' '+JSON.stringify(x)); };
@@ -130,4 +130,4 @@ async function exercise15({drive, verify, capture, features}) {
   return report;
 }
 
-module.exports={action15,exercise15};
+module.exports={spatialOperationAction,exerciseSpatialOperations};

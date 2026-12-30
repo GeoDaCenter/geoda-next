@@ -1,6 +1,6 @@
-const {webGesture43}=require('../spatial-regimes-ui.cjs');
+const {webTimeGesture}=require('../spatial-regimes-ui.cjs');
 
-async function moran72(action,params){
+async function inspectMoranInterpretation(action,params){
   const kind=action==='scatter'?'SCATTER':'moran';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -97,7 +97,7 @@ async function moran72(action,params){
     labels:all('[data-moran-i]').map(b=>b.textContent.split(' = ')[0])};
 }
 
-async function table72(fields){
+async function readMoranTable(fields){
   const q=s=>document.querySelector(s);
   for(let i=0;i<600;i++){
     const cols=fields.map(field=>q('button[data-column="'+field+'"]')?.closest('th').dataset.fieldIndex);
@@ -113,10 +113,10 @@ async function table72(fields){
 
 // Apply the count- and slope-matched Chicago window inferred in moran-scatter-plot.mjs.
 // The textbook does not enumerate the 22 geographic IDs in Figures 13.14–15.
-async function visit72(h){
+async function visitMoranInterpretation(h){
   await h.load('Chicago72',77,'gdan');
   await h.open('moran','Space');
-  const call=(...args)=>h.study(moran72,...args);
+  const call=(...args)=>h.study(inspectMoranInterpretation,...args);
   const queen='Chicago_2020_q',income='INCPERCAP',knn='Chicago_k8';
   const resolution=await call('compare',[income,queen,0,99]);
   const results=[];
@@ -127,7 +127,7 @@ async function visit72(h){
     await call('done');
   }
   await call('regimes');
-  const pointer=h.mapPointer||webGesture43;
+  const pointer=h.mapPointer||webTimeGesture;
   const mercator=y=>Math.asinh(Math.tan(y*Math.PI/180));
   const location=(x,y)=>[(x+87.9401140825235)/(87.9401140825235-87.52413710389523),
     (mercator(42.023038586147585)-mercator(y))/(mercator(42.023038586147585)-mercator(41.644543121506054))];
@@ -141,7 +141,7 @@ async function visit72(h){
   await h.capture('boundary-I');
   const frozen=await call('static');
   const fields=await call('save');
-  const table=await h.table(table72,fields);
+  const table=await h.table(readMoranTable,fields);
   await h.closeAfterSave();
   await h.open('SCATTER','Explore');
   const scatter=await call('scatter');
@@ -150,4 +150,4 @@ async function visit72(h){
   await h.close();
   return {passed:true,resolution,results,preview,dynamic,frozen,keys,fields,table,scatter};
 }
-module.exports={visit72};
+module.exports={visitMoranInterpretation};

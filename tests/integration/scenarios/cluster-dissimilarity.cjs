@@ -1,4 +1,4 @@
-async function exercise103(task){
+async function exerciseDissimilarity(task){
   const root=()=>document.querySelector('[data-study="ward"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -65,7 +65,7 @@ async function exercise103(task){
   q('[data-loss-cut]').scrollIntoView({block:'center'});
   return {before,after,n};
 }
-async function visit103(h){
+async function visitClusterDissimilarity(h){
   const result={passed:true};
   for(const task of ['seven','ward','complete']){
     if(task!=='complete'){
@@ -73,7 +73,7 @@ async function visit103(h){
       await h.load(seven?'SevenPoints':'ChicagoCCA',seven?7:77);
       await h.open('ward','Clusters');
     }
-    const item=await h.study(exercise103,task);
+    const item=await h.study(exerciseDissimilarity,task);
     item.keys=await h.selected(item.n);
     result[task]=item;
     if(task!=='seven')await h.capture(task);
@@ -81,4 +81,4 @@ async function visit103(h){
   }
   return result;
 }
-module.exports={visit103};
+module.exports={visitClusterDissimilarity};

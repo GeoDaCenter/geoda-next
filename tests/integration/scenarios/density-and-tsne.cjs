@@ -1,9 +1,9 @@
-const {exerciseHeat30,exerciseDbscan30,exerciseHdbscan30}=require('../density-clustering-ui.cjs');
-const {exerciseSne31}=require('../tsne-scale-ui.cjs');
-const {exercise17}=require('./data-preparation.cjs');
-const {action15}=require('../drive-spatial-operations.cjs');
+const {exerciseHeatMap,exerciseDbscan,exerciseHdbscan}=require('../density-clustering-ui.cjs');
+const {exerciseTsneScale}=require('../tsne-scale-ui.cjs');
+const {exerciseDataPreparation}=require('./data-preparation.cjs');
+const {spatialOperationAction}=require('../drive-spatial-operations.cjs');
 
-async function exerciseScale26(districts){
+async function exerciseSpatialScale(districts){
   const q=s=>document.querySelector('.s19 '+s);
   const model=()=>JSON.parse(document.querySelector('[data-study="SCATTER"]')?.dataset.numbers||'null');
   const canvas=()=>q('canvas[data-layer=fallback]');
@@ -32,14 +32,14 @@ async function exerciseScale26(districts){
   const {n,r2,slope,intercept}=model().full;
   return {n,r2,slope:slope.value,intercept:intercept.value};
 }
-async function visit26(h){
+async function visitDensityAndTsne(h){
   const report={passed:true};
   await h.load('ItalyBanks',261);
   for(const [kind,menu,driver,n] of [
-    ['heat30','Map',exerciseHeat30,1],
-    ['dbscan30','Clusters',exerciseDbscan30,151],
-    ['hdbscan30','Clusters',exerciseHdbscan30,54],
-    ['tsne','Clusters',exerciseSne31,2]
+    ['heat30','Map',exerciseHeatMap,1],
+    ['dbscan30','Clusters',exerciseDbscan,151],
+    ['hdbscan30','Clusters',exerciseHdbscan,54],
+    ['tsne','Clusters',exerciseTsneScale,2]
   ]){
     await h.open(kind,menu);
     const result=await h.study(driver);
@@ -49,18 +49,18 @@ async function visit26(h){
   }
   await h.load('ChicagoCCA',77);
   await h.open('SCATTER','Explore');
-  report.areas=await h.study(exerciseScale26,false);
+  report.areas=await h.study(exerciseSpatialScale,false);
   await h.capture('areas');
   await h.close();
   await h.dissolve();
-  report.rows=await h.table(exercise17,'dissolve');
+  report.rows=await h.table(exerciseDataPreparation,'dissolve');
   report.members=await h.selected(12);
-  const layer=await h.table(action15,'apply');
+  const layer=await h.table(spatialOperationAction,'apply');
   if(layer.rows!==9)throw Error('Unexpected layer '+JSON.stringify(layer));
   await h.open('SCATTER','Explore');
-  report.districts=await h.study(exerciseScale26,true);
+  report.districts=await h.study(exerciseSpatialScale,true);
   await h.capture('districts');
   await h.close();
   return report;
 }
-module.exports={visit26};
+module.exports={visitDensityAndTsne};

@@ -6,7 +6,7 @@ import {inside} from './rectangle.ts';
 import menu from './geometry-actions.json';
 import {PrimControls,PrimLines,primSteps} from './PrimTree.tsx';
 import {gwt,mapLayout} from './geometry-layout.ts';
-import {shapeFile93} from './shapefile.ts';
+import {createShapefile} from './shapefile.ts';
 
 type GeometryViewState = LegacyRecord & {
   facet: string;
@@ -167,7 +167,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
     if(!data||busy||problem)return;
     setBusy(true);setError('');setSaved('');
     try{
-      const output=await shapeFile93(data,query,layer);
+      const output=await createShapefile(data,query,layer);
       if(current.current!==epoch)return;
       if(window.study?.saveShape)setSaved(await window.study.saveShape({...output,epoch}));
       else{

@@ -1,4 +1,4 @@
-async function drive78(action){
+async function driveClusterScores(action){
   const root=()=>document.querySelector('[data-study=hdbscan30]');
   const q=s=>root()?.querySelector(s),all=s=>[...root().querySelectorAll(s)];
   async function wait(ok){
@@ -66,16 +66,16 @@ async function drive78(action){
   await wait(()=>+q('[data-zoom78]').dataset.zoom78===1);
   return {box:svg.getAttribute('viewBox').split(' ').map(Number),slots:await hits(41)};
 }
-async function visit78(h){
+async function visitClusterScores(h){
   await h.load('ItalyBanks',261);
   await h.open('hdbscan30','Clusters');
   const out={passed:true};
   for(const [action,n] of [['membership',71],['outlier',20],['zoom',41],['reset',41]]){
-    out[action]=await h.study(drive78,action);
+    out[action]=await h.study(driveClusterScores,action);
     out[action].keys=await h.selected(n);
     if(action==='membership'||action==='zoom')await h.capture(action);
   }
   await h.close();
   return out;
 }
-module.exports={visit78};
+module.exports={visitClusterScores};

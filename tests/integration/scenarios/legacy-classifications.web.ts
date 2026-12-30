@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit98} from './legacy-classifications.cjs';
-exercise(visit98);
+import {visitLegacyClassifications} from './legacy-classifications.cjs';
+exercise(visitLegacyClassifications);

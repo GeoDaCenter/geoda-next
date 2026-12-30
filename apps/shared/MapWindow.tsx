@@ -17,7 +17,7 @@ type MapWindowDisplay = LegacyRecord & {
 
 type MapWindowHost = LegacyRecord & {
   closed: string[];
-  publish: (arg1: string, model: LegacyRecord | null, reopen?: boolean) => void;
+  publish: (kind: string, model: LegacyRecord | null, reopen?: boolean) => void;
 };
 
 

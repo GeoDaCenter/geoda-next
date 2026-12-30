@@ -54,7 +54,7 @@ export function groups(result: BinaryIndicatorsResult,columns: Record<string,num
   return {title,binary,legends:{binary:legend}};
 }
 
-export function focalFields88(outputs: BinaryIndicatorsOutputItem[],result: BinaryIndicatorsResult,columns: Record<string,number[]>){
+export function focalIndicatorFields(outputs: BinaryIndicatorsOutputItem[],result: BinaryIndicatorsResult,columns: Record<string,number[]>){
   const {binary}=groups(result,columns);
   // The first three join outputs are JC, NN and PP_VAL. Quantile
   // indicators remain defined over the whole source table.

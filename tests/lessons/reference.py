@@ -74,10 +74,10 @@ def components(m):
 
 dbscan = np.bincount(components(dense[core, :][:, core]))
 p = np.array(q["stats"]["p"])
-first3 = sorted(keys[np.argsort(x, kind="stable")[:3]])
+first_three_keys = sorted(keys[np.argsort(x, kind="stable")[:3]])
 expect = [
     {"CODE_DE": ["75"], "直方图计数": 1},
-    {"范围": first3, "撤销后": [keys[np.argmin(x)]]},
+    {"范围": first_three_keys, "撤销后": [keys[np.argmin(x)]]},
     {"行数": len(g), "图层往返": True, "投影误差低于 1e-10 度": True, "叠加像素检查": 12},
     {"断点": np.linspace(y.min(), y.max(), 5)[1:-1]},
     {"上界": fence, "CODE_DE": keys[t > fence]},

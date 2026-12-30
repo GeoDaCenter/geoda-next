@@ -10,7 +10,7 @@ export function plotClass(field:string,method:string,k:number,profile?:Definitio
   return {field,method,k:['stddev','box15','box30','percentile'].includes(method)?6:method==='unique'?5:k};
 }
 
-export function custom32(input:string) {
+export function customBreaks(input:string) {
   const breaks=input.trim().split(/[\s,]+/).map(Number);
   if(!input.trim()||breaks.length>9||breaks.some((x,i)=>!Number.isFinite(x)||i>0&&x<=breaks[i-1]!))
     throw Error('Enter 1 to 9 increasing numeric breaks, separated by commas.');
@@ -22,7 +22,7 @@ export function custom32(input:string) {
 export function multiRequest(kind:string,x:string[],o:Color & {colorField:string;neighbors?:boolean;distances?:boolean},profiles:Definition[]){
   const options=kind==='3d'?{neighbors:!!o.neighbors,distances:!!o.distances}:
     {color:plotClass(o.colorField,o.theme,o.k,profiles.find(p=>'custom:'+p.title===o.theme),
-      o.theme==='inline'?custom32(o.colorCuts.join(',')):null)};
+      o.theme==='inline'?customBreaks(o.colorCuts.join(',')):null)};
   return {model:'multivariate',method:kind,x,options,...(options.neighbors?{weights:'active'}:{})};
 }
 
@@ -31,7 +31,7 @@ export function conditionalRequest([x,y,h,v]:[string,string,string,string],o:Col
   intervals:number;smoother?:Record<string,unknown>|null|false
 },profiles:Definition[]){
   const spec=(field:string,method:string,k:number,breaks:number[])=>plotClass(field,method,k,profiles.find(p=>'custom:'+p.title===method),
-    method==='inline'?custom32(breaks.join(',')):null);
+    method==='inline'?customBreaks(breaks.join(',')):null);
   const scatter=o.facet==='scatter';
   return {model:'multivariate',method:'conditional',x:scatter?[x,y]:[x],options:{
     facet:o.facet,horizontal:spec(h,o.hm,o.hk,o.hCuts),vertical:spec(v,o.vm,o.vk,o.vCuts),
@@ -51,7 +51,7 @@ export function standardAxes(vars:number[][],valid:number[],axes?:Axis[]|null) {
     return (value:number)=>(value-mean)/sd;
   });
 }
-export function outliers32(vars:number[][],axes?:Axis[]|null){
+export function plotOutliers(vars:number[][],axes?:Axis[]|null){
   const valid=Array.from({length:vars[0]?.length||0},(_,i)=>i).filter(i=>vars.every(v=>Number.isFinite(v[i])));
   return standardAxes(vars,valid,axes).map((transform,j)=>{
     const low=[],high=[];

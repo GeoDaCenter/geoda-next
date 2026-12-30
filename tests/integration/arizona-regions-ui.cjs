@@ -1,5 +1,5 @@
 // GeoDa II §10.2–10.4. The same event sequence executes on both hosts.
-async function exerciseArizona33(kind){
+async function exerciseArizonaRegions(kind){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -61,12 +61,12 @@ async function exerciseArizona33(kind){
   await wait(()=>+root().dataset.count===selected&&all('[data-regions] [data-slot][data-selected="true"]').length===selected,'map selection');
   return {kind,ratio,merges,cuts,selected};
 }
-async function visitArizona33(h){
+async function visitArizonaRegionEditor(h){
   const answer={};
   await h.load('Arizona14',14);
   for(const kind of ['schc','skater','redcap']){
     await h.open(kind,'Clusters');
-    const report=await h.study(exerciseArizona33,kind);
+    const report=await h.study(exerciseArizonaRegions,kind);
     const keys=await h.selected(report.selected);
     if(keys.join()!==(kind==='schc'?'14,8,9':'10,5'))throw Error(kind+' '+keys);
     answer[kind]={...report,keys};
@@ -75,4 +75,4 @@ async function visitArizona33(h){
   }
   return {...answer,passed:true};
 }
-module.exports={visitArizona33};
+module.exports={visitArizonaRegionEditor};

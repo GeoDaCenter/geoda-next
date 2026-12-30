@@ -66,7 +66,7 @@ for(const invalid of [{initialField:'CLschc',initialSchc:true},{initialField:'CL
   assert.throws(()=>run(spec('azp',{...plans.schc.options,initialField:'',...invalid})),/SCHC|Initial Regions|iterations/);
 }
 const moved=cases.schc.moved;
-// The default field acu_mic_4q has 65 missing values. Use the same complete axes as visit59.
+// The default field acu_mic_4q has 65 missing values. Use the same complete axes as visitAzpSearch.
 send({op:'theme',x:'sanitation',y:'infra',field:'sanitation',method:'geoquantile',k:5});
 const brush=send({op:'brush',brush:{owner:59,base:engine.rev,phase:'select',mode:'replace',slots:moved}});
 assert.equal(brush.selectedCount,moved.length);

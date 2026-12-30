@@ -7,7 +7,7 @@ const {rows,send,run,check,write}=engine;
 const close=(a,b,eps=1e-10)=>assert(Number.isFinite(a)&&Math.abs(a-b)<eps);
 const recipe=(x,y)=>calculatorSpec({op:'rate',x,y,scale:100000});
 (async()=>{
-  const {pooled131,rateColumns131}=await import('../../apps/shared/pooledRates.ts');
+  const {poolRates,pooledRateColumns}=await import('../../apps/shared/pooledRates.ts');
   const specs={raw:recipe('zik_1q','pop_zikv')};
   for(const target of ['skater','redcap'])specs[target]={model:'cluster_tool',method:'validity22',x:src.fields,options:{origin:'schc',target,k:12}};
   const fits=check('pooled131',specs),keys=fits.raw.keys;
@@ -32,7 +32,7 @@ const recipe=(x,y)=>calculatorSpec({op:'rate',x,y,scale:100000});
   let model;
   for(const key of ['skater','redcap']){
     const {origin,target}=fits[key];
-    model=pooled131(e,b,origin.values,target.values,100000);
+    model=poolRates(e,b,origin.values,target.values,100000);
     if(key==='skater'){
       validate(model.raw,'raw');validate(model.a,'schc');
       fits.raw.values.forEach((v,i)=>{close(model.raw.values[i],v);close(v,rows[i].inc_zik_1q,.005)});
@@ -43,7 +43,7 @@ const recipe=(x,y)=>calculatorSpec({op:'rate',x,y,scale:100000});
     assert.equal(brush.selectedCount,slots.length);
     reports[key]=slots.map(i=>keys[i]).sort();
   }
-  const saved=rateColumns131(model,'Pool');
+  const saved=pooledRateColumns(model,'Pool');
   const edit=send({op:'applydata',edit:{keys,fields:[...columns,...saved]}});
   assert.equal(edit.selectedCount,reports.redcap.length);
   const data=run({model:'data'});
@@ -52,9 +52,9 @@ const recipe=(x,y)=>calculatorSpec({op:'rate',x,y,scale:100000});
   for(const [name,res] of Object.entries(rates))for(const {slots,rate} of records[name].groups)
     for(const i of slots)close(rate,res.values[i]);
   for(const wrong of [[[-1],[1]],[[1],[0]],[[1],[null]]])
-    assert.throws(()=>pooled131(...wrong,[1],[1]),/nonnegative/);
-  assert.throws(()=>pooled131([1],[1],[null],[1]),/indicator/);
-  assert.throws(()=>pooled131([1],[1],[1],[1],0,0),/multiplier/);
+    assert.throws(()=>poolRates(...wrong,[1],[1]),/nonnegative/);
+  assert.throws(()=>poolRates([1],[1],[null],[1]),/indicator/);
+  assert.throws(()=>poolRates([1],[1],[1],[1],0,0),/multiplier/);
   write('pooled131',{fixture:ref.sha256,overall:model.overall,records,reports,
     boundary:'A worked extension of §12.4. Compare the original incidence field and C++ raw-rate results. These are not printed answers or significance tests.'});
 })();

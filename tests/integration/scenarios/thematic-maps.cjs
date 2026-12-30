@@ -1,10 +1,10 @@
-const {exerciseThemes19,exerciseCategories19,exerciseLegend19,saveCategories19}=require('../category-map.cjs');
+const {exerciseThemes,exerciseCategories,exerciseLegend,saveCategories}=require('../category-map.cjs');
 
-async function setupAxes19(h){
-  await h.toolbar(axes19);
+async function setupMapAxes(h){
+  await h.toolbar(selectMapAxes);
 }
 
-async function axes19(x='sanitation',y='infra'){
+async function selectMapAxes(x='sanitation',y='infra'){
   for(const [id,value] of [['theme-x',x],['theme-y',y]]){
     const input=document.getElementById(id);
     if(!input)throw Error('Missing '+id);
@@ -18,7 +18,7 @@ async function axes19(x='sanitation',y='infra'){
   }
 }
 
-async function maps19(step){
+async function inspectThematicMaps(step){
   const q=s=>document.querySelector('.stat-view '+s);
   const all=s=>Array.from(document.querySelectorAll('.stat-view '+s));
   const active=()=>all('svg [data-selected=true]');
@@ -97,7 +97,7 @@ async function maps19(step){
   return {fields,counts,slots:active().map(c=>+c.dataset.slot)};
 }
 
-async function table19(field){
+async function inspectMapTable(field){
   for(let i=0;i<600;i++){
     const t=document.querySelector('tbody[data-epoch]');
     if(t?.closest('table').ariaBusy==='false'&&document.querySelector('[data-column="'+field+'"]')){
@@ -110,36 +110,36 @@ async function table19(field){
   throw Error('Table update '+field);
 }
 
-async function visit19(h){
+async function visitThematicMaps(h){
   const report={passed:true};
   await h.load('Ceara',184);
-  await setupAxes19(h);
+  await setupMapAxes(h);
   await h.openStyles?.();
   const style=h.styles||h.toolbar;
-  report.themes=await style(exerciseThemes19);
+  report.themes=await style(exerciseThemes);
   report.box=await h.selected(6);
   await h.open('map-custom-new');
   await h.study(require('../category-prompt.cjs'));
-  report.custom=await h.study(exerciseCategories19);
+  report.custom=await h.study(exerciseCategories);
   report.first=await h.selected(16);
   await h.capture('category');
   await h.close();
-  report.legend=await style(exerciseLegend19,'custom:Custom1','infra',3);
+  report.legend=await style(exerciseLegend,'custom:Custom1','infra',3);
   report.last=await h.selected(1);
   await h.open('map-categories-save');
-  report.field=await h.study(saveCategories19);
-  report.categories=await h.table(table19,report.field);
+  report.field=await h.study(saveCategories);
+  report.categories=await h.table(inspectMapTable,report.field);
   for(const [kind,count] of [['movie',21],['cartogram',6],['colocation',17]]){
     await h.open(kind);
     if(kind==='cartogram')await h.study(require('../cartogram-map.cjs').chooseCartogram,'housing');
-    report[kind]=await h.study(maps19,kind);
+    report[kind]=await h.study(inspectThematicMaps,kind);
     report[kind].keys=await h.selected(count);
     await h.capture(kind);
     if(kind==='colocation'){
-      await h.study(maps19,'save');
-      report.codes=await h.table(table19,'CO_I');
+      await h.study(inspectThematicMaps,'save');
+      report.codes=await h.table(inspectMapTable,'CO_I');
     }else await h.close();
   }
   return report;
 }
-module.exports={visit19,axes19,setupAxes19};
+module.exports={visitThematicMaps,selectMapAxes,setupMapAxes};

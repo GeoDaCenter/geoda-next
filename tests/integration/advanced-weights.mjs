@@ -111,19 +111,19 @@ const km={fields:['XKM','YKM']},knn={...km,method:'knn',k:6};
 const meters={method:'knn',k:6,fields:['COORD_X','COORD_Y']};
 distance('d73',{...km,method:'band',threshold:73});
 distance('k6',knn);
-const d73k6=distance('d73k6',{method:'intersection',left:'d73',right:'k6'});
-assert.deepEqual(d73k6.neighbors[0].map(i=>rows[i].idd),[64,95,96,267,272,309]);
+const intersectedWeights=distance('d73k6',{method:'intersection',left:'d73',right:'k6'});
+assert.deepEqual(intersectedWeights.neighbors[0].map(i=>rows[i].idd),[64,95,96,267,272,309]);
 const idm=advanced('idm',{...meters,family:'inverse'});
 const idk=advanced('idk',{...knn,family:'inverse'});
-const idk2=advanced('idk2',{...knn,family:'inverse',power:2});
+const inverseSquaredWeights=advanced('idk2',{...knn,family:'inverse',power:2});
 const epa=advanced('epa',{...km,family:'kernel',kernel:'epanechnikov',bandwidth:'adaptive',diagonal:true,k:7});
 const all=study(query({action:'distance',params:km}));
 close(all.threshold,124.659981,1e-6);
-const id95=rows.findIndex(r=>r.idd===95),id249=rows.findIndex(r=>r.idd===249);
+const neighborRow=rows.findIndex(r=>r.idd===95),nonNeighborRow=rows.findIndex(r=>r.idd===249);
 const w=(g,i,j)=>g.values[i][g.neighbors[i].indexOf(j)];
-close(w(idm,0,id95),1/49615.6221209855);
-close(w(epa,0,id95),0.123,0.0005);
-close(w(epa,0,id249),0);
+close(w(idm,0,neighborRow),1/49615.6221209855);
+close(w(epa,0,neighborRow),0.123,0.0005);
+close(w(epa,0,nonNeighborRow),0);
 close(w(epa,0,0),0.75);
 for(const [name,g,format] of [['epa',epa,'kwt'],['idk',idk,'gwt']]){
   const saved=study(query({action:'export',name}));
@@ -156,21 +156,21 @@ for(const [i,a] of rows.entries()){
     kernel+=kw*v;
   }
   for(const {j,d,v} of near.slice(0,6)){
-    close(w(idk,i,j),1/d);close(w(idk2,i,j),1/(d*d));
+    close(w(idk,i,j),1/d);close(w(inverseSquaredWeights,i,j),1/(d*d));
     sum+=v/d;mass+=1/d;
   }
   close(columns.potential[i],sum);close(columns.standard[i],sum/mass);
   close(columns.inverse_m[i]*1000,sum);close(columns.kernel[i],kernel);
 }
-brush(d73k6.neighbors[0]);
+brush(intersectedWeights.neighbors[0]);
 Object.assign(report.ItalyBanks,{maxMinKm:all.threshold,isolates,correlation:corr,
   first:Object.fromEntries(Object.entries(columns).map(([name,v])=>[name,v[0]])),
-  epa:{self:w(epa,0,0),neighbor95:w(epa,0,id95),neighbor249:w(epa,0,id249)}});
+  epa:{self:w(epa,0,0),neighbor95:w(epa,0,neighborRow),neighbor249:w(epa,0,nonNeighborRow)}});
 verify();
 
 fixture('Oaxaca','mun',570);
-const q1=create('q1','queen',{order:1});
-const q2=create('q2','queen',{order:2,includeLower:true});
+const firstOrderQueen=create('q1','queen',{order:1});
+const secondOrderQueen=create('q2','queen',{order:2,includeLower:true});
 distance('region',{method:'block',block:'Region'});
 const arc={method:'knn',k:6,metric:'km'};
 distance('k6',arc);
@@ -207,8 +207,8 @@ for (const [i,a] of rows.entries()){
   const sum=(which,list,w=()=>1)=>list.reduce((s,j)=>s+w(j)*rows[j][which],0);
   const pooled=(list,w)=>sum('DIS20',list,w)/sum('PTOT20',list,w);
   close(raw[i],a.DIS20/a.PTOT20);
-  close(first.values[i],pooled([i,...q1.neighbors[i]]));
-  close(second.values[i],pooled([i,...q2.neighbors[i]]));
+  close(first.values[i],pooled([i,...firstOrderQueen.neighbors[i]]));
+  close(second.values[i],pooled([i,...secondOrderQueen.neighbors[i]]));
   close(six.values[i],pooled([i,...inv.neighbors[i]]));
   close(ratio[i],pooled(inv.neighbors[i],j=>w(inv,i,j)));
   const region=rows.flatMap((b,j)=>b.Region===a.Region?[j]:[]);

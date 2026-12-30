@@ -12,7 +12,7 @@ import {clusterColors,clusterPages} from './ClusterPages.tsx';
 import {usePlotText} from './locale.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {partitionText} from './PartitionClustering.tsx';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 import {RegressionTools} from './RegressionTools.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import advancedModels from './advanced-regression.json';
@@ -20,11 +20,11 @@ import gmmModels from './gmm.json';
 import {autoRestore} from './view-state.ts';
 import {partitions,partitionSpec,partitionSummary} from './clusterViews.ts';
 import {VariablePicker} from './VariablePicker.tsx';
-import {refit135,checked135} from './elbowCurve.ts';
+import {elbowRefitOptions,verifyElbowRefit} from './elbowCurve.ts';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './PartitionClustering.tsx';
 import {type RegressionWeights,reportModels,saveRegression,restoreRegression,sameRecipe} from './regression-view.ts';
 import { useBrush, useMapBrush } from './Brush.tsx';
-import { SensitiveCut55 } from './LinkageComparison.tsx';
+import { LinkageCutSensitivity } from './LinkageComparison.tsx';
 import {ClusterDissimilarity} from './ClusterDissimilarity.tsx';
 import { TreeSteps } from './TreeSteps.tsx';
 import { Dendrogram, HierarchySettings, SaveHierarchy, saveMembership, describe, communityFields, hierarchyDefaults, recut } from './HierarchicalClustering.tsx';
@@ -252,7 +252,7 @@ type ModelsFilterItem = LegacyRecord & {
 
 type ModelsTree = HierarchicalClusteringDisplay & {
   page: string;
-  change: (arg1: string) => void;
+  change: (value: string) => void;
 };
 
 type ModelsMapStyle = {shape?: string; background?: string};
@@ -1219,7 +1219,7 @@ export function ClusterView({ labelFor=(v: string)=>v,tree, mapStyle={}, data, r
       </div>
       </div>
       {r.merges?.length > 0 && <Dendrogram display={tree} result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
-      {r.merges?.length>0&&r.options?.linkage&&<SensitiveCut55 key={data.name+":"+r.n} result={r} onSelect={onSelect}/>}
+      {r.merges?.length>0&&r.options?.linkage&&<LinkageCutSensitivity key={data.name+":"+r.n} result={r} onSelect={onSelect}/>}
       {r.loss?.contributions && <ClusterDissimilarity result={r} keys={data.keys} {...{selected,onSelect,onCut}}/>}
       {r.steps && <TreeSteps key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
       <h3 hidden={!!tree&&tree.page!=='summary'}>{t('Cluster centers · original units')}</h3>
@@ -1508,7 +1508,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       ['ols','slx'].includes(model) ? Array.isArray(opts.cols2regi) || !!opts.constant_regi || opts.regime_err_sep===false :
       opts.regime_err_sep!==true && opts.regime_lag_sep!==true)));
   const [gmmWX,setGmmWX]=useState(gmmRegimes ? opts.slx_lags??0 : 0);
-  const [a1,setA1]=useState(opts.A1??'default');
+  const [momentMatrix,setMomentMatrix]=useState(opts.A1??'default');
   const [allowBoundary,setSoftBound]=useState(opts.hard_bound==null?null:!opts.hard_bound);
   const jointDurbin=['sdm','sdem','gm_sdm'].includes(model);
   const wxOrder=gmmRegimes?gmmWX:(jointDurbin||model==='slx'||(model==='tsls'&&panelWX)?slxOrder:0);
@@ -1590,7 +1590,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(['ols','slx'].includes(model) && {regime_err_sep:groupVariance})}),
     ...(gmmRegimes && {regime_err_sep:!mixed, ...(regimeCombo && {regime_lag_sep:!mixed}),
       ...((allowBoundary!==null || softBound) && {hard_bound:!softBound}),
-      ...(gmmWX>0 && {slx_lags:gmmWX}), ...(jointHom && {A1:a1==='default'?'het':a1}),
+      ...(gmmWX>0 && {slx_lags:gmmWX}), ...(jointHom && {A1:momentMatrix==='default'?'het':momentMatrix}),
       ...(regimeUpdates && {max_iter:Number(updates)})}),
   } : {};
   const options: LegacyRecord = {
@@ -1602,7 +1602,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     ...(system && spatialTests && {spat_diag:true}),
     ...(['sur_error_ml','sur_error_gm'].includes(model) && systemVM && {vm:true}),
     ...(het && step1c && {step1c:true,...(ivHet && exactIV && {inv_method:'true_inv'})}),
-    ...(hom && !regimes && a1!=='default' && {A1:a1}),
+    ...(hom && !regimes && momentMatrix!=='default' && {A1:momentMatrix}),
     ...(gmmRegimes && !regimes && allowBoundary!==null && {hard_bound:!softBound}),
     ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
     ...(skater && {
@@ -1737,7 +1737,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     setRobust(''); setAk(['gm_lag','gm_sdm'].includes(next)); setStrictRho(false); setUpdates(1); setFullWeights(false);
     setSpatialTests(false); setPredflag(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
-    setGroupVariance(undefined); setGmmWX(0); setA1('default'); setSoftBound(null); setEstimator('het'); setIncludeWy(false);
+    setGroupVariance(undefined); setGmmWX(0); setMomentMatrix('default'); setSoftBound(null); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
     setRegions('3'); setQuorum('10'); setDwh(next==='tsls'); setVif(false);
     setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
@@ -1786,8 +1786,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     setBusy(true);
     setError('');
     try {
-      const result = await run(refit135(config,point)) as ClusterResult;
-      const next = checked135(config,latest.result.elbow,result);
+      const result = await run(elbowRefitOptions(config,point)) as ClusterResult;
+      const next = verifyElbowRefit(config,latest.result.elbow,result);
       setK(next.config.k);
       setLatest(next);
       rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'});
@@ -1807,7 +1807,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     try {
       if(optionError)throw new Error(optionError);
       let snapshot=reg?saveRegression(config):null;
-      const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed128()%2147480000}:config;
+      const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed()%2147480000}:config;
       if(current!==config && 'seed' in current&&current.seed!==undefined)setSeed(current.seed);
       const result: DialogResult = partitionRequest(current)
         ? orderClusters(await runModel(run,current) as ClusterResult,order)
@@ -1973,7 +1973,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                         <label>Covariate lag order<select id="model-gmm-wx" value={gmmWX} onChange={e=>setGmmWX(Number(e.target.value))}>
                           {Array.from({length:9},(_,i)=><option key={i} value={i}>{i || 'None'}</option>)}
                         </select></label>
-                        {jointHom && <label>Moment matrix A1<select id="model-gmm-a1" value={a1==='default'?'het':a1} onChange={e=>setA1(e.target.value)}>
+                        {jointHom && <label>Moment matrix A1<select id="model-gmm-a1" value={momentMatrix==='default'?'het':momentMatrix} onChange={e=>setMomentMatrix(e.target.value)}>
                           <option value="het">Zero diagonal (het)</option><option value="hom">Centered (hom)</option>
                           <option value="hom_sc">Scaled (hom_sc)</option>
                         </select></label>}
@@ -2084,7 +2084,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                   </>}
                   {het && <label className="md-flag"><input type="checkbox" checked={step1c} onChange={e=>setStep1c(e.target.checked)}/>Reweight initial GMM estimate (step 1c)</label>}
                   {ivHet && step1c && <label className="md-flag"><input type="checkbox" checked={exactIV} onChange={e=>setExactIV(e.target.checked)}/>Use exact IV inverse</label>}
-                  {hom && !regimes && <label>Moment matrix A1<select value={a1} onChange={e=>setA1(e.target.value)}>
+                  {hom && !regimes && <label>Moment matrix A1<select value={momentMatrix} onChange={e=>setMomentMatrix(e.target.value)}>
                     <option value="default">Default (scaled)</option><option value="het">Zero diagonal</option><option value="hom">Centered</option><option value="hom_sc">Scaled</option>
                   </select></label>}
                   {gmmRegimes && !regimes && <label className="md-flag"><input type="checkbox" checked={softBound} onChange={e=>setSoftBound(e.target.checked)}/>Allow λ at ±0.99 with a warning</label>}

@@ -1,5 +1,5 @@
 // GeoDa I §2.4.1.3. Exercise both Table menu and cell context menu.
-async function drive109(step) {
+async function driveColumnDeletion(step) {
   const q=s=>document.querySelector(s);
   const body=()=>q('tbody[data-epoch]'), tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(ok) {
@@ -89,18 +89,18 @@ async function drive109(step) {
     return {fields:fields(),values:values(),display:cell('TOT_POP').textContent};
   }
 }
-async function visit109(h) {
+async function visitDeleteColumns(h) {
   await h.load('ChicagoCCA',77);
-  const before=await h.table(drive109,'format');
+  const before=await h.table(driveColumnDeletion,'format');
   const selected=await h.selected(1);
-  if(h.menu)await h.menu();else await h.toolbar(drive109,'menu');
-  const confirm=await h.table(drive109,'prepare');
+  if(h.menu)await h.menu();else await h.toolbar(driveColumnDeletion,'menu');
+  const confirm=await h.table(driveColumnDeletion,'prepare');
   await h.capture('dropmany');
-  const reduced=await h.table(drive109,'delete');
+  const reduced=await h.table(driveColumnDeletion,'delete');
   const during=await h.selected(1);
   await h.capture('undrop');
-  const after=await h.table(drive109,'undo');
+  const after=await h.table(driveColumnDeletion,'undo');
   const retained=await h.selected(1);
   return {passed:true,before,selected,confirm,reduced,during,after,retained};
 }
-module.exports={visit109};
+module.exports={visitDeleteColumns};

@@ -21,7 +21,7 @@ type MoranInferenceValue = {
 
 const number=(x: number,places=5)=>Number.isFinite(x)?x.toFixed(places):'—';
 const tail=(x: number)=>x>0&&x<.00001?x.toExponential(4):number(x,6);
-function Signs122({signs,incidence,select}: { signs: Record<string,number>[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
+function MoranContributionSigns({signs,incidence,select}: { signs: Record<string,number>[]; incidence: number[]; select: (slots: number[], event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
   const [scope,set]=React.useState('both');
   const [filter,choose]=React.useState(31);
   const slots=React.useMemo(()=>{
@@ -97,7 +97,7 @@ export function MoranInference({value,keys,select}: { value: MoranInferenceValue
       })}</tbody>
     </table>
     <p>Both rows use a normal approximation. For an empirical pseudo p-value, choose Randomization… in the plot.</p>
-    {value.signs&&<Signs122 signs={value.signs} incidence={value.incidence} select={select}/>}
+    {value.signs&&<MoranContributionSigns signs={value.signs} incidence={value.incidence} select={select}/>}
     <h4>Neighbor pairs</h4>
     <table aria-label="Linked pairs">
       <thead><tr><th>Compare</th><th>Select both IDs</th><th>wᵢⱼ</th><th>zᵢ × zⱼ</th><th>|xᵢ − xⱼ|</th></tr></thead>

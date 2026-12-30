@@ -1,7 +1,7 @@
-const {exerciseMoran23}=require('../moran-scatter-plot-ui.cjs');
+const {exerciseMoranScatterPlot}=require('../moran-scatter-plot-ui.cjs');
 
 // Executed in isolated study windows. Never access a regular browser profile.
-async function exercise128(step){
+async function exerciseSeedPreferences(step){
   const pause=()=>new Promise(r=>setTimeout(r,20));
   const q=s=>document.querySelector(s);
   const stats=()=>JSON.parse(q('[data-study]')?.dataset.numbers||'null');
@@ -90,13 +90,13 @@ async function exercise128(step){
   return {before,after:controls(),disabled:q('#pref-seed').disabled,cleared:localStorage.getItem(key)===null};
 }
 
-async function visit128(h){
+async function visitSeedPreferences(h){
   const out={passed:true};
   await h.load('ChicagoCCA',77);
   async function run(kind,step,capture){
     await h.open(kind,kind==='preferences'?'File':'Space');
     try{
-      const result=await h.study(exercise128,step);
+      const result=await h.study(exerciseSeedPreferences,step);
       if(step==='local')result.significance=await h.linked('significance',async()=>{
         for(let i=0;i<400;i++){
           const paths=document.querySelectorAll('[data-linked-lisa] [data-lisa-map=significance] path[data-slot]');
@@ -121,11 +121,11 @@ async function visit128(h){
     out.restore=await run('preferences','restore');
   }
   await h.open('moran','Space');
-  out.queen=await h.study(exerciseMoran23,'distribution');
+  out.queen=await h.study(exerciseMoranScatterPlot,'distribution');
   await h.capture('default-seed');
-  await h.study(exerciseMoran23,'quadrant');
+  await h.study(exerciseMoranScatterPlot,'quadrant');
   out.high=await h.selected(19);
   await h.close();
   return out;
 }
-module.exports={visit128};
+module.exports={visitSeedPreferences};

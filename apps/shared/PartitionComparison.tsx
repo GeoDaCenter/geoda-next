@@ -4,7 +4,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
-import {example63,pair63} from './partition-matching.ts';
+import {examplePair,partitionPair} from './partition-matching.ts';
 
 type PartitionComparisonResult = import('./ClusterValidation.tsx').ClusterValidationResult;
 
@@ -20,7 +20,7 @@ type PartitionComparisonPart = {
 
 const fixed=(x: number)=>x.toFixed(4);
 
-export function Matrix63({result,labels,current,choose}: {
+export function PartitionComparisonMatrix({result,labels,current,choose}: {
   result: PartitionComparisonResult;
   labels: string[];
   current: number[];
@@ -48,7 +48,7 @@ export function Matrix63({result,labels,current,choose}: {
           {labels.map((_,j)=>{
             if(!j)return null;
             if(i>=j)return <td key={j}/>;
-            const value=pair63(result,i,j).comparison[measure];
+            const value=partitionPair(result,i,j).comparison[measure];
             const color=Math.max(0,ari?value:1-value);
             return <td key={j} style={{background:'rgba(0,137,142,'+color*.42+')'}}>
               <button type="button" style={{background:'transparent'}} data-compare={i+'-'+j}
@@ -62,7 +62,7 @@ export function Matrix63({result,labels,current,choose}: {
 }
 
 const meanings={n11:'Same in both',n01:'Same only in origin',n10:'Same only in target',n00:'Different in both'};
-export function Counts63({r,data,focus,onSelect}: {
+export function PairAgreementCounts({r,data,focus,onSelect}: {
   r: PartitionComparisonResult;
   data: PartitionComparisonData;
   focus: number;
@@ -75,7 +75,7 @@ export function Counts63({r,data,focus,onSelect}: {
   const ids=(slots: number[])=>slots.map((i)=>data.keys[i]).join(' and ');
   const assignments=(part: PartitionComparisonPart,slots: number[])=>slots.map((i)=>part.ids[part.values[i]-1]).join(' and ');
   function show(kind: string){
-    const slots=example63(r,kind,focus);
+    const slots=examplePair(r,kind,focus);
     set(slots);
     onSelect(slots,'replace');
   }
@@ -93,7 +93,7 @@ export function Counts63({r,data,focus,onSelect}: {
   </details>;
 }
 
-export function SaveMatch63({data,run,values,matchIds}: {
+export function SavePartitionMatch({data,run,values,matchIds}: {
   data: PartitionComparisonData;
   run: RunModel;
   values: (ClusterId|null)[];

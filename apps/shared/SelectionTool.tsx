@@ -29,7 +29,7 @@ type SelectionToolStats = {
 };
 
 type SelectionToolClient = {
-  weights22: import('./tableTypes.ts').TableWeights;
+  queryWeights: import('./tableTypes.ts').TableWeights;
   sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
   selectionFilter: (request: {
     epoch: string | number;
@@ -267,7 +267,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}: {
     setPreview(null);
     if(!neighborWeights||panel!=='indicator')return;
     let current=true;
-    client.weights22({epoch,options:{action:'selectionCount',name:neighborWeights,base:String(rev)}})
+    client.queryWeights({epoch,options:{action:'selectionCount',name:neighborWeights,base:String(rev)}})
       .then(result=>{if(current)setPreview(result)})
       .catch((e: Error)=>{if(current)setError(e.message)});
     return ()=>{current=false};

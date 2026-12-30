@@ -1,4 +1,4 @@
-async function drive77(step,payload){
+async function driveGridExtent(step,payload){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,22));
   const body=()=>q('tbody[data-epoch]');
@@ -104,19 +104,19 @@ async function drive77(step,payload){
   throw Error(step);
 }
 
-async function visit77(h){
+async function visitGridExtent(h){
   await h.load('Carjackings',1412);
   await h.grid();
-  const input=await h.table(drive77,'inputs',h.files);
+  const input=await h.table(driveGridExtent,'inputs',h.files);
   await h.capture('gridfile');
-  const cells=await h.table(drive77,'create');
-  const layers=await h.toolbar(drive77,'layers');
-  const join=await h.table(drive77,'count');
+  const cells=await h.table(driveGridExtent,'create');
+  const layers=await h.toolbar(driveGridExtent,'layers');
+  const join=await h.table(driveGridExtent,'count');
   const empty=await h.selected(join.unmatched);
   await h.capture('quadrat');
-  const counts=await h.table(drive77,'save');
+  const counts=await h.table(driveGridExtent,'save');
   const retained=await h.selected(join.unmatched);
   await h.capture('gridcounts');
   return {passed:true,input,cells,layers,join,empty,counts,retained};
 }
-module.exports={visit77};
+module.exports={visitGridExtent};

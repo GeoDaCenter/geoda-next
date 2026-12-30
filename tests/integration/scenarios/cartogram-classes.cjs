@@ -1,5 +1,5 @@
-const {axes19}=require('./thematic-maps.cjs');
-async function cart60(action,arg){
+const {selectMapAxes}=require('./thematic-maps.cjs');
+async function driveCartogram(action,arg){
   const root=()=>document.querySelector('[data-study=cartogram]');
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root().querySelectorAll(s)];
@@ -112,7 +112,7 @@ async function cart60(action,arg){
   throw Error(action);
 }
 
-async function saved60(field){
+async function readCartogramFields(field){
   const q=s=>document.querySelector(s);
   for(let i=0;i<600;i++){
     const col=q('button[data-column="'+field+'"]')?.closest('th').dataset.fieldIndex;
@@ -125,9 +125,9 @@ async function saved60(field){
   throw Error('Missing saved circles '+field);
 }
 
-async function visit60(h){
+async function visitCartogramClasses(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('cartogram','Map');
   await h.study(require('../cartogram-map.cjs').chooseCartogram,'housing');
   async function outline(reverse,expected,colors){
@@ -155,7 +155,7 @@ async function visit60(h){
   }
   const ui=async(action,arg=null)=>{
     if(action==='reverse')await h.linked('outline',outline,true,[20],null);
-    const result=await h.study(cart60,action,arg);
+    const result=await h.study(driveCartogram,action,arg);
     if(['pair','improve','stop','class'].includes(action)){
       const colors=result.classes;
       const slots=colors?colors.flatMap((v,i)=>v===arg[1]?[i]:[]):[20];
@@ -180,7 +180,7 @@ async function visit60(h){
   await ui('reverse');
   const reverse=await h.selected(1);
   const field=await ui('save');
-  const saved=await h.table(saved60,field);
+  const saved=await h.table(readCartogramFields,field);
   return {passed:true,pair,improved,stopped,classifications,reverse,field,saved};
 }
-module.exports={visit60};
+module.exports={visitCartogramClasses};

@@ -1,9 +1,9 @@
-const {setMap43,webGesture43,normalized}=require('../spatial-regimes-ui.cjs');
+const {setTimeMap,webTimeGesture,normalized}=require('../spatial-regimes-ui.cjs');
 const {panels}=require('../../reference/averages-chart.json');
 
 // Reuse the two published Oaxaca windows from §7.5. Compare each live
 // selection's categorical distribution to its whole-sample counterpart.
-async function histogram68(n){
+async function inspectHistogram(n){
   const root=()=>document.querySelector('[data-study=HISTOGRAM]');
   const q=s=>root()?.querySelector(s),bars=()=>Array.from(root()?.querySelectorAll('tr[data-bin]')||[]);
   async function wait(f){
@@ -40,7 +40,7 @@ async function histogram68(n){
     b.querySelector('[data-expected68]').textContent]);
 }
 
-async function plot68(action){
+async function driveParallelCoordinates(action){
   const kind=action==='cube'?'3d':'pcp';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -164,13 +164,13 @@ async function plot68(action){
   return {fields:fields(),held:!!el.dataset.brush,selected:n};
 }
 
-async function visit68(h){
+async function visitParallelCoordinates(h){
   await h.load('Oaxaca',570);
-  await h.toolbar(require('./thematic-maps.cjs').axes19,'ppov_20','c_ptot12');
-  const elevation=await h.toolbar(setMap43,'ALTID');
+  await h.toolbar(require('./thematic-maps.cjs').selectMapAxes,'ppov_20','c_ptot12');
+  const elevation=await h.toolbar(setTimeMap,'ALTID');
   await h.open('HISTOGRAM','Explore');
-  const distribution={elevation,bins:await h.study(histogram68,0),regions:[]};
-  const pointer=h.mapPointer||webGesture43;
+  const distribution={elevation,bins:await h.study(inspectHistogram,0),regions:[]};
+  const pointer=h.mapPointer||webTimeGesture;
   let previous;
   for(const {rectangle,ids} of panels.slice(0,2)){
     const box=rectangle.map(normalized);
@@ -178,10 +178,10 @@ async function visit68(h){
     const [start,end]=previous?[previous,mid]:box;
     await pointer('down',start);
     await pointer('move',end);
-    const preview=await h.study(histogram68,ids.length);
+    const preview=await h.study(inspectHistogram,ids.length);
     await pointer('up',end);
     const keys=await h.selected(ids.length);
-    const final=await h.study(histogram68,ids.length);
+    const final=await h.study(inspectHistogram,ids.length);
     if(JSON.stringify(preview)!==JSON.stringify(final))throw Error('Histogram changed on release');
     distribution.regions.push({moving:!!previous,keys,final});
     previous=mid;
@@ -189,7 +189,7 @@ async function visit68(h){
   await h.capture('distribution');
   await h.close();
   await h.open('pcp','Explore');
-  const ui=action=>h.study(plot68,action);
+  const ui=action=>h.study(driveParallelCoordinates,action);
   const pcp=await ui('start');
   pcp.options=await ui('options');
   await h.capture('axes');
@@ -206,4 +206,4 @@ async function visit68(h){
   return {passed:true,distribution,pcp};
 }
 
-module.exports={visit68,histogram68};
+module.exports={visitParallelCoordinates,inspectHistogram};

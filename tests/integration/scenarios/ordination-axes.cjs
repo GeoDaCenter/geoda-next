@@ -1,6 +1,6 @@
 // Figures 3.4–3.6, 3.10. Save all eight coordinates through the original
 // analysis dialogs, then compare each pair in Explore → Scatter Plot.
-async function compute41(method,vars){
+async function computeOrdinationAxes(method,vars){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   async function wait(test,label){
@@ -58,7 +58,7 @@ async function compute41(method,vars){
   return options;
 }
 
-async function regress41(fields,reference,brush){
+async function regressAxes(fields,reference,brush){
   const root=()=>document.querySelector('[data-study="SCATTER"]');
   const q=s=>root()?.querySelector(s);
   const model=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -97,23 +97,23 @@ async function regress41(fields,reference,brush){
   }
   return outcome;
 }
-async function visit41(h){
+async function visitOrdinationAxes(h){
   await h.load('ItalyBanks',261);
   const saved={},fits={};
   for(const [method,vars] of Object.entries({pca:['PC1','PC2'],classic:['V1','V2'],power:['PW1','PW2'],smacof:['SM1','SM2']})){
     await h.open(method==='pca'?'pca':'mds','Clusters');
-    saved[method]=await h.study(compute41,method,vars);
-    await h.table(compute41,'saved',vars);
+    saved[method]=await h.study(computeOrdinationAxes,method,vars);
+    await h.table(computeOrdinationAxes,'saved',vars);
   }
   await h.open('SCATTER','Explore');
   const targets={smacof:[-.546988,-.686695],power:[1,1],pca:[-1,1]};
   for(const method of Object.keys(targets))for(const i of [1,0]){
     const fields=[saved.classic.vars[i],saved[method].vars[i]];
-    fits[method+(i+1)]=await h.study(regress41,fields,targets[method][i],method==='pca'&&i===0);
+    fits[method+(i+1)]=await h.study(regressAxes,fields,targets[method][i],method==='pca'&&i===0);
     if(i===0)await h.capture('axes-'+method);
   }
   const keys=await h.selected(50);
   await h.close();
   return {passed:true,saved,fits,keys};
 }
-module.exports={visit41};
+module.exports={visitOrdinationAxes};

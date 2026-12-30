@@ -1,13 +1,13 @@
 import type {BrowserContext} from '../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../apps/shared/types.ts';
-import {action15,exercise15} from './drive-spatial-operations.cjs';
-import {driveCalculator17} from './field-calculator.cjs';
-import {exerciseGrid17} from './table-columns.cjs';
-import {chooseSample17} from './textbook-samples.cjs';
-import {action16,exercise16} from './drive-selection.cjs';
-import {date16} from './carjackings.cjs';
+import {spatialOperationAction,exerciseSpatialOperations} from './drive-spatial-operations.cjs';
+import {driveFieldCalculator} from './field-calculator.cjs';
+import {exerciseTableColumns} from './table-columns.cjs';
+import {chooseTextbookSample} from './textbook-samples.cjs';
+import {selectionAction,exerciseSelection} from './drive-selection.cjs';
+import {selectionDate} from './carjackings.cjs';
 import {createLarge,exerciseLarge} from './large-layers.cjs';
-import {action14,exercise14} from './drive-data-manager.cjs';
+import {dataManagerAction,exerciseDataManager} from './drive-data-manager.cjs';
 import {action as sqlAction,exercise as sqlExercise} from './drive-sql.cjs';
 import {replayBrush} from './web-brush.ts';
 import {boxMapAction, exerciseMap} from './box-map.cjs';
@@ -148,7 +148,7 @@ async function run(ctx: BrowserContext) {
         check(orange(rgb(2, (i + 0.5) / 8, 1 - (j + 0.5) / max)) === j < bins[i], 'histogram ' + i);
     records[label] = { keys, statistics, total, bins, colors, theme, legend, rev };
   }
-  if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
+  if (GEODA_LAYER_ROUNDTRIP) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   // Each import restores its own background. The pixel checks above use
   // plain paper for their alpha calculation. layers.ts tests compositing.
   async function usePlainPaper() {
@@ -159,12 +159,12 @@ async function run(ctx: BrowserContext) {
   }
   await usePlainPaper();
   await test('initial');
-  if (GEODA_SELECTION16) {
+  if (GEODA_SELECTION_TOOLS) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
     if(q('.table-host').hidden)q('[data-tool=TABLE]').click();
     await until(()=>!q('.table-host').hidden);
-    const calculator=await driveCalculator17();
-    const measured=await exercise16({drive:action16,features,async verify(label: string,keys: string[],op: () => unknown){
+    const calculator=await driveFieldCalculator();
+    const measured=await exerciseSelection({drive:selectionAction,features,async verify(label: string,keys: string[],op: () => unknown){
       if(op) {
         const before=state();
         await op();
@@ -180,7 +180,7 @@ async function run(ctx: BrowserContext) {
     await load([new File([raw],'native16.gdan')]);
     await settled();
     check(await ctx.saveProject()===raw,'restore different subset');
-    const catalog=await chooseSample17('Carjackings');
+    const catalog=await chooseTextbookSample('Carjackings');
     await until(()=>state().scene.keys.length===1412);
     await settled();
     await until(()=>q('#calculator-toggle') && q('tbody')?.dataset.epoch===state().epoch);
@@ -190,17 +190,17 @@ async function run(ctx: BrowserContext) {
       q('[data-command="table-'+id+'"]').click();
     }
     await tableMenu('calculate');
-    await date16('Month');
+    await selectionDate('Month');
     await tableMenu('tool');
-    await action16('range',{mode:'new',column:'Month',min:'11',max:'11'});
+    await selectionAction('range',{mode:'new',column:'Month',min:'11',max:'11'});
     await until(()=>state().selected.length===207);
     await settled();
     const {selected,scene,bins}=state();
-    const grid=await exerciseGrid17();
+    const grid=await exerciseTableColumns();
     return report({passed:true,report:measured,links,byteIdentical:true,ui17:{passed:true,catalog,calculator,grid},
       november:{keys:Array.from(selected as ArrayLike<number>,i=>scene.keys[i]).sort(),bins:Array.from(bins)}});
   }
-  if (GEODA_LARGE15) {
+  if (GEODA_LARGE_LAYER) {
     const result=await exerciseLarge(sqlAction,createLarge);
     await settled();
     const source=await (await fetch('./large15.gdan')).blob();
@@ -216,10 +216,10 @@ async function run(ctx: BrowserContext) {
     return report({passed:true,...result,rows:scene.rowCount,selected:selected.length,
       bytes:source.size,last:scene.keys.at(-1),byteIdentical:true});
   }
-  if (GEODA_DATA15) {
+  if (GEODA_SPATIAL_OPERATIONS) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
-    const measured=await exercise15({
-      drive:action15, features, capture:async()=>{},
+    const measured=await exerciseSpatialOperations({
+      drive:spatialOperationAction, features, capture:async()=>{},
       async verify(label: string, expected: unknown, operation: () => unknown) {
         if (operation) {
           const seq=state();
@@ -243,15 +243,15 @@ async function run(ctx: BrowserContext) {
     const project=state().scene.project.layers;
     await ctx.editLayer({action:'activate',index:1});
     await settled();
-    const regions=await action15('read');
+    const regions=await spatialOperationAction('read');
     check(JSON.stringify(regions)===JSON.stringify(measured.renamed),'restored regions');
     return report({passed:true,report:measured,links,project,byteIdentical:local===raw,
       restored:records.restored.keys,regions,worker:workerInfo()});
   }
-  if (GEODA_DATA14) {
+  if (GEODA_DATA_MANAGER) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
-    const measured=await exercise14({
-      drive:action14,sql:sqlAction,capture:async()=>{},
+    const measured=await exerciseDataManager({
+      drive:dataManagerAction,sql:sqlAction,capture:async()=>{},
       file:new File([await (await fetch('./regions.fgb')).blob()],'regions.fgb'),
       async verify(label: string, expected: unknown, operation: () => unknown) {
         if (operation) {
@@ -280,7 +280,7 @@ async function run(ctx: BrowserContext) {
     return report({passed:true,report:measured,links,project:state().scene.project.layers,byteIdentical:true,
       restored:records.restored.keys,original:records.original.keys,worker:workerInfo()});
   }
-  if (GEODA_SQL13) {
+  if (GEODA_SQL) {
     const links: Record<string,{keys: string[]; bins: number[]}>={};
     const file=async (name: string)=>new File([await (await fetch('./'+name)).blob()],name);
     const measured=await sqlExercise({
@@ -306,8 +306,8 @@ async function run(ctx: BrowserContext) {
     });
     return report({passed:true,report:measured,links,worker:workerInfo()});
   }
-  if (GEODA_BRUSH12) return report(await replayBrush(ctx,test,check,records));
-  if (GEODA_M9) {
+  if (GEODA_BRUSH_GESTURES) return report(await replayBrush(ctx,test,check,records));
+  if (GEODA_BOX_LESSON) {
     const verify = async (name: string, keys: string[], action: () => unknown) => {
       await action();
       await until(() => Array.from(state().selected as ArrayLike<number>, i => state().scene.keys[i]).sort().join() === keys.join());

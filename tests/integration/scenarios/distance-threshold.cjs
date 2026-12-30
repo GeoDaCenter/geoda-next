@@ -1,5 +1,5 @@
 // Figures 11.4–12. UI-only, intercept the actual GWT download in the test renderer.
-async function distance120(step,n){
+async function driveDistanceThreshold(step,n){
   const root=()=>document.querySelector('[data-study=weights22]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -116,28 +116,28 @@ async function distance120(step,n){
   await wait(()=>+root().dataset.count===n);
   return active();
 }
-async function visit120(h){
+async function visitDistanceThreshold(h){
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  const d={passed:true,automatic:await h.study(distance120,'default')};
+  const d={passed:true,automatic:await h.study(driveDistanceThreshold,'default')};
   await h.capture('gwt');
-  await h.study(distance120,'origin');
+  await h.study(driveDistanceThreshold,'origin');
   d.neighbors=await h.selected(28);
-  await h.study(distance120,1,19);
+  await h.study(driveDistanceThreshold,1,19);
   d.small=await h.selected(19);
-  d.warning=await h.study(distance120,'warning');
+  d.warning=await h.study(driveDistanceThreshold,'warning');
   await h.capture('threshold');
-  Object.assign(d,await h.study(distance120,'confirm'));
+  Object.assign(d,await h.study(driveDistanceThreshold,'confirm'));
   d.parts=[];
   for(const [i,n] of [233,18,8].entries()){
-    await h.study(distance120,i,n);
+    await h.study(driveDistanceThreshold,i,n);
     d.parts.push(await h.selected(n));
   }
   await h.capture('components');
-  await h.study(distance120,'isolates',2);
+  await h.study(driveDistanceThreshold,'isolates',2);
   d.isolates=await h.selected(2);
-  d.knn=await h.study(distance120,'knn');
+  d.knn=await h.study(driveDistanceThreshold,'knn');
   await h.close();
   return d;
 }
-module.exports={visit120};
+module.exports={visitDistanceThreshold};

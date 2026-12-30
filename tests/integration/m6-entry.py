@@ -20,8 +20,8 @@ CASES = (
 
 
 def check(folder):
-    m5 = (folder / "m5.json").read_bytes()
-    status = json.loads(m5)
+    model_report = (folder / "m5.json").read_bytes()
+    status = json.loads(model_report)
     if status["passed"] is not True or status["stage"] != "M5":
         raise ValueError("M5 acceptance required")
 
@@ -48,11 +48,11 @@ def check(folder):
     passed = re.findall(r"^test (\S+) \.\.\. ok$", run.stdout, re.MULTILINE)
     if sorted(passed) != sorted(CASES):
         raise ValueError(f"Incomplete M6 safety tests: {passed}")
-    if digest != hashlib.sha256(fixture.read_bytes()).hexdigest() or m5 != (folder / "m5.json").read_bytes():
+    if digest != hashlib.sha256(fixture.read_bytes()).hexdigest() or model_report != (folder / "m5.json").read_bytes():
         raise ValueError("M5 evidence or project changed during M6 safety checks")
     result = {
         "stage": "M6", "scope": "Project safety entry", "passed": True,
-        "m5SHA256": hashlib.sha256(m5).hexdigest(),
+        "m5SHA256": hashlib.sha256(model_report).hexdigest(),
         "fixture": fixture.name, "fixtureSHA256": digest, "tests": passed,
     }
     (folder / "m6-start.json").write_text(json.dumps(result, indent=2) + "\n")

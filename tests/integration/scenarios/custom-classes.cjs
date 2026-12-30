@@ -1,5 +1,5 @@
 // Self-contained functions run both in Electron's isolated renderer and on Web.
-async function legend47(action,value){
+async function inspectCustomLegend(action,value){
   const q=s=>document.querySelector(s);
   const legend=()=>q('.gda-legend');
   const all=()=>[...legend().querySelectorAll('[data-legend-item]')];
@@ -82,7 +82,7 @@ async function legend47(action,value){
   throw Error(action);
 }
 
-async function table47(target,ranks){
+async function inspectClassTable(target,ranks){
   const q=s=>document.querySelector(s);
   const button=()=>q('button[data-column="housing"]');
   const row=rank=>q('tr[data-rank="'+rank+'"]');
@@ -102,7 +102,7 @@ async function table47(target,ranks){
   throw Error('Rank '+target+' '+button()?.closest('th').outerHTML.slice(0,150)+' '+document.activeElement?.outerHTML.slice(0,120));
 }
 
-async function labels47(action){
+async function inspectClassLabels(action){
   const q=s=>document.querySelector('.category-editor '+s);
   const sleep=()=>new Promise(r=>setTimeout(r,20));
   const ready=()=>q('#category-apply:enabled');
@@ -141,20 +141,20 @@ async function labels47(action){
   return {automatic,manual:manual.map((_,i)=>q(label(i)).value)};
 }
 
-async function visit47(h){
+async function visitCustomClasses(h){
   await h.load('Ceara',184);
-  const bar=(...args)=>h.toolbar(legend47,...args);
-  await h.toolbar(require('./thematic-maps.cjs').axes19,'housing','sanitation');
+  const bar=(...args)=>h.toolbar(inspectCustomLegend,...args);
+  await h.toolbar(require('./thematic-maps.cjs').selectMapAxes,'housing','sanitation');
   const housing=await bar('init');
   const descriptions=await bar('inspect',74);
   await h.capture('tied-class','toolbar');
   await bar('go',74);
-  const first=await h.table(table47,74,[37,38,73,74,75,76,77,100]);
+  const first=await h.table(inspectClassTable,74,[37,38,73,74,75,76,77,100]);
   const keys=await h.selected(38);
   await h.capture('tied-table');
   await bar('inspect',109);
   await bar('go',109);
-  const second=await h.table(table47,109,[101,108,109,110,111,112,184]);
+  const second=await h.table(inspectClassTable,109,[101,108,109,110,111,112,184]);
   const menu=label=>h.mapMenu?h.mapMenu(label):bar('menu',label);
   const hide=await menu('Show Status Bar');
   await bar('style','hide');
@@ -169,9 +169,9 @@ async function visit47(h){
   const options={hide,show,status,outline,boundary,flags,keys:await h.selected(38)};
   await h.open('map-custom-new','Map');
   await h.study(require('../category-prompt.cjs'));
-  const labels=await h.study(labels47,'draft');
+  const labels=await h.study(inspectClassLabels,'draft');
   await h.capture('custom-labels');
-  const profile=await h.study(labels47,'apply');
+  const profile=await h.study(inspectClassLabels,'apply');
   await h.close();
   const sanitation=await bar('labels','sanitation');
   sanitation.keys=await h.selected(2);
@@ -180,4 +180,4 @@ async function visit47(h){
   await h.capture('custom-legend','toolbar');
   return {passed:true,housing,descriptions,first,second,keys,options,labels,profile,sanitation,infra};
 }
-module.exports={visit47,legend47};
+module.exports={visitCustomClasses,inspectCustomLegend};

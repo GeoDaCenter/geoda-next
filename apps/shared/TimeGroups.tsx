@@ -5,7 +5,7 @@ import {usePlotText} from './locale.tsx';
 import {TimeExport} from './TimeExport.tsx';
 import {periodDelay,playbackStep,suggestedGroup} from './periods.ts';
 import {readTimeGroups,maxXmlBytes} from './legacy-project.ts';
-import {SpaceTime32} from './WeightsFile.tsx';
+import {SpaceTimeWeights} from './WeightsFile.tsx';
 
 type TimeGroupsState = {
   theme: {time: {groups: TimeGroupsGroupItem[]; labels: string[]; index: number}; columns: string[]};
@@ -315,7 +315,7 @@ function Editor({state,query,onSelect}: { state: TimeGroupsState; query: RunMode
     </div>}
     {error&&<div role="alert">{error}</div>}
     {exporting&&time&&<TimeExport initial={exporting} {...{state,query}} close={()=>setExporting(false)}/>}
-    {!dialog&&!exporting&&time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
+    {!dialog&&!exporting&&time&&<SpaceTimeWeights key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
       {...{time,busy,query,onSelect}} setBusy={wait} rows={state.rows}
       active={state.activeWeights||(hasAnalysis?'Analysis weights':'')}/>}
     {!exporting&&<footer>

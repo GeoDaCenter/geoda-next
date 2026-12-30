@@ -1,4 +1,4 @@
-async function exerciseLisa28(kind,reverse=false){
+async function exerciseMultivariateLisa(kind,reverse=false){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -78,21 +78,21 @@ async function exerciseLisa28(kind,reverse=false){
   }
   return stats();
 }
-async function visitLisa28(h){
+async function visitMultivariateLocalMaps(h){
   const result={passed:true};
   await h.load('ChicagoSDOH',791);
   for(const [kind,step,n,tag] of [['localBi','forward',34,'lisa-bivariate'],['gearyMulti','multi',6,'lisa-geary-multi'],['neighborMatch','match',10,'neighbor-match']]){
     await h.open(kind,'Space');
-    result[step]={...await h.study(exerciseLisa28,kind),keys:await h.selected(n)};
+    result[step]={...await h.study(exerciseMultivariateLisa,kind),keys:await h.selected(n)};
     if(kind==='neighborMatch'){
       for(const role of ['attribute','spatial'])await h.linked(role,require('./linked-marks.cjs'),role,result[step].slots);
       delete result[step].slots;
     }
     if(kind==='gearyMulti')await h.parallel(require('./linked-parallel.cjs'),6);
     await h.capture(tag);
-    if(kind==='localBi')result.reverse={...await h.study(exerciseLisa28,kind,true),keys:await h.selected(72)};
+    if(kind==='localBi')result.reverse={...await h.study(exerciseMultivariateLisa,kind,true),keys:await h.selected(72)};
     await h.close();
   }
   return result;
 }
-module.exports={visitLisa28,exerciseLisa28};
+module.exports={visitMultivariateLocalMaps,exerciseMultivariateLisa};

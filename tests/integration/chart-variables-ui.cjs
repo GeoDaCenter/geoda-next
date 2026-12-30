@@ -1,5 +1,5 @@
 // Vol I §8.3. Exercise the same listbox sequence as VariableSettingsDlg.
-async function configureCharts40(kind,step) {
+async function configureChartVariables(kind,step) {
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)??[]);
@@ -90,12 +90,12 @@ async function configureCharts40(kind,step) {
   throw Error('Unknown action '+step);
 }
 
-async function visitCharts40(h){
+async function visitChartVariablesDialog(h){
   await h.load('Oaxaca',570);
   const result={passed:true};
   for(const [kind,record,n] of [['bubble','bubble',21],['3d','cube',2]]){
     await h.open(kind,'Explore');
-    const ui=step=>h.study(configureCharts40,kind,step);
+    const ui=step=>h.study(configureChartVariables,kind,step);
     const dialog=await ui('open');
     await h.capture(record+'-variables');
     const plot=await ui('draw');
@@ -107,4 +107,4 @@ async function visitCharts40(h){
   }
   return result;
 }
-module.exports={visitCharts40};
+module.exports={visitChartVariablesDialog};

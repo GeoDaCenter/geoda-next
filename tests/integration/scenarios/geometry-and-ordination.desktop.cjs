@@ -1,21 +1,21 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {Menu,dialog}=require('electron');
-const {exerciseVariables17}=require('../edit-variable.cjs');
-const {driveExport17}=require('../data-export.cjs');
-const {drive18,visit18}=require('./geometry-and-ordination.cjs');
+const {exerciseVariableEditor}=require('../edit-variable.cjs');
+const {driveDataExport}=require('../data-export.cjs');
+const {driveGeometry,visitGeometryAndOrdination}=require('./geometry-and-ordination.cjs');
 module.exports=async function({getState,getTable,studies,until,evidence,errors}){
   const menu=Menu.getApplicationMenu();
   const out=process.env.GEODA_RESULTS;
   const js=(win,fn,...args)=>win.webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   let study;
-  const result=await visit18({
+  const result=await visitGeometryAndOrdination({
     async load(name,n){
       menu.getMenuItemById('sample-'+name.toLowerCase()).click();
       await until(async()=>getState().rows===n && await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,name);
     },
-    variables:()=>js(getTable(),exerciseVariables17),
+    variables:()=>js(getTable(),exerciseVariableEditor),
     async open(command){
       const kind=command.split('-')[0];
       menu.getMenuItemById(kind==='mds'?kind:'map-'+command).click();
@@ -36,12 +36,12 @@ module.exports=async function({getState,getTable,studies,until,evidence,errors})
       };
       try{
         menu.getMenuItemById('table-export-selected').click();
-        await js(getTable(),driveExport17);
+        await js(getTable(),driveDataExport);
         return JSON.parse(fs.readFileSync(filePath)).features.map(f=>String(f.id));
       }finally{dialog.showSaveDialog=original;}
     },
-    drive:(step,arg)=>js(study,drive18,step,arg),
-    table:arg=>js(getTable(),drive18,'table',arg),
+    drive:(step,arg)=>js(study,driveGeometry,step,arg),
+    table:arg=>js(getTable(),driveGeometry,'table',arg),
     async capture(name){
       const image=await study.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+'18.png'),image.resize({width:study.getContentSize()[0]}).toPNG());

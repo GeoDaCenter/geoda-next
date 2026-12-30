@@ -1,9 +1,9 @@
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {exercise} from '../web-textbook.ts';
-import {visit31} from './classic-toolbar.cjs';
+import {visitClassicToolbar} from './classic-toolbar.cjs';
 
 type MenuTestHarness = LegacyRecord & {
-  menuItem?: (arg1: string, arg2: string, arg3: string) => Promise<void>;
+  menuItem?: (section: string, id: string, label: string) => Promise<void>;
   checkFileDialogs?: () => Promise<void>;
   sampleReady?: () => Promise<void>;
   checkTable?: () => Promise<void>;
@@ -65,5 +65,5 @@ exercise(async (h: MenuTestHarness)=>{
     await frame();
     if(!q('.table-host').offsetWidth)throw Error('Table failed to reopen');
   };
-  return visit31(h);
+  return visitClassicToolbar(h);
 });

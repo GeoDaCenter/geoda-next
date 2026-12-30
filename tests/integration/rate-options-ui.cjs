@@ -1,5 +1,5 @@
 // §§6.2–6.4. Compare totals, relative risk and estimated sampling uncertainty.
-async function rateDetail32(kind){
+async function inspectRateDetails(kind){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test,label){
@@ -38,14 +38,14 @@ async function rateDetail32(kind){
     throw Error('Unexpected Quixeré result '+JSON.stringify(top));
   return top;
 }
-async function visitRates32(h){
+async function visitRateOptions(h){
   await h.load('Ceara',184);
   // Both axes must have an observation for each of the three municipalities.
-  await h.toolbar(require('./scenarios/thematic-maps.cjs').axes19);
+  await h.toolbar(require('./scenarios/thematic-maps.cjs').selectMapAxes);
   const report={passed:true};
   for(const kind of ['rate','risk','eb']){
     await h.open(kind,'Rates');
-    const result=await h.study(rateDetail32,kind);
+    const result=await h.study(inspectRateDetails,kind);
     const keys=await h.selected(1);
     if(keys[0]!== (kind==='eb'?'2304400':'2311504'))throw Error('Rate selection '+keys);
     report[kind]={...result,keys};
@@ -54,4 +54,4 @@ async function visitRates32(h){
   }
   return report;
 }
-module.exports={visitRates32};
+module.exports={visitRateOptions};

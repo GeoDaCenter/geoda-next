@@ -1,8 +1,8 @@
-const {axes19}=require('./scenarios/thematic-maps.cjs');
-const {action16}=require('./drive-selection.cjs');
+const {selectMapAxes}=require('./scenarios/thematic-maps.cjs');
+const {selectionAction}=require('./drive-selection.cjs');
 
 // Self-contained so the same function executes in Electron and the browser.
-async function exerciseWeights22(){
+async function exerciseWeightsManager(){
 const q=s=>document.querySelector(s);
 const all=s=>Array.from(document.querySelectorAll(s));
 const check=(pass,name)=>{if(!pass)throw Error(name)};
@@ -98,7 +98,7 @@ function pointer(el,event,x,y,extra={}){
 
   return {passed:true,summary,distribution,linked:count(),related:all('.wm22 circle[data-related=true]').length};
 }
-async function expandWeights22(finalize){
+async function expandWeightsManager(finalize){
   const button=document.querySelector('#selection-neighbors');
   if(!button || button.disabled || document.querySelector('#selection-weights')?.value!=='ceara_q')
     throw Error('Expected active Queen matrix in Selection Tool.');
@@ -115,20 +115,20 @@ async function expandWeights22(finalize){
   }
   throw Error('Add Neighbors to Selection');
 }
-async function visitWeights22(h){
+async function visitWeightsManager(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('weights22','Tools');
-  const report=await h.study(exerciseWeights22);
+  const report=await h.study(exerciseWeightsManager);
   report.focus=await h.selected(1);
   if(String(report.focus[0])!=='2312205'||report.related!==13)throw Error('Santa Quitéria selection');
   await h.capture('connectivity');
-  await h.table(action16,'button');
-  await h.table(expandWeights22,false);
+  await h.table(selectionAction,'button');
+  await h.table(expandWeightsManager,false);
   report.first=(await h.selected(14)).length;
-  await h.table(expandWeights22,true);
+  await h.table(expandWeightsManager,true);
   report.second=(await h.selected(40)).length;
   await h.close();
   return report;
 }
-module.exports={visitWeights22,exerciseWeights22};
+module.exports={visitWeightsManager,exerciseWeightsManager};

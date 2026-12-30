@@ -1,7 +1,7 @@
 import type {SelectionMode, SelectSlots} from './types.ts';
 import React,{useMemo} from 'react';
-import {Band64,ReferenceRate,rateHeading64} from './RateReference.tsx';
-import {compare124,type RateMap} from './rate-comparison.ts';
+import {RateReferenceBand,ReferenceRate,rateReferenceHeading} from './RateReference.tsx';
+import {compareRateMaps,type RateMap} from './rate-comparison.ts';
 import {rateTools} from './rateCalculations.ts';
 import {usePlotText} from './locale.tsx';
 
@@ -16,7 +16,7 @@ type PairMap = RateMap & {
 };
 
 
-export function PairControls124({weightNames=[],kind,source,choose,current,busy,reset,compare}: {
+export function RateComparisonControls({weightNames=[],kind,source,choose,current,busy,reset,compare}: {
   weightNames?: string[];
   kind: string;
   source: string;
@@ -56,8 +56,8 @@ export function RateComparison({raw,kind,source,result,classification,selected,o
   children: React.ComponentProps<typeof ReferenceRate>['children'];
   label: (label: string) => string;
 }){
-  const {changes,transitions,correlation,different}=useMemo(()=>compare124(raw,result),[raw,result]);
-  const t=usePlotText(),heading=rateHeading64(classification,t);
+  const {changes,transitions,correlation,different}=useMemo(()=>compareRateMaps(raw,result),[raw,result]);
+  const t=usePlotText(),heading=rateReferenceHeading(classification,t);
   const queen=t('Queen · first order');
   const left=source==='rate'||source==='eb'?t(rateTools[source]):source==='queen'?queen:source.slice(8);
   const right=result.weightsName||queen;
@@ -79,7 +79,7 @@ export function RateComparison({raw,kind,source,result,classification,selected,o
       <section data-side124="1" aria-label={right}>
         <h3>{right} <small>· {heading}</small></h3>
         <div className="rate-pane">
-          <Band64 {...{result,selected,onSelect,mode,label}}/>
+          <RateReferenceBand {...{result,selected,onSelect,mode,label}}/>
           {children}
         </div>
       </section>

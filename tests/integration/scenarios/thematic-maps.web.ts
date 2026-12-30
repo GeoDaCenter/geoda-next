@@ -1,6 +1,6 @@
 import type {BrowserContext} from '../../../apps/web/app.tsx';
 import {mount} from '../../../apps/web/app.tsx';
-import {visit19} from './thematic-maps.cjs';
+import {visitThematicMaps} from './thematic-maps.cjs';
 
 
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
@@ -22,7 +22,7 @@ async function click(title: string,cmd: string,parent?: string | null){
 }
 async function run(ctx: BrowserContext){
   const invoke=<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args) => fn(...args);
-  const r=await visit19({
+  const r=await visitThematicMaps({
     async load(){
       await click('Sample Data','Ceara');
       await wait(()=>ctx.state().scene.rowCount===184,'Ceara');

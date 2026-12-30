@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit30} from './plot-and-rate-options.cjs';
-exercise(visit30);
+import {visitPlotAndRateOptions} from './plot-and-rate-options.cjs';
+exercise(visitPlotAndRateOptions);

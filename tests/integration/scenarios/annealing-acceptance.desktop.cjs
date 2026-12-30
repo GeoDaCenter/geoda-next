@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(83,require('./annealing-acceptance.cjs').visit83);
+module.exports=require('../desktop-textbook.mts').default(83,require('./annealing-acceptance.cjs').visitAnnealingAcceptance);

@@ -1,13 +1,13 @@
 const path=require('node:path');
 const fs=require('node:fs');
-const {action14,exercise14}=require('./drive-data-manager.cjs');
+const {dataManagerAction,exerciseDataManager}=require('./drive-data-manager.cjs');
 const {action}=require('./drive-sql.cjs');
 module.exports=async function desktop({check,js,getState,getTable,until,brush,scatter,hist,errors,evidence,saveFile,saved,send}){
   const out=process.env.GEODA_RESULTS;
   const run=fn=>(...args)=>js('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   const links={};
-  const report=await exercise14({
-    drive:run(action14), sql:run(action),
+  const report=await exerciseDataManager({
+    drive:run(dataManagerAction), sql:run(action),
     file:fs.readFileSync(path.join(out,'regions.fgb')).toString('base64'),
     async verify(label,keys,operation) {
       const expected = keys || (label==='histogram' ? hist : scatter);

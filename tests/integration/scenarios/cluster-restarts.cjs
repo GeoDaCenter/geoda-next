@@ -1,4 +1,4 @@
-async function inspect75(task) {
+async function inspectClusterRestarts(task) {
   const median=task==='medians'||task==='medBound',split=task==='splitBound';
   const mode=split?'split':'fused',bound=task.endsWith('ound')?200000:0;
   const root=()=>document.querySelector('[data-study="'+(median?'kmedians':'kmeans')+'"]');
@@ -68,13 +68,13 @@ async function inspect75(task) {
   q('[data-inspected-restart]').scrollIntoView({block:'center'});
   return report;
 }
-async function visit75(h){
+async function visitClusterRestarts(h){
   await h.load('ChicagoSDOH',791);
   const result={passed:true};
   for(const [kind,tasks] of [['kmeans',['random','bound','splitBound']],['kmedians',['medians','medBound']]]){
     await h.open(kind,'Clusters');
     for(const task of tasks){
-      const r=await h.study(inspect75,task);
+      const r=await h.study(inspectClusterRestarts,task);
       r.keys=await h.selected(r.selected);
       if(['random','bound','medians'].includes(task))await h.capture(task);
       result[task]=r;
@@ -83,4 +83,4 @@ async function visit75(h){
   }
   return result;
 }
-module.exports={visit75};
+module.exports={visitClusterRestarts};

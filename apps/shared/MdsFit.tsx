@@ -40,10 +40,10 @@ function Numbers({items}: { items: [string,number][] }){
   const t=usePlotText();
   return <div className="stats66">{items.map(([name,value]: [string, number])=><div key={name}>{t(name)}<b title={String(value)}>{number(value)}</b></div>)}</div>;
 }
-function Series({values,start,values2,objective}: {
+function Series({values,start,movements,objective}: {
   values: number[];
   start: number;
-  values2: (number|null)[];
+  movements: (number|null)[];
   objective?: boolean;
 }){
   const t=usePlotText();
@@ -52,7 +52,7 @@ function Series({values,start,values2,objective}: {
   const x=(i: number)=>6+488*i/Math.max(1,values.length-1);
   const y=(v: number)=>88-78*(v-min)/(max-min||1);
   const name=objective?'Raw stress':'Rayleigh quotient';
-  const trace={step:at+start,value:values[at],first:values[0],last:values.at(-1),movement:values2[at]??null};
+  const trace={step:at+start,value:values[at],first:values[0],last:values.at(-1),movement:movements[at]??null};
   return <div data-trace66={JSON.stringify(trace)}>
     <div className="pick66"><b>{t(name)}</b><span>{t('Step')} {at+start} / {values.length-1+start}</span>
       <button type="button" data-first66="" onClick={()=>setAt(0)}>{t('First')}</button>
@@ -77,7 +77,7 @@ function Convergence({result}: { result: MdsFitResult }){
   if(objective.length)return <>
     <h4>SMACOF · {t('majorization')}</h4>
     <p>{t('Minimize')} Σ(δ − d)² · {t('Target')} δ = {t(target)} · {t('Euclidean separation')} d. {t('Step 0 is the starting configuration. The report uses standardized final axes.')}</p>
-    <Series values={objective} values2={[null,...movement]} start={0} objective/>
+    <Series values={objective} movements={[null,...movement]} start={0} objective/>
   </>;
   const eigen=scoresSquared[axis],n=result.coordinates.length;
   return <>
@@ -86,7 +86,7 @@ function Convergence({result}: { result: MdsFitResult }){
         {scoresSquared.map((_: unknown,i: number)=><option value={i} key={i}>V{i+1}</option>)}
       </select></div>
     <Numbers items={[[result.mds.converged?'Gram eigenvalue':'Squared score norm',eigen],['PC variance',eigen/(n-1)],['Share (%)',100*eigen/total]]}/>
-    {power.length>0&&<Series key={axis} start={1} values={power[axis].map((r: number[])=>r[0])} values2={power[axis].map((r: number[])=>r[1])}/>}
+    {power.length>0&&<Series key={axis} start={1} values={power[axis].map((r: number[])=>r[0])} movements={power[axis].map((r: number[])=>r[1])}/>}
   </>;
 }
 

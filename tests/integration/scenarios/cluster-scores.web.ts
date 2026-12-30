@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit78} from './cluster-scores.cjs';
-exercise(visit78);
+import {visitClusterScores} from './cluster-scores.cjs';
+exercise(visitClusterScores);

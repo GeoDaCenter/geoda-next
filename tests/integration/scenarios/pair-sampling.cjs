@@ -1,5 +1,5 @@
 // Vol. I §§15.3.2.2 and 15.4.1. Runs inside each isolated renderer.
-async function demo80(step){
+async function demonstratePairSampling(step){
   const q=s=>document.querySelector('.pairs23 '+s);
   const all=s=>Array.from(document.querySelectorAll('.pairs23 '+s));
   const pause=()=>new Promise(r=>setTimeout(r,18));
@@ -120,23 +120,23 @@ async function demo80(step){
     ids:all('.pair-details80 tbody th').map(el=>el.textContent)};
 }
 
-async function visit80(h){
+async function visitPairSampling(h){
   await h.load('ItalyBanks',261);
   await h.open('spatialCorrelogram','Space');
-  const sampling=await h.study(demo80,'sample');
+  const sampling=await h.study(demonstratePairSampling,'sample');
   sampling.keys=await h.selected(260);
   await h.capture('draws');
   await h.close();
   await h.open('distanceScatter','Space');
   const multivariate={};
   for(const metric of ['euclidean','cityblock','rootL1']){
-    const result=await h.study(demo80,metric);
+    const result=await h.study(demonstratePairSampling,metric);
     result.keys=await h.selected(2);
     multivariate[metric]=result;
     if(metric!=='cityblock')await h.capture(metric==='rootL1'?'legacy':metric);
   }
-  const diagonal=await h.study(demo80,'diagonal');
+  const diagonal=await h.study(demonstratePairSampling,'diagonal');
   await h.close();
   return {passed:true,sampling,multivariate,diagonal};
 }
-module.exports={visit80};
+module.exports={visitPairSampling};

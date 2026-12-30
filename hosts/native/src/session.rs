@@ -90,7 +90,8 @@ pub enum Command {
         k: usize,
         index: usize,
     },
-    Weights22 {
+    #[serde(rename = "weights22")]
+    EditWeights {
         epoch: String,
         request: u64,
         edit: serde_json::Value,
@@ -316,10 +317,10 @@ impl App {
                 let weighted_calculator = spec["model"] == "calculator"
                     && spec["options"]["steps"].as_array().is_some_and(|steps|
                         steps.iter().any(|step| step["model"] == "weights22"));
-                let manager=(spec["model"]=="weights22" || weighted_calculator).then(||self.data.weights22.clone());
+                let manager=(spec["model"]=="weights22" || weighted_calculator).then(||self.data.weights_manager.clone());
                 let needs_weights = spec["weights"] == "active"
                     || geoda_plot_core::study::Spec::cluster_uses_active_weights(&spec);
-                let entry = needs_weights.then(|| self.data.weights22.current()).flatten().cloned();
+                let entry = needs_weights.then(|| self.data.weights_manager.current()).flatten().cloned();
                 let fallback = if needs_weights && entry.is_none() {
                     self.data.analysis.as_ref().map(|a| a.weights.clone())
                 } else {
@@ -485,10 +486,10 @@ impl App {
                 self.data.select_legend(&base, &field, &method, k, index)?;
                 self.link();
             }
-            Command::Weights22 {epoch,request,edit} => {
+            Command::EditWeights {epoch,request,edit} => {
                 let result=check_epoch(self.epoch,&epoch)
                     .and_then(|_|serde_json::from_value(edit).map_err(|e|e.to_string()))
-                    .and_then(|edit|self.data.weights22.apply(self.data.table.dataset(),edit));
+                    .and_then(|edit|self.data.weights_manager.apply(self.data.table.dataset(),edit));
                 let message=match result{
                     Ok(())=>{
                         self.link();

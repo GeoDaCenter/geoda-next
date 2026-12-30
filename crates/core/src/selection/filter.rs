@@ -72,7 +72,7 @@ impl Data {
                 if before == 0 {
                     return Err("Select observations first".into());
                 }
-                let expanded = self.weights22.with_neighbors(bits, weights.as_deref())?;
+                let expanded = self.weights_manager.with_neighbors(bits, weights.as_deref())?;
                 for (i, bit) in expanded.into_iter().enumerate() {
                     add(i, bit != 0);
                 }

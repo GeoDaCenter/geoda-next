@@ -1,5 +1,5 @@
-const {components32}=require('../spatial-pca-ui.cjs');
-async function lens70(step){
+const {driveSpatialPca}=require('../spatial-pca-ui.cjs');
+async function inspectPairedMap(step){
   const q=s=>document.querySelector('.atool '+s);
   const all=s=>Array.from(document.querySelectorAll('.atool '+s));
   const tick=()=>new Promise(r=>setTimeout(r,18));
@@ -87,13 +87,13 @@ async function lens70(step){
   event(item,'pointerdown',p.x,p.y);event(item,'pointerup',p.x,p.y);
   return {selected:await synced(1),bands:bands()};
 }
-async function visit70(h){
+async function visitPairedMds(h){
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  const links=await h.study(components32,'weights');
+  const links=await h.study(driveSpatialPca,'weights');
   await h.close();
   await h.open('mds','Clusters');
-  const ui=step=>h.study(lens70,step);
+  const ui=step=>h.study(inspectPairedMap,step);
   const bins=await ui('run');
   bins.keys=await h.selected(43);
   const clusters=await ui('clusters');
@@ -106,4 +106,4 @@ async function visit70(h){
   map.keys=await h.selected(1);
   return {passed:true,links,bins,clusters,plot,keys,map};
 }
-module.exports={visit70};
+module.exports={visitPairedMds};

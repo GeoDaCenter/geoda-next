@@ -1,6 +1,6 @@
-const {exerciseLisa26}=require('../local-moran-ui.cjs');
-const {axes19}=require('./thematic-maps.cjs');
-const {exerciseZoning22,exerciseMaxp22}=require('../zoning-ui.cjs');
+const {exerciseLocalMoran}=require('../local-moran-ui.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
+const {exerciseZoning,exerciseMaxp}=require('../zoning-ui.cjs');
 
 async function draw(shape,a,b){
   const root=document.querySelector('[data-study=lisa26]');
@@ -37,11 +37,11 @@ function overview(){
     throw Error('Region map is clipped '+JSON.stringify([r,panel]));
   return true;
 }
-async function visit136(h){
+async function visitSelectionShapes(h){
   const out={passed:true};
   await h.load('Oaxaca',570);
   await h.open('lisa26','Space');
-  await h.study(exerciseLisa26,'base');
+  await h.study(exerciseLocalMoran,'base');
   for(const [shape,a,b] of [['rectangle',[280,200],[115,90]],['circle',[205,145],[290,145]],['line',[95,100],[425,230]]]){
     const slots=await h.study(draw,shape,a,b);
     out[shape]={slots,keys:await h.selected(slots.length)};
@@ -59,8 +59,8 @@ async function visit136(h){
   }
   await h.close();
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
-  for(const [kind,test] of [['azp',exerciseZoning22],['maxp',exerciseMaxp22]]){
+  await h.toolbar(selectMapAxes);
+  for(const [kind,test] of [['azp',exerciseZoning],['maxp',exerciseMaxp]]){
     await h.open(kind,'Clusters');
     const result=await h.study(test);
     out[kind]={keys:await h.selected(result.selected),visible:await h.study(overview)};
@@ -69,4 +69,4 @@ async function visit136(h){
   }
   return out;
 }
-module.exports={visit136};
+module.exports={visitSelectionShapes};

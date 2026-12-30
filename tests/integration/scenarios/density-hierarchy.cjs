@@ -1,4 +1,4 @@
-async function drive56(action,arg){
+async function driveDensityHierarchy(action,arg){
   const root=()=>document.querySelector('[data-study=hdbscan30]');
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root().querySelectorAll(s)];
@@ -99,10 +99,10 @@ async function drive56(action,arg){
   throw Error(action);
 }
 
-async function visit56(h){
+async function visitDensityHierarchy(h){
   await h.load('Prim49',9);
   await h.open('hdbscan30','Clusters');
-  const study=(...args)=>h.study(drive56,...args);
+  const study=(...args)=>h.study(driveDensityHierarchy,...args);
   const pair=await study('solve',2);
   const cuts=[];
   for(let i=0;i<=8;i++){
@@ -134,4 +134,4 @@ async function visit56(h){
   await h.close();
   return {passed:true,pair,cuts,mass,point,level,retained,four};
 }
-module.exports={visit56};
+module.exports={visitDensityHierarchy};

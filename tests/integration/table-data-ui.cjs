@@ -1,6 +1,6 @@
 // Vol I §§2.2, 3.2 and 3.6. Portable DOM steps, including the desktop's
 // isolated toolbar + table and the browser's real File/Blob interfaces.
-async function driveData32(step,text){
+async function driveTableData(step,text){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   async function wait(test){
@@ -130,28 +130,28 @@ async function driveData32(step,text){
   throw Error(step);
 }
 
-async function visitData32(h){
-  const choose=(step,run)=>h.withChooser32?h.withChooser32(step,run):run();
-  await choose('connect',()=>h.connect(driveData32,'connect'));
+async function visitTableData(h){
+  const choose=(step,run)=>h.withFileChooser?h.withFileChooser(step,run):run();
+  await choose('connect',()=>h.connect(driveTableData,'connect'));
   await h.imported?.(77);
-  if(h.saveAs32)await h.saveAs32();
-  else await h.toolbar(driveData32,'menu');
-  await h.table(driveData32,'configure');
+  if(h.saveTableAs)await h.saveTableAs();
+  else await h.toolbar(driveTableData,'menu');
+  await h.table(driveTableData,'configure');
   await h.capture('gml-save-as');
-  const text=await choose('save',()=>h.table(driveData32,'save'));
+  const text=await choose('save',()=>h.table(driveTableData,'save'));
   const n=text.match(/<gml:featureMember>/g)?.length;
   if(n!==77||text.match(/srsName="EPSG:32616"/g)?.length!==78||!text.includes('fid="geoda.3335"'))
     throw Error('Unexpected UTM 16N file ('+n+')');
   await h.load('Carjackings',1412);
-  await h.toolbar(driveData32,'add');
-  await choose('add',()=>h.source?h.source(driveData32,'overlay'):h.connect(driveData32,'overlay',text));
-  await (h.layerSettings||h.toolbar)(driveData32,'arrange');
-  await h.toolbar(driveData32,'added');
-  const population=await h.table(driveData32,'select');
+  await h.toolbar(driveTableData,'add');
+  await choose('add',()=>h.source?h.source(driveTableData,'overlay'):h.connect(driveTableData,'overlay',text));
+  await (h.layerSettings||h.toolbar)(driveTableData,'arrange');
+  await h.toolbar(driveTableData,'added');
+  const population=await h.table(driveTableData,'select');
   const keys=await h.selected(1);
-  const order=await h.toolbar(driveData32,'reorder');
+  const order=await h.toolbar(driveTableData,'reorder');
   const relinked=await h.selected(1);
   if(keys[0]!=='35'||relinked[0]!=='35')throw Error('Selection changed on layer reorder '+keys+'/'+relinked);
   return {passed:true,format:'GML',epsg:32616,rows:n,population,keys,...order};
 }
-module.exports={visitData32};
+module.exports={visitTableData};

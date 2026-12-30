@@ -1,7 +1,7 @@
 //! Reproduce the serial GeoDa 1.x AZP-SA path. Candidate membership
 //! order matters because accepted moves change the next random draw.
 //! The ordinary large-data search and Max-p keep their existing path.
-use super::{d2, Graph, Options, Random, Region, Rows, SearchState, Solution};
+use super::{squared_distance, Graph, Options, Random, Region, Rows, SearchState, Solution};
 use serde_json::{json, Value};
 
 // Copy construction of a Boost 1.90 unordered_map allocates for its
@@ -60,7 +60,7 @@ fn cost(region: &Region, data: &Rows) -> f64 {
     for m in &mut center {
         *m /= region.len as f64;
     }
-    visit(region).map(|i| d2(&data[i], &center)).sum()
+    visit(region).map(|i| squared_distance(&data[i], &center)).sum()
 }
 fn objective(s: &Solution, data: &Rows) -> Vec<f64> {
     s.regions.iter().map(|g| cost(g, data)).collect()

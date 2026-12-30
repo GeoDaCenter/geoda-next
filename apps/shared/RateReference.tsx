@@ -15,7 +15,7 @@ export type RateReferenceRaw = LegacyRecord & {
 };
 
 
-export const pairStyle64=`
+export const rateReferenceStyle=`
 .atool .rate-pane{display:grid;grid-template-columns:clamp(174px,27%,260px) minmax(0,1fr);gap:10px;align-items:start}
 .atool .rate-pane .aplot{min-width:0;margin:0;padding:6px}
 .atool .rate-pane svg{height:clamp(245px,54vh,620px);max-height:none}
@@ -48,7 +48,7 @@ export const pairStyle64=`
 .atool .match64{background:#fff;border:1px solid #d4e3ea;border-radius:8px;padding:7px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .atool .match64 small{font-weight:500;letter-spacing:0;margin-right:auto}
 `;
-export function Band64({result,selected,onSelect,mode,label}: {
+export function RateReferenceBand({result,selected,onSelect,mode,label}: {
   result: RateReferenceResult;
   selected: Set<number>;
   onSelect: SelectSlots;
@@ -83,7 +83,7 @@ export function ReferenceRate({title,raw,children,spatial=false,method="rate"}: 
   return <MapWindow role="referenceRate" track={[title,raw,data.geometry,method]}
     model={{renderer:'rate',method,keys:data.keys,geometry:data.geometry,fields,title,result:raw,spatial}}/>;
 }
-export function rateHeading64(classification: string,t: (text: string) => string){
+export function rateReferenceHeading(classification: string,t: (text: string) => string){
   return classification?.startsWith('custom:')?classification.slice(7):t(methods[classification as keyof typeof methods]||'Quantile (legacy)');
 }
 export function RateReference({raw,kind,classification,result,selected,onSelect,mode,children,label}: {
@@ -101,7 +101,7 @@ export function RateReference({raw,kind,classification,result,selected,onSelect,
   const ordered=React.useMemo(()=>risk?[]:result.values.slice().sort((a: number,b: number)=>a-b),[result,risk]);
   const cut=risk?1:ordered[Math.floor((ordered.length-1)/2)]/2+ordered[Math.floor(ordered.length/2)]/2;
   const slots=result.values.flatMap((v: number,i: number)=>v>cut&&(risk||raw.values[i]===0)?[i]:[]);
-  const t=usePlotText(),heading=rateHeading64(classification,t);
+  const t=usePlotText(),heading=rateReferenceHeading(classification,t);
   const comparison=classification?.startsWith('custom:')?'Shared breaks · EB median':'Independent breaks · EB median';
   return <div data-pair64="">
     <div className="match64">
@@ -116,7 +116,7 @@ export function RateReference({raw,kind,classification,result,selected,onSelect,
       <section data-side64="1">
         <h3>{t(risk?'Excess Risk':'Empirical Bayes')} <small>· {risk?t('Relative risk'):heading}</small></h3>
         <div className="rate-pane">
-          <Band64 {...{result,selected,onSelect,mode,label}}/>
+          <RateReferenceBand {...{result,selected,onSelect,mode,label}}/>
           {children}
         </div>
       </section>

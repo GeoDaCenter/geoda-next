@@ -1,6 +1,6 @@
 const textbook=require('../desktop-textbook.mts').default;
-const {visit68}=require('./parallel-coordinates.cjs');
-module.exports=args=>textbook(68,h=>visit68({...h,
+const {visitParallelCoordinates}=require('./parallel-coordinates.cjs');
+module.exports=args=>textbook(68,h=>visitParallelCoordinates({...h,
   async mapPointer(phase,[x,y]){
     const {brush,brushReports,until,errors}=args;
     const n=brushReports.length;

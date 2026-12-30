@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit83} from './annealing-acceptance.cjs';
-exercise(visit83);
+import {visitAnnealingAcceptance} from './annealing-acceptance.cjs';
+exercise(visitAnnealingAcceptance);

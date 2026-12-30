@@ -1,5 +1,5 @@
 // Executed unchanged inside an Electron study window and the browser.
-async function exerciseMoran23(step){
+async function exerciseMoranScatterPlot(step){
   const root=()=>document.querySelector('[data-study="moran"]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -67,18 +67,18 @@ async function exerciseMoran23(step){
   near(stats().other,.7502616456303023);
   return {selected:stats().selected,other:stats().other,renderer:canvas().dataset.renderer};
 }
-async function visitMoran23(h){
+async function visitMoranScatterPlot(h){
   await h.load('ChicagoCCA',77);
   await h.open('moran','Space');
-  const result={passed:true,distribution:await h.study(exerciseMoran23,'distribution')};
+  const result={passed:true,distribution:await h.study(exerciseMoranScatterPlot,'distribution')};
   await h.capture('moran-random');
-  result.save=await h.study(exerciseMoran23,'quadrant');
+  result.save=await h.study(exerciseMoranScatterPlot,'quadrant');
   result.high=await h.selected(19);
-  result.dynamic=await h.study(exerciseMoran23,'regimes');
+  result.dynamic=await h.study(exerciseMoranScatterPlot,'regimes');
   result.brush=await h.selected(18);
   await h.capture('moran-regimes');
-  result.static=await h.study(exerciseMoran23,'static');
+  result.static=await h.study(exerciseMoranScatterPlot,'static');
   await h.close();
   return result;
 }
-module.exports={visitMoran23,exerciseMoran23};
+module.exports={visitMoranScatterPlot,exerciseMoranScatterPlot};

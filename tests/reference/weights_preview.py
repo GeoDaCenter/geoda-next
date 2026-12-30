@@ -38,7 +38,7 @@ driver=legacy.once(driver,'// GEODA_BLOCK',block)
 
 # Redirect GetGal to an in-memory provider. Do not edit the smoothing formulas.
 src=(legacy.old/files[2]).read_text()
-smooth=src[src.index('bool GdaAlgs::RateSmoother_SEBS'):].replace('GdaAlgs::','').replace('WeightsManInterface*','Manager35*')
+smooth=src[src.index('bool GdaAlgs::RateSmoother_SEBS'):].replace('GdaAlgs::','').replace('WeightsManInterface*','PreviewWeightsManager*')
 driver=legacy.once(driver,'// GEODA_SMOOTH',smooth)
 shapes=panel[panel.index('Shapefile::Main data;'):panel.index('auto w=PolysToContigWeights')]
 shapes=legacy.once(shapes,'src>>keys[i]>>values[i]>>count;',r'''

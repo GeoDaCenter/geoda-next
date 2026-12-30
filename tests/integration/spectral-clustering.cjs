@@ -112,10 +112,10 @@ const gaussian=html(h(SpectralChoices,{spirals:true,params:{affinity:'gaussian'}
 for(const key of [...choices.sigma,.08,.07])assert(gaussian.includes('data-affinity-value="'+key+'"'));
 const {knn3,mutual3}=native;
 const summary=r=>html(h(SpectralSummary,{data,result:r,selected:new Set()}));
-const summary3=summary(knn3);
-assert.match(summary3,/0\.040813/);assert.match(summary3,/1\.000000/);
+const knnSummary=summary(knn3);
+assert.match(knnSummary,/0\.040813/);assert.match(knnSummary,/1\.000000/);
 assert(summary(mutual3).includes('data-spectral-degenerate'));
-assert(!summary3.includes('data-spectral-degenerate'));
+assert(!knnSummary.includes('data-spectral-degenerate'));
 const map=html(h(Regions,{data,values:knn3.values,selected:new Set()}));
 assert.equal((map.match(/data-slot=/g)||[]).length,300);
 const slots=[...crossTab(truth,knn3.values,2).rows[0][1][0]];

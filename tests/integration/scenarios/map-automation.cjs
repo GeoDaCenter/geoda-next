@@ -107,7 +107,7 @@ async function control(step,online){
   }
   return state;
 }
-async function visit141(h,themes=[]){
+async function visitMapAutomation(h,themes=[]){
   await h.load('Ceara',184);
   await h.openStyles?.();
   const style=h.styles||h.toolbar,frame=h.styles?'styles':'toolbar';
@@ -133,4 +133,4 @@ async function visit141(h,themes=[]){
   await h.capture('basemap',frame);
   return {passed:true,colors,sources,tiles,fallback};
 }
-module.exports={visit141};
+module.exports={visitMapAutomation};

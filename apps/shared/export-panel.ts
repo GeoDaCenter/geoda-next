@@ -7,7 +7,7 @@ function quote(value:unknown){
   return '"'+(/^\s*[-=+@]/.test(value)?"'":'')+value.replaceAll('"','""')+'"';
 }
 
-export function export116({data,fields,labels,first,last,selected,group,variable,report,results}:{
+export function exportAveragesPanel({data,fields,labels,first,last,selected,group,variable,report,results}:{
   data:{keys:string[];columns:Record<string,(number|null)[]>};fields:string[];labels:string[];first:number;last:number;
   selected:Iterable<number>;group:string;variable:string;results:boolean;report:Report|undefined|null
 }){

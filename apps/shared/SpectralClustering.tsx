@@ -94,12 +94,12 @@ function Comparison({data,result:r,onSelect,selected}: {
   </div>;
 }
 
-import {SpectralGraph48} from './ClusterDiagnostics.tsx';
+import {SpectralGraph} from './ClusterDiagnostics.tsx';
 import {SpectralModes} from './SpectralModes.tsx';
 
 
 export type SpectralClusteringResult = React.ComponentProps<typeof SpectralModes>['result'] &
-  React.ComponentProps<typeof SpectralGraph48>['result'] & {
+  React.ComponentProps<typeof SpectralGraph>['result'] & {
     groups: {slots: number[]}[];
     statistics: {
       edges: number;
@@ -131,7 +131,7 @@ export function SpectralSummary({data,result:r,run,onSelect,selected,params,outp
     <SpectralMethods {...{data,result:r,params,run,onSelect,selected}}
       agreement={isSpirals(data)?labels=>crossTab(data.columns.cl,labels,2).ari:undefined}/>
     {r.modes&&<SpectralModes {...{data,result:r,run,onSelect,selected}}/>}
-    {r.graphRow&&<SpectralGraph48 result={r} keys={data.keys} onSelect={onSelect}/>}
+    {r.graphRow&&<SpectralGraph result={r} keys={data.keys} onSelect={onSelect}/>}
     <SaveHierarchy {...{data,run,output}} result={{labels:r.values,model:'spectral'}}/>
     <p>{s.edges.toLocaleString()} {t('affinity edges')} · {s.components} {t('connected components excluding isolates')}</p>
     {s.components>r.groups.length && <p role="status" data-spectral-degenerate="">

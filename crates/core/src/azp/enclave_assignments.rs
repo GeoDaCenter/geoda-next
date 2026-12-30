@@ -1,6 +1,6 @@
 //! Enumerate assignments for a small Max-p classroom worksheet. This is
 //! independent of the stochastic optimizer. Zero means unassigned.
-use super::{d2, Graph, Rows, SearchState};
+use super::{squared_distance, Graph, Rows, SearchState};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -85,7 +85,7 @@ pub(super) fn evaluate(
                     *c += v / slots.len() as f64;
                 }
             }
-            let ss = slots.iter().map(|&i| d2(&data[i], &center)).sum::<f64>();
+            let ss = slots.iter().map(|&i| squared_distance(&data[i], &center)).sum::<f64>();
             let sum = |values: &[f64]| slots.iter().filter_map(|&i| values.get(i)).sum::<f64>();
             let lower = sum(&work.values);
             let upper = sum(&work.upper_values);

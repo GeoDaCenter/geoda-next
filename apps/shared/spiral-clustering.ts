@@ -1,5 +1,5 @@
 import {isList,isRecord,finite} from './guards.ts';
-type Graph=ReturnType<typeof affinity115>;
+type Graph=ReturnType<typeof spiralAffinity>;
 // The two classic fits and their seeds are independent of the Spectral solver.
 export function classicSpecs(x:string[],transform:string){
   return {
@@ -12,7 +12,7 @@ export function classicSpecs(x:string[],transform:string){
 
 // Build the same Euclidean graph once for all three partitions. An undirected
 // edge counts once toward the cut and contributes to both endpoint degrees.
-export function affinity115(raw:number[][],{transform,affinity,neighbors}:{transform:string;affinity:string;neighbors:number|string}){
+export function spiralAffinity(raw:number[][],{transform,affinity,neighbors}:{transform:string;affinity:string;neighbors:number|string}){
   const n=raw.length,k=Number(neighbors);
   if(!['zscore','raw'].includes(transform)||!['mutual','knn'].includes(affinity)||
     !Number.isInteger(k)||k<1||k>=n||n>512||raw.some(row=>row.length!==2||!row.every(Number.isFinite)))
@@ -40,7 +40,7 @@ export function affinity115(raw:number[][],{transform,affinity,neighbors}:{trans
   return {points,degree,edges};
 }
 
-export function cuts115(graph:Graph,labels:number[]){
+export function spiralCuts(graph:Graph,labels:number[]){
   if(graph.points.length!==labels.length||labels.some(v=>v!==1&&v!==2))
     throw Error('Two cluster memberships are required.');
   const crossing=graph.edges.filter(([i,j])=>labels[i]!==labels[j]);
@@ -52,7 +52,7 @@ export function cuts115(graph:Graph,labels:number[]){
   return {slots,volumes,cut,crossing,endpoints,ncut:cut/volumes[0]+cut/volumes[1]};
 }
 
-export function compare115(graph:Graph,{kmeans,pam,spectral}:{kmeans:unknown;pam:unknown;spectral:unknown}){
+export function compareSpiralClusters(graph:Graph,{kmeans,pam,spectral}:{kmeans:unknown;pam:unknown;spectral:unknown}){
   const labels=(v:unknown)=>isList(v)&&v.every(finite);
   if(!isRecord(kmeans)||!labels(kmeans.labels)||!finite(kmeans.ratio)||
      !isRecord(pam)||!labels(pam.values)||!isRecord(pam.distances)||!finite(pam.distances.betweenRatio)||
@@ -62,7 +62,7 @@ export function compare115(graph:Graph,{kmeans,pam,spectral}:{kmeans:unknown;pam
     {name:'kmeans',labels:kmeans.labels,ratio:kmeans.ratio},
     {name:'pam',labels:pam.values,ratio:pam.distances.betweenRatio},
     {name:'spectral',labels:spectral.values,ratio:spectral.statistics.ratio}
-  ].map(r=>({...r,...cuts115(graph,r.labels)}));
+  ].map(r=>({...r,...spiralCuts(graph,r.labels)}));
   if(graph.edges.length!==spectral.statistics.edges||Math.abs(fits[2]!.ncut-spectral.metrics.ncut)>1e-10)
     throw Error('The graph and the fitted model differ. Check distance ties and the active transformation.');
   return fits;

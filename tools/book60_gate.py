@@ -45,7 +45,7 @@ def layout(reference,shown):
     return delta
 
 
-def figure510(rows):
+def highlighted_municipality(rows):
     # The text does not identify this municipality. Infer it from the center
     # of the highlighted shape on the right-hand map of Figure 5.10.
     # Pixel bounds and marker read from pics/pics04/04_29_linkedcartogram.png.
@@ -122,7 +122,7 @@ def cartogram(r):
     check(moved>170 and pair['fields']==['housing','housing'],'Cartogram repositioning')
     slot=pair['slot']
     check(ids[slot]=='2301802' and props[slot]['mun_name']=='Baixio' and housing[slot]==.87900001 and
-          pair['keys']==improved['keys']==u['reverse']==figure510(rows)==['2301802'] and pair['bin']==4,
+          pair['keys']==improved['keys']==u['reverse']==highlighted_municipality(rows)==['2301802'] and pair['bin']==4,
           'Figure 5.10 inferred municipality or linked IDs')
     zika=classifications(u['classifications'],housing,ids)
     check(u['field']=='CATEGORIES' and u['saved']==[[key,value+1] for key,value in zip(ids[:100],zika)],

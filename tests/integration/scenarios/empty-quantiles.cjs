@@ -1,6 +1,6 @@
 // Ceará, Quantile Map → 4, acu_mic_4q. The first two classes are empty.
 // Keep a mix of valid and undefined observations in the linked selection.
-async function visit142(h){
+async function visitEmptyQuantiles(h){
   await h.load('Ceara',184);
   await h.toolbar(async()=>{
     const q=s=>document.querySelector(s);
@@ -41,4 +41,4 @@ async function visit142(h){
     throw Error('Expected classic breaks and linked counts '+JSON.stringify(classes));
   return {classes,keys};
 }
-module.exports={visit142};
+module.exports={visitEmptyQuantiles};

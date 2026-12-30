@@ -96,6 +96,9 @@ fn stable_ids_and_round_trip_preserve_order_and_values() {
         .unwrap();
     assert!(query(&restored, inspect).is_err());
     let mut bad: Value = serde_json::from_slice(&snapshot).unwrap();
+    let layer = &bad["layers"][0];
+    assert!(layer["weights22"]["entries"].is_array());
+    assert!(layer.get("weights_manager").is_none());
     bad["layers"][0]["weights22"]["entries"][0]["matrix"]["values"][0] = json!([1.]);
     assert!(Data::from_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }

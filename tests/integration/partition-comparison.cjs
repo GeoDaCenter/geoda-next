@@ -14,15 +14,15 @@ if(process.argv[3]==='--labels'){
   fs.writeFileSync(path.join(out,'labels63.json'),JSON.stringify({fixture:ref.sha256,labels}));
   process.exit(0);
 }
-const {pair63,example63,match63}=require('../../apps/shared/partition-matching.ts');
+const {partitionPair,examplePair,matchPartitions}=require('../../apps/shared/partition-matching.ts');
 const base=require('../reference/validity63-legacy.json');
 const next=require('../reference/validity63-next.json');
 const names=['kmeans','ward','skater','schc','redcap','azp','init','maxp'];
-const fields63=(data,prefix)=>names.slice(5).map(name=>({field:prefix+name,values:data[name]}));
+const partitionFields=(data,prefix)=>names.slice(5).map(name=>({field:prefix+name,values:data[name]}));
 const legacyLabels=Object.fromEntries(Object.entries(base.cases).map(([k,c])=>[k,c.labels]));
-send({op:'applydata',edit:{keys,fields:fields63(labels,'CL')}});
+send({op:'applydata',edit:{keys,fields:partitionFields(labels,'CL')}});
 fs.writeFileSync(path.join(out,'Valid63.gdan'),send({op:'save'}).text);
-send({op:'applydata',edit:{keys,fields:fields63(legacyLabels,'Legacy')}});
+send({op:'applydata',edit:{keys,fields:partitionFields(legacyLabels,'Legacy')}});
 const spec=prefix=>({model:'cluster_tool',method:'validity22',x:fields,options:{
  origin:names[0],target:names[1],additional:['skater','schc','redcap',...names.slice(5).map(k=>'field:'+prefix+k)]}});
 const results=check('validity63',{next:spec('CL'),legacy:spec('Legacy')});
@@ -45,7 +45,7 @@ for(const [key,result] of Object.entries(results)){
      values.forEach((x,k)=>close(x,original.detail[label-1][k],p.connected&&k===5?2e-8:1e-10));
    });
    for(let j=i+1;j<parts.length;j++){
-     const pair=pair63(result,i,j),c=pair.comparison;
+     const pair=partitionPair(result,i,j),c=pair.comparison;
      const ref=reference.pairs[names[i]+'-'+names[j]];
      close(c.ari,ref.ari);close(c.nid,ref.nid);
      const a=pair.origin.values,b=pair.target.values;
@@ -53,7 +53,7 @@ for(const [key,result] of Object.entries(results)){
      for(let s=0;s<184;s++)for(let t=0;t<s;t++)counts['n'+Number(b[s]===b[t])+Number(a[s]===a[t])]++;
      assert.deepEqual(c.pairs,counts);
      for(const [kind,n] of Object.entries(counts)){
-       const [s,t]=example63(pair,kind,0);
+       const [s,t]=examplePair(pair,kind,0);
        if(n)assert.equal(kind,'n'+Number(b[s]===b[t])+Number(a[s]===a[t]));
        else assert.equal(s,undefined);
      }
@@ -61,12 +61,12 @@ for(const [key,result] of Object.entries(results)){
  });
 }
 const reverse=check('skater63',{skater:{model:'cluster_tool',method:'validity22',x:fields,options:{origin:'skater',target:'kmeans'}}}).skater;
-const extras=match63(reverse,[0,1]),single=match63(reverse,[1]);
+const extras=matchPartitions(reverse,[0,1]),single=matchPartitions(reverse,[1]);
 assert.equal(single.unmatched,143);
 assert.deepEqual(single.sizes,[6,4,11,10,8,1,0,0,0,1,0,0]);
-assert.throws(()=>match63(reverse,[]));
-assert.throws(()=>match63(reverse,[12]));
-const alt=match63({...reverse,target:{...reverse.target,ids:reverse.target.ids.map(n=>n*5-15)}},[1]);
+assert.throws(()=>matchPartitions(reverse,[]));
+assert.throws(()=>matchPartitions(reverse,[12]));
+const alt=matchPartitions({...reverse,target:{...reverse.target,ids:reverse.target.ids.map(n=>n*5-15)}},[1]);
 assert.deepEqual(alt.values,single.values.map(v=>v===null?null:v*5-15));
 send({op:'theme',x:'sanitation',y:'infra',field:'sanitation',method:'geoquantile',k:5});
 const focus=single.values.flatMap((x,i)=>x===3?[i]:[]);

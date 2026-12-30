@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect67(task){
+async function inspectConnectivityAssessment(task){
   const root=()=>document.querySelector('[data-study=scmeans]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -72,13 +72,13 @@ async function inspect67(task){
   q('[data-regions]').scrollIntoView({block:'center'});
   return {fit:ratio(),selected:n};
 }
-async function visit67(h){
+async function visitConnectivityAssessment(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('scmeans','Clusters');
   const result={passed:true};
   for(const task of ['manual','optimize','fragment','w91','skater','redcap','schc']){
-    const item=await h.study(inspect67,task);
+    const item=await h.study(inspectConnectivityAssessment,task);
     if(item.selected||task==='fragment')item.keys=await h.selected(item.selected||12);
     if(['optimize','fragment','skater'].includes(task))await h.capture(task);
     result[task]=item;
@@ -86,4 +86,4 @@ async function visit67(h){
   await h.close();
   return result;
 }
-module.exports={visit67};
+module.exports={visitConnectivityAssessment};

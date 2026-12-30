@@ -47,7 +47,7 @@ def geometry():
     return keys,pairs,count,diagonal
 
 
-def check80(r):
+def check_pair_sampling(r):
     view=r['native-visit80']
     keys,pairs,count,diagonal=geometry()
     measures=view['multivariate']
@@ -96,8 +96,8 @@ def check80(r):
                 diagonal=diagonal,diagonalCount=count)
 
 
-CASES=[('1/15','15.3.2.2 15.4.1 15.4.2 15.4.3 15.4.3.1',check80)]
-CHANGES=[('native-visit80',path,bad,check80) for path,bad in [
+CASES=[('1/15','15.3.2.2 15.4.1 15.4.2 15.4.3 15.4.3.1',check_pair_sampling)]
+CHANGES=[('native-visit80',path,bad,check_pair_sampling) for path,bad in [
     (['sampling','distinct','evaluated'],1000000),(['sampling','distinct','counts',0],99),
     (['sampling','million','selfPairs'],0),(['sampling','million','count'],6579),
     (['sampling','million','avg',2],1),(['sampling','small','counts',0],0),

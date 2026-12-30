@@ -1,8 +1,8 @@
-const {exerciseLegend19}=require('../category-map.cjs');
-const {axes19}=require('./thematic-maps.cjs');
+const {exerciseLegend}=require('../category-map.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 const {xml}=require('../../reference/legacy-classifications.json');
 
-async function paired102(task,xml,data){
+async function driveProjectPairing(task,xml,data){
   const q=s=>document.querySelector(s);
   const pause=()=>new Promise(done=>setTimeout(done,25));
   async function wait(check,label){
@@ -56,7 +56,7 @@ async function paired102(task,xml,data){
   return {rejected:invalid.length,name:q('#classic-name').textContent,choice:q('#classic-choice').selectedOptions[0].label};
 }
 
-async function inspect102(){
+async function inspectLegacyProject(){
   const q=s=>document.querySelector('.category-editor '+s);
   for(let i=0;i<400;i++){
     if(q('#category-apply:enabled')&&q('#category-profile')?.value==='IBEU & Services'){
@@ -76,20 +76,20 @@ async function inspect102(){
   throw Error('No restored category');
 }
 
-async function visit102(h,data){
-  const preview=await h.connect(paired102,'preview',xml,data);
+async function visitLegacyProjectImport(h,data){
+  const preview=await h.connect(driveProjectPairing,'preview',xml,data);
   await h.capture('companion','connect');
-  await h.connect(paired102,'load');
+  await h.connect(driveProjectPairing,'load');
   if(h.imported)await h.imported(184);
-  await h.toolbar(axes19);
-  const first=await h.toolbar(exerciseLegend19,'custom:IBEU & Services','sanitation',4);
+  await h.toolbar(selectMapAxes);
+  const first=await h.toolbar(exerciseLegend,'custom:IBEU & Services','sanitation',4);
   first.keys=await h.selected(2);
   await h.open('map-custom-edit','Map');
-  const restored=await h.study(inspect102);
-  const last=await h.toolbar(exerciseLegend19,'custom:IBEU & Services','infra',0);
+  const restored=await h.study(inspectLegacyProject);
+  const last=await h.toolbar(exerciseLegend,'custom:IBEU & Services','infra',0);
   last.keys=await h.selected(16);
   await h.capture('reuse');
   await h.close();
   return {passed:true,preview,first,last,restored};
 }
-module.exports={visit102,paired102};
+module.exports={visitLegacyProjectImport,driveProjectPairing};

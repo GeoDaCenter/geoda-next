@@ -1,5 +1,5 @@
 // Vol. 2 §6.3.4.2. Same controls on Web and desktop.
-async function inspect135(task){
+async function inspectElbowPlot(task){
   const root=()=>document.querySelector('[data-study="kmeans"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -58,17 +58,17 @@ async function inspect135(task){
   const meta=q('[data-partition-ratio]').dataset;
   return {n,old,k,orange:orange(),within:+meta.partitionWithin,ratio:+meta.partitionRatio};
 }
-async function visit135(h){
+async function visitElbowPlot(h){
   await h.load('ChicagoSDOH',791);
   await h.open('kmeans','Clusters');
-  const result={passed:true,table:await h.study(inspect135,'table')};
+  const result={passed:true,table:await h.study(inspectElbowPlot,'table')};
   await h.capture('evolution');
   for(const task of ['k5','k10','k15','k8']){
-    const r=await h.study(inspect135,task);
+    const r=await h.study(inspectElbowPlot,task);
     r.keys=await h.selected(r.n);
     result[task]=r;
     if(task==='k15')await h.capture('refit');
   }
   return result;
 }
-module.exports={visit135};
+module.exports={visitElbowPlot};

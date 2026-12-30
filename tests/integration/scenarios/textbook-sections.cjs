@@ -1,4 +1,4 @@
-async function read126(task){
+async function readTextbookSections(task){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,24));
   async function wait(fn){
@@ -48,16 +48,16 @@ async function read126(task){
     const row=q('tbody[data-epoch]').rows[0];row.click();return row.dataset.key;
   }
 }
-async function visit126(h){
+async function visitTextbookSections(h){
   await h.load('Guerry',85);
-  const pick=await h.connect(read126,'pick');
+  const pick=await h.connect(readTextbookSections,'pick');
   await h.capture('sections','connect');
-  await h.connect(read126,'load');
+  await h.connect(readTextbookSections,'load');
   if(h.imported)await h.imported(570);
-  const key=await h.table(read126,'row');
+  const key=await h.table(readTextbookSections,'row');
   const ids=await h.selected(1);
-  const track=await h.connect(read126,'resume');
+  const track=await h.connect(readTextbookSections,'resume');
   const after=await h.selected(1);
   return {passed:true,pick,key,ids,track,after};
 }
-module.exports={visit126};
+module.exports={visitTextbookSections};

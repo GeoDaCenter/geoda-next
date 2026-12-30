@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20}=require('../time-groups.cjs');
-const {action16}=require('../drive-selection.cjs');
+const {exerciseTimeEditor}=require('../time-groups.cjs');
+const {selectionAction}=require('../drive-selection.cjs');
 
-async function panel116(mode){
+async function inspectAveragesPanel(mode){
   const root=()=>document.querySelector('[data-study=averages]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -80,27 +80,27 @@ async function panel116(mode){
   return {terms,values,title:q('.av-report header b').textContent,comparison,report:dummy||did};
 }
 
-async function visit116(h){
+async function visitAveragesPanel(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  const group=await h.study(exerciseTimeEditor20,['p_PHA']);
+  const group=await h.study(exerciseTimeEditor,['p_PHA']);
   await h.close();
-  await h.table(action16,'button');
-  await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
+  await h.table(selectionAction,'button');
+  await h.table(selectionAction,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
   const treated=await h.selected(190);
   await h.open('averages','Explore');
-  const dummy=await h.study(panel116,'setup');
+  const dummy=await h.study(inspectAveragesPanel,'setup');
   const cases={};
   for(const mode of ['before','after','time','did','reverse','control']){
-    const item=await h.study(panel116,mode);
+    const item=await h.study(inspectAveragesPanel,mode);
     if(mode==='did')await h.capture('save-panel');
-    item.file=await h.study(panel116,'export');
+    item.file=await h.study(inspectAveragesPanel,'export');
     if(mode==='before'||mode==='did'||mode==='control')await h.capture('regimes-'+mode);
-    await h.study(panel116,'report');
+    await h.study(inspectAveragesPanel,'report');
     cases[mode]=item;
   }
   const final=await h.selected(190);
   await h.close();
   return {passed:true,group,treated,dummy,cases,final};
 }
-module.exports={visit116};
+module.exports={visitAveragesPanel};

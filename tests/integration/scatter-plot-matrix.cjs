@@ -1,5 +1,5 @@
 // Call once inside a fresh Oaxaca Scatter Plot Matrix (Web or Desktop).
-async function exerciseMatrix19(){
+async function exerciseScatterMatrix(){
   const root=()=>document.querySelector('[data-study="matrix"]');
   const q=s=>root()?.querySelector(s);
   const chart=()=>q('canvas[data-layer=fallback]');
@@ -74,4 +74,4 @@ async function exerciseMatrix19(){
   await wait(()=>+chartNode.dataset.selected===12 && info().pairs.every(p=>p.marked===12),'regimes');
   return {raw,correlations:pairs,span:info().span,curves:info().curves,selected:+chartNode.dataset.selected};
 }
-module.exports={exerciseMatrix19};
+module.exports={exerciseScatterMatrix};

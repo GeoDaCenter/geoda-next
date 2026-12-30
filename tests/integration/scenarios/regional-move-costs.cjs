@@ -1,9 +1,9 @@
-const {visitMoves33}=require('../region-moves-ui.cjs');
-const {visitInference34}=require('../moran-inference-ui.cjs');
-async function visit34(h) {
+const {visitRegionMoves}=require('../region-moves-ui.cjs');
+const {visitMoranInference}=require('../moran-inference-ui.cjs');
+async function visitRegionalMoveCosts(h) {
   const result={passed:true};
-  result.moves=await visitMoves33(h);
-  result.inference=await visitInference34(h);
+  result.moves=await visitRegionMoves(h);
+  result.inference=await visitMoranInference(h);
   return result;
 }
-module.exports={visit34};
+module.exports={visitRegionalMoveCosts};

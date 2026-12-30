@@ -23,17 +23,17 @@ import {LisaBoxPlot} from './LisaBoxPlot.tsx';
 import {SignificanceSensitivity} from './SignificanceSensitivity.tsx';
 import {NeighborComponents} from './NeighborComponents.tsx';
 import {pairedCounts,overlapLabels} from './local-comparison.ts';
-import {Ranking46,LocalStatisticComparison} from './LocalStatisticComparison.tsx';
+import {LocalStatisticRanking,LocalStatisticComparison} from './LocalStatisticComparison.tsx';
 import {Plot,style} from './Explore.tsx';
 import {layout} from './ConnectivityHistogram.tsx';
 import {useMapBrush} from './Brush.tsx';
 import {Variable,MoranScatterPlot} from './MoranScatterPlot.tsx';
 import {WeightsComparison} from './WeightsComparison.tsx';
-import {BinaryIndicators,focalFields88,groups as joinGroups} from './BinaryIndicators.tsx';
+import {BinaryIndicators,focalIndicatorFields,groups as joinGroups} from './BinaryIndicators.tsx';
 import {ClassicIcon} from './ClassicIcon.tsx';
-import {joinWarning,initial29,LocalJoinCounts,ready29} from './LocalJoinCounts.tsx';
-import {geographic,initial28,Knn28,Parallel28,Variables28} from './NeighborMatch.tsx';
-import {initial27,LocalSpatialStatistics} from './LocalSpatialStatistics.tsx';
+import {joinWarning,initialJoinFields,LocalJoinCounts,joinFieldsReady} from './LocalJoinCounts.tsx';
+import {geographic,initialMatchFields,MatchKnnSettings,MatchParallelCoordinates,NeighborMatchVariables} from './NeighborMatch.tsx';
+import {initialLocalFields,LocalSpatialStatistics} from './LocalSpatialStatistics.tsx';
 import {filterParams,inferenceAction,lisaSheet,lisaPartition,cellSummary,levels,screen,outputs} from './local-inference.ts';
 import commands from './commands.json';
 
@@ -210,7 +210,7 @@ type LisaMapsDisplay = LisaConnectivityDisplay &
     status: boolean;
     changeColors: (colors: LisaMapsDisplay['colors']) => void;
     epoch: number | string;
-    warn: (arg1: string) => void;
+    warn: (message: string) => void;
     run: RunModel;
     weightsLabel?: string;
     scopeRows: (key: string) => Promise<number[]>;
@@ -347,7 +347,7 @@ type LisaMapsQuantileItem = LegacyRecord & {
 
 type LisaMapsControls = LegacyRecord & {
   colors: () => void;
-  save: (arg1: string) => void;
+  save: (field: string) => void;
 };
 
 type LisaMapsOutputItem = LegacyRecord & {
@@ -970,7 +970,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
   const [knn,configure]=useState<LisaMapsKnn>(()=>saved?.weights==='@knn'?
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
-  const [fields,choose]=useState(()=>initial?initial.fields:advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
+  const [fields,choose]=useState(()=>initial?initial.fields:advanced?initialMatchFields(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initialJoinFields(data,time,kind):initialLocalFields(data,time,kind));
   const [name,pick]=useState(saved?saved.weights:activeWeights||(advanced?'@knn':''));
   const [draftStandard,stageStandard]=useState(true);
   const [standard,normalize]=useState(saved?.rowStandardized??true),[separate,axes]=useState(saved?.separateMedians??false);
@@ -1025,7 +1025,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const warning=useMemo(()=>joinWarning(kind,fields,data.columns),[kind,fields,data.columns]);
   const conflict: LisaMapsConflict | false | undefined=quantile&&!result&&writeIndicators&&options.quantiles.find((q: LisaMapsQuantileItem)=>
     variables.columns.some(f=>f.toLowerCase()===q.field?.trim().toLowerCase()));
-  const ready=!warning&&!conflict&&(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every((field: string)=>field in data.columns)&&
+  const ready=!warning&&!conflict&&(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?joinFieldsReady(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every((field: string)=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
   const [shape,setShape]=useState(saved?.shape??'rectangle');
   const [status,setStatus]=useState(saved?.status??true);
@@ -1365,7 +1365,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   function saveResults(prepared: LisaMapsValuesToSaveItem[],choices: React.ComponentProps<typeof LisaSaveFields>['save'],limit: boolean){
     if(!result)return;
     return execute(async()=>{
-      const valuesToSave=limit?focalFields88(prepared,result,data.columns):prepared;
+      const valuesToSave=limit?focalIndicatorFields(prepared,result,data.columns):prepared;
       const fields=valuesToSave.flatMap(({values},i)=>choices[i].enabled?[{field:choices[i].field.trim(),values}]:[]);
       if(!validateLisaFields(choices,variables.columns).valid)
         throw Error('Choose distinct new field names.');
@@ -1424,7 +1424,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     (split&&!detached?t('Conditional Map')+' · '+splitTitle+' · ':'')+lisaTitle(mapType,titled!,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind as keyof typeof commands.Space]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
-  const knnControls=<Knn28 config={knn} change={patch=>{reset();configure(patch as LisaMapsKnn)}}/>;
+  const knnControls=<MatchKnnSettings config={knn} change={patch=>{reset();configure(patch as LisaMapsKnn)}}/>;
   const counts=<label>{t('Permutations')}<select id="lisa26-permutations" value={count} onChange={e=>{
     if(!popup)reset(portable);
     setCount(e.target.value);
@@ -1461,7 +1461,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
-        advanced?<Variables28 expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:
+        advanced?<NeighborMatchVariables expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:
         join?<LocalJoinCounts {...{kind,data,time,fields,options,warning}} onChange={change} update={next=>{reset();setOptions(next as LisaMapsOptions)}}/>:
         <LocalSpatialStatistics {...{kind,data,time,fields}} onChange={change}/>}
       <label>{t(quantile?'Select Spatial Weights':'Weights')}<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
@@ -1598,7 +1598,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {visible.scatter&&multi&&(mapType?<MapWindow role="localParallel"
         model={{renderer:'localParallel',title:t('Parallel Coordinate Plot')+' · '+titled!.fields.join(', '),labels:titled!.fields,
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map((f: string)=>[f,data.columns[f]])),probe:!!onStatistics}}
-        track={[result,t]}/>:<Parallel28 {...mapProps} result={result} data={data} probe={!!onStatistics}/>)}
+        track={[result,t]}/>:<MatchParallelCoordinates {...mapProps} result={result} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
         <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} syncSecond={secondGroup?syncSecond:undefined} syncFields={multiTime?syncFields:undefined} variables={!join?variables:undefined} correction={method as React.ComponentProps<typeof InferenceSettings>['correction']} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled!,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
@@ -1643,7 +1643,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         <button id="lisa26-run" className="lisa-main" disabled={!Object.values(draftOutputs??{}).some(Boolean)}
           onClick={()=>calculate()}>{t(busy?'Working…':'OK')}</button>
       </div>}
-      {popup==='Ranked Tests'&&result&&<Ranking46 result={result} keys={data.keys} {...{selected,onSelect}} save={savePopup}/>}
+      {popup==='Ranked Tests'&&result&&<LocalStatisticRanking result={result} keys={data.keys} {...{selected,onSelect}} save={savePopup}/>}
       {popup==='Compare Cluster Maps'&&result&&<div className="xp-row">
         <b>{comparisonTitle(result)}</b>
         <label>Compare with <select id="lisa46-other" value={comparison} onChange={e=>chooseOther(e.target.value)}>

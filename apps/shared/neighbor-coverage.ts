@@ -1,5 +1,5 @@
 // §4.5. Compare the same number of directed links for both layouts.
-export function coverage71(a: number[][],b: number[][],k=6){
+export function neighborCoverage(a: number[][],b: number[][],k=6){
   if(!a.length||a.length!==b.length||!Number.isInteger(k)||k<1||k>=a.length)
     throw Error('Choose fewer neighbors than observations on corresponding rows.');
   const nearest=(p: number[][],i: number)=>p.map((point,j): [number,number]=>

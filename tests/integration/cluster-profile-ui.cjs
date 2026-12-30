@@ -1,6 +1,6 @@
 // Vol II §6.3.3.1 and §6.4. An eight-way partition with tied clusters
 // at positions 5 and 6. Preserve the C++ defaults and exercise relabeling.
-async function profile32(step,arg){
+async function inspectClusterProfile(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(check,label){
@@ -96,31 +96,31 @@ async function profile32(step,arg){
   await wait(()=>rows()[index]?.ariaSelected==='true','selection');
   return values;
 }
-async function visitProfile32(h){
+async function visitClusterProfile(h){
   const result={};
   const expected=[[1,154,413926],[2,125,519489],[3,116,470395],[4,114,354970],
     [5,89,329598],[6,89,285996],[7,60,213285],[8,44,122842]];
   await h.load('ChicagoSDOH',791);
   for(const [kind,field] of [['pca','PC1'],['kmeans','CLkm']]){
     await h.open(kind,'Clusters');
-    await h.study(profile32,kind);
-    await h.table(profile32,'table',field);
+    await h.study(inspectClusterProfile,kind);
+    await h.table(inspectClusterProfile,'table',field);
   }
   await h.open('conditional-box','Explore');
-  result.box=await h.study(profile32,'box',expected);
+  result.box=await h.study(inspectClusterProfile,'box',expected);
   result.seventh=await h.selected(60);
   await h.capture('sdoh-box');
   await h.close();
   await h.aggregate();
-  result.aggregate=await h.table(profile32,'aggregate',expected);
+  result.aggregate=await h.table(inspectClusterProfile,'aggregate',expected);
   result.eighth=await h.selected(44);
-  await h.table(profile32,'back');
+  await h.table(inspectClusterProfile,'back');
   await h.dissolve();
-  result.dissolve=await h.table(profile32,'dissolve',expected);
+  result.dissolve=await h.table(inspectClusterProfile,'dissolve',expected);
   const again=await h.selected(60);
   if(again.join()!==result.seventh.join())throw Error('Conditional plot and dissolved regions selected different tracts.');
   if(result.eighth.some(key=>again.includes(key)))throw Error('Disjoint clusters overlap.');
-  await h.table(profile32,'back');
+  await h.table(inspectClusterProfile,'back');
   return {...result,passed:true};
 }
-module.exports={visitProfile32};
+module.exports={visitClusterProfile};

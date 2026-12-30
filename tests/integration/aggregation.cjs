@@ -5,7 +5,7 @@ const {createHash}=require('node:crypto');
 const {createEngine}=require('../../apps/sql/native.mts');
 const {createTools}=require('../../apps/shared/data-tools.ts');
 const {groups}=require('../../apps/shared/aggregate.ts');
-const {read85}=require('./aggregate-files.cjs');
+const {readAggregateOutput}=require('./aggregate-files.cjs');
 const out=process.argv[2],source='assets/demo/ChicagoCCA.geojson',raw=fs.readFileSync(source);
 fs.mkdirSync(out,{recursive:true});
 const sha=createHash('sha256').update(raw).digest('hex');
@@ -42,7 +42,7 @@ async function run(db){
   for(const format of ['csv','dbf','shp']){
     const result=await tools({...spec,format});
     assert.equal(result.rows,9);
-    const record=read85(result.extension,result.bytes);
+    const record=readAggregateOutput(result.extension,result.bytes);
     assert.deepEqual(record.rows,methods.sum);
     if(format!=='dbf')assert.deepEqual(record.names,['districtno','AGG_COUNT',...populations]);
     files[format]=record;

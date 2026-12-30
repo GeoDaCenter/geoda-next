@@ -88,7 +88,7 @@ async function controls(kind){
   }
   return {n,initial:before.length};
 }
-async function visit140(h){
+async function visitAnalysisWindows(h){
   const report={passed:true};
   await h.load('ChicagoSDOH',791);
   for(const kind of ['pca','mds','tsne','kmeans','kmedians','ward','pam','spectral','azp','maxp','skater','schc','redcap','scmeans','regression','colocation']){
@@ -100,4 +100,4 @@ async function visit140(h){
   }
   return report;
 }
-module.exports={visit140};
+module.exports={visitAnalysisWindows};

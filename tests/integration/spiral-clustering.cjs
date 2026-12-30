@@ -5,12 +5,12 @@ const engine=require('./local-analysis.cjs').localAnalysis(process.argv[2],'Spir
 const {rows,check,write,send}=engine;
 const canonical=a=>a.map(g=>a.indexOf(g));
 (async()=>{
-  const {classicSpecs,affinity115,cuts115,compare115}=await import('../../apps/shared/spiral-clustering.ts');
+  const {classicSpecs,spiralAffinity,spiralCuts,compareSpiralClusters}=await import('../../apps/shared/spiral-clustering.ts');
   const x=['x','y'],options={...src.cases.knn3.options,statistics:true};
   const recipe={...classicSpecs(x,options.transform),spectral:{model:'cluster_tool',method:'spectral',x,options}};
   const results=check('spirals115',recipe);
-  const raw=rows.map(p=>[p.x,p.y]),graph=affinity115(raw,options);
-  const fits=compare115(graph,results);
+  const raw=rows.map(p=>[p.x,p.y]),graph=spiralAffinity(raw,options);
+  const fits=compareSpiralClusters(graph,results);
   assert.deepEqual([...results.pam.medoids].sort((a,b)=>a-b),[...ref.medoids].sort((a,b)=>a-b));
   const report={rows:rows.length,fixture:ref.sha256,edges:graph.edges.length,degree:graph.degree,
     medoids:results.pam.medoids,cases:{}};
@@ -22,16 +22,16 @@ const canonical=a=>a.map(g=>a.indexOf(g));
     const selection=endpoints.length?endpoints:slots[0];
     const count=send({op:'brush',brush:{owner:115,base:engine.rev,phase:'select',mode:'replace',slots:selection}}).selectedCount;
     assert.equal(count,selection.length);
-    const inverse=cuts115(graph,labels.map(g=>3-g));
+    const inverse=spiralCuts(graph,labels.map(g=>3-g));
     assert.equal(ncut,inverse.ncut);
     assert.deepEqual(endpoints,inverse.endpoints);
     report.cases[name]={labels,ratio,truth,volumes,cut,ncut,crossing,endpoints,count};
   }
-  assert.throws(()=>cuts115(graph,raw.map(()=>1)),/zero volume/);
-  assert.throws(()=>affinity115(raw,{...options,neighbors:300}),/K-NN/);
-  assert.throws(()=>affinity115(raw.map(()=>[0,0]),options),/constant/);
+  assert.throws(()=>spiralCuts(graph,raw.map(()=>1)),/zero volume/);
+  assert.throws(()=>spiralAffinity(raw,{...options,neighbors:300}),/K-NN/);
+  assert.throws(()=>spiralAffinity(raw.map(()=>[0,0]),options),/constant/);
   const tie=[[1,1],[0,1],[2,1],[1,2]];
-  const tieGraph=affinity115(tie,{neighbors:1,affinity:'mutual',transform:'raw'});
+  const tieGraph=spiralAffinity(tie,{neighbors:1,affinity:'mutual',transform:'raw'});
   assert.deepEqual(tieGraph.edges,[[0,1,1]]);
   write('spirals115',report);
 })();

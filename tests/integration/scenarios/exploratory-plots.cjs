@@ -1,7 +1,7 @@
-const {exerciseHistogram19,exerciseBox19}=require('../distribution.cjs');
+const {exerciseHistogram,exerciseBoxPlot}=require('../distribution.cjs');
 
-const {exerciseMatrix19}=require('../scatter-plot-matrix.cjs');
-const {action16}=require('../drive-selection.cjs');
+const {exerciseScatterMatrix}=require('../scatter-plot-matrix.cjs');
+const {selectionAction}=require('../drive-selection.cjs');
 
 async function averages(step){
   const root=()=>document.querySelector('[data-study=averages]'),q=s=>root()?.querySelector(s);
@@ -121,17 +121,17 @@ async function scatter(step){
   return {renderer:el.dataset.renderer,counts:['All','Selected','Unselected'].map(k=>+q('tr[data-regime='+k+'] td').textContent),
     chow:q('[data-chow]').textContent, p:+q('tr[data-regime=Selected] td:last-child').textContent};
 }
-async function visit20(h){
+async function visitExploratoryPlots(h){
   await h.load('Oaxaca',570);
   const r={passed:true};
   await h.open('HISTOGRAM','Explore');
-  r.histogram=await h.study(exerciseHistogram19);
+  r.histogram=await h.study(exerciseHistogram);
   r.ordinal=await h.selected(99);
   await h.capture('histogram');
   await h.close();
   await h.open('box','Explore');
   for(const hinge of [1.5,3]){
-    const b=await h.study(exerciseBox19,hinge);
+    const b=await h.study(exerciseBoxPlot,hinge);
     r['box'+hinge]={...b,keys:await h.selected(b.selected)};
   }
   await h.capture('box');
@@ -146,21 +146,21 @@ async function visit20(h){
   await h.capture('smooth');
   await h.close();
   await h.open('matrix','Explore');
-  r.matrix=await h.study(exerciseMatrix19);
+  r.matrix=await h.study(exerciseScatterMatrix);
   r.matrix.keys=await h.selected(12);
   await h.capture('matrix');
   await h.close();
-  await h.table(action16,'button');
-  await h.table(action16,'range',{mode:'new',column:'Region',min:'8',max:'8'});
+  await h.table(selectionAction,'button');
+  await h.table(selectionAction,'range',{mode:'new',column:'Region',min:'8',max:'8'});
   r.region=await h.selected(121);
   await h.open('averages','Explore');
   r.means=await h.study(averages,'cross');
   await h.capture('averages');
-  await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
+  await h.table(selectionAction,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
   r.treated=await h.selected(190);
   r.did=await h.study(averages,'did');
   await h.capture('did');
   await h.close();
   return r;
 }
-module.exports={visit20};
+module.exports={visitExploratoryPlots};

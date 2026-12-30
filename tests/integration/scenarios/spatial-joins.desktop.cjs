@@ -1,2 +1,2 @@
-const {visit61}=require('./spatial-joins.cjs');
-module.exports=require('../desktop-textbook.mts').default(61,visit61);
+const {visitSpatialJoins}=require('./spatial-joins.cjs');
+module.exports=require('../desktop-textbook.mts').default(61,visitSpatialJoins);

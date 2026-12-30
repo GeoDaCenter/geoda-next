@@ -9,7 +9,7 @@ import {usePlotText} from './locale.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useState} from 'react';
-import {VariableLists,initial24} from './MultivariateMoran.tsx';
+import {VariableLists,initialMoranFields} from './MultivariateMoran.tsx';
 import {Plot,style} from './Explore.tsx';
 import {layout} from './ConnectivityHistogram.tsx';
 import {NeighborMatchDetails} from './NeighborMatchDetails.tsx';
@@ -28,16 +28,16 @@ import {useMapBrush} from './Brush.tsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
 const sdoh=(data: NeighborMatchData)=>sample.every(k=>Object.hasOwn(data.columns,k))&&data.keys.length===791&&data.name==='ChicagoSDOH';
-export function initial28(data: NeighborMatchData,time: LegacyRecord,kind: string){
+export function initialMatchFields(data: NeighborMatchData,time: LegacyRecord,kind: string){
   if(sdoh(data))return sample.slice(0,kind==='localBi'?2:3);
-  return initial24(data,time as MultivariateMoranTime,'moranBi');
+  return initialMoranFields(data,time as MultivariateMoranTime,'moranBi');
 }
 export function geographic(data: NeighborMatchData){
   // The .prj of the original Chicago SDOH Shapefile is Illinois East.
   // Our lightweight GeoJSON copy stores WGS84 vertices.
   return {k:6,metric:'euclidean',epsg:sdoh(data)?3435:data.epsg||4326};
 }
-export function Knn28({config,change,prefix='lisa28'}: { config: NeighborMatchConfig; change: (value: LegacyRecord) => void; prefix?: string }){
+export function MatchKnnSettings({config,change,prefix='lisa28'}: { config: NeighborMatchConfig; change: (value: LegacyRecord) => void; prefix?: string }){
   const t=usePlotText();
   const set=(patch: LegacyRecord)=>change({...config,...patch});
   return <>
@@ -50,7 +50,7 @@ export function Knn28({config,change,prefix='lisa28'}: { config: NeighborMatchCo
       onChange={e=>set({epsg:+e.target.value})}/></label>}
   </>;
 }
-export function Variables28({data,time,kind,fields,onChange,expanded=false}: {
+export function NeighborMatchVariables({data,time,kind,fields,onChange,expanded=false}: {
   data: NeighborMatchData;
   time: LegacyRecord;
   kind: string;
@@ -79,7 +79,7 @@ export function Variables28({data,time,kind,fields,onChange,expanded=false}: {
     {picker}
   </details>;
 }
-export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,probe}: {
+export function MatchParallelCoordinates({data,result,onSelect,onPreview,onCancel,selected,probe}: {
   data:Pick<NeighborMatchData,'keys'|'columns'>;
   result: NeighborMatchResult;
   onSelect: SelectSlots;
@@ -549,11 +549,11 @@ export function NeighborMatch({state,data,time,kind,onClose,run,onStatistics,sel
     }}>
     <style>{style+css}</style>
     <fieldset className="xp-row xp-controls nm-form" disabled={busy||!!panel} style={draft||result&&!settings?{display:'none'}:undefined}>
-      <Variables28 expanded {...{fields,kind,data,time}} onChange={v=>{clear();choose(v)}}/>
+      <NeighborMatchVariables expanded {...{fields,kind,data,time}} onChange={v=>{clear();choose(v)}}/>
       <label>{t('Variable Distance Function')}<select id="neighbor28-distance" value={distance} onChange={e=>{clear();metric(e.target.value)}}>
         <option value="euclidean">{t('Euclidean')}</option><option value="manhattan">{t('Manhattan')}</option>
       </select></label>
-      <Knn28 config={config} change={v=>{clear();configure(v as NeighborMatchConfig)}}/>
+      <MatchKnnSettings config={config} change={v=>{clear();configure(v as NeighborMatchConfig)}}/>
       <label>{t('Transformation')}<select id="neighbor28-transform" value={transform} onChange={e=>{clear();scale(e.target.value)}}>
         {Object.entries({raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',mad:'Standardize (MAD)',rangesd:'Range Adjust',range:'Range Standardize'})
           .map(([k,label])=><option key={k} value={k}>{t(label)}</option>)}

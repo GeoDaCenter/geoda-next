@@ -1,5 +1,5 @@
-const {setupAxes19}=require('./thematic-maps.cjs');
-async function inspect63(task){
+const {setupMapAxes}=require('./thematic-maps.cjs');
+async function inspectPartitionComparison(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -106,13 +106,13 @@ async function inspect63(task){
   }
   q('[data-match-save]').click();
 }
-async function visit63(h){
+async function visitPartitionComparison(h){
   await h.load('Valid63',184,'gdan');
-  await setupAxes19(h);
+  await setupMapAxes(h);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const [task,n] of [['matrix',31],['n11',2],['n01',2],['schc',21],['overlap',16]]){
-    const values=await h.study(inspect63,task);
+    const values=await h.study(inspectPartitionComparison,task);
     // n11 and n01 are distinct two-municipality selections.
     const previous=task==='n01'?result.n11.keys:undefined;
     result[task]={values,keys:await h.selected(n,undefined,previous)};
@@ -120,13 +120,13 @@ async function visit63(h){
   }
   await h.close();
   await h.open('match22','Clusters');
-  result.match=await h.study(inspect63,'match');
+  result.match=await h.study(inspectPartitionComparison,'match');
   result.match.keys=await h.selected(11);
   await h.capture('match');
-  await h.study(inspect63,'save');
-  result.saved=await h.table(inspect63,'saved');
+  await h.study(inspectPartitionComparison,'save');
+  result.saved=await h.table(inspectPartitionComparison,'saved');
   await h.closeAfterSave();
   result.after=await h.selected(11);
   return result;
 }
-module.exports={visit63};
+module.exports={visitPartitionComparison};

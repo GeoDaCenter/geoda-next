@@ -59,7 +59,7 @@ export function growthStatus(w: GrowthConstraints,slots: number[]){
   return {total,reason,next};
 }
 
-function Growth33({w,keys,selected,onSelect}: {
+function RegionGrowth({w,keys,selected,onSelect}: {
   w: GrowthBound;
   keys: string[];
   selected: Set<number>;
@@ -82,7 +82,7 @@ function Growth33({w,keys,selected,onSelect}: {
   </>;
 }
 
-function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
+function BoundaryMovesTable({w,data,selected,onSelect,onCancel,onPreview,mode}: {
   w: BoundaryMoves;
   data: React.ComponentProps<typeof Regions>['data'];
   selected: Set<number>;
@@ -123,11 +123,11 @@ function Boundary33({w,data,selected,onSelect,onCancel,onPreview,mode}: {
   </>;
 }
 
-export function RegionMoves({w,...props}: { w: GrowthBound | BoundaryMoves } & Omit<React.ComponentProps<typeof Boundary33>,'w'> & { [attribute: string]: unknown }){
+export function RegionMoves({w,...props}: { w: GrowthBound | BoundaryMoves } & Omit<React.ComponentProps<typeof BoundaryMovesTable>,'w'> & { [attribute: string]: unknown }){
   const [opened,setOpen]=useState(false);
   return <details className="region-audit" data-worksheet="" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{w.graph?'Test a region against the bounds':'Compare boundary moves from the initial regions'}</summary>
-    {opened&&(w.graph?<Growth33 w={w as GrowthBound} keys={props.data.keys} {...props}/>:<Boundary33 w={w as BoundaryMoves} {...props}/>)}
+    {opened&&(w.graph?<RegionGrowth w={w as GrowthBound} keys={props.data.keys} {...props}/>:<BoundaryMovesTable w={w as BoundaryMoves} {...props}/>)}
     <small>Exploration only · The fitted regions and saved cluster labels stay unchanged.</small>
   </details>;
 }

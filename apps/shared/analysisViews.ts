@@ -7,7 +7,7 @@ import {isRecord,isShape,oneOf,finite,isList,isStringList} from './guards.ts';
 type Settings = Record<string,unknown>;
 type Check = (value: unknown)=>boolean;
 type Checks = Record<string,Check>;
-import {modeOptions79} from './spectralOptions.ts';
+import {spectralModeOptions} from './spectralOptions.ts';
 const pam=extensions.pam.options;
 const rateKinds=['rate','risk','eb','spatialrate','spatialeb'];
 import {indicatorSpec,indicatorOptions,indicatorFields} from './indicatorViews.ts';
@@ -218,7 +218,7 @@ function analysisSpec({kind,fields:x,options:o}: {kind: string;fields: string[];
     const {legacyVp,localFit,captureIteration,stopIteration}=settings;
     options={...params,trace:true,legacyVp,localFit,...(stopIteration?{stopIteration}:{}),...(captureIteration?{captureIteration}:{})};
   }
-  if(kind==='spectral')options={...params,statistics:true,...modeOptions79(typeof settings.modeSolver==='string'?settings.modeSolver:undefined,params.affinity),
+  if(kind==='spectral')options={...params,statistics:true,...spectralModeOptions(typeof settings.modeSolver==='string'?settings.modeSolver:undefined,params.affinity),
     ...(finite(settings.graphRow)&&settings.graphRow?{inspect:settings.graphRow-1}:{})};
   if(kind==='pam'){
     const {method,initialization,centroid,seed,samples,sampling,keepMedoids,seedRows}=settings;

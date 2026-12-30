@@ -14,7 +14,7 @@ type TimeOperandsSettings = LegacyRecord & {
   mode: string;
 };
 
-export function TimeOperands32({time,settings,change,resultGroup}: {
+export function TimeOperands({time,settings,change,resultGroup}: {
   time: TimeOperandsTime;
   settings: TimeOperandsSettings;
   change: (value: LegacyRecord) => void;

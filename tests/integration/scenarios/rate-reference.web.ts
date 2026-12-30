@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit64} from './rate-reference.cjs';
-exercise(visit64);
+import {visitRateReference} from './rate-reference.cjs';
+exercise(visitRateReference);

@@ -1,5 +1,5 @@
 // Original Spirals rows only. The application receives no solver fixture.
-async function models115(task){
+async function compareSpectralMethods(task){
   const kind='spectral';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -51,16 +51,16 @@ async function models115(task){
   q(button).scrollIntoView({block:'center'});
   return {count:n,orange:orange()};
 }
-async function visit115(h){
+async function visitSpectralMethods(h){
   await h.load('Spirals',300);
   await h.open('spectral','Clusters');
-  const result={passed:true,fit:await h.study(models115,'fit')};
+  const result={passed:true,fit:await h.study(compareSpectralMethods,'fit')};
   for(const task of ['kmeans','pam','spectral']){
-    const r=await h.study(models115,task);
+    const r=await h.study(compareSpectralMethods,task);
     r.keys=await h.selected(r.count);
     if(task!=='pam')await h.capture(task==='kmeans'?'split':'patterns');
     result[task]=r;
   }
   return result;
 }
-module.exports={visit115};
+module.exports={visitSpectralMethods};

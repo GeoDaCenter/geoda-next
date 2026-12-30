@@ -1,7 +1,7 @@
-const {axes19}=require('./thematic-maps.cjs');
-const {action16}=require('../drive-selection.cjs');
-const {exerciseTimeEditor20,exerciseTimePlayer20,exerciseTimeBox20,exerciseTimeScatter20}=require('../time-groups.cjs');
-const {exerciseSpatial21,exerciseRegional21}=require('../regional-clustering-ui.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
+const {selectionAction}=require('../drive-selection.cjs');
+const {exerciseTimeEditor,exerciseTimePlayer,exerciseTimeBoxPlot,exerciseTimeScatterPlot}=require('../time-groups.cjs');
+const {exerciseSpatialClustering,exerciseRegionalClustering}=require('../regional-clustering-ui.cjs');
 
 async function groupedAverages(){
   const root=()=>document.querySelector('[data-study=averages]');
@@ -133,32 +133,32 @@ async function checkPeriodMaps(step,prior){
   return {cuts:cuts(),counts:counts(),legend:legend()};
 }
 
-async function visit21(h){
+async function visitTimeAndRegionalization(h){
   const r={passed:true};
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  r.time=await h.study(exerciseTimeEditor20);
+  r.time=await h.study(exerciseTimeEditor);
   await h.capture('editor');
   await h.close();
   await h.open('timePlayer','Time');
   r.play=[];
-  for(const i of [1,2,0])r.play.push(await h.study(exerciseTimePlayer20,i));
+  for(const i of [1,2,0])r.play.push(await h.study(exerciseTimePlayer,i));
   await h.capture('player');
   await h.close();
   await h.open('box','Explore');
-  r.box=await h.study(exerciseTimeBox20);
+  r.box=await h.study(exerciseTimeBoxPlot);
   r.outliers=await h.selected(22);
   await h.capture('periods');
   await h.close();
   await h.open('SCATTER','Explore');
-  r.scatter=await h.study(exerciseTimeScatter20);
+  r.scatter=await h.study(exerciseTimeScatterPlot);
   await h.capture('lagged');
   const limits=await h.study(checkTimeViews,'start');
-  await h.seekAlongside(exerciseTimePlayer20,2);
+  await h.seekAlongside(exerciseTimePlayer,2);
   await h.study(checkTimeViews,'played',limits);
   await h.capture('timesettings');
   await h.study(checkTimeViews,'manual');
-  await h.seekAlongside(exerciseTimePlayer20,0);
+  await h.seekAlongside(exerciseTimePlayer,0);
   await h.close();
   for(const [kind,start,end] of [['mapView','single','moved'],['compare','compare','paired']]){
     await h.open(kind,'Map');
@@ -184,7 +184,7 @@ async function visit21(h){
       return result;
     }
     const first=await read(start);
-    await h.seekAlongside(exerciseTimePlayer20,2);
+    await h.seekAlongside(exerciseTimePlayer,2);
     const last=await read(end,first);
     const fixed=[114,114,115,113,114],moved=[3,18,49,105,395];
     const expected=kind==='mapView'?[[fixed],[moved]]:[[fixed,fixed],[fixed,moved]];
@@ -193,11 +193,11 @@ async function visit21(h){
     await h.capture(end);
     await h.close();
     await h.open('timePlayer','Time');
-    await h.study(exerciseTimePlayer20,0);
+    await h.study(exerciseTimePlayer,0);
     await h.close();
   }
-  await h.table(action16,'button');
-  await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
+  await h.table(selectionAction,'button');
+  await h.table(selectionAction,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
   r.treated=await h.selected(190);
   await h.open('averages','Explore');
   r.policy=await h.study(groupedAverages);
@@ -205,17 +205,17 @@ async function visit21(h){
   await h.close();
   await h.load('Ceara',184);
   // Default acu_mic_4q omits 65 municipalities from the histogram.
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('scmeans','Clusters');
-  r.spatial=await h.study(exerciseSpatial21);
+  r.spatial=await h.study(exerciseSpatialClustering);
   r.changed=await h.selected(114);
   await h.capture('spatial');
   await h.close();
   await h.open('skater','Clusters');
-  r.regional=await h.study(exerciseRegional21);
+  r.regional=await h.study(exerciseRegionalClustering);
   r.members=await h.selected(43);
   await h.capture('regional');
   await h.close();
   return r;
 }
-module.exports={visit21};
+module.exports={visitTimeAndRegionalization};

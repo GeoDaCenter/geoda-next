@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20,exerciseTimePlayer20}=require('./time-groups.cjs');
-const {setMap43}=require('./spatial-regimes-ui.cjs');
+const {exerciseTimeEditor,exerciseTimePlayer}=require('./time-groups.cjs');
+const {setTimeMap}=require('./spatial-regimes-ui.cjs');
 
-async function timeline43(){
+async function readTimeline(){
   const node=()=>document.querySelector('[data-study=timePlayer]');
   const q=s=>node()?.querySelector(s);
   const input=label=>Array.from(node().querySelectorAll('label')).find(v=>v.textContent.trim()===label)?.querySelector('input');
@@ -31,7 +31,7 @@ async function timeline43(){
   return reverse;
 }
 
-async function interval43(){
+async function timeInterval(){
   const q=s=>document.querySelector('.category-editor '+s);
   const ready=()=>q('#category-apply:enabled');
   const bars=()=>JSON.parse(q('.cat-bars')?.dataset.counts||'[]');
@@ -81,7 +81,7 @@ async function interval43(){
   return {first,pooled,limits,invalid};
 }
 
-async function period43(method,index){
+async function selectPeriod(method,index){
   const legend=()=>document.querySelector('.gda-legend');
   const field='p_CAR'+['00','10','20'][index];
   const entries=()=>Array.from(legend()?.querySelectorAll('[data-legend-item]')||[]);
@@ -98,31 +98,31 @@ async function period43(method,index){
   throw Error('Map not updated '+field+' '+method+' '+legend()?.outerHTML.slice(0,230));
 }
 
-async function visitCars43(h){
+async function visitCarjackingsTimeline(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  const groups=await h.study(exerciseTimeEditor20,['p_CAR']);
+  const groups=await h.study(exerciseTimeEditor,['p_CAR']);
   await h.close();
-  await h.toolbar(setMap43,'p_CAR00');
+  await h.toolbar(setTimeMap,'p_CAR00');
   await h.open('timePlayer','Time');
   const quantile=[],fixed=[];
   for(const i of [0,1,2]){
-    await h.study(exerciseTimePlayer20,i);
-    quantile.push(await h.toolbar(period43,'geoquantile',i));
+    await h.study(exerciseTimePlayer,i);
+    quantile.push(await h.toolbar(selectPeriod,'geoquantile',i));
   }
-  const reverse=await h.study(timeline43);
-  await h.toolbar(period43,'geoquantile',0);
+  const reverse=await h.study(readTimeline);
+  await h.toolbar(selectPeriod,'geoquantile',0);
   await h.close();
   await h.open('map-custom-new','Map');
   await h.study(require('./category-prompt.cjs'));
-  const range=await h.study(interval43);
+  const range=await h.study(timeInterval);
   const keys=await h.selected(5);
   await h.capture('car-map-breaks');
   await h.close();
   await h.open('timePlayer','Time');
   for(const i of [0,1,2]){
-    await h.study(exerciseTimePlayer20,i);
-    const state=await h.toolbar(period43,'custom:car_map',i);
+    await h.study(exerciseTimePlayer,i);
+    const state=await h.toolbar(selectPeriod,'custom:car_map',i);
     if(state.breaks.join()!=='11,22,33,44,55'||state.counts.slice(3).reduce((a,b)=>a+b)!==[5,48,84][i]||
       (await h.selected(5)).join()!==keys.join())throw Error('Changed car ownership breaks or IDs');
     fixed.push(state);
@@ -131,4 +131,4 @@ async function visitCars43(h){
   await h.close();
   return {groups,quantile,reverse,range,keys,fixed};
 }
-module.exports={visitCars43};
+module.exports={visitCarjackingsTimeline};

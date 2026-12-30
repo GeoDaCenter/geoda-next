@@ -2,8 +2,8 @@
 // actual menus and validate source defaults before any manual corrections.
 const {readShapeZip}=require('../../../apps/shared/archive.ts');
 const {parseCRS}=require('../../../apps/shared/export-crs.ts');
-const {csvTable17}=require('../shape-tools.cjs');
-async function drive97(step,arg){
+const {makeCsvTable}=require('../shape-tools.cjs');
+async function drivePointCoordinates(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const body=()=>q('tbody[data-epoch]'),tick=()=>new Promise(r=>setTimeout(r,25));
   async function wait(ok) {
@@ -115,29 +115,29 @@ async function exported({def,epsg,file}){
   return {def,epsg,code,count,kind:v.getInt32(32,true),fields:Object.values(fields),
     points:Array.from({length:count},(_,i)=>[112,120].map(j=>+v.getFloat64(28*i+j,true).toFixed(code===4326?9:6)))};
 }
-async function visit97(h){
+async function visitPointCoordinates(h){
   const result={passed:true};
-  await h.file(null,()=>h.connect(drive97,'open'));
-  result.defaults=await h.csvPreview(csvTable17);
-  await h.table(drive97,'row');
+  await h.file(null,()=>h.connect(drivePointCoordinates,'open'));
+  result.defaults=await h.csvPreview(makeCsvTable);
+  await h.table(drivePointCoordinates,'row');
   for(const [layer,epsg] of [['degrees',4326],['feet',3435]]){
     await h.command('table-points');
-    const view=await h.table(drive97,'axes',epsg);
+    const view=await h.table(drivePointCoordinates,'axes',epsg);
     await h.capture(layer);
-    const first=await h.table(drive97,'create',layer);
+    const first=await h.table(drivePointCoordinates,'create',layer);
     const retained=await h.selected(1);
     await h.command('table-export');
-    const shape=await exported(await h.file(layer,()=>h.table(drive97,'save',layer)));
+    const shape=await exported(await h.file(layer,()=>h.table(drivePointCoordinates,'save',layer)));
     await h.command('map-centers-mean');
-    const centers=await h.study(drive97,'centers',epsg);
+    const centers=await h.study(drivePointCoordinates,'centers',epsg);
     const selected=await h.selected(1);
     if(epsg===3435)await h.capture('projectedcenters');
     await h.close();
     result[layer]={view,first,retained,shape,centers,selected};
-    if(epsg===4326)await h.table(drive97,'row');
+    if(epsg===4326)await h.table(drivePointCoordinates,'row');
   }
   await h.command('table-grid');
-  result.grid=await h.table(drive97,'grid');
+  result.grid=await h.table(drivePointCoordinates,'grid');
   return result;
 }
-module.exports={visit97};
+module.exports={visitPointCoordinates};

@@ -1,6 +1,6 @@
 // Map → Map Movie. Observe the controller, the active selection and
 // both pages of the table, not just the animation label.
-async function drive125(phase){
+async function driveMapMovie(phase){
   const q=s=>document.querySelector('.stat-view '+s);
   const all=s=>Array.from(document.querySelectorAll('.stat-view '+s));
   const time=n=>new Promise(r=>setTimeout(r,n));
@@ -109,7 +109,7 @@ async function drive125(phase){
   throw Error(phase);
 }
 
-async function readTable125(keys){
+async function readMovieTable(keys){
   const q=s=>document.querySelector(s),body=()=>q('tbody[data-epoch]');
   async function page(start){
     for(let i=0;i<600;i++){
@@ -129,26 +129,26 @@ async function readTable125(keys){
   return a.concat(b);
 }
 
-async function visit125(h){
+async function visitMapMovieOrder(h){
   await h.load('Ceara',184);
   await h.open('movie','Map');
   const r={passed:true};
   for(const phase of ['cut','desc','field','manual','auto','loop','drag']){
-    const result=await h.study(drive125,phase);
+    const result=await h.study(driveMapMovie,phase);
     const latest=result.back||result.begin||result.resumed||result;
     if(phase==='cut'){
       // The initial acu_mic_4q column is absent for five selected rows.
       r.initialKeys=await h.selected(21,[16,0,0,0,0,0,0,0]);
-      await require('./thematic-maps.cjs').setupAxes19(h);
+      await require('./thematic-maps.cjs').setupMapAxes(h);
     }
     const keys=await h.selected(latest.slots.length);
     r[phase]={result,keys};
     if(phase==='cut'||phase==='desc'){
-      r[phase].rows=await h.table(readTable125,keys);
+      r[phase].rows=await h.table(readMovieTable,keys);
       await h.capture('movie'+phase);
     }
   }
   await h.close();
   return r;
 }
-module.exports={visit125};
+module.exports={visitMapMovieOrder};

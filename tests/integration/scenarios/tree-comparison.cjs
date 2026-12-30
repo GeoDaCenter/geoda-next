@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect123(task){
+async function inspectTreeComparison(task){
   const root=()=>document.querySelector('[data-study=redcap]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -42,17 +42,17 @@ async function inspect123(task){
     shared:el.querySelectorAll('[data-cut123=shared]').length,only:el.querySelectorAll('[data-cut123=other]').length}));
   return {n,highlights:highlights(),charts,disabled:q('[data-differ123]').disabled};
 }
-async function visit123(h){
+async function visitTreeComparison(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('redcap','Clusters');
   const result={passed:true};
   for(const task of ['ward','single','average','complete','first']){
-    const r=await h.study(inspect123,task);
+    const r=await h.study(inspectTreeComparison,task);
     r.keys=await h.selected(r.n);
     if(task==='ward'||task==='first')await h.capture(task==='ward'?'ward':'same');
     result[task]=r;
   }
   return result;
 }
-module.exports={visit123};
+module.exports={visitTreeComparison};

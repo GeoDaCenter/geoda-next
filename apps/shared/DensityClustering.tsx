@@ -19,7 +19,7 @@ import {scoreMap, ScoreLegend, ZoomTree} from './ClusterScores.tsx';
 import {DensityHierarchy} from './DensityHierarchy.tsx';
 import {BorderAssignment} from './BorderAssignment.tsx';
 import {ReachabilityPlot,role as densityRole,colors as roleColor} from './ReachabilityPlot.tsx';
-import {HeatMapControls,HeatCircles51} from './HeatMapControls.tsx';
+import {HeatMapControls,HeatCircles} from './HeatMapControls.tsx';
 import {RegionFields,regionInputs,regionStyle} from './SpatialClustering.tsx';
 import {Regions,swatch} from './Advanced.tsx';
 import {useMapBrush} from './Brush.tsx';
@@ -243,7 +243,7 @@ function Points({mapStyle,data,result:r,pointColors,selected,layer,color,opacity
   const widths=heat?r.widths:layer!=='core'?null:settings.core?data.columns[settings.core]:
     settings.radius!=null?r.core.map(()=>settings.radius!):r.core;
   const groups=heat?data.columns[settings.group]:r.values;
-  const circles=show&&widths&&<HeatCircles51 {...{xy,scale,widths,groups,color,palette:clusterPalette(r),opacity,options:settings}}/>;
+  const circles=show&&widths&&<HeatCircles {...{xy,scale,widths,groups,color,palette:clusterPalette(r),opacity,options:settings}}/>;
   return <svg data-plane="" {...brush.bind} data-cluster-map={mapStyle?'':undefined}
     style={{...brush.bind.style,background:mapStyle?.background}} viewBox="0 0 350 350" aria-label={heat?'Heat Map':'Density clusters'}>
     {!settings.top&&circles}

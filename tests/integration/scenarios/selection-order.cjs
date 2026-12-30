@@ -1,9 +1,9 @@
-const {date16}=require('../carjackings.cjs');
-const {action16}=require('../drive-selection.cjs');
-const {exerciseGrid17}=require('../table-columns.cjs');
-const {read96}=require('./field-calculator.cjs');
+const {selectionDate}=require('../carjackings.cjs');
+const {selectionAction}=require('../drive-selection.cjs');
+const {exerciseTableColumns}=require('../table-columns.cjs');
+const {readCalculatedFields}=require('./field-calculator.cjs');
 
-async function table104(step,arg){
+async function driveSelectionOrder(step,arg){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const body=()=>q('tbody[data-epoch]');
@@ -103,15 +103,15 @@ async function table104(step,arg){
   throw Error(step);
 }
 
-async function visit104(h){
+async function visitSelectionOrder(h){
   await h.load('Carjackings',1412);
-  const task=(...args)=>h.table(table104,...args);
-  const action=(...args)=>h.table(action16,...args);
+  const task=(...args)=>h.table(driveSelectionOrder,...args);
+  const action=(...args)=>h.table(selectionAction,...args);
   const range=(mode,column,value)=>action('range',{mode,column,min:value,max:value});
   async function result(n){return {keys:await h.selected(n),report:await task('last',n)};}
   for(const part of ['Month','Day']){
     await task('open');
-    await h.table(date16,part);
+    await h.table(selectionDate,part);
   }
   await action('button');
   await range('new','Month','11');
@@ -131,7 +131,7 @@ async function visit104(h){
   const complement=await result(1205);
   await action('invert');
   await result(207);
-  const grid=await h.table(exerciseGrid17);
+  const grid=await h.table(exerciseTableColumns);
   await action('button');
   await action('indicator',{field:'SELECTED',yes:'1',no:''});
   await action('apply');
@@ -146,8 +146,8 @@ async function visit104(h){
   await task('apply');
   const sorted=await task('rank','IDRank');
   await task('apply');
-  const saved=await h.table(read96,['Month','Day','SELECTED','TopRank','IDRank'],1412);
+  const saved=await h.table(readCalculatedFields,['Month','Day','SELECTED','TopRank','IDRank'],1412);
   const final=await h.selected(207);
   return {passed:true,november,day,union,complement,grid,missing,clean,top,sorted,saved,final};
 }
-module.exports={visit104};
+module.exports={visitSelectionOrder};

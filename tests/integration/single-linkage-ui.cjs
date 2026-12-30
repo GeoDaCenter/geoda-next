@@ -1,5 +1,5 @@
 // Vol. 2 §5.3.1.5. Reuse the same ordinary Clusters menu on both hosts.
-async function exerciseSeven34(){
+async function exerciseSingleLinkage(){
   const root=()=>document.querySelector('[data-study="ward"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -52,14 +52,14 @@ async function exerciseSeven34(){
   await wait(()=>+root().dataset.count===4&&all('[data-leaf][fill="#ff681d"]').length===4,'dendrogram brush');
   return {records,selected:4};
 }
-async function visitSeven34(h){
+async function visitSingleLinkageExample(h){
   await h.load('SevenPoints',7);
   await h.open('ward','Clusters');
-  const report=await h.study(exerciseSeven34);
+  const report=await h.study(exerciseSingleLinkage);
   const keys=await h.selected(report.selected);
   if(keys.join()!=='3,4,5,7')throw Error('Unexpected IDs '+keys);
   await h.capture('single-linkage');
   await h.close();
   return {...report,keys,passed:true};
 }
-module.exports={visitSeven34};
+module.exports={visitSingleLinkageExample};

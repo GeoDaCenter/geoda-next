@@ -1,6 +1,6 @@
 // In an isolated browser test page, replace only the final download gesture.
 // On Desktop stub the native save dialog in the test host (never automate it).
-async function driveExport17({format='geojson',epsg=4326}={}) {
+async function driveDataExport({format='geojson',epsg=4326}={}) {
   const q=s=>document.querySelector(s);
   async function wait(check) {
     for (let i=0;i<800;i++) {
@@ -57,4 +57,4 @@ async function driveExport17({format='geojson',epsg=4326}={}) {
     HTMLAnchorElement.prototype.click=click;
   }
 }
-module.exports={driveExport17};
+module.exports={driveDataExport};

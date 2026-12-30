@@ -21,9 +21,9 @@ export type AdvancedParams = Record<string, string | number> & {
   upperBound: number;
 };
 
-type AdvancedSearch59 = LegacyRecord & {
+type SearchControls = LegacyRecord & {
   seeded: boolean;
-  change: (arg1: LegacyRecord) => void;
+  change: (changes: LegacyRecord) => void;
   auto?: number;
   serial?: boolean;
   trace?: boolean;
@@ -112,12 +112,12 @@ export function optionsForRun(params: Record<string,string|number>) {
   );
 }
 
-export function Parameters({ kind, params, change, columns, search59, data, labelFor=f=>f, manageWeights }: {
+export function Parameters({ kind, params, change, columns, searchControls, data, labelFor=f=>f, manageWeights }: {
   kind: string;
   params: Record<string,string|number>;
   change: (k: string, value: number | string) => void;
   columns: string[];
-  search59?: AdvancedSearch59 | false | null;
+  searchControls?: SearchControls | false | null;
   data: AdvancedData | null;
   labelFor?: (field: string) => string;
   manageWeights: (() => Promise<void | LegacyRecord>) | undefined;
@@ -140,20 +140,20 @@ export function Parameters({ kind, params, change, columns, search59, data, labe
       ? params.search !== 'tabu'
       : k === 'cooling' && params.search !== 'sa';
   return Object.entries(params as Record<string,string|number>).map(([k, v]) => {
-    const seed=!!search59 && k==='seed';
-    if(seed&&kind==='tsne')return <SeedControl key={k} fixed={search59.seeded} seed={+v}
-      onFixed={seeded=>search59.change({seeded})} onSeed={value=>change(k,value)}/>;
+    const seed=!!searchControls && k==='seed';
+    if(seed&&kind==='tsne')return <SeedControl key={k} fixed={searchControls.seeded} seed={+v}
+      onFixed={seeded=>searchControls.change({seeded})} onSeed={value=>change(k,value)}/>;
     const auto=kind==='azp' && k==='iterations' && params.search==='tabu';
     const binding = {
       'data-setting': k,
       value: v,
-      disabled: disabled(k)||(seed&&!search59.seeded),
+      disabled: disabled(k)||(seed&&!searchControls.seeded),
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => change(k, e.target.value),
     };
     return (
       <React.Fragment key={k}>
-      {seed&&<label><input type="checkbox" data-seed-check="" style={{width:'auto'}} checked={search59.seeded}
-          onChange={e=>search59.change({seeded:e.target.checked})}/>{t('Use Specified Seed')}</label>}
+      {seed&&<label><input type="checkbox" data-seed-check="" style={{width:'auto'}} checked={searchControls.seeded}
+          onChange={e=>searchControls.change({seeded:e.target.checked})}/>{t('Use Specified Seed')}</label>}
       <label>
         {k === 'minSize' && <span className="region-divider">{t('Region constraints')}</span>}
         {k === 'k'
@@ -178,32 +178,32 @@ export function Parameters({ kind, params, change, columns, search59, data, labe
           </select>
         ) : choices[k as keyof typeof choices] ? (
           <select {...binding}>
-            {Object.entries<string>(k==='weights'?weights:kind==='maxp'&&k==='search'?{azp:'Greedy',tabu:'Tabu Search',sa:'Simulated Annealing'}:search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k as keyof typeof choices]).map(([key, name]) => (
+            {Object.entries<string>(k==='weights'?weights:kind==='maxp'&&k==='search'?{azp:'Greedy',tabu:'Tabu Search',sa:'Simulated Annealing'}:searchControls && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k as keyof typeof choices]).map(([key, name]) => (
               <option key={key} value={key}>
                 {t(name)}
               </option>
             ))}
           </select>
         ) : (
-          <input {...binding} required={!auto} type="number" step={seed?1:'any'} min={seed?0:undefined} max={seed?4294967295:undefined} placeholder={auto&&search59?'Auto · '+search59.auto:undefined} />
+          <input {...binding} required={!auto} type="number" step={seed?1:'any'} min={seed?0:undefined} max={seed?4294967295:undefined} placeholder={auto&&searchControls?'Auto · '+searchControls.auto:undefined} />
         )}
         {data&&k==='bound'&&total>0&&<span>{t('Percent of total')} · {(100*Number(v)/total).toFixed(2)}%
           <input type="range" data-zone-percent="" min="0" max="100" step=".1" value={Number(v)*100/total}
             onChange={e=>change('bound',total*+e.target.value/100)}/></span>}
         {auto && <span>{t('Leave blank to use max(10, rows ÷ regions) rounded down.')}</span>}
-        {search59&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
+        {searchControls&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
       </label>
       {k==='weights'&&manageWeights&&<button type="button" data-zone-manager="" onClick={manageWeights}>
         <ClassicIcon id="weights22" size={17}/> {t('Weights Manager')}…
       </button>}
       {seed&&kind!=='maxp'&&params.search==='sa'&&<label>
-        <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!search59.serial}
-          onChange={e=>search59.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
+        <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!searchControls.serial}
+          onChange={e=>searchControls.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
         {t('Use GeoDa serial search order')}
         <span>{t('Reproduce the Boost 1.90 candidate order and rounding. This can take longer on large data.')}</span>
       </label>}
-      {seed&&kind!=='maxp'&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
-        onChange={e=>search59.change({trace:e.target.checked})}/> {t('Inspect search steps')}</label>}
+      {seed&&kind!=='maxp'&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={searchControls.trace}
+        onChange={e=>searchControls.change({trace:e.target.checked})}/> {t('Inspect search steps')}</label>}
       </React.Fragment>
     );
   });

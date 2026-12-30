@@ -1,4 +1,4 @@
-async function inspect86(action,key){
+async function inspectLisaBoxPlot(action,key){
   const root=()=>document.querySelector('[data-study=lisa26]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -74,11 +74,11 @@ async function inspect86(action,key){
     return marked('cluster');
   }
 }
-async function visit86(h){
+async function visitLisaBoxPlot(h){
   await h.load('Oaxaca',570);
   await h.open('lisa26','Space');
   const run=async(action,arg)=>{
-    const row=await h.study(inspect86,action,arg??null);
+    const row=await h.study(inspectLisaBoxPlot,action,arg??null);
     if(row.slots){
       await h.linked('box',require('../linked-marks.cjs'),'box',row.slots);
       row.keys=await h.selected(row.slots.length);
@@ -121,4 +121,4 @@ async function visit86(h){
   await h.close();
   return result;
 }
-module.exports={visit86};
+module.exports={visitLisaBoxPlot};

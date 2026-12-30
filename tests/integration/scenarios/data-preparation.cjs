@@ -1,5 +1,5 @@
 // Renderer-side actions, shared by the browser and isolated Electron windows.
-async function exercise17(step, arg) {
+async function exerciseDataPreparation(step, arg) {
   const q = s=>document.querySelector(s);
   const all = s=>Array.from(document.querySelectorAll(s));
   const sleep=()=>new Promise(r=>setTimeout(r,25));
@@ -96,7 +96,7 @@ async function exercise17(step, arg) {
   throw Error('Unknown step '+step);
 }
 
-async function visit17(host) {
+async function visitDataPreparation(host) {
   const report={};
   report.points=await host.points();
   await host.load('ChicagoCCA',77);
@@ -124,4 +124,4 @@ async function visit17(host) {
     !(Math.abs(report.stored.values[0]-report.map[1])<1e-10)) throw Error('Score selection or save failed');
   return report;
 }
-module.exports={exercise17,visit17};
+module.exports={exerciseDataPreparation,visitDataPreparation};

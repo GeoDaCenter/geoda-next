@@ -148,7 +148,7 @@ export function HeatMapControls({data,heat,style:settings,update,onClose,show,se
 
 // The original HeatMapHelper draws circles by category with one common
 // coordinate scale. Larger radii retain their size even at the map boundary.
-export function HeatCircles51({xy,aspect,scale,widths,groups,color,palette,opacity,options}: {
+export function HeatCircles({xy,aspect,scale,widths,groups,color,palette,opacity,options}: {
   xy: (number[]|null)[];
   aspect?: number[]|null|false;
   scale: number | number[];

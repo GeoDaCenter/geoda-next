@@ -13,7 +13,7 @@ function differencePair(group: MultivariateMoranGroup|undefined,periods:number[]
   const second=indices.includes(periods[1])&&periods[1]!==first?periods[1]:indices.find((i: number)=>i!==first);
   return [group.fields[first],group.fields[second!]];
 }
-export function initial24(data: MultivariateMoranData,time: MultivariateMoranTime,kind: string){
+export function initialMoranFields(data: MultivariateMoranData,time: MultivariateMoranTime,kind: string){
   if(kind==='moranDiff'){
     // Classic starts with the first time group, second period minus first.
     return differencePair(time?.groups.find((g)=>availablePeriods(g).length>=2));
@@ -240,7 +240,7 @@ function Comparison({time,data,value,selected,onSelect,onCancel,onPreview,close,
   </section>;
 }
 
-export function Serial24({time,data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}: {
+export function SpaceTimeRegression({time,data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}: {
   time: MultivariateMoranTime;
   data: MultivariateMoranData;
   fields: string[];

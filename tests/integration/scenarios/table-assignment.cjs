@@ -1,4 +1,4 @@
-async function drive57(step){
+async function driveTableAssignment(step){
   const q=s=>document.querySelector(s), pause=()=>new Promise(r=>setTimeout(r,24));
   const body=()=>q('tbody[data-epoch]');
   const ready=()=>body()?.closest('table').ariaBusy==='false' && body()?.rows[0];
@@ -125,28 +125,28 @@ async function drive57(step){
   throw Error(step);
 }
 
-async function visit57(h){
+async function visitTableAssignment(h){
   const report={passed:true};
   for(const step of ['date','recall']){
     await h.load('Table57',1412,'gdan');
-    report[step]=await h.table(drive57,step);
+    report[step]=await h.table(driveTableAssignment,step);
   }
-  await h.table(drive57,'select');
+  await h.table(driveTableAssignment,'select');
   report.november=await h.selected(207);
-  report.confirm=await h.table(drive57,'confirm');
+  report.confirm=await h.table(driveTableAssignment,'confirm');
   await h.capture('assign');
-  report.applied=await h.table(drive57,'apply');
+  report.applied=await h.table(driveTableAssignment,'apply');
   report.updated=await h.selected(207);
-  report.restored=await h.table(drive57,'restore');
+  report.restored=await h.table(driveTableAssignment,'restore');
   report.afterUndo=await h.selected(207);
-  report.summary=await h.toolbar(drive57,'transfer');
+  report.summary=await h.toolbar(driveTableAssignment,'transfer');
   report.linked=await h.selected(55);
-  report.before=await h.toolbar(drive57,'coverage');
+  report.before=await h.toolbar(driveTableAssignment,'coverage');
   report.unmatched=await h.selected(2);
-  report.areas=await h.table(drive57,'areas');
+  report.areas=await h.table(driveTableAssignment,'areas');
   await h.capture('areas');
-  report.after=await h.toolbar(drive57,'missing');
+  report.after=await h.toolbar(driveTableAssignment,'missing');
   await h.capture('coverage','toolbar');
   return report;
 }
-module.exports={visit57};
+module.exports={visitTableAssignment};

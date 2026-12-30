@@ -11,7 +11,7 @@ import {registerLisaMap} from './lisa-image.ts';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {fileContent} from './time-export.ts';
-import {export116} from './export-panel.ts';
+import {exportAveragesPanel} from './export-panel.ts';
 import {reportText} from './AverageReport.tsx';
 import {SaveAverages} from './SaveAverages.tsx';
 
@@ -52,11 +52,11 @@ type AveragesChartGroupItem = {
   name: string;
 };
 
-export type AveragesPanel = ReturnType<typeof export116>;
+export type AveragesPanel = ReturnType<typeof exportAveragesPanel>;
 type AveragesChartFile = {
   request: LegacyRecord;
   database?: boolean;
-  panel: ReturnType<typeof export116>;
+  panel: ReturnType<typeof exportAveragesPanel>;
   results: boolean;
 };
 
@@ -91,7 +91,7 @@ type AveragesChartCoefficientItem = {
 };
 
 type AveragesChartHost = {
-  publish: (arg1: string, arg2: unknown, arg3: boolean) => void;
+  publish: (kind: string, model: unknown, reopen: boolean) => void;
 };
 
 
@@ -157,8 +157,8 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
   const [field,variable]=useState(restoreSeries?'time:'+saved.seriesName:view?.fields[0]||data.x||cols[0]);
   const [extra,second]=useState(!restoreSeries&&view?.fields[1]||''), [all,setAll]=useState(saved.meanGroups?.[0]==='all');
   const [first,from]=useState(saved.periods?.[0]??0),[last,to]=useState(saved.periods?.[1]??0);
-  const [left,group1]=useState(all?'selected':saved.meanGroups?.[0]??'selected');
-  const [right,group2]=useState(all?'unselected':saved.meanGroups?.[1]??'unselected');
+  const [left,setLeftGroup]=useState(all?'selected':saved.meanGroups?.[0]??'selected');
+  const [right,setRightGroup]=useState(all?'unselected':saved.meanGroups?.[1]??'unselected');
   const [output,show]=useState(false),[saveResults,include]=useState(false);
   const [setup,config]=useState(saved.showSettings??true),[fixed,lock]=useState(saved.fixed??true);
   const [limits,range]=useState(saved.valueRange??[]),[precision,digits]=useState(saved.axisDigits??2);
@@ -172,11 +172,11 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
   const names=series?.fields.filter(Boolean)||(extra?[field,extra]:[field]);
   const labels=series?time.labels.filter((_: unknown,i: number)=>series.fields[i]):names;
   const gaps=series?time.labels.filter((_: unknown,i: number)=>!series.fields[i]):[];
-  const g1=all?'all':left, g2=all?'all':right;
+  const leftGroup=all?'all':left, rightGroup=all?'all':right;
   const a=first<names.length?first:0,b=last<names.length?last:0;
-  const options=JSON.stringify([names,a,b,g1,g2]);
+  const options=JSON.stringify([names,a,b,leftGroup,rightGroup]);
   const selectionKey=JSON.stringify(selected);
-  const request=useMemo(()=>({model:'averages',x:names,options:{regression:true,first:a,last:b,groups:[g1,g2],selected:Array.from(selected)}}),[options,selectionKey,revision]);
+  const request=useMemo(()=>({model:'averages',x:names,options:{regression:true,first:a,last:b,groups:[leftGroup,rightGroup],selected:Array.from(selected)}}),[options,selectionKey,revision]);
   const current=result?.request===request;
   saving.current=current&&file?.request===request;
   const fit=result?.options===options?result.fit:null;
@@ -204,14 +204,14 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
     return ()=>{stale=true;};
   },[request]);
   function reset(value: string){
-    variable(value);second('');from(0);to(g1===g2&&(available.find((g: AveragesChartAvailableItem)=>'time:'+g.name===value)?.fields.filter(Boolean).length??0)>1?1:0);range([]);
+    variable(value);second('');from(0);to(leftGroup===rightGroup&&(available.find((g: AveragesChartAvailableItem)=>'time:'+g.name===value)?.fields.filter(Boolean).length??0)>1?1:0);range([]);
   }
   function grouping(isAll: boolean){
-    setAll(isAll);group1('selected');group2('unselected');from(0);
+    setAll(isAll);setLeftGroup('selected');setRightGroup('unselected');from(0);
     to(isAll&&names.length>1?1:0);
   }
   function setGroup(i: number,value: string){
-    (i?group2:group1)(value as AverageGroup);
+    (i?setRightGroup:setLeftGroup)(value as AverageGroup);
     const same=value===(i?left:right);
     if(names.length>1){
       if(!same)to(a);
@@ -225,16 +225,16 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
       prepare({panel,results:withFit,request});
     }catch(e){warn(errorMessage(e));}
   }
-  const recipe=JSON.stringify({periods:[a,b],meanGroups:[g1,g2],fixed,axisDigits:precision,axisFixed,
+  const recipe=JSON.stringify({periods:[a,b],meanGroups:[leftGroup,rightGroup],fixed,axisDigits:precision,axisFixed,
     seriesName:series?.name||'',showSettings:setup,valueRange:limits});
   useEffect(()=>{
     if(current&&fit)record?.(names,JSON.parse(recipe),{revision,...fit,yAxis,periodLabels:labels,omittedPeriods:gaps});
   },[current,fit,recipe,revision,JSON.stringify([labels,gaps])]);
-  const rows: React.ComponentProps<typeof AverageChart>['rows']=[[g1,a],[g2,b]];
+  const rows: React.ComponentProps<typeof AverageChart>['rows']=[[leftGroup,a],[rightGroup,b]];
   const comparison=fit?.comparison, did=fit?.interaction;
   const report=did||fit?.dummy;
   const mode=did?'Difference-in-Differences':a===b?'Compare Regimes':'Compare Time Periods';
-  const makePanel=(results: boolean)=>export116({data,fields:names,labels,first:a,last:b,selected,group:g1,
+  const makePanel=(results: boolean)=>exportAveragesPanel({data,fields:names,labels,first:a,last:b,selected,group:leftGroup,
     variable:series?.name||field,report,results});
   const write=(params: LegacyRecord)=>window.study?.encodeTime?window.study.encodeTime({epoch,params}):submit.current({model:'time_file',params});
   const title=series?series.name+' ('+labels[0]+'–'+labels.at(-1)+')':names.join(' × ');
@@ -267,7 +267,7 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
   },[current,report,owner,epoch,revision,options,series?.name,labels[a],labels[b],t]);
   const fields=cols.filter(c=>c===field||c===extra||!groupOf(time,c)).map(c=><option key={c}>{c}</option>);
   const periods=(row: number)=>labels.map((l: string,i: number)=><option key={i} value={i}
-    disabled={g1===g2&&names.length>1&&(row?i<=a:i>=b)}>{l}</option>);
+    disabled={leftGroup===rightGroup&&names.length>1&&(row?i<=a:i>=b)}>{l}</option>);
   const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{t(setup?'Hide Parameters':'Parameters…')}</button>;
   return <WindowFrame className="avg20" locked={!!panel} aria-busy={!current} count={selected.length} onClose={onClose}
     pageLabel={t} heading={t('Averages Chart')+' · '+title} shortcuts={parameters}
@@ -308,9 +308,9 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
           <label>{t('Period')} {i+1}<select aria-label={'Period '+(i+1)} value={period} disabled={names.length===1}
             onChange={e=>{
               const next=+e.target.value;
-              if(g1===g2&&(i?next<=a:next>=b))return;
+              if(leftGroup===rightGroup&&(i?next<=a:next>=b))return;
               if(i)to(next);
-              else{from(next);if(g1!==g2)to(next);}
+              else{from(next);if(leftGroup!==rightGroup)to(next);}
             }}>{periods(i)}</select></label>
         </div>)}
         <div className="av-group">
@@ -328,7 +328,7 @@ export function AveragesChart({epoch,owner,data,time,selected,run,onClose,onStat
         {comparison?<section className="av-anova">
           <b>{t('Do Means Differ? (ANOVA)')}</b>
           <div data-mean-test={comparison.f}>F(1, {comparison.df}) = {fmt(comparison.f)} · p {comparison.p<.0001?'':'= '}{prob(comparison.p)}</div>
-          <span data-mean-difference="">{t('Mean difference')} ({a!==b?labels[a]:t(groups[g1 as keyof typeof groups])} − {a!==b?labels[b]:t(groups[g2 as keyof typeof groups])}) = {fmt(comparison.difference)}</span>
+          <span data-mean-difference="">{t('Mean difference')} ({a!==b?labels[a]:t(groups[leftGroup as keyof typeof groups])} − {a!==b?labels[b]:t(groups[rightGroup as keyof typeof groups])}) = {fmt(comparison.difference)}</span>
         </section>:<p>{t(did?'Two groups and two periods. Run the interaction test to compare changes.':
           selected.length===0&&!all?'Brush the map or a plot to compare selected and unselected records.':'Choose two distinct groups or periods with sufficient variation.')}</p>}
         {!!fit?.omitted&&<small>{fit.omitted} {t('incomplete records omitted for all periods.')}</small>}

@@ -1,7 +1,7 @@
-const {read88}=require('./binary-indicators.cjs');
+const {readIndicatorFields}=require('./binary-indicators.cjs');
 
 // Repeat the two variable systems with independently chosen neighbor definitions.
-async function quantile92(kind,step,params){
+async function compareQuantileWeights(kind,step,params){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -85,13 +85,13 @@ async function quantile92(kind,step,params){
       Array.from(map.querySelectorAll('[data-marked=true]'),p=>+p.dataset.slot))};
   }
 }
-async function visit92(h){
+async function visitWeightsComparison(h){
   await h.load('ChicagoSDOH',791);
   const report={passed:true};
   for(const tag of ['top','outlier','mixed']){
     const kind=tag==='top'?'quantileLocal':'quantileMulti';
     await h.open(kind,'Space');
-    const ui=(step,params=null)=>h.study(quantile92,kind,step,params);
+    const ui=(step,params=null)=>h.study(compareQuantileWeights,kind,step,params);
     const r=report[tag]=await ui('run',tag);
     const link=async(key,n,cut=null)=>{
       const state=await ui('link',[key,n,cut]);
@@ -114,7 +114,7 @@ async function visit92(h){
       await h.capture('geary');
       r.names=await ui('save');
       await ui('commit');
-      r.rows=await h.table(read88,r.names);
+      r.rows=await h.table(readIndicatorFields,r.names);
       r.kept=await h.selected(6);
       await h.closeAfterSave();continue;
     }
@@ -122,4 +122,4 @@ async function visit92(h){
   }
   return report;
 }
-module.exports={visit92};
+module.exports={visitWeightsComparison};

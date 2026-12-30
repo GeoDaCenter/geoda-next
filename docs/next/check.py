@@ -142,11 +142,11 @@ def check_m9_archive():
         require(data["passed"] and data["evidence"], name)
         for k, sha in data["evidence"].items():
             verify(k+".json",sha)
-    m9 = report("m9")
-    verify("ui-classroom.html",m9["workbookSHA256"])
+    chapter_report = report("m9")
+    verify("ui-classroom.html",chapter_report["workbookSHA256"])
     verify("classroom.html",report("m8")["workbookSHA256"])
-    verify("../../../../tests/reference/box-legacy.json",m9["referenceSHA256"])
-    require(m9["chapters"] == m9["previousUI"]+m9["additionalUI"] == 33, "M9 scope")
+    verify("../../../../tests/reference/box-legacy.json",chapter_report["referenceSHA256"])
+    require(chapter_report["chapters"] == chapter_report["previousUI"]+chapter_report["additionalUI"] == 33, "M9 scope")
     require(report("native-chapters")["results"] == report("web-chapters")["results"]
             and len(report("web-chapters")["results"]) == 21, "M9 desktop/web results")
     advance = report("m10-start")

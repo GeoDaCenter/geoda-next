@@ -1,5 +1,5 @@
 // Vol I Chapter 11. The same event sequence runs inside each host.
-async function exerciseDistance22(part){
+async function exerciseDistanceWeights(part){
   const q=s=>document.querySelector('.wm22 '+s);
   const root=()=>document.querySelector('.wm22');
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -73,16 +73,16 @@ async function exerciseDistance22(part){
   return {knn,combined};
 }
 
-async function visitDistance22(h){
+async function visitDistanceWeights(h){
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  const r=await h.study(exerciseDistance22,'band');
+  const r=await h.study(exerciseDistanceWeights,'band');
   r.selected=await h.selected(2);
   if(r.selected.join()!=='269,287')throw Error('Wrong isolates '+r.selected);
   await h.capture('distance');
-  Object.assign(r,await h.study(exerciseDistance22,'combine'));
+  Object.assign(r,await h.study(exerciseDistanceWeights,'combine'));
   await h.capture('mutual');
   await h.close();
   return r;
 }
-module.exports={visitDistance22};
+module.exports={visitDistanceWeights};

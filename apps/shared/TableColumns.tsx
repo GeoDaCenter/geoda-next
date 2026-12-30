@@ -42,7 +42,7 @@ export function ColumnDialog({names, sourceColumns, properties, all, shown, widt
   all: number[];
   shown: number[];
   widths: Record<number, number>;
-  move: (index: number, index2: number) => void;
+  move: (index: number, destination: number) => void;
   resize: (index: number, width: number | null) => void;
   toggle: (index: number) => void;
   reset: () => void;

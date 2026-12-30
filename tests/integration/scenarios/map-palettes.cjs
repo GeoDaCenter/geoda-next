@@ -1,5 +1,5 @@
-const {driveMap33}=require('../map-export-ui.cjs');
-async function schemes106(action){
+const {driveMapExport}=require('../map-export-ui.cjs');
+async function inspectPalettes(action){
   const q=s=>document.querySelector(s);
   const items=()=>Array.from(document.querySelectorAll('.gda-legend[data-map-field=housing] [data-legend-item]'));
   async function wait(test){
@@ -38,7 +38,7 @@ async function schemes106(action){
   return {ramp,colors:colors(),selected,counts:items().map(el=>+el.dataset.count),
     cuts:JSON.parse(q('.gda-legend[data-map-field=housing]').dataset.breaks)};
 }
-async function visit106(h){
+async function visitMapPalettes(h){
   await h.load('Ceara',184);
   await (h.overview||h.toolbar)(async()=>{
     if(!window.geo)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'overviewVariables'}));
@@ -63,13 +63,13 @@ async function visit106(h){
   });
   await h.openStyles?.();
   const style=h.styles||h.toolbar;
-  const report={passed:true,initial:await style(driveMap33,'legend')};
+  const report={passed:true,initial:await style(driveMapExport,'legend')};
   report.high=await h.selected(6);
   for(const action of ['sequential','diverging','cancel','thematic']){
-    const view=report[action]=await style(schemes106,action);
+    const view=report[action]=await style(inspectPalettes,action);
     view.keys=await h.selected(action==='thematic'?9:6);
     if(action==='sequential'||action==='thematic')await h.capture(action,h.styles?'styles':'toolbar');
   }
   return report;
 }
-module.exports={visit106};
+module.exports={visitMapPalettes};

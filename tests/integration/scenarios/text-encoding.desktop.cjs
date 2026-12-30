@@ -1,7 +1,7 @@
 const {Menu,dialog}=require('electron');
 const path=require('node:path');
-const {visit113}=require('./text-encoding.cjs');
-module.exports=require('../desktop-textbook.mts').default(113,h=>visit113({...h,
+const {visitTextEncoding}=require('./text-encoding.cjs');
+module.exports=require('../desktop-textbook.mts').default(113,h=>visitTextEncoding({...h,
   async file(ext,run){
     const original=dialog.showOpenDialog;
     let once=false;

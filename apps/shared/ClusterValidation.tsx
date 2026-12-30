@@ -4,11 +4,11 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {match63,pair63} from './partition-matching.ts';
+import {matchPartitions,partitionPair} from './partition-matching.ts';
 import {ClusterMutualInformation} from './ClusterMutualInformation.tsx';
 import {PooledRates} from './PooledRateComparison.tsx';
 import {ClusterConnectivity} from './ClusterConnectivity.tsx';
-import {Counts63,Matrix63,SaveMatch63} from './PartitionComparison.tsx';
+import {PairAgreementCounts,PartitionComparisonMatrix,SavePartitionMatch} from './PartitionComparison.tsx';
 import {Regions} from './Advanced.tsx';
 import {clusterSwatch as swatch} from './clusterViews.ts';
 import {MapHost} from './MapWindow.tsx';
@@ -117,7 +117,7 @@ type ClusterValidationColItem = {
 };
 
 type ClusterValidationHost = {
-  publish: (arg1: string, arg2: unknown, arg3: boolean) => void;
+  publish: (kind: string, model: unknown, reopen: boolean) => void;
 };
 
 const solutions=indicators;
@@ -141,7 +141,7 @@ const style=regionStyle+`
 .region21 .legend22{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0 10px}
 .region21 .legend22 button{font-size:12px;padding:3px 6px}`;
 
-export function overlap22(result: ClusterValidationResult,i: number | null,j: number | null){
+export function clusterOverlap(result: ClusterValidationResult,i: number | null,j: number | null){
   return result.origin.values.flatMap((v: number,id: number)=>(i==null||v===i+1)&&(j==null||result.target.values[id]===j+1)?[id]:[]);
 }
 function ValidityTable({name,part:p,select}: { name: string; part: ClusterValidationPart; select: (index: number, event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void }){
@@ -195,9 +195,9 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
   const [checked,check]=useState([o.origin==='skater'?1:0]),[mask,setMask]=useState(false);
   const focus=checked[0];
   const setFocus=(i: number)=>check([i]);
-  const {masked,sizes,unmatched,values}=match63(r,checked);
+  const {masked,sizes,unmatched,values}=matchPartitions(r,checked);
   const active=new Set(selected);
-  const select=(i: number | null,j: number | null,e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>{if(i!=null)setFocus(i);onSelect?.(overlap22(r,i,j),mode(e));};
+  const select=(i: number | null,j: number | null,e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>{if(i!=null)setFocus(i);onSelect?.(clusterOverlap(r,i,j),mode(e));};
   const matchedSlots=(j: number)=>masked.flatMap((v: number,i: number)=>v===j+1?[i]:[]);
   const heat=Math.max(...c.counts.flat());
   return <>
@@ -208,7 +208,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
     </div>
     {!o.inspectConnectivity&&a.connected&&b.connected&&<PooledRates onDisplay={pooled} origin={a} target={b} titles={[title(o.origin),title(o.target)]}
       {...{data,run,selected,onSelect,onPreview,onCancel}}/>}
-    <Counts63 {...{r,data,focus,onSelect}}/>
+    <PairAgreementCounts {...{r,data,focus,onSelect}}/>
     <ClusterMutualInformation {...{r,select}}/>
     <div hidden={hideMap}>
       <div className="top21">
@@ -248,7 +248,7 @@ export function ValidityResults({title=indicatorTitle,data,result:r,settings:o,s
             check(e.target.checked?[...checked,i]:checked.filter(k=>k!==i));
             setMask(true);showMap(1);
           }}/> {id} ({a.sizes[i]})</label>)}</div>
-      {<SaveMatch63 {...{data,run,values}}/>}
+      {<SavePartitionMatch {...{data,run,values}}/>}
     </details>
     <p>{t('Select a cell to highlight its intersection. Rows represent origin clusters and columns represent target clusters.')}</p>
     <div style={{overflowX:'auto'}}>
@@ -294,8 +294,8 @@ function ValidationReport({title,r,o,data,run,update,labels,mapStyle,...link}: {
   const select=(i: number)=>onSelect(p.values.flatMap((v: number,j: number)=>v===i+1?[j]:[]),'replace');
   return <>
     {o.inspectConnectivity&&<ClusterConnectivity index={o.mapIndex} key={o.mapIndex} result={r} {...{labels,data,mode,mapStyle,showMap,...link}}/>}
-    {r.matrix&&<Matrix63 result={r} labels={labels} current={pair} choose={v=>{pick(v);setRates(false);update({mapIndex:v[0]})}}/>}
-    {r.target?<ValidityResults title={title} key={pair.join('-')} result={pair63(r,pair[0],pair[1])}
+    {r.matrix&&<PartitionComparisonMatrix result={r} labels={labels} current={pair} choose={v=>{pick(v);setRates(false);update({mapIndex:v[0]})}}/>}
+    {r.target?<ValidityResults title={title} key={pair.join('-')} result={partitionPair(r,pair[0],pair[1])}
       settings={{inspectConnectivity:o.inspectConnectivity,origin:indicatorKeys(o)[pair[0]],target:indicatorKeys(o)[pair[1]]}}
       pooled={setRates} mapIndex={pair.indexOf(o.mapIndex)} showMap={(i: number)=>showMap(pair[i])}
       hideMap={o.inspectConnectivity||rates} {...{mapStyle,data,run,...link}}/>:<>

@@ -5,14 +5,14 @@ import {usePlotText} from './locale.tsx';
 import {screenDelta} from './arcball.ts';
 import {project,cubeFrame,cubeBounds,cubeSelection,cubeOverlay} from './multivariate-scenes.ts';
 
-type Cube20Camera = {
+type CubeCamera = {
   pan?: number[];
   zoom?: number;
   w: number;
   h: number;
 };
 
-type Cube20Drag = {
+type CubeDrag = {
   box: {center: number[]; size: number[]};
   id: number;
   x: number;
@@ -31,7 +31,7 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
 }>={}){
   const [angles,turn]=useState(o.angles??[0,0]),[zoom,setZoom]=useState(o.zoom??1);
   const [pan,setPan]=useState(o.pan??[0,0]);
-  function navigate(camera: Cube20Camera,action: string,dx: number,dy: number){
+  function navigate(camera: CubeCamera,action: string,dx: number,dy: number){
     if(action==='zoom')setZoom(clamp(camera.zoom!*Math.exp(dy*.008),.35,3));
     else setPan([clamp(camera.pan![0]+dx/camera.w,-1,1),clamp(camera.pan![1]+dy/camera.h,-1,1)]);
   }
@@ -54,7 +54,7 @@ export function useCube({data,time,names,selected,onSelect,onPreview,onCancel}: 
   const settings=useMemo(()=>({highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,distances:showDistances,neighbors:neighbor,
     connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
     [highlight,background,dataPoints,angles,roll,rotate,zoom,pan,projectTo,radius,quality,showDistances,neighbor,connections,lineWidth,lineColor,box]);
-  const drag=useRef<Cube20Drag>(null);
+  const drag=useRef<CubeDrag>(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
   function reset(){ setAngles([0,0],0);setZoom(1);setPan([0,0]);setPlanes([]); }
   const pending=useRef<ReturnType<typeof setTimeout> | null>(undefined);

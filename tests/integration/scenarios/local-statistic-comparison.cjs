@@ -1,7 +1,7 @@
-const {visitLisa46}=require('../local-comparison-ui.cjs');
-async function visit46(h) {
+const {visitLocalComparison}=require('../local-comparison-ui.cjs');
+async function visitLocalStatisticComparison(h) {
   const result={passed:true};
-  result.local=await visitLisa46(h);
+  result.local=await visitLocalComparison(h);
   return result;
 }
-module.exports={visit46};
+module.exports={visitLocalStatisticComparison};

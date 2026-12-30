@@ -20,7 +20,7 @@ import {useMapGraph,graphMark} from './LisaConnectivity.tsx';
 import {usePlotText} from './locale.tsx';
 import {clusterPages} from './ClusterPages.tsx';
 import {clusterSwatch as clusterColor} from './clusterViews.ts';
-import {read128,randomSeed128} from './randomization.ts';
+import {readRandomization,randomSeed} from './randomization.ts';
 import {ImageDimensions} from './ImageDimensions.tsx';
 import {PrecisionDialog} from './PlotSettings.tsx';
 import {EmbeddingPlot,embeddingAxes,embeddingDisplay,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.tsx';
@@ -49,15 +49,15 @@ import {ReportTextArea} from './TextReport.tsx';
 import {medoidSpectralText,zoningText} from './PartitionClustering.tsx';
 import {spectralDefaults} from './spectralOptions.ts';
 import {isSpirals,SpectralChoices,SpectralSummary} from './SpectralClustering.tsx';
-import {ModeControls79,modeOptions79} from './SpectralModes.tsx';
+import {SpectralModeControls,spectralModeOptions} from './SpectralModes.tsx';
 import {cearaFields,cearaExample} from './SpatialClustering.tsx';
 import {EnclaveAssignment} from './EnclaveAssignment.tsx';
 import {RegionMoves} from './RegionMoves.tsx';
 import {TsneForces} from './TsneForces.tsx';
-import {autoTabu59,prepareSearch59,AzpSearch} from './AzpSearch.tsx';
+import {defaultTabuLength,prepareSearchOptions,AzpSearch} from './AzpSearch.tsx';
 import {populationFloor} from './PartitionClustering.tsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './ZoningSettings.tsx';
-import {GrowthControls87,MaxpGrowth} from './MaxpGrowth.tsx';
+import {MaxpGrowthControls,MaxpGrowth} from './MaxpGrowth.tsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './MedoidClustering.tsx';
 import { sdohFields } from './PartitionClustering.tsx';
 import {useSneRun,SneProgress} from './SneProgress.tsx';
@@ -70,7 +70,7 @@ import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } f
 
 import {rateLegend,rateRows} from './rateCalculations.ts';
 import { RateFields, RateRevision, rateHeading, RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './RateMaps.tsx';
-import { RateWeights22 } from './SpatialLag.tsx';
+import { RateWeightsPicker } from './SpatialLag.tsx';
 
 export type AnalysisToolData = EmbeddingWeightsData &
   StudyData & {
@@ -792,7 +792,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     kind==='maxp'?{...config.options,starts:99,iterations:1,seed:123456789}:
     isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
-      Object.entries(spectral ? {...config.options,...spectralDefaults(data.keys.length,spirals?2:0),k:spirals?2:''} : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,perplexity:snePerplexity(data.keys.length),seed:read128(window).seed} : config.options).map(([k, v]) => [
+      Object.entries(spectral ? {...config.options,...spectralDefaults(data.keys.length,spirals?2:0),k:spirals?2:''} : medoid ? {...config.options,k:pamSample?8:'',distance:'manhattan'} : tsne ? {...config.options,...snePresets[0].params,perplexity:snePerplexity(data.keys.length),seed:readRandomization(window).seed} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && typeof v==='string' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -875,7 +875,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
     mds&&restored?mdsSettings(restored.settings):mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState<AnalysisToolSne>(tsne&&restored?restored.settings as AnalysisToolSne:initialSne);
-  const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
+  const [searchSettings,updateSearch]=useState<{seeded:boolean; trace?:boolean; serial?:boolean; growth?:boolean}>(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||readRandomization(window).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false,growth:saved?.inspectGrowth??false}));
   const [frameIndex,seekFrame]=useState<number | null>(null);
   const pauseReplay=React.useRef<() => void>(null);
   const task=useSneRun(run,epoch+'/'+owner);
@@ -985,21 +985,21 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
           if(result && result.metrics.iterations<Number(options.iterations))options.stopIteration=result!.metrics.iterations;
         }
         else if(!searchSettings.seeded){
-          options.seed=randomSeed128();
+          options.seed=randomSeed();
           setParams(p=>({...p,seed:Number(options.seed)}));
         }
       }
       if(spectral&&!searchSettings.seeded){
-        options.seed=randomSeed128();setParams(p=>({...p,seed:Number(options.seed)}));
+        options.seed=randomSeed();setParams(p=>({...p,seed:Number(options.seed)}));
       }
       let medoidOptions=pam;
       if(medoid&&!searchSettings.seeded){
-        medoidOptions={...pam,seed:randomSeed128()};
+        medoidOptions={...pam,seed:randomSeed()};
         setPam(medoidOptions);
       }
       const useSaved=localRate && weightsName;
-      const zoneOptions=kind==='azp'?prepareSearch59(options as AzpSearchOpts,data.keys.length,params,schc,searchSettings):
-        kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed128(),
+      const zoneOptions=kind==='azp'?prepareSearchOptions(options as AzpSearchOpts,data.keys.length,params,schc,searchSettings):
+        kind==='maxp'?{...options,statistics:true,seed:searchSettings.seeded?options.seed:randomSeed(),
           inspectGrowth:!!searchSettings.growth,serialSa:!!searchSettings.serial&&params.search==='sa'}:null;
       if(zoneOptions&&!searchSettings.seeded)setParams(p=>({...p,seed:Number(zoneOptions.seed)}));
       const answer = (pca
@@ -1011,7 +1011,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? zoneOptions : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : mds
+        options: zoning ? zoneOptions : spectral ? {...options,statistics:true,...spectralModeOptions(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,medoidOptions),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : mds
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       })) as AnalysisToolAnswer;
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -1265,7 +1265,7 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
               </select>
             </label>
           ))}
-          {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
+          {localRate && <RateWeightsPicker names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification} definition={definition}
             naturalBreaks={naturalBreaks!} setSolver={v=>{clear();setSolver(v)}}
             preset={(rawC: LegacyRecord)=>{
@@ -1291,17 +1291,17 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                   {data.keys.map((id,i)=><option key={id} value={i}>ID {id}</option>)}
                 </select>
               </label>}
-              {spectral && data.keys.length<=512 && params.affinity!=='gaussian' && <ModeControls79
+              {spectral && data.keys.length<=512 && params.affinity!=='gaussian' && <SpectralModeControls
                 choice={modeChoice} change={choice=>{clear();setModeChoice(choice)}}/>}
               {spectral && fields.length>0 && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
                 change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
-              {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={String(params.search)}
+              {kind==='maxp' && <MaxpGrowthControls settings={searchSettings} search={String(params.search)}
                 change={patch=>{clear();updateSearch({...searchSettings,...patch})}}/>}
               <Parameters
-                search59={tsne||spectral||zoning?{
-                  ...searchSettings,auto:autoTabu59(data.keys.length,+params.k),
+                searchControls={tsne||spectral||zoning?{
+                  ...searchSettings,auto:defaultTabuLength(data.keys.length,+params.k),
                   change:(setting: LegacyRecord)=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
                 columns={zoning?expandedColumns(columns,time):columns} data={zoning?data:null}
@@ -1378,9 +1378,9 @@ function AnalysisPanel({ time, owner, rateState, pcaLog, epoch, kind, view, init
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');setPlotStyle({});}
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
-                if (spectral) {setGraphSlot('');setModeChoice('');setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:read128().fixed})}
-                if (medoid) {setPam(pamDefaults(pamSample));setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:read128().fixed})}
-                if (tsne) {setSne(initialSne);setCategory('');setPlotStyle({});updateSearch({seeded:read128().fixed})}
+                if (spectral) {setGraphSlot('');setModeChoice('');setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:readRandomization().fixed})}
+                if (medoid) {setPam(pamDefaults(pamSample));setPlotStyle({});clusterOutput[1]('CL');updateSearch({seeded:readRandomization().fixed})}
+                if (tsne) {setSne(initialSne);setCategory('');setPlotStyle({});updateSearch({seeded:readRandomization().fixed})}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
             >

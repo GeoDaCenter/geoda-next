@@ -1,4 +1,4 @@
-async function inference34(step){
+async function inspectMoranInference(step){
   const root=()=>document.querySelector('[data-study="moran"]');
   const q=s=>root()?.querySelector(s);
   const delay=()=>new Promise(r=>setTimeout(r,20));
@@ -45,18 +45,18 @@ async function inference34(step){
   await wait(()=>+root().dataset.count===2&&root().dataset.revision!==revision);
   return q('[data-pair="'+step+'"]').innerText.split(' → ').sort();
 }
-async function visitInference34(h){
+async function visitMoranInference(h){
   await h.load('ChicagoCCA',77);
   await h.open('moran','Space');
-  const out={passed:true,queen:await h.study(inference34,'queen'),pairs:[]};
+  const out={passed:true,queen:await h.study(inspectMoranInference,'queen'),pairs:[]};
   for(const k of [0,1]){
-    const labels=await h.study(inference34,k),keys=await h.selected(2);
+    const labels=await h.study(inspectMoranInference,k),keys=await h.selected(2);
     if(labels.join()!==keys.join())throw Error('Linked pair '+keys+' vs '+labels);
     out.pairs.push(keys);
     if(!k)await h.capture('analytical');
   }
-  out.rook=await h.study(inference34,'rook');
+  out.rook=await h.study(inspectMoranInference,'rook');
   await h.close();
   return out;
 }
-module.exports={visitInference34,inference34};
+module.exports={visitMoranInference,inspectMoranInference};

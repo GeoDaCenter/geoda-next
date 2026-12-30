@@ -42,15 +42,15 @@ const spec=recipe.smacof_knn;
 for(const patch of [{keys:keys.slice().reverse()},{neighbors:0},{neighbors:33},{points:points.smacof.slice(1)},
     {points:[[1,null],...points.smacof.slice(1)]},{points:[[1,0,1],...points.smacof.slice(1)]},{graph:'raw'},{ties:'both'}])
   assert.throws(()=>run({...spec,options:{...spec.options,...patch}}));
-const exports32=check('embedding32-gal',recipe);
+const embeddingExports=check('embedding32-gal',recipe);
 const verify={};
-for(const [name,fit] of Object.entries(exports32)){
+for(const [name,fit] of Object.entries(embeddingExports)){
   send({op:'weights22',edit:{action:'create',kind:'gal',id:'__geoda_id',name,params:{text:fit.gal}}});
   verify[name]={model:'weights22',options:{action:'inspect',name}};
 }
 const reloaded=check('embedding32',verify),cases={};
 for(const [name,{entry,matrix}] of Object.entries(reloaded)){
-  const {dimensions,links,islands}=exports32[name];
+  const {dimensions,links,islands}=embeddingExports[name];
   assert.deepEqual(matrix.neighbors,expected[name]);
   assert.equal(links,entry.summary.links);
   assert.equal(islands,entry.summary.islands);

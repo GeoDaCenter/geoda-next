@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(90,require('./tsne-probabilities.cjs').visit90);
+module.exports=require('../desktop-textbook.mts').default(90,require('./tsne-probabilities.cjs').visitTsneProbabilities);

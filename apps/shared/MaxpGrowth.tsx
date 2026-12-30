@@ -22,7 +22,7 @@ type MaxpGrowthRowItem = {
 };
 
 
-export function GrowthControls87({settings,change,search}: { settings: MaxpGrowthSettings; change: (value: LegacyRecord) => void; search: string }){
+export function MaxpGrowthControls({settings,change,search}: { settings: MaxpGrowthSettings; change: (value: LegacyRecord) => void; search: string }){
   const t=usePlotText();
   return <section>
     <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}

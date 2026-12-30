@@ -10,7 +10,7 @@ import {mapAlphaProfile,defaultMapAlpha,observeMapAlpha,saveMapAlpha} from './ma
 import {PlotTransparency,defaultPlotAlpha,savePlotAlpha,usePlotAlpha} from './PlotTransparency.tsx';
 import {SelectionTransparency} from './SelectionTransparency.tsx';
 import React,{useEffect,useState,useSyncExternalStore} from 'react';
-import {defaults128,read128,save128,observe128,type RandomizationDraft} from './randomization.ts';
+import {defaultRandomization,readRandomization,saveRandomization,observeRandomization,type RandomizationDraft} from './randomization.ts';
 
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.tsx';
 
@@ -42,10 +42,10 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
   // separate so a profile refresh cannot overwrite that first click.
   const [iconDraft,selectIcons]=useState<string | null>(null);
   const icons=iconDraft??appearance;
-  const [draft,update]=useState<RandomizationDraft>(()=>read128());
+  const [draft,update]=useState<RandomizationDraft>(()=>readRandomization());
   const [error,warn]=useState(''),[saved,status]=useState(false);
   function change(next: RandomizationDraft){warn('');status(false);update(next)}
-  useEffect(()=>observe128(change),[]);
+  useEffect(()=>observeRandomization(change),[]);
   function patch<K extends keyof RandomizationDraft>(key: K,v: RandomizationDraft[K]){change({...draft,[key]:v})}
   function submit(close: boolean){
     try{
@@ -55,8 +55,8 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
       if(formats===null){setTab('Data');throw Error('Enter 1–32 distinct date or time formats separated by commas.')}
       const criterion=stop===undefined?undefined:stoppingCriterion(stop);
       if(criterion===null){setTab('Data');throw Error('Enter a number greater than 0 and less than 1.')}
-      const prev=read128();
-      const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      const prev=readRandomization();
+      const saved=saveRandomization({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaultRandomization.ranges});
       if(plotAlpha!==null){savePlotAlpha(plotAlpha);setPlotAlpha(null)}
       if(alpha){saveMapAlpha(alpha);setAlpha(null)}
       if(criterion!==undefined){saveWeightStop(criterion);setStop(undefined)}
@@ -134,7 +134,7 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
           <input id="pref-manual" type="checkbox" checked={draft.manual} onChange={e=>patch('manual',e.target.checked)}/>
         </label>
         <input id="pref-ranges" aria-label={t('CPU ranges')} inputMode="numeric" disabled={!draft.manual}
-          value={draft.manual?draft.ranges:defaults128.ranges} onChange={e=>patch('ranges',e.target.value)}/>
+          value={draft.manual?draft.ranges:defaultRandomization.ranges} onChange={e=>patch('ranges',e.target.value)}/>
         </div>
         <small>{t('LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.')}</small>
       </fieldset>
@@ -150,7 +150,7 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
       </section>
       {error?<p role="alert">{t(error)}</p>:saved&&<p role="status">{t('Preferences saved.')}</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);setAlpha(defaultMapAlpha);setPlotAlpha(defaultPlotAlpha);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);setShowSamples(true);setMergeCsv(true);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaultRandomization);setAlpha(defaultMapAlpha);setPlotAlpha(defaultPlotAlpha);setStop(String(defaultStop));setPatterns(defaultDateFormats.join(', '));setDigits(defaultDigits);setHttp(String(defaultHttpTimeout));setMetadata(false);setPostgres(false);setCsvt(false);setShowSamples(true);setMergeCsv(true);pickLanguage(null);selectIcons(defaultIcons);setTheme('system')}}>{t('Restore Defaults')}</button>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>{t('Apply')}</button>
         <button type="submit">{t('OK')}</button>

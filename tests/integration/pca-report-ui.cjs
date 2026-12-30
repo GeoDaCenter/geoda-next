@@ -1,4 +1,4 @@
-async function exerciseLoading35(){
+async function exercisePcaReport(){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(check,label){
@@ -62,14 +62,14 @@ async function exerciseLoading35(){
   q('[data-score-worksheet]').scrollIntoView({block:'center'});
   return {first,second,pc1,pc2,lines:lines.length,selected:1};
 }
-async function visitLoading35(h){
+async function visitPcaReport(h){
   await h.load('ItalyBanks',261);
   await h.open('pca','Clusters');
-  const report=await h.study(exerciseLoading35);
+  const report=await h.study(exercisePcaReport);
   const keys=await h.selected(1);
   if(keys.join()!=='8')throw Error('Expected ItalyBanks ID 8');
   await h.capture('pca-worksheet');
   await h.close();
   return {...report,keys,passed:true};
 }
-module.exports={visitLoading35};
+module.exports={visitPcaReport};

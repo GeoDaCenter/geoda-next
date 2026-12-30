@@ -2,8 +2,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {dialog}=require('electron');
 const textbook=require('../desktop-textbook.mts').default;
-const {visit33}=require('./map-image-export.cjs');
-module.exports=args=>textbook(33,h=>visit33({...h,
+const {visitMapImageExport}=require('./map-image-export.cjs');
+module.exports=args=>textbook(33,h=>visitMapImageExport({...h,
   async mapDownload(ext,save){
     const file=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'map-')),'Ceara.'+ext);
     const original=dialog.showSaveDialog;

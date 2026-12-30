@@ -1,5 +1,5 @@
 // Both adapters drive the same requests against real running applications.
-const {calculator96}=require('./scenarios/field-calculator.cjs');
+const {driveCalculator}=require('./scenarios/field-calculator.cjs');
 async function workspaceExercise(h,invoke,liveTiles=false){
   let epoch;
   const assert=(v,label)=>{if(!v)throw Error(label)};
@@ -154,7 +154,7 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(await read()===values[0],'Undo conversion');
   // Read a pending calculation through the actual transport and compare
   // all 70 rows on the last page with what the application displays.
-  const shown=await h.table(calculator96,'preview-page',epoch);
+  const shown=await h.table(driveCalculator,'preview-page',epoch);
   const pending=await call('table_preview');
   const {previewId}=pending;
   assert(pending.totalRows===570&&pending.pages===6&&pending.fields[0]==='CheckCars','Preview metadata');
@@ -165,7 +165,7 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   const match=await call('table_preview',{previewId,search:shown[0][0]});
   assert(match.rows.some(row=>row.key===shown[0][0]),'Missing row in preview');
   await call('table_preview',{previewId:'expired'},true);
-  await h.table(calculator96,'dismiss-preview');
+  await h.table(driveCalculator,'dismiss-preview');
   await call('table_preview',{previewId},true);
   assert(!(await state()).numeric.includes('CheckCars'),'Preview wrote to table');
   await h.load('ItalyBanks',261);

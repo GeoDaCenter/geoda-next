@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit80} from './pair-sampling.cjs';
-exercise(visit80);
+import {visitPairSampling} from './pair-sampling.cjs';
+exercise(visitPairSampling);

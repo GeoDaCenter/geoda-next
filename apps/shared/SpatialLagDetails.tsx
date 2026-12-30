@@ -21,7 +21,7 @@ type SpatialLagDetailsEntry = {
 type SpatialLagDetailsApply = import('./table-preview.ts').Write;
 
 type SpatialLagDetailsClient = {
-  weights22: import('./tableTypes.ts').TableWeights;
+  queryWeights: import('./tableTypes.ts').TableWeights;
 };
 
 export type SpatialLagDetailsData = {
@@ -54,7 +54,7 @@ type SpatialLagDetailsFilterItem = {
 };
 
 
-export function LagFormula69({settings,entry,field}: { settings: SpatialLagDetailsSettings; entry: SpatialLagDetailsEntry; field: string }){
+export function SpatialLagFormula({settings,entry,field}: { settings: SpatialLagDetailsSettings; entry: SpatialLagDetailsEntry; field: string }){
   const t=usePlotText();
   const {name,x,binary=false,median=false,xAll=false}=settings;
   const weighted=entry.summary.weighted && (entry.kind!=='distance'||entry.params.method==='average')&&!binary;
@@ -77,7 +77,7 @@ export function LagFormula69({settings,entry,field}: { settings: SpatialLagDetai
   </div>;
 }
 const fmt=(v: number)=>v==null?'—':String(Number(v.toPrecision(8)));
-export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
+export function SpatialLagDetail({steps,apply,epoch,client,active,ready,select}: {
   steps: {settings:import('./FieldCalculator.tsx').FieldCalculatorSettings;label?:string}[];
   apply: SpatialLagDetailsApply;
   epoch: number|string;
@@ -102,7 +102,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}: {
     let live=true;
     setData(null);fail('');setPage(0);
     const options={...calculatorSpec(step.settings).options,action:'lagdetail' as const,...request};
-    client.weights22({epoch,options}).then((d)=>{
+    client.queryWeights({epoch,options}).then((d)=>{
       if(!live)return;
       if(apply.keys[d.slot]!==d.key||d.terms.some((t: SpatialLagDetailsTermItem)=>apply.keys[t.slot]!==t.key)||
           target.values[d.slot]!== (target.integer&&d.result!=null?Math.trunc(d.result):d.result))throw Error('The active data changed. Refresh the preview.');

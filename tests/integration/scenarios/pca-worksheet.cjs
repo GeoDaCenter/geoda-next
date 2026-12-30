@@ -1,9 +1,9 @@
-const {visitWeightlab35}=require('../weights-preview-ui.cjs');
-const {visitLoading35}=require('../pca-report-ui.cjs');
-async function visit38(h) {
+const {visitWeightsPreview}=require('../weights-preview-ui.cjs');
+const {visitPcaReport}=require('../pca-report-ui.cjs');
+async function visitPcaWorksheet(h) {
   const result={passed:true};
-  result.weightlab=await visitWeightlab35(h);
-  result.loading=await visitLoading35(h);
+  result.weightlab=await visitWeightsPreview(h);
+  result.loading=await visitPcaReport(h);
   return result;
 }
-module.exports={visit38};
+module.exports={visitPcaWorksheet};

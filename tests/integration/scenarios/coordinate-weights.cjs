@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect99(task){
+async function inspectCoordinateWeights(task){
   const root=()=>document.querySelector('[data-study=scmeans]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -56,21 +56,21 @@ async function inspect99(task){
   return {variants,scales,rawRatio,overlap,n};
 }
 
-async function visit99(h){
+async function visitCoordinateWeights(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('scmeans','Clusters');
   const result={passed:true};
   for(const task of ['kmeans','pam','ward','spectral']){
-    const item=await h.study(inspect99,task);
+    const item=await h.study(inspectCoordinateWeights,task);
     item.keys=await h.selected(item.n);
     result[task]=item;
     if(task==='ward'||task==='spectral')await h.capture(task);
   }
-  await h.study(inspect99,'save');
-  result.saved=await h.table(inspect99,'saved');
+  await h.study(inspectCoordinateWeights,'save');
+  result.saved=await h.table(inspectCoordinateWeights,'saved');
   await h.closeAfterSave();
   result.after=await h.selected(15);
   return result;
 }
-module.exports={visit99};
+module.exports={visitCoordinateWeights};

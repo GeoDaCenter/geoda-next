@@ -1,7 +1,7 @@
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {exercise} from '../web-textbook.ts';
-import {visit77} from './grid-extent.cjs';
-exercise((h: LegacyRecord)=>visit77({...h,async grid(){
+import {visitGridExtent} from './grid-extent.cjs';
+exercise((h: LegacyRecord)=>visitGridExtent({...h,async grid(){
   document.querySelector<HTMLElement>('[data-menu="Tools"]')!.click()!;
   for(let i=0;i<250;i++){
     const node=document.querySelector<HTMLElement>('[data-command="shape"]');

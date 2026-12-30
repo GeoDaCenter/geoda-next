@@ -1,5 +1,5 @@
 // Vol. 2 §5.3.1 and §5.4.6. Reuse the same ordinary Clusters menu on both hosts.
-async function exercise55(task){
+async function exerciseLinkageComparison(task){
   const root=()=>document.querySelector('[data-study="ward"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -96,16 +96,16 @@ async function exercise55(task){
   q('[data-cuts-compare]').scrollIntoView({block:'start'});
   return {stats,overlap,selected:4,warning:q('[data-cuts-compare]').innerText.includes('Interpret the ratios separately.')};
 }
-async function visit55(h){
+async function visitLinkageComparison(h){
   await h.load('SevenPoints',7);
   await h.open('ward','Clusters');
-  const seven=await h.study(exercise55,'seven');
+  const seven=await h.study(exerciseLinkageComparison,'seven');
   seven.keys=await h.selected(seven.selected);
   await h.capture('update');
   await h.close();
   await h.load('ChicagoCCA',77);
   await h.open('ward','Clusters');
-  const compare=await h.study(exercise55,'compare');
+  const compare=await h.study(exerciseLinkageComparison,'compare');
   compare.keys=await h.selected(compare.selected);
   await h.capture('compare-cut');
   await h.study(()=>document.querySelector('[data-tree-expand]').click());
@@ -113,4 +113,4 @@ async function visit55(h){
   await h.close();
   return {passed:true,seven,compare};
 }
-module.exports={visit55};
+module.exports={visitLinkageComparison};

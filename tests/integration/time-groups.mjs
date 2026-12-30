@@ -127,8 +127,8 @@ function delta(a,b) {
 }
 report.maxAbsoluteDelta=Object.fromEntries(Object.entries(recipe).map(([k,spec])=>[k,delta(study(spec),native[k])]));
 report.box=suffix.map(end=>{
-  const {summary,box15}=native['box'+end];
-  return {median:summary.median,iqr:summary.iqr,upper:box15.upperSlots.length};
+  const {summary,box15:innerFenceBox}=native['box'+end];
+  return {median:summary.median,iqr:summary.iqr,upper:innerFenceBox.upperSlots.length};
 });
 assert.deepEqual(report.box.map(b=>+b.median.toFixed(2)),[9.13,4.53,4.51]);
 assert.deepEqual(report.box.map(b=>+b.iqr.toFixed(2)),[6.79,4.27,3.85]);

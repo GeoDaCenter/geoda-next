@@ -1,8 +1,8 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
 // No presets. Exercise the same controls exposed to students, including
 // a saved table field from the preceding SCHC exercise.
-async function activity59(task){
+async function inspectAzpSearch(task){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(test,label){
@@ -104,17 +104,17 @@ async function activity59(task){
   q('[data-search-method]').scrollIntoView({block:'center'});
   return {schc};
 }
-async function visit59(h){
+async function visitAzpSearch(h){
   await h.load('Ceara',184);
   await h.open('schc','Clusters');
-  const ratio=await h.study(activity59,'schc');
-  const field=await h.table(activity59,'saved');
+  const ratio=await h.study(inspectAzpSearch,'schc');
+  const field=await h.table(inspectAzpSearch,'saved');
   await h.closeAfterSave();
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('azp','Clusters');
   const cases={};
   for(const task of ['tabu','cool','arisel','initial']){
-    const result=await h.study(activity59,task);
+    const result=await h.study(inspectAzpSearch,task);
     if(task!=='arisel')result.keys=await h.selected(task==='initial'?26:1);
     await h.capture(task);
     cases[task]=result;
@@ -122,4 +122,4 @@ async function visit59(h){
   await h.close();
   return {passed:true,ratio,field,cases};
 }
-module.exports={visit59};
+module.exports={visitAzpSearch};

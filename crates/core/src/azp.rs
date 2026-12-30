@@ -121,7 +121,7 @@ impl Random {
     }
 }
 
-fn d2(a: &[f64], b: &[f64]) -> f64 {
+fn squared_distance(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum()
 }
 const EMPTY: usize = usize::MAX;
@@ -748,7 +748,7 @@ fn construct(
             }
             s.assign(seed, r, data, false, work);
             for (i, x) in data.iter().enumerate() {
-                let d = d2(x, &data[seed]);
+                let d = squared_distance(x, &data[seed]);
                 if r == 0 || d < min_dist[i] {
                     min_dist[i] = d;
                 }
@@ -1148,7 +1148,7 @@ fn solve(
             *mean += v / n as f64;
         }
     }
-    let total = data.iter().map(|row| d2(row, &center)).sum::<f64>();
+    let total = data.iter().map(|row| squared_distance(row, &center)).sum::<f64>();
     if !total.is_finite() || total <= 0.0 || total > f64::MAX / n as f64 {
         return Err("Check variation and range of variables".into());
     }

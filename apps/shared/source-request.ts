@@ -1,15 +1,15 @@
 // A dedicated, short-lived renderer worker. No Node or filesystem APIs,
 // no server-side proxy. The user supplies the endpoint, never a catalog URL.
 'use strict';
-const limits53={geojson:64*1024*1024,features:64*1024*1024,catalog:4*1024*1024};
+const sourceLimits={geojson:64*1024*1024,features:64*1024*1024,catalog:4*1024*1024};
 export interface SourceRequest {
   address: string;
-  action: keyof typeof limits53;
+  action: keyof typeof sourceLimits;
   version?: string;
   layer?: string;
 }
 export function sourceEndpoint({address,action,version,layer}: SourceRequest){
-  if(!Object.hasOwn(limits53,action))throw Error('Choose GeoJSON or WFS.');
+  if(!Object.hasOwn(sourceLimits,action))throw Error('Choose GeoJSON or WFS.');
   if(typeof address!=='string'||address.length>4096||!/^https:\/\//i.test(address)||
       /[\x00-\x20\\]/.test(address))throw Error('Enter a public HTTPS URL.');
   let url: URL;
@@ -105,7 +105,7 @@ export function parseSourcePayload(bytes: Uint8Array<ArrayBuffer>,action: Source
 type Transport = (url: string, options: RequestInit & {targetAddressSpace: 'public'}) => Promise<Response>;
 export async function requestSource(spec: SourceRequest,transport: Transport=fetch){
   const url=sourceEndpoint(spec);
-  const limit=limits53[spec.action];
+  const limit=sourceLimits[spec.action];
   let response;
   try{
     response=await transport(url,{mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',

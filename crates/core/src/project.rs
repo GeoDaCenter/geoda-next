@@ -43,8 +43,8 @@ struct Project {
 struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     table_view: Option<crate::table::View>,
-    #[serde(default, skip_serializing_if = "crate::weights_manager::Manager::empty")]
-    weights22: crate::weights_manager::Manager,
+    #[serde(rename = "weights22", default, skip_serializing_if = "crate::weights_manager::Manager::empty")]
+    weights_manager: crate::weights_manager::Manager,
     #[serde(default, skip_serializing_if="Option::is_none")]
     neighbors: Option<crate::neighbor_highlight::NeighborStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,7 +109,10 @@ pub struct MergedField {
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
     History { history: crate::dataset::history::Direction },
-    Weights { weights22: crate::weights_manager::Edit },
+    Weights {
+        #[serde(rename = "weights22")]
+        edit: crate::weights_manager::Edit,
+    },
     Categories {
         categories: crate::classification_profiles::Save,
     },
@@ -202,7 +205,7 @@ impl Data {
             _ => &[],
         };
         self.validate_associated_field(targets)?;
-        if self.weights22.entries.iter().any(|e| targets.contains(&e.id)) {
+        if self.weights_manager.entries.iter().any(|e| targets.contains(&e.id)) {
             return Err("Remove weights that depend on this ID field before editing it".into());
         }
         match edit {
@@ -212,12 +215,12 @@ impl Data {
                 self.theme = theme;
                 Ok(())
             }
-            DataEdit::Weights { weights22 } => self.weights22.apply(self.table.dataset(),weights22),
+            DataEdit::Weights { edit } => self.weights_manager.apply(self.table.dataset(),edit),
             DataEdit::Categories { categories } => self.save_categories(categories),
             DataEdit::Variable { variable } => {
                 let (theme, plot) =
                     self.table
-                        .edit_variable(variable, &self.theme, self.analysis.is_some(), &self.weights22)?;
+                        .edit_variable(variable, &self.theme, self.analysis.is_some(), &self.weights_manager)?;
                 self.replace_plot(plot);
                 self.theme = theme;
                 Ok(())
@@ -402,17 +405,17 @@ impl Data {
         if self.polygons.is_empty() && self.table.dataset().epsg != 0 {
             info["pointLayer"]=json!(true);
         }
-        if let Some(active)=&self.weights22.active {
+        if let Some(active)=&self.weights_manager.active {
             info["activeWeights"]=json!(active);
             if let Some(style)=self.neighbor_style() { info["neighbors"]=json!(style); }
-            info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
+            info["weightNames"]=json!(self.weights_manager.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
         }
         if let Some(view) = &self.table.view { info["tableView"] = json!(view); }
         if self.table.dataset().source_order { info["sourceOrder"]=json!(true); }
         self.table.dataset().describe_dbf(&mut info);
         self.table.journal.describe(&mut info);
-        if !self.weights22.entries.is_empty() {
-            info["weightFields"]=json!(self.weights22.entries.iter().map(|e|&e.id).collect::<Vec<_>>());
+        if !self.weights_manager.entries.is_empty() {
+            info["weightFields"]=json!(self.weights_manager.entries.iter().map(|e|&e.id).collect::<Vec<_>>());
         }
         if let Some(previous)=&self.table.previous { previous.describe(&mut info); }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
@@ -544,7 +547,7 @@ impl Data {
                 }
             }
             "neighbors" => {
-                if i!=active || self.weights22.current().is_none(){
+                if i!=active || self.weights_manager.current().is_none(){
                     return Err("Choose active weights for this map first.".into());
                 }
                 self.neighbors=serde_json::from_value(value).map_err(|_|"Invalid neighbor colors.")?;
@@ -705,7 +708,7 @@ impl Data {
                 .collect();
             layers.push(Saved {
                 table_view: d.table.view.clone(),
-                weights22: d.weights22.clone(),
+                weights_manager: d.weights_manager.clone(),
                 neighbors: d.neighbor_style(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
@@ -787,10 +790,10 @@ impl Data {
             if d.mean_centers && !d.polygons.is_empty() {
                 return Err("Expected point geometry for Mean Centers.".into());
             }
-            d.weights22=l.weights22;
-            d.weights22.validate(d.table.dataset())?;
+            d.weights_manager=l.weights_manager;
+            d.weights_manager.validate(d.table.dataset())?;
             d.neighbors=l.neighbors;
-            if d.neighbors.is_some() && d.weights22.current().is_none(){
+            if d.neighbors.is_some() && d.weights_manager.current().is_none(){
                 return Err("Neighbor display requires active weights.".into());
             }
             if let Some(config) = l.analysis {

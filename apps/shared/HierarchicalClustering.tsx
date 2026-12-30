@@ -37,7 +37,7 @@ type HierarchicalClusteringTree = {
 export type HierarchicalClusteringDisplay = {
   orientation: string;
   page: string;
-  orient: (arg1: string) => void;
+  orient: (orientation: string) => void;
   leafIds?: boolean;
 };
 

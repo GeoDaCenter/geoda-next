@@ -1,5 +1,5 @@
-const {axes19}=require('./thematic-maps.cjs');
-async function inspect139(task){
+const {selectMapAxes}=require('./thematic-maps.cjs');
+async function inspectMutualInformation(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -52,15 +52,15 @@ async function inspect139(task){
   q('[data-table139]').scrollIntoView({block:'start'});
   return data;
 }
-async function visit139(h){
+async function visitClusterMutualInformation(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const name of ['kmeans-skater','schc-redcap']){
     const entries=[];
     for(const label of ['row','cell','low']){
-      const r=await h.study(inspect139,name.replace('-','/')+'/'+label);
+      const r=await h.study(inspectMutualInformation,name.replace('-','/')+'/'+label);
       r.keys=await h.selected(r.n);
       if(name==='kmeans-skater'&&label==='low')await h.capture('negative');
       if(name==='schc-redcap'&&label==='cell')await h.capture('match');
@@ -70,4 +70,4 @@ async function visit139(h){
   }
   return result;
 }
-module.exports={visit139};
+module.exports={visitClusterMutualInformation};

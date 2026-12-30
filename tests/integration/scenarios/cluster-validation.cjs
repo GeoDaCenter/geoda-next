@@ -1,4 +1,4 @@
-async function validity22({menu,toolbar,call,drive,capture}){
+async function runClusterValidation({menu,toolbar,call,drive,capture}){
   const wait=async(f,label)=>{
     for(let i=0;i<410;i++){if(await f())return;await new Promise(r=>setTimeout(r,25))}
     throw Error('VALIDITY22: '+(label||f));
@@ -58,4 +58,4 @@ async function validity22({menu,toolbar,call,drive,capture}){
   const out=await call('geoda_cluster_save',{epoch,id:ward.id,field:'CLvalidation'});
   return {text:text.ids.length,joins:text.joins,ward:w.balance,wardJoins:w.joins,ari:m.ari,regional:m.comparisons[1][2].ari,diameter:d.diameter,ipq:d.ipq,rows:out.rows};
 }
-module.exports={validity22};
+module.exports={runClusterValidation};

@@ -10,7 +10,7 @@ from multi_gate import read, summarize, verify_trial
 from prepare import ROOT, digest
 from sustained import POINTS, INTERVAL, reference, save, stats
 
-M7 = ROOT / "docs/next/results/m7/m7.json"
+CLASSROOM_REPORT = ROOT / "docs/next/results/m7/m7.json"
 M7_SHA = "fc94be8487403b46f742c61ad1b9b28cce4766c8c558b31c5329dd8b44ffdff8"
 VIEW_SHA = "be21bcd630a94c722ba5f02590d60963f525f8072e9545d660ed16eb1f608e07"
 PAIR = [("desktop", 1), ("web", 1)]
@@ -162,9 +162,9 @@ def stability(trials):
 
 
 def verify(root, quick):
-    check(digest(MANIFEST) == VIEW_SHA and digest(M7) == M7_SHA and digest(HISTORY) == HISTORY_SHA,
+    check(digest(MANIFEST) == VIEW_SHA and digest(CLASSROOM_REPORT) == M7_SHA and digest(HISTORY) == HISTORY_SHA,
           "workload or historical evidence changed")
-    old = read(M7)
+    old = read(CLASSROOM_REPORT)
     history = read(HISTORY)
     check(history["summary"] == old["m6"] and history["sha256"] == digest(POINTS), "old workload")
     if quick:

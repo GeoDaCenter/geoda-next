@@ -1,4 +1,4 @@
-async function multi54(kind,step,arg){
+async function inspectNeighborComponents(kind,step,arg){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -80,12 +80,12 @@ async function multi54(kind,step,arg){
     return {marks:marked()[0],profiles,sizes:all('#groups54 option').map(o=>+o.dataset.count)};
   }
 }
-async function visit54(h){
+async function visitNeighborComponents(h){
   await h.load('ChicagoSDOH',791);
   let kind='localBi';
   let firstFrame;
   const ui=async(step,arg=null)=>{
-    const result=await h.study(multi54,kind,step,arg);
+    const result=await h.study(inspectNeighborComponents,kind,step,arg);
     if(step==='cell')result.push(await h.linked('paired',require('../linked-marks.cjs'),'cluster',result[0]));
     if(step==='groups'){
       const hash=await h.parallel(require('../linked-parallel.cjs'),arg==='either'?4:3,true);
@@ -113,4 +113,4 @@ async function visit54(h){
   await h.capture('either');
   return {passed:true,bi,geary};
 }
-module.exports={visit54};
+module.exports={visitNeighborComponents};

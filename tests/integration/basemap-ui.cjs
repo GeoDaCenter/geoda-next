@@ -1,6 +1,6 @@
 // Vol I §§4.5.3, 4.5.3.1. The same housing map and two transparency
 // levels as figs. 4.12–13, using the offline Natural Earth source.
-async function driveBase36(step){
+async function driveBasemap(step){
   const q=s=>document.querySelector(s);
   const legend=()=>q('.gda-legend[data-map-field="housing"]');
   const entries=()=>Array.from(legend()?.querySelectorAll('[data-legend-item]')||[]);
@@ -87,10 +87,10 @@ async function driveBase36(step){
   }
   throw Error('Unknown base map step '+step);
 }
-async function visitBase36(h){
+async function visitBasemapSettings(h){
   await h.load('Ceara',184);
-  const ui=step=>h.toolbar(driveBase36,step);
-  await h.toolbar(require('./scenarios/thematic-maps.cjs').axes19,'housing','sanitation');
+  const ui=step=>h.toolbar(driveBasemap,step);
+  await h.toolbar(require('./scenarios/thematic-maps.cjs').selectMapAxes,'housing','sanitation');
   const counts=await ui('housing'),keys=await h.selected(6);
   if(keys.join()!=='2301703,2305605,2307601,2308906,2312502,2313104')throw Error('Housing IDs '+keys);
   const transparency=[await ui('light')],opacity=[await ui('apply69')];
@@ -98,11 +98,11 @@ async function visitBase36(h){
   await h.capture('basemap-settings','toolbar');
   opacity.push(await ui('apply40'));
   await ui('preview');
-  const city=await h.image(driveBase36,'checkImage');
+  const city=await h.image(driveBasemap,'checkImage');
   if((await h.selected(6)).join()!==keys.join())throw Error('Linked housing IDs changed');
   opacity.push(await ui('hide'));
   if((await h.selected(6)).join()!==keys.join()||opacity.join()!=='0.31,0.6,1'||transparency.join()!=='0.69,0.4')
     throw Error('Transparency or selection not restored');
   return {passed:true,source:'Natural Earth',city,counts,keys,transparency,opacity};
 }
-module.exports={visitBase36};
+module.exports={visitBasemapSettings};

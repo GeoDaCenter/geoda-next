@@ -1,5 +1,5 @@
 import {normalizeMapGraph} from './graph-display.ts';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 import {snePerplexity,methods,samplingDefaults,defaults as studyDefaults,rateKinds,autoAnalysis} from './analysisViews.ts';
 import {partitions,partitionDefaults,automaticPartition} from './clusterViews.ts';
 import {spectralDefaults} from './spectralOptions.ts';
@@ -215,7 +215,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch}:ViewInput,prior
       if(!prior&&patch.perplexity===undefined)settings.perplexity=snePerplexity(rows);
       if(patch.randomizeSeed){
         if(patch.seed!==undefined)throw Error('Choose a fixed seed or randomizeSeed.');
-        settings.seed=randomSeed128();
+        settings.seed=randomSeed();
       }
       if(fields||['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch',
         'seed','randomizeSeed','transform','distance','legacyVp','stopIteration'].some(k=>patch[k as keyof typeof patch]!==undefined)){

@@ -1,5 +1,5 @@
 // Original Spirals rows only. The application receives no solver fixture.
-async function modes79(task){
+async function inspectSpectralModes(task){
   const kind='spectral';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -64,20 +64,20 @@ async function modes79(task){
     ncut:+meta.ncut,ratio:+meta.fit,ari:+q('[data-spectral-ari]').textContent};
 }
 
-async function visit79(h){
+async function visitSpectralModes(h){
   await h.load('Spirals',300);
   await h.open('spectral','Clusters');
   const result={passed:true};
   for(const task of ['knn3','mutual4','mutual3','isolates','mutual3Single']){
-    const item=await h.study(modes79,task);
+    const item=await h.study(inspectSpectralModes,task);
     item.keys=await h.selected(item.count);
     if(task==='mutual3'||task==='mutual3Single')await h.capture(task==='mutual3'?'spectrum':'projected');
     result[task]=item;
   }
-  await h.study(modes79,'save');
-  result.saved=await h.table(modes79,'saved');
+  await h.study(inspectSpectralModes,'save');
+  result.saved=await h.table(inspectSpectralModes,'saved');
   await h.closeAfterSave();
   result.after=await h.selected(31);
   return result;
 }
-module.exports={visit79};
+module.exports={visitSpectralModes};

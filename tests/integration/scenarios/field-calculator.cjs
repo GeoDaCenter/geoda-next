@@ -1,6 +1,6 @@
 // Use the same table commands as the classroom workflow. Read through every
 // Grid page after applying and compare it with the keyed proposal.
-async function calculator96(step,epoch) {
+async function driveCalculator(step,epoch) {
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const sleep=()=>new Promise(r=>setTimeout(r,18));
@@ -137,7 +137,7 @@ async function calculator96(step,epoch) {
   throw Error(step);
 }
 
-async function read96(names,n){
+async function readCalculatedFields(names,n){
   const q=s=>document.querySelector(s),header=n=>q('[data-column="'+n+'"]');
   const page=()=>q('tbody[data-epoch]');
   async function wait(test){
@@ -168,24 +168,24 @@ async function read96(names,n){
   return out;
 }
 
-async function visit96(h) {
+async function visitFieldCalculator(h) {
   await h.load('ChicagoCCA',77);
-  const income=await h.table(calculator96,'income');
+  const income=await h.table(driveCalculator,'income');
   income.keys=await h.selected(1);
   await h.capture('standard');
-  await h.table(calculator96,'apply');
-  income.saved=await h.table(read96,['IncomeZ'],77);
+  await h.table(driveCalculator,'apply');
+  income.saved=await h.table(readCalculatedFields,['IncomeZ'],77);
   await h.load('Carjackings',1412);
-  const calendar=await h.table(calculator96,'calendar');
+  const calendar=await h.table(driveCalculator,'calendar');
   calendar.keys=await h.selected(207);
   await h.capture('months');
-  const hour=await h.table(calculator96,'hour');
+  const hour=await h.table(driveCalculator,'hour');
   hour.keys=await h.selected(75);
-  hour.noon=await h.table(calculator96,'noon');
+  hour.noon=await h.table(driveCalculator,'noon');
   hour.selected=await h.selected(44);
   await h.capture('hours');
-  await h.table(calculator96,'apply');
-  hour.saved=await h.table(read96,['Hour96'],1412);
+  await h.table(driveCalculator,'apply');
+  hour.saved=await h.table(readCalculatedFields,['Hour96'],1412);
   return {passed:true,income,calendar,hour};
 }
-module.exports={visit96,read96,calculator96};
+module.exports={visitFieldCalculator,readCalculatedFields,driveCalculator};

@@ -63,10 +63,10 @@ async function selectionSave({call,toolbar,drive,menu,capture}){
   const add=await call('geoda_selection_save',{epoch:edit.epoch,revision:edit.revision,field:'Rate215',kind:'number',digits:2,
     before:'Mark215',selected:'1.25',unselected:'-2'});
   if(add.index!==0||(await read(add.epoch,['Rate215'])).some(r=>r.values[2]!== (selected.includes(r.key)?1.25:-2)))throw Error('Real');
-  const q1=await call('geoda_selection_save',{epoch:add.epoch,revision:add.revision,field:fields[0],confirm:fields[0],selected:'-1'});
-  const final=await read(q1.epoch);
+  const periodUpdate=await call('geoda_selection_save',{epoch:add.epoch,revision:add.revision,field:fields[0],confirm:fields[0],selected:'-1'});
+  const final=await read(periodUpdate.epoch);
   if(final.some((r,i)=>r.values[1]!==original[i].values[1]||r.values[0]!== (selected.includes(r.key)?-1:original[i].values[0])))
     throw Error('Period changed');
-  return {result,selected:selected.length,edit,add,q1};
+  return {result,selected:selected.length,edit,add,q1:periodUpdate};
 }
 module.exports={selectionSave};

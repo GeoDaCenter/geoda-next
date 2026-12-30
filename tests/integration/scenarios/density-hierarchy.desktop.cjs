@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(56,require('./density-hierarchy.cjs').visit56);
+module.exports=require('../desktop-textbook.mts').default(56,require('./density-hierarchy.cjs').visitDensityHierarchy);

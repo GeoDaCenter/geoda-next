@@ -5,7 +5,7 @@ import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
 import {Regions} from './Advanced.tsx';
-import {counterpart123,cuts123,edgeId123} from './tree-comparison.ts';
+import {counterpartTree,compareTreeCuts,treeEdgeId} from './tree-comparison.ts';
 
 type TreeComparisonResult = TreeComparisonFit & {
   statistics: {fields: string[]};
@@ -26,7 +26,7 @@ type TreeComparisonData = StudyData & {
 };
 
 type TreeComparisonPair = {
-  cuts: ReturnType<typeof cuts123>;
+  cuts: ReturnType<typeof compareTreeCuts>;
   common: Set<string>;
   other: TreeComparisonFit;
 };
@@ -61,9 +61,9 @@ export function TreeComparison({result:r,options:o,onCompare,Overlay,data,run,se
     if(pair){view(null);onCompare(false);switchMap(false);return}
     wait(true);fail('');
     try{
-      const other=await run!(counterpart123(o,r.statistics.fields)) as TreeComparisonFit;
-      const cuts=cuts123(r,other);
-      const common=new Set(cuts.common.map(([i,j])=>edgeId123(i,j)));
+      const other=await run!(counterpartTree(o,r.statistics.fields)) as TreeComparisonFit;
+      const cuts=compareTreeCuts(r,other);
+      const common=new Set(cuts.common.map(([i,j])=>treeEdgeId(i,j)));
       view({other,cuts,common});onCompare(true);
     }catch(e){fail(errorMessage(e))}finally{wait(false)}
   }

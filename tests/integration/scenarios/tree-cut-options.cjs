@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect119(task){
+async function inspectTreeCutOptions(task){
   const root=()=>document.querySelector('[data-study=skater]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -43,27 +43,27 @@ async function inspect119(task){
   await set('[data-edge119]','1');
   await set('[data-edge119]','0');
   const box=q('[data-cuts119]');
-  const {cuts119,blocked,edge}=box.dataset;
+  const {cuts119:eligibleCutCount,blocked,edge}=box.dataset;
   const sides=all('[data-cuts119] tbody tr').map(el=>['count','sum','short','deficit'].map(k=>+el.dataset[k]));
   const n=sides[0][0];
   await click('[data-child119="0"]');
   await wait(()=>+root().dataset.count===n&&all('[data-regions] [data-slot][data-selected="true"]').length===n,'side preview');
   box.scrollIntoView({block:'start'});
-  return {n,sides,edge:edge.split(',').map(Number),eligible:+cuts119,blocked:+blocked,
+  return {n,sides,edge:edge.split(',').map(Number),eligible:+eligibleCutCount,blocked:+blocked,
     focus:all('[data-focus119]').length,k:all('[data-regional-group]').length,
     shortfall:!!q('[data-region-shortfall]'),ratio:+q('[data-region-ratio]').textContent};
 }
-async function visit119(h){
+async function visitTreeCutOptions(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('skater','Clusters');
   const result={passed:true};
   for(const task of ['size12','size14','size15','pop07']){
-    const r=await h.study(inspect119,task);
+    const r=await h.study(inspectTreeCutOptions,task);
     r.keys=await h.selected(r.n);
     if(task==='size15'||task==='pop07')await h.capture(task==='size15'?'size':'pop');
     result[task]=r;
   }
   return result;
 }
-module.exports={visit119};
+module.exports={visitTreeCutOptions};

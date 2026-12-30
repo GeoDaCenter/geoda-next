@@ -5,14 +5,14 @@ import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from '.
 import {MoranIsolates} from './MoranIsolates.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 import {useSeed} from './useSeed.ts';
 import {EmpiricalBayesRates} from './EmpiricalBayesRates.tsx';
 import {PeriodComparison} from './PeriodComparison.tsx';
-import {Boundary72,MoranInterpretation} from './MoranInterpretation.tsx';
+import {MoranBoundary,MoranInterpretation} from './MoranInterpretation.tsx';
 import {MoranInference} from './MoranInference.tsx';
 import {Plot,style} from './Explore.tsx';
-import {MultivariateMoran,initial24,Serial24,VariableLists} from './MultivariateMoran.tsx';
+import {MultivariateMoran,initialMoranFields,SpaceTimeRegression,VariableLists} from './MultivariateMoran.tsx';
 import {groupOf,periodLabel,moranPeriods} from './periods.ts';
 import commands from './commands.json';
 
@@ -112,7 +112,7 @@ type MoranScatterPlotResult = {
   key: string;
   mask: string;
   dynamic: boolean;
-  boundary: React.ComponentProps<typeof Boundary72>['boundary'];
+  boundary: React.ComponentProps<typeof MoranBoundary>['boundary'];
   name: string;
   fields: string[];
 };
@@ -339,7 +339,7 @@ export function MoranScatterPlot({linkedTitle,view,epoch,owner,record,initialFit
 }){
   const t=usePlotText(),dark=useDark(),uni=kind==='moran';
   const saved=view?.kind===kind?view:null,initial=saved?.options;
-  const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind)));
+  const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initialMoranFields(data,time,kind)));
   const [name,pick]=useState(initial?.weights??activeWeights??'');
   const [settings,set]=useState(() => ({...defaults,...initial}) as MoranScatterPlotSettings);
   const first=useRef(!!saved);
@@ -409,7 +409,7 @@ export function MoranScatterPlot({linkedTitle,view,epoch,owner,record,initialFit
   function update(patch: LegacyRecord){set(old=>({...old,...patch}));}
   function show(view: string){
     if(view==='Compare Periods'||view==='Compare Rates'){
-      const value=random?.seed??(fixedSeed?Number(seed):randomSeed128());
+      const value=random?.seed??(fixedSeed?Number(seed):randomSeed());
       if(!Number.isSafeInteger(value)||value<0||(!random&&fixedSeed&&!seed)){
         warn('Enter a nonnegative integer seed.');return;
       }
@@ -477,7 +477,7 @@ export function MoranScatterPlot({linkedTitle,view,epoch,owner,record,initialFit
     task(async()=>{
       const times=Number(permutations==='other'?custom:permutations);
       if(!Number.isInteger(times)||times<9||times>99999)throw Error('Choose between 9 and 99,999 permutations.');
-      const value=fixedSeed?Number(seed):randomSeed128();
+      const value=fixedSeed?Number(seed):randomSeed();
       if((fixedSeed&&!seed)||!Number.isSafeInteger(value)||value<0)throw Error('Enter a nonnegative integer seed.');
       if(!fixedSeed)inputSeed(String(value));
       const next=await schedule(spec({seed:value,permutations:times})) as MoranScatterPlotNext;
@@ -610,7 +610,7 @@ export function MoranScatterPlot({linkedTitle,view,epoch,owner,record,initialFit
         {t('No variable for this period')} · {periods.missingPeriods.map((g: MoranScatterPlotMissingPeriodItem)=>time.labels[g.period]).join(', ')} → {periods.axisLabels.join(' × ')}
       </div>}
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
-        {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
+        {result.boundary?<MoranBoundary boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
           <div className="xp-row">{t('Brush to compare selected and unselected observations.')}</div>}
       </div>}
       <div className="mor-panels" ref={panels} onPointerDown={()=>open('')}>
@@ -626,7 +626,7 @@ export function MoranScatterPlot({linkedTitle,view,epoch,owner,record,initialFit
             {t(label)} · {slots.length}
           </button>;
         })}
-        {!linkedTitle&&name!=='@knn'&&kind==='moranBi'&&<Serial24 {...{time,data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
+        {!linkedTitle&&name!=='@knn'&&kind==='moranBi'&&<SpaceTimeRegression {...{time,data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
       {settings.status&&<footer className="mor-status" data-moran-status="">
         <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name==='@knn'?neighbors:name}</span>

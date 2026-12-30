@@ -1,7 +1,7 @@
-const {read96}=require('./field-calculator.cjs');
-const {exerciseMoran24}=require('../multivariate-moran-ui.cjs');
+const {readCalculatedFields}=require('./field-calculator.cjs');
+const {exerciseMultivariateMoran}=require('../multivariate-moran-ui.cjs');
 
-async function rates132(step){
+async function inspectEmpiricalBayesRates(step){
   const root=()=>document.querySelector('[data-study="moranEB"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -75,23 +75,23 @@ async function rates132(step){
   return n;
 }
 
-async function visit132(h){
+async function visitEmpiricalBayesRates(h){
   await h.load('Oaxaca',570);
   const out={passed:true};
   await h.open('moranEB','Space');
-  out.negative=await h.study(rates132,'negative');
+  out.negative=await h.study(inspectEmpiricalBayesRates,'negative');
   await h.capture('variance');
   await h.close();
   await h.open('moranEB','Space');
-  out.moran=await h.study(exerciseMoran24,'moranEB',156);
-  out.positive=await h.study(rates132,'positive');
-  for(const step of ['raw','eb','changed'])out[step]=await h.selected(await h.study(rates132,step));
+  out.moran=await h.study(exerciseMultivariateMoran,'moranEB',156);
+  out.positive=await h.study(inspectEmpiricalBayesRates,'positive');
+  for(const step of ['raw','eb','changed'])out[step]=await h.selected(await h.study(inspectEmpiricalBayesRates,step));
   await h.capture('comparison');
-  out.names=await h.study(rates132,'save');
+  out.names=await h.study(inspectEmpiricalBayesRates,'save');
   await h.capture('eb-fields');
-  await h.study(rates132,'commit');
-  out.table=await h.table(read96,out.names,570);
+  await h.study(inspectEmpiricalBayesRates,'commit');
+  out.table=await h.table(readCalculatedFields,out.names,570);
   await h.closeAfterSave();
   return out;
 }
-module.exports={visit132};
+module.exports={visitEmpiricalBayesRates};

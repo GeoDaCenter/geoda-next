@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {interval135,table135} from './elbowCurve.ts';
+import {elbowInterval,elbowTable} from './elbowCurve.ts';
 
 import type {ElbowPoint} from './elbowCurve.ts';
 export type {ElbowPoint} from './elbowCurve.ts';
@@ -9,7 +9,7 @@ function CompareGain({rows}: { rows: ElbowPoint[] }){
   const n=rows.length;
   const [bounds,set]=useState(n>=15?[5,8,15]:[1,Math.ceil(n/2),n]);
   const [a,b,c]=bounds;
-  const groups=[interval135(rows,a,b),interval135(rows,b,c)];
+  const groups=[elbowInterval(rows,a,b),elbowInterval(rows,b,c)];
   return <>
     <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
       {['Start','Split','End'].map((name,i)=><label key={name}>{name} k
@@ -36,7 +36,7 @@ export function ElbowPlot({rows,current,pick}: { rows: ElbowPoint[]; current: nu
     {rows.length>=3&&<CompareGain rows={rows}/>}
     <div style={{maxHeight:270,overflow:'auto'}}>
       <table><thead><tr><th>k</th><th>WSS</th><th>BSS / TSS</th><th>Gain</th><th>Relative %</th></tr></thead>
-        <tbody>{table135(rows).map(r=><tr key={r.k} data-curve135={r.k}>
+        <tbody>{elbowTable(rows).map(r=><tr key={r.k} data-curve135={r.k}>
           <td><button type="button" aria-pressed={r.k===current} onClick={()=>pick(r.k)}>{r.k}</button></td>
           <td>{value(r.within,3)}</td><td>{value(r.ratio)}</td><td>{value(r.gain)}</td><td>{value(r.relative,3)}</td>
         </tr>)}</tbody>

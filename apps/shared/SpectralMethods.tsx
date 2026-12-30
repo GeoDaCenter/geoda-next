@@ -1,7 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
-import {affinity115,classicSpecs,compare115} from './spiral-clustering.ts';
+import {spiralAffinity,classicSpecs,compareSpiralClusters} from './spiral-clustering.ts';
 
 type SpectralMethodsFit = {
   crossing: number[][];
@@ -84,10 +84,10 @@ export function SpectralMethods({data,result:r,params,run,selected,onSelect,agre
   async function compare(){
     pending(true);fail('');
     try{
-      const graph=affinity115(data.keys.map((_,i)=>fields.map((f: string)=>data.columns[f][i])),params as Parameters<typeof affinity115>[1]);
+      const graph=spiralAffinity(data.keys.map((_,i)=>fields.map((f: string)=>data.columns[f][i])),params as Parameters<typeof spiralAffinity>[1]);
       const specs=classicSpecs(fields,String(params.transform));
       const kmeans=await run(specs.kmeans),pam=await run(specs.pam);
-      show({fits:compare115(graph,{kmeans,pam,spectral:r}),points:plot(graph.points),edges:graph.edges.length});
+      show({fits:compareSpiralClusters(graph,{kmeans,pam,spectral:r}),points:plot(graph.points),edges:graph.edges.length});
     }catch(e){fail(errorMessage(e))}finally{pending(false)}
   }
   return <section aria-label="Compare two-group partitions">

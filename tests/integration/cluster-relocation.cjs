@@ -38,8 +38,8 @@ for(const r of [manual,plus]){
   });
   close(r.within,r.relocation.steps.at(-1).within);
 }
-const d2=rows.map(({X,Y})=>(X-4)**2+(Y-5)**2);
-plus.relocation.draws[1].probabilities.forEach((p,i)=>close(p,d2[i]/d2.reduce((s,x)=>s+x)));
+const squaredDistances=rows.map(({X,Y})=>(X-4)**2+(Y-5)**2);
+plus.relocation.draws[1].probabilities.forEach((p,i)=>close(p,squaredDistances[i]/squaredDistances.reduce((s,x)=>s+x)));
 const selected=steps[1].moved;
 const picked=send({op:'brush',brush:{owner:44,base:engine.rev,phase:'select',mode:'replace',slots:selected}});
 assert.equal(picked.bins.reduce((s,v)=>s+v,0),1);

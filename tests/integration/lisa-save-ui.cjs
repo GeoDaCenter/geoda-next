@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20}=require('./time-groups.cjs');
+const {exerciseTimeEditor}=require('./time-groups.cjs');
 
 // All interactions below execute in both the study window and the web view.
-async function local50(kind,step,arg){
+async function saveLocalResults(kind,step,arg){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)??[]);
@@ -83,7 +83,7 @@ async function local50(kind,step,arg){
     return true;
   }
 }
-async function readTable50(names){
+async function readLocalResults(names){
   const q=s=>document.querySelector(s);
   const page=()=>q('tbody[data-epoch]');
   async function ready(test){
@@ -110,15 +110,15 @@ async function readTable50(names){
   page().rows[0].lastElementChild.scrollIntoView({block:'nearest',inline:'end'});
   return rows;
 }
-async function visitLisa50(h){
+async function visitLocalSaveDialog(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  await h.study(exerciseTimeEditor20);
+  await h.study(exerciseTimeEditor);
   await h.close();
   const report={};
   for(const kind of ['diffLocal','ebLocal','gearyLocal','getis','getisStar']){
     await h.open(kind,'Space');
-    const ui=(step,arg=null)=>h.study(local50,kind,step,arg);
+    const ui=(step,arg=null)=>h.study(saveLocalResults,kind,step,arg);
     const counts=await ui('run');
     const r=report[kind]={counts,keys:await h.selected(counts[1])};
     for(const args of kind==='diffLocal'?[['p_PHA10','1-2',36],['p_PHA20','1-1',9]]:
@@ -131,9 +131,9 @@ async function visitLisa50(h){
     r.names=await ui('save');
     if(kind==='ebLocal'||kind==='getisStar')await h.capture('save-'+kind);
     await ui('apply');
-    r.rows=await h.table(readTable50,r.names);
+    r.rows=await h.table(readLocalResults,r.names);
     await h.closeAfterSave();
   }
   return report;
 }
-module.exports={visitLisa50};
+module.exports={visitLocalSaveDialog};

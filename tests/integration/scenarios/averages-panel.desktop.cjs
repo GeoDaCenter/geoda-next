@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(116,require('./averages-panel.cjs').visit116);
+module.exports=require('../desktop-textbook.mts').default(116,require('./averages-panel.cjs').visitAveragesPanel);

@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(87,require('./maxp-growth.cjs').visit87);
+module.exports=require('../desktop-textbook.mts').default(87,require('./maxp-growth.cjs').visitMaxpGrowth);

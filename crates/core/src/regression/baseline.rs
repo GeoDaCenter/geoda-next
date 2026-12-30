@@ -247,7 +247,7 @@ fn compare_numbers(label: &str, actual: &Value, expected: &Value, atol: f64, rto
 }
 
 /// Execute the same study commands as the native and browser model dialogs.
-pub fn phase2() -> u32 {
+pub fn spatial_estimators() -> u32 {
     compare_models(fixture!("spreg-spatial-estimators.json"), 4669)
 }
 
@@ -363,8 +363,8 @@ fn compare_models(bytes: &[u8], expected_count: usize) -> u32 {
 }
 
 #[test]
-fn frozen_phase2() {
-    assert_eq!(phase2(), 14);
+fn frozen_spatial_estimators() {
+    assert_eq!(spatial_estimators(), 14);
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn frozen_covariance_and_gmm() {
 }
 
 /// Reuse the same saved recipes and finite comparisons on native and Wasm.
-pub fn phase5() -> u32 {
+pub fn regimes_and_panels() -> u32 {
     let reference: Value =
         serde_json::from_slice(fixture!("spreg-regimes-and-panels.json")).unwrap();
     let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -462,8 +462,8 @@ pub fn phase5() -> u32 {
 }
 
 #[test]
-fn frozen_phase5() {
-    assert_eq!(phase5(), 33);
+fn frozen_regimes_and_panels() {
+    assert_eq!(regimes_and_panels(), 33);
 }
 
 #[test]

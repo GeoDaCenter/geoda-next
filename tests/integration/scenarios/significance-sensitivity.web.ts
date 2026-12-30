@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit58} from './significance-sensitivity.cjs';
-exercise(visit58);
+import {visitSignificanceSensitivity} from './significance-sensitivity.cjs';
+exercise(visitSignificanceSensitivity);

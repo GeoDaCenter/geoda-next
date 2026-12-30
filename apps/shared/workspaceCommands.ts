@@ -37,7 +37,7 @@ import {mergePreview,include as mergeFields} from './merge-plan.ts';
 import {toolPreview} from './table-preview.ts';
 import {availablePeriods,groupOf,periodDelay,playbackStep} from './periods.ts';
 import {indicatorFields,validationReportFile} from './indicatorViews.ts';
-import {cuts123,counterpart123} from './tree-comparison.ts';
+import {compareTreeCuts,counterpartTree} from './tree-comparison.ts';
 import {treeKinds,writeTree} from './regionalViews.ts';
 import {scatterStyle,moranColumns,moranKinds,moranSpec} from './moranViews.ts';
 import {pairCsv,pairKinds} from './pairViews.ts';
@@ -1309,10 +1309,10 @@ export async function workspaceCommand(command:string,input:unknown,bridge:Works
       const o=prior.options;
       if(prior.kind!=='redcap'||(o.bound??0)>0||(o.minSize??0)>1||!o.k||o.k>20||!o.linkage||out.keys.length>512)
         throw Error('Compare unconstrained REDCAP trees with up to 20 regions and 512 rows');
-      const spec=counterpart123({...o,linkage:o.linkage},prior.fields);
-      const other=await model<Parameters<typeof cuts123>[1]&{metrics:{betweenRatio:number}}>(spec);
+      const spec=counterpartTree({...o,linkage:o.linkage},prior.fields);
+      const other=await model<Parameters<typeof compareTreeCuts>[1]&{metrics:{betweenRatio:number}}>(spec);
       current();
-      const cuts=cuts123({edges:out.tree.edges,values:out.labels,k:o.k},other);
+      const cuts=compareTreeCuts({edges:out.tree.edges,values:out.labels,k:o.k},other);
       const ids=(pairs:[number,number][])=>pairs.map(([i,j])=>[out.keys[i],out.keys[j]]);
       result.comparison={method:spec.options.method,ratio:other.metrics.betweenRatio,
         common:ids(cuts.common),redcap:ids(cuts.red),alternative:ids(cuts.alternative)};

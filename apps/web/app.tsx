@@ -599,7 +599,7 @@ function Workspace({ core, initial, ready, initialViews, initialFile, close, dem
       openWeights(epoch: string|number){
         if(epoch===latest.current.epoch)window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'weights22'}));
       },
-      async weights22<A extends keyof TableWeightsResult>({epoch,options}: { epoch: string|number; options: LegacyRecord & {action:A} }) {
+      async queryWeights<A extends keyof TableWeightsResult>({epoch,options}: { epoch: string|number; options: LegacyRecord & {action:A} }) {
         return (await core.command({op:'study',epoch:String(epoch),spec:{model:'weights22',options}})).result as TableWeightsResult[A];
       },
       async rates({epoch,settings}: { epoch: string|number; settings: LegacyRecord }) {

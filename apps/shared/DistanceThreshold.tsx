@@ -1,11 +1,11 @@
 import type {SelectSlots} from './types.ts';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {components120,units120} from './weights-components.ts';
+import {connectedComponents,distanceUnits} from './weights-components.ts';
 
 type DistanceThresholdWarning = {
   summary: {links: number; islands: number; n: number};
-  edit: {params: Parameters<typeof units120>[0] & {threshold: number}};
+  edit: {params: Parameters<typeof distanceUnits>[0] & {threshold: number}};
   minimum: number;
 };
 
@@ -27,7 +27,7 @@ export function DistanceThreshold({warning,epsg,onClose,onCreate}: {
     dialog.querySelector<HTMLElement>('#threshold120-no')!.focus()!;
     return ()=>dialog.close();
   },[]);
-  const format=(value: number)=>Number(value).toLocaleString('en-US',{maximumSignificantDigits:10})+' '+t(units120(edit.params,epsg));
+  const format=(value: number)=>Number(value).toLocaleString('en-US',{maximumSignificantDigits:10})+' '+t(distanceUnits(edit.params,epsg));
   return <dialog id="threshold120" aria-label={t('Distance threshold warning')} ref={ref}
     onCancel={onClose} data-islands={summary.islands} data-minimum={minimum}
     style={{width:'min(440px,90vw)',color:'#213d58',border:'1px solid #b7cad7',borderRadius:10,padding:20}}>
@@ -43,10 +43,10 @@ export function DistanceThreshold({warning,epsg,onClose,onCreate}: {
   </dialog>;
 }
 
-export function Components120({result,selected,onSelect}: { result: DistanceThresholdResult; selected: number[]; onSelect: SelectSlots }){
+export function WeightsComponents({result,selected,onSelect}: { result: DistanceThresholdResult; selected: number[]; onSelect: SelectSlots }){
   const t=usePlotText();
   const {matrix,entry,ids}=result;
-  const components=useMemo(()=>components120(matrix.neighbors),[matrix]);
+  const components=useMemo(()=>connectedComponents(matrix.neighbors),[matrix]);
   const [index,choose]=useState(0);
   const active=Math.min(index,components.length-1);
   const slots=components[active];

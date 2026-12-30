@@ -1,7 +1,7 @@
 export type MergeStep={groups:number[][];costs:number[][];pair:number[]};
 // Lance–Williams updates use dissimilarities from the previous matrix.
 // Ward.D2 operates on squared distances, matching the dendrogram heights.
-export function update55(step:MergeStep,next:MergeStep|undefined,linkage:string){
+export function updateLinkage(step:MergeStep,next:MergeStep|undefined,linkage:string){
   if(!next)return [];
   const {groups,costs,pair:[a,b]}=step;
   if(a===undefined||b===undefined||!groups[a]?.length||!groups[b]?.length)throw Error('Invalid merge pair.');
@@ -23,7 +23,7 @@ export function update55(step:MergeStep,next:MergeStep|undefined,linkage:string)
 }
 
 // Count unordered pairs without materializing an n-by-n co-membership matrix.
-export function compare55(a:number[],b:number[]){
+export function compareLinkages(a:number[],b:number[]){
   if(a.length!==b.length)throw Error('Compare cuts of the same observations.');
   const old=new Map<number,number>(),now=new Map<number,number>(),both=new Map<string,number>();
   const increment=<T>(m:Map<T,number>,k:T)=>m.set(k,(m.get(k)||0)+1);

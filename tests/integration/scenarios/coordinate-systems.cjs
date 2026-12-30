@@ -1,6 +1,6 @@
 // Re-use an actual point file as the CRS source, export 77 polygons in
 // US survey feet, then open the freshly exported ZIP in the same host.
-async function drive89(step,payload) {
+async function driveCoordinateSystems(step,payload) {
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,25));
   async function wait(ok){
@@ -85,24 +85,24 @@ async function drive89(step,payload) {
 }
 const {readShapeZip}=require('../../../apps/shared/archive.ts');
 const {parseCRS}=require('../../../apps/shared/export-crs.ts');
-async function visit89(h){
+async function visitCoordinateSystems(h){
   await h.load('ChicagoCCA',77);
-  if(h.saveAs)await h.saveAs();else await h.toolbar(drive89,'saveas');
-  const copy=await h.table(drive89,'copy',h.point);
+  if(h.saveAs)await h.saveAs();else await h.toolbar(driveCoordinateSystems,'saveas');
+  const copy=await h.table(driveCoordinateSystems,'copy',h.point);
   await h.capture('copycrs');
-  const save=()=>h.table(drive89,'save');
+  const save=()=>h.table(driveCoordinateSystems,'save');
   const {epoch,file}=h.dialog?await h.dialog('save',save):await save();
   const {shp,fields,prj}=await readShapeZip(file);
   const v=new DataView(shp.buffer,shp.byteOffset,shp.byteLength);
   const box=[36,44,52,60].map(p=>v.getFloat64(p,true));
   const format={epsg:parseCRS(new TextDecoder().decode(prj)),fields:Object.keys(fields).length,
     shape:v.getUint32(32,true),box};
-  const open=()=>h.connect(drive89,'open',h.dialog?null:file);
+  const open=()=>h.connect(driveCoordinateSystems,'open',h.dialog?null:file);
   if(h.dialog)await h.dialog('open',open);else await open();
-  const active=await h.toolbar(drive89,'active');
-  const rows=await h.table(drive89,'verify',epoch);
+  const active=await h.toolbar(driveCoordinateSystems,'active');
+  const rows=await h.table(driveCoordinateSystems,'verify',epoch);
   const selected=await h.selected(1);
   await h.capture('projected');
   return {passed:true,copy,format,active,rows,selected};
 }
-module.exports={visit89};
+module.exports={visitCoordinateSystems};

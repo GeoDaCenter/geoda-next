@@ -1,5 +1,5 @@
-const {axes19}=require('./thematic-maps.cjs');
-async function inspect95(task){
+const {selectMapAxes}=require('./thematic-maps.cjs');
+async function inspectClusterConnectivity(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -79,13 +79,13 @@ async function inspect95(task){
   await wait(()=>all('[data-stop]').length===1&&+q('[data-route]').dataset.steps===0,'singleton');
   return {slot,n:1,single:+single.value,singleSlot:+q('[data-route]').dataset.route};
 }
-async function visit95(h){
+async function visitClusterConnectivity(h){
   await h.load('Valid95',184,'gdan');
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const task of ['matrix','route','end']){
-    const item=await h.study(inspect95,task);
+    const item=await h.study(inspectClusterConnectivity,task);
     item.keys=await h.selected(item.n);
     if(task!=='end')await h.capture(task);
     result[task]=item;
@@ -93,4 +93,4 @@ async function visit95(h){
   await h.close();
   return result;
 }
-module.exports={visit95};
+module.exports={visitClusterConnectivity};

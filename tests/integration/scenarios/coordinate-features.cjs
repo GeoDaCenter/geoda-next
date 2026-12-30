@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect127(task){
+async function inspectCoordinateFeatures(task){
   const root=()=>document.querySelector('[data-study=scmeans]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -49,17 +49,17 @@ async function inspect127(task){
   q('[data-profiles127]').scrollIntoView({block:'start'});
   return {n,group,fields,fragments,linked:linked()};
 }
-async function visit127(h){
+async function visitCoordinateFeatures(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('scmeans','Clusters');
   const result={passed:true};
   for(const task of ['attributes','x','y','xy']){
-    const r=await h.study(inspect127,task);
+    const r=await h.study(inspectCoordinateFeatures,task);
     r.keys=await h.selected(r.n);
     if(task==='attributes'||task==='xy')await h.capture(task==='attributes'?'base':'axes');
     result[task]=r;
   }
   return result;
 }
-module.exports={visit127};
+module.exports={visitCoordinateFeatures};

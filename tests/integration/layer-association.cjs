@@ -1,6 +1,6 @@
 // Can run in either the desktop toolbar or Web application. All layer
 // actions use the on-screen controls, with no programmatic store mutations.
-async function driveAssociation18(step) {
+async function driveLayerAssociation(step) {
   const q=s=>document.querySelector(s);
   async function wait(check){
     for(let i=0;i<600;i++){
@@ -84,4 +84,4 @@ async function driveAssociation18(step) {
   }
   throw Error('Unknown action '+step);
 }
-module.exports={driveAssociation18};
+module.exports={driveLayerAssociation};

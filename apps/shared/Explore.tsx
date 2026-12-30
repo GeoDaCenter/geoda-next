@@ -37,7 +37,7 @@ type ExploreOpts = ExploreOptions & import('./multivariate-scenes.ts').SceneOpti
   sharedScale: {limits: number[]; ticks: number[]};
   curve: number[];
   night: boolean;
-  t: (arg1: string) => string;
+  t: (label: string) => string;
   axisDigits: number;
   axisFixed: boolean;
   kind: string;
@@ -757,7 +757,7 @@ function intersects([x, y]: number[], [xx, yy]: number[], left: number, top: num
   return start <= end;
 }
 export function hits(scene: PlotModel, [x, y]: number[], [xx, yy]: number[], shape = 'rectangle') {
-  const dx=xx-x, dy=yy-y, length2=dx*dx+dy*dy;
+  const dx=xx-x, dy=yy-y, squaredLength=dx*dx+dy*dy;
   const single = Math.abs(x - xx) < 3 && Math.abs(y - yy) < 3;
   const selected = new Set<number>();
   const left = Math.min(x, xx),
@@ -766,10 +766,10 @@ export function hits(scene: PlotModel, [x, y]: number[], [xx, yy]: number[], sha
     bottom = Math.max(y, yy);
   let nearest = Infinity,
     slot = -1;
-  function pick(i: number, d2: number) {
-    if (d2 <= nearest) {
+  function pick(i: number, squaredDistance: number) {
+    if (squaredDistance <= nearest) {
       slot = i;
-      nearest = d2;
+      nearest = squaredDistance;
     }
   }
   const { points } = scene;
@@ -783,12 +783,12 @@ export function hits(scene: PlotModel, [x, y]: number[], [xx, yy]: number[], sha
     const u = points.x[j],
       v = points.y[j];
     if (single) {
-      const d2 = (x - u) ** 2 + (y - v) ** 2;
-      if (d2 <= (points.radius[j] + 4) ** 2) pick(points.slots[j], d2);
+      const squaredDistance = (x - u) ** 2 + (y - v) ** 2;
+      if (squaredDistance <= (points.radius[j] + 4) ** 2) pick(points.slots[j], squaredDistance);
     } else if (shape==='circle') {
-      if ((u-x)**2+(v-y)**2<=length2) selected.add(points.slots[j]);
+      if ((u-x)**2+(v-y)**2<=squaredLength) selected.add(points.slots[j]);
     } else if (u>=left && u<=right && v>=top && v<=bottom) {
-      if (shape!=='line' || Math.abs((u-x)*dy-(v-y)*dx)<=3*Math.sqrt(length2)) selected.add(points.slots[j]);
+      if (shape!=='line' || Math.abs((u-x)*dy-(v-y)*dx)<=3*Math.sqrt(squaredLength)) selected.add(points.slots[j]);
     }
   }
   for (const { coords, i } of scene.lines) {
@@ -807,15 +807,15 @@ export function hits(scene: PlotModel, [x, y]: number[], [xx, yy]: number[], sha
         const dx = a - u,
           dy = b - v;
         const f = Math.max(0, Math.min(1, ((x - u) * dx + (y - v) * dy) / (dx * dx + dy * dy)));
-        const d2 = (x - u - f * dx) ** 2 + (y - v - f * dy) ** 2;
-        if (d2 <= 25) pick(i, d2);
+        const squaredDistance = (x - u - f * dx) ** 2 + (y - v - f * dy) ** 2;
+        if (squaredDistance <= 25) pick(i, squaredDistance);
       }
     }
   }
   if (slot >= 0) return [slot];
   for (const b of scene.bars) {
     const covered = shape === 'circle' && !single
-      ? Math.max(b.x-x, x-b.x-b.w, 0)**2 + Math.max(b.y-y, y-b.y-b.h, 0)**2 <= length2
+      ? Math.max(b.x-x, x-b.x-b.w, 0)**2 + Math.max(b.y-y, y-b.y-b.h, 0)**2 <= squaredLength
       : shape === 'line' && !single
       ? intersects([x,y], [xx,yy], b.x, b.y, b.x+b.w, b.y+b.h)
       : b.x <= right && b.x + b.w >= left && b.y <= bottom && b.y + b.h >= top;

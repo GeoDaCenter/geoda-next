@@ -1,6 +1,6 @@
-const {exerciseTimeEditor20}=require('../time-groups.cjs');
+const {exerciseTimeEditor}=require('../time-groups.cjs');
 
-async function demo76(step){
+async function demonstratePeriodComparison(step){
   const prefix=step.startsWith('health')?'[data-study=moranDiff] ':'.pairs23 ';
   const q=s=>document.querySelector(prefix+s),all=s=>Array.from(document.querySelectorAll(prefix+s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -119,13 +119,13 @@ async function demo76(step){
     fit:JSON.parse(q('[data-fit]').dataset.fit),linked:+q('[data-highlighted]').dataset.highlighted,csv:await csv()};
 }
 
-async function visit76(h){
+async function visitPeriodComparison(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  await h.study(exerciseTimeEditor20,['p_PHA']);
+  await h.study(exerciseTimeEditor,['p_PHA']);
   await h.close();
   await h.open('moranDiff','Space');
-  await h.study(demo76,'health');
+  await h.study(demonstratePeriodComparison,'health');
   const second=await h.linked('period',async()=>{
     let picked=false;
     for(let i=0;i<600;i++){
@@ -142,18 +142,18 @@ async function visit76(h){
     }
     throw Error('Missing period map selection');
   });
-  const health=await h.study(demo76,'healthSelection');
+  const health=await h.study(demonstratePeriodComparison,'healthSelection');
   for(const k of ['periods','counts','selected'])health[k].push(second[k]);
   health.keys=await h.selected(14);
   await h.capture('health');
-  health.plots=await h.study(demo76,'healthPlots');
+  health.plots=await h.study(demonstratePeriodComparison,'healthPlots');
   health.kept=await h.selected(14);
   await h.capture('plots');
   await h.close();
   await h.load('ItalyBanks',261);
   await h.open('spatialCorrelogram','Space');
   async function rows(step){
-    const result=await h.study(demo76,step);
+    const result=await h.study(demonstratePeriodComparison,step);
     if(!h.pairFile)return result;
     const {filename,csv}=await h.pairFile(()=>h.study(()=>document.querySelector('[data-pair-save=rowsCsv]').click()));
     const [header,...lines]=csv.trim().split(/\r?\n/);
@@ -171,4 +171,4 @@ async function visit76(h){
   await h.close();
   return {passed:true,health,corr,distance};
 }
-module.exports={visit76};
+module.exports={visitPeriodComparison};

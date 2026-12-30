@@ -1,8 +1,8 @@
 // Actual Category Editor on both platforms. The starting XML is written by
 // the original C++ CustomClassifPtree in tests/reference/legacy_classifications.py.
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 const {xml}=require('../../reference/legacy-classifications.json');
-async function edit98(step,content){
+async function editLegacyClassifications(step,content){
   const q=s=>document.querySelector('.category-editor '+s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,18));
   const ready=()=>q('#category-apply:enabled');
@@ -90,19 +90,19 @@ async function edit98(step,content){
   await click('[data-category="4"]');
   return {...snapshot(),profiles:Array.from(q('#category-profile').options).map(x=>x.value)};
 }
-async function visit98(h){
+async function visitLegacyClassifications(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('map-custom-new','Map');
   await h.study(require('../category-prompt.cjs'));
-  const read=await h.study(edit98,'read',xml);
+  const read=await h.study(editLegacyClassifications,'read',xml);
   read.keys=await h.selected(2);await h.capture('original');
-  const save=()=>h.study(edit98,'export');
-  const saved=await (h.export98?h.export98(save):save());
+  const save=()=>h.study(editLegacyClassifications,'export');
+  const saved=await (h.exportLegacyProject?h.exportLegacyProject(save):save());
   saved.keys=await h.selected(16);await h.capture('exported');
-  const copy=await h.study(edit98,'copy',saved.xml);
+  const copy=await h.study(editLegacyClassifications,'copy',saved.xml);
   copy.keys=await h.selected(1);
   await h.close();
   return {passed:true,read,saved,copy};
 }
-module.exports={visit98,edit98};
+module.exports={visitLegacyClassifications,editLegacyClassifications};

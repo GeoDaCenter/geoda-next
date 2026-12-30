@@ -1,4 +1,4 @@
-async function drive93(step,arg){
+async function driveShapeCenters(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,24));
   async function wait(ok){
@@ -87,7 +87,7 @@ async function drive93(step,arg){
 }
 const {readShapeZip}=require('../../../apps/shared/archive.ts');
 const {parseCRS}=require('../../../apps/shared/export-crs.ts');
-async function checkShape93(file){
+async function checkSavedShape(file){
   const {shp,dbf,fields,prj}=await readShapeZip(file);
   const view=new DataView(shp.buffer,shp.byteOffset,shp.byteLength);
   const attrs=new DataView(dbf.buffer,dbf.byteOffset,dbf.byteLength);
@@ -97,7 +97,7 @@ async function checkShape93(file){
   if(type===1)result.points=Array.from({length:n},(_,i)=>[view.getFloat64(112+28*i,true),view.getFloat64(120+28*i,true)]);
   return result;
 }
-async function visit93(h){
+async function visitShapeCenters(h){
   await h.load('ChicagoCCA',77);
   const result={passed:true};
   for(const [name,cmd,fields] of [
@@ -108,25 +108,25 @@ async function visit93(h){
     ['duplicates','thiessen-duplicates',['DUP_IDS']]
   ]){
     if(name==='duplicates')await h.load('Carjackings',1412);
-    const previous=await h.table(drive93,'epoch');
+    const previous=await h.table(driveShapeCenters,'epoch');
     await h.open('map-'+cmd,'Map');
-    const view=await h.study(drive93,'open',name);
+    const view=await h.study(driveShapeCenters,'open',name);
     const selected=await h.selected(name==='duplicates'?32:1);
     const item={view,selected};
     if(name!=='layer'&&name!=='duplicates'){
-      const save=()=>h.study(drive93,'file',name);
-      item.file=await checkShape93(h.file?await h.file(name,save):await save());
+      const save=()=>h.study(driveShapeCenters,'file',name);
+      item.file=await checkSavedShape(h.file?await h.file(name,save):await save());
       await h.capture(name+'save');
     }
     if(name==='thiessen')await h.close();
     else{
       if(name==='duplicates')await h.capture('dupids');
-      await h.study(drive93,'apply',name);
-      item.table=await h.table(drive93,'table',{previous,fields});
+      await h.study(driveShapeCenters,'apply',name);
+      item.table=await h.table(driveShapeCenters,'table',{previous,fields});
       item.retained=await h.selected(selected.length);
     }
     result[name]=item;
   }
   return result;
 }
-module.exports={visit93};
+module.exports={visitShapeCenters};

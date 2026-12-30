@@ -1,4 +1,4 @@
-async function drive45(step,base64){
+async function driveDatabaseLayers(step,base64){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,30));
@@ -92,22 +92,22 @@ async function drive45(step,base64){
   throw Error(step);
 }
 
-async function visitDatabase45(h){
+async function visitDatabaseLayerDialog(h){
   await h.load('ChicagoCCA',77);
-  const layer=await h.connect(drive45,'connect',h.pkg);
+  const layer=await h.connect(driveDatabaseLayers,'connect',h.pkg);
   await h.capture('database','connect');
-  await h.connect(drive45,'open');
+  await h.connect(driveDatabaseLayers,'open');
   await h.imported?.(33);
-  const before=await h.table(drive45,'before');
+  const before=await h.table(driveDatabaseLayers,'before');
   await h.merge();
-  const stack=await h.table(drive45,'stack',h.pkg);
+  const stack=await h.table(driveDatabaseLayers,'stack',h.pkg);
   const source=await h.selected(1);
   await h.capture('stack');
-  await h.table(drive45,'apply');
-  const count=await h.toolbar(drive45,'layers');
-  const after=await h.table(drive45,'after');
+  await h.table(driveDatabaseLayers,'apply');
+  const count=await h.toolbar(driveDatabaseLayers,'layers');
+  const after=await h.table(driveDatabaseLayers,'after');
   const selected=await h.selected(1);
   await h.capture('stacked');
   return {passed:true,layer,before,stack,source,count,after,selected};
 }
-module.exports={visitDatabase45,drive45};
+module.exports={visitDatabaseLayerDialog,driveDatabaseLayers};

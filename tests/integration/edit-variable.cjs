@@ -1,6 +1,6 @@
 // Shared Table exercise. Invoke on the unmodified Chicago incident data
 // or the points constructed from its CSV, in original table order.
-async function exerciseVariables17() {
+async function exerciseVariableEditor() {
   const q=s=>document.querySelector(s);
   const body=()=>q('tbody[data-epoch]');
   const wait=async(check,step)=>{
@@ -82,4 +82,4 @@ async function exerciseVariables17() {
     throw Error('Unexpected remaining fields or formats');
   return {date,longitude,edited,selected:q('.grid-heading [role=status] strong').textContent};
 }
-module.exports={exerciseVariables17};
+module.exports={exerciseVariableEditor};

@@ -1,7 +1,7 @@
 // Evaluate cuts on the final forest only. A blocked forest does not rule out
 // other trees or a different sequence of earlier splits.
 export type TreePartition = {values: number[]; edges: number[][]; k: number};
-export function inspectCuts119(r: TreePartition,o: {minSize: number;bound: number},field?: number[]){
+export function inspectTreeCuts(r: TreePartition,o: {minSize: number;bound: number},field?: number[]){
   const n=r.values.length,minimum=Number(o.minSize),bound=Number(o.bound);
   if(n>512||!(minimum>=1&&bound>=0)||bound>0&&
     (!field||field.length!==n||field.some(v=>!Number.isFinite(v)||v<0)))

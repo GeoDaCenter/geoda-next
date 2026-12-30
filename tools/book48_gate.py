@@ -151,29 +151,29 @@ def spectral(a,u):
     return dict(graphs={name:dict(degree=g['degree'],ratio=g['ratio']) for name,g in u.items()},boundary=a['boundary'])
 
 
-def chapter7(r):
+def verify_medoid_steps(r):
     return medoids(r['medoids48'],r['starts48'],r['native-visit48'])
 
 
-def chapter8(r):
+def verify_spectral_graphs(r):
     return spectral(r['laplacian48'],r['native-visit48']['graphs'])
 
 
-CASES=[('2/7','7.3.1 7.3.2 7.3.4',chapter7),
-       ('2/8','8.3.1 8.4.1 8.4.2 8.4.3 8.5.2',chapter8)]
+CASES=[('2/7','7.3.1 7.3.2 7.3.4',verify_medoid_steps),
+       ('2/8','8.3.1 8.4.1 8.4.2 8.4.3 8.5.2',verify_spectral_graphs)]
 CHANGES=[
-    ('medoids48',['sums',1],32,chapter7),
-    ('medoids48',['book','steps',0,'trials',0,'delta'],-10,chapter7),
-    ('medoids48',['manual','build',1,'minimum'],6,chapter7),
-    ('starts48',['starts','lab','medoids',0],0,chapter7),
-    ('native-visit48',['pam','keys',0],'4',chapter7),
-    ('native-visit48',['pam','automatic',1],15,chapter7),
-    ('native-visit48',['starts','build','cost'],570,chapter7),
-    ('laplacian48',['cases','knn3','degrees',0],3,chapter8),
-    ('laplacian48',['cases','knn3','embedding',7,1],1,chapter8),
-    ('laplacian48',['cases','mutual3','components'],2,chapter8),
-    ('native-visit48',['graphs','knn3','keys',0],'0',chapter8),
-    ('native-visit48',['graphs','sigma0.08','matrix',1,3],0,chapter8),
+    ('medoids48',['sums',1],32,verify_medoid_steps),
+    ('medoids48',['book','steps',0,'trials',0,'delta'],-10,verify_medoid_steps),
+    ('medoids48',['manual','build',1,'minimum'],6,verify_medoid_steps),
+    ('starts48',['starts','lab','medoids',0],0,verify_medoid_steps),
+    ('native-visit48',['pam','keys',0],'4',verify_medoid_steps),
+    ('native-visit48',['pam','automatic',1],15,verify_medoid_steps),
+    ('native-visit48',['starts','build','cost'],570,verify_medoid_steps),
+    ('laplacian48',['cases','knn3','degrees',0],3,verify_spectral_graphs),
+    ('laplacian48',['cases','knn3','embedding',7,1],1,verify_spectral_graphs),
+    ('laplacian48',['cases','mutual3','components'],2,verify_spectral_graphs),
+    ('native-visit48',['graphs','knn3','keys',0],'0',verify_spectral_graphs),
+    ('native-visit48',['graphs','sigma0.08','matrix',1,3],0,verify_spectral_graphs),
 ]
 
 

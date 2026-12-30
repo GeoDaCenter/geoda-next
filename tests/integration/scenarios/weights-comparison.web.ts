@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit92} from './weights-comparison.cjs';
-exercise(visit92);
+import {visitWeightsComparison} from './weights-comparison.cjs';
+exercise(visitWeightsComparison);

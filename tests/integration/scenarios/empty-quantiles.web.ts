@@ -1,5 +1,5 @@
 import {exercise} from '../web-textbook.ts';
-import {visit142} from './empty-quantiles.cjs';
+import {visitEmptyQuantiles} from './empty-quantiles.cjs';
 
 type MapTestHarness = {
   mapFrame: () => Promise<{
@@ -10,7 +10,7 @@ type MapTestHarness = {
 };
 
 exercise(async (h: MapTestHarness)=>{
-  const result=await visit142(h);
+  const result=await visitEmptyQuantiles(h);
   const {img,box,r}=await h.mapFrame(), dpi=devicePixelRatio;
   const counts=new Map();
   for(let y=Math.ceil((r.top-box.top)*dpi);y<Math.floor((r.bottom-box.top)*dpi);y++)

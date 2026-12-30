@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20}=require('./time-groups.cjs');
+const {exerciseTimeEditor}=require('./time-groups.cjs');
 
 // The same function executes inside each Electron study and Web floating view.
-async function exerciseLisa27(kind,expected){
+async function exerciseLocalStatistics(kind,expected){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -58,10 +58,10 @@ async function exerciseLisa27(kind,expected){
   await wait(()=>+root()?.dataset.count===counts[1],'High–High');
   return {passed:true,fields,counts,cuts,seed,center,names};
 }
-async function visitLisa27(h){
+async function visitLocalStatistics(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  await h.study(exerciseTimeEditor20);
+  await h.study(exerciseTimeEditor);
   await h.close();
   const r={passed:true};
   for(const [kind,expected] of [
@@ -69,7 +69,7 @@ async function visitLisa27(h){
     ['gearyLocal',[443,53,50,5,19]], ['getis',[454,52,64]], ['getisStar',[454,52,64]]
   ]){
     await h.open(kind,'Space');
-    const report=await h.study(exerciseLisa27,kind,expected);
+    const report=await h.study(exerciseLocalStatistics,kind,expected);
     r[kind]={...report,keys:await h.selected(expected[1])};
     await h.capture(kind);
     await h.close();
@@ -77,4 +77,4 @@ async function visitLisa27(h){
   if(r.getis.keys.join()!==r.getisStar.keys.join())throw Error('G and G* hot spots differ');
   return r;
 }
-module.exports={visitLisa27};
+module.exports={visitLocalStatistics};

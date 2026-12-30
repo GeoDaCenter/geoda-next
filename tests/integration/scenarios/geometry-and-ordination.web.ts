@@ -1,9 +1,9 @@
 import type {BrowserContext} from '../../../apps/web/app.tsx';
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {mount} from '../../../apps/web/app.tsx';
-import {exerciseVariables17} from '../edit-variable.cjs';
-import {driveExport17} from '../data-export.cjs';
-import {drive18,visit18} from './geometry-and-ordination.cjs';
+import {exerciseVariableEditor} from '../edit-variable.cjs';
+import {driveDataExport} from '../data-export.cjs';
+import {driveGeometry,visitGeometryAndOrdination} from './geometry-and-ordination.cjs';
 
 
 const post=(result: unknown)=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
@@ -24,13 +24,13 @@ async function click(title: string,cmd: string,parent?: string | null){
   q(sel).click();
 }
 async function run(ctx: BrowserContext){
-  const r=await visit18({
+  const r=await visitGeometryAndOrdination({
     async load(name: string,n: number){
       await click('Sample Data',name);
       await wait(()=>ctx.state().scene.rowCount===n,name);
       await ctx.settled();
     },
-    variables:exerciseVariables17,
+    variables:exerciseVariableEditor,
     async open(menu: string){
       await ctx.settled();
       if(menu==='mds')await click('Clusters',menu);
@@ -43,11 +43,11 @@ async function run(ctx: BrowserContext){
     async exportSelected(){
       await ctx.settled();
       await click('File','table-export-selected');
-      const {ids}=await driveExport17();
+      const {ids}=await driveDataExport();
       return ids.map(String);
     },
-    drive:drive18,
-    table:(arg: LegacyRecord)=>drive18('table',arg),
+    drive:driveGeometry,
+    table:(arg: LegacyRecord)=>driveGeometry('table',arg),
     async capture(){},
     async selected(n: number){
       await ctx.settled();

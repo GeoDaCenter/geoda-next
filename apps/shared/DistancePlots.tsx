@@ -12,9 +12,9 @@ import {ImageDimensions} from './ImageDimensions.tsx';
 import {plotImage} from './PlotSettings.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {read128,observe128,randomSeed128} from './randomization.ts';
+import {readRandomization,observeRandomization,randomSeed} from './randomization.ts';
 import {useBrush} from './Brush.tsx';
-import {DrawOptions80,DrawReport80,PairDetails80} from './PairSampling.tsx';
+import {PairSamplingOptions,PairSamplingReport,SampledPairDetails} from './PairSampling.tsx';
 
 type DistancePlotsBin = {
   lower: number;
@@ -181,8 +181,8 @@ function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}: {
   </g>
 }
 
-const defaults76={bandwidth:.2,iterations:5,delta:.02};
-const palette76={line:null,points:null,background:null};
+const defaultLowessOptions={bandwidth:.2,iterations:5,delta:.02};
+const defaultPlotPalette={line:null,points:null,background:null};
 function LoessSetup({o,busy,apply,close}: {
   o: LoessOptions;
   busy: boolean;
@@ -226,7 +226,7 @@ function LowessEditor({current,apply,close,busy}: {
       <label>{t('Delta factor')}<input name="delta" type="number" min=".01" max="1" step="any" defaultValue={current.delta} required/></label>
       <button>{t('Apply')}</button><button type="button" data-lowess-reset="" title={t('Restore the original smoothing settings before applying.')} onClick={e=>{
         const inputs=e.currentTarget.form!.elements;
-        for(const [key,value] of Object.entries(defaults76))(inputs.namedItem(key) as HTMLInputElement).value=String(value);
+        for(const [key,value] of Object.entries(defaultLowessOptions))(inputs.namedItem(key) as HTMLInputElement).value=String(value);
       }}>{t('Reset')}</button>
       <details><summary>{t('Help')}</summary>{t('Bandwidth controls the local share of observations. Iterations reduce outlier influence. Delta skips nearby fits.')}</details>
       <button type="button" onClick={close}>{t('Cancel')}</button>
@@ -431,13 +431,13 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
     variableDistance:'euclidean',metric:'euclidean',bins:10,
     half:false,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
     size:scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000,
-    sampling:'distinct',diagonal:false,...samplingSeed(read128()),span:.75,degree:2,family:'gaussian',
+    sampling:'distinct',diagonal:false,...samplingSeed(readRandomization()),span:.75,degree:2,family:'gaussian',
     ...v&&{source:v.coordinates.length?'xy':'geo',x:v.coordinates[0]??names[0],y:v.coordinates[1]??names[1],
       metric:v.metric,bins:v.intervals,sample:!!v.sampleSize,size:v.sampleSize||(scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000),fixed:true,seed:v.seed,
       sampling:v.pairSampling,limit:!!(v.half||v.cutoff||v.diagonal),
       ...scatter&&{diagonal:v.diagonal,span:v.span,degree:v.degree,family:v.family,variableDistance:v.variableDistance},half:v.half,cutoff:v.cutoff||''}}));
   function samplingSeed({fixed,seed}: { fixed: boolean; seed: number }){return {fixed,seed}}
-  useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
+  useEffect(()=>observeRandomization(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState<DistancePlotsResult | null>(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const svg=useRef<SVGSVGElement>(null);
   const [imageSize,resize]=useState<{width: number; height: number} | null>(null);
@@ -448,8 +448,8 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
   }
   const [stats,statistics]=useState(v?.statistics??false),[points,display]=useState(v?.points??false);
   const [precision,precisionTo]=useState(v?.digits??3),[range,adjust]=useState(v?.valueRange?.length?v.valueRange:null);
-  const [smooth,setSmooth]=useState(v?{bandwidth:v.bandwidth,iterations:v.iterations,delta:v.delta}:defaults76),[editor,setEditor]=useState(false);
-  const [palette,paint]=useState(v&&scatter?{line:v.line,points:v.markColor,background:v.background}:palette76),[axis,axisTo]=useState(v?.axisDigits??3),[showStatus,statusTo]=useState(v?.status??true);
+  const [smooth,setSmooth]=useState(v?{bandwidth:v.bandwidth,iterations:v.iterations,delta:v.delta}:defaultLowessOptions),[editor,setEditor]=useState(false);
+  const [palette,paint]=useState(v&&scatter?{line:v.line,points:v.markColor,background:v.background}:defaultPlotPalette),[axis,axisTo]=useState(v?.axisDigits??3),[showStatus,statusTo]=useState(v?.status??true);
   const dark=useDark();
   const colorsShown={line:palette.line??(dark?'#dd9af5':'#602267'),points:palette.points??(dark?'#75b7ed':'#226499'),
     background:palette.background??(dark?'#141d27':'#ffffff')};
@@ -566,7 +566,7 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
   async function submit(e?: React.FormEvent){
     e?.preventDefault();reset();setBusy(true);
     try{
-      const config=pairOptions(kind,fields,recipe(o.sample&&!o.fixed?randomSeed128():+o.seed));
+      const config=pairOptions(kind,fields,recipe(o.sample&&!o.fixed?randomSeed():+o.seed));
       if(!config||o.limit&&!o.half&&!o.diagonal&&!config.cutoff)throw Error(t('Choose valid distance and sampling parameters.'));
       const v=await query(pairSpec({kind,fields,options:config}));
       result(v);
@@ -584,7 +584,7 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
   const colors=scatter&&<div className="colors76">
     {Object.entries({line:'Regression Line Color',points:'Point Color',background:'Background Color'}).map(([k,label])=>
       <label key={k}>{t(label)}<input type="color" name={k} value={colorsShown[k as keyof typeof colorsShown]} onChange={e=>paint({...palette,[k]:e.target.value})}/></label>)}
-    <button type="button" onClick={()=>paint(palette76)}>{t('Defaults')}</button>
+    <button type="button" onClick={()=>paint(defaultPlotPalette)}>{t('Defaults')}</button>
   </div>;
   const axisPage=scatter&&<>
     {axisControl}
@@ -677,7 +677,7 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
           <input name="sampling" type="radio" checked={o.sample===b} onChange={()=>edit({sample:b})}/>
           {t(b?'Random Sample':'All Pairs')}
         </label>)}</div>
-        {o.sample&&<DrawOptions80 {...{o,edit,scatter,number,pick,check}}/>}
+        {o.sample&&<PairSamplingOptions {...{o,edit,scatter,number,pick,check}}/>}
         {scatter&&<details className="loess-params"><summary>{t('LOESS Setup')}</summary>
           {number('span','Span',.01,1,'any')}{pick('degree','Degree',{1:'Linear',2:'Quadratic'})}
           {pick('family','Family',{gaussian:'Gaussian',symmetric:'Symmetric'})}
@@ -699,12 +699,12 @@ export function DistancePlots({time,data,kind,epoch,owner,onClose,run,view,recor
             <div data-range={r.range?.estimate}><b>{format(r.range?.estimate,precision)}</b>
               {r.range?t('zero crossing')+' · '+format(r.range.lower,precision)+' – '+format(r.range.upper,precision):t('no zero crossing')}</div>}
         </div>
-        {r.draws&&<DrawReport80 r={r}/>}
+        {r.draws&&<PairSamplingReport r={r}/>}
         {editor&&scatter&&<LoessSetup o={o} apply={updateLoess} busy={busy} close={()=>{setEditor(false);note('')}}/>}
         {editor&&!scatter&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
         {scatter?<Scatter {...{svg,r,precision,axis,showStatus,palette:colorsShown,linked,range,points}}/>:
           <Corr {...{svg,r,precision,axis,showStatus,smooth,linked,statistics:stats}}/>}
-        {scatter&&<PairDetails80 {...{r,fields,linked,data}} metric={o.variableDistance}/>}
+        {scatter&&<SampledPairDetails {...{r,fields,linked,data}} metric={o.variableDistance}/>}
         <small>{format(r.n)} {t('observations')} · {format(r.omitted)} {t('omitted')} · {format(linked.selected.length)} {t('selected')}
           {' · '}{t('observed distances')} {format(r.min,precision)} – {format(r.max,precision)}
         </small>

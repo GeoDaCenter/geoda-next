@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
-const {visit118}=require('./legacy-project-export.cjs');
-module.exports=require('../desktop-textbook.mts').default(118,h=>visit118({...h,async export98(save){
+const {visitLegacyProjectExport}=require('./legacy-project-export.cjs');
+module.exports=require('../desktop-textbook.mts').default(118,h=>visitLegacyProjectExport({...h,async exportLegacyProject(save){
   const output=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'classic118-')),'Ceara.gda');
   const original=dialog.showSaveDialog;
   let once=false;

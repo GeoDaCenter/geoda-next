@@ -2,9 +2,9 @@ import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
-import {inspectCuts119} from './tree-cuts.ts';
+import {inspectTreeCuts} from './tree-cuts.ts';
 
-type TreeCutOptionsResult = Parameters<typeof inspectCuts119>[0] & {n: number};
+type TreeCutOptionsResult = Parameters<typeof inspectTreeCuts>[0] & {n: number};
 
 type TreeCutOptionsOptions = {
   bound: number;
@@ -12,7 +12,7 @@ type TreeCutOptionsOptions = {
   boundField: string;
 };
 
-type TreeCutOptionsReport = ReturnType<typeof inspectCuts119>;
+type TreeCutOptionsReport = ReturnType<typeof inspectTreeCuts>;
 
 export function TreeCutOptions({data,result:r,options:o,onSelect,onEdge}: {
   data: StudyData;
@@ -29,7 +29,7 @@ export function TreeCutOptions({data,result:r,options:o,onSelect,onEdge}: {
     fail('');
     if(report){show(null);move(0);onEdge(null);return}
     try{
-      const next=inspectCuts119(r,o,data.columns[o.boundField]);
+      const next=inspectTreeCuts(r,o,data.columns[o.boundField]);
       show(next);onEdge(next.cuts[0]?.edge??null);
     }catch(e){fail(errorMessage(e))}
   }

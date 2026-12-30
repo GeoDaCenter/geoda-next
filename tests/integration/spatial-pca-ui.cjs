@@ -1,7 +1,7 @@
 // GeoDa II §2.5. Reuse Clusters → PCA, the main Map controls, Weights Manager,
 // and both Space → Local Geary dialogs. The same driver runs on either host.
-const {exerciseLegend19}=require('./category-map.cjs');
-async function components32(step,arg){
+const {exerciseLegend}=require('./category-map.cjs');
+async function driveSpatialPca(step,arg){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(predicate,label){
@@ -97,15 +97,15 @@ async function components32(step,arg){
   await wait(()=>+q('[data-lisa-cluster="2"]').dataset.selected===counts[2],'linked legend');
   return {fields,counts,permutations,ranges,cutoff,seed};
 }
-async function visitComponents32(h){
+async function visitSpatialPca(h){
   const result={};
   await h.load('ItalyBanks',261);
   for(const [solver,field,index] of [['SVD','PC2',5],['Eigen','PC2e',0]]){
     await h.open('pca','Clusters');
-    await h.study(components32,'pca',solver);
-    await h.table(components32,'table',field);
-    await h.toolbar(components32,'box',field);
-    const legend=await h.toolbar(exerciseLegend19,'box15',field,index);
+    await h.study(driveSpatialPca,'pca',solver);
+    await h.table(driveSpatialPca,'table',field);
+    await h.toolbar(driveSpatialPca,'box',field);
+    const legend=await h.toolbar(exerciseLegend,'box15',field,index);
     if(legend.selected!==2)throw Error('Box map '+field);
     const keys=await h.selected(2);
     if(keys.join()!=='224,385')throw Error('Box map keys '+keys);
@@ -114,14 +114,14 @@ async function visitComponents32(h){
   const {PC2,PC2e}=result;
   if(!PC2.breaks.every((b,i)=>Math.abs(b*Math.sqrt(261/260)+PC2e.breaks[4-i])<1e-12))throw Error('Mirrored PC2 breaks');
   await h.open('weights22','Tools');
-  result.links=await h.study(components32,'weights');
+  result.links=await h.study(driveSpatialPca,'weights');
   await h.close();
   for(const [kind,expected,ids] of [
     ['gearyLocal',[222,14,19,3,3],[18,74,92,100,127,153,168,217,220,228,256,262,263,265,278,284,285,303,316]],
     ['gearyMulti',[219,38,4],[69,94,207,353]]
   ]){
     await h.open(kind,'Space');
-    const fit=await h.study(components32,kind,expected);
+    const fit=await h.study(driveSpatialPca,kind,expected);
     const keys=await h.selected(expected[2]);
     if(keys.join()!==ids.map(String).sort().join())throw Error(kind+' selected keys '+keys);
     result[kind]={...fit,keys};
@@ -130,4 +130,4 @@ async function visitComponents32(h){
   }
   return {...result,passed:true};
 }
-module.exports={visitComponents32,components32};
+module.exports={visitSpatialPca,driveSpatialPca};

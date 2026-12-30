@@ -50,7 +50,7 @@ import {ClassBars} from './ClassFrequencyBars.tsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.tsx';
 import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './map-palette.ts';
 import {PalettePicker} from './PalettePicker.tsx';
-import {Choices,MapComparison,types73} from './MapComparison.tsx';
+import {Choices,MapComparison,classificationTypes} from './MapComparison.tsx';
 
 export type StatisticalMapLayout = LegacyRecord & {
   locations: [number, number][];
@@ -76,7 +76,7 @@ type StatisticalMapTools = LegacyRecord & {
   network?: ReturnType<typeof useMapGraph>;
   heat?: ReturnType<typeof useMatchHeat>;
   shapes?: ReturnType<typeof useShapeLayers>;
-  t: (arg1: string) => string;
+  t: (value: string) => string;
   single?: boolean;
   status?: boolean;
   mode?: string;
@@ -198,7 +198,7 @@ type StatisticalMapControls = LegacyRecord & {
   time: CategoryEditorState['theme']['time'];
   columns: string[][];
   period: number;
-  choose: (arg1: string) => void;
+  choose: (value: string) => void;
   error?: string;
   onClose: () => void;
   sort: (desc: boolean) => void;
@@ -433,7 +433,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const clusterHeading=source==='match22'?t('Cluster Match Map')+' · '+title:source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source as keyof typeof clusterMapNames])+
     ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
-    t(types73[method as keyof typeof types73].split(' · ')[0])+' · '+(style.breaks.length+1):types73[method as keyof typeof types73]?t(types73[method as keyof typeof types73]):method.slice(7)):'')}
+    t(classificationTypes[method as keyof typeof classificationTypes].split(' · ')[0])+' · '+(style.breaks.length+1):classificationTypes[method as keyof typeof classificationTypes]?t(classificationTypes[method as keyof typeof classificationTypes]):method.slice(7)):'')}
     shortcuts={<>
       {!tools?.single&&!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {network?.summary?.error&&<small role="alert">{t(network.summary.error)}</small>}

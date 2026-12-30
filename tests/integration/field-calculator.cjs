@@ -1,6 +1,6 @@
 // Reusable from Electron executeJavaScript or the browser tests.
 // Start with the Guerry grid visible and no active dialogs.
-async function driveCalculator17({apply=false,expectedOrder}={}) {
+async function driveFieldCalculator({apply=false,expectedOrder}={}) {
   const query=s=>document.querySelector(s);
   const sleep=()=>new Promise(r=>setTimeout(r,20));
   async function wait(predicate,label) {
@@ -61,4 +61,4 @@ async function driveCalculator17({apply=false,expectedOrder}={}) {
   await click(apply?'#tools-apply':'#tools-close');
   return {z,squares,rank};
 }
-module.exports={driveCalculator17};
+module.exports={driveFieldCalculator};

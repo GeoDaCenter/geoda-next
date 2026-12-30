@@ -1,6 +1,6 @@
 // Work from the exact preview that will be assigned. Returned rows are
 // normally ordered by key, whereas the shared selection uses source slots.
-export function profile96(
+export function calculationProfile(
   {keys,sourceKeys,values}: {keys: string[];sourceKeys: string[];values: (number|null)[]},
   {mode,datePart,op}: {mode: string;datePart?: string;op?: string}
 ) {

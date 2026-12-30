@@ -1,10 +1,10 @@
 const {dialog,Menu}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
-const {visit101}=require('./gml-recent-files.cjs');
+const {visitGmlRecentFiles}=require('./gml-recent-files.cjs');
 module.exports=require('../desktop-textbook.mts').default(101,h=>{
   const out=process.env.GEODA_RESULTS;
   const dst=path.join(fs.mkdtempSync(path.join(out,'gml-import-')),'Chicago_community_areas.gml');
-  return visit101({...h,
+  return visitGmlRecentFiles({...h,
     async saveAs(){Menu.getApplicationMenu().getMenuItemById('table-export').click();},
     async file(mode,run){
       const save=mode==='save',source=mode==='geo'?path.join(out,'Chicago101.geojson'):dst;

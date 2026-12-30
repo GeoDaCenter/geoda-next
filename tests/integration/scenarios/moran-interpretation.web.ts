@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit72} from './moran-interpretation.cjs';
-exercise(visit72);
+import {visitMoranInterpretation} from './moran-interpretation.cjs';
+exercise(visitMoranInterpretation);

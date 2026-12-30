@@ -1,6 +1,6 @@
-const {visitProfile32}=require('../cluster-profile-ui.cjs');
-async function visit28(h) {
-  const profile=await visitProfile32(h);
+const {visitClusterProfile}=require('../cluster-profile-ui.cjs');
+async function visitSdohBoxPlot(h) {
+  const profile=await visitClusterProfile(h);
   return {passed:true,profile};
 }
-module.exports={visit28};
+module.exports={visitSdohBoxPlot};

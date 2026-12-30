@@ -8,7 +8,7 @@ from benchmark import check
 from prepare import ROOT, digest
 from multi_gate import read
 from sustained import save
-from m9_gate import require_m9
+from m9_gate import require_chapter_walkthroughs
 
 REF = ROOT/'tests/reference'
 sys.path.insert(0, str(REF))
@@ -23,7 +23,7 @@ EVIDENCE = ('m10-guide','m9','m10-start','performance','native-advanced','web-ad
 
 
 def require_entry(out):
-    require_m9(out)
+    require_chapter_walkthroughs(out)
     start = read(out/'m10-start.json')
     check(start['passed'] and len(start['scenarios'])==6 and start['m9SHA256']==digest(out/'m9.json'), 'M10 entry')
     for h in ('native','web'):

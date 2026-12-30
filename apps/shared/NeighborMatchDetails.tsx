@@ -4,7 +4,7 @@ import {usePlotText} from './locale.tsx';
 import {MapWindow} from './MapWindow.tsx';
 import React,{useEffect,useState} from 'react';
 import {useSeed} from './useSeed.ts';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 
 type NeighborMatchDetailsGeo = LegacyRecord & {
   centers: (number[] | null)[];
@@ -155,7 +155,7 @@ export function NeighborMatchDetails({isGeary,saved,sites,geary,setGeary:set,vie
     wait(true);warn('');
     try{
       if(slot==null){
-        const params={fields,kind:'gearyMulti',knn:config,alpha:.01,permutations:perms,seed:fixed?+seed:randomSeed128(),ranges:+ranges};
+        const params={fields,kind:'gearyMulti',knn:config,alpha:.01,permutations:perms,seed:fixed?+seed:randomSeed(),ranges:+ranges};
         const value=await run({model:'weights22',options:{action:'lisa',name:'',params}});
         set(value);
       }else{

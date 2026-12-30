@@ -1,6 +1,6 @@
 // Original Weights Manager actions operate on the active matrix and the
 // additional checked matrices. Also verify results in Table → Calculator.
-async function operations39(step){
+async function driveWeightOperations(step){
   const root=()=>document.querySelector('[data-study=weights22]');
   const q=s=>root()?.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,25));
@@ -115,7 +115,7 @@ async function operations39(step){
   }
   return stats;
 }
-async function averaged39(){
+async function inspectAveragedWeights(){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,25));
   async function wait(check){
@@ -148,26 +148,26 @@ async function averaged39(){
   await wait(()=>q('tbody[data-preview] tr[aria-selected=true]'));
   return {sum,weighted,binary};
 }
-async function visitWeightOps39(h){
+async function visitWeightOperations(h){
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  const result=await h.study(operations39,'initial');
+  const result=await h.study(driveWeightOperations,'initial');
   for(const name of ['intersection','union','inclusive','mutual','three']){
-    result[name]=await h.study(operations39,name);
+    result[name]=await h.study(driveWeightOperations,name);
     if(name==='mutual'){
       result.isolated=await h.selected(3);
       await h.capture('mutual39');
     }
   }
   await h.capture('sets39');
-  result.ties=await h.study(operations39,'ties');
+  result.ties=await h.study(driveWeightOperations,'ties');
   result.ends=await h.selected(5);
   await h.capture('ties39');
-  result.average=await h.study(operations39,'average');
+  result.average=await h.study(driveWeightOperations,'average');
   await h.close();
-  result.first=await h.table(averaged39);
+  result.first=await h.table(inspectAveragedWeights);
   result.focus=await h.selected(1);
   await h.capture('average39');
   return {passed:true,...result};
 }
-module.exports={visitWeightOps39};
+module.exports={visitWeightOperations};

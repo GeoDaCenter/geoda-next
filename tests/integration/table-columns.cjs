@@ -1,6 +1,6 @@
 // Execute in either Table renderer after the Volume 1 §2.5 November selection.
 // This procedure must leave the selected source keys and revision intact.
-async function exerciseGrid17() {
+async function exerciseTableColumns() {
   const table = document.querySelector('[aria-label="Attribute table"]').parentElement;
   const q = selector => table.querySelector(selector);
   const body = () => q('tbody[data-epoch]');
@@ -73,4 +73,4 @@ async function exerciseGrid17() {
   verify(body().dataset.rev===revision && keys()[0]===first,'restore source order and revision');
   return {cycle, pinned, counts, rearranged:[left,right]};
 }
-module.exports = {exerciseGrid17};
+module.exports = {exerciseTableColumns};

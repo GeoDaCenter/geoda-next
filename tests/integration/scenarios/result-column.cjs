@@ -1,5 +1,5 @@
 // Enter every Bivariate operator through the same calculator as Fig. 2.21.
-async function drive117(step){
+async function driveResultColumn(step){
   const q=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,22));
   const body=()=>q('tbody[data-epoch]');
   async function wait(ok){
@@ -91,18 +91,18 @@ async function drive117(step){
     return {columns,rows,selected:body().rows[0].ariaSelected};
   }
 }
-async function visit117(h){
+async function visitResultColumn(h){
   await h.load('ChicagoCCA',77);
-  const result=await h.table(drive117,'start');
+  const result=await h.table(driveResultColumn,'start');
   await h.capture('integer');
-  result.change=await h.table(drive117,'assign');
+  result.change=await h.table(driveResultColumn,'assign');
   const selected=await h.selected(1);
-  result.operations.divide=await h.table(drive117,'ratio');
+  result.operations.divide=await h.table(driveResultColumn,'ratio');
   await h.capture('precision');
-  result.last=await h.table(drive117,'last');
+  result.last=await h.table(driveResultColumn,'last');
   await h.capture('insert');
-  result.table=await h.table(drive117,'table');
+  result.table=await h.table(driveResultColumn,'table');
   const retained=await h.selected(1);
   return {passed:true,...result,selected,retained};
 }
-module.exports={visit117};
+module.exports={visitResultColumn};

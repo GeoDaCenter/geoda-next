@@ -63,7 +63,7 @@ function snapshot(trace: ReachabilityPlotResult['inspection']['trace'],length: n
   return state;
 }
 
-export function layout51(points: number[][]){
+export function reachabilityLayout(points: number[][]){
   const xs=points.map((p)=>p[0]),ys=points.map((p)=>p[1]);
   const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),t=Math.max(...ys);
   const scale=Math.min(490/(r-l||1),254/(t-b||1));
@@ -84,7 +84,7 @@ export function ReachabilityPlot({data,result:r,o,selected,onSelect,...link}: {
   const [from,start]=useState(0),[to,end]=useState(1),[step,move]=useState<number | null>(null);
   const [distance,measure]=useState(small),[ring,outline]=useState(true);
   const [links,draw]=useState(true);
-  const {scale,xy}=useMemo(()=>layout51(r.points),[r.points]);
+  const {scale,xy}=useMemo(()=>reachabilityLayout(r.points),[r.points]);
   const event=trace[step!],source=event?.point??from;
   const current=snapshot(trace,n,step);
   const type=(i: number)=>!current||current[i]==='Member'?role(r,i):current[i];

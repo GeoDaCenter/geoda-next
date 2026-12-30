@@ -1,8 +1,8 @@
-const {visitSpatial43}=require('../spatial-regimes-ui.cjs');
-const {visitCars43}=require('../carjackings-time-ui.cjs');
-async function visit43(h){
-  const spatial=await visitSpatial43(h);
-  const cars=await visitCars43(h);
+const {visitSpatialRegimes}=require('../spatial-regimes-ui.cjs');
+const {visitCarjackingsTimeline}=require('../carjackings-time-ui.cjs');
+async function visitCarjackingsTimeSeries(h){
+  const spatial=await visitSpatialRegimes(h);
+  const cars=await visitCarjackingsTimeline(h);
   return {passed:true,spatial,cars};
 }
-module.exports={visit43};
+module.exports={visitCarjackingsTimeSeries};

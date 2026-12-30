@@ -1,11 +1,11 @@
-const {visitBase36}=require('../basemap-ui.cjs');
-const {visitViz36}=require('../mds-visualization-ui.cjs');
-const {visitShuffle39}=require('../grid-shuffle-ui.cjs');
-async function visit39(h) {
+const {visitBasemapSettings}=require('../basemap-ui.cjs');
+const {visitMdsVisualization}=require('../mds-visualization-ui.cjs');
+const {visitGridShuffle}=require('../grid-shuffle-ui.cjs');
+async function visitMdsAndGrid(h) {
   const result={passed:true};
-  result.base=await visitBase36(h);
-  result.viz=await visitViz36(h);
-  result.shuffle=await visitShuffle39(h);
+  result.base=await visitBasemapSettings(h);
+  result.viz=await visitMdsVisualization(h);
+  result.shuffle=await visitGridShuffle(h);
   return result;
 }
-module.exports={visit39};
+module.exports={visitMdsAndGrid};

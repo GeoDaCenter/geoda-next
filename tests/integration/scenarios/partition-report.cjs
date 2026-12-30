@@ -47,12 +47,12 @@ async function partitionReport({call,toolbar,drive,menu,capture,exportFormat}){
     results.push({kind,counts:s.counts,within:s.within,ratio:s.ratio,distance:d?.ratio,centers:s.centers});
     await call('geoda_view_close',{epoch,id});
   }
-  compareClassic455(results);
+  compareClassicPartition(results);
   return results;
 }
 // Oaxaca, four clusters, Z, 150 starts. Six significant digits from
 // the two running classic Summary tabs, before reordering the legend.
-function compareClassic455(results){
+function compareClassicPartition(results){
   const [mean,median]=results;
   const round=v=>+v.toPrecision(6);
   for(const [fit,within,ratio,centers] of [
@@ -65,4 +65,4 @@ function compareClassic455(results){
   }
   if(round(median.distance)!==.524623)throw Error('Classic Manhattan distance');
 }
-module.exports={partitionReport,compareClassic455};
+module.exports={partitionReport,compareClassicPartition};

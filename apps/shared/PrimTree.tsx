@@ -1,8 +1,8 @@
 import React from 'react';
 
-type Prim49Data = import('./GeometryView.tsx').GeometryResult;
+type PrimTreeData = import('./GeometryView.tsx').GeometryResult;
 
-type Prim49Trace = {
+type PrimTreeTrace = {
   steps: {to: number; from: number; d: number; length: number}[];
   index: number | null;
   showBand: boolean;
@@ -11,7 +11,7 @@ type Prim49Trace = {
 
 // The GWT export is sorted by observation ID slot. Prim visits the same
 // edges in cut order. Preserve that distinction for nonzero starting rows.
-export function primSteps(data: Prim49Data){
+export function primSteps(data: PrimTreeData){
   const byTarget=new Map<number,[number,number,number]>(data.edges.map((edge)=>[edge[0],edge]));
   let length=0;
   return data.order.map((slot: number,index: number)=>{
@@ -27,7 +27,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
   selected: Set<number>;
   width: number;
   color: string;
-  trace: Prim49Trace;
+  trace: PrimTreeTrace;
 }){
   const {steps,index,showBand}=trace;
   const active=index!==null;
@@ -59,7 +59,7 @@ export function PrimLines({data,locations,selected,width,color,trace}: {
 
 export function PrimControls({data,trace,index,step,showBand,band,center,chooseCenter,chooseRoot,selected,select}: {
   data: import('./GeometryView.tsx').GeometryResult;
-  trace: Prim49Trace;
+  trace: PrimTreeTrace;
   index: number | null;
   step: (value: number | null) => void;
   showBand: boolean;

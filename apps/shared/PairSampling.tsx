@@ -28,12 +28,12 @@ const labels={
   rootL1:'GeoDa legacy · √Σ|Δz|'
 };
 
-export function DrawOptions80({o,edit,scatter,number,pick,check}: {
+export function PairSamplingOptions({o,edit,scatter,number,pick,check}: {
   o: SamplingOptions;
   edit: (value: LegacyRecord) => void;
   scatter: boolean;
-  number: (name: string, name2: string, index: number, value: number) => React.ReactNode;
-  pick: (name: string, name2: string, value: Record<string,string>) => React.ReactNode;
+  number: (name: string, label: string, index: number, value: number) => React.ReactNode;
+  pick: (name: string, label: string, value: Record<string,string>) => React.ReactNode;
   check: (name: string, value: boolean, callback: (value: boolean) => void) => React.ReactNode;
 }){
   const t=usePlotText();
@@ -53,7 +53,7 @@ export function DrawOptions80({o,edit,scatter,number,pick,check}: {
       'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.')}</small>
   </>
 }
-export function DrawReport80({r}: { r: PairSamplingResult }){
+export function PairSamplingReport({r}: { r: PairSamplingResult }){
   const t=usePlotText();
   const {seed,requested,legacy,selfPairs,sampleMaximum}=r.draws;
   const num=(n: number)=>n.toLocaleString('en-US');
@@ -63,7 +63,7 @@ export function DrawReport80({r}: { r: PairSamplingResult }){
     {sampleMaximum?' · '+t('limit based on the sample'):''}
   </div>
 }
-export function PairDetails80({r,fields,metric,linked,data}: {
+export function SampledPairDetails({r,fields,metric,linked,data}: {
   r: PairSamplingResult;
   fields: string[];
   metric: string;

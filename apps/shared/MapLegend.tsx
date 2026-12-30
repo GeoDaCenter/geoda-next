@@ -107,7 +107,7 @@ export async function copyPng(png: Blob | Promise<Blob>){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
-function Palettes106({theme,colors,change}: { theme: MapLegendTheme; colors: string[]; change: (patch: LegacyRecord) => void }){
+function LegendPalettes({theme,colors,change}: { theme: MapLegendTheme; colors: string[]; change: (patch: LegacyRecord) => void }){
   const t=usePlotText(),ids=coloredClasses(theme);
   if(!ids.length)return null;
   function set(ramp:string[]){change({colors:recolor(theme,colors,ramp)})}
@@ -211,7 +211,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
           {compact(value)} · {last-first+1} tied · ranks {first}–{last}
         </button>)}
       </div>}
-      <Palettes106 theme={theme} colors={style.colors} change={change}/>
+      <LegendPalettes theme={theme} colors={style.colors} change={change}/>
       <div className="lg-grid">
         <label>{t('Fill Color')}<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
         <label>{t('Category Outline')}<input type="color" id="legend-category-outline"

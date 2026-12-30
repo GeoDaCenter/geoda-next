@@ -1,4 +1,4 @@
-async function shuffle39(step){
+async function shuffleGrid(step){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const pause=()=>new Promise(r=>setTimeout(r,25));
@@ -65,13 +65,13 @@ async function shuffle39(step){
   }
   return scores;
 }
-async function visitShuffle39(h){
+async function visitGridShuffle(h){
   await h.load('ChicagoCCA',77);
-  const out={passed:true,values:await h.table(shuffle39,'shuffle')};
+  const out={passed:true,values:await h.table(shuffleGrid,'shuffle')};
   for(const step of ['compare','grid']){
     if(step==='grid')await h.load('SpatialGrid',100);
     await h.open('compare','Map');
-    const {names,preserved,...result}=await h.study(shuffle39,step);
+    const {names,preserved,...result}=await h.study(shuffleGrid,step);
     const read=async(name,second,n)=>{
       for(let i=0;i<400;i++){
         const root=second?'.stat-view[data-compact=true]:not([data-study])':'[data-study=compare]';
@@ -96,8 +96,8 @@ async function visitShuffle39(h){
     await h.close();
   }
   await h.open('moran','Space');
-  out.scores=await h.study(shuffle39,'moran');
+  out.scores=await h.study(shuffleGrid,'moran');
   await h.close();
   return out;
 }
-module.exports={visitShuffle39};
+module.exports={visitGridShuffle};

@@ -1,8 +1,8 @@
-const {exerciseTimeEditor20}=require('../time-groups.cjs');
-const {exerciseMoran24}=require('../multivariate-moran-ui.cjs');
-const {read96}=require('./field-calculator.cjs');
+const {exerciseTimeEditor}=require('../time-groups.cjs');
+const {exerciseMultivariateMoran}=require('../multivariate-moran-ui.cjs');
+const {readCalculatedFields}=require('./field-calculator.cjs');
 
-async function serial100(step,n) {
+async function inspectSerialCorrelation(step,n) {
   const root=()=>document.querySelector('[data-study="moranBi"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -51,7 +51,7 @@ async function serial100(step,n) {
     p:reverse?+q('[data-permutation100]').dataset.permutation100:null};
 }
 
-async function regression100(y,x,link){
+async function inspectSpaceTimeRegression(y,x,link){
   const root=()=>document.querySelector('[data-study="regression"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -100,32 +100,32 @@ async function regression100(y,x,link){
   return summary;
 }
 
-async function visit100(h){
+async function visitSpaceTimeMoran(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  const time=await h.study(exerciseTimeEditor20,['p_PHA']);
+  const time=await h.study(exerciseTimeEditor,['p_PHA']);
   await h.close();
   await h.open('moranBi','Space');
-  const moran=await h.study(exerciseMoran24,'moranBi',173);
+  const moran=await h.study(exerciseMultivariateMoran,'moranBi',173);
   const orientation={};
   for(const [name,n] of [['serial',202],['neighbors',171],['space_time',173],['moran',173]]){
-    orientation[name]={...await h.study(serial100,name,n),keys:await h.selected(n)};
+    orientation[name]={...await h.study(inspectSerialCorrelation,name,n),keys:await h.selected(n)};
   }
   await h.capture('orientation');
-  const saved=await h.study(serial100,'save');
+  const saved=await h.study(inspectSerialCorrelation,'save');
   await h.capture('space-time');
-  await h.study(serial100,'commit');
-  const table=await h.table(read96,saved.names,570);
+  await h.study(inspectSerialCorrelation,'commit');
+  const table=await h.table(readCalculatedFields,saved.names,570);
   await h.closeAfterSave();
   await h.open('regression','Regression');
   const fits={};
   for(const [kind,y,...x] of [['serial','Z2020','Z2010'],['neighbors','W2020','W2010'],
     ['space_time','Z2020','W2010'],['moran','W2010','Z2020'],['joint','Z2020','Z2010','W2010']]){
-    fits[kind]=await h.study(regression100,y,x,kind==='joint');
+    fits[kind]=await h.study(inspectSpaceTimeRegression,y,x,kind==='joint');
   }
   const keys=await h.selected(1);
   await h.capture('joint');
   await h.close();
   return {passed:true,time,moran,orientation,saved,table,fits,keys};
 }
-module.exports={visit100};
+module.exports={visitSpaceTimeMoran};

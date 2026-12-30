@@ -1,8 +1,8 @@
 const {dialog}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
-const {visit85}=require('./aggregate-and-dissolve.cjs');
-const {read85}=require('../aggregate-files.cjs');
-module.exports=require('../desktop-textbook.mts').default(85,h=>visit85({...h,async file(ext,save){
+const {visitAggregateAndDissolve}=require('./aggregate-and-dissolve.cjs');
+const {readAggregateOutput}=require('../aggregate-files.cjs');
+module.exports=require('../desktop-textbook.mts').default(85,h=>visitAggregateAndDissolve({...h,async file(ext,save){
   const name='Chicago_district_2020.'+ext;
   const file=path.join(fs.mkdtempSync(path.join(process.env.GEODA_RESULTS,'district85-')),name);
   const original=dialog.showSaveDialog;
@@ -14,6 +14,6 @@ module.exports=require('../desktop-textbook.mts').default(85,h=>visit85({...h,as
   };
   try{
     await save();
-    return read85(ext,new Uint8Array(fs.readFileSync(file)));
+    return readAggregateOutput(ext,new Uint8Array(fs.readFileSync(file)));
   }finally{dialog.showSaveDialog=original;}
 }}));

@@ -1,4 +1,4 @@
-const {visit141}=require('./map-automation.cjs');
+const {visitMapAutomation}=require('./map-automation.cjs');
 const {calls,validate}=require('../map-automation.cjs');
 const {cycles,repeatLesson}=require('../lesson-session.mts');
 const {workspaceExercise}=require('../workspace-automation.cjs');
@@ -59,5 +59,5 @@ async function exerciseClient(h){
 module.exports=require('../desktop-textbook.mts').default(141,async h=>{
   const workspace=process.argv.includes('--map-mcp')?await exerciseClient(h):undefined;
   if(lisaLesson)return workspace;
-  return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
+  return {...await visitMapAutomation(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

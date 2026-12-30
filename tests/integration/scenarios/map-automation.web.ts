@@ -1,12 +1,12 @@
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {exercise} from '../web-textbook.ts';
-import {visit141} from './map-automation.cjs';
+import {visitMapAutomation} from './map-automation.cjs';
 import {repeatLesson} from '../lesson-session.mts';
 import {workspaceExercise} from '../workspace-automation.cjs';
 import {allTools} from '../../../apps/shared/mapCommands.ts';
 import {calls,validate} from '../map-automation.cjs';
 
-type WebVisit141Workspace = LegacyRecord & {
+type MapAutomationWorkspace = LegacyRecord & {
   session?: Awaited<ReturnType<typeof repeatLesson>>;
 };
 
@@ -33,8 +33,8 @@ exercise(async h=>{
   if(lesson)return lesson(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(String(name),args));
   validate(states);
-  const workspace: WebVisit141Workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
+  const workspace: MapAutomationWorkspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
   if(GEODA_LESSON_CYCLES)workspace.session=await repeatLesson(h,invoke,GEODA_LESSON_CYCLES,
     lessonProgress=>fetch(location.pathname,{method:'POST',body:JSON.stringify({lessonProgress})}),GEODA_RAPID?125:1000);
-  return {...await visit141(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};
+  return {...await visitMapAutomation(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};
 });

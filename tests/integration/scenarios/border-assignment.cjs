@@ -1,5 +1,5 @@
 // I §20.3.2. The preview, fitted map and table must all address the same banks.
-async function border94(task){
+async function inspectBorderAssignment(task){
   const root=()=>document.querySelector('[data-study="dbscan30"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -46,16 +46,16 @@ async function border94(task){
   return {members,lost,firstCore:+firstCore,numCore:+numCore,contacts,changes};
 }
 
-async function visit94(h){
+async function visitBorderAssignment(h){
   await h.load('ItalyBanks',261);
   await h.open('dbscan30','Clusters');
   const report={passed:true};
   for(const [task,n] of [['small',6],['lost',2],['reverse',8],['changed',2],['shared',5],['pair',2]]){
-    report[task]=await h.study(border94,task);
+    report[task]=await h.study(inspectBorderAssignment,task);
     report[task].keys=await h.selected(n);
     if(task==='small'||task==='shared')await h.capture(task);
   }
   await h.close();
   return report;
 }
-module.exports={visit94};
+module.exports={visitBorderAssignment};

@@ -3,7 +3,7 @@ import type {SelectSlots, RunModel} from './types.ts';
 import {LinkedLisa} from './MapWindow.tsx';
 import React,{useState,useMemo} from 'react';
 import {screen} from './local-inference.ts';
-import {Knn28} from './NeighborMatch.tsx';
+import {MatchKnnSettings} from './NeighborMatch.tsx';
 
 type WeightsComparisonResult = {
   breaks: CrossPoint[];
@@ -78,7 +78,7 @@ export function WeightsComparison({Panel,run,name,weightNames,knn,execute,disabl
           {weightOptions(weightNames).map(k=><option key={k} value={k}>{k==='@knn'?'K-Nearest Neighbors…':weightTitle(k)}</option>)}
         </select>
       </label>
-      {weights==='@knn'&&<Knn28 config={geo} prefix="comparison92" change={v=>{accept(null);configure(v as WeightsComparisonKnn)}}/>}
+      {weights==='@knn'&&<MatchKnnSettings config={geo} prefix="comparison92" change={v=>{accept(null);configure(v as WeightsComparisonKnn)}}/>}
       <button id="compare92" className="lisa-main" onClick={compare}>Compare</button>
       {reference&&<>
         <label>Comparison α<select id="alpha92" value={alpha} onChange={e=>set(+e.target.value)}>

@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(62,require('./matrix-reconstruction.cjs').visit62);
+module.exports=require('../desktop-textbook.mts').default(62,require('./matrix-reconstruction.cjs').visitMatrixReconstruction);

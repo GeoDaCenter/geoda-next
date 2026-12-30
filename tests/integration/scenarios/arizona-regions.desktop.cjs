@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(32,require('./arizona-regions.cjs').visit32);
+module.exports=require('../desktop-textbook.mts').default(32,require('./arizona-regions.cjs').visitArizonaRegions);

@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit41} from './ordination-axes.cjs';
-exercise(visit41);
+import {visitOrdinationAxes} from './ordination-axes.cjs';
+exercise(visitOrdinationAxes);

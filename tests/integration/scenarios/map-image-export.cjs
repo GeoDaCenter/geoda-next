@@ -1,6 +1,6 @@
-const {visitMap33}=require('../map-export-ui.cjs');
-async function visit33(h){
-  const map=await visitMap33(h);
+const {visitLegendExport}=require('../map-export-ui.cjs');
+async function visitMapImageExport(h){
+  const map=await visitLegendExport(h);
   return {passed:true,map};
 }
-module.exports={visit33};
+module.exports={visitMapImageExport};

@@ -1,5 +1,5 @@
-const {exerciseMatrix19}=require('../scatter-plot-matrix.cjs');
-async function compare110(step){
+const {exerciseScatterMatrix}=require('../scatter-plot-matrix.cjs');
+async function compareCorrelations(step){
   const root=()=>document.querySelector('[data-study=matrix]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -58,19 +58,19 @@ async function compare110(step){
   await tick();
   return {first,weak,altitude:read()};
 }
-async function visit110(h){
+async function visitPairedCorrelation(h){
   await h.load('Oaxaca',570);
   await h.open('matrix','Explore');
-  const {raw,correlations}=await h.study(exerciseMatrix19);
+  const {raw,correlations}=await h.study(exerciseScatterMatrix);
   await h.selected(12);
-  const range=await h.study(compare110,'range');
+  const range=await h.study(compareCorrelations,'range');
   const keys=await h.selected(206);
   await h.capture('paired');
-  const reverse=await h.study(compare110,'swap');
-  const standard=await h.study(compare110,'standard');
+  const reverse=await h.study(compareCorrelations,'swap');
+  const standard=await h.study(compareCorrelations,'standard');
   const retained=await h.selected(206);
   await h.capture('correlation');
   await h.close();
   return {passed:true,raw,correlations,range,keys,reverse,standard,retained};
 }
-module.exports={visit110};
+module.exports={visitPairedCorrelation};

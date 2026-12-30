@@ -22,7 +22,7 @@ type SpectralModesResult = {
 };
 
 
-export function ModeControls79({choice,change}: { choice: string; change: (name: string) => void }) {
+export function SpectralModeControls({choice,change}: { choice: string; change: (name: string) => void }) {
   const t=usePlotText();
   return <section>
     <label>{t('Spectral coordinates')}
@@ -36,9 +36,9 @@ export function ModeControls79({choice,change}: { choice: string; change: (name:
   </section>;
 }
 
-export {modeOptions79} from './spectralOptions.ts';
+export {spectralModeOptions} from './spectralOptions.ts';
 
-export function modeFields79(r: SpectralModesResult,prefix: string){
+export function spectralModeFields(r: SpectralModesResult,prefix: string){
   const {groups,embedding}=r.modes;
   const components=Array(r.values.length).fill(0);
   groups.forEach((ids: number[],i: number)=>ids.forEach((id)=>components[id]=i+1));
@@ -59,7 +59,7 @@ export function SpectralModes({data,result:r,run,selected,onSelect}: {
   const pick=(ids: number[])=>onSelect(ids,'replace');
   const save=async()=>{
     busy(true); fail('');
-    try {await run({model:'save_mds',keys:data.keys,fields:modeFields79(r,prefix.trim())});}
+    try {await run({model:'save_mds',keys:data.keys,fields:spectralModeFields(r,prefix.trim())});}
     catch(e){fail(errorMessage(e));}
     finally{busy(false);}
   };

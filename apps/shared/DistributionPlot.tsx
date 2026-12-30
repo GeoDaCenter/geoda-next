@@ -116,7 +116,7 @@ function mode(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>
   return e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
 }
 
-function LinkedMap130({theme,counts}: { theme: DistributionTheme; counts: number[] }){
+function LinkedDistributionMap({theme,counts}: { theme: DistributionTheme; counts: number[] }){
   const t=usePlotText();
   const total=theme.legend.reduce((sum,r)=>sum+r.count,0);
   const n=counts.reduce((a,b)=>a+b,0);
@@ -587,7 +587,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result:result!,base:response.base,selected,onSelect:apply}}/>}
-        {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
+        {liveMap&&mapStats&&<LinkedDistributionMap theme={mapTheme} counts={mapCounts}/>}
         {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && summary && (binColumns?
           <BinColumns {...{bins:result!.bins,format,t,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
           <IntervalTable {...{bins:result!.bins,format,t,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}

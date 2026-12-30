@@ -3,7 +3,7 @@ import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {mount} from '../../../apps/web/app.tsx';
 
 
-export type WebVisit138LayerItem = LegacyRecord & {
+export type DesktopProjectLayer = LegacyRecord & {
   rows: number;
 };
 
@@ -147,7 +147,7 @@ async function run(ctx: BrowserContext){
     reader.onload=()=>resolve((reader.result as string).split(',')[1]);reader.onerror=reject;
     reader.readAsDataURL(blob);
   });
-  await post({passed:true,layers:scene.project.layers.map((l: WebVisit138LayerItem)=>l.rows),first:'k24',selected:selected.length,db});
+  await post({passed:true,layers:scene.project.layers.map((l: DesktopProjectLayer)=>l.rows),first:'k24',selected:selected.length,db});
 }
 const fail=(e: Error)=>post({error:String(e.stack||e)});
 mount(ctx=>run(ctx).catch(fail)).catch(fail);

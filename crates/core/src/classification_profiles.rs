@@ -241,7 +241,7 @@ impl Data {
                 if companion.primary && primary.replace(companion.name.clone()).is_some() {
                     return Err("The project specifies multiple default weights.".into());
                 }
-                self.weights22.apply(
+                self.weights_manager.apply(
                     self.table.dataset(),
                     crate::weights_manager::Edit::Create {
                         name: companion.name,
@@ -252,7 +252,7 @@ impl Data {
                 )?;
             }
             if let Some(name) = primary {
-                self.weights22.apply(
+                self.weights_manager.apply(
                     self.table.dataset(),
                     crate::weights_manager::Edit::Activate { name },
                 )?;

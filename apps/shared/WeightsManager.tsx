@@ -18,8 +18,8 @@ import {WeightOperations} from './WeightsOperations.tsx';
 import {WeightsId} from './WeightsId.tsx';
 import {WeightsFile} from './WeightsFile.tsx';
 
-import {Components120,DistanceThreshold} from './DistanceThreshold.tsx';
-import {automatic120,units120} from './weights-components.ts';
+import {WeightsComponents,DistanceThreshold} from './DistanceThreshold.tsx';
+import {automaticDistanceThreshold,distanceUnits} from './weights-components.ts';
 
 type WeightsManagerEntry = LegacyRecord & {
   params: LegacyRecord & {
@@ -154,7 +154,7 @@ function Properties({entry,matrix,epsg,time}: {
   const {id,kind,summary:s,params:p}=entry;
   const kernel=p.family==='kernel';
   const method=p.method||(kind==='distance'?'band':'');
-  const threshold=useMemo(()=>p.threshold??(kind==='distance'&&method==='band'?automatic120(matrix.values):null),
+  const threshold=useMemo(()=>p.threshold??(kind==='distance'&&method==='band'?automaticDistanceThreshold(matrix.values):null),
     [matrix,kind,method,p.threshold]);
   const derived={block:'Block weights',inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection',union:'Union',intersection:'Intersection',average:'Average with transpose'};
   const fields={
@@ -169,7 +169,7 @@ function Properties({entry,matrix,epsg,time}: {
     ...(!kernel&&p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
     ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
     ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].map(f=>periodLabel(time,f)).join(' · ')}:{}),
-    ...(method==='knn'||method==='band'?{'Distance units':p.source==='embedding'?t('embedding units'):units120(p,epsg),
+    ...(method==='knn'||method==='band'?{'Distance units':p.source==='embedding'?t('embedding units'):distanceUnits(p,epsg),
         'Distance source':p.source==='embedding'?p.embeddingLabel+' · '+p.dimensions+'D':Array.isArray(p.fields)&&p.fields.length?p.fields.map((f: string)=>periodLabel(time,f)).join(' · '):
         p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'} as Record<string, string>)[p.metric]||'Euclidean'}:{}),
     ...(threshold!=null&&method==='band'?{Threshold:threshold}:{}),
@@ -625,7 +625,7 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
               onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
           </div>
           <Isolates {...{result,onSelect}}/></>}
-          {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
+          {view==='graph'&&result.entry.kind==='distance'&&<WeightsComponents key={text} {...{result,selected,onSelect}}/>}
           <ConnectivityHistogram key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
             paper={degrees?{epoch,owner,chart:image.chart,background,status}:null}
             navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}

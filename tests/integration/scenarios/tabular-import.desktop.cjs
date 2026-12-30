@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const path=require('node:path');
-const {visit65}=require('./tabular-import.cjs');
-module.exports=require('../desktop-textbook.mts').default(65,h=>visit65({
+const {visitTabularImport}=require('./tabular-import.cjs');
+module.exports=require('../desktop-textbook.mts').default(65,h=>visitTabularImport({
   ...h,async openLocal(ext,load){
     const original=dialog.showOpenDialog;
     let called=false;

@@ -1,6 +1,6 @@
 // Each function executes inside the corresponding desktop renderer, or the
 // single Web workspace. Do not rely on Node globals or synthetic model state.
-async function isolates32(action){
+async function inspectIsolates(action){
   const q=s=>document.querySelector('[data-study=weights22] '+s);
   const count=()=>+document.querySelector('[data-study=weights22]')?.dataset.count;
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
@@ -34,7 +34,7 @@ async function isolates32(action){
   }
   return count();
 }
-async function thematic32(action,weights,n){
+async function configureThematicMap(action,weights,n){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   async function wait(fn){
@@ -73,7 +73,7 @@ async function thematic32(action,weights,n){
   }
   return +button().dataset.count;
 }
-async function calculate32(part){
+async function calculateNeighborRates(part){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test){
@@ -156,39 +156,39 @@ async function calculate32(part){
   return report;
 }
 
-async function visitNeighbors32(h){
+async function visitNeighborSelection(h){
   const r={};
   await h.load('Weights32Italy',261,'gdan');
   await h.open('weights22','Tools');
-  await h.study(isolates32,'isolates');
+  await h.study(inspectIsolates,'isolates');
   r.isolates=await h.selected(2);
-  r.none=await h.toolbar(thematic32,'show','italy_d73',0);
+  r.none=await h.toolbar(configureThematicMap,'show','italy_d73',0);
   await h.capture('isolates32');
-  await h.study(isolates32,'inverse');
-  r.knn=await h.toolbar(thematic32,'style','id_km',12);
+  await h.study(inspectIsolates,'inverse');
+  r.knn=await h.toolbar(configureThematicMap,'style','id_km',12);
   if(r.isolates.join()!==(await h.selected(2)).join())throw Error('Overlay changed selection');
   await h.capture('neighbors32','toolbar');
-  await h.study(isolates32,'isolates');
-  await h.toolbar(thematic32,'same','italy_d73',0);
-  await h.study(isolates32,'connected');
+  await h.study(inspectIsolates,'isolates');
+  await h.toolbar(configureThematicMap,'same','italy_d73',0);
+  await h.study(inspectIsolates,'connected');
   r.connected=(await h.selected(259)).length;
-  await h.toolbar(thematic32,'hide','italy_d73');
+  await h.toolbar(configureThematicMap,'hide','italy_d73');
   await h.close();
-  r.window=await h.table(calculate32,'window');
+  r.window=await h.table(calculateNeighborRates,'window');
   await h.selected(1);
   await h.capture('inverse32');
-  await h.table(calculate32,'close');
+  await h.table(calculateNeighborRates,'close');
   await h.load('Weights32Oaxaca',570,'gdan');
-  r.rates=await h.table(calculate32,'rates');
+  r.rates=await h.table(calculateNeighborRates,'rates');
   r.municipality=await h.selected(1);
-  r.queen=await h.toolbar(thematic32,'show','oaxaca_q',6);
+  r.queen=await h.toolbar(configureThematicMap,'show','oaxaca_q',6);
   await h.capture('rateCalc32');
-  await h.table(calculate32,'close');
-  for(const id of ['ID_EVENT','ID_BASE','ratio'])Object.assign(r,await h.table(calculate32,id));
+  await h.table(calculateNeighborRates,'close');
+  for(const id of ['ID_EVENT','ID_BASE','ratio'])Object.assign(r,await h.table(calculateNeighborRates,id));
   if(r.municipality.join()!==(await h.selected(1)).join())throw Error('Changed focus');
   await h.capture('weightedRate32');
-  await h.table(calculate32,'close');
-  await h.toolbar(thematic32,'hide','oaxaca_q');
+  await h.table(calculateNeighborRates,'close');
+  await h.toolbar(configureThematicMap,'hide','oaxaca_q');
   return {passed:true,...r};
 }
-module.exports={visitNeighbors32};
+module.exports={visitNeighborSelection};

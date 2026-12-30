@@ -2,7 +2,7 @@ import type {MultivariateMoranData} from './MultivariateMoran.tsx';
 import type {StudyData} from './types.ts';
 import React from 'react';
 import {usePlotText} from './locale.tsx';
-import {MultivariateMoran,initial24,VariableLists} from './MultivariateMoran.tsx';
+import {MultivariateMoran,initialMoranFields,VariableLists} from './MultivariateMoran.tsx';
 import {groupOf} from './periods.ts';
 
 type LocalSpatialStatisticsData = MultivariateMoranData &
@@ -23,8 +23,8 @@ type TimeGroup = {
 
 
 const method={diffLocal:'moranDiff',ebLocal:'moranEB'};
-export function initial27(data: LocalSpatialStatisticsData,time: LocalSpatialStatisticsTime,kind: string){
-  return method[kind as keyof typeof method]?initial24(data,time,method[kind as keyof typeof method]):[data.x];
+export function initialLocalFields(data: LocalSpatialStatisticsData,time: LocalSpatialStatisticsTime,kind: string){
+  return method[kind as keyof typeof method]?initialMoranFields(data,time,method[kind as keyof typeof method]):[data.x];
 }
 
 export function LocalSpatialStatistics({data,time,kind,fields,onChange}: {

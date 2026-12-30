@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(123,require('./tree-comparison.cjs').visit123);
+module.exports=require('../desktop-textbook.mts').default(123,require('./tree-comparison.cjs').visitTreeComparison);

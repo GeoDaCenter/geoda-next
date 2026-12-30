@@ -1,7 +1,7 @@
-const {visitNeighbors32}=require('../neighbor-selection-ui.cjs');
-async function visit35(h) {
+const {visitNeighborSelection}=require('../neighbor-selection-ui.cjs');
+async function visitNeighborRates(h) {
   const result={passed:true};
-  result.neighbors=await visitNeighbors32(h);
+  result.neighbors=await visitNeighborSelection(h);
   return result;
 }
-module.exports={visit35};
+module.exports={visitNeighborRates};

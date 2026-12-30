@@ -1,8 +1,8 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
 // No presets. Exercise the same controls exposed to students, including
 // a saved table field from the preceding SCHC exercise.
-async function activity83(task){
+async function inspectAnnealing(task){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(test,label){
@@ -78,17 +78,17 @@ async function activity83(task){
   q('[data-serial-sa]').scrollIntoView({block:'center'});
   return record;
 }
-async function visit83(h){
+async function visitAnnealingAcceptance(h){
   await h.load('Ceara',184);
   await h.open('schc','Clusters');
-  const ratio=await h.study(activity83,'makeSchc');
-  const field=await h.table(activity83,'saved');
+  const ratio=await h.study(inspectAnnealing,'makeSchc');
+  const field=await h.table(inspectAnnealing,'saved');
   await h.closeAfterSave();
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('azp','Clusters');
   const cases={};
   for(const task of ['sa','sa5','anneal','arisel10','arisel50','schc']){
-    const item=await h.study(activity83,task);
+    const item=await h.study(inspectAnnealing,task);
     item.keys=await h.selected(task==='schc'?23:1);
     if(['sa','arisel50','schc'].includes(task))await h.capture(task);
     cases[task]=item;
@@ -96,4 +96,4 @@ async function visit83(h){
   await h.close();
   return {passed:true,ratio,field,cases};
 }
-module.exports={visit83};
+module.exports={visitAnnealingAcceptance};

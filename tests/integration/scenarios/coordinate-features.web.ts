@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit127} from './coordinate-features.cjs';
-exercise(visit127);
+import {visitCoordinateFeatures} from './coordinate-features.cjs';
+exercise(visitCoordinateFeatures);

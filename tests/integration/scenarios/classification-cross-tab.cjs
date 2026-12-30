@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function open114(){
+async function openClassificationTable(){
   const q=s=>document.querySelector(s);
   async function wait(fn){
     for(let i=0;i<800;i++){
@@ -24,7 +24,7 @@ async function open114(){
   if(!window.geo?.action)await wait(()=>!q('#connect-source')&&q('.gda-legend')?.dataset.method==='custom:IBEU & Services');
   return name;
 }
-async function compare114(step,n){
+async function compareClassifications(step,n){
   const root=()=>document.querySelector('[data-study=HISTOGRAM]');
   const q=s=>root()?.querySelector(s);
   const cells=()=>[...root().querySelectorAll('button[data-cell114]')];
@@ -56,18 +56,18 @@ async function compare114(step,n){
   await wait(()=>+root().dataset.count===n&&cells().reduce((s,b)=>s+ +b.dataset.linked,0)===n);
   return cells().map(b=>+b.dataset.linked);
 }
-async function visit114(h){
-  const layer=await h.connect(open114);
+async function visitClassificationCrossTab(h){
+  const layer=await h.connect(openClassificationTable);
   if(h.imported)await h.imported(184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('HISTOGRAM','Explore');
-  const start=await h.study(compare114,'start',0);
+  const start=await h.study(compareClassifications,'start',0);
   const out={passed:true,layer,start};
   for(const [step,n] of [['cell',74],['0',103],['1',75],['2',6]]){
-    out[step]={cells:await h.study(compare114,step,n),keys:await h.selected(n)};
+    out[step]={cells:await h.study(compareClassifications,step,n),keys:await h.selected(n)};
     if(step==='cell'||step==='2')await h.capture(step==='cell'?'class-cross':'higher');
   }
   await h.close();
   return out;
 }
-module.exports={visit114,open114};
+module.exports={visitClassificationCrossTab,openClassificationTable};

@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit68} from './parallel-coordinates.cjs';
-exercise(visit68);
+import {visitParallelCoordinates} from './parallel-coordinates.cjs';
+exercise(visitParallelCoordinates);

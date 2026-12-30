@@ -1,5 +1,5 @@
 // II §§4.3 and 4.5. Fixed layout, then refit with the alternative settings.
-async function exercise71(task){
+async function exerciseTsneForces(task){
   const root=()=>document.querySelector('[data-study="tsne"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -92,16 +92,16 @@ async function exercise71(task){
   q('[data-fit-comparison]').scrollIntoView({block:'center'});
   return {rows,between:+q('[data-between]').dataset.between};
 }
-async function visit71(h){
+async function visitTsneForces(h){
   await h.load('ItalyBanks',261);
   await h.open('tsne','Clusters');
   const r={passed:true};
   for(const [task,n] of [['tree',80],['edge',2],['coverage',3]]){
-    r[task]=await h.study(exercise71,task);
+    r[task]=await h.study(exerciseTsneForces,task);
     r[task].keys=await h.selected(n);
     if(task!=='edge')await h.capture(task);
   }
   await h.close();
   return r;
 }
-module.exports={visit71,exercise71};
+module.exports={visitTsneForces,exerciseTsneForces};

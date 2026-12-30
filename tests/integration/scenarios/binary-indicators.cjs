@@ -1,4 +1,4 @@
-async function study88(kind,action,params){
+async function inspectBinaryIndicators(kind,action,params){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -89,7 +89,7 @@ async function study88(kind,action,params){
   return {counts,cuts,sites,marks};
 }
 
-async function read88(names){
+async function readIndicatorFields(names){
   const q=s=>document.querySelector(s),header=n=>q('[data-column="'+n+'"]');
   const page=()=>q('tbody[data-epoch]');
   async function wait(test){
@@ -119,12 +119,12 @@ async function read88(names){
   page().rows[0].lastElementChild.scrollIntoView({block:'nearest',inline:'end'});
   return out;
 }
-async function visit88(h){
+async function visitBinaryIndicators(h){
   const r={passed:true};
   await h.load('ChicagoSDOH',791);
   let kind='joinBi';
   const step=async(action,args=null)=>{
-    const result=await h.study(study88,kind,action,args);
+    const result=await h.study(inspectBinaryIndicators,kind,action,args);
     const marks=Array.isArray(result)?result:result?.marks;
     if(marks)marks.push(await h.linked('significance',require('../linked-marks.cjs'),'significance',marks[0]));
     return result;
@@ -155,11 +155,11 @@ async function visit88(h){
     if(focal)await h.capture('indicator');
     const save=await step('save',focal);
     await step('commit');
-    save.rows=await h.table(read88,save.names);
+    save.rows=await h.table(readIndicatorFields,save.names);
     save.keys=await h.selected(k);
     r[field].save=save;
     await h.closeAfterSave();
   }
   return r;
 }
-module.exports={visit88,read88};
+module.exports={visitBinaryIndicators,readIndicatorFields};

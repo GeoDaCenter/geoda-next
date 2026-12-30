@@ -14,7 +14,7 @@ const expected={
   Chicago:{mutual2:[17,13],mutual3:[5,25],mutual4:[27,0],mutual5:[0,0],mutual6:[37,0],knn2:[20,12],knn3:[14,0],mutual3k3:[37,21],mutual4k3:[26,0]}
 };
 const close=(a,b,eps=1e-10)=>assert(Number.isFinite(a)&&Math.abs(a-b)<eps,a+' vs '+b);
-const {modeFields79}=(()=>{
+const {spectralModeFields}=(()=>{
   const bundle=require('esbuild').buildSync({entryPoints:['apps/shared/SpectralModes.tsx'],platform:'node',external:['react'],bundle:true,format:'cjs',write:false});
   const component={};
   require('node:vm').runInNewContext(bundle.outputFiles[0].text,{module:component,require});
@@ -68,7 +68,7 @@ for(const [name,refset] of Object.entries(ref.datasets)){
      const slots=t.groups[9].filter(i=>r.values[i]===2);
      assert.equal(slots.length,31);
      const {keys}=run({model:'data'});
-     const fields=modeFields79(r,'SP');
+     const fields=spectralModeFields(r,'SP');
      assert.equal(send({op:'brush',brush:{owner:79,base:engine.rev,phase:'select',mode:'replace',slots}}).selectedCount,31);
      const edit=send({op:'applydata',edit:{keys,fields}});
      assert.equal(edit.selectedCount,31);

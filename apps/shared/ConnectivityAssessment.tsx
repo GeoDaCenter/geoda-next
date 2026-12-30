@@ -49,7 +49,7 @@ type ConnectivityAssessmentFragmentItem = {
 };
 
 
-export function interval67(trace: ConnectivityAssessmentTraceItem[]){
+export function connectivityInterval(trace: ConnectivityAssessmentTraceItem[]){
   let lo=0,hi=1;
   return trace.map((row: ConnectivityAssessmentTraceItem)=>{
     const step={lo,hi,...row};
@@ -59,7 +59,7 @@ export function interval67(trace: ConnectivityAssessmentTraceItem[]){
   });
 }
 const standard={attributes:'Attributes only',schc:'SCHC · Ward',skater:'SKATER',redcap:'REDCAP · Ward'};
-export function caption67(id: string){
+export function connectivityCaption(id: string){
   return standard[id as keyof typeof standard]||'XY '+(+id.slice(1)/100).toFixed(2);
 }
 const key=(percent: number)=>'w'+Math.round(percent*100);
@@ -95,7 +95,7 @@ export function ConnectivityAssessment({result,view,change,onSelect}: {
       <p>{t('Start with [0, 1]. Test each midpoint using the whole percentage on the slider. Click a weight to inspect its map.')}</p>
       <div style={{overflow:'auto',maxHeight:260}}><table>
         <thead><tr>{['Step','Lower','Upper','Test','Slider','Connected components','Next','BSS / TSS'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
-        <tbody>{interval67(s.trace).map(step)}</tbody>
+        <tbody>{connectivityInterval(s.trace).map(step)}</tbody>
       </table></div>
       <p>{t('Stop when the interval width reaches {stop} or the midpoint leaves 1–99%. If no midpoint succeeds, check 100%.').replace('{stop}',String(s.autoWeightStop))}</p>
     </details>}
@@ -108,7 +108,7 @@ export function ConnectivityAssessment({result,view,change,onSelect}: {
         const pct=100*(audit.links?audit.joins/audit.links:0);
         return <tr key={id} data-evaluation={id} style={id===view?{background:'rgba(48,168,154,.18)'}:{}}>
           <th><button type="button" data-review={id} aria-pressed={id===view} onClick={()=>change(id)}>
-            {t(caption67(id))}{id===a.chosen?' · '+t('Run'):''}</button></th>
+            {t(connectivityCaption(id))}{id===a.chosen?' · '+t('Run'):''}</button></th>
           <td>{m.sizes.length}</td><td>{m.betweenRatio.toFixed(6)}</td><td>{audit.spatialRatio.toFixed(6)}</td>
           <td title={audit.joins+' / '+audit.links} style={{background:'linear-gradient(90deg,rgba(56,156,192,.24) '+pct+'%, transparent '+pct+'%)'}}>
             {audit.links?(audit.joins/audit.links).toFixed(4):'—'}</td>
@@ -117,12 +117,12 @@ export function ConnectivityAssessment({result,view,change,onSelect}: {
       })}</tbody>
     </table></div>
     <small>{t('A split group has more than one connected component.')}</small>
-    {a.skipped.map(({method,reason}: { method: string; reason: string })=><p className="note21" key={method}>{t(caption67(method))} · {t(reason)}</p>)}
+    {a.skipped.map(({method,reason}: { method: string; reason: string })=><p className="note21" key={method}>{t(connectivityCaption(method))} · {t(reason)}</p>)}
     {a.isolates.length>0&&<button type="button" onClick={()=>select(a.isolates)}>{t('Select isolated observations')} ({a.isolates.length})</button>}
-    {eligible.length>0&&<p>{t('Best attribute fit among the contiguous XY results shown')} · {caption67(eligible[0])}<br/>
+    {eligible.length>0&&<p>{t('Best attribute fit among the contiguous XY results shown')} · {connectivityCaption(eligible[0])}<br/>
       {t('Only a subset of weights was tested, including two slider positions on each side of {applied}. Other weights may fit better.').replace('{applied}',applied.toFixed(2))}</p>}
     <div className="top21">
-      <strong data-review-label="">{t('Map')} · {t(caption67(view))}</strong>
+      <strong data-review-label="">{t('Map')} · {t(connectivityCaption(view))}</strong>
       {view!==a.chosen&&<button type="button" onClick={()=>change(a.chosen)}>{t('Return to run')}</button>}
     </div>
     {current.audit.fragments.length>0&&<details open>

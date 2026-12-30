@@ -1,4 +1,4 @@
-async function distribution73(step){
+async function inspectClassFrequencies(step){
   const q=s=>document.querySelector('.stat-view '+s);
   const all=s=>Array.from(document.querySelectorAll('[data-study=compare] '+s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -85,14 +85,14 @@ async function distribution73(step){
   await wait(()=>!q('[data-bar73]'));
   return result;
 }
-async function visit73(h){
+async function visitClassFrequencies(h){
   await h.load('Ceara',184);
-  await h.toolbar(require('./thematic-maps.cjs').axes19,'housing','sanitation');
-  const theme=await h.toolbar(require('./custom-classes.cjs').legend47,'init');
+  await h.toolbar(require('./thematic-maps.cjs').selectMapAxes,'housing','sanitation');
+  const theme=await h.toolbar(require('./custom-classes.cjs').inspectCustomLegend,'init');
   await h.open('compare','Map');
   const report={passed:true,theme};
   for(const action of ['setup','equal','natural','brush','move','mixed']){
-    const r=await h.study(distribution73,action);
+    const r=await h.study(inspectClassFrequencies,action);
     if(action==='mixed')r.right=await h.linked('second',async n=>{
       for(let i=0;i<400;i++){
         const picked=document.querySelectorAll('.stat-view[data-compact=true]:not([data-study]) [data-panel] [data-selected=true]');
@@ -107,4 +107,4 @@ async function visit73(h){
   }
   return report;
 }
-module.exports={visit73};
+module.exports={visitClassFrequencies};

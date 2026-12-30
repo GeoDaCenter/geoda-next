@@ -15,7 +15,7 @@ const {outputFiles}=buildSync({
   platform:'node',bundle:true,format:'cjs',write:false,external:['react']
 });
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
-const {ClusterValidation,ValidityResults,overlap22,saveMembership}=component.exports;
+const {ClusterValidation,ValidityResults,clusterOverlap,saveMembership}=component.exports;
 const src='assets/demo/Ceara.geojson',geo=readFileSync(src);
 assert.equal(createHash('sha256').update(geo).digest('hex'),ref.sha256);
 const spec=(origin,target,x=ref.fields)=>({model:'cluster_tool',method:'validity22',x,options:{origin,target}});
@@ -69,7 +69,7 @@ for(const [name,job] of Object.entries(specs)){
   validate(r.origin,job.options.origin);validate(r.target,job.options.target);
   const slots=[];
   counts.forEach((row,i)=>row.forEach((n,j)=>{
-    const intersection=overlap22(r,i,j);
+    const intersection=clusterOverlap(r,i,j);
     assert.equal(n,intersection.length);
     slots.push(...intersection);
   }));
@@ -94,7 +94,7 @@ for(const kind of ['validity22','match22']){
   const panel=html(h(ClusterValidation,{kind,data:inputs,selected:[]}));
   assert.match(panel,/Select Cluster Indicator/);assert.match(panel,/Compare indicators/);
 }
-const slots=overlap22(match,1,2);
+const slots=clusterOverlap(match,1,2);
 const result=html(h(ValidityResults,{data:inputs,result:match,settings:specs.map.options,selected:slots}));
 assert.equal((result.match(/data-slot=/g)||[]).length,368);
 assert.equal((result.match(/data-selected="true"/g)||[]).length,22);

@@ -1,6 +1,6 @@
 // Exercise the original MDS scatterplot context action, then inspect the
 // same two matrices in the normal weights catalog.
-async function embedding32(step){
+async function configureEmbeddingWeights(step){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(check,label){
@@ -63,18 +63,18 @@ async function embedding32(step){
   if(full.flat().join()!=='261,21')throw Error('Selection after activation '+JSON.stringify(full));
   return {common,full};
 }
-async function visitEmbedding32(h){
+async function visitEmbeddingWeights(h){
   await h.load('ItalyBanks',261);
   await h.open('mds','Clusters');
-  const matrices=await h.study(embedding32,'create');
+  const matrices=await h.study(configureEmbeddingWeights,'create');
   const keys=await h.selected(21);
   if(keys.join()!=='155,162,167,175,189,193,199,237,249,263,268,276,283,284,291,305,314,421,74,8,92')
     throw Error('Wrong MDS match keys '+keys);
   await h.capture('mds-weights');
   await h.close();
   await h.open('weights22','Tools');
-  const histogram=await h.study(embedding32,'histogram');
+  const histogram=await h.study(configureEmbeddingWeights,'histogram');
   await h.close();
   return {passed:true,matrices,keys,histogram};
 }
-module.exports={visitEmbedding32};
+module.exports={visitEmbeddingWeights};

@@ -1,5 +1,5 @@
 // Volume 1 section 2.5, Figure 2.25. Derive the month through the Calculator UI.
-async function date16(part) {
+async function selectionDate(part) {
   const q=s=>document.querySelector(s);
   const pause=()=>new Promise(r=>setTimeout(r,25));
   async function wait(test){
@@ -35,4 +35,4 @@ async function date16(part) {
   await wait(()=>q('#selection-toggle') && q('tbody[data-epoch]') && q('tbody').dataset.epoch!==prior &&
     q('table').ariaBusy==='false');
 }
-module.exports={date16};
+module.exports={selectionDate};

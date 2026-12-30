@@ -479,7 +479,7 @@ impl Data {
             "fields":fields,"tableColumns":fields.saturating_sub(grouped),"tableGroups":groups.len(),
             "sourceEpsg":(ds.epsg!=0).then_some(ds.epsg),"boundsWgs84":bounds,
             "boundsSource":if valid { source } else { None },
-            "selected":self.table.store.count(),"activeWeights":self.weights22.active})
+            "selected":self.table.store.count(),"activeWeights":self.weights_manager.active})
     }
 
     pub fn study(&self, spec: Value) -> Result<Value, String> {
@@ -525,16 +525,16 @@ impl Data {
             }
             let source = serde_json::from_value(spec["options"]["name"].clone())
                 .map_err(|_| "No active weights")?;
-            let mask = self.weights22.save_mask(store.bits(), &source)?;
+            let mask = self.weights_manager.save_mask(store.bits(), &source)?;
             return Ok(json!({"included":mask.iter().filter(|&&v|v!=0).count()}));
         }
         if spec["model"]=="calculator" {
-            return calculator::calculate(ds, &spec["options"], Some(&self.weights22));
+            return calculator::calculate(ds, &spec["options"], Some(&self.weights_manager));
         }
-        if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
+        if spec["model"]=="weights22" {return self.weights_manager.run(ds,&spec["options"])}
         let spec=Spec::parse(spec)?;
         if spec.weights.as_deref()==Some("active") {
-            if let Some(entry)=self.weights22.current(){
+            if let Some(entry)=self.weights_manager.current(){
                 return spec.run_with_entry(ds, entry);
             }
         }

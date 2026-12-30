@@ -1,7 +1,7 @@
 import type {SelectSlots} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React,{useState} from 'react';
-import {LinkageFormula55} from './LinkageComparison.tsx';
+import {LinkageFormula} from './LinkageComparison.tsx';
 
 type MergeRound = {
   costs: number[][];
@@ -97,7 +97,7 @@ export function TreeSteps({result:r,keys,onSelect}: { result: TreeStepsResult; k
       </button> · {t(join?'Linkage cost':'Reduction in within SS')} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:cut.reduction}>
         {number(join?round.costs[round.pair[0]][round.pair[1]]:cut.reduction)}
       </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?t('Unique minimum'):ties+t(' pairs share the minimum')}</span>}</p>
-      {join&&!spatial&&<LinkageFormula55 key={index} step={round} next={merges[index+1]} linkage={r.options.linkage} {...{keys,onSelect}}/>}
+      {join&&!spatial&&<LinkageFormula key={index} step={round} next={merges[index+1]} linkage={r.options.linkage} {...{keys,onSelect}}/>}
       <small>{join?(spatial?t('Teal cells are eligible adjacent pairs. '):'')+t('Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.'):
         t('The largest eligible decrease determines the cut. Choose a side to highlight its members.')}</small>
       <div className="scroll33">

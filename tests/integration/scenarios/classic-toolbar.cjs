@@ -113,7 +113,7 @@ async function checkMenus(h){
     await h.close();
   }
 }
-async function visit31(h) {
+async function visitClassicToolbar(h) {
   await h.checkFileDialogs();
   const source=h.source||h.toolbar;
   await h.toolbar(()=>document.querySelector('[data-tool=OPEN]').click());
@@ -175,4 +175,4 @@ async function visit31(h) {
   result.retained=await h.selected(1);
   return result;
 }
-module.exports={visit31};
+module.exports={visitClassicToolbar};

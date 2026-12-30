@@ -3,7 +3,7 @@ const {pairedExercise,ratesExercise,directionsExercise}=require('./lisa-pair.cjs
 async function coSetup(h,invoke){
   await h.load('Ceara',184);
   await h.open('colocation','Map');
-  const result=await h.study(require('./unique-values-ui.cjs').driveUnique34,'match');
+  const result=await h.study(require('./unique-values-ui.cjs').driveUniqueValues,'match');
   const live=await invoke('geoda_workspace_state',{});
   const view=live.windows.find(w=>w.kind==='colocation'&&w.ready);
   if(view?.options.coOrder.join()!=='1,0,Others'||view.options.coColors.join()!=='#f0f0f0,#a6cee3,#1f78b4')

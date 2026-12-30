@@ -1,6 +1,6 @@
 // Exercise the same key-based merge as Figure 2.23 and an explicit DBF
 // naming mode. The profile table has deliberately reversed record order.
-async function drive105(step,payload){
+async function driveDbfMerge(step,payload){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const body=()=>q('tbody[data-epoch]'),tick=()=>new Promise(r=>setTimeout(r,24));
   async function wait(ok) {
@@ -87,17 +87,17 @@ async function drive105(step,payload){
     }));
   }
 }
-async function visit105(h){
-  await h.file(()=>h.connect(drive105,'open'));
+async function visitDbfMerge(h){
+  await h.file(()=>h.connect(driveDbfMerge,'open'));
   if(h.imported)await h.imported(77);
-  if(h.merge)await h.merge();else await h.toolbar(drive105,'merge');
-  const names=await h.table(drive105,'prepare',h.csv);
+  if(h.merge)await h.merge();else await h.toolbar(driveDbfMerge,'merge');
+  const names=await h.table(driveDbfMerge,'prepare',h.csv);
   await h.capture('dbfnames');
-  const preview=await h.table(drive105,'preview');
+  const preview=await h.table(driveDbfMerge,'preview');
   const selected=await h.selected(1);
   await h.capture('mergekeys');
-  const merged=await h.table(drive105,'apply');
+  const merged=await h.table(driveDbfMerge,'apply');
   const retained=await h.selected(1);
   return {passed:true,names,preview,selected,merged,retained};
 }
-module.exports={visit105};
+module.exports={visitDbfMerge};

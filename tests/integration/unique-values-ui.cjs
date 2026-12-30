@@ -1,6 +1,6 @@
 // Invoke from the application menu in both hosts. The visual position changes
 // while the original ID and selected municipal keys remain identical.
-async function driveUnique34(step){
+async function driveUniqueValues(step){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,25));
@@ -77,17 +77,17 @@ async function driveUnique34(step){
     return {counts:order(),palette,candidates};
   }else throw Error('Unknown step '+step);
 }
-async function visitUnique34(h){
+async function visitUniqueValues(h){
   await h.load('Ceara',184);
-  if(h.overview)await h.overview(driveUnique34,['housing','sanitation'],'axes');
-  else await h.toolbar(driveUnique34,'axes');
+  if(h.overview)await h.overview(driveUniqueValues,['housing','sanitation'],'axes');
+  else await h.toolbar(driveUniqueValues,'axes');
   await h.currentMapType();
-  const fields=await h.study(driveUnique34,'variable');
+  const fields=await h.study(driveUniqueValues,'variable');
   await h.openStyles?.();
-  const zika=await (h.styles||h.toolbar)(driveUnique34,'zika');
+  const zika=await (h.styles||h.toolbar)(driveUniqueValues,'zika');
   const positive=await h.selected(32);
   await h.open('colocation','Map');
-  const {candidates,...match}=await h.study(driveUnique34,'match');
+  const {candidates,...match}=await h.study(driveUniqueValues,'match');
   const common=await h.selected(17);
   if(common.some(id=>!positive.includes(id))||!common.includes('2300606')||common.includes('2300200'))
     throw Error('Zika and Microcephaly overlap is not a subset of Zika');
@@ -95,4 +95,4 @@ async function visitUnique34(h){
   await h.close();
   return {passed:true,fields,candidates,zika,positive,match,common};
 }
-module.exports={visitUnique34,driveUnique34};
+module.exports={visitUniqueValues,driveUniqueValues};

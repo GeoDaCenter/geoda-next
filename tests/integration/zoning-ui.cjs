@@ -1,5 +1,5 @@
 // Call in fresh Ceará Clusters → AZP and max-p views, respectively.
-async function exerciseZoning22(){
+async function exerciseZoning(){
   const root=()=>document.querySelector('[data-study="azp"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
@@ -36,7 +36,7 @@ async function exerciseZoning22(){
   return {passed:true,greedy,tabu,schc,selected:count(),painted:marked()};
 }
 
-async function exerciseMaxp22(){
+async function exerciseMaxp(){
   const root=()=>document.querySelector('[data-study="maxp"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
@@ -71,4 +71,4 @@ async function exerciseMaxp22(){
   await wait(()=>count()===59&&marked()===59,'max-p first region');
   return {passed:true,result,totals,selected:count(),painted:marked()};
 }
-module.exports={exerciseZoning22,exerciseMaxp22};
+module.exports={exerciseZoning,exerciseMaxp};

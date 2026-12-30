@@ -1,5 +1,5 @@
 // Self-contained so the same function can run in a study frame on either host.
-async function exerciseValidity22(){
+async function exerciseClusterValidation(){
   const root=()=>document.querySelector('[data-study="validity22"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
@@ -44,4 +44,4 @@ async function exerciseValidity22(){
   await wait(()=>count()===11&&marked().join()==='11,11','intersection with K-Means cluster 3');
   return {passed:true,classic,regional,match,unmatched,sizes,selected:count(),painted:marked()};
 }
-module.exports={exerciseValidity22};
+module.exports={exerciseClusterValidation};

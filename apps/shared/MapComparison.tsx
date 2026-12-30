@@ -16,7 +16,7 @@ type MapComparisonLegendItem = {
 
 // Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
 // the exact intersection of the two classes supplied by the shared core.
-export const types73={
+export const classificationTypes={
   unique:'Unique Values Map',
   box15:'Box Map · 1.5',box30:'Box Map · 3.0',quartiles:'Quantile Map · 4',
   geoquantile:'Quantile Map · 5',sextiles:'Quantile Map · 6',octiles:'Quantile Map · 8',
@@ -25,7 +25,7 @@ export const types73={
 export function Choices({profiles=[],single=false}: {profiles?: {title:string}[];single?:boolean}){
   return <>
     {single&&<option value="themeless">Themeless Map</option>}
-    {Object.entries(types73).map(([v,t])=><option key={v} value={v}>{single?t.replace(/ · 5$/,''):t}</option>)}
+    {Object.entries(classificationTypes).map(([v,t])=><option key={v} value={v}>{single?t.replace(/ · 5$/,''):t}</option>)}
     {profiles.length>0&&<optgroup label="Custom Breaks">
       {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
     </optgroup>}

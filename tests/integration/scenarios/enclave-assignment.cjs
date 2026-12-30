@@ -1,4 +1,4 @@
-async function activity91(task){
+async function inspectEnclaveAssignment(task){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(test,label){
@@ -65,22 +65,22 @@ async function activity91(task){
   return {initialSS:metric('initialSS'),withinSS:metric('withinSS'),components:metric('components')};
 }
 
-async function visit91(h){
+async function visitEnclaveAssignment(h){
   await h.load('Arizona14',14);
   await h.open('maxp','Clusters');
-  const start=await h.study(activity91,'start');
+  const start=await h.study(inspectEnclaveAssignment,'start');
   start.keys=await h.selected(2);
   await h.capture('enclaves');
-  const best=await h.study(activity91,'best');
+  const best=await h.study(inspectEnclaveAssignment,'best');
   best.keys=await h.selected(5);
   await h.capture('feasible');
-  await h.study(activity91,'save');
-  const saved=await h.table(activity91,'saved');
+  await h.study(inspectEnclaveAssignment,'save');
+  const saved=await h.table(inspectEnclaveAssignment,'saved');
   await h.closeAfterSave();
   const after=await h.selected(5);
   await h.open('azp','Clusters');
-  const azp=await h.study(activity91,'azp');
+  const azp=await h.study(inspectEnclaveAssignment,'azp');
   await h.close();
   return {passed:true,start,best,saved,after,azp};
 }
-module.exports={visit91};
+module.exports={visitEnclaveAssignment};

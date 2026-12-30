@@ -1,5 +1,5 @@
 // Vol. I, Figures 8.15–16. Use the same dialog and controls as a student.
-async function conditional112(step){
+async function driveConditionalLowess(step){
   const root=()=>document.querySelector('[data-study=conditional]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -97,20 +97,20 @@ async function conditional112(step){
   return {reset,horizontal,vertical,cancelled:stats().fields[0],linked:+root().dataset.count};
 }
 
-async function visit112(h){
+async function visitConditionalLowess(h){
   await h.load('Oaxaca',570);
   await h.open('conditional-scatter','Explore');
-  const dialog=await h.study(conditional112,'setup');
+  const dialog=await h.study(driveConditionalLowess,'setup');
   await h.capture('conditions');
-  const cells=await h.study(conditional112,'cells');
-  const marked=await h.study(conditional112,'mark');
+  const cells=await h.study(driveConditionalLowess,'cells');
+  const marked=await h.study(driveConditionalLowess,'mark');
   const keys=await h.selected(81);
   await h.capture('lowess-cells');
-  const edited=await h.study(conditional112,'edit');
+  const edited=await h.study(driveConditionalLowess,'edit');
   await h.capture('lowess-options');
-  const axes=await h.study(conditional112,'axes');
+  const axes=await h.study(driveConditionalLowess,'axes');
   const preserved=await h.selected(81);
   await h.close();
   return {passed:true,dialog,cells,marked,edited,keys,axes,preserved};
 }
-module.exports={visit112};
+module.exports={visitConditionalLowess};

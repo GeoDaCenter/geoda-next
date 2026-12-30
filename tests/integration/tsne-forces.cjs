@@ -1,7 +1,7 @@
 // Cost and force comparison on the same 261-bank layout.
 const assert=require('node:assert/strict');
 const ref=require('../reference/forces71-legacy.json');
-const {coverage71}=require('../../apps/shared/neighbor-coverage.ts');
+const {neighborCoverage}=require('../../apps/shared/neighbor-coverage.ts');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {hash}=require('./italy-banks.cjs');
 const engine=localAnalysis(process.argv[2],'ItalyBanks',ref);
@@ -57,8 +57,8 @@ for(const [name,r] of Object.entries(results)){
   cases[name]={points,rank:metrics.rank,local,diagnostic:d,options:specs[name].options};
 }
 assert.throws(()=>run({...specs.clean,options:{...specs.clean.options,inspect:261}}),/Select one observation/);
-assert.throws(()=>coverage71([[1,2]],[]));
-const between=coverage71(results.base.points,results.momentum.points);
+assert.throws(()=>neighborCoverage([[1,2]],[]));
+const between=neighborCoverage(results.base.points,results.momentum.points);
 const keys=JSON.parse(require('fs').readFileSync('assets/demo/ItalyBanks.geojson')).features.map(f=>String(f.id));
 const inspection=cases.base.diagnostic;
 const largest=inspection.angles.find(v=>v.theta===.5).cells.slice().sort((a,b)=>b.count-a.count)[0];

@@ -2,7 +2,7 @@
 // Use the published attributes as control points, not the exported file.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const {createHash}=require('node:crypto');
-const {prepare17}=require('./shape-tools.cjs');
+const {preparePointRows}=require('./shape-tools.cjs');
 const {localAnalysis}=require('./local-analysis.cjs');
 const {createEngine}=require('../../apps/sql/native.mts');
 const {createTools}=require('../../apps/shared/data-tools.ts');
@@ -11,7 +11,7 @@ const fixture='72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a'
 const engine=localAnalysis(out,'Carjackings',{fixture,revision:'I §2.3.1 · §3.2–3.3'});
 const {rows,send,open,check,same,arrow}=engine;
 const source=JSON.parse(fs.readFileSync('assets/demo/Carjackings.geojson')).features;
-const csv=Buffer.from(prepare17(source));
+const csv=Buffer.from(preparePointRows(source));
 fs.writeFileSync(path.join(out,'Chicago97.csv'),csv);
 const table=send({op:'open',format:'csv',name:'Chicago97',sizes:[csv.length,0,0,0],
   options:{delimiter:',',id:'ID'}},csv);

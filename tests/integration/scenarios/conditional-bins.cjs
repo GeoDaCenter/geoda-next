@@ -1,6 +1,6 @@
-const {histogram68}=require('./parallel-coordinates.cjs');
-const {setMap43}=require('../spatial-regimes-ui.cjs');
-async function bins130(step,n){
+const {inspectHistogram}=require('./parallel-coordinates.cjs');
+const {setTimeMap}=require('../spatial-regimes-ui.cjs');
+async function inspectConditionalBins(step,n){
   const root=()=>document.querySelector('[data-study=HISTOGRAM]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -28,19 +28,19 @@ async function bins130(step,n){
   await wait(()=>+q('[data-summary130]')?.dataset.summary130===n);
   return all('[data-map130]').map(el=>[+el.dataset.active,+el.dataset.count,+el.querySelector('[data-expected130]').textContent]);
 }
-async function visit130(h){
+async function visitConditionalBins(h){
   await h.load('Oaxaca',570);
-  await h.toolbar(require('./thematic-maps.cjs').axes19,'ppov_20','c_ptot12');
-  const totals=await h.toolbar(setMap43,'ALTID');
+  await h.toolbar(require('./thematic-maps.cjs').selectMapAxes,'ppov_20','c_ptot12');
+  const totals=await h.toolbar(setTimeMap,'ALTID');
   await h.open('HISTOGRAM','Explore');
-  const bins=await h.study(histogram68,0);
+  const bins=await h.study(inspectHistogram,0);
   const out={passed:true,totals,bins};
   for(const [step,n] of [['replace',73],['add',99],['subtract',73],['toggle',99]]){
-    const map=await h.study(bins130,step,n);
+    const map=await h.study(inspectConditionalBins,step,n);
     out[step]={map,keys:await h.selected(n)};
     if(step==='replace'||step==='add')await h.capture(step==='replace'?'second-bin':'both-bins');
   }
   await h.close();
   return out;
 }
-module.exports={visit130};
+module.exports={visitConditionalBins};

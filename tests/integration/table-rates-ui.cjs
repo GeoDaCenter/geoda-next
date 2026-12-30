@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20}=require('./time-groups.cjs');
+const {exerciseTimeEditor}=require('./time-groups.cjs');
 
 // Remain serializable for desktop Table's isolated renderer.
-async function exerciseTable32(){
+async function exerciseTableRates(){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(check,label){
@@ -62,7 +62,7 @@ async function exerciseTable32(){
   await wait(()=>q('[data-preview] tr[aria-selected=true]'),'linked selection');
   return {fixed,fraction,specific,values,headers};
 }
-async function applyTable32(){
+async function applyTableRates(){
   const button=document.querySelector('#tools-apply:enabled');
   if(!button)throw Error('Grouped preview invalidated');
   button.click();
@@ -74,7 +74,7 @@ async function applyTable32(){
   }
   throw Error('Grouped result did not finish saving.');
 }
-async function verifyTable32(){
+async function verifyTableRates(){
   for(let i=0;i<260;i++){
     const groups=document.querySelector('[aria-label="Grouped Variables"]');
     if(groups){
@@ -86,20 +86,20 @@ async function verifyTable32(){
   }
   throw Error('Time editor did not open');
 }
-async function visitTable32(h){
+async function visitTableRates(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  await h.study(exerciseTimeEditor20,['PHA','PTOT']);
+  await h.study(exerciseTimeEditor,['PHA','PTOT']);
   await h.close();
-  const results=await h.table(exerciseTable32);
+  const results=await h.table(exerciseTableRates);
   const selected=await h.selected(1);
   await h.capture('table32');
-  await h.table(applyTable32);
+  await h.table(applyTableRates);
   const saved=await h.selected(1);
   if(selected.join()!==saved.join())throw Error('Selection changed after commit');
   await h.open('timeEditor','Time');
-  const groups=await h.study(verifyTable32);
+  const groups=await h.study(verifyTableRates);
   await h.close();
   return {passed:true,...results,keys:saved,groups};
 }
-module.exports={visitTable32};
+module.exports={visitTableRates};

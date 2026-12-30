@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit70} from './paired-mds.cjs';
-exercise(visit70);
+import {visitPairedMds} from './paired-mds.cjs';
+exercise(visitPairedMds);

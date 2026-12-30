@@ -1,7 +1,7 @@
 // No external requests. A real renderer worker rejects a non-HTTPS source.
 // For the success paths only, the test worker replaces fetch with textbook
 // bytes and invokes the unchanged source-request-worker.js implementation.
-async function drive53(step,text){
+async function driveWebSource(step,text){
   const q=s=>document.querySelector(s);
   const pause=()=>new Promise(r=>setTimeout(r,20));
   async function wait(rule,negative=false){
@@ -83,20 +83,20 @@ async function drive53(step,text){
   throw Error(step);
 }
 
-async function visit53(h){
+async function visitWebDataSources(h){
   await h.load('ItalyBanks',261);
-  const answer={passed:true,transport:'offline fixture',rejected:await h.connect(drive53,'invalid')};
+  const answer={passed:true,transport:'offline fixture',rejected:await h.connect(driveWebSource,'invalid')};
   for(const [type,source,n,key] of [['point','Prim49',9,'1'],['wfs','ChicagoCCA',77,'35']]){
     const sample=await h.fixture(source);
-    const result=await h.connect(drive53,type,sample);
+    const result=await h.connect(driveWebSource,type,sample);
     await h.capture(type,'connect');
-    await h.connect(drive53,'open',n);
+    await h.connect(driveWebSource,'open',n);
     await h.imported?.(n);
-    result.value=await h.table(drive53,'table',key);
+    result.value=await h.table(driveWebSource,'table',key);
     result.keys=await h.selected(1);
     answer[type]=result;
   }
   await h.capture('source');
   return answer;
 }
-module.exports={visit53};
+module.exports={visitWebDataSources};

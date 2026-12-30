@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 from collections import Counter
-from lab import HERE, read, volume1, volume2
+from lab import HERE, read, exploratory_lessons, clustering_lessons
 
 
 def digest(path):
@@ -87,7 +87,7 @@ def check(folder):
             ]
         )
     )
-    observed = volume1(core, reports) + volume2(core, reports)
+    observed = exploratory_lessons(core, reports) + clustering_lessons(core, reports)
     require(len(observed) == len(ids), "Incomplete exercises")
     rejected = []
     for case, actual in zip(catalog, observed):

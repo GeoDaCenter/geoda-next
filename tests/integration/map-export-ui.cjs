@@ -1,6 +1,6 @@
 // Vol I §§4.4, 4.5: verify five natural breaks on the Ceará housing
 // field, edit the last color and navigate without disturbing linked keys.
-async function driveMap33(step,arg){
+async function driveMapExport(step,arg){
   const q=s=>document.querySelector(s);
   const legend=()=>q('.gda-legend[data-map-field="housing"]');
   const items=()=>Array.from(legend()?.querySelectorAll('[data-legend-item]')||[]);
@@ -149,10 +149,10 @@ async function driveMap33(step,arg){
   throw Error('Map action '+step);
 }
 
-async function visitMap33(h){
+async function visitLegendExport(h){
   await h.load('Ceara',184);
-  await h.toolbar(require('./scenarios/thematic-maps.cjs').axes19);
-  const ui=(...args)=>h.toolbar(driveMap33,...args);
+  await h.toolbar(require('./scenarios/thematic-maps.cjs').selectMapAxes);
+  const ui=(...args)=>h.toolbar(driveMapExport,...args);
   const legend=await ui('legend');
   const keys=await h.selected(6);
   await h.capture('mapLegend','toolbar');
@@ -182,11 +182,11 @@ async function visitMap33(h){
   }
   await ui('tool','select');
   await ui('image');
-  await h.image(driveMap33,'configure');
+  await h.image(driveMapExport,'configure');
   await h.capture('imageExport','image');
   const images=[];
   for(const format of ['png','bmp','svg']){
-    const save=()=>h.image(driveMap33,'save',format);
+    const save=()=>h.image(driveMapExport,'save',format);
     const bytes=h.mapDownload?await h.mapDownload(format,save):await save();
     const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     const ppm=Math.round(300/.0254);
@@ -204,8 +204,8 @@ async function visitMap33(h){
     }
     images.push({format,width:900,height:600,dpi:300});
   }
-  await h.image(driveMap33,'close');
+  await h.image(driveMapExport,'close');
   if((await h.selected(6)).join()!==keys.join())throw Error('Export changed selection');
   return {passed:true,legend,keys,cameras,images};
 }
-module.exports={visitMap33,driveMap33};
+module.exports={visitLegendExport,driveMapExport};

@@ -10,11 +10,11 @@
 #include <memory>
 
 using Numbers=std::vector<double>;
-struct Manager35 {
+struct PreviewWeightsManager {
     GalWeight* matrix;
     GalWeight* GetGal(boost::uuids::uuid) {return matrix;}
 };
-struct Check35 {
+struct CheckboxState {
     bool value;
     bool IsChecked() {return value;}
 };
@@ -39,8 +39,8 @@ static void lag(const std::string& name,int rows,GalElement* W,Numbers data,
                 bool not_binary_w,bool standard,bool diagonal,bool median=false){
     Numbers r_data(rows);
     std::vector<bool> undefined(rows,false),r_undefined(rows,false);
-    Check35 a{standard},b{diagonal},c{median};
-    Check35 *m_row_stand=&a,*m_self_neighbor=&b,*m_median_lag=&c;
+    CheckboxState a{standard},b{diagonal},c{median};
+    CheckboxState *m_row_stand=&a,*m_self_neighbor=&b,*m_median_lag=&c;
     // GEODA_LAG
     column(name,r_data,r_undefined);
 }
@@ -54,7 +54,7 @@ static void rate(const std::string& key,int n,Numbers& events,Numbers& populatio
         GalWeight graph;
         graph.gal=W;
         graph.num_obs=n;
-        Manager35 manager{&graph};
+        PreviewWeightsManager manager{&graph};
         if(eb)RateSmoother_SEBS(n,&manager,{},P,E,R,missing);
         else RateSmoother_SRS(n,&manager,{},P,E,R,missing);
         graph.gal=nullptr;

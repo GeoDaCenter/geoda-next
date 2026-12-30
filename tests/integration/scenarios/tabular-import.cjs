@@ -1,4 +1,4 @@
-async function drive65(step,ext){
+async function driveTabularImport(step,ext){
   const q=s=>document.querySelector(s), tick=()=>new Promise(r=>setTimeout(r,25));
   const body=()=>q('tbody[data-epoch]');
   const field=name=>q('button[data-column="'+name+'"]')?.closest('th').dataset.fieldIndex;
@@ -105,22 +105,22 @@ async function drive65(step,ext){
   throw Error(step);
 }
 
-async function visit65(h){
+async function visitTabularImport(h){
   await h.load('ItalyBanks',261);
-  const report={passed:true,legacy:await h.connect(drive65,'open','xls')};
+  const report={passed:true,legacy:await h.connect(driveTabularImport,'open','xls')};
   for(const ext of ['csv','dbf','ods','xlsx']){
-    const before=await h.table(drive65,'before');
-    await h.openLocal(ext,()=>h.connect(drive65,'open',ext));
+    const before=await h.table(driveTabularImport,'before');
+    await h.openLocal(ext,()=>h.connect(driveTabularImport,'open',ext));
     const result=report[ext]={};
-    if(ext!=='csv')result.sheet=await h.csvPreview(drive65,'sheet',ext);
+    if(ext!=='csv')result.sheet=await h.csvPreview(driveTabularImport,'sheet',ext);
     if(ext==='xlsx')await h.capture('worksheet','csv');
-    result.preview=await h.csvPreview(drive65,'types',ext);
+    result.preview=await h.csvPreview(driveTabularImport,'types',ext);
     if(['csv','xlsx'].includes(ext))await h.capture('type'+ext,'csv');
-    await h.csvPreview(drive65,'commit',ext);
-    result.properties=await h.table(drive65,ext==='xlsx'?'points':'table',before);
+    await h.csvPreview(driveTabularImport,'commit',ext);
+    result.properties=await h.table(driveTabularImport,ext==='xlsx'?'points':'table',before);
     result.selected=await h.selected(1);
   }
   await h.capture('typed');
   return report;
 }
-module.exports={visit65};
+module.exports={visitTabularImport};

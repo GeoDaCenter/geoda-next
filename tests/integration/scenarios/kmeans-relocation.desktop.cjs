@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(44,require('./kmeans-relocation.cjs').visit44);
+module.exports=require('../desktop-textbook.mts').default(44,require('./kmeans-relocation.cjs').visitKmeansRelocation);

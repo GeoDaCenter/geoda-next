@@ -6,7 +6,7 @@ const normalized=([x,y])=>[(x+98.552707334)/(98.552707334-93.867426772),
   (mercator(y)+0.3317717022533962)/(0.3317717022533962-0.27675136699219705)];
 const center=([a,b])=>a.map((v,i)=>(v+b[i])/2);
 
-async function setMap43(field){
+async function setTimeMap(field){
   const pick=id=>document.querySelector('#theme-'+id);
   async function wait(test){
     for(let i=0;i<600;i++){
@@ -28,7 +28,7 @@ async function setMap43(field){
   return Array.from(legend().querySelectorAll('[data-count]'),el=>+el.dataset.count);
 }
 
-async function spatialRead43(kind,n){
+async function readSpatialRegimes(kind,n){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const model=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -56,7 +56,7 @@ async function spatialRead43(kind,n){
     f:chow.f,p:chow.p,df:chow.df};
 }
 
-async function webGesture43(phase,[x,y]){
+async function webTimeGesture(phase,[x,y]){
   const node=document.querySelector('.plot.map'),r=node.getBoundingClientRect();
   const [w,h]=node.fit??[r.width,r.height];
   node.dispatchEvent(new PointerEvent('pointer'+phase,{pointerId:43,button:0,
@@ -65,18 +65,18 @@ async function webGesture43(phase,[x,y]){
   if(phase==='up'&&!node.querySelector('.brush'))throw Error('Brush not retained');
 }
 
-async function visitSpatial43(h){
+async function visitSpatialRegimes(h){
   await h.load('Oaxaca',570);
-  await h.toolbar(require('./scenarios/thematic-maps.cjs').axes19,'ppov_20','c_ptot12');
-  const elevation=await h.toolbar(setMap43,'ALTID');
+  await h.toolbar(require('./scenarios/thematic-maps.cjs').selectMapAxes,'ppov_20','c_ptot12');
+  const elevation=await h.toolbar(setTimeMap,'ALTID');
   const figures=[];
-  const pointer=h.mapPointer??webGesture43;
+  const pointer=h.mapPointer??webTimeGesture;
   let previous;
   for(const [i,{figure,rectangle,ids}] of panels.entries()){
     const kind=i<3?'averages':'SCATTER';
     if(i===0||i===3){
       await h.open(kind,'Explore');
-      await h.study(spatialRead43,kind,0);
+      await h.study(readSpatialRegimes,kind,0);
     }
     const box=rectangle.map(normalized),mid=center(box);
     // Same footprint within each series, except for the book's wider
@@ -85,11 +85,11 @@ async function visitSpatial43(h){
     const [start,end]=moving?[previous,mid]:box;
     await pointer('down',start);
     await pointer('move',end);
-    const preview=await h.study(spatialRead43,kind,ids.length);
+    const preview=await h.study(readSpatialRegimes,kind,ids.length);
     await pointer('up',end);
     const keys=await h.selected(ids.length);
     if(keys.join()!==ids.slice().sort().join())throw Error('Wrong polygon IDs '+figure);
-    const stats=await h.study(spatialRead43,kind,ids.length);
+    const stats=await h.study(readSpatialRegimes,kind,ids.length);
     if(JSON.stringify(stats)!==JSON.stringify(preview))throw Error('Preview changed on release '+figure);
     figures.push({figure,moving,preview:preview.n,stats,keys});
     if(i===1||i===4)await h.capture(i===1?'spatial-means':'spatial-regimes');
@@ -98,4 +98,4 @@ async function visitSpatial43(h){
   }
   return {elevation,figures};
 }
-module.exports={visitSpatial43,setMap43,webGesture43,normalized};
+module.exports={visitSpatialRegimes,setTimeMap,webTimeGesture,normalized};

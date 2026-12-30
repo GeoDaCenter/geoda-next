@@ -1,7 +1,7 @@
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import {usePlotText} from './locale.tsx';
 import React from 'react';
-import {PamTrace48} from './ClusterDiagnostics.tsx';
+import {PamTrace} from './ClusterDiagnostics.tsx';
 import { SaveHierarchy } from './HierarchicalClustering.tsx';
 
 export const pamDefaults=(sdoh: boolean)=>({
@@ -41,7 +41,7 @@ type MedianDistances = {
 export type MedoidClusteringResult = {
   sampling: {scores: number[]; method: string; samples: number};
   metrics: {sizes: number[]};
-  pamSteps: React.ComponentProps<typeof PamTrace48>['trace'];
+  pamSteps: React.ComponentProps<typeof PamTrace>['trace'];
   values: number[];
   distances: MedianDistances;
   medoids: number[];
@@ -162,7 +162,7 @@ export function PamSummary({data,result:r,run,selected,onSelect,compute,output}:
 }){
   const t=usePlotText();
   return <>
-    {r.pamSteps&&<PamTrace48 trace={r.pamSteps} keys={data.keys} {...{onSelect,compute}}/>}
+    {r.pamSteps&&<PamTrace trace={r.pamSteps} keys={data.keys} {...{onSelect,compute}}/>}
     {r.sampling&&<details data-search-method={r.sampling.method}>
       <summary>{r.sampling.method==='clara'?'FastCLARA':'FastCLARANS'} · {r.sampling.samples} {t('searches')}</summary>
       {r.sampling.method==='clarans'&&<p>GeoDa’s search score excludes the proposed medoid’s own gain. Final cost and distances use all observations.</p>}

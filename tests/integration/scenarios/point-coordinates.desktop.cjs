@@ -1,7 +1,7 @@
 const {dialog,Menu}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
-const {visit97}=require('./point-coordinates.cjs');
-module.exports=require('../desktop-textbook.mts').default(97,h=>visit97({
+const {visitPointCoordinates}=require('./point-coordinates.cjs');
+module.exports=require('../desktop-textbook.mts').default(97,h=>visitPointCoordinates({
   ...h,async command(id){
     if(id.startsWith('map-'))return h.open(id);
     Menu.getApplicationMenu().getMenuItemById(id).click();

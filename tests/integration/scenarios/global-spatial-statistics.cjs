@@ -1,19 +1,19 @@
-const {visitMoran23}=require('../moran-scatter-plot-ui.cjs');
-const {visitMoran24}=require('../multivariate-moran-ui.cjs');
-const {visitPairs23}=require('../distance-plots-ui.cjs');
-const {exerciseSampling23}=require('../correlogram-sampling-ui.cjs');
+const {visitMoranScatterPlot}=require('../moran-scatter-plot-ui.cjs');
+const {visitMultivariateMoran}=require('../multivariate-moran-ui.cjs');
+const {visitDistancePlots}=require('../distance-plots-ui.cjs');
+const {exerciseCorrelogramSampling}=require('../correlogram-sampling-ui.cjs');
 
-async function visit23(h){
+async function visitGlobalSpatialStatistics(h){
   const r={passed:true};
-  r.moran=await visitMoran23(h);
-  r.extended=await visitMoran24(h);
-  r.pairs=await visitPairs23(h);
+  r.moran=await visitMoranScatterPlot(h);
+  r.extended=await visitMultivariateMoran(h);
+  r.pairs=await visitDistancePlots(h);
   await h.load('ChicagoSDOH',791);
   await h.open('pam','Clusters');
-  r.sampling=await h.study(exerciseSampling23);
+  r.sampling=await h.study(exerciseCorrelogramSampling);
   r.keys=await h.selected(131);
   await h.capture('sampling');
   await h.close();
   return r;
 }
-module.exports={visit23};
+module.exports={visitGlobalSpatialStatistics};

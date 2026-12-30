@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit35} from './neighbor-rates.cjs';
-exercise(visit35);
+import {visitNeighborRates} from './neighbor-rates.cjs';
+exercise(visitNeighborRates);

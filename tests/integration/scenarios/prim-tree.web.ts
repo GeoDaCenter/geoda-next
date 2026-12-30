@@ -1,8 +1,8 @@
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {exercise} from '../web-textbook.ts';
-import {visit49} from './prim-tree.cjs';
+import {visitPrimTree} from './prim-tree.cjs';
 
-exercise((h: LegacyRecord)=>visit49({...h,async open(command: string,title: string){
+exercise((h: LegacyRecord)=>visitPrimTree({...h,async open(command: string,title: string){
   const click=async (selector: string)=>{
     for(let i=0;i<120;i++){
       const element=document.querySelector<HTMLElement>(selector);

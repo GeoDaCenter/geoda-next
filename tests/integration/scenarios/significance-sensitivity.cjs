@@ -1,4 +1,4 @@
-async function sensitivity58(step,arg){
+async function inspectSignificanceSensitivity(step,arg){
   const root=()=>document.querySelector('[data-study=lisa26]');
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root()?.querySelectorAll(s)||[]];
@@ -58,10 +58,10 @@ async function sensitivity58(step,arg){
   await wait(()=>+root()?.dataset.count===n);
   return all('[data-lisa-map=cluster]').map(el=>Array.from(el.querySelectorAll('[data-marked=true]'),p=>+p.dataset.slot));
 }
-async function visit58(h){
+async function visitSignificanceSensitivity(h){
   await h.load('Oaxaca',570);
   await h.open('lisa26','Space');
-  const ui=(step,arg=null)=>h.study(sensitivity58,step,arg);
+  const ui=(step,arg=null)=>h.study(inspectSignificanceSensitivity,step,arg);
   const limited=await ui('infer',999);
   await h.capture('minimum');
   await ui('close');
@@ -92,4 +92,4 @@ async function visit58(h){
   await h.capture('extent');
   return {passed:true,limited,full,compare,linked,applied,retained};
 }
-module.exports={visit58};
+module.exports={visitSignificanceSensitivity};

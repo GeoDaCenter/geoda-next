@@ -306,7 +306,7 @@ impl Data {
             .filter_map(|(i, v)| (*v != 0).then_some(i))
             .collect();
         let ds = self.table.dataset();
-        let current = self.weights22.current();
+        let current = self.weights_manager.current();
         let matrix = current.map(|w| w.topology(ds));
         let active = matrix
             .as_ref()
@@ -319,7 +319,7 @@ impl Data {
         };
         let mut page = render(ds, active, req, current.map(|w| w.id.as_str()), true)?;
         page["revision"] = json!(store.revision().to_string());
-        page["weights"] = json!(self.weights22.active);
+        page["weights"] = json!(self.weights_manager.active);
         page["time"] = json!(self.theme.time);
         Ok(page)
     }

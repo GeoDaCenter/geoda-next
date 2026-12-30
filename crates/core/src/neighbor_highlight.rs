@@ -19,12 +19,12 @@ impl NeighborStyle {
 
 impl Data {
     pub fn neighbor_style(&self) -> Option<NeighborStyle> {
-        self.weights22.active.as_ref().and(self.neighbors)
+        self.weights_manager.active.as_ref().and(self.neighbors)
     }
 
     pub fn neighbor_slots(&self) -> Option<Vec<usize>> {
         self.neighbor_style()?;
-        let active = self.weights22.current()?;
+        let active = self.weights_manager.current()?;
         let selected = &self.table.store;
         if selected.count() == 0 {
             return Some(vec![]);

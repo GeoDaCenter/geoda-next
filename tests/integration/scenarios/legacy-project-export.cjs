@@ -1,11 +1,11 @@
-const {open114}=require('./classification-cross-tab.cjs');
-const {axes19}=require('./thematic-maps.cjs');
-const {edit98}=require('./legacy-classifications.cjs');
-const {exerciseLegend19}=require('../category-map.cjs');
+const {openClassificationTable}=require('./classification-cross-tab.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
+const {editLegacyClassifications}=require('./legacy-classifications.cjs');
+const {exerciseLegend}=require('../category-map.cjs');
 const {xml}=require('../../reference/legacy-classifications.json');
-const {paired102}=require('./legacy-project-import.cjs');
+const {driveProjectPairing}=require('./legacy-project-import.cjs');
 
-async function save118(){
+async function saveLegacyProject(){
   const q=s=>document.querySelector('[data-project118] '+s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(fn){
@@ -41,35 +41,35 @@ async function save118(){
   }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=link}
 }
 
-async function choose118(){
+async function chooseProjectFields(){
   const el=document.querySelector('#classic-choice');
   const items=Array.from(el.options,o=>o.textContent);
   el.value='1';el.dispatchEvent(new Event('change',{bubbles:true}));
   return items;
 }
 
-async function visit118(h,data){
-  await h.connect(open114);
+async function visitLegacyProjectExport(h,data){
+  await h.connect(openClassificationTable);
   if(h.imported)await h.imported(184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('map-custom-edit','Map');
-  const copy=await h.study(edit98,'copy',xml.replace('>sanitation<','>infra<'));
+  const copy=await h.study(editLegacyClassifications,'copy',xml.replace('>sanitation<','>infra<'));
   const first=await h.selected(1);
   await h.close();
   await h.open('map-project118','File');
-  const save=()=>h.study(save118);
-  const saved=await (h.export98?h.export98(save):save());
+  const save=()=>h.study(saveLegacyProject);
+  const saved=await (h.exportLegacyProject?h.exportLegacyProject(save):save());
   await h.capture('profiles');
   await h.close();
   await h.load('Guerry',85);
-  await h.connect(paired102,'preview',saved.xml,data);
-  const items=await h.connect(choose118);
+  await h.connect(driveProjectPairing,'preview',saved.xml,data);
+  const items=await h.connect(chooseProjectFields);
   await h.capture('restore','connect');
-  await h.connect(paired102,'load','custom:IBEU & Services 2');
+  await h.connect(driveProjectPairing,'load','custom:IBEU & Services 2');
   if(h.imported)await h.imported(184);
-  await h.toolbar(axes19);
-  const last=await h.toolbar(exerciseLegend19,'custom:IBEU & Services 2','infra',0);
+  await h.toolbar(selectMapAxes);
+  const last=await h.toolbar(exerciseLegend,'custom:IBEU & Services 2','infra',0);
   last.keys=await h.selected(16);
   return {passed:true,copy,first,saved,items,last};
 }
-module.exports={visit118};
+module.exports={visitLegacyProjectExport};

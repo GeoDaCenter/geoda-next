@@ -3,7 +3,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useSeed} from './useSeed.ts';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 import {layout} from './ConnectivityHistogram.tsx';
 import {useMapBrush} from './Brush.tsx';
 import {screen,levels} from './local-inference.ts';
@@ -24,7 +24,7 @@ const style=`
 `;
 const mode=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 
-function Map70({data,fit,view,selected,onSelect,onPreview,onCancel}: {
+function PairedMapPanel({data,fit,view,selected,onSelect,onPreview,onCancel}: {
   data: PairedMapData;
   fit: PairedMapFit;
   view: PairedMapView;
@@ -122,7 +122,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
     try{
       if(local){
         if(!seed.trim()||!Number.isSafeInteger(+seed)||+seed<0)throw Error('Enter a nonnegative integer seed.');
-        const params={kind:'lisa26',fields:[field],permutations:count,seed:fixed?+seed:randomSeed128(),ranges:+ranges,standard:true,medianAxes:'legacy'};
+        const params={kind:'lisa26',fields:[field],permutations:count,seed:fixed?+seed:randomSeed(),ranges:+ranges,standard:true,medianAxes:'legacy'};
         const lisa=await run({model:'weights22',options:{name,action:'lisa',params}});
         setFit({field,lisa:lisa as PairedMapFit["lisa"]});
       }else{
@@ -164,7 +164,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
     </>}
     <div className={open&&view?'linked70':undefined}>
       <div>{children}</div>
-      {open&&view&&fit&&<Map70 {...{data,fit,view,selected,onSelect,onPreview,onCancel}}/>}
+      {open&&view&&fit&&<PairedMapPanel {...{data,fit,view,selected,onSelect,onPreview,onCancel}}/>}
     </div>
     {open&&view&&<div className="legend70">{view.rows.map(({label,color,i}: { label: string; color: string; i: number })=>{
       const slots=view.classes.flatMap((v: number,j: number)=>v===i?[j]:[]);

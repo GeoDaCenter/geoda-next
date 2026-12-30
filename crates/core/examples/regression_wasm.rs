@@ -5,9 +5,9 @@ mod baseline;
 
 #[no_mangle]
 pub extern "C" fn regression_baseline() -> u32 {
-    assert_eq!(baseline::phase2(), 14);
+    assert_eq!(baseline::spatial_estimators(), 14);
     assert_eq!(baseline::gmm(), 26);
-    assert_eq!(baseline::phase5(), 33);
+    assert_eq!(baseline::regimes_and_panels(), 33);
     assert_eq!(baseline::extended(), 143);
     baseline::parity();
     baseline::simulation();

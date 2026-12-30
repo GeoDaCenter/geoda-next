@@ -211,7 +211,7 @@ def complete(out):
     print('PASS M9. Starting M10 parameter sensitivity.')
 
 
-def require_m9(out):
+def require_chapter_walkthroughs(out):
     require(out)
     m=read(out/'m9.json')
     check(m['stage']=='M9' and m['passed'] and len(m['evidence'])==11,'M9 required')
@@ -221,7 +221,7 @@ def require_m9(out):
 
 
 def advance(out):
-    require_m9(out)
+    require_chapter_walkthroughs(out)
     reports = [read(out/(name+'-sensitivity.json')) for name in ('native','web')]
     check(reports[0]['windows']==2 and reports[1]['worker']['wasm'] and reports[1]['worker']['dedicated'],
           'sensitivity hosts')
@@ -251,4 +251,4 @@ def advance(out):
 
 if __name__=='__main__':
     out=Path(sys.argv[1])
-    {'verify':accept,'finish':complete,'require':require_m9,'advance':advance}[sys.argv[2]](out)
+    {'verify':accept,'finish':complete,'require':require_chapter_walkthroughs,'advance':advance}[sys.argv[2]](out)

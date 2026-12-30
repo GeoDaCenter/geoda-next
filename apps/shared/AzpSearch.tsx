@@ -60,13 +60,13 @@ type AzpSearchStartItem = LegacyRecord & {
 
 
 const n=(v: number)=>v.toFixed(4);
-export const autoTabu59=(rows: number,k: number)=>Math.max(10,Math.floor(rows/Math.max(2,+k||2)));
-export function prepareSearch59(opts: AzpSearchOpts,rows: number,params: Record<string,string|number>,schc: boolean,settings: AzpSearchSettings){
+export const defaultTabuLength=(rows: number,k: number)=>Math.max(10,Math.floor(rows/Math.max(2,+k||2)));
+export function prepareSearchOptions(opts: AzpSearchOpts,rows: number,params: Record<string,string|number>,schc: boolean,settings: AzpSearchSettings){
   const auto=params.search==='tabu' && params.iterations==='';
   return {...opts,statistics:true,searchTrace:settings.trace,
     ...(params.search==='sa'&&settings.serial?{serialSa:true}:{}),
     seed:settings.seeded?opts.seed:Math.floor(Math.random()*2147483647),
-    iterations:auto?autoTabu59(rows,opts.k):opts.iterations,
+    iterations:auto?defaultTabuLength(rows,opts.k):opts.iterations,
     ...(schc?{initialSchc:true}:{})};
 }
 

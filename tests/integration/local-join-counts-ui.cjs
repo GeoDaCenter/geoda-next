@@ -1,5 +1,5 @@
 // The same function executes inside each Electron study and Web floating view.
-async function exerciseLisa29(kind,expected){
+async function exerciseLocalJoinCounts(kind,expected){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -70,7 +70,7 @@ async function exerciseLisa29(kind,expected){
   await wait(()=>+root()?.dataset.count===selected,'Select cores');
   return {passed:true,fields,counts,cuts,sites,seed,breaks,names,selected};
 }
-async function visitLisa29(h){
+async function visitJoinCountMaps(h){
   await h.load('ChicagoSDOH',791);
   const r={passed:true};
   for(const [kind,tag,expected] of [
@@ -82,11 +82,11 @@ async function visitLisa29(h){
     ['quantileMulti','quantileMulti',{fields:['ChldPvt14','EP_CROWD','EP_UNINSUR'],at:[5,5,5],sites:19,n:8}]
   ]){
     await h.open(kind,'Space');
-    const report=await h.study(exerciseLisa29,kind,expected);
+    const report=await h.study(exerciseLocalJoinCounts,kind,expected);
     r[tag]={...report,keys:await h.selected(report.selected)};
     await h.capture(tag);
     await h.close();
   }
   return r;
 }
-module.exports={visitLisa29};
+module.exports={visitJoinCountMaps};

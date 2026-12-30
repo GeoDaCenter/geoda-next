@@ -1,4 +1,4 @@
-async function inspect66(step){
+async function inspectMdsFit(step){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   async function wait(test){
@@ -69,15 +69,15 @@ async function inspect66(step){
   q('.fit66').scrollIntoView({block:'center'});
   return {last,first,intermediate,chosen,invalid,recovered:pair()};
 }
-async function visit66(h){
+async function visitMdsFit(h){
   await h.load('ItalyBanks',261);
   await h.open('mds','Clusters');
-  const power=await h.study(inspect66,'power');
+  const power=await h.study(inspectMdsFit,'power');
   const keys=await h.selected(2);
   await h.capture('gram');
-  const euclidean=await h.study(inspect66,'euclidean');
+  const euclidean=await h.study(inspectMdsFit,'euclidean');
   await h.capture('majorize');
-  const manhattan=await h.study(inspect66,'manhattan');
+  const manhattan=await h.study(inspectMdsFit,'manhattan');
   return {passed:true,power,keys,euclidean,manhattan,after:await h.selected(2)};
 }
-module.exports={visit66};
+module.exports={visitMdsFit};

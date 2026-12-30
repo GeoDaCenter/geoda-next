@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit59} from './azp-search.cjs';
-exercise(visit59);
+import {visitAzpSearch} from './azp-search.cjs';
+exercise(visitAzpSearch);

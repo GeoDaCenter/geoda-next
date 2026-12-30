@@ -22,7 +22,7 @@ if (multi && process.env.GEODA_ALLOW_24_WINDOWS !== '1')
 const fallback = process.argv.includes('--fallback');
 const project = process.argv.includes('--project');
 const layers = process.argv.includes('--layers');
-const m3 = process.argv.includes('--m3');
+const layerChecks = process.argv.includes('--m3');
 const weights = process.argv.includes('--weights');
 const spatial = process.argv.includes('--spatial');
 const ols = process.argv.includes('--ols');
@@ -33,25 +33,25 @@ const dense = process.argv.includes('--dense-plots');
 const plotSuite = dense || process.argv.includes('--plots');
 const classroom = process.argv.includes('--classroom');
 const chapters = process.argv.includes('--chapter-ui');
-const data14 = process.argv.includes('--data14');
-const data15 = process.argv.includes('--data15');
-const large15 = process.argv.includes('--large15');
-const selection16 = process.argv.includes('--selection16');
-const association18=process.argv.includes('--association18');
-const rates19=process.argv.includes('--rates19');
-const multivariate20=process.argv.includes('--multivariate20');
-const weights22=process.argv.includes('--weights22');
-if ((weights22 || rates19 || multivariate20) && (sustained || process.env.GEODA_HEADLESS!=='1'))
+const dataManagerChecks = process.argv.includes('--data14');
+const spatialOperationChecks = process.argv.includes('--data15');
+const largeLayerChecks = process.argv.includes('--large15');
+const selectionChecks = process.argv.includes('--selection16');
+const associationChecks=process.argv.includes('--association18');
+const rateChecks=process.argv.includes('--rates19');
+const multivariateChecks=process.argv.includes('--multivariate20');
+const weightsChecks=process.argv.includes('--weights22');
+if ((weightsChecks || rateChecks || multivariateChecks) && (sustained || process.env.GEODA_HEADLESS!=='1'))
   throw Error('Chapter UI checks run headlessly. Set GEODA_HEADLESS=1.');
 const book=webVisit(process.argv)??0;
 if(book && (sustained || capacity || process.env.GEODA_HEADLESS!=='1'))
   throw Error('Use GEODA_HEADLESS=1 for chapter tests, without performance flags.');
 const cycles=[141,510].includes(book)?lessonCycles(process.env.GEODA_LESSON_CYCLES):0;
-const book17=book || weights22 || multivariate20 || rates19 || association18;
-const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
+const classroomChecks=book || weightsChecks || multivariateChecks || rateChecks || associationChecks;
+const sql = classroomChecks || selectionChecks || largeLayerChecks || spatialOperationChecks || dataManagerChecks || process.argv.includes('--sql13');
 const entry = book ? 'scenarios/'+scenarioName(book)+'.web' :
-  weights22 ? 'web-weights' : multivariate20 ? 'web-multivariate' :
-  rates19 ? 'web-rates' : association18 ? 'web-association' :
+  weightsChecks ? 'web-weights' : multivariateChecks ? 'web-multivariate' :
+  rateChecks ? 'web-rates' : associationChecks ? 'web-association' :
   sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
@@ -86,14 +86,14 @@ const bundle = esbuild.buildSync({
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? plan(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
-    GEODA_DATA15: JSON.stringify(data15),
-    GEODA_SELECTION16: JSON.stringify(selection16),
-    GEODA_LARGE15: JSON.stringify(large15),
-    GEODA_DATA14: JSON.stringify(data14),
-    GEODA_SQL13: JSON.stringify(sql),
-    GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
+    GEODA_SPATIAL_OPERATIONS: JSON.stringify(spatialOperationChecks),
+    GEODA_SELECTION_TOOLS: JSON.stringify(selectionChecks),
+    GEODA_LARGE_LAYER: JSON.stringify(largeLayerChecks),
+    GEODA_DATA_MANAGER: JSON.stringify(dataManagerChecks),
+    GEODA_SQL: JSON.stringify(sql),
+    GEODA_BRUSH_GESTURES: JSON.stringify(process.argv.includes("--brush12")),
     GEODA_MAP_PIXELS: JSON.stringify(process.argv.includes('--map-pixels')),
-    GEODA_M3: JSON.stringify(m3),
+    GEODA_LAYER_ROUNDTRIP: JSON.stringify(layerChecks),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
     GEODA_LISA_MAP: JSON.stringify(process.env.GEODA_LISA_MAP||''),
@@ -101,7 +101,7 @@ const bundle = esbuild.buildSync({
     GEODA_RAPID: JSON.stringify(process.env.GEODA_RAPID==="1"),
     GEODA_TEST_TILES: JSON.stringify(process.env.GEODA_TEST_TILES==="1"),
     GEODA_HETERO: JSON.stringify(multi && process.env.GEODA_HETERO === '1'),
-    GEODA_M9: JSON.stringify(process.argv.includes('--box-lesson')),
+    GEODA_BOX_LESSON: JSON.stringify(process.argv.includes('--box-lesson')),
     GEODA_GPU_TIMING: JSON.stringify(multi && process.env.GEODA_GPU_TIMING === '1'),
     GEODA_PIXEL_CHECK: JSON.stringify(multi && process.env.GEODA_PIXEL_CHECK === '1'),
     GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
@@ -180,15 +180,15 @@ if (sql) {
   };
   for(const name of projects[book]||[])
     files.set('/'+name,fs.readFileSync(path.join(path.dirname(output),name)));
-  if (data15) files.set('/native15.gdan', fs.readFileSync(path.join(path.dirname(output),'native15.gdan')));
-  if (selection16) {
+  if (spatialOperationChecks) files.set('/native15.gdan', fs.readFileSync(path.join(path.dirname(output),'native15.gdan')));
+  if (selectionChecks) {
     files.set('/native16.gdan',fs.readFileSync(path.join(path.dirname(output),'native16.gdan')));
     files.set('/Carjackings.geojson',fs.readFileSync(build+'Carjackings.geojson'));
   }
-  if (large15) files.set('/large15.gdan', fs.readFileSync(path.join(path.dirname(output),'large15.gdan')));
-  if (data14) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
+  if (largeLayerChecks) files.set('/large15.gdan', fs.readFileSync(path.join(path.dirname(output),'large15.gdan')));
+  if (dataManagerChecks) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
   files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
-  if (!weights22 && !association18 && !rates19 && !multivariate20 && !(book>=20)) for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
+  if (!weightsChecks && !associationChecks && !rateChecks && !multivariateChecks && !(book>=20)) for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
     files.set('/'+file,fs.readFileSync(file==='Chicago.geojson'?build+file:path.join(path.dirname(output),file)));
   }
 }
@@ -209,7 +209,7 @@ if (ml) {
 }
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
 for(const file of ['maplibre-gl-csp.js','maplibre-gl-csp-worker.js'])files.set('/'+file,fs.readFileSync(build+file));
-if (chapters || book17) {
+if (chapters || classroomChecks) {
   for (const name of Object.keys(samples)) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
 }
 if (models) for (const sample of ['grid','panel']) {
@@ -219,7 +219,7 @@ if (models) for (const sample of ['grid','panel']) {
 if (chapters || models || plotSuite) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
 if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));
-if (m3) {
+if (layerChecks) {
   for (const input of ['desktop.gdan', 'Guerry-points.csv'])
     files.set('/' + input, fs.readFileSync(path.join(path.dirname(output), input)));
 }
@@ -265,7 +265,7 @@ const server = http.createServer((req, res) => {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > (m3 || chapters || book===138 || book===341 ? 16e6 : 2e6)) req.destroy();
+      if (size > (layerChecks || chapters || book===138 || book===341 ? 16e6 : 2e6)) req.destroy();
       else chunks.push(c);
     });
     req.on('end', () => {
@@ -288,7 +288,7 @@ const server = http.createServer((req, res) => {
           fs.writeFileSync(path.join(path.dirname(output),'web138.gda'),Buffer.from(result.db,'base64'));
           delete result.db;
         }
-        if (m3) {
+        if (layerChecks) {
           fs.writeFileSync(path.join(path.dirname(output), 'web.gdan'), result.text);
           delete result.text;
         }
@@ -299,7 +299,7 @@ const server = http.createServer((req, res) => {
             ? [result.frames, result.samples.length, result.visible, result.worker]
             : sql || chapters || classroom || plotSuite || ml || weights || spatial || ols || models || clusterScale
             ? Object.keys(result)
-            : m3 || process.argv.includes('--box-lesson')
+            : layerChecks || process.argv.includes('--box-lesson')
             ? Object.keys(result.records)
             : layers || capacity || fallback || project
             ? result

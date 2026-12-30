@@ -1,11 +1,11 @@
-const {visitRates32}=require('../rate-options-ui.cjs');
-const {visitPlots32}=require('../plot-options-ui.cjs');
-const {visitEmbedding32}=require('../embedding-weights-ui.cjs');
-async function visit30(h) {
+const {visitRateOptions}=require('../rate-options-ui.cjs');
+const {visitPlotOptions}=require('../plot-options-ui.cjs');
+const {visitEmbeddingWeights}=require('../embedding-weights-ui.cjs');
+async function visitPlotAndRateOptions(h) {
   const result={passed:true};
-  result.rates=await visitRates32(h);
-  result.plots=await visitPlots32(h);
-  result.embedding=await visitEmbedding32(h);
+  result.rates=await visitRateOptions(h);
+  result.plots=await visitPlotOptions(h);
+  result.embedding=await visitEmbeddingWeights(h);
   return result;
 }
-module.exports={visit30};
+module.exports={visitPlotAndRateOptions};

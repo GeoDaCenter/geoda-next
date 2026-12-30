@@ -63,7 +63,8 @@ enum Request {
         k: usize,
         index: usize,
     },
-    Weights22 {edit: crate::weights_manager::Edit},
+    #[serde(rename = "weights22")]
+    EditWeights {edit: crate::weights_manager::Edit},
     Time {
         edit: crate::time_groups::Edit,
     },
@@ -293,8 +294,8 @@ impl Workspace {
                     k,
                     index,
                 } => d.select_legend(&base, &field, &method, k, index)?,
-                Request::Weights22 { edit } => {
-                    d.weights22.apply(d.table.dataset(),edit)?;
+                Request::EditWeights { edit } => {
+                    d.weights_manager.apply(d.table.dataset(),edit)?;
                     changed_scene = true;
                 }
                 Request::Time { edit } => {

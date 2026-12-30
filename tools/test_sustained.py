@@ -145,11 +145,11 @@ class Measurement(unittest.TestCase):
                 distinct(range(23), broken)
 
     def test_m8_budget_regressions(self):
-        from m8_gate import limits, check_results, M7, read
+        from m8_gate import limits, check_results, CLASSROOM_REPORT, read
         ok = dict(p95=14, skipped=0, delivered=10800, finalMs=15, brushMiB=490)
         both = dict(desktop=ok, web=ok)
         repeats = dict(desktop=dict(ok, p95=7), web=ok)
-        prior = read(M7)
+        prior = read(CLASSROOM_REPORT)
         control = dict(allInputsMs=dict(p95=33))
         check_results(both, repeats, control, prior)
         for bad in (dict(p95=23), dict(skipped=109, delivered=10691), dict(finalMs=101)):

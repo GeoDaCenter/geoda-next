@@ -5,11 +5,11 @@ import type {LegacyRecord} from '../../apps/shared/types.ts';
 import {mount} from '../../apps/web/app.tsx';
 
 
-type WebRates19FeatureItem = LegacyRecord & {
+type RateFeature = LegacyRecord & {
   properties: number;
 };
 
-type WebRates19RowItem = LegacyRecord & {
+type RateRow = LegacyRecord & {
   code7: number;
   mun_name: string;
 };
@@ -52,8 +52,8 @@ function context(el: HTMLElement){
 }
 async function run(ctx: BrowserContext){
   const data=await (await fetch('/Ceara.geojson')).json();
-  const rows=data.features.map((f: WebRates19FeatureItem)=>f.properties);
-  const keys=rows.map((r: WebRates19RowItem)=>String(r.code7));
+  const rows=data.features.map((f: RateFeature)=>f.properties);
+  const keys=rows.map((r: RateRow)=>String(r.code7));
   await menu('Sample Data','Ceara');
   await wait(()=>ctx.state().scene.rowCount===184,'Ceara');
   await ctx.settled();
@@ -118,7 +118,7 @@ async function run(ctx: BrowserContext){
   await click('#brush-menu summary');
   await click('#rates-risk');
   const risk=await calculate('risk','R_EXCESS',[0,104,71,5,3,1]);
-  const quixere=rows.findIndex((r: WebRates19RowItem)=>r.mun_name==='Quixeré');
+  const quixere=rows.findIndex((r: RateRow)=>r.mun_name==='Quixeré');
   await click('[data-group="5"]');
   await selected([quixere]);
   check(+risk[quixere].toFixed(2)===4.34,'Quixeré risk');
@@ -136,7 +136,7 @@ async function run(ctx: BrowserContext){
   await click('[data-rate-slot] button');
   await selected([small[0]]);
   await set('[data-rate-sort]','large');
-  check(+q('[data-rate-slot]').dataset.rateSlot! ===rows.findIndex((r: WebRates19RowItem)=>r.mun_name==='Fortaleza'),'Largest area');
+  check(+q('[data-rate-slot]').dataset.rateSlot! ===rows.findIndex((r: RateRow)=>r.mun_name==='Fortaleza'),'Largest area');
   await save();
   await selected([small[0]]);
   await menu('Table','table-calculate');

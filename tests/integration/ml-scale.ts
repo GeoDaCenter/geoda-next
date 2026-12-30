@@ -5,9 +5,9 @@ async function run() {
   const core = await connect();
   const recipe: Record<string, Record<string, unknown>> = await (await fetch('./study.json')).json();
   const file = new File([await (await fetch('./rook.geojson')).blob()], 'rook.geojson');
-  const t0 = performance.now();
+  const openStartedAt = performance.now();
   const { epoch, scene } = await core.open([file]);
-  const openMs = performance.now() - t0;
+  const openMs = performance.now() - openStartedAt;
   const hashes: Record<string,string> = {},
     timeMs: Record<string,number> = {};
   for (const [key, spec] of Object.entries(recipe)) {

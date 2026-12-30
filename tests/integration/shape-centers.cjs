@@ -18,7 +18,7 @@ const geometry=method=>({model:'geometry',method,options:{epsg:3435,precise:true
 const page=(start,limit)=>({model:'geometry',method:'attributes',options:{start,limit}});
 const data={model:'data',geometry:true};
 async function main(){
-  const {shapeFile93}=await import('../../apps/shared/shapefile.ts');
+  const {createShapefile}=await import('../../apps/shared/shapefile.ts');
   const base=engine('ChicagoCCA');
   const {mean,centroid}=base.check('ShapeCenters93',{mean:geometry('mean'),centroid:geometry('centroid'),rows:page(0,77)});
   const coordinates=areas.map((f,i)=>[+f.id,f.properties.community,...mean.points[i],...centroid.points[i]]);
@@ -27,7 +27,7 @@ async function main(){
   const files={},negative=[];
   async function write(e,obs){
     const name=obs.method;
-    const file=await shapeFile93(obs,e.run,name+'.shp');
+    const file=await createShapefile(obs,e.run,name+'.shp');
     assert.equal(file.name,name);
     const {fields,...parts}=await readShapeZip(file.bytes);
     const seq=['shp','dbf','prj','cpg'].map(k=>parts[k]);
@@ -43,11 +43,11 @@ async function main(){
     files[name]={fields:rows.fields.length,count:obs.keys.length,epsg:replay.epsg,kind:cells?'Polygon':'Point'};
   }
   for(const [label,fn,pattern] of [
-    ['empty name',()=>shapeFile93(mean,base.run,'.zip'),/file name/],
-    ['path',()=>shapeFile93(mean,base.run,'../file'),/file name/],
-    ['stale key',()=>shapeFile93(mean,s=>({...base.run(s),keys:['stale']}),'mean'),/source changed/],
-    ['truncated',()=>shapeFile93({...mean,points:mean.points.slice(1)},base.run,'missing'),/complete/],
-    ['too many fields',()=>shapeFile93({...mean,columns:Array(512).fill('x')},base.run,'wide'),/511/]
+    ['empty name',()=>createShapefile(mean,base.run,'.zip'),/file name/],
+    ['path',()=>createShapefile(mean,base.run,'../file'),/file name/],
+    ['stale key',()=>createShapefile(mean,s=>({...base.run(s),keys:['stale']}),'mean'),/source changed/],
+    ['truncated',()=>createShapefile({...mean,points:mean.points.slice(1)},base.run,'missing'),/complete/],
+    ['too many fields',()=>createShapefile({...mean,columns:Array(512).fill('x')},base.run,'wide'),/511/]
   ]){
     await assert.rejects(fn,pattern);negative.push(label);
   }

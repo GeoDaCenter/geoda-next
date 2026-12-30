@@ -41,8 +41,8 @@ def compare(m,u):
           and all(distance(k,closest(k)[0])>73 for k in m['isolated']),'isolates stay missing')
     check(u['linked']==sorted(six) and u['support']==sorted(seven) and u['after']==['1'] and
           u['neighbor']==['95'],'source keys and zero-weight support')
-    n95=[rows[j]['SERV_16'] for j in closest('95')[:6] if distance('95',j)<=73]
-    check(close(u['selectedLag'],fsum(n95)/len(n95)) and close(m['selectedLag'],u['selectedLag']),'selected row')
+    selected_neighbor_values=[rows[j]['SERV_16'] for j in closest('95')[:6] if distance('95',j)<=73]
+    check(close(u['selectedLag'],fsum(selected_neighbor_values)/len(selected_neighbor_values)) and close(m['selectedLag'],u['selectedLag']),'selected row')
     periods=[fsum(rows[j]['SERV_'+str(t)]/d[j] for j in six) for t in range(11,18)]
     check(len(m['periods'])==7 and all(map(close,m['periods'],periods)),'year-specific potential')
     y={i:r['SERV_16'] for i,r in rows.items()}

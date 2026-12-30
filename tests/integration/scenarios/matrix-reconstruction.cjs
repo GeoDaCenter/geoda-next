@@ -1,4 +1,4 @@
-async function inspect62(step){
+async function inspectMatrixReconstruction(step){
   const q=s=>document.querySelector(s);
   const all=s=>[...document.querySelectorAll(s)];
   const pause=()=>new Promise(r=>setTimeout(r,20));
@@ -67,14 +67,14 @@ async function inspect62(step){
   const blocked=!!q('.factors62 [role=alert]')&&q('[data-link62]').disabled&&!q('[data-summary62]');
   return {full,blocked};
 }
-async function visit62(h){
+async function visitMatrixReconstruction(h){
   await h.load('ItalyBanks',261);
   await h.open('pca','Clusters');
-  const demo=await h.study(inspect62,'start');
+  const demo=await h.study(inspectMatrixReconstruction,'start');
   await h.capture('eigenvector');
-  const inspected=await h.study(inspect62,'inspect');
+  const inspected=await h.study(inspectMatrixReconstruction,'inspect');
   const keys=await h.selected(1);
   await h.capture('reconstruction');
-  return {passed:true,demo,keys,...inspected,...await h.study(inspect62,'finish')};
+  return {passed:true,demo,keys,...inspected,...await h.study(inspectMatrixReconstruction,'finish')};
 }
-module.exports={visit62};
+module.exports={visitMatrixReconstruction};

@@ -1,13 +1,13 @@
 // Shared GUI exercises for the toolbar (CSV) and Table (Tools > Shape).
-// prepare17() generates the CSV from the published sample's attributes.
+// preparePointRows() generates the CSV from the published sample's attributes.
 // All functions run unchanged on both hosts. Deliberately use explicit IDs.
-function prepare17(features) {
+function preparePointRows(features) {
   const quote=value=>value==null?'':'"'+String(value).replaceAll('"','""')+'"';
   const columns=Object.keys(features[0].properties).filter(k=>k!=='CODE_DE');
   return [columns.map(quote).join(','),...features.map(f=>columns.map(k=>quote(f.properties[k])).join(','))].join('\n')+'\n';
 }
 
-async function csvTable17() {
+async function makeCsvTable() {
   const q=selector=>document.querySelector(selector);
   const pause=()=>new Promise(resolve=>setTimeout(resolve,20));
   for(let i=0;i<350 && !q('#csv-import');i++) await pause();
@@ -25,7 +25,7 @@ async function csvTable17() {
 
 // Use tableTool('points'|'grid') or Web Tools > Shape menu first. Run with
 // 'points' on the imported table, then 'grid' on the Chicago_CCA sample.
-async function shape17(kind) {
+async function driveShapeTools(kind) {
   const q=selector=>document.querySelector(selector);
   const wait=async (check,step)=>{
     for(let i=0;i<450;i++){
@@ -62,4 +62,4 @@ async function shape17(kind) {
      (keys.length!==50 || keys.some((k,i)=>k!==String(i+1)))) throw Error(kind+' result keys');
   return {settings,keys,name:q('.grid-heading h1').textContent};
 }
-module.exports={prepare17,csvTable17,shape17};
+module.exports={preparePointRows,makeCsvTable,driveShapeTools};

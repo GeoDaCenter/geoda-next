@@ -5,7 +5,7 @@ const {check,send,write,run}=engine;
 const close=(a,b)=>assert(Number.isFinite(a)&&Math.abs(a-b)<1e-11,a+' vs '+b);
 const canonical=v=>v.map(g=>v.indexOf(g));
 (async()=>{
-  const {information139}=await import('../../apps/shared/mutualInformation.ts');
+  const {mutualInformation}=await import('../../apps/shared/mutualInformation.ts');
   const specs=Object.fromEntries(Object.keys(ref.pairs).map(key=>{
     const [origin,target]=key.split('-');
     return [key,{model:'cluster_tool',method:'validity22',x:ref.fields,options:{origin,target,k:12}}];
@@ -15,11 +15,11 @@ const canonical=v=>v.map(g=>v.indexOf(g));
     const [a,b]=name.split('-'),x=r.origin.values,y=r.target.values;
     assert.deepEqual(canonical(x),canonical(ref.cases[a].labels));
     assert.deepEqual(canonical(y),canonical(ref.cases[b].labels));
-    const c=r.comparison,model=information139(c.counts),bits=information139(c.counts,true);
+    const c=r.comparison,model=mutualInformation(c.counts),bits=mutualInformation(c.counts,true);
     close(model.mi,c.mi);close(bits.mi*Math.LN2,c.mi);close(model.nid,bits.nid);
     close(model.nid,c.nid);close(c.nid,ref.pairs[name].nid);
     close(model.h[0],c.entropy[0]);close(model.h[1],c.entropy[1]);
-    const swap=information139(c.counts[0].map((_,j)=>c.counts.map(v=>v[j])));
+    const swap=mutualInformation(c.counts[0].map((_,j)=>c.counts.map(v=>v[j])));
     close(swap.nid,c.nid);
     const chosen=[];
     if(name==='kmeans-skater'||name==='schc-redcap'){
@@ -38,10 +38,10 @@ const canonical=v=>v.map(g=>v.indexOf(g));
   }
   const ranking=Object.keys(pairs).sort((a,b)=>pairs[a].nid-pairs[b].nid);
   console.log(ranking);
-  close(information139([[3,0],[0,2]]).nid,0);
-  close(information139([[2,2],[1,1]]).nid,1);
-  close(information139([[4]]).nid,0);
-  assert.throws(()=>information139([[4,0],[3,0]]),/Empty/);
-  assert.throws(()=>information139([[2],[2,1]]),/rectangular/);
+  close(mutualInformation([[3,0],[0,2]]).nid,0);
+  close(mutualInformation([[2,2],[1,1]]).nid,1);
+  close(mutualInformation([[4]]).nid,0);
+  assert.throws(()=>mutualInformation([[4,0],[3,0]]),/Empty/);
+  assert.throws(()=>mutualInformation([[2],[2,1]]),/rectangular/);
   write('information139',{fixture:ref.sha256,pairs,ranking});
 })();

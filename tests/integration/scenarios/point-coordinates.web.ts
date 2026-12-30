@@ -1,6 +1,6 @@
 import {exercise} from '../web-textbook.ts';
-import {visit97} from './point-coordinates.cjs';
-exercise(h=>visit97({...h,file:(_: unknown,run: () => unknown)=>run(),async command(id: string){
+import {visitPointCoordinates} from './point-coordinates.cjs';
+exercise(h=>visitPointCoordinates({...h,file:(_: unknown,run: () => unknown)=>run(),async command(id: string){
   async function click(sel: string){
     for(let i=0;i<300;i++){
       const el=document.querySelector<HTMLElement>(sel);

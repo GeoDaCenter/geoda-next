@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import ts from 'typescript';
 import {buildSync} from 'esbuild';
 import {createRequire} from 'node:module';
 import {checkTypeScript} from '../../tools/check-typescript.mts';
@@ -31,6 +32,37 @@ test('Application modules and integration scenarios have descriptive filenames',
     else assert.ok(entries.has(name+'.web.ts'), name);
   }
   assert.throws(() => scenarioName(-1), /Unknown integration scenario/);
+});
+
+test('Application declarations and scenario drivers use descriptive names', () => {
+  const root = path.resolve(import.meta.dirname, '../..');
+  const violations: string[] = [];
+  // These suffixes describe encodings, widths, counts or data, independent of the development sequence.
+  const meaningful = new Set(['base64','u16','u32','put16','put32','seed32','reaches95','n00','n01','n10','n11']);
+  for (const dir of ['apps', 'tests/integration']) {
+    const files = ts.sys.readDirectory(path.join(root, dir), ['.ts','.tsx','.mts','.cjs','.mjs']);
+    for (const file of files) {
+      const content = fs.readFileSync(file, 'utf8');
+      const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node) {
+        if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isClassDeclaration(node) ||
+            ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isVariableDeclaration(node) ||
+            ts.isParameter(node) || ts.isBindingElement(node)) {
+          const name = node.name;
+          if (name && ts.isIdentifier(name)) {
+            const numbered = dir === 'apps' ? /[a-z_]\d{2,3}$/i : /^(?:visit|drive|inspect|exercise|activity)\w*\d+$/;
+            if ((numbered.test(name.text) || /^arg\d+$/.test(name.text)) && !meaningful.has(name.text)) {
+              const {line} = source.getLineAndCharacterOfPosition(name.getStart(source));
+              violations.push(path.relative(root, file) + ':' + (line + 1) + ' ' + name.text);
+            }
+          }
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(source);
+    }
+  }
+  assert.deepEqual(violations, []);
 });
 
 const require=createRequire(import.meta.url);

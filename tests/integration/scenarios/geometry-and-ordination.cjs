@@ -1,6 +1,6 @@
 // One exercise at a time. Close the previous study before opening another.
 // This file runs in both hosts and uses real DOM controls and pointer events.
-async function drive18(step,arg){
+async function driveGeometry(step,arg){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const wait=async test=>{
@@ -84,7 +84,7 @@ async function drive18(step,arg){
   report.key=q(sel+'[data-selected=true]').dataset.id;
   return report;
 }
-async function visit18(host){
+async function visitGeometryAndOrdination(host){
   const r={};
   await host.load('Carjackings',1412);
   r.variables=await host.variables();
@@ -122,4 +122,4 @@ async function visit18(host){
   r.mds.saved=after.values;
   return r;
 }
-module.exports={drive18,visit18};
+module.exports={driveGeometry,visitGeometryAndOrdination};

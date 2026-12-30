@@ -364,7 +364,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
   owner?: number;
   send?: (message: LegacyRecord) => void;
   onClose: () => void;
-  onStore?: (value: CategoryEditorProfileItem, value2: string, value3: LegacyRecord) => void;
+  onStore?: (value: CategoryEditorProfileItem, field: string, theme: LegacyRecord) => void;
   inlineTitle?: boolean;
   target?: string;
 }){

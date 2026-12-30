@@ -1,7 +1,7 @@
-// Starts after visitUnique34(h), with Ceará and two complete plot axes.
+// Starts after visitUniqueValues(h), with Ceará and two complete plot axes.
 // Figures 6.1–6.2 supply the marginal outlier counts. Independently
 // computed pairwise memberships are checked against all grid cells.
-async function compareFields34(step){
+async function compareFields(step){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   async function wait(test){
@@ -39,7 +39,7 @@ async function compareFields34(step){
 }
 // Desktop renders the second panel in its own BrowserWindow. Use the
 // field name to locate each map in either host, regardless of focus.
-async function readPanel34(field,count){
+async function readClassificationPanel(field,count){
   for(let i=0;i<660;i++){
     const map=document.querySelector('[data-panel="'+field+'"]');
     const upper=map?.closest('.stat-panel').querySelector('[data-bin="5"]');
@@ -49,27 +49,27 @@ async function readPanel34(field,count){
   }
   throw Error('Missing linked selection in '+field);
 }
-async function compareMaps34(h,step){
-  const {figures,...result}=await h.study(compareFields34,step);
-  const left=await h.study(readPanel34,result.fields[0],result.count);
-  const right=await h.linked('second',readPanel34,result.fields[1],result.count);
+async function compareMaps(h,step){
+  const {figures,...result}=await h.study(compareFields,step);
+  const left=await h.study(readClassificationPanel,result.fields[0],result.count);
+  const right=await h.linked('second',readClassificationPanel,result.fields[1],result.count);
   if(left.slots.join()!==right.slots.join())throw Error('Map selection mismatch '+step);
   result.outliers=[left.outliers,right.outliers];
   if(result.outliers.join()!==figures.join())
     throw Error(step+' upper outliers '+result.outliers);
   return result;
 }
-async function visitCompare34(h){
+async function visitMapComparison(h){
   await h.open('compare','Map');
-  const population=await compareMaps34(h,'population');
+  const population=await compareMaps(h,'population');
   population.keys=await h.selected(6);
   if(population.keys.join()!=='2302404,2304707,2308500,2311405,2312205,2313302')
     throw Error('Municipal ID mismatch '+population.keys);
   await h.capture('compare-pop');
-  const gdp=await compareMaps34(h,'gdp');
+  const gdp=await compareMaps(h,'gdp');
   gdp.keys=await h.selected(17);
   await h.capture('compare-gdp');
   await h.close('compare');
   return {passed:true,population,gdp};
 }
-module.exports={visitCompare34};
+module.exports={visitMapComparison};

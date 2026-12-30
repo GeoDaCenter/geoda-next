@@ -56,11 +56,11 @@ const slots=ids(initial,3).concat([2]).sort((a,b)=>a-b);
 assert.deepEqual(slots.map(i=>rows[i].county_id),[3,4,8,11,12]);
 const selected=send({op:'brush',brush:{owner:33,base:engine.rev,phase:'select',mode:'replace',slots}});
 assert.equal(selected.bins.reduce((s,n)=>s+n,0),5);
-const module33={};
+const worksheetModule={};
 const bundle=buildSync({entryPoints:['apps/shared/RegionMoves.tsx'],bundle:true,format:'cjs',platform:'node',
   loader:{'.wgsl':'text'},write:false,external:['react']});
-new Function('module','require',bundle.outputFiles[0].text)(module33,require);
-const {growthStatus}=module33.exports,w=maxp.worksheet;
+new Function('module','require',bundle.outputFiles[0].text)(worksheetModule,require);
+const {growthStatus}=worksheetModule.exports,w=maxp.worksheet;
 assert.deepEqual(w.graph,adj);
 assert.deepEqual(w.values,rows.map(r=>r.PO90));
 assert.equal(w.minimum,250000);

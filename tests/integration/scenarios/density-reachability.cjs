@@ -1,4 +1,4 @@
-async function inspect51(action,arg){
+async function inspectReachability(action,arg){
   const root=()=>document.querySelector('[data-study=dbscan30]');
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root().querySelectorAll(s)];
@@ -86,7 +86,7 @@ async function inspect51(action,arg){
   throw Error(action);
 }
 
-async function core51(action,arg){
+async function inspectDensityCore(action,arg){
   const root=()=>document.querySelector('[data-study=hdbscan30],[data-study=heat30]');
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root().querySelectorAll(s)];
@@ -191,7 +191,7 @@ async function core51(action,arg){
   throw Error(action);
 }
 
-async function saved51(){
+async function readDensityFields(){
   const q=s=>document.querySelector(s);
   const fields=['CL','HDB_CORE','HDB_PVAL','HDB_OUT'];
   const index=k=>q('[data-column="'+k+'"]')?.closest('th').dataset.fieldIndex;
@@ -206,9 +206,9 @@ async function saved51(){
   throw Error('HDBSCAN fields not saved');
 }
 
-async function visit51(h){
-  const graph=(...args)=>h.study(inspect51,...args);
-  const core=(...args)=>h.study(core51,...args);
+async function visitDensityReachability(h){
+  const graph=(...args)=>h.study(inspectReachability,...args);
+  const core=(...args)=>h.study(inspectDensityCore,...args);
   await h.load('Prim49',9);
   await h.open('dbscan30','Clusters');
   const automatic=await graph('solve','maxmin');
@@ -238,7 +238,7 @@ async function visit51(h){
   await core('pick');
   const chosen=await h.selected(68);
   await core('save');
-  const saved=await h.table(saved51);
+  const saved=await h.table(readDensityFields);
   await h.closeAfterSave();
   await h.open('heat30','Map');
   await core('run','heat');
@@ -253,4 +253,4 @@ async function visit51(h){
   return {passed:true,automatic,nine,roles,trace,direct,reverse,blocked,chain,reachable,
     summary,projected,chosen,saved,restored,options,linked};
 }
-module.exports={visit51};
+module.exports={visitDensityReachability};

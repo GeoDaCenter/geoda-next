@@ -98,7 +98,7 @@ export function MoranInterpretation({result,random,alpha,level,kept,update}: {
   </section>;
 }
 
-export function Boundary72({boundary,dynamic,onSelect,mode}: {
+export function MoranBoundary({boundary,dynamic,onSelect,mode}: {
   boundary: MoranInterpretationBoundary;
   dynamic:boolean;
   onSelect: SelectSlots;

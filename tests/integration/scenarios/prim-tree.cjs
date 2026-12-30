@@ -1,4 +1,4 @@
-async function tree49(step){
+async function drivePrimTree(step){
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const tick=()=>new Promise(r=>setTimeout(r,24));
@@ -78,24 +78,24 @@ async function tree49(step){
   }
   throw Error(step);
 }
-async function visit49(h){
+async function visitPrimTree(h){
   await h.load('Prim49',9);
   await h.open('map-tree-display','Map');
-  const toy=await h.study(tree49,'initial');
+  const toy=await h.study(drivePrimTree,'initial');
   toy.initialKeys=await h.selected(2);
   await h.capture('first');
-  toy.complete=await h.study(tree49,'complete');
+  toy.complete=await h.study(drivePrimTree,'complete');
   toy.endKeys=await h.selected(2);
   await h.capture('complete');
-  toy.reverse=await h.study(tree49,'reverse');
+  toy.reverse=await h.study(drivePrimTree,'reverse');
   toy.rootKeys=await h.selected(1);
   await h.close();
   await h.load('ChicagoCCA',77);
   await h.open('map-tree-display','Map');
-  const city=await h.study(tree49,'mean');
+  const city=await h.study(drivePrimTree,'mean');
   city.keys=await h.selected(6);
   await h.capture('chicago');
   await h.close();
   return {passed:true,toy,city};
 }
-module.exports={visit49};
+module.exports={visitPrimTree};

@@ -12,7 +12,7 @@ const book=require('../reference/gml-figure.json');
 const out=process.argv[2];
 const fixture='2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d';
 const {same,open,check,write,arrow}=localAnalysis(out,'ChicagoCCA',{fixture,revision:'I §2.2.1.2–3 Fig. 2.6'});
-const source=require('./chicago-areas.cjs').areas101();
+const source=require('./chicago-areas.cjs').chicagoAreaFields();
 const bytes=Buffer.from(JSON.stringify(source));
 const file=path.resolve(out,'Chicago101.geojson');
 fs.writeFileSync(file,bytes);

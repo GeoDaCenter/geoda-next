@@ -1,4 +1,4 @@
-async function report331({menu,toolbar,call,drive,capture,exportFormat}){
+async function runRegressionReport({menu,toolbar,call,drive,capture,exportFormat}){
   const wait=async(f,label)=>{
     for(let i=0;i<420;i++){if(await f())return;await new Promise(r=>setTimeout(r,24))}
     throw Error('report331: '+(label||f));
@@ -50,4 +50,4 @@ async function report331({menu,toolbar,call,drive,capture,exportFormat}){
   if(new TextDecoder().decode(Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)))!==text)throw Error('Saved report mismatch');
   return {title:text.split('\n')[1],reportCount,length:bytes.length};
 }
-module.exports={report331};
+module.exports={runRegressionReport};

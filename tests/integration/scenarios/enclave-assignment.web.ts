@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit91} from './enclave-assignment.cjs';
-exercise(visit91);
+import {visitEnclaveAssignment} from './enclave-assignment.cjs';
+exercise(visitEnclaveAssignment);

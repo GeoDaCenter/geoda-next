@@ -1,6 +1,6 @@
 import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {type MergeStep,compare55,update55} from './linkage.ts';
+import {type MergeStep,compareLinkages,updateLinkage} from './linkage.ts';
 import {describe} from './HierarchicalClustering.tsx';
 
 type LinkageComparisonResult = {
@@ -27,7 +27,7 @@ const rules={
   ward:'√[((m + p) × u² + (n + p) × v² − p × d²) / (m + n + p)]'
 };
 
-export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
+export function LinkageFormula({step,next,linkage,keys,onSelect}: {
   step: MergeStep;
   next: MergeStep|undefined;
   linkage: string;
@@ -35,7 +35,7 @@ export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
   onSelect: SelectSlots;
 }){
   const [index,pick]=useState(0);
-  const values=update55(step,next,linkage);
+  const values=updateLinkage(step,next,linkage);
   if(!values.length)return <p>All observations now belong to one group. There are no distances left to update.</p>;
   const row=values[index]||values[0];
   const [a,b]=step.pair.map((i: number)=>step.groups[i]);
@@ -62,9 +62,9 @@ export function LinkageFormula55({step,next,linkage,keys,onSelect}: {
 function caption(r: LinkageComparisonResult){
   return [r.k+' clusters',...describe(r.options)].join(' · ');
 }
-export function SensitiveCut55({result:r,onSelect}: { result: LinkageComparisonResult; onSelect: SelectSlots }){
+export function LinkageCutSensitivity({result:r,onSelect}: { result: LinkageComparisonResult; onSelect: SelectSlots }){
   const [base,keep]=useState<LinkageComparisonBase | null>(null);
-  const stat=useMemo(()=>base&&compare55(base.labels,r.labels),[base,r.labels]);
+  const stat=useMemo(()=>base&&compareLinkages(base.labels,r.labels),[base,r.labels]);
   const select=(slots: number[])=>onSelect(slots,'replace');
   return <section style={{border:'1px solid #c5d8e8',borderRadius:8,padding:12,margin:'12px 0'}} data-cuts-compare={[r.options.transform,r.options.linkage,r.options.distance,r.k].join("-")}>
     <strong>Compare partitions</strong>

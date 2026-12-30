@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(39,require('./mds-and-grid.cjs').visit39);
+module.exports=require('../desktop-textbook.mts').default(39,require('./mds-and-grid.cjs').visitMdsAndGrid);

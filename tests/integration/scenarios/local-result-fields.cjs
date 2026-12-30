@@ -1,7 +1,7 @@
-const {visitLisa50}=require('../lisa-save-ui.cjs');
-async function visit50(h) {
+const {visitLocalSaveDialog}=require('../lisa-save-ui.cjs');
+async function visitLocalResultFields(h) {
   const result={passed:true};
-  result.saved=await visitLisa50(h);
+  result.saved=await visitLocalSaveDialog(h);
   return result;
 }
-module.exports={visit50};
+module.exports={visitLocalResultFields};

@@ -1,6 +1,6 @@
 // Real viewport controllers for GeoDa I §7.2. Both are serializable with
 // Function.toString(). Open a fresh study for each kind on Oaxaca.
-async function exerciseHistogram19() {
+async function exerciseHistogram() {
   const root=()=>document.querySelector('[data-study="HISTOGRAM"]');
   const q=s=>root()?.querySelector(s),canvas=()=>q('canvas[data-layer=fallback]');
   const wait=async (fn,label)=>{
@@ -55,7 +55,7 @@ async function exerciseHistogram19() {
   return {seven,twelve,unique,selected:+chart.dataset.selected};
 }
 
-async function exerciseBox19(hinge=1.5) {
+async function exerciseBoxPlot(hinge=1.5) {
   const root=()=>document.querySelector('[data-study="box"]');
   const q=s=>root()?.querySelector(s),canvas=()=>q('canvas[data-layer=fallback]');
   const wait=async (fn,label)=>{
@@ -95,4 +95,4 @@ async function exerciseBox19(hinge=1.5) {
   return {hinge,lower,upper,selected:+chart.dataset.selected};
 }
 
-module.exports = { exerciseHistogram19, exerciseBox19 };
+module.exports = { exerciseHistogram, exerciseBoxPlot };

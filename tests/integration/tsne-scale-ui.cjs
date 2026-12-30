@@ -1,4 +1,4 @@
-async function exerciseSne31(){
+async function exerciseTsneScale(){
   const root=()=>document.querySelector('[data-study="tsne"]');
   const q=s=>root()?.querySelector(s);
   async function wait(check,label){
@@ -30,4 +30,4 @@ async function exerciseSne31(){
   await wait(()=>root().dataset.count==='2'&&root().querySelectorAll('[data-embedding-plot] circle[fill="none"][opacity="1"]').length===2,'linked ties');
   return {passed:true,kl,selected:2,ids:Array.from(root().querySelectorAll('[data-embedding-plot] circle[fill="none"][opacity="1"]'),p=>+p.dataset.slot)};
 }
-module.exports={exerciseSne31};
+module.exports={exerciseTsneScale};

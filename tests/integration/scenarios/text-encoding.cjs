@@ -1,6 +1,6 @@
 // Open the first table from File and import the second through Table → Encode.
 // Names, not row positions or numeric IDs, are the keys for this exercise.
-async function drive113(step,arg){
+async function driveTextEncoding(step,arg){
   const q=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,25));
   const body=()=>q('tbody[data-epoch]');
   async function wait(ok){
@@ -94,26 +94,26 @@ async function drive113(step,arg){
     return body().rows[2].dataset.key;
   }
 }
-async function visit113(h){
+async function visitTextEncoding(h){
   await h.load('ChicagoCCA',77);
   const result={passed:true};
   for(const ext of ['csv','tsv']){
-    const before=await h.table(drive113,'epoch');
-    if(h.file)await h.file(ext,()=>h.connect(drive113,'open'));
-    else if(ext==='csv')await h.connect(drive113,'open');
-    else await h.toolbar(drive113,'menu');
-    const preview=await h.csvPreview(drive113,'preview',ext);
+    const before=await h.table(driveTextEncoding,'epoch');
+    if(h.file)await h.file(ext,()=>h.connect(driveTextEncoding,'open'));
+    else if(ext==='csv')await h.connect(driveTextEncoding,'open');
+    else await h.toolbar(driveTextEncoding,'menu');
+    const preview=await h.csvPreview(driveTextEncoding,'preview',ext);
     await h.capture(ext==='csv'?'windows':'unicode','csv');
-    await h.csvPreview(drive113,'commit');
-    const rows=await h.table(drive113,'read',before);
+    await h.csvPreview(driveTextEncoding,'commit');
+    const rows=await h.table(driveTextEncoding,'read',before);
     const selected=await h.selected(1);
     result[ext]={preview,rows,selected};
   }
-  const epoch=await h.table(drive113,'epoch');
-  result.layers=await h.toolbar(drive113,'switch');
-  result.resumed=await h.table(drive113,'resume',epoch);
+  const epoch=await h.table(driveTextEncoding,'epoch');
+  result.layers=await h.toolbar(driveTextEncoding,'switch');
+  result.resumed=await h.table(driveTextEncoding,'resume',epoch);
   result.retained=await h.selected(1);
   await h.capture('accented');
   return result;
 }
-module.exports={visit113};
+module.exports={visitTextEncoding};

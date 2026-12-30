@@ -1,5 +1,5 @@
 // Injected into the corresponding study unchanged on Desktop and Web.
-async function exerciseLisa26(step){
+async function exerciseLocalMoran(step){
   const root=()=>document.querySelector('[data-study="lisa26"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root().querySelectorAll(s));
@@ -93,17 +93,17 @@ async function exerciseLisa26(step){
   return stats().bins;
 }
 
-async function visitLisa26(h){
+async function visitLocalMoran(h){
   await h.load('Oaxaca',570);
   await h.open('lisa26','Space');
-  const result={passed:true,base:await h.study(exerciseLisa26,'base')};
+  const result={passed:true,base:await h.study(exerciseLocalMoran,'base')};
   result.high=await h.selected(40);await h.capture('lisa-clusters');
-  const expected=await h.study(exerciseLisa26,'point');
+  const expected=await h.study(exerciseLocalMoran,'point');
   await h.linked('significance',require('./linked-marks.cjs'),'significance',[0]);
   result.point=await h.selected(1);
   if(String(result.point[0])!==expected)throw Error('Wrong point key '+result.point);
-  result.filtered=await h.study(exerciseLisa26,'filter');result.cores=await h.selected(44);
-  await h.study(exerciseLisa26,'scatter');
+  result.filtered=await h.study(exerciseLocalMoran,'filter');result.cores=await h.selected(44);
+  await h.study(exerciseLocalMoran,'scatter');
   await h.linked('localScatter',async()=>{
     for(let i=0;i<400;i++){
       const button=document.querySelector('[data-moran-quad="1"],[data-linked-scatter] [data-lisa-quadrant="1"]');
@@ -116,12 +116,12 @@ async function visitLisa26(h){
     }
     throw Error('Quadrant not linked to scatter');
   });
-  result.scatter=await h.study(exerciseLisa26,'quadrant');
+  result.scatter=await h.study(exerciseLocalMoran,'quadrant');
   const keys=await h.selected(233);
   if(!result.high.every(k=>keys.includes(k)))throw Error('High–High outside quadrant');
-  result.bins=await h.study(exerciseLisa26,'split');
+  result.bins=await h.study(exerciseLocalMoran,'split');
   result.indigenous=await h.selected(230);
   await h.capture('lisa-conditional');await h.close();
   return result;
 }
-module.exports={visitLisa26,exerciseLisa26};
+module.exports={visitLocalMoran,exerciseLocalMoran};

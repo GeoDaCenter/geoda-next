@@ -1,7 +1,7 @@
-const {exerciseTimeEditor20}=require('./time-groups.cjs');
+const {exerciseTimeEditor}=require('./time-groups.cjs');
 
 // The same function executes inside each Electron study and Web floating view.
-async function exerciseMoran24(kind,n){
+async function exerciseMultivariateMoran(kind,n){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const stats=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -62,19 +62,19 @@ async function exerciseMoran24(kind,n){
   }
   return report;
 }
-async function visitMoran24(h){
+async function visitMultivariateMoran(h){
   await h.load('Oaxaca',570);
   await h.open('timeEditor','Time');
-  await h.study(exerciseTimeEditor20);
+  await h.study(exerciseTimeEditor);
   await h.close();
   const r={passed:true};
   for(const [kind,tag,count] of [['moranDiff','differential',148],['moranEB','ebrate',156],['moranBi','serial',173]]){
     await h.open(kind,'Space');
-    const result=await h.study(exerciseMoran24,kind,count);
+    const result=await h.study(exerciseMultivariateMoran,kind,count);
     r[tag]={...result,keys:await h.selected(count)};
     await h.capture(tag);
     await h.close();
   }
   return r;
 }
-module.exports={visitMoran24,exerciseMoran24};
+module.exports={visitMultivariateMoran,exerciseMultivariateMoran};

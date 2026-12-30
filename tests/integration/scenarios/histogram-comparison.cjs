@@ -1,7 +1,7 @@
-const {axes19}=require('./thematic-maps.cjs');
-const {read96}=require('./field-calculator.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
+const {readCalculatedFields}=require('./field-calculator.cjs');
 
-async function topology108(step,n) {
+async function inspectHistogramTopology(step,n) {
   const root=()=>document.querySelector('[data-study="weights22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -80,23 +80,23 @@ async function topology108(step,n) {
     [el.dataset.pair108,+el.dataset.count])),active:q('.wm22').dataset.active};
 }
 
-async function visit108(h){
+async function visitHistogramComparison(h){
   await h.load('Ceara',184);
   // The default health rate has missing values. Use the complete axes
   // from the same Ceará linkage exercise when checking histogram totals.
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('weights22','Tools');
-  const start=await h.study(topology108,'start');
+  const start=await h.study(inspectHistogramTopology,'start');
   const result={passed:true,start};
   for(const [step,n] of [['six',36],['pair',2],['different',57],['sparse',1],['largest',2]]){
-    result[step]={...await h.study(topology108,step,n),keys:await h.selected(n)};
+    result[step]={...await h.study(inspectHistogramTopology,step,n),keys:await h.selected(n)};
     if(step==='six')await h.capture('linked-histograms');
     if(step==='sparse')await h.capture('sparse');
   }
-  await h.study(topology108,'save');
-  result.rows=await h.table(read96,['RookN'],184);
+  await h.study(inspectHistogramTopology,'save');
+  result.rows=await h.table(readCalculatedFields,['RookN'],184);
   result.keys=await h.selected(2);
   await h.closeAfterSave();
   return result;
 }
-module.exports={visit108};
+module.exports={visitHistogramComparison};

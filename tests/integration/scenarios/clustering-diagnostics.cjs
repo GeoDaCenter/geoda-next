@@ -1,5 +1,5 @@
 // Chapter 7.3 and 8.3–8.5. Inspect exact teaching matrices next to fitted results.
-async function inspect48(task){
+async function inspectClusteringDiagnostics(task){
   const kind=['pam','lab','build'].includes(task)?'pam':'spectral';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -81,10 +81,10 @@ async function inspect48(task){
   q('[data-graph-row]').scrollIntoView({block:'center'});
   return {degree,matrix,ratio:+q('[data-spectral-ratio]').textContent};
 }
-async function visit48(h){
+async function visitClusteringDiagnostics(h){
   await h.load('SevenPoints',7);
   await h.open('pam','Clusters');
-  const pam=await h.study(inspect48,'pam');
+  const pam=await h.study(inspectClusteringDiagnostics,'pam');
   pam.keys=await h.selected(2);
   await h.capture('pam-steps');
   await h.close();
@@ -92,7 +92,7 @@ async function visit48(h){
   await h.load('ChicagoSDOH',791);
   await h.open('pam','Clusters');
   for(const init of ['lab','build']){
-    starts[init]=await h.study(inspect48,init);
+    starts[init]=await h.study(inspectClusteringDiagnostics,init);
     starts[init].keys=await h.selected(8);
   }
   await h.capture('initialization');
@@ -100,7 +100,7 @@ async function visit48(h){
   await h.load('Spirals',300);
   await h.open('spectral','Clusters');
   for(const name of ['knn3','mutual3','knn6','sigma0.707107','sigma0.08']){
-    const g=await h.study(inspect48,name);
+    const g=await h.study(inspectClusteringDiagnostics,name);
     if(!name.startsWith('sigma'))g.keys=await h.selected(g.matrix.length);
     if(name==='knn3'||name==='sigma0.08')await h.capture(name==='knn3'?'adjacency':'gaussian');
     graphs[name]=g;
@@ -108,4 +108,4 @@ async function visit48(h){
   await h.close();
   return {passed:true,pam,starts,graphs};
 }
-module.exports={visit48};
+module.exports={visitClusteringDiagnostics};

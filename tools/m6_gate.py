@@ -20,10 +20,10 @@ def verify(out, multi):
     check(len(reports["verified"]["checkpoints"]) == 24, "Guerry")
     project = reports["m6-start"]
     teaching = reports["teaching"]
-    m5 = reports["m5"]
+    model_report = reports["m5"]
     check(len(project["tests"])==7 and project["fixtureSHA256"]==digest(out/"Guerry-LISA.gdan"),
           "project recovery")
-    check(m5["numericPass"] and m5["reverseLinks"] and m5["desktopStudyWindows"]==9 and
+    check(model_report["numericPass"] and model_report["reverseLinks"] and model_report["desktopStudyWindows"]==9 and
           teaching["m5SHA256"] == project["m5SHA256"] == digest(out/"m5.json"), "M5 evidence")
     check(len(teaching["menu"])==13 and teaching["desktopIcons"]==13 and
           len(teaching["workflows"])==11 and len(teaching["negativeControls"])>=10, "teaching paths")

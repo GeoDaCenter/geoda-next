@@ -1,5 +1,5 @@
 // Standalone callbacks for an ItalyBanks study frame. No window lifecycle code.
-async function exerciseHeat30(){
+async function exerciseHeatMap(){
   const root=()=>document.querySelector('[data-study="heat30"]');
   const q=s=>root()?.querySelector(s);
   async function wait(check,label){
@@ -22,7 +22,7 @@ async function exerciseHeat30(){
   return {passed:true,selected:1,peak,bandwidth:+bandwidth.toFixed(5)};
 }
 
-async function exerciseDbscan30(){
+async function exerciseDbscan(){
   const root=()=>document.querySelector('[data-study="dbscan30"]');
   const q=s=>root()?.querySelector(s);
   async function wait(check,label){
@@ -58,7 +58,7 @@ async function exerciseDbscan30(){
   return {passed:true,mainland,compact,border,star,recut,selected:151};
 }
 
-async function exerciseHdbscan30(){
+async function exerciseHdbscan(){
   const root=()=>document.querySelector('[data-study="hdbscan30"]');
   const q=s=>root()?.querySelector(s);
   async function wait(check,label){
@@ -93,4 +93,4 @@ async function exerciseHdbscan30(){
       root().querySelectorAll('[data-plane] [data-selected="true"]').length===54&&root().querySelectorAll('[data-density-pcp] [stroke="#ff6313"]').length===54,'map, scores and profiles');
   return {passed:true,geographic,branchSize,mds,selected:54};
 }
-module.exports={exerciseHeat30,exerciseDbscan30,exerciseHdbscan30};
+module.exports={exerciseHeatMap,exerciseDbscan,exerciseHdbscan};

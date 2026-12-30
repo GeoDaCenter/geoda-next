@@ -24,10 +24,10 @@ export function inside(box: Coordinates|null|undefined, p: Coordinates, shape='r
   point(p);
   const [x,y]=p;
   const [a,b,c,d]=box;
-  const u=x-a, v=y-b, dx=c-a, dy=d-b, length2=dx*dx+dy*dy;
-  if (shape==='circle') return u*u+v*v<=length2;
+  const u=x-a, v=y-b, dx=c-a, dy=d-b, squaredLength=dx*dx+dy*dy;
+  if (shape==='circle') return u*u+v*v<=squaredLength;
   if (shape==='line') {
-    const t=length2?Math.max(0,Math.min(1,(u*dx+v*dy)/length2)):0;
+    const t=squaredLength?Math.max(0,Math.min(1,(u*dx+v*dy)/squaredLength)):0;
     return Math.hypot(u-t*dx,v-t*dy)<=5;
   }
   return x>=a && x<=c && y>=b && y<=d;

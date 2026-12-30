@@ -32,10 +32,10 @@ def compare(m,u):
     check(m['sha']==digest(ROOT/'assets/demo/ChicagoCCA.geojson'),'Chicago source')
     check(m['negative']==['unknown key','geometry key','row key','non-numeric','duplicate','unsupported operation',
                           'too many','invalid format','points'],'invalid aggregation inputs')
-    features77=features('ChicagoCCA')
-    groups=[[f for f in features77 if int(f['properties']['districtno'])==i] for i in range(1,10)]
+    community_areas=features('ChicagoCCA')
+    groups=[[f for f in community_areas if int(f['properties']['districtno'])==i] for i in range(1,10)]
     keys=[sorted(str(f['id']) for f in group) for group in groups]
-    check(len(features77)==77 and m['keys']==keys,'district membership')
+    check(len(community_areas)==77 and m['keys']==keys,'district membership')
     fields=['2000_POP','2010_POP','TOT_POP']
     functions={'count':None,'avg':lambda v:sum(v)/len(v),'min':min,'max':max,'sum':sum}
     for name,fn in functions.items():
@@ -45,11 +45,11 @@ def compare(m,u):
     check([row[:4] for row in BOOK]==[row[:4] for row in rows],'Figure 3.18 ID, AGG_COUNT, 2000 and 2010')
     delta=[r[4]-b[4] for r,b in zip(rows,BOOK)]
     check(delta==[-4,-2,-2,-1,-3,-3,-2,-1,-4],'documented 2020 sample differences')
-    input85=dict(available=208,fields=fields,methods=['Count','Average','Max','Min','Sum','Median','Std. deviation'])
+    expected_aggregate_options=dict(available=208,fields=fields,methods=['Count','Average','Max','Min','Sum','Median','Std. deviation'])
     names=['districtno','AGG_COUNT']+fields
     for i,(name,fmt) in enumerate([('aggregate','csv'),('dissolve','shp')]):
         item=u[name]
-        check(item['input']==input85 and item['keys']==keys[i] and item['values']==rows,name+' rows')
+        check(item['input']==expected_aggregate_options and item['keys']==keys[i] and item['values']==rows,name+' rows')
         file=dict(rows=rows,names=names)
         if fmt=='shp':file.update(polygons=9,epsg=4326)
         check(m['files'][fmt]==item['file']==file,name+' saved file')

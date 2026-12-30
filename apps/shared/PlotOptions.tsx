@@ -2,18 +2,18 @@ import {errorMessage} from './errorMessage.ts';
 import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {custom32,outliers32} from './plot-options.ts';
+import {customBreaks,plotOutliers} from './plot-options.ts';
 
 type PlotOptionsCuts = {
   breaks: number[];
 };
 
 
-export function Breaks32({label,cuts,change}: { label: string; cuts: PlotOptionsCuts; change: (value: PlotOptionsCuts) => void }){
+export function ClassBreakControls({label,cuts,change}: { label: string; cuts: PlotOptionsCuts; change: (value: PlotOptionsCuts) => void }){
   const [text,set]=useState(cuts.breaks.join(', '));
   const [error,warn]=useState('');
   function apply(){
-    try{change(custom32(text));warn('');}
+    try{change(customBreaks(text));warn('');}
     catch(e){warn(errorMessage(e));}
   }
   return <>
@@ -26,7 +26,7 @@ export function Breaks32({label,cuts,change}: { label: string; cuts: PlotOptions
   </>;
 }
 
-export function Outliers32({labels,names,columns,onSelect,axes}: {
+export function OutlierControls({labels,names,columns,onSelect,axes}: {
   labels: string[];
   names: string[];
   columns: Record<string, number[]>;
@@ -34,7 +34,7 @@ export function Outliers32({labels,names,columns,onSelect,axes}: {
   axes: import('./plot-options.ts').Axis[];
 }){
   const t=usePlotText();
-  const outliers=useMemo(()=>outliers32(names.map(name=>columns[name]),axes),[names,columns,axes]);
+  const outliers=useMemo(()=>plotOutliers(names.map(name=>columns[name]),axes),[names,columns,axes]);
   return <div className="m20-legend" aria-label={t('Values outside two standard deviations')}>
     {names.map((field,i)=><React.Fragment key={field}>
       {(['low','high'] as const).map((side,j)=>{

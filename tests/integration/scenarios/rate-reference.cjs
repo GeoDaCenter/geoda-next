@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function rates64(action,n){
+async function inspectRateReference(action,n){
   const raw=['raw','zero','brush','verify'].includes(action);
   const root=()=>document.querySelector(raw?'[data-study=mapOutput]':'[data-study=rate]');
   const q=s=>root()?.querySelector(s);
@@ -155,7 +155,7 @@ async function rates64(action,n){
   throw Error(action);
 }
 
-async function read64(names){
+async function readRateFields(names){
   const q=s=>document.querySelector(s);
   async function page(start){
     for(let i=0;i<600;i++){
@@ -173,19 +173,19 @@ async function read64(names){
   q('#next-page').click();
   return first.concat(await page(100));
 }
-async function visit64(h){
+async function visitRateReference(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('rate','Rates');
-  const ui=action=>h.study(rates64,action);
+  const ui=action=>h.study(inspectRateReference,action);
   async function peer(action,n){
     if(h.attached)await h.attached('mapOutput');
-    const result=await h.study(rates64,action,n);
+    const result=await h.study(inspectRateReference,action,n);
     if(h.attached)await h.attached('rate');
     return result;
   }
   async function verify(slots,raw=false){
-    const other=raw?await h.study(rates64,'check',slots.length):await peer('verify',slots.length);
+    const other=raw?await h.study(inspectRateReference,'check',slots.length):await peer('verify',slots.length);
     if(slots.join()!==other.join())throw Error('Linked rate windows differ');
   }
   const gdp=await ui('GDP');
@@ -212,8 +212,8 @@ async function visit64(h){
   posterior.keys=await h.selected(1);
   await h.capture('posterior');
   const saved=await ui('save');
-  saved.rows=await h.table(read64,saved.names);
+  saved.rows=await h.table(readRateFields,saved.names);
   saved.keys=await h.selected(1);
   return {passed:true,gdp,zika,brush,posterior,saved};
 }
-module.exports={visit64};
+module.exports={visitRateReference};

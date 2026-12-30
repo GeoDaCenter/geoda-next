@@ -1,6 +1,6 @@
 // A component is a path-connected subset. Directed weights use weak
 // connectivity. A one-way link still joins its two endpoints.
-export function components120(rows: number[][]){
+export function connectedComponents(rows: number[][]){
   const roots=new Int32Array(rows.length).fill(-1);
   function root(i: number){
     if(!Number.isInteger(i)||i<0||i>=roots.length)throw Error('Neighbor is outside the weights matrix.');
@@ -32,7 +32,7 @@ export function components120(rows: number[][]){
 // For an automatic band the maximum nearest-neighbor distance is already
 // present in the graph. Computing it here also recovers old saved projects
 // whose parameter object deliberately omitted an explicit cutoff.
-export function automatic120(values?: number[][]|null){
+export function automaticDistanceThreshold(values?: number[][]|null){
   let threshold=0;
   if(!values?.length)return null;
   for(const row of values){
@@ -44,7 +44,7 @@ export function automatic120(values?: number[][]|null){
   return threshold;
 }
 
-export function units120(p: {metric?: string;fields?: string[];transform?: string;source?: string;xyUnits?: string;epsg?: number},epsg?: number){
+export function distanceUnits(p: {metric?: string;fields?: string[];transform?: string;source?: string;xyUnits?: string;epsg?: number},epsg?: number){
   if(p.metric==='km'||p.metric==='mi')return p.metric;
   if(p.fields?.length){
     if(p.transform&&p.transform!=='raw')return 'Transformed variables';

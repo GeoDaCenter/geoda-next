@@ -1,7 +1,7 @@
 import type {SelectSlots} from './types.ts';
 import React,{useMemo,useState} from 'react';
 import {useMapBrush} from './Brush.tsx';
-import {layout51} from './ReachabilityPlot.tsx';
+import {reachabilityLayout} from './ReachabilityPlot.tsx';
 
 export type DensityHierarchyResult = {
   points: number[][];
@@ -134,7 +134,7 @@ function Pruning({r,data,o,palette,selected,...link}: {
   onSelect: SelectSlots; [prop: string]: unknown;
 }){
   const [step,setStep]=useState(0);
-  const {xy}=useMemo(()=>layout51(r.points),[r.points]);
+  const {xy}=useMemo(()=>reachabilityLayout(r.points),[r.points]);
   const brush=useMapBrush(xy,link);
   const edges=useMemo(()=>r.edges.slice().reverse(),[r.edges]);
   const groups=r.pruning.components[step];

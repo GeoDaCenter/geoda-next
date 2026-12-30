@@ -1,6 +1,6 @@
 const textbook=require('../desktop-textbook.mts').default;
-const {visit72}=require('./moran-interpretation.cjs');
-module.exports=args=>textbook(72,h=>visit72({...h,
+const {visitMoranInterpretation}=require('./moran-interpretation.cjs');
+module.exports=args=>textbook(72,h=>visitMoranInterpretation({...h,
   async mapPointer(phase,[x,y]){
     const {brush,brushReports,until,errors}=args;
     const n=brushReports.length;

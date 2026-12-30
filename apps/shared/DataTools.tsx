@@ -18,11 +18,11 @@ import {usePlotText} from './locale.tsx';
 import { FieldCalculator } from './FieldCalculator.tsx';
 import { ResultColumn } from './ResultColumn.tsx';
 import { resultEdit, resultProblem } from './result-edit.ts';
-import { ResultChoice121, Confirm121 } from './ConfirmReplacement.tsx';
+import { ResultColumnChoice, ConfirmOverwrite } from './ConfirmReplacement.tsx';
 import { reviewReplacement, replaceEdit, seriesReview, seriesEdit } from './replacement.ts';
 import { CalculationSummary } from './CalculationSummary.tsx';
-import { profile96 } from './calculationProfile.ts';
-import { LagDetail69 } from './SpatialLagDetails.tsx';
+import { calculationProfile } from './calculationProfile.ts';
+import { SpatialLagDetail } from './SpatialLagDetails.tsx';
 import { allTimes, seriesPreview, seriesPlan } from './series-preview.ts';
 import { calculatorFields as rateFields } from './rateCalculations.ts';
 import { groupOutput,groupedCalculation,specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, readDateFormats, enumerate } from './calculator-operations.ts';
@@ -39,7 +39,7 @@ type DataToolsTables = LegacyRecord & {
   rows: number;
 };
 
-export type DataToolsClient = import('./calculator-operations.ts').PageClient & React.ComponentProps<typeof LagDetail69>['client'] &
+export type DataToolsClient = import('./calculator-operations.ts').PageClient & React.ComponentProps<typeof SpatialLagDetail>['client'] &
   Pick<DataExportClient, 'exportProject'> &
   React.ComponentProps<typeof FieldCalculator>['client'] & {
     sql: (request: import('./tableTypes.ts').TableSqlRequest) => Promise<LegacyRecord>;
@@ -101,14 +101,14 @@ type DataToolsResult = import('./table-preview.ts').Preview & Partial<{
   assigned: LegacyRecord & {matched: number; unmatched: number};
   stack: ReturnType<typeof stackResult>;
   extra: string[];
-  replacement: React.ComponentProps<typeof Confirm121>['review'];
+  replacement: React.ComponentProps<typeof ConfirmOverwrite>['review'];
   summaries: OutputField[];
   detail: ReturnType<typeof details>;
   profile: React.ComponentProps<typeof CalculationSummary>['profile'];
   review: React.ComponentProps<typeof MatchReport>['report'];
 
   seed: number;
-  lagSteps: React.ComponentProps<typeof LagDetail69>['steps'];
+  lagSteps: React.ComponentProps<typeof SpatialLagDetail>['steps'];
   groupLabel: string;
   metric: string;
   integer: boolean;
@@ -282,7 +282,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   return (
     <>
       <FieldCalculator {...{field:existing||field, fields, settings, update, warning, client, stats}}>
-      {(!allTimes(settings)||groupOutput(settings.mode))&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
+      {(!allTimes(settings)||groupOutput(settings.mode))&&<ResultColumnChoice columns={fields} value={existing} onChange={assignTo}
         time={groupOutput(settings.mode)?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
       {!existing&&<ResultColumn random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
@@ -473,7 +473,7 @@ function Preview({ stats, client, result, busy, fail }: {
       </p>
       {result.profile&&<CalculationSummary profile={result.profile} {...{active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
-      {result.lagSteps&&result.apply&&'keys' in result.apply&&<LagDetail69 steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
+      {result.lagSteps&&result.apply&&'keys' in result.apply&&<SpatialLagDetail steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.assigned && <p id="join-summary">
         {format(result.assigned.matched)} {t("assigned")} · {format(result.assigned.unmatched)} {t("unmatched")} (−1)
@@ -976,7 +976,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
       const next: DataToolsResult = merging && !merge!.stack ? mergePreview(mergeResult(result),stats.rows)
         : toolPreview(multiple?{...result,...multiple[0]}:result, stats.rows);
       if(typeof result.seed==='number'){next.seed=result.seed;next.integer=result.integer===true}
-      if(tool==='calculate')next.profile=profile96(calculationResult(result),settings);
+      if(tool==='calculate')next.profile=calculationProfile(calculationResult(result),settings);
       if (result.stack) {
         next.stack=stackResult(result.stack);
         next.detail=details(result.preview);
@@ -1357,7 +1357,7 @@ function ToolPanel({ remote, presetLayer, initial, stats, client, statement, bac
           )}
         </fieldset>
         {outputs&&<SaveJoin fields={outputs} {...{skip,setSkip,busy}}/>}
-        {review&&<Confirm121 review={review} confirm={typed} setConfirm={setTyped} busy={busy}/>}
+        {review&&<ConfirmOverwrite review={review} confirm={typed} setConfirm={setTyped} busy={busy}/>}
         {result && <Preview stats={stats} client={client} result={result} busy={busy} fail={fail} />}
       </section>
       {(error||targetProblem) && (

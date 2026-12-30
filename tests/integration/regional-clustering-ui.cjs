@@ -1,6 +1,6 @@
 // Serialize each function separately into h.study() on a freshly opened
 // Ceará view. They intentionally have no lexical or Node dependencies.
-async function exerciseSpatial21(){
+async function exerciseSpatialClustering(){
   const root=()=>document.querySelector('[data-study="scmeans"]');
   const q=s=>root()?.querySelector(s);
   const opts=k=>q('[data-regional-setting="'+k+'"]');
@@ -51,7 +51,7 @@ async function exerciseSpatial21(){
   return {passed:true,original,auto,weight,repaired,selected:count(),painted:painted()};
 }
 
-async function exerciseRegional21(){
+async function exerciseRegionalClustering(){
   const root=()=>document.querySelector('[data-study="skater"]');
   const q=s=>root()?.querySelector(s);
   const opts=k=>q('[data-regional-setting="'+k+'"]');
@@ -103,4 +103,4 @@ async function exerciseRegional21(){
   await wait(()=>count()===43&&painted()===43,'bound cluster selection');
   return {passed:true,skater,minSize,population,treeEdges,regions:6,selected:count(),painted:painted()};
 }
-module.exports={exerciseSpatial21,exerciseRegional21};
+module.exports={exerciseSpatialClustering,exerciseRegionalClustering};

@@ -43,7 +43,7 @@ const css=`
 .lisa46 .cross46 button:disabled{background:#f0f4f6;border-color:transparent}
 .lisa46 .cross46 span{font-size:11px;color:#9a4309}
 `;
-export function Ranking46({result,keys,selected,onSelect,save}: {
+export function LocalStatisticRanking({result,keys,selected,onSelect,save}: {
   result: LocalStatisticComparisonResult;
   keys: string[];
   selected: number[];

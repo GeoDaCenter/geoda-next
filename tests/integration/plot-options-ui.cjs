@@ -1,6 +1,6 @@
-const {exerciseBox19}=require('./distribution.cjs');
+const {exerciseBoxPlot}=require('./distribution.cjs');
 
-async function exercisePlots32(kind){
+async function exercisePlotOptions(kind){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root().querySelectorAll(s));
@@ -139,17 +139,17 @@ async function exercisePlots32(kind){
   await click('[data-panel="3"]');
   return {initial,unique,custom,selected:await linked(202)};
 }
-async function visitPlots32(h){
+async function visitPlotOptions(h){
   await h.load('Oaxaca',570);
   const r={passed:true};
   for(const [kind,tag] of [['box','boxOptions32'],['bubble','bubble32'],['3d','cube32'],['pcp','pcp32'],['conditional','conditional32']]){
     await h.open(kind==='conditional'?'conditional-scatter':kind,'Explore');
-    if(kind==='box')await h.study(exerciseBox19,3);
-    const report=await h.study(exercisePlots32,kind);
+    if(kind==='box')await h.study(exerciseBoxPlot,3);
+    const report=await h.study(exercisePlotOptions,kind);
     r[tag]={...report,keys:await h.selected(report.selected)};
     await h.capture(tag);
     await h.close();
   }
   return r;
 }
-module.exports={visitPlots32};
+module.exports={visitPlotOptions};

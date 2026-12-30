@@ -7,7 +7,7 @@ import React,{useLayoutEffect,useState} from 'react';
 import {RateMap,rateShapes,mode,style as rateStyle} from './AnalysisTool.tsx';
 import {rateFields} from './rateCalculations.ts';
 import {rateLabel} from './RateMaps.tsx';
-import {Band64,pairStyle64} from './RateReference.tsx';
+import {RateReferenceBand,rateReferenceStyle} from './RateReference.tsx';
 import {RegressionReport} from './RegressionReport.tsx';
 import {AverageReport} from './AverageReport.tsx';
 import {StudySelection} from './ConnectivitySave.tsx';
@@ -15,7 +15,7 @@ import {WindowFrame} from './WindowFrame.tsx';
 import {style} from './Explore.tsx';
 import {CartogramOutline} from './CartogramView.tsx';
 import {Panel as StatPanel,SaveCodes,css as statCss} from './StatisticalMap.tsx';
-import {useMatchImages,MatchViewport,MatchMap,Parallel28,css as matchCss} from './NeighborMatch.tsx';
+import {useMatchImages,MatchViewport,MatchMap,MatchParallelCoordinates,css as matchCss} from './NeighborMatch.tsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.tsx';
 import {useMapGraph,ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.tsx';
 import {usePlotText} from './locale.tsx';
@@ -82,7 +82,7 @@ type MapOutput = LegacyRecord & {
     | {
         renderer: 'rate';
         result: React.ComponentProps<typeof RateMap>['result'] &
-          React.ComponentProps<typeof Band64>['result'];
+          React.ComponentProps<typeof RateReferenceBand>['result'];
         method: string;
         fields: string[];
         spatial: boolean;
@@ -97,7 +97,7 @@ export type OutputMapModel = MapOutput;
 
 
 type OutputMapHost = LegacyRecord & {
-  infer: (arg1: LegacyRecord) => Promise<unknown>;
+  infer: (options: LegacyRecord) => Promise<unknown>;
 };
 
 type OutputMapState = import('./Study.tsx').StudyState;
@@ -109,7 +109,7 @@ type OutputMapDialog = LegacyRecord & {
 };
 
 type OutputMapControls = LegacyRecord & {
-  save: (arg1: string) => void;
+  save: (field: string) => void;
   colors: () => void;
 };
 
@@ -211,7 +211,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   if(m.renderer==='averagesReport')return <AverageReport model={m} epoch={epoch}/>;
   if(m.renderer==='localParallel')return <section className="xp-root lisa-root" data-linked-parallel="">
     <style>{style+lisaCss}</style>
-    <Parallel28 data={m} result={m} probe={m.probe} selected={selected} {...links}/>
+    <MatchParallelCoordinates data={m} result={m} probe={m.probe} selected={selected} {...links}/>
   </section>;
   if(m.renderer==='localScatter')return <section className="xp-root lisa-root" data-linked-scatter="">
     <style>{style+lisaCss}</style>
@@ -231,12 +231,12 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
         <button disabled={!active.size} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <button onClick={()=>onSelect(m.keys.map((_: unknown,i: number)=>i).filter((i: number)=>!active.has(i)),'replace')}>{t('Invert Selection')}</button>
       </>}>
-      <style>{rateStyle+pairStyle64}</style>
+      <style>{rateStyle+rateReferenceStyle}</style>
       {opened&&<SaveCodes {...{close,output}} save={(field: string)=>run({model:'save_reference_rate',
         version:outputVersion??0,category,field})}/>}
       <section className="rate-host" style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
         <div className="rate-pane">
-          <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
+          <RateReferenceBand result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
           <RateMap {...{network,viewport}} data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
         </div>
       </section>

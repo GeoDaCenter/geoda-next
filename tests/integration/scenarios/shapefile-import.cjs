@@ -1,4 +1,4 @@
-async function source82(action,base,epoch){
+async function driveShapefileImport(action,base,epoch){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const area=base==='Chicago82',body=()=>q('tbody[data-epoch]');
   async function wait(ok){
@@ -58,21 +58,21 @@ async function source82(action,base,epoch){
     q('#layer-active').title.includes((area?77:1412).toLocaleString()+' observations'));
   return true;
 }
-async function visit82(h){
+async function visitShapefileImport(h){
   const out={passed:true};
   await h.load('Guerry',85);
   for(const base of ['Chicago82','Cars82']){
-    const epoch=await h.table(source82,'epoch',base);
-    const types=await h.connect(source82,'format',base);
+    const epoch=await h.table(driveShapefileImport,'epoch',base);
+    const types=await h.connect(driveShapefileImport,'format',base);
     if(base==='Chicago82')await h.capture('format','connect');
-    const open=()=>h.connect(source82,'open',base);
-    const opened=h.choose82?await h.choose82(base,open):await open();
+    const open=()=>h.connect(driveShapefileImport,'open',base);
+    const opened=h.chooseShapefile?await h.chooseShapefile(base,open):await open();
     await h.imported?.(base==='Chicago82'?77:1412);
-    const rows=await h.table(source82,'row',base,epoch);
+    const rows=await h.table(driveShapefileImport,'row',base,epoch);
     const keys=await h.selected(1);
     await h.capture(base==='Chicago82'?'communities':'points');
     out[base]={types,opened,rows,keys};
   }
   return out;
 }
-module.exports={visit82};
+module.exports={visitShapefileImport};

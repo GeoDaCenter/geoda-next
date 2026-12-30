@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function inspect111(task){
+async function inspectSpatialRepair(task){
   const root=()=>document.querySelector('[data-study=scmeans]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -50,13 +50,13 @@ async function inspect111(task){
     views:all('[data-move-map]').map(read),sizes:all('[data-destination]').map(el=>+el.dataset.size),
     choice:+chosen.dataset.destination,n};
 }
-async function visit111(h){
+async function visitSpatialRepair(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('scmeans','Clusters');
   const result={passed:true};
   for(const task of ['first','seed','grown','arrival','target','end']){
-    const item=await h.study(inspect111,task);
+    const item=await h.study(inspectSpatialRepair,task);
     item.keys=await h.selected(item.n);
     result[task]=item;
     if(['first','grown','end'].includes(task))await h.capture(task);
@@ -64,4 +64,4 @@ async function visit111(h){
   await h.close();
   return result;
 }
-module.exports={visit111};
+module.exports={visitSpatialRepair};

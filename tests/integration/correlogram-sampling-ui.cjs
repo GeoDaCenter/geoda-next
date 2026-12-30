@@ -1,4 +1,4 @@
-async function exerciseSampling23(){
+async function exerciseCorrelogramSampling(){
   const root=()=>document.querySelector('[data-study="pam"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
@@ -32,4 +32,4 @@ async function exerciseSampling23(){
   const clarans=await run('clarans',2,.025,576.492204,131);
   return {passed:true,clara,clarans,selected:count(),painted:marked()};
 }
-module.exports={exerciseSampling23};
+module.exports={exerciseCorrelogramSampling};

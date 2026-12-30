@@ -1,4 +1,4 @@
-async function drive81(step,arg) {
+async function driveLayerOptions(step,arg) {
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,25));
   async function wait(test) {
@@ -116,14 +116,14 @@ async function drive81(step,arg) {
   throw Error(step);
 }
 
-async function visit81(h) {
+async function visitLayerOptions(h) {
   await h.load('Layers81',77,'gdan');
   const ids=await h.selected(14);
-  const bar=(...args)=>h.toolbar(drive81,...args);
+  const bar=(...args)=>h.toolbar(driveLayerOptions,...args);
   const panel=async(step,arg,open=true)=>{
     if(open&&h.openLayerSettings)await h.openLayerSettings();
     if(open&&!h.openLayerSettings)await h.toolbar(()=>document.querySelector('#layer-settings').click());
-    return (h.layerSettings||h.toolbar)(drive81,step,arg);
+    return (h.layerSettings||h.toolbar)(driveLayerOptions,step,arg);
   };
   const submit=selector=>h.closeLayerSettings?h.closeLayerSettings(selector):
     h.toolbar(id=>document.querySelector(id).click(),selector);
@@ -158,4 +158,4 @@ async function visit81(h) {
   const restored=await h.selected(14);
   return {passed:true,ids,menu,style,...zoom,retained,linked,options,restored};
 }
-module.exports={visit81};
+module.exports={visitLayerOptions};

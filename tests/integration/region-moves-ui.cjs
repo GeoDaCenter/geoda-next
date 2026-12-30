@@ -1,6 +1,6 @@
 // Vol II Chapter 11. Exercise boundary and growth alternatives on actual
 // Arizona county values. The two final labels remain the optimizer's output.
-async function exerciseMoves33(kind){
+async function exerciseRegionMoves(kind){
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -64,12 +64,12 @@ async function exerciseMoves33(kind){
   }
   return {within,growth,sums:metric('lowerSums')};
 }
-async function visitMoves33(h){
+async function visitRegionMoves(h){
   const out={};
   await h.load('Arizona14',14);
   for(const [kind,ids] of [['azp',['3','4','8','11','12']],['maxp',['4','5','10','12']]]){
     await h.open(kind,'Clusters');
-    const trial=await h.study(exerciseMoves33,kind);
+    const trial=await h.study(exerciseRegionMoves,kind);
     const keys=await h.selected(ids.length);
     if(keys.join()!==ids.sort().join())throw Error(kind+' '+keys);
     out[kind]={...trial,keys};
@@ -78,4 +78,4 @@ async function visitMoves33(h){
   }
   return {...out,passed:true};
 }
-module.exports={visitMoves33};
+module.exports={visitRegionMoves};

@@ -1,5 +1,5 @@
 // The same modal driver runs in the desktop toolbar and the browser workspace.
-async function chooseSample17(name, open = true) {
+async function chooseTextbookSample(name, open = true) {
   const q = selector => document.querySelector(selector);
   const wait = async fn => {
     for (let i=0;i<350;i++) {
@@ -44,4 +44,4 @@ async function chooseSample17(name, open = true) {
   if(open)button.click();
   return {samples,second};
 }
-module.exports={chooseSample17};
+module.exports={chooseTextbookSample};

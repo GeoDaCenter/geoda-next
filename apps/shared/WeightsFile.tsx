@@ -17,7 +17,7 @@ type WeightsFileFile = {
 type WeightsFileResult = import('./WeightsManager.tsx').WeightsManagerResult;
 
 
-export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}: {
+export function SpaceTimeWeights({time,rows,active,query,onSelect,busy,setBusy}: {
   time: WeightsFileTime;
   rows: number;
   active: string;

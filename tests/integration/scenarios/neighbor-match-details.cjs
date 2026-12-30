@@ -1,4 +1,4 @@
-async function match84(step,argument){
+async function inspectNeighborMatch(step,argument){
   const root=()=>document.querySelector(step==='linked'?'[data-study=mapOutput]':'[data-study=neighborMatch]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -77,10 +77,10 @@ async function match84(step,argument){
   }
   return select(step,argument);
 }
-async function visit84(h){
+async function visitNeighborMatchDetails(h){
   await h.load('ChicagoSDOH',791);
   await h.open('neighborMatch','Space');
-  const ui=(step,arg=null)=>h.study(match84,step,arg);
+  const ui=(step,arg=null)=>h.study(inspectNeighborMatch,step,arg);
   const compare=await ui('open');
   async function linked(selected,cores=23){
     if(h.attached)await h.attached('mapOutput');
@@ -115,4 +115,4 @@ async function visit84(h){
   await h.close();
   return {passed:true,compare,details};
 }
-module.exports={visit84};
+module.exports={visitNeighborMatchDetails};

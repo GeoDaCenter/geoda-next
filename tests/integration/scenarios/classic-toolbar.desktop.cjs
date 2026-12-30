@@ -1,5 +1,5 @@
 const {dialog,Menu}=require('electron');
-const {visit31}=require('./classic-toolbar.cjs');
+const {visitClassicToolbar}=require('./classic-toolbar.cjs');
 module.exports=async env=>require('../desktop-textbook.mts').default(31,async h=>{
   h.checkFileDialogs=async()=>{
     const menu=Menu.getApplicationMenu();
@@ -29,5 +29,5 @@ module.exports=async env=>require('../desktop-textbook.mts').default(31,async h=
     await env.until(()=>env.getTable()?.isVisible()&&!env.getTable().webContents.isLoading(),'reopen table');
     await env.until(()=>h.table(()=>!!document.querySelector('tr[data-key="35"]')),'table ready');
   };
-  return visit31(h);
+  return visitClassicToolbar(h);
 })(env);

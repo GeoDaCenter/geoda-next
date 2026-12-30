@@ -7,7 +7,7 @@ type ClassFrequencyBarsStyle = {
 };
 
 type ClassFrequencyBarsLinks = {
-  onSelect: (arg1: number[], arg2: string) => void;
+  onSelect: (slots: number[], mode: string) => void;
 };
 
 type ClassFrequencyBarsLegendItem = {

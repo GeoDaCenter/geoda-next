@@ -1,11 +1,11 @@
 import type {BrowserContext} from '../../../apps/web/app.tsx';
 import { mount } from '../../../apps/web/app.tsx';
-import {prepare17,csvTable17,shape17} from '../shape-tools.cjs';
-import {driveMerge17} from '../merge-tables.cjs';
-import { exercise17,visit17 } from './data-preparation.cjs';
+import {preparePointRows,makeCsvTable,driveShapeTools} from '../shape-tools.cjs';
+import {driveTableMerge} from '../merge-tables.cjs';
+import { exerciseDataPreparation,visitDataPreparation } from './data-preparation.cjs';
 
 
-type WebVisit17Properties = {
+type SampleProperties = {
   GEOID: number;
   TOT_POP: number;
   MEDINC: number;
@@ -29,25 +29,25 @@ async function click(title: string,cmd: string){
   q(sel).click();
 }
 async function run(ctx: BrowserContext){
-  const result=await visit17({
+  const result=await visitDataPreparation({
     async points(){
-      const csv=prepare17((await (await fetch('./Carjackings.geojson')).json()).features);
+      const csv=preparePointRows((await (await fetch('./Carjackings.geojson')).json()).features);
       await ctx.pick([new File([csv],'Chicago_2020_carjackings.csv')],false);
-      await csvTable17();
+      await makeCsvTable();
       await wait(()=>ctx.state().scene.rowCount===1412,'CSV import');
       await ctx.settled();
       await click('Tools','table-points');
-      return shape17('points');
+      return driveShapeTools('points');
     },
     async grid(){
       await click('Tools','table-grid');
-      return shape17('grid');
+      return driveShapeTools('grid');
     },
     async merge(){
       const profiles=(await (await fetch('./ChicagoCCA.geojson')).json()).features
-        .map(({properties:p}: { properties: WebVisit17Properties })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
+        .map(({properties:p}: { properties: SampleProperties })=>[p.GEOID,p.TOT_POP,p.MEDINC,p.GEOG]);
       await click('Table','table-merge');
-      return driveMerge17(profiles,{select:true,apply:true});
+      return driveTableMerge(profiles,{select:true,apply:true});
     },
     async load(name: string,n: number){
       await click('Sample Data',name);
@@ -55,7 +55,7 @@ async function run(ctx: BrowserContext){
       await ctx.settled();
     },
     open:(op: string)=>op==='pca'?click('Clusters','pca'):op==='group'?click('Table','table-group'):click('Tools','tools-dissolve'),
-    drive:exercise17,
+    drive:exerciseDataPreparation,
     async capture(){},
     async selected(n: number){
       await ctx.settled();

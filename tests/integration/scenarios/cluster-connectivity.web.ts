@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit95} from './cluster-connectivity.cjs';
-exercise(visit95);
+import {visitClusterConnectivity} from './cluster-connectivity.cjs';
+exercise(visitClusterConnectivity);

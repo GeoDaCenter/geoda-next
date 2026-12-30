@@ -1,6 +1,6 @@
-const {axes19}=require('./thematic-maps.cjs');
+const {selectMapAxes}=require('./thematic-maps.cjs');
 
-async function activity87(task){
+async function inspectMaxpGrowth(task){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
   async function wait(test,label){
@@ -51,13 +51,13 @@ async function activity87(task){
   return {moved,frequency,initial,last,num,regions:+g.mapP,bound:+g.growthBound,serial:g.serial==='true',
     initialSS:metric('initialSS'),withinSS:metric('withinSS'),betweenRatio:metric('betweenRatio')};
 }
-async function visit87(h){
+async function visitMaxpGrowth(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('maxp','Clusters');
   const result={passed:true};
   for(const task of ['max10','max5','max3']){
-    const row=await h.study(activity87,task);
+    const row=await h.study(inspectMaxpGrowth,task);
     row.keys=await h.selected(row.moved);
     if(task!=='max10')await h.capture(task);
     result[task]=row;
@@ -65,4 +65,4 @@ async function visit87(h){
   await h.close();
   return result;
 }
-module.exports={visit87};
+module.exports={visitMaxpGrowth};

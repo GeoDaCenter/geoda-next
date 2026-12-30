@@ -1,4 +1,4 @@
-async function source74(step,arg){
+async function driveClassroomExercises(step,arg){
   const q=s=>document.querySelector(s);
   const all=s=>[...document.querySelectorAll(s)];
   const tick=()=>new Promise(r=>setTimeout(r,23));
@@ -80,19 +80,19 @@ async function source74(step,arg){
     await wait(()=>!q('#connect-source')&&q('#layer-active')?.title.includes('261 observations'));
   }
 }
-async function visit74(h){
+async function visitClassroomExercises(h){
   await h.load('Guerry',85);
-  const run=(step,arg)=>h.connect(source74,step,arg??null);
+  const run=(step,arg)=>h.connect(driveClassroomExercises,step,arg??null);
   const db=await run('open',['1/2','Chicago45.gpkg']);
   const layers=await run('database');
   await run('cancel');
   const project=await run('open',['1/13','Chicago72.gdan']);
   await h.capture('exercise','connect');
   const load=async key=>{
-    const before=await h.table(source74,'epoch',null);
+    const before=await h.table(driveClassroomExercises,'epoch',null);
     await run(key);
     await h.imported?.(key==='file'?77:261);
-    const first=await h.table(source74,'pick',before);
+    const first=await h.table(driveClassroomExercises,'pick',before);
     return {first,keys:await h.selected(1)};
   };
   const chicago=await load('file');
@@ -101,4 +101,4 @@ async function visit74(h){
   const banks=await load('sample');
   return {passed:true,db,layers,project,chicago,lesson,banks};
 }
-module.exports={visit74};
+module.exports={visitClassroomExercises};

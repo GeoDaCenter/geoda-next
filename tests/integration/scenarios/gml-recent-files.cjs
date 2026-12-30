@@ -1,5 +1,5 @@
 const {inspect}=require('../inspect-gml.cjs');
-async function drive101(step,arg){
+async function driveGmlImport(step,arg){
   const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
   const body=()=>q('tbody[data-epoch]'),tick=()=>new Promise(r=>setTimeout(r,25));
   async function wait(ok){
@@ -93,33 +93,33 @@ async function drive101(step,arg){
     return {kept,cleared};
   }
 }
-async function visit101(h){
+async function visitGmlRecentFiles(h){
   const geo='Chicago101.geojson',gml='Chicago_community_areas.gml';
   const result={passed:true,loads:[],lists:[]};
   let epoch;
   async function loaded(slot){
-    const report=await h.table(drive101,'rows',{epoch,slot});
+    const report=await h.table(driveGmlImport,'rows',{epoch,slot});
     epoch=report.epoch;
     result.loads.push({rows:report.rows,selection:await h.selected(1)});
   }
-  await h.file('geo',()=>h.connect(drive101,'open',{name:geo}));
+  await h.file('geo',()=>h.connect(driveGmlImport,'open',{name:geo}));
   await loaded(0);
-  if(h.saveAs)await h.saveAs();else await h.toolbar(drive101,'saveAs');
-  result.format=await h.table(drive101,'configure');
+  if(h.saveAs)await h.saveAs();else await h.toolbar(driveGmlImport,'saveAs');
+  result.format=await h.table(driveGmlImport,'configure');
   await h.capture('gml3');
-  const text=await h.file('save',()=>h.table(drive101,'save'));
+  const text=await h.file('save',()=>h.table(driveGmlImport,'save'));
   result.printed=inspect(text);
-  await h.file('gml',()=>h.connect(drive101,'open',{name:gml,gml:true,text:h.saveAs?null:text}));
+  await h.file('gml',()=>h.connect(driveGmlImport,'open',{name:gml,gml:true,text:h.saveAs?null:text}));
   await loaded(1);
   for(const [name,slot] of [[geo,2],[gml,3]]){
-    result.lists.push(await h.connect(drive101,'list'));
+    result.lists.push(await h.connect(driveGmlImport,'list'));
     if(name===geo)await h.capture('recent','connect');
-    await h.connect(drive101,'reopen',name);
+    await h.connect(driveGmlImport,'reopen',name);
     await loaded(slot);
   }
-  result.lists.push(await h.connect(drive101,'list'));
-  result.clear=await h.connect(drive101,'clear',geo);
+  result.lists.push(await h.connect(driveGmlImport,'list'));
+  result.clear=await h.connect(driveGmlImport,'clear',geo);
   result.retained=await h.selected(1);
   return result;
 }
-module.exports={visit101};
+module.exports={visitGmlRecentFiles};

@@ -32,8 +32,8 @@ import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category-labels.json';
 import {pcpLimit,axisRange,autoRestore,canRestoreFields,conditionalRoles,conditionalFields,conditionalNames} from './view-state.ts';
-import {multiRequest,custom32,conditionalRequest} from './plot-options.ts';
-import {Breaks32,Outliers32} from './PlotOptions.tsx';
+import {multiRequest,customBreaks,conditionalRequest} from './plot-options.ts';
+import {ClassBreakControls,OutlierControls} from './PlotOptions.tsx';
 
 type MultivariatePlotsData = StudyData & {
   x: string;
@@ -255,7 +255,7 @@ border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;t
 `;
 const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
-const defaultCuts=()=>custom32('0');
+const defaultCuts=()=>customBreaks('0');
 function chooseFields(kind: string,columns: string[],data: MultivariatePlotsData,facet: unknown){
   if((kind==='bubble'||kind==='3d')&&columns.length>=2){
     const [x,y]=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n));
@@ -297,7 +297,7 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
   const saved=Object.fromEntries(profiles.map((p: MultivariatePlotsProfileItem)=>['custom:'+p.title,p.title]));
   return <>
     <Select label={label} disabled={locked} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
-    {method==='inline'&&<Breaks32 {...{label,cuts}} change={setCuts}/>}
+    {method==='inline'&&<ClassBreakControls {...{label,cuts}} change={setCuts}/>}
     {method.startsWith('geo')&&<Select visible="Classes" label={label+' classes'} value={k}
       options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
   </>;
@@ -307,7 +307,7 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
 function AxisHandles({time,names,reorder,stats,color,paint}: {
   time: MultivariatePlotsTime;
   names: string[];
-  reorder: (index: number, index2: number) => void;
+  reorder: (index: number, destination: number) => void;
   stats: boolean;
   color: string;
   paint: (name: string) => void;
@@ -434,7 +434,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
   run: RunModel;
   onStatistics?: (statistics: LegacyRecord | null) => void;
 }){
-  const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
+  const pc=kind==='pcp',bubble=kind==='bubble',isScatter3d=kind==='3d',conditional=kind==='conditional';
   const t=usePlotText(),night=useDark();
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const textField=(f: string)=>conditional&&Object.hasOwn(data.textConditions??{},f);
@@ -442,7 +442,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     (!view.options?.colorField||cols.includes(view.options.colorField))?view:null;
   const opts=stored?.options;
   initialFacet=opts?.facet??initialFacet;
-  const cuts=(key: 'colorCuts'|'hCuts'|'vCuts')=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
+  const cuts=(key: 'colorCuts'|'hCuts'|'vCuts')=>opts?.[key]?customBreaks(opts[key].join(',')):defaultCuts();
   const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored as Parameters<typeof conditionalNames>[0]):stored.fields):draftFields?.every(f=>cols.includes(f))?draftFields:chooseFields(kind,cols,data,initialFacet));
   const [requestedPage,setPage]=useState(opts?.axisPage??1);
   const range=axisRange(names.length,requestedPage);
@@ -475,24 +475,24 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
   }));
   const update=(patch: LegacyRecord)=>editDisplay(current=>({...current,...patch}));
   const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??1);
-  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':pc?'#329e55':conditional?(night?'#72b5ff':'#2350ca'):'#2c74b0'));
+  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':isScatter3d?'#ffffff':pc?'#329e55':conditional?(night?'#72b5ff':'#2350ca'):'#2c74b0'));
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState<MultivariatePlotsAnswer | null>(null);
   const exportPlot=useRef<PlotExport>(null),queue=useRef(Promise.resolve()),executor=useRef<RunModel>(undefined);
   executor.current=run;
   const micromap=conditional&&facet==='map';
-  const cube=useCube({data,time,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
-  const min=cube3?3:2;
+  const cube=useCube({data,time,names:isScatter3d?names:[],selected,onSelect,onPreview,onCancel},isScatter3d?opts:undefined);
+  const min=isScatter3d?3:2;
   const ready=names.length>=min;
   const canConfigure=pc?cols.length>=min:ready;
-  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&canConfigure&&!autoRestore(stored,data)?'start':null);
+  const [variables,configure]=useState(()=>(bubble||isScatter3d||pc||conditional)&&canConfigure&&!autoRestore(stored,data)?'start':null);
   const opening=variables==='start';
   const activeRoles=useMemo(()=>conditional?conditionalRoles({hm,vm,facet}):[],[conditional,hm,vm,facet]);
   // Preserve hidden roles locally when a user disables a condition or
   // switches plot type. Only active fields and flags enter the project.
   const [flagsByRole,sync]=useState(()=>{
-    if(!conditional)return opts?.syncFields??Array(pc?names.length:cube3?3:4).fill(true);
+    if(!conditional)return opts?.syncFields??Array(pc?names.length:isScatter3d?3:4).fill(true);
     return [0,1,2,3].map(role=>opts?.syncFields?.[activeRoles.indexOf(role)]??true);
   });
   const syncFields=useMemo(()=>conditional?activeRoles.map(role=>flagsByRole[role]):flagsByRole,[flagsByRole,activeRoles,conditional]);
@@ -501,7 +501,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     bubble?[names[0],names[1],names[2]??'',colorField]:names,[conditional,bubble,hm,vm,facet,names,colorField]);
   const roles=conditional?activeRoles.map(role=>['Horizontal Cells','Vertical Cells',
     {map:'Map Theme',histogram:'Histogram Variable',box:'Box Plot Variable',scatter:'X'}[facet],'Y'][role]):
-    pc?names.map((_: unknown,i: number)=>t('Axis')+' '+(i+1)):cube3?['X','Y','Z']:['X','Y','Bubble Size','Bubble Color'];
+    pc?names.map((_: unknown,i: number)=>t('Axis')+' '+(i+1)):isScatter3d?['X','Y','Z']:['X','Y','Bubble Size','Bubble Color'];
   const hasPeriods=time&&slots.some((f: string)=>groupOf(time,f));
   const periods=useMemo<MultivariatePlotsPeriods | null>(()=>hasPeriods?(pc?parallelPeriods:plotPeriods)(time,slots,syncFields):null,[pc,hasPeriods,time,slots,syncFields]);
   const axisLabels=periods?.axisLabels;
@@ -549,7 +549,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     </label>)}
   </div>;
   const applyFields=(values: string[])=>{
-    if(cube3)cube.clear();
+    if(isScatter3d)cube.clear();
     if(pc){setPage(1);editAxes(values)}
     if(pc&&values.join('\n')!==names.join('\n'))setColorField(values[0]);
     if(bubble){
@@ -573,7 +573,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     const x=bubble&&constant?names.slice(0,2):names;
     return multiRequest(kind,x,{colorField,theme,k,colorCuts:colorCuts.breaks,
       neighbors:cube.neighbors,distances:cube.distances},stored);
-  },[kind,conditional,cube3,cube3?activeWeights:null,bubble,constant,names,theme,colorField,k,settings,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts]);
+  },[kind,conditional,isScatter3d,isScatter3d?activeWeights:null,bubble,constant,names,theme,colorField,k,settings,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts]);
   useEffect(()=>{
     if(!request)return;
     let stale=false;
@@ -599,9 +599,9 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
       ?old:{axes:bubbleScale,scale,canvas:{width,height},circles}):null,[bubbleScale,scale,data.keys.length]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
     [data.geometry,micromap,current,result]);
-  const graph=current&&cube3&&cube.dataPoints&&cube.neighbors?result?.neighbors:null;
-  const links=useMemo(()=>cube3?cubeLinks(data.columns,names,selected,graph,cube.settings.connections):null,
-    [cube3,data.columns,names,selected,graph,cube.settings.connections]);
+  const graph=current&&isScatter3d&&cube.dataPoints&&cube.neighbors?result?.neighbors:null;
+  const links=useMemo(()=>isScatter3d?cubeLinks(data.columns,names,selected,graph,cube.settings.connections):null,
+    [isScatter3d,data.columns,names,selected,graph,cube.settings.connections]);
   useEffect(()=>{
     if(!current)return;
     if(!result || !request){record?.(null,null);return}
@@ -609,7 +609,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     if(conditional){
       record?.(slots,{...settings,regression,hinge,...shared,...display,showAxes,digits,...(time?{syncFields}:{})},
         {...conditionalSummary(result,data.keys,mapLayout!),...(periods?{axisLabels,missingPeriods:periods.missingPeriods}:{})});
-    }else if(cube3 && links){
+    }else if(isScatter3d && links){
       record?.(request.x,{...shared,...cube.settings,...(time?{syncFields}:{})},
         {n:result.n,...(periods?{axisLabels,missingPeriods:periods.missingPeriods}:{}),pairs:result.pairs.length,bounds:result.bounds,
         neighborCount:links.adjacent.size,connectionCount:links.lines.length});
@@ -626,7 +626,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
         {n:result.n,...(periods?{axisLabels,timeLimits,missingPeriods:periods.missingPeriods,...(pc?{conflicts:periods.conflicts??[]}:{})}:{}),axes:bubbleScale??result.axes,axisRange:pc?range:undefined,counts:result.color?.theme.legend.map((c: MultivariatePlotsLegendItem)=>c.count)??[],outputs:rows,canvas:reportBubbles?layout?.canvas:undefined,
           legend:result.color?.theme.legend.map(({count,label,color}: { count: number; label: string; color: string },i: number)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
-  },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
+  },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,isScatter3d,cube.settings,links?.adjacent.size,links?.lines.length,
     page,bubble,time,periods,syncFields,timeScaleX,timeScaleY,timeLimits,bubbleScale,layout,reportBubbles,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result||!request)return;
@@ -635,23 +635,23 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
         panels:result.panels.map(({slots,curve})=>({slots,curve}))});
       return;
     }
-    if(!(bubble||cube3))return;
+    if(!(bubble||isScatter3d))return;
     const stats: {n:number; fields:string[]; sample?:number[]; pairs?:MultivariatePlotsResult['pairs']}={n:result.n,fields:request.x};
     if(bubble){
       Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
       stats.sample=result.radii.slice(0,5);
     }else stats.pairs=result.pairs;
     onStatistics(stats);
-  },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
+  },[onStatistics,current,result,request,bubble,isScatter3d,conditional,scale]);
   const options=useMemo(()=>result&&({
     kind,t,axisLabels:conditional?axisLabels?.slice(-answer.request.x.length):axisLabels,
     conditionLabels:conditional?[axisLabels?.[activeRoles.indexOf(0)],axisLabels?.[activeRoles.indexOf(1)]]:undefined,
-    labels:pc?axisLabels:undefined,axisRange:pc?axisRange(answer.request.x.length,page):null,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    labels:pc?axisLabels:undefined,axisRange:pc?axisRange(answer.request.x.length,page):null,bubbleScale,reportBubbles,...(bubble||pc||conditional?{...display,paper:display.background}:isScatter3d?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,pan:cube.pan,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,page,t,activeRoles,axisLabels,bubble,bubbleScale,reportBubbles,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.pan,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,page,t,activeRoles,axisLabels,bubble,bubbleScale,reportBubbles,display,isScatter3d,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.pan,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index: number,value: string){
-    if(cube3)cube.clear();
+    if(isScatter3d)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
     if(pc&&prev>=0)next[prev]=next[index];
     if(conditional&&index>=2){
@@ -718,7 +718,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
       if(!spec)throw Error('This plot has no legend.');
       return legendPng(spec,legendTitle);
     }
-    return exportPlot.current!(cube3?cube.background:display.background);
+    return exportPlot.current!(isScatter3d?cube.background:display.background);
   }
   usePlotPng(epoch,owner,ready&&current&&!!result&&!variables,renderPng,renderBmp);
   const Selector=pc?ParallelCoordinatesVariables:ChartVariables;
@@ -807,8 +807,8 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
       <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>{t('Show Status Bar')}</label>
       </>,
       Color:<>
-      {!micromap&&<label>{t(cube3?'Point Color':'Color')}<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
-      {cube3&&cube.options}
+      {!micromap&&<label>{t(isScatter3d?'Point Color':'Color')}<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
+      {isScatter3d&&cube.options}
       {(bubble||pc||conditional)&&<>
         {conditional&&facet==='scatter'&&<label>{t('Regression Line Color')}<input type="color" value={display.line}
           onChange={e=>update({line:e.target.value})}/></label>}
@@ -835,7 +835,7 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
     data-explore={kind} className="xp-root m20"
     style={conditional&&result&&!micromap?{'--conditional-width':(99+result.cols.length*115)+'px','--conditional-height':(62+result.rows.length*110)+'px'}:pc?{'--min-pcp-height':Math.max(155,(visible.length-1)*(showStats?56:30)+65)+'px'}:undefined}
     aria-busy={!!request&&!current}
-    {...(cube3?cube.bind:{})}>
+    {...(isScatter3d?cube.bind:{})}>
     <style>{style+styles}</style>
     {!!periods?.conflicts?.length&&<div data-axis-conflict="" role="status">
       {t('A fixed axis already shows this period')} · {periods.conflicts.map((f: string)=>periodLabel(time,f)).join(', ')}
@@ -855,14 +855,14 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
       {error&&<p className="m20-error" role="alert">{t(error)}</p>}
       {(!result||!current&&(micromap||bubble||pc))?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error?t(answer.error):t('Calculating…')}</div>:<>
-        {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label={t('Nearest pairs')}>
+        {isScatter3d&&result.pairs.length>0&&<div className="m20-legend" aria-label={t('Nearest pairs')}>
           {result.pairs.map(({slots,distance,dimensions,grid}: { slots: number[]; distance: number; dimensions: number; grid: number })=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
             onClick={()=>onSelect(slots,'replace')}>
             {dimensions}D · {grid} {t('grid points')} · {t('min')} {+distance.toPrecision(5)}
           </button>)}
         </div>}
-        {pc&&standard&&<Outliers32 labels={axisLabels!} names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
+        {pc&&standard&&<OutlierControls labels={axisLabels!} names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
         {micromap?<div className="m20-map" style={{'--legend-paper':spec!.style.background,'--legend-ink':contrast(spec!.style.background)}}>
           <LegendDock title={legendTitle} configure={()=>open('legend')} position={display.legendPosition}
@@ -871,18 +871,18 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
             {classes?<Legend side spec={spec!} color={classes!} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
           </LegendDock><ConditionalMap time={time} layout={mapLayout!} {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec:spec!,point,exportPlot}}
             options={{...display,digits,background:display.background??background}}/></div>:
-          <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
-            {cube3&&cube.controls}
+          <div className={classes||isScatter3d||pc?'m20-classified':'m20-unclassified'}>
+            {isScatter3d&&cube.controls}
             {(classes||plain)&&<aside onContextMenu={bubble||pc?e=>{e.preventDefault();e.stopPropagation();open('legend')}:undefined}
               style={spec?{background:spec.style.background,color:contrast(spec.style.background)}:undefined}>
               <strong>{legendTitle}</strong>
               {plain?<div className="m20-legend"><span data-themeless=""><i style={{background:point}}/>　({result.n})</span></div>:
                 <Legend side spec={spec!} color={classes!} {...{selected,onSelect}}/>}
             </aside>}
-            <div className="m20-chart" style={bubble||pc||cube3||conditional?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
+            <div className="m20-chart" style={bubble||pc||isScatter3d||conditional?{'--plot-paper':isScatter3d?cube.background:display.background??background}:undefined}>
           <Plot {...{options:options!,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
-            rotate={cube3&&cube.rotate} navigate={cube3?cube.navigate:undefined} setAngles={cube.setAngles}
-            adjacent={links?.adjacent} overlay={cube3?cube.overlay(links!):bubble&&display.origin?(ctx,axes)=>bubbleOrigin(ctx,axes as Parameters<typeof bubbleOrigin>[1]):undefined}>
+            rotate={isScatter3d&&cube.rotate} navigate={isScatter3d?cube.navigate:undefined} setAngles={cube.setAngles}
+            adjacent={links?.adjacent} overlay={isScatter3d?cube.overlay(links!):bubble&&display.origin?(ctx,axes)=>bubbleOrigin(ctx,axes as Parameters<typeof bubbleOrigin>[1]):undefined}>
             {pc&&showAxes&&<AxisHandles time={time} names={visible} reorder={(a,b)=>reorder(a+range.start,b+range.start)}
               stats={showStats} color={colorField} paint={setColorField}/>}
           </Plot>
@@ -890,8 +890,8 @@ export function MultivariatePlots({time,state,draftFields,epoch,activeWeights,ow
           </div>}
       </>}
       {status&&<div className="xp-foot">
-        <span style={cube3?{'--cube-selection':cube.highlight}:undefined}>{t('Linked selection')}</span>
-        {t(pc?'Drag a handle to reorder axes':cube3&&cube.rotate?'Drag to rotate · Right-drag to zoom · Drag both buttons to pan':'Drag inside a selection to move it')}
+        <span style={isScatter3d?{'--cube-selection':cube.highlight}:undefined}>{t('Linked selection')}</span>
+        {t(pc?'Drag a handle to reorder axes':isScatter3d&&cube.rotate?'Drag to rotate · Right-drag to zoom · Drag both buttons to pan':'Drag inside a selection to move it')}
         <button disabled={!selected.length} onClick={()=>{cube.clear();onSelect([],'replace')}}>{t('Clear')}</button>
       </div>}
     </>}

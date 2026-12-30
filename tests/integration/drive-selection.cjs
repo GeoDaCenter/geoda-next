@@ -1,7 +1,7 @@
 // The same actions execute in Electron's Table renderer and in the Web panel.
 // Keep the full source table in the DOM to let the existing pixel witnesses
 // verify map, scatterplot and histogram on the identical Selection revision.
-async function action16(op, arg) {
+async function selectionAction(op, arg) {
   const q = selector => document.querySelector(selector);
   const wait = async (fn, name) => {
     for (let i=0; i<900; ++i) {
@@ -86,7 +86,7 @@ async function action16(op, arg) {
   throw Error('Unexpected operation '+op);
 }
 
-async function exercise16({drive,verify,capture=async()=>{},features}) {
+async function exerciseSelection({drive,verify,capture=async()=>{},features}) {
   const keys = fn => features.map(f=>f.properties).filter(fn).map(p=>p.CODE_DE).sort();
   const low = p=>p.Litercy>=12 && p.Litercy<=30;
   const sub = p=>low(p) && p.Crm_prs>=5883 && p.Crm_prs<=18000;
@@ -127,4 +127,4 @@ async function exercise16({drive,verify,capture=async()=>{},features}) {
   if (subset.name!=='Low literacy') throw Error('Unexpected subset name');
   return {indicator,subset};
 }
-module.exports={action16,exercise16};
+module.exports={selectionAction,exerciseSelection};

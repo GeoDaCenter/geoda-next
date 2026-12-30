@@ -22,7 +22,7 @@ type ClusterRestartsTrialItem = LegacyRecord & {
 
 // Restart IDs reflect construction order. Map labels follow the size
 // order and can be dragged by the user. Compare pairs and intersections.
-export function overlap75(labels: number[],map: number[],k: number) {
+export function restartOverlap(labels: number[],map: number[],k: number) {
   const cells: number[][][]=Array.from({length:k},()=>Array.from({length:k},()=>[]));
   labels.forEach((v,i)=>cells[v][map[i]-1].push(i));
   const pairs=(n: number)=>n*(n-1)/2;
@@ -36,7 +36,7 @@ export function overlap75(labels: number[],map: number[],k: number) {
 export function ClusterRestarts({r,onSelect,selected}: { r: ClusterRestartsResult; onSelect: SelectSlots; selected: Set<number> }) {
   const [index,set]=useState(0);
   const trials=r.initializations, t=trials[index];
-  const {cells,split,joined}=overlap75(t.labels,r.labels,r.k);
+  const {cells,split,joined}=restartOverlap(t.labels,r.labels,r.k);
   const scores=trials.map((s: ClusterRestartsTrialItem)=>s.cost);
   const lo=Math.min(...scores), hi=Math.max(...scores);
   const x=(i: number)=>74+424*i/Math.max(1,scores.length-1);

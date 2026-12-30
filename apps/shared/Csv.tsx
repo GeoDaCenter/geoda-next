@@ -141,7 +141,7 @@ function Workbook({book,name,onRead,onImport,onCancel}: {
   book: CsvBook;
   name: string;
   onRead: (sheet: string) => Promise<LegacyRecord>;
-  onImport: (value: LegacyRecord, value2: CsvPreview) => void;
+  onImport: (value: LegacyRecord, preview: CsvPreview) => void;
   onCancel: () => void;
 }){
   const t=usePlotText();

@@ -2,7 +2,7 @@ import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useState} from 'react';
 
 import {usePlotText} from './locale.tsx';
-import {LagFormula69} from './SpatialLagDetails.tsx';
+import {SpatialLagFormula} from './SpatialLagDetails.tsx';
 
 type SpatialLagSettings = {
   name: string;
@@ -14,7 +14,7 @@ type SpatialLagSettings = {
 };
 
 type SpatialLagClient = {
-  weights22: import('./tableTypes.ts').TableWeights;
+  queryWeights: import('./tableTypes.ts').TableWeights;
   openWeights: (epoch: string | number) => void;
 };
 
@@ -35,7 +35,7 @@ type SpatialLagEntryItem = {
 };
 
 
-export function RateWeights22({names=[],value,onChange,required=true,active,open}: {
+export function RateWeightsPicker({names=[],value,onChange,required=true,active,open}: {
   names?: string[];
   value: string;
   onChange: (name: string) => void;
@@ -76,7 +76,7 @@ export function SpatialLag({field,settings,change,numeric,client,epoch,project}:
   useEffect(()=>{
     let live=true;
     fail('');
-    client.weights22({epoch,options:{action:'catalog'}})
+    client.queryWeights({epoch,options:{action:'catalog'}})
       .then((c)=>{if(live)show(c);})
       .catch((e: Error)=>{if(live)fail(e.message);});
     return ()=>{live=false;};
@@ -124,7 +124,7 @@ export function SpatialLag({field,settings,change,numeric,client,epoch,project}:
       {check('Include diagonal of weights matrix','diagonal',median?false:diagonal??kernel,locked,(diagonal: boolean)=>change({diagonal}))}
       {check('Median spatial lag','median',median,kernel,(median: boolean)=>change({...reset,median}))}
       {weighted && !kernel && check('Use binary weights','binary',binary,median,(binary: boolean)=>change({...reset,binary}))}
-      {entry&&x&&<LagFormula69 {...{field,settings,entry}}/>}
+      {entry&&x&&<SpatialLagFormula {...{field,settings,entry}}/>}
       {entry&&<small className="tool-wide">{t(kernel?'Kernel values include the diagonal.':
         median?'Median excludes the focal value.':weighted&&!binary?'Stored weights apply. The focal value, if included, is added after standardization.':
         'Each neighbor counts once.')} {t('Isolates are blank. Missing neighboring values are omitted.')}</small>}

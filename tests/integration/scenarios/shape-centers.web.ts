@@ -1,7 +1,7 @@
 import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {exercise} from '../web-textbook.ts';
-import {visit93} from './shape-centers.cjs';
-exercise((h: LegacyRecord)=>visit93({...h,async open(command: string){
+import {visitShapeCenters} from './shape-centers.cjs';
+exercise((h: LegacyRecord)=>visitShapeCenters({...h,async open(command: string){
   async function click(sel: string){
     for(let i=0;i<300;i++){
       const el=document.querySelector<HTMLElement>(sel);

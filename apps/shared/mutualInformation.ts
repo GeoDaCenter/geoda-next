@@ -1,6 +1,6 @@
 // Observation counts, not counts of unordered pairs, form the contingency
 // table. A term may be negative even though mutual information is nonnegative.
-export function information139(counts: number[][],bits=false){
+export function mutualInformation(counts: number[][],bits=false){
   const cols=counts[0]?.length;
   if(!cols||counts.some(row=>row.length!==cols||row.some(v=>!Number.isSafeInteger(v)||v<0)))
     throw Error('A rectangular table of nonnegative counts is required.');

@@ -1,6 +1,6 @@
 // Result → existing numeric field. Use ASSIGN for 2010 over the 2020
 // population, with a required preview and in-session undo.
-async function drive121(step){
+async function driveReplacementReview(step){
   const q=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,25));
   const body=()=>q('tbody[data-epoch]');
   async function wait(ok){
@@ -77,17 +77,17 @@ async function drive121(step){
     return {restored,cleared};
   }
 }
-async function visit121(h){
+async function visitConfirmReplacement(h){
   await h.load('ChicagoCCA',77);
-  const controls=await h.table(drive121,'prepare');
+  const controls=await h.table(driveReplacementReview,'prepare');
   const selected=await h.selected(1);
   await h.capture('review');
-  const assigned=await h.table(drive121,'replace');
+  const assigned=await h.table(driveReplacementReview,'replace');
   const during=await h.selected(1);
-  assigned.undo=await h.table(drive121,'recover');
+  assigned.undo=await h.table(driveReplacementReview,'recover');
   await h.capture('recover');
-  const after=await h.table(drive121,'undo');
+  const after=await h.table(driveReplacementReview,'undo');
   const retained=await h.selected(1);
   return {passed:true,controls,selected,assigned,during,after,retained};
 }
-module.exports={visit121};
+module.exports={visitConfirmReplacement};

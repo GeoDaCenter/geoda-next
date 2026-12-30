@@ -49,7 +49,7 @@ type ClusterDiagnosticsResult = LegacyRecord & {
 const fixed=(x: number)=>+x.toFixed(6);
 const pick=(select: (slots: number[], name: string) => void,ids: number[])=>select(ids,'replace');
 
-export function PamTrace48({trace,keys,onSelect,compute}: {
+export function PamTrace({trace,keys,onSelect,compute}: {
   trace: ClusterDiagnosticsTrace;
   keys: string[];
   onSelect: SelectSlots;
@@ -114,7 +114,7 @@ export function PamTrace48({trace,keys,onSelect,compute}: {
   </section>;
 }
 
-export function SpectralGraph48({result,keys,onSelect}: { result: ClusterDiagnosticsResult; keys: string[]; onSelect: SelectSlots }){
+export function SpectralGraph({result,keys,onSelect}: { result: ClusterDiagnosticsResult; keys: string[]; onSelect: SelectSlots }){
   const g=result.graphRow;
   const items=g.weights.map((w: unknown,j: number)=>j).filter((j: number)=>j!==g.slot&&g.weights[j]>0)
     .sort((a: number,b: number)=>g.weights[b]-g.weights[a]||a-b);

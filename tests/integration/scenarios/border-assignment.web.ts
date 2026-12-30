@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit94} from './border-assignment.cjs';
-exercise(visit94);
+import {visitBorderAssignment} from './border-assignment.cjs';
+exercise(visitBorderAssignment);

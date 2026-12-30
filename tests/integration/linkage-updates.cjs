@@ -2,7 +2,7 @@
 // matrix; compare Chicago cuts independently, with arbitrary cluster IDs.
 const assert=require('node:assert/strict');
 const {localAnalysis}=require('./local-analysis.cjs');
-const {compare55,update55}=require('../../apps/shared/linkage.ts');
+const {compareLinkages,updateLinkage}=require('../../apps/shared/linkage.ts');
 const seven=require('../reference/seven34-legacy.json');
 const z=require('../reference/hierarchy18-legacy.json');
 const range=require('../reference/sensitivity55-legacy.json');
@@ -19,7 +19,7 @@ const cases={};
 for(const [method,r] of Object.entries(tiny)){
   const rounds=r.steps.merges;
   cases[method]=rounds.map((t,i)=>{
-    const values=update55(t,rounds[i+1],r.options.linkage);
+    const values=updateLinkage(t,rounds[i+1],r.options.linkage);
     assert.equal(values.length,5-i);
     for(const row of values){
       close(row.value,row.observed);
@@ -30,8 +30,8 @@ for(const [method,r] of Object.entries(tiny)){
   });
 }
 assert.equal(checked,105);
-assert.deepEqual(compare55([1,1,2],[2,2,1]).changed,[]);
-assert.throws(()=>compare55([1],[1,2]));
+assert.deepEqual(compareLinkages([1,1,2],[2,2,1]).changed,[]);
+assert.throws(()=>compareLinkages([1],[1,2]));
 const settings={};
 for(const mode of ['zscore','range'])for(const method of Object.keys(z.cases))settings[mode+'-'+method]=spec(method,mode,z.fields,5);
 const data=chicago.check('compare55',settings);
@@ -45,7 +45,7 @@ for(const [key,r] of Object.entries(data)){
   assert.deepEqual(r.labels,ref.labels,key);
   const cuts={};
   for(const cut of r.cuts.filter(c=>[3,5,8].includes(c.k))){
-    const {lost,gained,changed,cells}=compare55(base.labels,cut.labels);
+    const {lost,gained,changed,cells}=compareLinkages(base.labels,cut.labels);
     let removed=0,added=0;
     for(let i=0;i<77;i++)for(let j=0;j<i;j++){
       const old=base.labels[i]===base.labels[j],current=cut.labels[i]===cut.labels[j];

@@ -1,11 +1,11 @@
 const fs=require('node:fs'),path=require('node:path');
 const {Menu,dialog}=require('electron');
-const {visit89}=require('./coordinate-systems.cjs');
+const {visitCoordinateSystems}=require('./coordinate-systems.cjs');
 module.exports=require('../desktop-textbook.mts').default(89,async h=>{
   const out=process.env.GEODA_RESULTS;
   const name='community_areas_proj.zip';
   const filename=path.join(fs.mkdtempSync(path.join(out,'state89-')),name);
-  return visit89({...h,
+  return visitCoordinateSystems({...h,
     point:fs.readFileSync(path.join(out,'Cars89.zip')).toString('base64'),
     async saveAs(){Menu.getApplicationMenu().getMenuItemById('table-export').click();},
     async dialog(mode,run){

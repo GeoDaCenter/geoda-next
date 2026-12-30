@@ -1,7 +1,7 @@
 const {dialog}=require('electron');
 const path=require('node:path');
-const {visit82}=require('./shapefile-import.cjs');
-module.exports=require('../desktop-textbook.mts').default(82,h=>visit82({...h,async choose82(base,run){
+const {visitShapefileImport}=require('./shapefile-import.cjs');
+module.exports=require('../desktop-textbook.mts').default(82,h=>visitShapefileImport({...h,async chooseShapefile(base,run){
   const open=dialog.showOpenDialog;
   let called=false;
   dialog.showOpenDialog=async(_,opts)=>{

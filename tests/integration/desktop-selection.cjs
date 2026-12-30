@@ -1,12 +1,12 @@
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {Menu}=require('electron');
-const {action16,exercise16}=require('./drive-selection.cjs');
-const {date16}=require('./carjackings.cjs');
+const {selectionAction,exerciseSelection}=require('./drive-selection.cjs');
+const {selectionDate}=require('./carjackings.cjs');
 module.exports=async function desktop({features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved}){
   const out=process.env.GEODA_RESULTS;
   const links={};
   const run=fn=>(...args)=>js('('+fn.toString()+')(...'+JSON.stringify(args)+')');
-  const drive=run(action16);
+  const drive=run(selectionAction);
   const capture=async label=>{
     const visible = await js(`(async()=>{
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -23,8 +23,8 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
     const image=await getTable().webContents.capturePage();
     fs.writeFileSync(path.join(out,'data16-'+label+'.png'),image.toPNG());
   };
-  const calculator=await run(require('./field-calculator.cjs').driveCalculator17)();
-  const report=await exercise16({drive,features,capture,async verify(label,keys,operation) {
+  const calculator=await run(require('./field-calculator.cjs').driveFieldCalculator)();
+  const report=await exerciseSelection({drive,features,capture,async verify(label,keys,operation) {
     await check(label,keys,operation);
     const {keys:ids,bins}=evidence.at(-1);
     links[label]={keys:ids.slice().sort(),bins};
@@ -33,7 +33,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
   await until(()=>saved.length||errors.length,'subset');
   const menu=Menu.getApplicationMenu();
   const table=menu.items.find(i=>i.label==='Table').submenu;
-  const connect=require('./textbook-samples.cjs').chooseSample17;
+  const connect=require('./textbook-samples.cjs').chooseTextbookSample;
   await getToolbar().webContents.executeJavaScript('document.querySelector("#OPEN").click()');
   const toolbar=(await require('./source-window.mts').sourceReady(until)).webContents;
   const catalog=await toolbar.executeJavaScript('('+connect.toString()+')("Carjackings", false)');
@@ -43,7 +43,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
   await until(()=>getState().rows===1412,'Chicago Carjackings');
   await until(()=>js('document.querySelector("tbody")?.dataset.epoch') .then(x=>x===getState().epoch),'table');
   table.getMenuItemById('table-calculate').click();
-  await run(date16)('Month');
+  await run(selectionDate)('Month');
   table.getMenuItemById('table-tool').click();
   await drive('range',{mode:'new',column:'Month',min:'11',max:'11'});
   await until(()=>getState().selected===207,'November 2020');
@@ -53,7 +53,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
   assert.deepEqual(errors,[]);
   await until(()=>js("document.querySelector('.selection-title span')?.textContent.startsWith('207 of')"),'selected total');
   await capture('november');
-  const grid=await run(require('./table-columns.cjs').exerciseGrid17)();
+  const grid=await run(require('./table-columns.cjs').exerciseTableColumns)();
   fs.writeFileSync(path.join(out,'native-ui17.json'),JSON.stringify({passed:true,catalog,calculator,grid},null,2)+'\n');
   fs.writeFileSync(path.join(out,'native-selection16.json'),JSON.stringify({passed:true,report,links,
     november:{keys:keys.sort(),bins}},null,2)+'\n');

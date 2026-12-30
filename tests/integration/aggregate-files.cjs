@@ -2,7 +2,7 @@
 // indexed polygon records and CRS on both hosts. Used only on test outputs.
 const text=bytes=>new TextDecoder().decode(bytes);
 function ensure(value,name){if(!value)throw Error('Invalid '+name);}
-function unpack85(bytes){
+function unpackAggregateFiles(bytes){
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
   const files={};
   let p=0;
@@ -17,7 +17,7 @@ function unpack85(bytes){
   ensure(view.getUint32(p,true)===0x02014b50,'central directory');
   return files;
 }
-function dbf85(bytes){
+function readAggregateDbf(bytes){
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
   const n=view.getUint32(4,true),start=view.getUint16(8,true),width=view.getUint16(10,true);
   const names=[],sizes=[],rows=[];
@@ -38,14 +38,14 @@ function dbf85(bytes){
   }
   return {names,rows};
 }
-function read85(ext,bytes){
+function readAggregateOutput(ext,bytes){
   if(ext==='csv'){
     const [names,...rows]=text(bytes).trimEnd().split(/\r?\n/).map(s=>s.split(','));
     return {names,rows:rows.map(r=>r.map(Number))};
   }
-  if(ext==='dbf')return dbf85(bytes);
-  const files=unpack85(bytes);
-  const {names,rows}=dbf85(files['features.dbf']);
+  if(ext==='dbf')return readAggregateDbf(bytes);
+  const files=unpackAggregateFiles(bytes);
+  const {names,rows}=readAggregateDbf(files['features.dbf']);
   const mapping=JSON.parse(text(files['fields.json']));
   const read=name=>new DataView(files[name].buffer);
   const shp=read('features.shp'),shx=read('features.shx');
@@ -62,4 +62,4 @@ function read85(ext,bytes){
   ensure(p===shp.byteLength && text(files['features.prj']).startsWith('GEOGCS["GCS_WGS_1984"'),'shape CRS');
   return {names:names.map(n=>mapping[n]),rows,polygons:rows.length,epsg:4326};
 }
-module.exports={read85,unpack85};
+module.exports={readAggregateOutput,unpackAggregateFiles};

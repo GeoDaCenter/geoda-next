@@ -90,7 +90,7 @@ async function saveTime(){
   }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=link}
 }
 
-async function visit137(h){
+async function visitWeightsTimePlayer(h){
   const report={passed:true,project:await h.connect(project)};
   if(h.imported)await h.imported(4);
   for(const kind of ['timePlayer','weights22']){
@@ -101,8 +101,8 @@ async function visit137(h){
   }
   await h.open('map-project118','File');
   const save=()=>h.study(saveTime);
-  report.exported=(await (h.export98?h.export98(save):save())).xml;
+  report.exported=(await (h.exportLegacyProject?h.exportLegacyProject(save):save())).xml;
   await h.close();
   return report;
 }
-module.exports={visit137};
+module.exports={visitWeightsTimePlayer};

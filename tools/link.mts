@@ -308,7 +308,7 @@ export async function link ({
       delay,
       cancelAnalysis,
     });
-  const m3 = () =>
+  const runLayerChecks = () =>
     require('../tests/integration/desktop-layers.cjs')({
       getState,
       previewCsv,
@@ -329,7 +329,7 @@ export async function link ({
       demo,
       records,
     });
-  if (process.env.GEODA_M3 === 'return') return m3();
+  if (process.env.GEODA_M3 === 'return') return runLayerChecks();
   // Match browser.ts. Composite against plain paper in the active appearance.
   async function usePlainPaper() {
     const {epoch, project} = getState();
@@ -430,6 +430,6 @@ export async function link ({
   assert.deepEqual((await snapshot()).keys, records['new axes']!.keys);
   assert.deepEqual(errors, []);
   fs.writeFileSync(path.join(process.env.GEODA_CAPTURE!, 'desktop.json'), JSON.stringify(records, null, 2));
-  if (process.env.GEODA_M3 === 'start') await m3();
+  if (process.env.GEODA_M3 === 'start') await runLayerChecks();
   console.log('PASS 12 directed links, GPU pixels, sorted table, undo, paging, reload, stale input');
 };

@@ -178,7 +178,7 @@ const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
 function estimate(ms: number){
   return ms<1000?Math.max(1,Math.ceil(ms))+' ms':(ms/1000).toFixed(1)+' s';
 }
-function Improve60({ms,start,disabled}: { ms: number; start: (amount: number, seconds?: number) => void; disabled: boolean }){
+function ImproveCartogram({ms,start,disabled}: { ms: number; start: (amount: number, seconds?: number) => void; disabled: boolean }){
   const t=useMapText();
   return <div className="improve60">
     <div className="stat-row" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)'}}>{improvements.map(n=>
@@ -560,7 +560,7 @@ export function Cartogram({meta,Panel,sharedStyle,state,owner,send,query,onClose
         <span>{t(i?'Circle Color':'Circle Size')} · {periods.axisLabels[i]}<br/>{t('Synchronize with Time Player')}</span>
       </label>)}
     </div>}:{}),
-    'Improve Cartogram':<Improve60 {...controls}/>,
+    'Improve Cartogram':<ImproveCartogram {...controls}/>,
     'Selection Shape':<ShapeOptions {...{shape,setShape}}/>,
     'Color':<>
       <button aria-pressed={appearance.outlines!==false} onClick={()=>changeAppearance({...appearance,outlines:appearance.outlines===false})}>{t('Outlines Visible')}</button>
@@ -608,7 +608,7 @@ export function Cartogram({meta,Panel,sharedStyle,state,owner,send,query,onClose
         <label><input type="checkbox" id="cartogram-pair" checked={compare} disabled={!data} onChange={toggle}/> {t('Show linked map')}</label>
         <p>{t('Improve Cartogram')}</p>
         <output data-iterations={data?.iterations||0}>{(data?.iterations||0).toLocaleString('en-US')} {t('iterations')}</output>
-        <Improve60 {...controls}/>
+        <ImproveCartogram {...controls}/>
         <small>{t('Choose additional iterations or a time budget. Estimates use the latest calculation.')}</small>
         <div className="stat-row">
           <button id="cartogram-reset" onClick={()=>run(spec)}>{t('Reset')}</button>

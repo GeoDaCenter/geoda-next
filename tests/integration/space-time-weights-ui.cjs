@@ -1,6 +1,6 @@
 // Round-trip files via the actual load input in both browser and desktop.
 // No platform file dialog is opened by this test.
-async function exerciseWeights32(){
+async function exerciseWeightsFile(){
   const root=()=>document.querySelector('[data-study=weights22]');
   const q=s=>root()?.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,22));
@@ -55,7 +55,7 @@ async function exerciseWeights32(){
   }
   return report;
 }
-async function exerciseBlocks32(){
+async function exerciseBlockWeights(){
   const q=s=>document.querySelector('[data-study=timeEditor] '+s);
   async function wait(test){
     for(let i=0;i<600;i++){
@@ -80,19 +80,19 @@ async function exerciseBlocks32(){
   }
   return rows;
 }
-async function visitWeights32(h){
+async function visitSpaceTimeWeights(h){
   await h.load('Weights32Italy',261,'gdan');
   await h.open('weights22','Tools');
-  const result=await h.study(exerciseWeights32);
+  const result=await h.study(exerciseWeightsFile);
   const kernel=await h.selected(7);
   await h.capture('weightsFile32');
   await h.close();
   await h.load('Weights32Oaxaca',570,'gdan');
   await h.open('timeEditor','Time');
-  const blocks=await h.study(exerciseBlocks32);
+  const blocks=await h.study(exerciseBlockWeights);
   const keys=await h.selected(6);
   await h.capture('spaceTime32');
   await h.close();
   return {passed:true,result,kernel,blocks,keys};
 }
-module.exports={visitWeights32};
+module.exports={visitSpaceTimeWeights};

@@ -1,4 +1,4 @@
-async function exercisePairs23(view,maximum){
+async function exerciseDistancePlots(view,maximum){
   const q=s=>document.querySelector('.pairs23 '+s);
   const all=s=>Array.from(document.querySelectorAll('.pairs23 '+s));
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -91,19 +91,19 @@ async function exercisePairs23(view,maximum){
   return {gaussian,linear,robust,both,first,selected:count(),painted:painted()};
 }
 
-async function visitPairs23(h){
+async function visitDistancePlots(h){
   await h.load('ItalyBanks',261);
   await h.open('spatialCorrelogram','Space');
-  const corr=await h.study(exercisePairs23,'correlogram');
+  const corr=await h.study(exerciseDistancePlots,'correlogram');
   const ids=await h.selected(228);
   await h.capture('correlogram');
   await h.close();
   await h.open('distanceScatter','Space');
   const maximum=require('../reference/distance-plots.json').curves.both.witness.at(-1)[2];
-  const scatter=await h.study(exercisePairs23,'scatter',maximum);
+  const scatter=await h.study(exerciseDistancePlots,'scatter',maximum);
   const selected=await h.selected(scatter.selected);
   await h.capture('loess');
   await h.close();
   return {corr,ids,scatter,selected};
 }
-module.exports={visitPairs23};
+module.exports={visitDistancePlots};

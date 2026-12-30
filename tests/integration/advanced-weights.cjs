@@ -1,5 +1,5 @@
 // Each DOM function is self-contained for Electron executeJavaScript.
-async function exerciseAdvanced22(){
+async function exerciseAdvancedWeights(){
   const q=s=>document.querySelector('[data-study="weights22"] '+s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(fn){
@@ -38,7 +38,7 @@ async function exerciseAdvanced22(){
   return {mean,links};
 }
 
-async function exerciseLag22(){
+async function exerciseSpatialLag(){
   const q=s=>document.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(fn){
@@ -98,7 +98,7 @@ async function exerciseLag22(){
   return results;
 }
 
-async function exerciseSpatialRate22(name){
+async function exerciseSpatialRates(name){
   const root=()=>document.querySelector('[data-study=spatialrate],[data-study=spatialeb]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -133,23 +133,23 @@ async function exerciseSpatialRate22(name){
   return {field,groups,min,max,slots};
 }
 
-async function visitAdvanced22(h){
+async function visitAdvancedWeights(h){
   const result={};
   await h.load('ItalyBanks',261,'gdan');
   await h.open('weights22','Tools');
-  result.kernel=await h.study(exerciseAdvanced22);
+  result.kernel=await h.study(exerciseAdvancedWeights);
   await h.capture('kernel');
   await h.close();
-  result.lags=await h.table(exerciseLag22);
+  result.lags=await h.table(exerciseSpatialLag);
   result.bank=await h.selected(1);
   await h.load('Oaxaca',570,'gdan');
   for(const name of ['q2','q1','region']){
     await h.open(name==='region'?'spatialeb':'spatialrate','Rates');
-    const resultMap=await h.study(exerciseSpatialRate22,name);
+    const resultMap=await h.study(exerciseSpatialRates,name);
     result[name]={...resultMap,selected:await h.selected(resultMap.slots.length)};
     if(name!=='q1')await h.capture('rate-'+name);
     await h.close();
   }
   return result;
 }
-module.exports={visitAdvanced22,exerciseAdvanced22,exerciseLag22,exerciseSpatialRate22};
+module.exports={visitAdvancedWeights,exerciseAdvancedWeights,exerciseSpatialLag,exerciseSpatialRates};

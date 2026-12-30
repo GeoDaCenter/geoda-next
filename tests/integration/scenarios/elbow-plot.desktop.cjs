@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(135,require('./elbow-plot.cjs').visit135);
+module.exports=require('../desktop-textbook.mts').default(135,require('./elbow-plot.cjs').visitElbowPlot);

@@ -225,7 +225,7 @@ async function run(){
     stage==='--phase334'?require('./merge-postgis.cjs').mergePostgis:
     stage==='--phase333'?require('./save-postgis.cjs').savePostgis:
     stage==='--phase332'?require('./postgis.cjs').postgis:
-    stage==='--phase331'?require('./regression-report.cjs').report331:
+    stage==='--phase331'?require('./regression-report.cjs').runRegressionReport:
     stage==='--phase330'?require('./average-files.cjs').averageFiles:
     stage==='--phase329'?require('./averages-text.cjs').averagesText:
     stage==='--phase328'?require('./time-binary.cjs').timeBinary:
@@ -362,9 +362,9 @@ async function run(){
     stage==='--phase189'?require('./distance-plot.cjs').distplot:
     stage==='--phase188'?require('./correlogram.cjs').correlogram:
     stage==='--phase187'?require('./moran.cjs').moran:
-    stage==='--phase186'?require('./cluster-validation.cjs').validity22:
+    stage==='--phase186'?require('./cluster-validation.cjs').runClusterValidation:
     stage==='--phase185'?require('./make-spatial.cjs').makespatial:
-    stage==='--phase184'?require('./cluster-match.cjs').match22:
+    stage==='--phase184'?require('./cluster-match.cjs').runClusterMatch:
     stage==='--phase183'?require('./maxp.cjs').maxp:
     stage==='--phase182'?require('./azp.cjs').azp:
     stage==='--phase181'?require('./redcap.cjs').redcap:

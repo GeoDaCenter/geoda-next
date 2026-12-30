@@ -1,6 +1,6 @@
 // Fig 16.12 and chapter 17. The same study owns the original map and
 // comparison, so a changed selection cannot trigger a fresh experiment.
-async function compare46(step,value){
+async function compareLocalStatistics(step,value){
   const root=()=>document.querySelector('[data-study="lisa26"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -83,7 +83,7 @@ async function compare46(step,value){
   if(selected.length!==1||selected[0].length!==n)throw Error('Maps disagree');
   return selected[0];
 }
-async function saved46(names){
+async function readSavedComparison(names){
   const q=s=>document.querySelector(s);
   for(let i=0;i<650;i++){
     if(names.every(f=>q('[data-column="'+f+'"]'))&&q('tbody[data-epoch]')?.closest('table').ariaBusy==='false')return names;
@@ -91,10 +91,10 @@ async function saved46(names){
   }
   throw Error('Missing fields '+names);
 }
-async function visitLisa46(h){
+async function visitLocalComparison(h){
   await h.load('Oaxaca',570);
   await h.open('lisa26','Space');
-  const ui=(step,value)=>h.study(compare46,step,value??null);
+  const ui=(step,value)=>h.study(compareLocalStatistics,step,value??null);
   const rows=await ui('rank'),keys=await h.selected(17);
   await h.capture('fdr-ranks');
   await ui('ranked');
@@ -117,7 +117,7 @@ async function visitLisa46(h){
     report[kind]={counts,cells};
   }
   await ui('stop');
-  report.fields=await h.table(saved46,await ui('save'));
+  report.fields=await h.table(readSavedComparison,await ui('save'));
   return report;
 }
-module.exports={visitLisa46};
+module.exports={visitLocalComparison};

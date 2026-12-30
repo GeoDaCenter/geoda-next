@@ -7,11 +7,11 @@ async function refreshMap({call,toolbar,menu}){
     throw Error('No frame: '+JSON.stringify(await toolbar(()=>document.querySelector('[data-online-map]')?.outerHTML)));
   };
   await toolbar(()=>{
-    const fetch0=window.fetch;
+    const originalFetch=window.fetch;
     window.styleRequests=0;
     window.fetch=(url,...args)=>{
       if(String(url).startsWith('https://tiles.openfreemap.org/styles/'))window.styleRequests++;
-      return fetch0(url,...args);
+      return originalFetch(url,...args);
     };
   });
   const ready=async n=>{

@@ -12,11 +12,11 @@ async function lisaOnline({call,toolbar,menu,drive,capture}){
   const nav=(opts={})=>call('geoda_lisa_navigate',{epoch,id,map,...opts});
   const driveChild=fn=>drive('study',fn,'lisaOnline294');
   await driveChild(()=>{
-    const fetch0=window.fetch;
+    const originalFetch=window.fetch;
     window.styleCount=0;
     window.fetch=(url,...args)=>{
       if(String(url).startsWith('https://tiles.openfreemap.org/styles/'))window.styleCount++;
-      return fetch0(url,...args);
+      return originalFetch(url,...args);
     };
   });
   const ready=()=>driveChild(async()=>{

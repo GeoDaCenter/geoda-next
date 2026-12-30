@@ -1,4 +1,4 @@
-// Scope the native chooser substitutes to visit29's data exercise only.
+// Substitute native file choosers only during the table data exercise.
 // Exercise main's extension validation, exclusive file creation and read path.
 const fs=require('node:fs');
 const path=require('node:path');
@@ -6,8 +6,8 @@ const {dialog}=require('electron');
 module.exports=({out,menu})=>{
   let output;
   return {
-    saveAs32(){menu.getMenuItemById('table-export').click()},
-    async withChooser32(mode,run){
+    saveTableAs(){menu.getMenuItemById('table-export').click()},
+    async withFileChooser(mode,run){
       const save=mode==='save', add=mode==='add';
       if(save)output=path.join(fs.mkdtempSync(path.join(out,'gml-')),'Chicago32.gml');
       const prop=save?'showSaveDialog':'showOpenDialog', original=dialog[prop];

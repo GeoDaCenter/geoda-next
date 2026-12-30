@@ -27,7 +27,7 @@ type ConfirmReplacementFilterItem = {
 
 type ConfirmReplacementReview = import('./replacement.ts').Review;
 
-export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
+export function ResultColumnChoice({columns,value,onChange,undo,restore,time}: {
   columns: ConfirmReplacementColumnItem[];
   value: string;
   onChange: (name: string) => void;
@@ -62,7 +62,7 @@ export function ResultChoice121({columns,value,onChange,undo,restore,time}: {
   </div>;
 }
 
-export function Confirm121({review,confirm,setConfirm,busy}: {
+export function ConfirmOverwrite({review,confirm,setConfirm,busy}: {
   review: ConfirmReplacementReview;
   confirm: string;
   setConfirm: (name: string) => void;

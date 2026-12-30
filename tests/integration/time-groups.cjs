@@ -1,5 +1,5 @@
 // Vol I §9.2–9.3. Each function may execute in an isolated renderer.
-async function exerciseTimeEditor20(groups=['p_P614NS','p_PJOB','p_PHA','p_CAR']){
+async function exerciseTimeEditor(groups=['p_P614NS','p_PJOB','p_PHA','p_CAR']){
   const root=()=>document.querySelector('[data-study=timeEditor]');
   const q=s=>root()?.querySelector(s);
   const read=()=>Array.from(q('[aria-label="Grouped Variables"]').options,o=>o.value);
@@ -52,7 +52,7 @@ async function exerciseTimeEditor20(groups=['p_P614NS','p_PJOB','p_PHA','p_CAR']
   return result;
 }
 
-async function exerciseTimePlayer20(index){
+async function exerciseTimePlayer(index){
   const root=()=>document.querySelector('[data-study=timePlayer]');
   const q=s=>root()?.querySelector(s);
   const current=()=>q('select[aria-label="Current time"]');
@@ -76,7 +76,7 @@ async function exerciseTimePlayer20(index){
   return {index,time};
 }
 
-async function exerciseTimeBox20(){
+async function exerciseTimeBoxPlot(){
   const root=()=>document.querySelector('[data-study=box]');
   const q=s=>root()?.querySelector(s);
   const numbers=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -107,7 +107,7 @@ async function exerciseTimeBox20(){
   return {medians,iqr,upper,selected:22};
 }
 
-async function exerciseTimeScatter20(){
+async function exerciseTimeScatterPlot(){
   const root=()=>document.querySelector('[data-study=SCATTER]');
   const q=s=>root()?.querySelector(s);
   const model=()=>JSON.parse(root()?.dataset.numbers||'null');
@@ -154,4 +154,4 @@ async function exerciseTimeScatter20(){
   return {slopes,r2,span:.4};
 }
 
-module.exports={exerciseTimeEditor20,exerciseTimePlayer20,exerciseTimeBox20,exerciseTimeScatter20};
+module.exports={exerciseTimeEditor,exerciseTimePlayer,exerciseTimeBoxPlot,exerciseTimeScatterPlot};

@@ -1,5 +1,5 @@
-const {inference34}=require('../moran-inference-ui.cjs');
-async function signs122(task){
+const {inspectMoranInference}=require('../moran-inference-ui.cjs');
+async function inspectMoranSigns(task){
   const root=()=>document.querySelector('[data-study=moran]');
   const q=s=>root()?.querySelector(s);
   const tick=()=>new Promise(resolve=>setTimeout(resolve,22));
@@ -30,16 +30,16 @@ async function signs122(task){
   await wait(()=>root().dataset.revision!==rev&&+root().dataset.count===n);
   return {n,totals:JSON.parse(q('[data-sum122]').dataset.sum122)};
 }
-async function visit122(h){
+async function visitMoranContributions(h){
   await h.load('ChicagoCCA',77);
   await h.open('moran','Space');
   const out={passed:true};
   for(const w of ['queen','rook']){
-    const global=await h.study(inference34,w);
-    const all=await h.study(signs122,'all');
+    const global=await h.study(inspectMoranInference,w);
+    const all=await h.study(inspectMoranSigns,'all');
     out[w]={global,all};
     for(const mode of ['same','opposite','from','to']){
-      const entry=await h.study(signs122,mode);
+      const entry=await h.study(inspectMoranSigns,mode);
       out[w][mode]={...entry,keys:await h.selected(entry.n)};
       if(mode===(w==='queen'?'opposite':'from'))await h.capture(w+'-signs');
     }
@@ -47,4 +47,4 @@ async function visit122(h){
   await h.close();
   return out;
 }
-module.exports={visit122};
+module.exports={visitMoranContributions};

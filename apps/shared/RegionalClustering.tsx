@@ -9,7 +9,7 @@ import {autoRestore} from './view-state.ts';
 import {treeDefaults,regionSpec,regionKinds,treeWeights,treePayload} from './regionalViews.ts';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
 import {TreeComparison} from './TreeComparison.tsx';
-import {edgeId123} from './tree-comparison.ts';
+import {treeEdgeId} from './tree-comparison.ts';
 import {TreeCutOptions} from './TreeCutOptions.tsx';
 import {TreeSteps} from './TreeSteps.tsx';
 import {expandedColumns,periodLabel} from './periods.ts';
@@ -105,7 +105,7 @@ export function TreeOverlay({geometry,result:r,complete,focus,cuts}: {
       const cut=r.values[i]!==r.values[j];
       if((cut&&!complete)||!points[i]||!points[j])return null;
       const active=focus&&focus[0]===Math.min(i,j)&&focus[1]===Math.max(i,j);
-      const mark=cuts&&cut?(cuts.has(edgeId123(i,j))?'shared':'other'):null;
+      const mark=cuts&&cut?(cuts.has(treeEdgeId(i,j))?'shared':'other'):null;
       const highlight=mark==='shared'?'#14734e':'#b91047';
       return <line data-cut123={mark} data-focus119={active?'true':undefined} strokeWidth={active||mark?3:undefined} key={id} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
         stroke={active||mark?highlight:cut?'#ffd09e':undefined} strokeDasharray={cut&&!mark?'2 1':undefined}/>;

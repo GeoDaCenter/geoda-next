@@ -1,7 +1,7 @@
 // Run in the Table renderer after opening ChicagoCCA and Table > Merge.
 // Feed real rows as [GEOID,TOT_POP,MEDINC,GEOG]. Deliberately reverse file
 // order to distinguish a successful key join from an accidental row join.
-async function driveMerge17(profiles,{apply=false,select=false}={}) {
+async function driveTableMerge(profiles,{apply=false,select=false}={}) {
   const q=s=>document.querySelector(s);
   const sleep=()=>new Promise(r=>setTimeout(r,25));
   async function wait(check,label) {
@@ -61,4 +61,4 @@ async function driveMerge17(profiles,{apply=false,select=false}={}) {
   }
   return {fields,result};
 }
-module.exports={driveMerge17};
+module.exports={driveTableMerge};

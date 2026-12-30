@@ -51,13 +51,13 @@ export function joinWarning(kind: string,fields: string[],columns: Record<string
 function choices(data: LocalJoinCountsData,quantile: boolean){
   return Object.keys(data.columns).filter(f=>quantile||data.columns[f].every((v)=>v==null||v===0||v===1));
 }
-export function initial29(data: LocalJoinCountsData,time: unknown,kind: string){
+export function initialJoinFields(data: LocalJoinCountsData,time: unknown,kind: string){
   if(kind==='joinCo'||kind==='quantileMulti')return [];
   const names=choices(data,kind==='quantileLocal');
   const ordered=[...new Set([data.x,data.y,...names].filter(k=>names.includes(k)))];
   return ordered.slice(0,kind==='joinBi'?2:1);
 }
-export function ready29(kind: string,fields: string[],options: LocalJoinCountsOptions){
+export function joinFieldsReady(kind: string,fields: string[],options: LocalJoinCountsOptions){
   if(kind==='joinBi')return fields.length===2&&fields[0]!==fields[1];
   if(kind.startsWith('quantile'))return !!quantileOptions(kind,fields,options as Parameters<typeof quantileOptions>[2]);
   if(kind==='joinCo')return fields.length>=2;

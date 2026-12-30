@@ -13,7 +13,7 @@ import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useState,useEffect,useRef} from 'react';
 import {usePlotText} from './locale.tsx';
 import {readWeightStop} from './DataPreferences.tsx';
-import {randomSeed128} from './randomization.ts';
+import {randomSeed} from './randomization.ts';
 import {ReportTextArea} from './TextReport.tsx';
 import {populationFloor,repairText} from './PartitionClustering.tsx';
 import {clusterSummary} from './clusterViews.ts';
@@ -159,7 +159,7 @@ export function regionalPages({r,article,style,update,epoch,fail,title,t}: { r: 
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
 export function RegionWeights({select,data,run,fail}: {
-  select: (name: string, name2: string, value: Record<string,string>) => React.ReactNode;
+  select: (name: string, label: string, value: Record<string,string>) => React.ReactNode;
   data: LegacyRecord;
   run: RunModel;
   fail: (name: string) => void;
@@ -351,7 +351,7 @@ export function SpatialClustering({kind,time,initialFacet,data,run,selected,onCl
     set(next);
   }
   const {select,numeric}=regionInputs(o as SpatialClusteringSettings,patch,t);
-  const random=()=>1+randomSeed128()%2147480000;
+  const random=()=>1+randomSeed()%2147480000;
   const spec=(settings: SpatialClusteringSettings)=>regionSpec({kind,fields:settings.mode==='only'?[]:fields,options:settings});
   async function compute(e?: React.FormEvent,settings=o){
     e?.preventDefault();if(busy)return;

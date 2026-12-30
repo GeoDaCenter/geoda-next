@@ -363,7 +363,7 @@ fn slider_percent(weight: f64) -> u32 {
     }
 }
 
-fn assess67(
+fn assess_cluster_connectivity(
     rows: &Rows,
     xy: &Rows,
     names: &[String],
@@ -786,13 +786,13 @@ pub(crate) fn run(
                         weighted(1., false)?;
                         let mut entries = std::collections::BTreeMap::new();
                         for (percent, labels) in cache {
-                            let audit = assess67(&rows, &xy, &names, &labels, &adj, o.k)?;
+                            let audit = assess_cluster_connectivity(&rows, &xy, &names, &labels, &adj, o.k)?;
                             entries.insert(format!("w{percent}"), audit);
                         }
                         let original = solve(&rows, &o)?;
                         entries.insert(
                             "attributes".into(),
-                            assess67(&rows, &xy, &names, &original, &adj, o.k)?,
+                            assess_cluster_connectivity(&rows, &xy, &names, &original, &adj, o.k)?,
                         );
                         let mut skipped = vec![];
                         for method in ["schc", "skater", "redcap"] {
@@ -809,7 +809,7 @@ pub(crate) fn run(
                                     let k = r["k"].as_u64().ok_or("Missing region count")? as usize;
                                     entries.insert(
                                         method.into(),
-                                        assess67(&rows, &xy, &names, &labels, &adj, k)?,
+                                        assess_cluster_connectivity(&rows, &xy, &names, &labels, &adj, k)?,
                                     );
                                 }
                                 Err(reason) => {

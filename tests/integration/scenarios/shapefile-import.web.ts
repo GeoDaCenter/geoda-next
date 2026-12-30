@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit82} from './shapefile-import.cjs';
-exercise(visit82);
+import {visitShapefileImport} from './shapefile-import.cjs';
+exercise(visitShapefileImport);

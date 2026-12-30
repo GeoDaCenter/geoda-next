@@ -3,7 +3,7 @@ type Transition = {from: number; to: number; slots: number[]};
 
 // Source slot i has the same meaning on the paired maps. Each legend has
 // its own independently calculated break points, as in Figures 12.10–13.
-export function compare124(left: RateMap,right: RateMap){
+export function compareRateMaps(left: RateMap,right: RateMap){
   const n=left.values.length;
   if(!n||right.values.length!==n||left.map.classes.length!==n||right.map.classes.length!==n)
     throw Error('Both maps must describe the same observations.');
@@ -30,7 +30,7 @@ export function compare124(left: RateMap,right: RateMap){
   return {different,changes,transitions,correlation:Number.isFinite(r)?Math.max(-1,Math.min(1,r)):null};
 }
 
-export function comparisonSpec124(id: string,kind: string,fields: string[],options: Record<string,unknown>){
+export function rateComparisonSpec(id: string,kind: string,fields: string[],options: Record<string,unknown>){
   if(!fields[0]||!fields[1])throw Error('Select event and population variables.');
   if(id==='rate'||id==='eb'||id==='queen')
     return {model:'spatial_tool',method:id==='queen'?kind:id,x:fields,options};

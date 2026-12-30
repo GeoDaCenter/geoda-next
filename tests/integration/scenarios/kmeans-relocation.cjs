@@ -1,5 +1,5 @@
 // Vol. 2 §§6.2.1–3, 6.3.4.3. Same controls on Web and desktop.
-async function explore44(task){
+async function inspectRelocation(task){
   const root=()=>document.querySelector('[data-study="kmeans"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -101,22 +101,22 @@ async function explore44(task){
   return fits;
 }
 
-async function visit44(h){
+async function visitKmeansRelocation(h){
   await h.load('SevenPoints',7);
   await h.open('kmeans','Clusters');
-  const manual=await h.study(explore44,'manual');
+  const manual=await h.study(inspectRelocation,'manual');
   const keys=await h.selected(1);
   if(keys.join()!=='5')throw Error('Wrong moved ID '+keys);
   await h.capture('relocation');
-  const plus=await h.study(explore44,'plus');
+  const plus=await h.study(inspectRelocation,'plus');
   await h.capture('seed-choice');
   await h.close();
   await h.load('ChicagoSDOH',791);
   await h.open('kmeans','Clusters');
-  const elbow=await h.study(explore44,'elbow');
+  const elbow=await h.study(inspectRelocation,'elbow');
   await h.capture('elbow');
-  const transforms=await h.study(explore44,'transforms');
+  const transforms=await h.study(inspectRelocation,'transforms');
   await h.close();
   return {passed:true,manual,keys,plus,elbow,transforms};
 }
-module.exports={visit44};
+module.exports={visitKmeansRelocation};

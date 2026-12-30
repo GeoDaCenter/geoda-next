@@ -2,7 +2,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {RandomizationDraft} from './randomization.ts';
 import React,{useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {read128,save128} from './randomization.ts';
+import {readRandomization,saveRandomization} from './randomization.ts';
 
 // Explicit UI edits set the profile default. Restoring a saved fit and
 // supplying a seed through the tool API never write to the user's profile.
@@ -18,7 +18,7 @@ export function SeedControl({fixed,seed,onFixed,onSeed}: {
   function persist(change: Partial<RandomizationDraft>){
     try{
       fail('');
-      return save128({...read128(),...change});
+      return saveRandomization({...readRandomization(),...change});
     }catch(e){fail(errorMessage(e))}
   }
   function toggle(next: boolean){

@@ -1,4 +1,4 @@
-async function drive61(step,arg){
+async function driveSpatialJoin(step,arg){
   const q=s=>document.querySelector(s), tick=()=>new Promise(r=>setTimeout(r,22));
   const body=()=>q('tbody[data-epoch]');
   const ready=()=>q('#tools-ready')?.dataset.ready==='true';
@@ -120,17 +120,17 @@ async function drive61(step,arg){
   return summary();
 }
 
-async function visit61(h){
+async function visitSpatialJoins(h){
   const result={passed:true};
   await h.load('Join61',1412,'gdan');
-  const run=(...args)=>h.table(drive61,...args);
+  const run=(...args)=>h.table(driveSpatialJoin,...args);
   result.record=await run('order');
   await run('commit',['RecordNo']);
   result.assignment=await run('assign');
   result.unmatched=await h.selected(3);
   result.order=await run('commit',['RecordNo','SA']);
   await h.capture('pointjoin');
-  await h.toolbar(drive61,'activate','ChicagoCCA');
+  await h.toolbar(driveSpatialJoin,'activate','ChicagoCCA');
   result.count=await run('count');
   result.empty=await h.selected(2);
   await run('commit',['SC']);
@@ -141,10 +141,10 @@ async function visit61(h){
   await h.capture('groupjoin');
   result.values=await run('commit',['SC',...result.fields]);
   result.after=await h.selected(1);
-  await h.toolbar(drive61,'activate','ChicagoOverlap');
+  await h.toolbar(driveSpatialJoin,'activate','ChicagoOverlap');
   result.overlap=await run('overlap');
   result.duplicate=await h.selected(1);
   await h.capture('repeatjoin');
   return result;
 }
-module.exports={visit61};
+module.exports={visitSpatialJoins};

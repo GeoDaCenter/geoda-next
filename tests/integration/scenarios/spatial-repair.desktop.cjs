@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(111,require('./spatial-repair.cjs').visit111);
+module.exports=require('../desktop-textbook.mts').default(111,require('./spatial-repair.cjs').visitSpatialRepair);

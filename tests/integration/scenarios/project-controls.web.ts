@@ -2,12 +2,12 @@ import type {LegacyRecord} from '../../../apps/shared/types.ts';
 import {mount} from '../../../apps/web/app.tsx';
 import {controls} from './project-controls.cjs';
 
-type WebVisit143Entry = {
+type ProjectControlEntry = {
   name: string;
 };
 
 const registry=new Map();
-const host={registerTool:(t: WebVisit143Entry)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
+const host={registerTool:(t: ProjectControlEntry)=>registry.set(t.name,t),unregisterTool:(id: string)=>registry.delete(id)};
 Object.defineProperty(document,'modelContext',{value:host,configurable:true});
 const run=async()=>{
   await mount();

@@ -3,7 +3,7 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel} from './types.ts';
 import React,{useState} from 'react';
 import {TsneProbabilities} from './TsneProbabilities.tsx';
-import {coverage71} from './neighbor-coverage.ts';
+import {neighborCoverage} from './neighbor-coverage.ts';
 import {snePresets} from './TsneSettings.tsx';
 
 
@@ -23,7 +23,7 @@ export type TsneForcesResult = {
 
 type TsneForcesData = {
   rows: {name: string; fit: TsneForcesLocalFitItem[]; rank: number}[];
-  between?: ReturnType<typeof coverage71>;
+  between?: ReturnType<typeof neighborCoverage>;
 };
 type TsneForcesLocalFitItem = {k: number; links: number; coverage: number};
 type ForceCell = {center: number[]; half: number[]; mass: number[]; count: number; slots: number[]};
@@ -50,7 +50,7 @@ const fmt=(x: number)=>x.toFixed(6);
 const sci=(x: number)=>x.toExponential(4);
 const vector=(x: number[])=>x.map(sci).join(', ');
 
-function Coverage71({run,fields,settings,legacy,result,onSelect}: {
+function NeighborCoverage({run,fields,settings,legacy,result,onSelect}: {
   run: RunModel;
   fields: string[];
   settings: Record<string,string|number>;
@@ -75,7 +75,7 @@ function Coverage71({run,fields,settings,legacy,result,onSelect}: {
       if(3*alternate.params.perplexity<result.points.length){
         const other=await calculate('tsne',{...alternate.params,seed:+settings.seed,legacyVp:!!legacy}) as TsneForcesOther;
         rows.push({name:alternate.label,fit:other.localFit,rank:other.metrics.rank});
-        between=coverage71(result.points,other.points);
+        between=neighborCoverage(result.points,other.points);
       }
       show({rows,between});
     }catch(e){fail(errorMessage(e))}finally{wait(false)}
@@ -196,6 +196,6 @@ export function TsneForces({result,data,selected,onSelect,run,fields,settings,le
       q = {sci(q)} · contribution = {sci(term)}{' '}
       <button type="button" data-edge-select="" onClick={()=>onSelect(i===j?[i]:[i,j],'replace')}>Select endpoints</button>
     </p>
-    {settings.transform==='zscore'&&settings.distance==='euclidean'&&<Coverage71 {...{run,fields,settings,legacy,result,onSelect}}/>}
+    {settings.transform==='zscore'&&settings.distance==='euclidean'&&<NeighborCoverage {...{run,fields,settings,legacy,result,onSelect}}/>}
   </section>;
 }

@@ -1,4 +1,4 @@
-async function exerciseViz36(step){
+async function exerciseMdsVisualization(step){
   const kind=step==='pcp'?'pcp':'mds';
   const root=()=>document.querySelector('[data-study="'+kind+'"]');
   const q=s=>root()?.querySelector(s);
@@ -79,12 +79,12 @@ async function exerciseViz36(step){
   q('[data-near-panel]').scrollIntoView({block:'center'});
   return {ids,distance,full,current:read('nearCurrent'),selected:three?4:2};
 }
-async function visitViz36(h){
+async function visitMdsVisualization(h){
   await h.load('ItalyBanks',261);
   const report={};
   for(const step of ['region','pair','pcp','rotate']){
     if(step!=='pair')await h.open(step==='pcp'?'pcp':'mds',step==='pcp'?'Explore':'Clusters');
-    const r=await h.study(exerciseViz36,step);
+    const r=await h.study(exerciseMdsVisualization,step);
     const keys=await h.selected(r.selected);
     if(step!=='region'&&keys.join()!==(step==='rotate'?'266,41,422,8':'250,268'))throw Error(step+' '+keys);
     report[step]={...r,keys};
@@ -93,4 +93,4 @@ async function visitViz36(h){
   }
   return {...report,passed:true};
 }
-module.exports={visitViz36};
+module.exports={visitMdsVisualization};

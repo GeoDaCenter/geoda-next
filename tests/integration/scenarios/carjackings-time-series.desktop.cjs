@@ -1,6 +1,6 @@
 const textbook=require('../desktop-textbook.mts').default;
-const {visit43}=require('./carjackings-time-series.cjs');
-module.exports=args=>textbook(43,h=>visit43({...h,
+const {visitCarjackingsTimeSeries}=require('./carjackings-time-series.cjs');
+module.exports=args=>textbook(43,h=>visitCarjackingsTimeSeries({...h,
   async mapPointer(phase,[x,y]){
     const {brush,brushReports,until,errors}=args;
     const n=brushReports.length;

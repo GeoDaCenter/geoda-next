@@ -1,7 +1,7 @@
 import type {ClusterId} from './partition-matching.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useMemo,useState} from 'react';
-import {information139} from './mutualInformation.ts';
+import {mutualInformation} from './mutualInformation.ts';
 
 type ClusterMutualInformationResult = import('./ClusterValidation.tsx').ClusterValidationResult;
 
@@ -22,7 +22,7 @@ const fmt=(v: number)=>v.toFixed(6);
 
 function CellTable({r,select}: { r: ClusterMutualInformationResult; select: (index: number, other: number | null, event: React.MouseEvent) => void }){
   const [bits,unit]=useState(false),[at,choose]=useState([0,0]);
-  const m=useMemo(()=>information139(r.comparison.counts,bits),[r.comparison.counts,bits]);
+  const m=useMemo(()=>mutualInformation(r.comparison.counts,bits),[r.comparison.counts,bits]);
   const {origin:a,target:b}=r;
   const now=m.terms[at[0]][at[1]],all=m.terms.flat();
   const bottom=all.reduce((best,c)=>best.contribution<c.contribution?best:c);

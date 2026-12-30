@@ -65,7 +65,7 @@ pub struct Layer {
 
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
-    pub weights22: crate::weights_manager::Manager,
+    pub weights_manager: crate::weights_manager::Manager,
     pub tsne_jobs: crate::tsne::Jobs,
     pub neighbors: Option<crate::neighbor_highlight::NeighborStyle>,
     pub layers: Vec<Layer>,
@@ -134,7 +134,7 @@ impl Data {
         let (rows, polygons) = Self::geometry(&dataset, &plot, extent)?;
         Ok(Self {
             analysis: None,
-            weights22: Default::default(),
+            weights_manager: Default::default(),
             tsne_jobs: Default::default(),
             neighbors: None,
             associations: Vec::new(),

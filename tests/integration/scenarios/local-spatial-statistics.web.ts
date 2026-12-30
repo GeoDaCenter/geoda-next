@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit24} from './local-spatial-statistics.cjs';
-exercise(visit24);
+import {visitLocalSpatialStatistics} from './local-spatial-statistics.cjs';
+exercise(visitLocalSpatialStatistics);

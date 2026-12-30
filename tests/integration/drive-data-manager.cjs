@@ -1,5 +1,5 @@
 // Shared browser-side actions, executed in either the real Electron table or the Web workspace.
-async function action14(op, arg) {
+async function dataManagerAction(op, arg) {
   const q = s => document.querySelector(s);
   const sleep = () => new Promise(r => setTimeout(r, 25));
   const wait = async (condition, name) => {
@@ -68,7 +68,7 @@ async function action14(op, arg) {
   return Array.from(preview().rows,r=>[r.dataset.key,r.cells[1].textContent]);
 }
 
-async function exercise14({drive, verify, sql, capture, file}) {
+async function exerciseDataManager({drive, verify, sql, capture, file}) {
   const result={};
   const pick = key => () => drive('click','tbody[data-preview] tr[data-key="'+key+'"]');
   result.tables = await drive('manager', file);
@@ -103,4 +103,4 @@ async function exercise14({drive, verify, sql, capture, file}) {
   await verify('savedLayer',['02']);
   return result;
 }
-module.exports={action14,exercise14};
+module.exports={dataManagerAction,exerciseDataManager};

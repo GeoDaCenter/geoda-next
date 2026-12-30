@@ -1,3 +1,3 @@
 import {exercise} from '../web-textbook.ts';
-import {visit39} from './mds-and-grid.cjs';
-exercise(visit39);
+import {visitMdsAndGrid} from './mds-and-grid.cjs';
+exercise(visitMdsAndGrid);

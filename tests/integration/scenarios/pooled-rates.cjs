@@ -1,5 +1,5 @@
-const {axes19}=require('./thematic-maps.cjs');
-async function inspect131(task){
+const {selectMapAxes}=require('./thematic-maps.cjs');
+async function inspectPooledRates(task){
   const root=()=>document.querySelector('[data-study="validity22"],[data-study="match22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
@@ -43,21 +43,21 @@ async function inspect131(task){
   q('[data-pooled131]').scrollIntoView({block:'start'});
   return {n,summary,linked:selected(),rate:+q('[data-overall131]').textContent};
 }
-async function visit131(h){
+async function visitPooledRates(h){
   await h.load('Ceara',184);
-  await h.toolbar(axes19);
+  await h.toolbar(selectMapAxes);
   await h.open('validity22','Clusters');
   const result={passed:true};
   for(const task of ['skater','redcap']){
-    const r=await h.study(inspect131,task);
+    const r=await h.study(inspectPooledRates,task);
     r.keys=await h.selected(r.n);
     await h.capture(task==='skater'?'pool':'rates');
     result[task]=r;
   }
-  await h.study(inspect131,'save');
-  result.saved=await h.table(inspect131,'saved');
+  await h.study(inspectPooledRates,'save');
+  result.saved=await h.table(inspectPooledRates,'saved');
   await h.closeAfterSave();
   result.after=await h.selected(3);
   return result;
 }
-module.exports={visit131};
+module.exports={visitPooledRates};

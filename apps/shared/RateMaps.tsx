@@ -7,7 +7,7 @@ import {rateDefaults,analysisOptions,analysisSpec} from './analysisViews.ts';
 import {CoDialog} from './CoFields.tsx';
 import {MapCategoryDialog} from './CategoryEditor.tsx';
 import {types} from './classicMaps.ts';
-import {RateWeights22} from './SpatialLag.tsx';
+import {RateWeightsPicker} from './SpatialLag.tsx';
 import {usePlotText} from './locale.tsx';
 import {VariableColumn} from './VariableColumn.tsx';
 import {groupOf} from './periods.ts';
@@ -15,9 +15,9 @@ import {palette} from './map-palette.ts';
 import methods from './category-labels.json';
 import {RateExtrema} from './WeightsPreview.tsx';
 import {BayesianRateSteps} from './BayesianRateSteps.tsx';
-import {RateReference,pairStyle64} from './RateReference.tsx';
-import {RateComparison,PairControls124} from './RateComparison.tsx';
-import {comparisonSpec124} from './rate-comparison.ts';
+import {RateReference,rateReferenceStyle} from './RateReference.tsx';
+import {RateComparison,RateComparisonControls} from './RateComparison.tsx';
+import {rateComparisonSpec} from './rate-comparison.ts';
 
 export type RateMapsResult = React.ComponentProps<typeof RateComparison>['result'] & {
   values: number[];
@@ -191,7 +191,7 @@ export function RateRevision({time,kind,fields:current,columns,scale,weightsName
       <h2 id="rate-revise-title">{t(rateHeading(kind))}</h2>
       <fieldset disabled={busy}>
         <RateFields scope="revise" {...{time,columns,fields}} choose={v=>{fail('');choose(v)}}/>
-        {local&&<RateWeights22 names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
+        {local&&<RateWeightsPicker names={weightNames} value={draft.weightsName} onChange={v=>change({weightsName:v})}/>}
         <RateSettings cases={[]} {...{kind,classification}}
           change={v=>change({classification:v})}
           naturalBreaks={classification==='geojenks'?naturalBreaks:undefined} setSolver={v=>change({naturalBreaks:v})}/>
@@ -396,7 +396,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     if(raw){setReferenceRate('');setRaw(null);setBoth(false);return;}
     setBusy(true);
     try {
-      const answer=await run(comparisonSpec124(source,kind,fields,rawOptions)) as RateMapsAnswer;
+      const answer=await run(rateComparisonSpec(source,kind,fields,rawOptions)) as RateMapsAnswer;
       if(answer.values.length!==data.keys.length)throw Error('Row count changed');
       setRaw(rateAppearance(answer,rawOptions.naturalBreaks));setReferenceRate(source);
     }catch(e){setReferenceRate('');setMessage(t(errorMessage(e)))}
@@ -456,7 +456,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-455))});
   }
   return <>
-    <style>{pairStyle64}
+    <style>{rateReferenceStyle}
       {'.atool .rate-selected-row{background:#ffe3cf}.atool [data-rate-popup]{background:white}.atool [data-rate-popup] input[type=checkbox]{width:auto;min-height:0}.atool [data-rate-time] input[type=checkbox]{width:15px;height:15px;flex:none;margin:0;padding:0}.atool [data-rate-network] input[type=color]{width:30px;min-height:22px}.atool [data-rate-network] select{width:auto;min-height:24px}'}
       {'.atool [data-rate-variable-map]{width:min(415px,92vw);max-height:92vh;padding:0;border:1px solid #b6c8d6;border-radius:10px}.atool [data-rate-variable-map]::backdrop{background:#142f4933}.atool [data-rate-types] summary{cursor:pointer;padding:6px}.atool [data-rate-types] button{width:100%}.atool [data-rate-types] details div{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}'}
     </style>
@@ -472,7 +472,7 @@ export function RateResult({time,rateSync,setRateSync,ratePeriods,failedPeriod,i
     {variableMap&&<SingleVariableMap initial={fields[0]} columns={Object.keys(data.columns)} source={variableMap} run={run} cancel={()=>selectMap(null)}/>}
     <div className="abar">
     <strong style={{marginRight:'auto'}} data-rate-title="">{rawOptions.definition&&<span data-rate-profile="">{rawOptions.definition.title} · </span>}{t(rateTools[kind])} {inputLabels[0]} {t('over')} {inputLabels[1]}{result.weightsName && ' · '+result.weightsName}</strong>
-      {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
+      {local&&<RateComparisonControls {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
         {t(raw?'End Comparison':'Compare with Raw Rate')}

@@ -1,6 +1,6 @@
 // The Weights File Creation and Rates windows are driven independently in
 // each host. Select an actual KNN link, its endpoints, and matrix rows.
-async function matrix35(task){
+async function inspectWeightsMatrix(task){
   const root=()=>document.querySelector('[data-study=weights22]');
   const q=s=>root()?.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -115,7 +115,7 @@ async function matrix35(task){
     return {links:+prop('Links'),isolates:+prop('Isolates')};
   }
 }
-async function rates35(){
+async function inspectWeightedRates(){
   const q=s=>document.querySelector('[data-study=eb] '+s);
   async function wait(test){
     for(let i=0;i<700;i++){
@@ -143,35 +143,35 @@ async function rates35(){
   await wait(()=>q('[data-rate-map] [data-slot="505"]')?.dataset.selected==='true');
   return {limits,...info};
 }
-async function visitWeightlab35(h){
+async function visitWeightsPreview(h){
   const result={};
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  result.maximum=await h.study(matrix35,'links');
+  result.maximum=await h.study(inspectWeightsMatrix,'links');
   result.longest=await h.selected(2);
   if(result.longest.join()!=='215,279')throw Error('Longest endpoints '+result.longest);
-  result.longLinks=await h.study(matrix35,'tail');
+  result.longLinks=await h.study(inspectWeightsMatrix,'tail');
   result.ends=await h.selected(6);
   await h.capture('tail35');
   await h.close();
   await h.load('Oaxaca',570);
   await h.open('weights22','Tools');
-  result.queen=await h.study(matrix35,'queen');
+  result.queen=await h.study(inspectWeightsMatrix,'queen');
   result.second=await h.selected(13);
   await h.capture('matrix35');
-  result.weights=await h.study(matrix35,'both');
+  result.weights=await h.study(inspectWeightsMatrix,'both');
   result.cumulative=await h.selected(19);
-  result.arc=await h.study(matrix35,'arc');
+  result.arc=await h.study(inspectWeightsMatrix,'arc');
   await h.capture('centers35');
-  result.block=await h.study(matrix35,'block');
+  result.block=await h.study(inspectWeightsMatrix,'block');
   await h.capture('nested35');
   await h.close();
   await h.open('eb','Rates');
-  result.eb=await h.study(rates35);
+  result.eb=await h.study(inspectWeightedRates);
   result.focus=await h.selected(1);
   if(result.focus.join()!=='20503')throw Error('Expected maximum EB rate in municipality 20503');
   await h.capture('disability35');
   await h.close();
   return {passed:true,...result};
 }
-module.exports={visitWeightlab35};
+module.exports={visitWeightsPreview};

@@ -1,1 +1,1 @@
-module.exports=require('../desktop-textbook.mts').default(24,require('./local-spatial-statistics.cjs').visit24);
+module.exports=require('../desktop-textbook.mts').default(24,require('./local-spatial-statistics.cjs').visitLocalSpatialStatistics);

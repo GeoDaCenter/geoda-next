@@ -2,7 +2,7 @@ import type {StudyGeometry} from './types.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.tsx';
-import {HeatCircles51} from './HeatMapControls.tsx';
+import {HeatCircles} from './HeatMapControls.tsx';
 
 type MatchHeatSettings = LegacyRecord & {
   heatUnit: string;
@@ -180,7 +180,7 @@ export function useMatchHeat<D extends MatchHeatDisplay>({data,geo,result,displa
     });
     const factors=cos?cos.map(c=>scale*(d.heatUnit==='km'?1000:1)/(6378137*c)):rad*scale;
     // In unprojected longitude/latitude, ground circles have shorter vertical radii.
-    circles=<HeatCircles51 xy={geo.centers??geo.locations!} aspect={flat&&cos} widths={widths} scale={factors} groups={result.card} color={d.heatColor}
+    circles=<HeatCircles xy={geo.centers??geo.locations!} aspect={flat&&cos} widths={widths} scale={factors} groups={result.card} color={d.heatColor}
       palette={swatch} opacity={d.heatOpacity} options={{single:d.heatSingle,stroke:d.heatOutline&&d.heatStroke}}/>;
   }
   return {menu,dialog,circles,top:d.heatTop,error:invalid?t('Check point geometry and core distances.'):error,

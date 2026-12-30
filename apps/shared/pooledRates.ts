@@ -1,6 +1,6 @@
 // II §12.4. Rates are ratios of totals. Never average the published, rounded
 // rates. The minimum base only marks small denominators in an existing fit.
-export function pooled131(events: number[],base: number[],origin: number[],target: number[],minimum=0,scale=100000){
+export function poolRates(events: number[],base: number[],origin: number[],target: number[],minimum=0,scale=100000){
   const n=events.length;
   if(!n||base.length!==n||origin.length!==n||target.length!==n||
     events.some(e=>!Number.isFinite(e)||e<0)||base.some(b=>!Number.isFinite(b)||b<=0))
@@ -38,7 +38,7 @@ export function pooled131(events: number[],base: number[],origin: number[],targe
   return {overall,raw,a,b,changed};
 }
 
-export function rateColumns131(model: ReturnType<typeof pooled131>,prefix: string){
+export function pooledRateColumns(model: ReturnType<typeof poolRates>,prefix: string){
   const text=prefix.trim();
   if(!text)throw Error('Choose a field prefix.');
   return (['a','b'] as const).map(k=>({field:text+'_'+k.toUpperCase(),values:model[k].values}));
