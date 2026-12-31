@@ -1,0 +1,60 @@
+name: Web release
+
+on:
+  release:
+    types: [published]
+  # Manual runs exercise the same checks and artifact upload without deploying.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize entire releases so a slow build cannot overtake a later publication.
+concurrency:
+  group: web-pages-${{ github.event_name }}
+  queue: max
+
+jobs:
+  typescript:
+    uses: ./.github/workflows/typescript.yml
+  regression:
+    uses: ./.github/workflows/regression.yml
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add wasm32-unknown-unknown
+      - run: npm ci --ignore-scripts
+      - name: Build the static workspace
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$GITHUB_WORKSPACE=/geoda-next"
+          npm run build:web
+      - name: Verify and stage the offline manifest
+        run: python3 tools/stage_pages.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/pages
+          retention-days: 7
+
+  deploy:
+    needs: [typescript, regression, web]
+    if: success() && github.event_name == 'release' && github.event.action == 'published' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the verified release
+        id: deployment
+        uses: actions/deploy-pages@v5
