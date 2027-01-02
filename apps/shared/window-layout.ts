@@ -11,8 +11,21 @@ export const multiKinds=['pcp','bubble','3d'];
 // Allow restored plots to share a laptop display. Dialogs and analyses
 // keep their usual minimum width.
 export function studyWidth(kind: string,normal: number){
+  if(kind==='weights22')return 420;
   if(kind==='mapView'||kind==='colocation')return 360;
   return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box','averages'].includes(kind)?560:normal;
+}
+// Give each new connectivity study its own corner. Never rearrange an
+// existing window or override a saved project rectangle.
+export function weightsBounds(area: Area,options?: WindowRecipe['options']){
+  const view=options?.weightsName&&options.connectivity;
+  const right=view==='histogram'||view==='graph';
+  const bottom=view==='map'||view==='graph';
+  const gap=8,top=area.top??90;
+  const width=Math.min(820,Math.floor((area.width-gap*3)/2));
+  const height=Math.min(650,Math.floor((area.height-top-gap*2)/2));
+  const w=Math.max(view?420:640,width),h=Math.max(400,height);
+  return fitWindow({x:right?area.width-w-gap:gap,y:bottom?area.height-h-gap:top,width:w,height:h},area,w,h);
 }
 // Keep each display's tiled rows independent. If screens are missing (including
 // a desktop project opened in a browser), fit the displaced windows together

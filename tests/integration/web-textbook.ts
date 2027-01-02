@@ -82,6 +82,7 @@ function driver(ctx: BrowserContext){
       return invoke(fn,...args);
     },
     image:invoke,csvPreview:invoke,toolbar:invoke,study:invoke,table:invoke,parallel:invoke,
+    connectivity:<Args extends unknown[], R>(_view:string,_name:string,fn:(...args:Args)=>R,...args:Args)=>invoke(fn,...args),
     linked:<Args extends unknown[], R>(_role: string,fn: (...args: Args) => R,...args: Args)=>invoke(fn,...args),
     async capture(){},
     async mapFrame(){

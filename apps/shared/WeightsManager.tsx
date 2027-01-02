@@ -141,7 +141,7 @@ type WeightsManagerGeometryItem = LegacyRecord & {
 
 
 const tabs={queen:'Contiguity Weight',distance:'Distance Weight',advanced:'Advanced'};
-const views={histogram:'Histogram',map:'Map',graph:'Graph'};
+const views={histogram:'Connectivity Histogram',map:'Connectivity Map',graph:'Connectivity Graph'};
 const formatCount=(x: number)=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=(key: string)=>key==='__geoda_id'?'Record key':key;
 function Properties({entry,matrix,epsg,time}: {
@@ -282,7 +282,8 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
   const [warning,setWarning]=useState<WeightsManagerWarning | null>(null);
   const [field,setField]=useState('NUM_NBRS');
   const settings=savedView?.options;
-  const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
+  const [previewView,setPreviewView]=useState('histogram');
+  const view=pinned?settings.connectivity:previewView;
   const [display,configure]=useState(()=>pinned&&view!=='histogram'?connectivityDisplay(view,settings?.display):null);
   const [navigation,onNavigation]=useState<LegacyRecord | null>(null);
   const [legendWidth,setWidth]=useState<number|undefined>(settings?.legendWidth);
@@ -331,7 +332,7 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
   function accept(next: WeightsManagerNext | null,ticket: number,isPreview=false){
     if(current.current!==ticket)return;
     setResult(next?.entry?next:null);setEntries(next?.entries||[]);
-    setSave(false);setFile(null);showPreview(isPreview);
+    setSave(false);setFile(null);context(null);showPreview(isPreview);
     if(next?.entry)onStatistics?.(next.entry);
   }
   const signature=JSON.stringify([active,pinned?names.includes(pinned):names,thematic?theme:null]);
@@ -404,7 +405,7 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
       const next=await query({action:'preview',id,name:name.trim()||'Preview',kind,params:options}) as WeightsManagerNext;
       if(current.current!==ticket)return;
       setParams({...options,precision:suggest?String(value):undefined});
-      setView('histogram');
+      setPreviewView('histogram');
       accept(next,ticket,true);
     });
   }
@@ -451,21 +452,19 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
       {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
     else if(!active||preview)record?.(null,null);
   },[view,stats,axes,intervals,barColor,active,result,preview,display,navigation,legendWidth,position,status,background]);
-  const graph=target||result;
+  // Only a draft has no catalog entry to bind to a separate study window.
+  const chart=!!pinned||preview;
+  const graph=chart&&target?target:result;
   const image=useDegreeImage(epoch,setError);
   const degrees=pinned&&view==='histogram';
   const isolates=graph?.isolates??[];
-  const connectivity=<>
-    {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
-      onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
-  </>;
-  const launch=<div className="wm-row" data-open-connectivity="">
-    {Object.entries(views).map(([id,label])=><button key={id} data-open={id} disabled={busy||!active||active!==text||preview||!!selectedNames.length}
+  const launch=<div data-open-connectivity="">
+    {Object.entries(views).map(([id,label])=><button key={id} id={'weights22-'+id} data-open={id} disabled={busy||!active||active!==text||preview||!!selectedNames.length}
       onClick={()=>job(()=>submit({model:'open_connectivity',connectivity:id,weightsName:active}))}>
-      {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
+      {t(label)}…</button>)}
   </div>;
   return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={pinned?t('Connectivity '+views[view as keyof typeof views])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||help||addId||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
+    heading={pinned?t(views[view as keyof typeof views])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||help||addId||!!savingField||!!image.dialog||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={(e: KeyboardEvent)=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={(e: React.ChangeEvent<HTMLInputElement>)=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={!pinned&&<>
@@ -475,8 +474,8 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
     </>}
     actions={<>
       {graph&&<>
-        {view==='histogram'&&<button data-intervals="" onClick={()=>choose(true)}>{t('Choose Intervals')}…</button>}
-        <button data-save-connectivity="" onClick={()=>{if(pinned)return promptField("counts");setSave(graph);requestAnimationFrame(()=>input.current?.parentElement?.querySelector<HTMLElement>('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
+        {chart&&view==='histogram'&&<button data-intervals="" onClick={()=>choose(true)}>{t('Choose Intervals')}…</button>}
+        <button data-save-connectivity="" onClick={()=>{if(pinned&&graph===result)return promptField("counts");setSave(graph);requestAnimationFrame(()=>input.current?.parentElement?.querySelector<HTMLElement>('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
         <button data-select-isolates="" disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>{t('Select Neighborless Observations')} ({isolates.length})</button>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <hr/>
@@ -490,13 +489,11 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
     </>}
     pages={{
       Connectivity:result&&display&&<ConnectivityMenu state={connection} defaults={connectivityDisplay(view)!}/>,
-      View:result&&(!pinned||view==='histogram')&&<>{!pinned&&connectivity}
-        {view==='histogram'&&<>
-          <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
-          <label><input type="checkbox" checked={axes} onChange={e=>showAxes(e.target.checked)}/> {t("Show Axes")}</label>
-        </>}
+      View:result&&chart&&view==='histogram'&&<>
+        <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
+        <label><input type="checkbox" checked={axes} onChange={e=>showAxes(e.target.checked)}/> {t("Show Axes")}</label>
       </>,
-      Color:result&&view==='histogram'&&<>
+      Color:result&&chart&&view==='histogram'&&<>
         {degrees&&<label>{t('Background Color')}<input data-degree-background="" type="color" value={background} onChange={e=>paint(e.target.value)}/></label>}
         <label>{t('Bar Color')}<input type="color" value={barColor||'#287390'} onChange={e=>setColor(e.target.value)}/></label>
         <button disabled={!barColor} onClick={()=>setColor(undefined)}>{t('Restore category colors')}</button>
@@ -596,15 +593,13 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
           }}>{t('Close')}</button>
         </fieldset>:!result?<fieldset disabled>
           <legend>{t('Connectivity')}</legend>
-          <div className="wm-row"><button>{t('Histogram')}</button><button>{t('Connectivity Map')}</button><button>{t('Connectivity Graph')}</button></div>
+          {launch}
           <div className="wm-row"><button>{t('Intersection')}</button><button>{t('Union')}</button></div>
           <div className="wm-row"><button>{t('Make Symmetric')}</button><label><input type="checkbox"/>{t('mutual')}</label></div>
         </fieldset>:<>
           {launch}
           <WeightOperations key={text} entry={result.entry} entries={entries} selected={selectedNames}
             busy={busy||text!==active} create={edit=>handle('create',edit as WeightsManagerOther)}/>
-          <strong>{t('Properties')}</strong>
-          <Properties time={time} entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <small>{t('Save the project to retain the method and all weights on this layer.')}</small>
         </>}
       </section>}
@@ -620,16 +615,20 @@ export function WeightsManager({time,epoch,revision,owner,allowTiles,view:savedV
               {result.entry.params.precision?t('Tolerance')+' '+result.entry.params.precision:t('Exact boundaries')}
             </small>}
           </div>
-          <div className="wm-tabs">
-            {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
-              onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
-          </div>
+          {preview?<div className="wm-tabs">
+            {Object.entries(views).map(([v,label])=><button data-preview-view={v} aria-pressed={v===view} key={v}
+              onClick={()=>{context(null);setPreviewView(v)}}>{t(label)}</button>)}
+          </div>:<>
+            <strong>{t('Properties')}</strong>
+            <Properties time={time} entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
+          </>}
           <Isolates {...{result,onSelect}}/></>}
-          {view==='graph'&&result.entry.kind==='distance'&&<WeightsComponents key={text} {...{result,selected,onSelect}}/>}
-          <ConnectivityHistogram key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
+          {(!chart||view==='graph')&&result.entry.kind==='distance'&&<WeightsComponents key={text} {...{result,selected,onSelect}}/>}
+          {chart&&<ConnectivityHistogram key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
+            enableNeighbors={()=>configure(prev=>prev&&{...prev,showNeighbors:true})}
             paper={degrees?{epoch,owner,chart:image.chart,background,status}:null}
             navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}
-            query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={(graph: WeightsManagerResult)=>setSave(graph||true)}/>
+            query={query} display={display} canPreview={!point} standalone={!!pinned}/>}
           {!pinned&&<div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>
@@ -654,7 +653,7 @@ const style=`
 .wm22 .wm-row small{margin-right:auto}
 .wm22{container-type:inline-size}
 @container (max-width:615px){
-  .wm22 .wm-body{grid-template-columns:minmax(0,1fr)!important;display:block!important}
+  .wm22:not([data-standalone]) .wm-body{display:block}
   .wm22 .wm-options{margin-bottom:8px}
   .wm22 .study-count{display:none}
 }
@@ -666,7 +665,8 @@ const style=`
 .wm22 input[type=color]{width:38px}.wm22 input[type=range]{width:90px}
 .wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
 .wm22[data-standalone] .wm-body{display:flex;min-height:0}
-.wm22[data-standalone] main{width:100%;height:100%;border:none;border-radius:0}
+.wm22[data-standalone] main{width:100%;height:100%;border:none;border-radius:0;gap:6px;padding:9px}
+.wm22 .lisa-bar h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wm22 .cart-tools{display:flex;gap:3px;padding:3px 7px;border-bottom:1px solid #ccd9e2;flex:none;overflow-x:auto}
 .wm22 .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
 .wm22 .cart-tools img{width:22px;height:22px}
@@ -678,7 +678,7 @@ const style=`
 .wm22 .wm-key{padding:10px;display:flex;align-items:center;gap:6px}
 .wm22 .wm-key i{background:#359f56;width:14px;height:14px}
 .wm22[data-standalone]{gap:4px;padding:5px}
-.wm22 [data-open-connectivity] button{flex:1 1 100px}
+.wm22 [data-open-connectivity]{display:grid;gap:5px}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
 .wm22[data-standalone=histogram] .wm-chart{height:0;min-height:145px}
 .wm22[data-standalone=histogram] :is(.wm-bin-stats,.wm-status){flex:none}
@@ -711,7 +711,7 @@ const style=`
 .wm22 fieldset{margin:0;min-width:0;padding:9px 0 0;border:none;border-top:1px solid #dde6ef;display:flex;flex-direction:column;gap:10px}
 .wm22 legend{font-weight:650}.wm22 .wm-tabs{gap:4px;font-size:12px}
 .wm22 .wm-tabs button{flex:auto;padding:5px}
-.wm22 .wm-summary{display:grid;grid-template-columns:auto 1fr;margin:0;font-variant-numeric:tabular-nums}
+.wm22 .wm-summary{display:grid;grid-template-columns:auto 1fr;margin:0;font-variant-numeric:tabular-nums;line-height:1.25}
 .wm-summary dt,.wm-summary dd{margin:0;padding:5px 0;border-bottom:1px solid #e4edf4;overflow-wrap:anywhere}
 .wm-summary dd{text-align:right;font-weight:580}
 .wm22 .wm-chart,.wm22 .wm-viewport{flex:1;min-height:170px;width:100%;overflow:auto;background:#f9fbfc;border-radius:7px}

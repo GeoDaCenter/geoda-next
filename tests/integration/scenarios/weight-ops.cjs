@@ -1,7 +1,7 @@
 // Rows of old GeoDa's ChicagoCCA Classic229knn.gwt, symmetric and mutual GAL.
 // The union and intersection of the two GALs were also checked in GeoDa.
 const classic=require('../../reference/weights-operations.json');
-async function weightOps({call,toolbar,menu,drive,capture}){
+async function weightOps({call,toolbar,menu,drive,capture,studyById=(_,fn)=>drive('study',fn)}){
   const epoch=await require('./classic-menus.cjs').sample(toolbar,call,'ChicagoCCA');
   const weights=args=>call('geoda_weights',{epoch,...args});
   await weights({action:'create',kind:'knn',k:4,idField:'area_num_1',name:'K4'});
@@ -20,7 +20,7 @@ async function weightOps({call,toolbar,menu,drive,capture}){
     await toolbar(()=>document.querySelector('[data-menu=Tools]').click());
     await toolbar(()=>document.querySelector('[data-command=weights22]').click());
   }
-  const ui=await drive('study',async()=>{
+  const label=await drive('study',async()=>{
     const q=s=>document.querySelector('.wm22 '+s);
     const wait=async f=>{
       for(let i=0;i<500;i++){
@@ -55,16 +55,31 @@ async function weightOps({call,toolbar,menu,drive,capture}){
     if(!q('#ops39-mutual:disabled')||!q('#ops39-inclusive:disabled'))throw Error('Two matrices');
     await run('union');
     await pick(['union','mutual']);await run('intersection');
-    await click('#stats108');
-    await wait(()=>q('[data-stats108]')&&q('.wm-chart text'));
-    const axis=q('.wm-chart text');
-    const light=s=>getComputedStyle(s).fill.match(/\d+/g).slice(0,3).reduce((s,n)=>s+Number(n),0)/3;
-    const dark=document.documentElement.dataset.appearance==='dark';
-    if(dark?light(axis)<170:light(axis)>135)throw Error('Unreadable axis '+getComputedStyle(axis).fill);
-    return {dark,axis:axis.textContent,label:q('#ops39-union').textContent};
+    await click('#weights22-histogram');
+    return q('#ops39-union').textContent;
   },'weightOps230');
+  let histogram;
+  for(let i=0;i<300&&!histogram;i++){
+    histogram=(await call('geoda_workspace_state',{})).windows.find(w=>w.ready&&w.options?.weightsName==='intersection');
+    if(!histogram)await new Promise(r=>setTimeout(r,25));
+  }
+  if(!histogram)throw Error('Missing intersection histogram');
+  const ui=await studyById(histogram.id,async()=>{
+    const q=s=>document.querySelector('[data-standalone=histogram] '+s);
+    for(let i=0;i<400&&!q('.wm-chart text');i++)await new Promise(r=>setTimeout(r,25));
+    q('#stats108').click();
+    await new Promise(requestAnimationFrame);
+    if(!q('[data-stats108]'))throw Error('Missing statistics');
+    const axis=q('.wm-chart text[transform]');
+    const light=color=>color.match(/\d+/g).slice(0,3).reduce((s,n)=>s+Number(n),0)/3;
+    const dark=document.documentElement.dataset.appearance==='dark';
+    if(Math.abs(light(getComputedStyle(q('.wm-chart')).backgroundColor)-light(getComputedStyle(axis).fill))<120)
+      throw Error('Unreadable axis '+getComputedStyle(axis).fill);
+    return {dark,axis:axis.textContent};
+  });
+  ui.label=label;
   if(ui.axis!==(menu?'频数':'Frequency')||ui.label!==(menu?'并集':'Union'))throw Error(JSON.stringify(ui));
-  if(capture)await capture('weights','.wm22');
+  if(capture)await capture('weights','.wm22:not([data-standalone])');
   const counts=[];
   for(const [name,j] of [['inclusive',2],['mutual',3],['union',2],['intersection',3]])counts.push(verify(await read(name),j));
   const matrices=['union','K4','mutual'];

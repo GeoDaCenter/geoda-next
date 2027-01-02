@@ -53,7 +53,6 @@ async function driveDistanceThreshold(step,n){
   const active=()=>q('.wm22')?.dataset.active;
   async function properties(name){
     await wait(()=>q('#weights22-active:enabled')?.value===name&&active()===name&&property('Links')&&!q('#weights22-create'));
-    await click('#weights22-graph');
     await wait(()=>q('[data-components120]'));
     const sizes=all('#component120 option').map(e=>+e.dataset.size);
     const count=+q('[data-components120]').dataset.components120;

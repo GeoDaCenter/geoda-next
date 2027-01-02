@@ -120,6 +120,11 @@ export default (number:number,visit:(actions:object)=>Promise<unknown>)=>async f
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args:Args)=>js(getTable()!,...args),
     study:(...args:Args)=>js(study,...args),
+    async connectivity(view:string,name:string,...args:Args){
+      const child=await until(()=>[...studies.views.values()].find(v=>v.kind==='weights22'&&
+        v.savedView?.options.weightsName===name&&v.savedView.options.connectivity===view&&v.loaded),view+' '+name);
+      return js(child.win,...args);
+    },
     parallel(...args:Args){return this.linked('localParallel',...args);},
     async linked(role:string,...args:Args){
       const child=await until(()=>[...studies.views.values()].find(v=>v.role===role&&v.ready&&

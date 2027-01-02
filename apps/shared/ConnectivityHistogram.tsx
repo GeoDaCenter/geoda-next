@@ -30,12 +30,12 @@ type ConnectivityHistogramProps = HistogramProps & {
     'geo' | 'keys' | 'children' | 'selected' | 'onSelect' | 'images'
   >;
   display: ConnectivityHistogramDisplay | null;
+  enableNeighbors: () => void;
   view: string;
   legend: LegacyRecord;
   standalone: boolean;
   canPreview: boolean;
   show: (value: boolean) => void;
-  save: (result: ConnectivityHistogramResult) => void;
 };
 type ConnectivityHistogramData = {result: ConnectivityHistogramResult; intervals: number} & (
   | {summary: ConnectivityHistogramSummary; error?: never}
@@ -264,7 +264,7 @@ function ConnectionMap(props: ConnectivityHistogramProps & {graph:boolean}){
   </MapViewport>;
 }
 
-function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,selected,onSelect,onPreview,onCancel}: {
+function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,enableNeighbors,selected,onSelect,onPreview,onCancel}: {
   geo?: ConnectivityHistogramGeo;
   viewport?: ConnectivityHistogramViewport;
   legend: LegacyRecord;
@@ -272,6 +272,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
   data: ConnectivityHistogramProps["data"];
   graph: boolean;
   display: ConnectivityHistogramDisplay|null;
+  enableNeighbors: () => void;
   selected: number[];
   onSelect: SelectSlots;
   onPreview: SelectSlots;
@@ -298,10 +299,10 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
   },[knn,minimum,result,centers,rows]);
   const held=useRef(false);
   const [line,setEdge]=useState('#151f29'),[weight,setWidth]=useState('1');
-  const [neighbor,setFill]=useState('#ffbd59'),[border,setOutline]=useState('#8f5512');
-  const [hidden,setHide]=useState(false),[opacity,setOpacity]=useState(85);
+  const [neighbor,setFill]=useState('#ffbd59'),[outline,setOutline]=useState(display?'#101820':'#8f5512');
+  const [hidden,setHide]=useState(false),[opacity,setOpacity]=useState(display?100:85);
   const edge=display?.edgeColor??line,width=display?widths[display.thickness as keyof typeof widths]:weight;
-  const hide=display?.hideMap??hidden,fill=display?.neighborFill??neighbor,outline=display?'#101820':border;
+  const hide=display?.hideMap??hidden,fill=display?.neighborFill??neighbor;
   const chosen=display?.selectedFill??'#f3621c';
   const [zoom,setZoom]=useState(1);
   const [hover,setHover]=useState(!graph);
@@ -342,21 +343,27 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
   };
   if(!centers.some(Boolean))return <p role="alert">{t('This view requires point or polygon geometry.')}</p>;
   return <>
-    {!display&&<div className="wm-tools" data-window-header="">
-      <label><input type="checkbox" checked={hover} onChange={e=>{leave();setHover(e.target.checked)}}/>{t('Hover')}</label>
-      <label title={t('Change Fill Color of Neighbors')}>{t('Neighbors')}<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>
-      <label title={t('Change Outline Color of Neighbors')}>{t('Outline')}<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>
-      {graph&&<>
+    <div className="wm-tools" data-window-header="">
+      <label><input type="checkbox" checked={hover&&showNeighbors} onChange={e=>{
+        leave();
+        if(e.target.checked&&!showNeighbors)enableNeighbors();
+        setHover(e.target.checked);
+      }}/>{t('Hover')}</label>
+      {!display&&<label title={t('Change Fill Color of Neighbors')}>{t('Neighbors')}<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>}
+      <label title={t('Change Outline Color of Neighbors')}>{t('Outline')}<input type="color" disabled={!showNeighbors} value={outline} onChange={e=>setOutline(e.target.value)}/></label>
+      {graph&&!display&&<>
         <label>{t('Edges')}<input type="color" value={edge} onChange={e=>setEdge(e.target.value)}/></label>
         <select aria-label="Edge thickness" value={width} onChange={e=>setWidth(e.target.value)}>
           <option value=".5">{t('Light')}</option><option value="1">{t('Normal')}</option><option value="2">{t('Strong')}</option>
         </select>
         <label><input type="checkbox" checked={hide} onChange={e=>setHide(e.target.checked)}/>{t('Hide Map')}</label>
-        <label>{t('Fill')}<input aria-label="Fill Opacity" type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/></label>
       </>}
-      <button disabled={zoom<=1} aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom/1.4))}>−</button>
-      <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
-    </div>}
+      {graph&&<label>{t('Fill')}<input aria-label="Fill Opacity" type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/></label>}
+      {!display&&<>
+        <button disabled={zoom<=1} aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom/1.4))}>−</button>
+        <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
+      </>}
+    </div>
     {knn&&<LinkRange {...{result,minimum,setMinimum,onSelect}}/>}
     <div className={display?'wm-geo':undefined} style={display?undefined:{display:'contents'}} ref={canvas}>
     {display&&<LegendDock {...legend} title={t('Map')+' – '+data.name}
@@ -372,7 +379,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
           data-related={showNeighbors&&around.has(i)} strokeWidth={(showNeighbors&&around.has(i))||active.has(i) ? .86 : .44}
           stroke={active.has(i)&&display?display.selectedOutline:showNeighbors&&around.has(i)?outline:display?'#24683b':'#728996'}
           opacity={display&&active.size&&!active.has(i)&&!(showNeighbors&&around.has(i))?.3:1}
-          fillOpacity={display?(base!.opacity??1)*stack!.opacity:active.has(i)||around.has(i)?1:opacity/100}
+          fillOpacity={display?(base!.opacity??1)*stack!.opacity*(graph?opacity/100:1):active.has(i)||around.has(i)?1:opacity/100}
           vectorEffect="non-scaling-stroke"
           fill={active.has(i)?chosen:showNeighbors&&around.has(i)?fill:colors?.[i]?'rgb('+colors[i]+')':display?'#359f56':'#e2edf2'}>
           <title>{ids[i]} · {rows[i].length} {t('neighbors')}</title></path>)}

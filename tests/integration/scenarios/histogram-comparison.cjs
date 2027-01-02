@@ -2,7 +2,7 @@ const {selectMapAxes}=require('./thematic-maps.cjs');
 const {readCalculatedFields}=require('./field-calculator.cjs');
 
 async function inspectHistogramTopology(step,n) {
-  const root=()=>document.querySelector('[data-study="weights22"]');
+  const root=()=>document.querySelector(step==='bins'?'.wm22[data-standalone=histogram]':'.wm22:not([data-standalone])')?.closest('[data-study="weights22"]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
   const tick=()=>new Promise(r=>setTimeout(r,20));
@@ -37,8 +37,15 @@ async function inspectHistogramTopology(step,n) {
     await click('#weights22-queen');
     await set('#weights22-name','ceara_q');
     await click('#weights22-create');
-    await wait(()=>q('.wm22')?.dataset.active==='ceara_q'&&q('[data-degree="13"]')&&q('#weights22-new:enabled'));
-    const zero=single();
+    await wait(()=>q('.wm22')?.dataset.active==='ceara_q'&&q('[data-precision108]')&&q('#weights22-new:enabled'));
+    await click('#weights22-histogram');
+    return single();
+  }
+  if(step==='bins'){
+    await wait(()=>q('[data-degree="13"]'));
+    return bins('queen');
+  }
+  if(step==='preview'){
     await click('#weights22-new');
     await click('#precision108-suggest');
     await wait(()=>+q('[data-precision108]')?.dataset.precision108>0&&q('#precision108-exact:enabled'));
@@ -49,7 +56,7 @@ async function inspectHistogramTopology(step,n) {
     await click('#stats108');
     await click('#compare108');
     await wait(()=>all('[data-stats108]').length===2&&q('[data-pair108]')==null);
-    return {zero,suggested,exact,stats:all('[data-stats108]').map(el=>JSON.parse(el.dataset.stats108))};
+    return {suggested,exact,stats:all('[data-stats108]').map(el=>JSON.parse(el.dataset.stats108))};
   }
   if(step==='save'){
     q(chart('rook')+'svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
@@ -86,7 +93,9 @@ async function visitHistogramComparison(h){
   // from the same Ceará linkage exercise when checking histogram totals.
   await h.toolbar(selectMapAxes);
   await h.open('weights22','Tools');
-  const start=await h.study(inspectHistogramTopology,'start');
+  const zero=await h.study(inspectHistogramTopology,'start');
+  zero.bins=await h.connectivity('histogram','ceara_q',inspectHistogramTopology,'bins');
+  const start={zero,...await h.study(inspectHistogramTopology,'preview')};
   const result={passed:true,start};
   for(const [step,n] of [['six',36],['pair',2],['different',57],['sparse',1],['largest',2]]){
     result[step]={...await h.study(inspectHistogramTopology,step,n),keys:await h.selected(n)};

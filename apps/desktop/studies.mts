@@ -7,6 +7,7 @@ import {plotDraft,rateVariableMap,connectivityWindow,fitWindow,studyWidth} from 
 import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.ts';
 import {updateOutline,referenceGraph,referenceEdit,layerList,overlayShapes,position,placements,validModel,analysisRows} from '../shared/map-windows.ts';
 import {timeWindowBounds} from '../shared/periods.ts';
+import {weightsBounds} from '../shared/window-layout.ts';
 import menus from '../shared/toolbarMenus.json' with {type:'json'};
 import * as lisaExample from '../shared/lisa-example.ts';
 import lisaKinds from '../shared/lisa-methods.json' with {type:'json'};
@@ -164,7 +165,13 @@ export function studies({ language, layerTool, openProject, openEmptyPreferences
     if(kind==='timePlayer'&&!readState()?.theme?.time?.groups?.length)return;
     if (!readState() || readState()?.empty || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') {click(kind);return}
+    if(kind==='weights22'&&facet==='connectivity'&&!savedView){
+      const project=state().project;
+      if(project?.activeWeights)savedView=connectivityWindow({weightsName:project.activeWeights,connectivity:'map'},project.weightNames);
+    }
     const area = areaFor(savedView?.rect);
+    const weights=kind==='weights22';
+    if(weights&&!savedView?.rect)initialBounds??=weightsBounds(area,savedView?.options);
     if(!savedView&&!facet&&(kind==='timePlayer'||kind==='timeEditor')){
       if(kind==='timePlayer'){
         const frames=timeWindowBounds(area.width,area.height,130);
@@ -181,8 +188,8 @@ export function studies({ language, layerTool, openProject, openEmptyPreferences
     }
     const animation=kind==='movie'&&savedView?.fields.length!==2;
     const player = kind === 'timePlayer' || kind === 'preferences';
-    const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
-    const minHeight=Math.min(area.height,animation?335:kind==='timePlayer'?210:player?350:420);
+    const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:weights||savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
+    const minHeight=Math.min(area.height,animation?335:kind==='timePlayer'?210:player?350:weights?360:420);
     const width = Math.min(area.width, animation?546:kind==='timePlayer'?540:player ? 500 : 1090),
       height = Math.min(area.height - 210, animation?396:kind==='preferences'?584:player?235:716);
     const win = new BrowserWindow({

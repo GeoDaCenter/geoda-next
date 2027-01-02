@@ -24,7 +24,8 @@ async function idPage(step){
     await click('#weights-id-cancel');
     await click('#weights22-create');
     await wait(()=>q('#weights22-active')?.value==='Rook391'&&document.querySelector('.wm22[data-weights=Rook391]'));
-    if(!q('.wm-row small')||!document.querySelector('.wm22 .wm-chart'))throw Error('Missing connectivity chart');
+    await wait(()=>q('[data-open=histogram]:enabled'));
+    if(q('.wm-chart'))throw Error('Unexpected embedded histogram');
     return true;
   }
   await click('#weights22-new');

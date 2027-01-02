@@ -51,17 +51,22 @@ async function configureEmbeddingWeights(step){
     await wait(()=>q('[data-study="mds"]')?.dataset.count==='21','21 dual matches');
     return matrices;
   }
-  const active=()=>q('.wm22')?.dataset.weights;
+  const active=()=>q('.wm22:not([data-standalone])')?.dataset.weights;
   const value=field=>+q('[data-property="'+field+'"]')?.textContent;
-  const bins=()=>Array.from(document.querySelectorAll('.wm22 [data-degree]'),el=>[+el.dataset.n,+el.dataset.selected]);
-  await wait(()=>active()==='MDS K6 intersection'&&bins().length===3,'intersection histogram');
-  const common=bins();
-  if(common.flat().join()!=='173,0,67,0,21,21'||value('Links')!==109||value('Isolates')!==173)throw Error(JSON.stringify(common));
-  await select('#weights22-active','MDS K6');
-  await wait(()=>active()==='MDS K6'&&bins().length===1&&value('Links')===1566,'six neighbors');
-  const full=bins();
-  if(full.flat().join()!=='261,21')throw Error('Selection after activation '+JSON.stringify(full));
-  return {common,full};
+  if(step==='common'||step==='full'){
+    const name=step==='common'?'MDS K6 intersection':'MDS K6';
+    const bins=()=>Array.from(document.querySelectorAll('.wm22[data-standalone=histogram][data-weights="'+name+'"] [data-degree]'),el=>[+el.dataset.n,+el.dataset.selected]);
+    await wait(()=>bins().length===(step==='common'?3:1),name+' histogram');
+    return bins();
+  }
+  if(step==='intersection'){
+    await wait(()=>active()==='MDS K6 intersection'&&value('Links')===109&&value('Isolates')===173,'intersection');
+  }else{
+    await select('#weights22-active','MDS K6');
+    await wait(()=>active()==='MDS K6'&&value('Links')===1566,'six neighbors');
+  }
+  await wait(()=>q('#weights22-histogram:enabled'),'open histogram');
+  q('#weights22-histogram').click();
 }
 async function visitEmbeddingWeights(h){
   await h.load('ItalyBanks',261);
@@ -73,7 +78,12 @@ async function visitEmbeddingWeights(h){
   await h.capture('mds-weights');
   await h.close();
   await h.open('weights22','Tools');
-  const histogram=await h.study(configureEmbeddingWeights,'histogram');
+  await h.study(configureEmbeddingWeights,'intersection');
+  const common=await h.connectivity('histogram','MDS K6 intersection',configureEmbeddingWeights,'common');
+  await h.study(configureEmbeddingWeights,'activate');
+  const full=await h.connectivity('histogram','MDS K6',configureEmbeddingWeights,'full');
+  const histogram={common,full};
+  if(common.flat().join()!=='173,0,67,0,21,21'||full.flat().join()!=='261,21')throw Error(JSON.stringify(histogram));
   await h.close();
   return {passed:true,matrices,keys,histogram};
 }

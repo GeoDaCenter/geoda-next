@@ -8,7 +8,7 @@ import {scatterOutput,linkedDisplay,updateScatter} from '../shared/moranViews.ts
 import {updateOutline,referenceGraph,referenceEdit,position,placements,validModel,analysisRows} from '../shared/map-windows.ts';
 import {centroidDraft} from '../shared/regionalViews.ts';
 import {plotDraft,rateVariableMap,connectivityWindow} from '../shared/view-state.ts';
-import {fitWindow,restoreLayout,studyWidth} from '../shared/window-layout.ts';
+import {fitWindow,restoreLayout,studyWidth,weightsBounds} from '../shared/window-layout.ts';
 import {geometry as windowGeometry,type Placement} from '../shared/screen-rect.ts';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.ts';
 import {FloatingControls} from '../shared/WindowFrame.tsx';
@@ -68,10 +68,11 @@ function FloatingView({ item, focus, close, z, ...props }: {
   const geometryMap=map&&!!(options?.prim||options?.derived);
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
   const player=item.kind==='timePlayer';
-  const minWidth=player?412:animation?385:item.output?350:(item.restoredRect??item.savedView?.rect)?studyWidth(item.kind,660):map?360:660;
+  const weights=item.kind==='weights22';
+  const minWidth=player?412:animation?385:item.output?350:weights||item.restoredRect||item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
   const preset=item.initialRect??item.arranged??item.restoredRect??item.savedView?.rect;
   const rect=useMemo(()=>preset&&fitWindow(preset,
-    {width:innerWidth,height:innerHeight},minWidth,player?210:animation?335:440),[item,minWidth,preset,animation,player]);
+    {width:innerWidth,height:innerHeight},minWidth,player?210:animation?335:weights?360:440),[item,minWidth,preset,animation,player,weights]);
   React.useLayoutEffect(()=>{
     const el=pos.current!;
     item.getBounds=()=>{
@@ -139,6 +140,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
         zIndex: z,
         ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
         ...(player&&!hidden?{minHeight:'min(210px,74vh)'}:{}),
+        ...(weights&&!hidden?{minHeight:'min(360px,74vh)'}:{}),
         ...(animation&&!hidden?{width:'min(546px,96vw)',height:'min(396px,80vh)',minHeight:'min(335px,74vh)'}:{}),
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(584px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
@@ -147,7 +149,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
       }}
     >
       <div className="handle" data-window-header="">
-        <strong>{geometryMap?studyTitle(item,labels,t):animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
+        <strong>{weights||geometryMap?studyTitle(item,labels,t):animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
         <span>
           {!geometryMap&&caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
         </span>
@@ -443,7 +445,7 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     };
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
-  },[disabled]);
+  },[disabled,state.activeWeights,state.weightNames]);
   function open(kind: string, facet?: unknown, savedView?: SavedStudy):void {
     const map=classicMaps.geometryMap(kind,facet);
     if(map)return open('mapView',map);
@@ -473,7 +475,11 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
       });
       return;
     }
-    const item = { kind, facet, savedView, id: ++serial.current };
+    if(kind==='weights22'&&facet==='connectivity'&&!savedView&&state.activeWeights)
+      savedView=connectivityWindow({weightsName:state.activeWeights,connectivity:'map'},state.weightNames);
+    const initialRect=kind==='weights22'&&!savedView?.rect
+      ?weightsBounds({width:innerWidth,height:innerHeight},savedView?.options):undefined;
+    const item = { kind, facet, savedView, initialRect, id: ++serial.current };
     update((prev: StudiesItem[])=>[...prev,{...item,draftFields:!savedView?plotDraft(kind,prev):undefined}]);
   }
   // Use the same command definitions as the main menus. The icon may

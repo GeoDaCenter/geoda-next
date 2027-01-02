@@ -61,7 +61,6 @@ async function exercise(step){
     await wait(()=>q('#weights22-active').value==='Chain'&&links()===6);
     await change('#weights22-active','CellQueen');
     await wait(()=>links()===12);
-    await click('#weights22-map');
     const list=q('#weights22-active');
     Array.from(list.options).find(o=>o.value==='Chain').selected=true;
     list.dispatchEvent(new Event('change',{bubbles:true}));
@@ -113,7 +112,6 @@ async function exercise(step){
     await change('#weights22-name','Queen145');
     await click('#weights22-create');
     await wait(()=>q('[data-property=Links]')&&q('#weights22-active').value==='Queen145');
-    await click('#weights22-graph');
     return Number(q('[data-property=Links]').textContent.replaceAll(',',''));
   }
   if(step==='remove'){

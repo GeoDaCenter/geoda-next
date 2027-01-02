@@ -1,7 +1,8 @@
 // The Weights File Creation and Rates windows are driven independently in
 // each host. Select an actual KNN link, its endpoints, and matrix rows.
 async function inspectWeightsMatrix(task){
-  const root=()=>document.querySelector('[data-study=weights22]');
+  const root=()=>document.querySelector(task==='longest'||task==='tail'
+    ?'.wm22[data-standalone=graph]':'.wm22:not([data-standalone])')?.closest('[data-study=weights22]');
   const q=s=>root()?.querySelector(s);
   const tick=()=>new Promise(r=>setTimeout(r,20));
   async function wait(test){
@@ -45,6 +46,9 @@ async function inspectWeightsMatrix(task){
     await set('[aria-label="Distance Y"]','YKM');
     await save('italy_km',1566);
     await click('#weights22-graph');
+    return;
+  }
+  if(task==='longest'){
     await wait(()=>q('#links35-max'));
     const max=+q('#links35-max').dataset.length;
     if(Math.abs(max-174.884551044)>1e-8||!q('#links35-max').innerText.includes('279 → 215'))throw Error('Longest edge');
@@ -147,10 +151,11 @@ async function visitWeightsPreview(h){
   const result={};
   await h.load('ItalyBanks',261);
   await h.open('weights22','Tools');
-  result.maximum=await h.study(inspectWeightsMatrix,'links');
+  await h.study(inspectWeightsMatrix,'links');
+  result.maximum=await h.connectivity('graph','italy_km',inspectWeightsMatrix,'longest');
   result.longest=await h.selected(2);
   if(result.longest.join()!=='215,279')throw Error('Longest endpoints '+result.longest);
-  result.longLinks=await h.study(inspectWeightsMatrix,'tail');
+  result.longLinks=await h.connectivity('graph','italy_km',inspectWeightsMatrix,'tail');
   result.ends=await h.selected(6);
   await h.capture('tail35');
   await h.close();

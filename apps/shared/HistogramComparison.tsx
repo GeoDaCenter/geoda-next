@@ -33,15 +33,15 @@ function summary(matrix: HistogramComparisonMatrix){
   return {sparse,modes};
 }
 
-function Stats({result,onSelect}: { result: HistogramComparisonResult; onSelect: SelectSlots }){
+function Stats({result,onSelect,compact}: { result: HistogramComparisonResult; onSelect: SelectSlots; compact: boolean }){
   const t=usePlotText();
   const {matrix,entry}=result;
   const s=entry.summary;
   const {sparse,modes}=useMemo(()=>summary(matrix),[matrix]);
-  return <div data-stats108={JSON.stringify([s.n,s.min,s.max,s.mean,s.median,s.density,modes])}
+  return <div className={compact?'wm-row':undefined} data-stats108={JSON.stringify([s.n,s.min,s.max,s.mean,s.median,s.density,modes])}
     style={{fontSize:12,fontVariantNumeric:'tabular-nums',lineHeight:1.6}}>
-    <div>{fmt(s.n)} {t('observations')} · {t('Min')} {s.min} · {t('Max')} {s.max} · {t('Mean')} <b>{fmt(s.mean)}</b></div>
-    <div>{t('Median')} {fmt(s.median)} · {t('Mode')} {modes.slice(0,8).join(', ')}{modes.length>8?'…':''} · {fmt(s.density)}% {t('non-zero')}</div>
+    {!compact&&<div>{fmt(s.n)} {t('observations')} · {t('Min')} {s.min} · {t('Max')} {s.max} · {t('Mean')} <b>{fmt(s.mean)}</b></div>}
+    <div>{!compact&&<>{t('Median')} {fmt(s.median)} · </>}{t('Mode')} {modes.slice(0,8).join(', ')}{modes.length>8?'…':''} · {fmt(s.density)}% {t('non-zero')}</div>
     <button type="button" data-sparse108={sparse.length} disabled={!sparse.length}
       onClick={()=>onSelect(sparse,'replace')}>{t('0 or 1 neighbor')} · {fmt(sparse.length)}</button>
   </div>;
@@ -97,21 +97,22 @@ export function HistogramComparison({Chart,query,canPreview,standalone,result,se
     }catch(e){set({base:result,error:errorMessage(e)});}
   }
   return <>
-    {!standalone&&<div className="wm-row">
+    <div className="wm-row">
       <label><input type="checkbox" id="stats108" checked={stats}
         onChange={e=>show(e.target.checked)}/> {t("Display Statistics")}</label>
       {canCompare&&<button type="button" id="compare108" aria-pressed={!!other} disabled={paired&&!!compare?.busy}
         onClick={toggle}>{t(paired&&compare.busy?'Comparing…':'Compare Rook and Queen')}</button>}
-    </div>}
+    </div>
     {paired&&compare.error&&<div role="alert">{compare.error}</div>}
     <div style={{flex:1,display:'grid',gap:10,minHeight:'fit-content',
-      ...(standalone&&{display:'flex',minHeight:0}),
+      ...(standalone&&!other&&{display:'flex',minHeight:0}),
       gridTemplateColumns:'repeat(auto-fit,minmax(min(248px,100%),1fr))'}}>
       {graphs.map(graph=><div key={graph.entry.kind} data-chart108={graph.entry.kind}
         style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4,...(standalone&&{flex:1,minHeight:0})}}>
         {other&&<b>{label(graph.entry.kind)} · {t(graph===result?'current':'comparison')}</b>}
-        <Chart {...{query,stats,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context,paper}} result={graph}/>
-        {stats&&!standalone&&<Stats result={graph} onSelect={onSelect}/>}
+        <Chart {...{query,stats,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}}
+          paper={graph===result?paper:null} result={graph}/>
+        {stats&&<Stats result={graph} onSelect={onSelect} compact={standalone&&graph===result}/>}
       </div>)}
     </div>
     {other&&<Difference pair={graphs} {...{selected,onSelect}}/>}

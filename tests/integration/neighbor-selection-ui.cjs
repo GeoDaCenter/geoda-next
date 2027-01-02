@@ -27,8 +27,6 @@ async function inspectIsolates(action){
     if(q('[data-property="Non-zero"]').textContent!=='7.87%'||
        q('[data-property="Min / Max"]').textContent!=='0 / 59')throw Error('Band properties');
     await wait(()=>q('[data-isolates="2"]')?.innerText.includes('269, 287'));
-    q('#weights22-graph').click();
-    await wait(()=>q('.wm22 circle'));
     q('#weights32-isolates').click();
     await wait(()=>count()===2);
   }

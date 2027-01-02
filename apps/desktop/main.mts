@@ -1231,7 +1231,7 @@ function startNative(empty:boolean){
       stdio: ['pipe', 'pipe', 'inherit'],
       env: {
         ...process.env,
-        GEODA_ZH:menuLanguage==='zh'?'1':'0',
+        GEODA_ZH:'0',
         GEODA_MAP_LABELS:JSON.stringify(nativeMapLabels()),
         GEODA_DARK:fullToolbar&&nativeTheme.shouldUseDarkColors?'1':'0',
         GEODA_START_EMPTY:empty?'1':'0',

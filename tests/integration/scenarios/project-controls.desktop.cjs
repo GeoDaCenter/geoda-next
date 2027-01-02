@@ -409,6 +409,12 @@ async function run(){
       });
     },
     menu(_,id){Menu.getApplicationMenu().getMenuItemById(id).click()},
+    async studyById(id,fn,args,size){
+      const win=BrowserWindow.getAllWindows().find(w=>w.webContents.id===Number(id.split('/').at(-1)));
+      if(!win?.isVisible()||!win.webContents.getURL().endsWith('/study.html'))throw Error('Missing study '+id);
+      if(size)win.setContentSize(...size);
+      return win.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(args)+')');
+    },
     async clipboardProbe(copy,expected=2){
       const clipboard=require('electron').clipboard, original=clipboard.writeImage;
       const images=[],win=windowFor('study');
