@@ -37,6 +37,22 @@ Panel, system and model search choices open in the **Full editor**. **Back to
 setup** carries the current Y and X back to the main form. Specialized options
 stay in the full editor.
 
+### Configure a panel regression
+
+Drag the divider between **Model settings** and **Input preview**. The editor
+remembers the size. Double-click the divider to reset it. With keyboard focus
+on the divider, use the arrow keys to resize or Enter to reset.
+
+For **Panel · Random effects** on Oaxaca, use **Wide** because each row is a
+municipality. Choose `ppov_10` as Y and `peduc_10` as X for period 1. Match
+`ppov_20` and `peduc_20` in period 2. Use the period selector above the chart
+to check both pairs. Run fits all 570 municipalities across both periods.
+
+For **Long** data, select the unit identifier and time field. Each combination
+of unit and period must appear once. Expand **Diagnostics** to choose tests.
+
+### Save results
+
 **Save to Table** offers predicted values and residuals, or region membership
 for SKATER. For spatial lag and combo fits the predicted value is the
 structural prediction (`predy`). The optional prediction error uses the

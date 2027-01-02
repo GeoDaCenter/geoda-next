@@ -363,3 +363,13 @@ test('the searchable regression catalog lists every supported model exactly once
     ['panel_fe','panel_lag_fe','panel_error_fe']);
   assert.deepEqual(matchingModels('OLS','Spatial regression',s=>s),[]);
 });
+
+test('panel layout requires distinct identifiers or a complete set of unique wide columns',()=>{
+  const {panelLayoutIssue}=require('../../apps/shared/panelLayout.ts');
+  for(const layout of [{},{time:'year'},{unit:'unit'},{unit:'id',time:'id'},
+    {wide:{y:['y1',''],x:[['x1','x2']]}},{wide:{y:['y1','y2'],x:[['x1','y1']]}}])
+    assert.ok(panelLayoutIssue(layout));
+  for(const layout of [{unit:'unit',time:'year'},{time:'year',key_time_suffix:true},
+    {wide:{y:['y1','y2'],x:[['x1','x2']]}}])
+    assert.equal(panelLayoutIssue(layout),'');
+});

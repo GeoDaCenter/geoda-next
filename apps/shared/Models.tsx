@@ -13,6 +13,10 @@ import {usePlotText} from './locale.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {partitionText} from './PartitionClustering.tsx';
 import {randomSeed} from './randomization.ts';
+import {RegressionSplitter} from './RegressionSplitter.tsx';
+import {modelGroups,modelNames} from './regressionCatalog.ts';
+import {panelLayoutIssue} from './panelLayout.ts';
+import {regressionEditorStyles} from './regressionEditorStyles.ts';
 import {RegressionTools} from './RegressionTools.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import advancedModels from './advanced-regression.json';
@@ -1440,6 +1444,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
   const [model, setModel] = useState(restored?.model??draft?.model??(reg ? 'ols' : kind));
   const [x, setX] = useState(restored?.x??saved?.fields??(draft?.fields.length?draft.fields.slice(1):startX));
   const [y, setY] = useState(restored?.y??draft?.fields[0]??startY);
+  const [editingX,expandX]=useState(!x.length);
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
   const extraKeys=reportModels.has(model)?[...advancedKeys,'name_ds','name_y','name_x',
@@ -1552,7 +1557,13 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
   const [dwh,setDwh]=useState(opts.dwh??opts.nonspat_diag??(model==='tsls'));
   const [vif,setVif]=useState(opts.vif??false);
   const [wideRows,setWideRows]=useState(restoredPeriods);
-  const wide = panel && wideRows.length>0;
+  const [wideMode,setWideMode]=useState(!!opts.wide);
+  const wide=panel&&wideMode;
+  const [previewPeriod,viewPeriod]=useState(0);
+  function switchLayout(next:boolean){
+    if(next&&!wideRows.length)setWideRows([{outcome:'',inputs:{}}]);
+    setWideMode(next);
+  }
   const layout=wide ? {wide:{
     periods:Array.from({length:wideRows.length+1},(_,i)=>i+1),
     y:[y,...wideRows.map((r: ModelsWideRowItem)=>r.outcome)],
@@ -1692,6 +1703,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
       }
     }catch{optionError='Check the advanced settings JSON and allowed keys.'}
   }
+  const incomplete=reg&&(!x.length?'Add at least one predictor (X).':panel?panelLayoutIssue(layout):'');
   const graphChoice=needsGraph || (replay && restored!.weights===weights)?weights:'none';
   const config: ModelsConfig = reg ? { model, y, x, weights:graphChoice,
     ...(graphChoice==='csr'&&{csr:restored?.csr}),
@@ -1741,7 +1753,10 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
     setGroupVariance(undefined); setGmmWX(0); setMomentMatrix('default'); setSoftBound(null); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
     setRegions('3'); setQuorum('10'); setDwh(next==='tsls'); setVif(false);
-    setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
+    setInferenceOpen(false); setSlxOrder(1);
+    if(!next.startsWith('panel_')){
+      setWideRows([]);setWideMode(false);viewPeriod(0);
+    }
     setImpacts(defaultImpacts(next));
   }
   function choose(next: string) {
@@ -1773,7 +1788,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
     setLagQ(true);
     setAdjustVariance(false);
     resetInference('ols'); setKernel({x:'',y:'',bandwidth:''});
-    resetPicker(n=>n+1);
+    resetPicker(n=>n+1);expandX(!startX.length);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
     setSeed(1);setFixed(true);output[1]('CL');updateStyle({});
@@ -1800,7 +1815,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
   }
   async function execute(e?: React.SubmitEvent<HTMLFormElement>,order?: number[]) {
     e?.preventDefault();
-    if(busy||!x.length)return;
+    if(busy||!x.length||incomplete)return;
     // Only a deliberate submit can publish. Refits on project restore are read-only.
     const publish=isPartition&&e?.nativeEvent?.submitter?.id==='model-publish';
     setBusy(true);
@@ -1833,9 +1848,13 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
       setBusy(false);
     }
   }
-  const a = x[0],
-    b = reg ? y : x[1];
-  const preview = a && b;
+  const periodReady=(row:ModelsWideRowItem)=>!!row.outcome&&x.every(v=>row.inputs[v]);
+  const previewRow=wide&&previewPeriod>0?wideRows[previewPeriod-1]:undefined;
+  const period=previewRow&&periodReady(previewRow)?previewRow:null;
+  const previewX=period?x.map(v=>period.inputs[v]):x;
+  const previewY=period?period.outcome:y;
+  const a=previewX[0],b=reg?previewY:x[1];
+  const preview=a&&b;
   const isPartition=partitions.includes(model);
   const tree=latest?.config.model==='ward'?{page:hierarchyPage,change:changePage,orientation:treeOrientation,orient}:null;
   const canStyle=(isPartition||tree&&tree.page==='map')&&latest?.result.labels&&data.geometry?.length&&data.keys.length<=3000;
@@ -1844,7 +1863,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
   const back=onBack&&<button type="button" data-reg-back="" disabled={busy} onClick={()=>onBack(y?[y,...x]:[],weights)}>← {t('Back to setup')}</button>;
   return (
     <div className="gdn-models">
-      <style>{styles}</style>
+      <style>{styles}{reg&&regressionEditorStyles}</style>
       <header>
         <div>
           <strong>
@@ -1858,13 +1877,12 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
             {data.name} · {data.keys.length} {t('observations')}
           </span>
         </div>
-        {!latest&&back}
         <output aria-live="polite">{selection.size} {t('selected')}</output>
         <button type="button" onClick={onClose} id="model-close">
           {t('Close')}
         </button>
       </header>
-      <AnalysisFrame keepSettings={model==='ward'} className="md-body" result={latest} rows={data.keys.length}
+      <AnalysisFrame keepSettings={model==='ward'} className={reg?'md-body md-regression':'md-body'} result={latest} rows={data.keys.length}
         pageLabel={t} heading={reg?'Regression':heading(model,hierarchy,t)} {...{busy,error,selected,onSelect,onClose}}
         actions={<>
           {latest?.result.labels&&!changed&&<button onClick={()=>rhs.current?.querySelector<HTMLElement>('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
@@ -1885,6 +1903,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
           rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
         pages={{...pages,View:latest&&<ReportSections tree={tree} result={latest.result} report={rhs}/>}}>
         <form onSubmit={execute}>
+          {reg&&<div className="md-config-heading"><strong>{t('Model settings')}</strong>{!latest&&back}</div>}
           <fieldset disabled={busy}>
             <div className="md-options">
               {!reg && data.geometry?.some(Boolean) && <button type="button" data-spatial21="" onClick={async()=>{
@@ -1897,18 +1916,21 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                 {t('Use geometric centroids')}…
               </button>}
               <label>
-                {reg ? 'Models' : t('Method')}
+                {reg ? t('Model') : t('Method')}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
-                  {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), ...Object.keys(advancedModels)] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
+                  {reg?modelGroups.map(group=><optgroup key={group.title} label={t(group.title)}>
+                    {group.models.map(id=><option key={id} value={id}>{t(modelNames[id])}</option>)}
+                  </optgroup>):(median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
-                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? t('Hierarchical')+' · '+(hierarchy.linkage==='ward'?'Ward':t(describe(hierarchy)[0])) : models[v as keyof typeof models]}
+                      {v === 'ward' ? t('Hierarchical')+' · '+(hierarchy.linkage==='ward'?'Ward':t(describe(hierarchy)[0])) : models[v as keyof typeof models]}
                     </option>
                   ))}
                 </select>
               </label>
+              {reg&&<h3>{t('Variables')}</h3>}
               {reg && (
                 <label>
-                  Dependent Variable
+                  {t('Dependent Variable')} · Y
                   <select
                     id="model-y"
                     value={y}
@@ -1928,8 +1950,13 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
               {sdoh&&isPartition&&<button data-partition-example="" type="button" onClick={()=>{
                 setX(sdohFields);resetPicker(n=>n+1);setPartition(partitionDefaults(true,median));setK(8);setSeed(1);setFixed(true);
               }}>{t('Use textbook variables')} · 4 PC · k = 8</button>}
-              <VariablePicker key={pickerKey} id="model-x" labelFor={labelFor} title={reg?'Covariates':t('Select Cluster Variables')}
-                columns={reg?names.filter((v: string)=>v!==y && !q.includes(v) && !yend.includes(v)):names} fields={x} onChange={setX} max={reg?16:32}/>
+              {reg&&<details className="md-predictors" key={pickerKey} open={editingX} onToggle={e=>expandX(e.currentTarget.open)}>
+                <summary>{t('Predictors')} · X <span>{x.length} / 16</span></summary>
+                <VariablePicker id="model-x" labelFor={labelFor} title={t('Select Variables')}
+                  columns={names.filter(v=>v!==y&&!q.includes(v)&&!yend.includes(v))} fields={x} onChange={setX} max={16}/>
+              </details>}
+              {!reg&&<VariablePicker key={pickerKey} id="model-x" labelFor={labelFor} title={t('Select Cluster Variables')}
+                columns={names} fields={x} onChange={setX} max={32}/>}
               <div className="md-tags">
                 {x.map((v: string, i: number) => (
                   <span key={v}>
@@ -1958,6 +1985,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
               </div>
               {reg ? (
                 <>
+                  {!panel&&<h3>{t('Model options')}</h3>}
                   {(!advanced || model==='gmm_error' || system || jointDurbin) && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
                     {fieldSelect('regimes', 'Regime field', regimes, (value)=>{
@@ -1993,32 +2021,38 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                     <p>Choose a group identifier outside the model variables.</p>
                   </details>}
                   {panel && <>
-                    <label className="md-flag"><input type="checkbox" id="model-wide" checked={wide}
-                      onChange={e=>setWideRows(e.target.checked?[{outcome:'',inputs:{}}]:[])}/>Wide table · one row per unit</label>
+                    <h3>{t('Panel layout')}</h3>
+                    <div className="md-layout" role="group" aria-label={t('Panel layout')}>
+                      <button type="button" id="model-long" aria-pressed={!wide} onClick={()=>switchLayout(false)}>{t('Long')}</button>
+                      <button type="button" id="model-wide" aria-pressed={wide} onClick={()=>switchLayout(true)}>{t('Wide')}</button>
+                    </div>
                     {wide ? <>
-                      <p>Use the selected outcome and covariates for period 1. Choose matching fields for each later period in chronological order.</p>
+                      <p>{t('One row per unit. Use Y and X above for the first period, then match their columns in time order.')}</p>
                       {wideRows.map((row: ModelsWideRowItem,i: number)=>{
                         const update=(patch: LegacyRecord)=>setWideRows(rows=>rows.map((r,j)=>j===i?{...r,...patch}:r));
-                        return <fieldset key={i}><legend>Period {i+2}</legend>
-                          <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
+                        return <fieldset className="md-period" key={i}><legend>{t('Period')} {i+2}</legend>
+                          <label>{t('Dependent Variable')} · Y{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
                           {x.map((v: string,j: number)=><label key={v}>{v}{fieldSelect('wide-x-'+i+'-'+j,v+' '+(i+2),row.inputs[v]||'',
                             c=>update({inputs:{...row.inputs,[v]:c}}),names)}</label>)}
-                          {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_: unknown,j: number)=>i!==j))}>Remove period</button>}
+                          {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_: unknown,j: number)=>i!==j))}>{t('Remove period')}</button>}
                         </fieldset>;
                       })}
-                      <button type="button" onClick={()=>setWideRows([...wideRows,{outcome:'',inputs:{}}])}>Add period</button>
+                      <button type="button" onClick={()=>setWideRows([...wideRows,{outcome:'',inputs:{}}])}>{t('Add period')}</button>
                     </> : <>
-                    <label>Time field{fieldSelect('time', 'Time field', time, setTime, names)}</label>
-                    <label className="md-flag">
-                      <input id="model-suffix" type="checkbox" checked={suffix} onChange={e => setSuffix(e.target.checked)}/>
-                      Use row keys ending in -&lt;time&gt;
-                    </label>
+                      <p>{t('One row per unit and period. Each unit must appear once in every period.')}</p>
+                      <div className="md-identifiers">
+                        {!suffix&&<label>{t('Unit identifier')}{fieldSelect('unit',t('Unit identifier'),unit,setUnit,data.fields??names,t('Select field'))}</label>}
+                        <label>{t('Time field')}{fieldSelect('time',t('Time field'),time,setTime,names,t('Select field'))}</label>
+                      </div>
+                      <label className="md-flag">
+                        <input id="model-suffix" type="checkbox" checked={suffix} onChange={e=>setSuffix(e.target.checked)}/>
+                        {t('Read unit IDs from row keys')}
+                      </label>
+                      {suffix&&<p>{t('For example, Oaxaca-2020 gives unit Oaxaca for period 2020.')}</p>}
                     </>}
-                    <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>Time fixed effects</label>
-                    <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>Lag covariates within each period</label>
-                    <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>Panel LM tests</label>
-                    {['panel_re','panel_lag_re','panel_error_re'].includes(model) && <label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>Hausman test</label>}
-                    {!wide && !suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
+                    <h3>{t('Model options')}</h3>
+                    <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>{t('Time fixed effects')}</label>
+                    <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>{t('Lag predictors within each period')}</label>
                   </>}
                   {model === 'nslx' && <>
                     <label className="md-flag"><input type="checkbox" checked={arc} onChange={e=>setArc(e.target.checked)}/>Great-circle distances</label>
@@ -2241,10 +2275,18 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                     <label>Absolute tolerance<input id="model-epsilon" type="number" step="any" min="0" max="1" placeholder="Automatic" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>
                   </details>}
                   {model==='nslx' && <label className="md-flag"><input type="checkbox" checked={numericVM} onChange={e=>setNumericVM(e.target.checked)}/>BFGS inverse Hessian</label>}
-                  {panel && <label className="md-flag"><input type="checkbox" checked={bsk} onChange={e=>setBSK(e.target.checked)}/>All five BSK tests</label>}
+                  {panel&&<details className="md-diagnostics">
+                    <summary>{t('Diagnostics')} <span>{[spatialTests,bsk,hausman].filter(Boolean).length||null}</span></summary>
+                    <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>
+                      <span>{t('Panel LM tests')}<small>{t('Check for spatial lag and spatial error dependence.')}</small></span></label>
+                    {['panel_re','panel_lag_re','panel_error_re'].includes(model)&&<label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>
+                      <span>{t('Hausman test')}<small>{t('Compare fixed and random effects estimates.')}</small></span></label>}
+                    <label className="md-flag"><input type="checkbox" checked={bsk} onChange={e=>setBSK(e.target.checked)}/>
+                      <span>{t('All five BSK tests')}<small>{t('Test for random effects and spatial dependence.')}</small></span></label>
+                  </details>}
                   {pooledGmm && <label className="md-flag"><input type="checkbox" checked={step1c} onChange={e=>setStep1c(e.target.checked)}/>GMM step 1c</label>}
-                  {needsGraph && <label>
-                    Weights File
+                  {needsGraph && <label className="md-graph">
+                    {t('Spatial weights')}
                     <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
                       {restored?.csr&&<option value="csr">Saved matrix (CSR)</option>}
                       {Object.entries(choices)
@@ -2268,26 +2310,26 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                       <option value="original">Original values</option>
                       <option value="binary">Binary</option>
                     </select></label>}
-                  <details><summary>Advanced settings</summary>
-                    <label>JSON options including {extraKeys.join(', ')}
-                      <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
+                  <details className="md-advanced">
+                    <summary>{t('Advanced settings')}</summary>
+                    <label>JSON
+                      <textarea aria-label="Advanced settings JSON" rows={4} spellCheck={false} value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
+                    <details><summary>{t('Available JSON keys')}</summary><code>{extraKeys.join(', ')}</code></details>
                   </details>
                   {model==='panel_error_re_legacy'&&<p>{activeOptions.legacy_state?'Using the archived optimizer and eigenbasis.':activeOptions.legacy_spectrum?'Refitting with the saved graph spectrum.':'Legacy spectral fit. Optimizer and eigenbasis may differ from older software.'}</p>}
                   <RegressionTools config={config} run={run} hasWeights={data.hasWeights}/>
-                  <p>
-                    {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +
-                        (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +
-                        (spatialPanel && !pooledGmm && !randomGmm ? ' Sparse ML is subject to graph fill and work limits.' : '')
-                      : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
+                  {spatialPanel&&<p>{t('Each period must have the same neighbors for each unit.')}</p>}
+                  {!panel&&<p>
+                    {model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
                       : model === 'nslx' ? 'Use distinct coordinates. Checked covariates get a positive distance decay parameter.'
                       : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'
                       : model === 'slx' ? 'All covariates enter the model. Checked covariates also enter as row-standardized spatial lags.'
                       : requiredIV ? 'Choose at least one endogenous variable and at least as many excluded instruments.'
                       : spatialIV ? 'The spatial lag of the outcome and instruments from lagged covariates are added automatically. Additional variables are optional.'
                       : gmm ? 'Estimate spatially correlated errors with GMM. Row-standardized weights are required.'
-                      : 'Maximum likelihood · Use FULL for directed weights with no isolates.'}
-                  </p>
+                      : offerML?'Maximum likelihood · Use FULL for directed weights with no isolates.':''}
+                  </p>}
                 </>
               ) : (
                 <>
@@ -2339,10 +2381,11 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
               )}
             </div>
             <div className="md-submit">
+              {incomplete&&<div role="status" className="md-required">{t(incomplete)}</div>}
               <button type="button" id="model-reset" onClick={reset}>
                 {t('Reset')}
               </button>
-              <button type="submit" id="model-run" disabled={!x.length}>
+              <button type="submit" id="model-run" disabled={!x.length||!!incomplete}>
                 {t(busy ? 'Calculating…' : 'Run')}
               </button>
               {isPartition&&!!data.geometry?.length&&<button type="submit" id="model-publish" disabled={!x.length||!output[0].trim()}>
@@ -2351,6 +2394,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
             </div>
           </fieldset>
         </form>
+        {reg&&<RegressionSplitter key={String(!!latest)}/>}
         <div className="md-report" ref={rhs}>
           {error && <p role="alert">{error}</p>}
           {latest ? (
@@ -2370,9 +2414,16 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
             <>
               <div className="md-line">
                 <strong>{t('Input preview')}</strong>
+                {wide&&<select id="model-preview-period" aria-label={t('Period')} value={period?previewPeriod:0}
+                  onChange={e=>viewPeriod(+e.target.value)}>
+                  <option value={0}>{t('Period')} 1 · {y}</option>
+                  {wideRows.map((row,i)=><option value={i+1} key={i} disabled={!periodReady(row)}>
+                    {t('Period')} {i+2} · {row.outcome||'…'}
+                  </option>)}
+                </select>}
               </div>
               <h2>{heading(model,hierarchy,t)}</h2>
-              <p>{reg ? y + ' ~ 1' + x.map((v: string) => ' + ' + v).join('') : x.join(' · ')}</p>
+              <p>{reg ? previewY + ' ~ 1' + previewX.map((v: string) => ' + ' + v).join('') : x.join(' · ')}</p>
               {preview && (
                 <Marks
                   {...{ onPreview, onCancel }}
@@ -2386,7 +2437,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                   chartId="model-preview"
                 />
               )}
-              <h3>Variables</h3>
+              <h3>{t('Variables')}</h3>
               <section className="md-scroll">
                 <table>
                   <thead>
@@ -2398,7 +2449,7 @@ export function Models({ time:periods,epoch, view, draft, onBack, record, initia
                     </tr>
                   </thead>
                   <tbody>
-                    {(reg && y ? [y, ...x] : x).map(v => {
+                    {(reg && previewY ? [previewY,...previewX] : x).map(v => {
                       const col = data.columns[v],
                         bounds = box(col),
                         n = col.filter(Number.isFinite).length;

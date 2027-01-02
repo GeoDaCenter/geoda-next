@@ -1,4 +1,5 @@
 import type {RegressionWeights} from './regression-view.ts';
+import {usePlotText} from './locale.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React, {useState} from 'react';
@@ -38,6 +39,7 @@ function defaults(tool: string, x: string[]) {
 
 export function RegressionTools({config,run,hasWeights}: { config: RegressionToolsConfig; run: RunModel; hasWeights: boolean }) {
   const {x,y}=config;
+  const t=usePlotText();
   const [tool,choose]=useState('dgp');
   const [input,setInput]=useState<string | null>(null);
   const [graph,setGraph]=useState(config.weights==='none'?'rook':config.weights);
@@ -66,7 +68,7 @@ export function RegressionTools({config,run,hasWeights}: { config: RegressionToo
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <details id="model-tools">
-    <summary>Simulation and diagnostics</summary>
+    <summary>{t('Simulation and diagnostics')}</summary>
     <label>Analysis<select id="model-tool" disabled={busy} value={tool} onChange={e=>{choose(e.target.value);setInput(null);}}>
       {Object.entries(tools).map(([id,name])=><option key={id} value={id}>{name}</option>)}
     </select></label>
