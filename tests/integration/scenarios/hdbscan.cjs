@@ -58,6 +58,22 @@ async function hdb({menu,toolbar,call,drive,capture}){
     branch.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
     await wait(()=>branch.getAttribute('aria-pressed')==='true');
     if(q('[data-branch="0"]').getAttribute('aria-pressed')!=='mixed'||q('[data-branch="0"] ellipse'))throw Error('Partial selection');
+    const edge=branch.querySelector('.branch-edge');
+    branch.focus();
+    if(getComputedStyle(branch).outlineStyle!=='none'||getComputedStyle(edge).vectorEffect!=='non-scaling-stroke')
+      throw Error('Branch focus or selection scales with the SVG');
+    const click=el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    const selected=()=>branch.getAttribute('aria-pressed')==='true'&&q('[data-plane] [data-selected=true]');
+    const cleared=()=>q('[data-branch="0"]').getAttribute('aria-pressed')==='false'&&
+      !q('[data-plane] [data-selected=true]')&&q('[data-clear-tree]').disabled;
+    // Clicking the actual contour must not bubble into the background clear.
+    for(const clear of [()=>click(edge),()=>click(q('[data-condensed]')),()=>q('[data-clear-tree]').click(),
+      ()=>branch.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))]){
+      clear();
+      await wait(cleared);
+      click(edge);
+      await wait(selected);
+    }
     q('[data-hdb-panel=tree]').click();
     await wait(()=>q('.md-tree').getBoundingClientRect().width>0);
     q('[data-hdb-panel=condensed]').click();

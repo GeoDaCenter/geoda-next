@@ -1,7 +1,7 @@
 // I §20.2–5 and II §3.4–5. Independent reference from GeoDa's ANN,
 // dbscan.cpp and hdbscan.cpp. All comparisons address immutable source slots.
 const assert=require('node:assert/strict');
-const {writeFileSync}=require('node:fs');
+const {readFileSync,writeFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {exercise,geo,hash,x}=require('./italy-banks.cjs');
 const ref=require('../reference/density30-legacy.json');
@@ -114,6 +114,35 @@ const table=send({op:'study',epoch:saved.epoch,spec:{model:'data'}}).result.colu
 for(const {field,values} of fields)assert.deepEqual(table[field],values);
 const replay=send({op:'study',epoch:saved.epoch,spec:spec(['V1s','V2s'],{method:'hdbscan',minPts:7,minSize:7})}).result;
 assert.deepEqual(replay.values,native.mds_hdbscan.values);
+
+// Oaxaca has nested splits at equal (and almost equal) λ. The 54-point
+// descendant must stay reachable independently of the retained ancestor.
+const {condensedTreeLayout}=require('../../apps/shared/condensedTree.ts');
+const oaxaca=readFileSync('assets/demo/Oaxaca.geojson');
+const layer=send({op:'open',name:'Oaxaca',format:'geojson',sizes:[oaxaca.length,0,0,0]},oaxaca);
+const fit=send({op:'study',epoch:layer.epoch,spec:spec(['AVHM00','AVRM20','CATMAX20'],
+  {method:'hdbscan',transform:'zscore',distance:'euclidean',minPts:10,minSize:10,tieOrder:'current'})}).result;
+assert.deepEqual(fit.metrics.sizes,[168,94,59,57,15]);
+const {nodes}=condensedTreeLayout(fit.hierarchy);
+const unit=nodes[0].bands[0].width/570;
+assert.equal(nodes.length,13);
+assert.deepEqual(nodes.filter(n=>n.junction).map(n=>n.slots.length),[387,319,151]);
+assert.equal(nodes[11].slots.length,54);
+for(const [i,b] of fit.hierarchy.branches.entries()){
+  const node=nodes[i];
+  assert.equal(node.slots.length,b.size);
+  for(const band of node.bands){
+    close(band.width,unit*band.size);
+    assert(band.to>band.from);
+  }
+  if(!b.children.length)continue;
+  const [left,right]=b.children.map(j=>nodes[j]);
+  assert(left.x<node.x&&node.x<right.x);
+  assert(node.bottom<=node.fork&&node.fork<Math.min(left.top,right.top));
+  for(const child of [left,right])assert(child.slots.every(slot=>node.slots.includes(slot)));
+}
+console.log('PASS Oaxaca condensed tree, shared widths, nested splits and 54-point branch.');
+
 Object.assign(report,{passed:true,host:'Native, Wasm, React static markup',nativeWasmIdentical:true,
   heat:{peak:60,bandwidth:native.heat.bandwidth},selected:54,saved:fields.map(f=>f.field),
   printedHdbscan:{clusters:7,noise:69,fit:.970,matched:false},
