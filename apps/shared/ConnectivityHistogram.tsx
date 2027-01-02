@@ -342,7 +342,7 @@ function MapView({geo,viewport,legend,result,data,graph:previewGraph,display,sel
   };
   if(!centers.some(Boolean))return <p role="alert">{t('This view requires point or polygon geometry.')}</p>;
   return <>
-    {!display&&<div className="wm-tools">
+    {!display&&<div className="wm-tools" data-window-header="">
       <label><input type="checkbox" checked={hover} onChange={e=>{leave();setHover(e.target.checked)}}/>{t('Hover')}</label>
       <label title={t('Change Fill Color of Neighbors')}>{t('Neighbors')}<input type="color" value={fill} onChange={e=>setFill(e.target.value)}/></label>
       <label title={t('Change Outline Color of Neighbors')}>{t('Outline')}<input type="color" value={outline} onChange={e=>setOutline(e.target.value)}/></label>

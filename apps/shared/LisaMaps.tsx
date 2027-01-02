@@ -1445,7 +1445,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     openMapMenu(e);
   }} onContextMenu={openMapMenu}>
     <style>{style+css+menuStyle}</style>
-    <header className="lisa-bar">
+    <header className="lisa-bar" data-window-header="">
       <h3 title={title}>{title}</h3>
       {filterSelect}
       {pair&&<button data-lisa-trigger="" id="lisa-overlap" aria-expanded={page==='overlap'} disabled={busy||!!popup}

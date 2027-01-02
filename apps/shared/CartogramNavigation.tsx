@@ -158,7 +158,7 @@ export function useSvgNavigation(initial: number[],setCamera: React.Dispatch<Rea
       }
     };
   }
-  const toolbar=<div className="cart-tools" role="toolbar" aria-label={t(label)}>
+  const toolbar=<div className="cart-tools" data-window-header="" role="toolbar" aria-label={t(label)}>
     {([[select,'Select','select'],[invert,'Invert Selection',null,invertSelection],
       [zoomIn,'Zoom In','zoomIn'],[zoomOut,'Zoom Out','zoomOut'],[pan,'Pan','pan'],
       [fit,'Full Extent',null,()=>{setCamera(full);tool('select')}],[refresh,'Refresh',null,redraw]] as const).map(([icon,name,id,act])=>

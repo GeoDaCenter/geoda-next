@@ -304,7 +304,7 @@ export function OutputMap({model:m,state,record,outputVersion,owner,epoch,run,se
   return <div className="xp-root lisa-root" data-lisa-results="" data-linked-lisa="" data-conditional-lisa={m.split?'':undefined}
     onContextMenu={openMapMenu} onKeyDown={openMapMenu}>
     <style>{style+lisaCss+menuStyle}</style>
-    <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
+    <header className="lisa-bar" data-window-header=""><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
       {(bins||sourceGroup||secondGroup||multiTime)&&menu?.page==='time'?<>
         {back('Time Variable Options')}

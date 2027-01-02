@@ -397,7 +397,7 @@ export function TimeGroups({kind,state,query,onClose,owner,send}: {
   const editing=kind==='timeEditor';
   return <div className="time20" data-study={kind} data-count={state.selectedSlots?.length||0} data-time-index={state.theme.time?.index}>
     <style>{style}</style>
-    <div className="t20-row">
+    <div className="t20-row" data-window-header="">
       <strong>{t(editing?'Time Editor':'Time Player')}</strong>
       <small>{state.name}</small>
       <button className="t20-end" onClick={onClose}>{t('Close')}</button>

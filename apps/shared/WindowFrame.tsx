@@ -4,7 +4,6 @@ import React,{useEffect,useState} from 'react';
 import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.tsx';
 
 type WindowFrameFloating = {
-  drag: LegacyRecord;
   minimize: () => void;
   close: () => void;
 };
@@ -42,13 +41,13 @@ const css=`
 .gdn-models:has(.study-frame[data-folded])>header{display:none}
 .study-frame[data-folded]>.study-tools~article{min-width:0}
 .study-frame>.study-tools .study-close{font-size:16px;padding:1px 7px}
-.floating[data-minimized=false]:has(.study-tools>.lisa-bar[data-draggable])>.handle{display:none}
-.floating .study-frame>.study-tools>.lisa-bar[data-draggable]{position:sticky;top:0;z-index:3;cursor:move;touch-action:none;user-select:none;background:#f4f8fb;gap:5px;padding:5px 7px 5px 13px}
-.floating .study-frame>.study-tools>.lisa-bar[data-draggable] h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.floating .study-frame>.study-tools>.lisa-bar[data-draggable] .study-close{border:none;background:transparent;padding:1px 5px;min-width:23px;font-size:17px}
-.floating .study-frame>.study-tools>.lisa-bar[data-draggable] .study-close:hover{background:#d9e5ea}
+.floating[data-minimized=false]:has(.study-tools>.lisa-bar[data-result-bar])>.handle{display:none}
+.floating .study-frame>.study-tools>.lisa-bar[data-result-bar]{position:sticky;top:0;z-index:3;background:#f4f8fb;gap:5px;padding:5px 7px 5px 13px}
+.floating .study-frame>.study-tools>.lisa-bar[data-result-bar] h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floating .study-frame>.study-tools>.lisa-bar[data-result-bar] .study-close{border:none;background:transparent;padding:1px 5px;min-width:23px;font-size:17px}
+.floating .study-frame>.study-tools>.lisa-bar[data-result-bar] .study-close:hover{background:#d9e5ea}
 .floating .wm22.study-frame{padding-top:0}
-.floating .wm22.study-frame>.study-tools>.lisa-bar[data-draggable]{margin-inline:-12px}
+.floating .wm22.study-frame>.study-tools>.lisa-bar[data-result-bar]{margin-inline:-12px}
 `;
 
 // Keep controls mounted in the owning window. Changing a menu page must
@@ -86,7 +85,7 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
     onKeyDown={(e: React.KeyboardEvent)=>{onKeyDown?.(e);if(!e.isPropagationStopped())handle(e)}}>
     <style>{menuStyle+css}</style>
     {active&&<div className="study-tools">
-      <div className="lisa-bar" data-result-bar="" data-draggable={floating?true:undefined} {...floating?.drag}>
+      <div className="lisa-bar" data-result-bar="" data-window-header="">
         <h3 title={typeof heading==='string'?heading:undefined}>{heading}</h3>
         {count!=null&&<small className="study-count">{count} {pageLabel('selected')}</small>}
         {shortcuts}{trigger}

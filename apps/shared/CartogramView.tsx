@@ -309,7 +309,7 @@ export function CartogramOutline({state,run,record,model,Panel,selected,links,ep
     <style>{css}</style>
     {saving&&<StudySelection {...{state,run}} close={()=>prompt(false)}/>}
     <section className="cart60-grid">
-      <div className="cart-actions">{nav.toolbar}</div>
+      <div className="cart-actions" data-window-header="">{nav.toolbar}</div>
       <Panel key={generation+signature} {...{tools,title,keys,layout}} method={style.method}
         style={{...style,cartogram:false,codes:undefined}} selected={active}
         links={{...links,shape}} values={style.values} compare navigation={nav.bind}
@@ -571,7 +571,7 @@ export function Cartogram({meta,Panel,sharedStyle,state,owner,send,query,onClose
   return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
     <style>{sharedStyle+css}</style>
     <section className="cart60-grid">
-      {data&&<div className="cart-actions">{nav.toolbar}
+      {data&&<div className="cart-actions" data-window-header="">{nav.toolbar}
         {periods&&failedPeriod!==undefined&&<span role="status">{t('Could not calculate this period. Keeping the previous cartogram.')} · {time.labels[failedPeriod]}</span>}
         {!!periods?.missingPeriods.length&&<span role="status">{t('No variable for this period')} · {periods.missingPeriods.map(
           ({slot,period}: { slot: number; period: number })=>t(slot?'Circle Color':'Circle Size')+' ('+time.labels[period]+')').join(', ')}</span>}

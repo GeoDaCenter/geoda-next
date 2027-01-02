@@ -204,7 +204,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}: {
   return <div className="geometry-view" data-study={kind} data-revision={rev} data-count={state.selectedSlots?.length||0}>
     <style>{css}</style>
     <section>
-      <header><strong>{title}</strong><span>{name} · {state.selectedSlots?.length||0} selected</span></header>
+      <header data-window-header=""><strong>{title}</strong><span>{name} · {state.selectedSlots?.length||0} selected</span></header>
       {data?<Scene {...{data,state,send,owner,color,width,highlight,trace}}/>:
         <div role="status">{error?'Choose another layer or projection.':'Calculating geometry…'}</div>}
       <footer>{data&&<><b>ID {data.keys[index]}</b><span>X {display(data.points[index][0])}</span>

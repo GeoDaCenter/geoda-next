@@ -141,7 +141,7 @@ export function RegressionDialog(props: RegressionDialogProps){
     onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
   return <main className="reg-classic" aria-busy={busy}>
     <style>{css}</style>
-    <header><strong>{t('Regression')}</strong>
+    <header data-window-header=""><strong>{t('Regression')}</strong>
       <button data-reg-advanced="" disabled={busy} onClick={()=>{clear();expand(true)}}>{t('Advanced Models…')}</button></header>
     <fieldset disabled={busy}>
       <RegressionVariables key={resetId} columns={expandedColumns(numeric,props.time)} fields={fields}

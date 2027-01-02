@@ -223,7 +223,7 @@ function Distribution({preview,state,query,choose,enabled}: {
   }
   return <div className="cat-chart study-tools" onContextMenu={context} onKeyDown={context}>
     <style>{menuStyle}</style>
-    <div className="lisa-bar"><h3>{field}</h3>{trigger}</div>
+    <div className="lisa-bar" data-window-header=""><h3>{field}</h3>{trigger}</div>
     <WindowMenu anchor={menu} close={dismiss}>
       {menu?.page==='color'?<>
         <button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{t('Color')}</button>

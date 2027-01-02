@@ -83,7 +83,7 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
     <form noValidate onSubmit={e=>{e.preventDefault();submit(true)}} onKeyDown={e=>{
       if(e.key==='Escape'){e.stopPropagation();onClose()}
     }}>
-      <div className="pref-tabs" role="tablist" aria-label={t('Preferences')}>
+      <div className="pref-tabs" data-window-header="" role="tablist" aria-label={t('Preferences')}>
         {['System','Data'].map(name=>
           <button type="button" key={name} role="tab" id={'pref-tab-'+name}
             aria-selected={tab===name} tabIndex={tab===name?0:-1} aria-controls="pref-panel"

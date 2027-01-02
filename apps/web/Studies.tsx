@@ -37,6 +37,14 @@ import conditional from '../shared/conditional.json';
 import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.tsx';
 
+// A map toolbar can sit above the title. Keep both rows within reach even
+// when the only part of the toolbar left on screen is a group of buttons.
+function positionWindow(el: HTMLElement, x: number, y: number) {
+  const visibleHeight = el.dataset.minimized === 'true' ? 42 : 84;
+  el.style.left = Math.max(0, Math.min(innerWidth - 180, x)) + 'px';
+  el.style.top = Math.max(0, Math.min(innerHeight - visibleHeight, y)) + 'px';
+}
+
 function FloatingView({ item, focus, close, z, ...props }: {
   item: StudiesItem;
   focus: () => void;
@@ -50,7 +58,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
   send: (brush:LegacyRecord) => void;
 }) {
   const t=usePlotText();
-  const drag = useRef<[number, number] | null>(undefined);
+  const drag = useRef<{id: number; dx: number; dy: number} | null>(null);
   const [hidden, hide] = useState(false);
   const pos = useRef<HTMLDivElement>(null);
   const [caption,describe]=useState<string|undefined>(item.savedView?.fields.join(' × '));
@@ -81,17 +89,36 @@ function FloatingView({ item, focus, close, z, ...props }: {
     item.reveal=()=>hide(false);
     return ()=>{delete item.snapshot;delete item.getBounds;delete item.minimize;delete item.reveal};
   },[item,hidden,rect]);
-  function down(e: React.PointerEvent<HTMLElement | SVGElement>) {
-    if (e.button!==0||(e.target as HTMLElement).closest('button,input,label,select,a,summary'))return;
+  React.useLayoutEffect(() => {
     const el = pos.current!;
-    drag.current = [e.clientX - el.offsetLeft, e.clientY - el.offsetTop];
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const fit = () => positionWindow(el, el.offsetLeft, el.offsetTop);
+    // Restoring a minimized window may reveal a second header row.
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [hidden]);
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    const target = e.target;
+    if (drag.current || e.button !== 0 || !(target instanceof Element) ||
+        !el.contains(target.closest('[data-window-header]')) ||
+        target.closest('button,input,label,select,textarea,a,summary,[contenteditable],[role=button],[role=menu],[role=dialog],dialog')) return;
+    // Native text/image drags cancel pointer capture during fast moves.
+    e.preventDefault();
+    // Capture on the stable frame, even if the study replaces its toolbar.
+    if (e.isTrusted) el.setPointerCapture(e.pointerId);
+    drag.current = {id: e.pointerId, dx: e.clientX - el.offsetLeft, dy: e.clientY - el.offsetTop};
+    el.dataset.dragging = 'true';
   }
-  function move(e: React.MouseEvent<HTMLElement | SVGElement>) {
-    if (!drag.current) return;
-    const el = pos.current!;
-    el.style.left = Math.max(0, Math.min(innerWidth - 180, e.clientX - drag.current[0])) + 'px';
-    el.style.top = Math.max(0, Math.min(innerHeight - 42, e.clientY - drag.current[1])) + 'px';
+  function move(e: React.PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (start?.id !== e.pointerId) return;
+    positionWindow(e.currentTarget, e.clientX - start.dx, e.clientY - start.dy);
+  }
+  function end(e: React.PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    delete e.currentTarget.dataset.dragging;
   }
   return (
     <div
@@ -101,6 +128,11 @@ function FloatingView({ item, focus, close, z, ...props }: {
       ref={pos}
       data-minimized={hidden}
       onPointerDownCapture={focus}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
       style={{
         zIndex: z,
         ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
@@ -112,12 +144,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
         ...(rect?{width:rect.width,height:rect.height}:{}),
       }}
     >
-      <div
-        className="handle"
-        onPointerDown={down}
-        onPointerMove={move}
-        onLostPointerCapture={() => (drag.current = null)}
-      >
+      <div className="handle" data-window-header="">
         <strong>{animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
@@ -130,8 +157,7 @@ function FloatingView({ item, focus, close, z, ...props }: {
         </button>
       </div>
       <div className="study-body">
-        <FloatingControls.Provider value={{close,minimize:()=>item.minimize!(),
-          drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
+        <FloatingControls.Provider value={{close,minimize:()=>item.minimize!()}}>
         <Study
           {...props}
           version={version}
