@@ -1,6 +1,6 @@
 import type {CategoryEditorState} from './CategoryEditor.tsx';
 import type {PlotExport} from './CanvasImage.tsx';
-import type {PeriodGroup, BoxDistribution} from './TimeBoxPlot.tsx';
+import type {PeriodGroup, BoxDistribution} from './BoxSeriesPlot.tsx';
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, StudyData, SelectSlots, RunModel, RecordView} from './types.ts';
 import {useDark,paper} from './Appearance.tsx';
@@ -11,8 +11,9 @@ import {usePlotText} from './locale.tsx';
 import {plotNumber,histogramAxes,plotScale} from './plot-number.ts';
 import {WindowFrame} from './WindowFrame.tsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {TimeBoxPlot,useBoxSeries} from './TimeBoxPlot.tsx';
-import {availablePeriods,boxPeriods,groupOf,periodColumns} from './periods.ts';
+import {BoxSeriesPlot,useBoxSeries} from './BoxSeriesPlot.tsx';
+import {VariablePicker} from './VariablePicker.tsx';
+import {availablePeriods,boxPeriods,groupOf,periodColumns,expandedColumns,periodLabel} from './periods.ts';
 import {histogramClick} from './histogramClick.ts';
 import {histogramColors} from './histogramColors.ts';
 import { Plot, style } from './Explore.tsx';
@@ -98,6 +99,11 @@ const distributionStyle = `
 .d19 .d19-data button:hover{background:#e3f2f4}
 .d19 .d19-data td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 .d19 .d19-data.d19-time{max-height:218px;padding-right:15px}
+.d19 .box-scroll{flex:1;min-height:220px;overflow:auto}
+.d19 .box-scroll>div{height:100%;display:flex;flex-direction:column}
+.d19 .box-scroll .d19-time{margin-inline:8px;max-height:min(45%,290px)}
+.d19 .box-scroll .d19-time th[scope=col]{text-align:center;position:sticky;top:0}
+.d19 .box-scroll .d19-time tr>:first-child{position:sticky;left:0}
 .d19 .d19-time table{table-layout:fixed}
 .d19 .d19-time td,.d19 .d19-time th{position:static;padding:1px 3px;overflow:hidden;text-overflow:ellipsis}
 .d19 .d19-time td{text-align:center}
@@ -290,30 +296,36 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
   const textFields=histogram?data.textConditions??{}:{};
   const columns = [...Object.keys(data.columns),...Object.keys(textFields)];
   const restored=view && columns.includes(view.fields[0]);
-  const [source, choose] = useState(() => restored?view.fields[0]:columns.includes(data.x) ? data.x : columns[0]);
+  const [fields, choose] = useState(() => restored?view.fields:[columns.includes(data.x)?data.x:columns[0]]);
+  const source=fields[0];
+  const comparison=!histogram&&fields.length>1;
   const [sync,follow] = useState(view?.options.sync??true), [manual,seek] = useState(view?.options.manual??0);
   const [fixed,lock] = useState(view?.options.fixed??true), [count,showPeriods] = useState(view?.options.count<time?.labels.length?view.options.count:0);
-  const group = groupOf(time,source);
+  const group = comparison?undefined:groupOf(time,source);
   const availableIds=availablePeriods(group);
   const target=group?(sync?time.index:manual):(time?.index??0);
   const missing=!!group&&!group.fields[target];
   const index=missing?group.fields.indexOf(source):target;
   const field=group?group.fields[index]:source;
   // A placeholder has no column. Retain the last real period with an explicit notice.
-  useEffect(()=>{if(group&&sync&&field&&field!==source)choose(field)},[field,sync,source]);
+  useEffect(()=>{if(group&&sync&&field&&field!==source)choose([field])},[field,sync,source]);
   const dynamic = !histogram && !!group;
+  const seriesFields=comparison?fields:dynamic?group.fields:null;
+  const seriesPlot=seriesFields!==null;
+  const seriesLabels=comparison?fields.map(f=>periodLabel(time,f)):time?.labels;
   const [hinge, changeHinge] = useState(view?.options.hinge??1.5);
   const text=Object.hasOwn(textFields,field);
   const [method, classify] = useState(view?.options.method??'histogram');
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
   const [panel, show] = useState(restored?'':'initial');
   const picking=panel==='initial'||panel==='variable';
-  const [pickerField,pickField]=useState(group?.name||field);
+  const [draft,setDraft]=useState<string[]|null>(null);
+  const [pickerField,pickField]=useState(groupOf(time,field)?.name||field);
   const [pickerIndex,pickIndex]=useState(index);
   const pickingGroup=time?.groups.find((g: PeriodGroup)=>g.name===pickerField);
-  const periodIds=dynamic?boxPeriods(availableIds.length,availableIds.indexOf(index),count).map(i=>availableIds[i]):[];
-  const periodTitle=dynamic?group.name+' ('+time.labels[periodIds[0]]+
-    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)!]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
+  const indices=comparison?fields.map((_,i)=>i):dynamic?boxPeriods(availableIds.length,availableIds.indexOf(index),count).map(i=>availableIds[i]):[];
+  const variableTitle=comparison?seriesLabels.join(' / '):dynamic?group.name+' ('+time.labels[indices[0]]+
+    (indices.length>1?'–'+time.labels[indices.at(-1)!]:'')+')':group?group.name+' ('+time.labels[index]+')':field;
   const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
   const [statistics, stats] = useState(saved.showStats??!histogram);
@@ -332,7 +344,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
   const exportPlot = useRef<PlotExport>(null);
   const queue = useRef(Promise.resolve()), submit = useRef(run);
   submit.current = run;
-  const temporal=useBoxSeries(dynamic&&panel!=='initial'?group:null,queue,submit);
+  const boxes=useBoxSeries(panel==='initial'?null:seriesFields,queue,submit);
   // Electron sends a new theme object on every selection. Only changing
   // the actual profile should invalidate the histogram or a retained brush.
   const profile = !text&&JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
@@ -351,14 +363,14 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
   const compatible=histogram&&profile&&mapTheme?.method===active&&mapTheme.field!==field&&columns.includes(mapTheme.field);
   const baseField=compatible&&compare?mapTheme.field:null;
   const request = useMemo(() => {
-    if (!field || dynamic || panel==='initial') return null;
+    if (!field || seriesPlot || panel==='initial') return null;
     const options: {field:string; method?:string} = { field };
     if (!histogram) options.method = 'box';
     else if (active === 'histogram') Object.assign(options,{method:active, bins:intervals});
     else if (active === 'unique') options.method = active;
     else Object.assign(options,{method:'custom',definition:JSON.parse(String(profile))});
     return {model:'distribution', options,baseField};
-  }, [field,histogram,active,intervals,profile,dynamic,baseField,panel==='initial']);
+  }, [field,histogram,active,intervals,profile,seriesPlot,baseField,panel==='initial']);
 
   useEffect(() => {
     if (!request) return;
@@ -380,27 +392,29 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
   const current = response?.request === request;
   const result = useMemo(()=>{
     const r=response?.result;
-    if(dynamic||!r||!histogram)return dynamic?null:r;
+    if(seriesPlot)return null;
+    if(!r||!histogram)return r;
     const colors=histogramColors;
     const scale=axes?histogramAxes(r.bins,axisDigits,axisFixed,response.request!.options.method==='unique'):undefined;
     return {...r,scale,bins:r.bins.map((b: HistogramBin,i: number)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
-  },[dynamic,response,histogram,multicolor,markColor,axes,axisDigits,axisFixed]);
+  },[seriesPlot,response,histogram,multicolor,markColor,axes,axisDigits,axisFixed]);
   const boxAxis=useMemo(()=>{
     if(histogram||!axes)return;
-    const series=dynamic?temporal?.series:result&&[result];
+    const series=seriesPlot?boxes?.series:result&&[result];
     if(!series)return;
     const variant=hinge===1.5?'box15':'box30';
-    const visible=dynamic&&!fixed?periodIds.map(i=>series[i]!):series.filter(r=>r!==null);
+    const visible=dynamic&&!fixed?indices.map(i=>series[i]!):series.filter(r=>r!==null);
     const lo=Math.min(...visible.map((r: BoxDistribution)=>Math.min(r.summary.min,r[variant].lower)));
     const hi=Math.max(...visible.map((r: BoxDistribution)=>Math.max(r.summary.max,r[variant].upper)));
     return plotScale(lo,hi,axisDigits,axisFixed);
-  },[histogram,axes,dynamic,temporal,result,hinge,fixed,index,count,axisDigits,axisFixed]);
+  },[histogram,axes,seriesPlot,boxes,result,hinge,fixed,index,count,axisDigits,axisFixed]);
   useEffect(()=>{
     if(!source||picking)return;
     const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
     const periods=group?{group:group.name,period:index,availablePeriods:availableIds,
       ...(missing?{missingPeriod:target}:{})}:{};
-    const activeResult=dynamic?temporal?.series?.[index]:current&&result;
+    // Keep the single-column row and class API anchored to the first comparison field.
+    const activeResult=seriesFields?boxes?.series?.[comparison?0:index]:current&&result;
     if(!activeResult)return void record?.(null,null);
     if(!histogram){
       const variant=hinge===1.5?'box15':'box30';
@@ -410,10 +424,10 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
         {category:2,label:'Inside fences',count:activeResult.summary.n-lowerSlots.length-upperSlots.length},
         {category:3,label:'Upper outliers',count:upperSlots.length}
       ]};
-      if(dynamic){
-        summary.periods=periodIds.map(i=>{
-          const r=temporal!.series![i]!,b=r[variant];
-          return {index:i,label:time.labels[i],field:group.fields[i],...r.summary,
+      if(seriesFields){
+        summary[comparison?'variables':'periods']=indices.map(i=>{
+          const r=boxes!.series![i]!,b=r[variant];
+          return {index:i,label:seriesLabels[i],field:seriesFields[i],...r.summary,
             lower:b.lower,upper:b.upper,lowerCount:b.lowerSlots.length,upperCount:b.upperSlots.length};
         });
       }
@@ -424,7 +438,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
         upperSlots.forEach((i: number)=>{categories[i]=3;});
         summary.outputs={keys:data.keys,values,categories,categoryCount:3};
       }
-      record?.([field],settings,summary);
+      record?.(comparison?fields:[field],settings,summary);
       return;
     }
     const bins=result!.bins.map(({slots,...bin},i: number)=>({...bin,category:i+1}));
@@ -438,7 +452,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,boxAxis,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
-     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,temporal,index,target,periodTitle]);
+     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,boxes,index,target,variableTitle]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
@@ -457,13 +471,14 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
     const associated=chosen||groupOf(time,value);
     const start=associated?(period??(chosen?time.index:associated.fields.indexOf(value))):0;
     const actual=associated&&!associated.fields[start]?availablePeriods(associated)[0]:start;
-    choose(associated?.fields[actual]||value);
+    choose([associated?.fields[actual]||value]);
     seek(actual);
     follow(!associated||start===time.index);
     showPeriods(0);
     show('');
   }
-  const image=useCanvasImage(exportPlot,state.epoch,owner,dynamic?!!temporal?.series:!!options&&current,
+  const ready=seriesPlot?!!boxes?.series:!!options&&current;
+  const image=useCanvasImage(exportPlot,state.epoch,owner,ready,
     background,histogram?'Histogram':'Box Plot',warn);
   async function command(name: string) {
     show('');
@@ -506,7 +521,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
     result!.bins.every((bin: HistogramBin,i: number,list: HistogramBin[])=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
   const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
   const intervalsAction=histogram&&(<button disabled={text} data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
-  return <WindowFrame heading={caption+' · '+periodTitle} pageLabel={t}
+  return <WindowFrame heading={caption+' · '+variableTitle} pageLabel={t}
     count={selected.length} onClose={onClose} locked={!!panel} optionProps={{'data-distribution-options':''}}
     shortcuts={<>
       {histogram?intervalsAction:<label>{t('Hinge')}
@@ -516,12 +531,18 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
       </label>}
     </>}
     actions={<>
-        <button onClick={()=>{pickField(group?.name||field);pickIndex(index);show('variable')}}>{t('Variable Settings…')}</button>
+        <button data-variable-settings="" onClick={()=>{
+          setDraft(comparison?fields:null);
+          const singleGroup=groupOf(time,field);
+          pickField(singleGroup?.name||field);
+          pickIndex(singleGroup?singleGroup.fields.indexOf(field):index);
+          show('variable');
+        }}>{t('Variable Settings…')}</button>
       {intervalsAction}
       <hr/>
     </>}
     pages={{
-      Data:<>
+      Data:!comparison&&<>
         <label>{t('Variable')}
           <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
@@ -567,9 +588,9 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
       {!profile && <label>{t(histogram?'Bars':'Point Color')}<input type="color" value={markColor} onChange={e=>{marks(e.target.value);colorBins(false)}}/></label>}
       </>,
       'Save & Export':<>
-      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>{t('Save Selection')}</button>
-      <button disabled={dynamic?!temporal?.series:!options||!current} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
-      <button disabled={dynamic?!temporal?.series:!options||!current} data-plot-export="" onClick={()=>command('image')}>{t('Save Image As…')}</button>
+      <button disabled={!ready||!selected.length} onClick={()=>command('saveSelection')}>{t('Save Selection')}</button>
+      <button disabled={!ready} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
+      <button disabled={!ready} data-plot-export="" onClick={()=>command('image')}>{t('Save Image As…')}</button>
       </>
     }}
     className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
@@ -582,8 +603,9 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
     </div>}
     {!field?<div className="xp-empty">{t(histogram?'Choose a numeric or text field.':'Choose a layer with a numeric variable.')}</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
-      {panel==='initial'?null:dynamic ? <TimeBoxPlot response={temporal} {...{group,time,data,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
-        settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,periods:periodIds}}/> :
+      {panel==='initial'?null:seriesFields ? <BoxSeriesPlot response={boxes} fields={seriesFields} labels={seriesLabels}
+        groupName={group?.name} {...{data,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
+        settings={{boxAxis,background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,indices}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result:result!,base:response.base,selected,onSelect:apply}}/>}
@@ -633,24 +655,34 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
       title={t(picking?'Variable Settings':'Choose Intervals')} close={closePanel}>
       <form key={panel} onSubmit={e=>{
         e.preventDefault();
+        if(picking&&draft){
+          if(draft.length>=2){choose(draft);showPeriods(0);show('');}
+          return;
+        }
         const value = (e.currentTarget.elements.namedItem('setting') as HTMLInputElement).value;
         if (picking) changeField(value,pickerIndex);
         else {setIntervals(+value); classify('histogram'); show('');}
       }}>
         {picking ? <>
-          <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
-          <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
-            defaultValue={group?.name||field} onChange={e=>{
-              const value=e.target.value,chosen=time?.groups.find((g: PeriodGroup)=>g.name===value);
-              if(chosen&&!chosen.fields[pickerIndex])pickIndex(availablePeriods(chosen)[0]);
-              pickField(value);
-            }}
-            onDoubleClick={e=>changeField(e.currentTarget.value,pickerIndex)} required>{choices}</select>
-          {!!time?.groups.length&&<label className="plot-start-time">{t('Time')}
-            <select name="startPeriod" disabled={!pickingGroup} value={pickerIndex} onChange={e=>pickIndex(+e.target.value)}>
-              {periodOptions(pickingGroup)}
-            </select>
-          </label>}
+          <strong>{t('Variable Settings')}</strong>
+          {!histogram&&columns.length>1&&<label><input type="checkbox" data-compare-variables="" checked={!!draft}
+            onChange={e=>setDraft(e.target.checked?(panel==='initial'?[]:fields):null)}/>{t('Compare variables')}</label>}
+          {draft?<VariablePicker id="box-variables" columns={expandedColumns(columns,time)} fields={draft}
+            min={2} labelFor={f=>periodLabel(time,f)} onChange={setDraft}/>:<>
+            <span>{t('First Variable (X)')}</span>
+            <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
+              defaultValue={pickerField} onChange={e=>{
+                const value=e.target.value,chosen=time?.groups.find((g: PeriodGroup)=>g.name===value);
+                if(chosen&&!chosen.fields[pickerIndex])pickIndex(availablePeriods(chosen)[0]);
+                pickField(value);
+              }}
+              onDoubleClick={e=>changeField(e.currentTarget.value,pickerIndex)} required>{choices}</select>
+            {!!time?.groups.length&&<label className="plot-start-time">{t('Time')}
+              <select name="startPeriod" disabled={!pickingGroup} value={pickerIndex} onChange={e=>pickIndex(+e.target.value)}>
+                {periodOptions(pickingGroup)}
+              </select>
+            </label>}
+          </>}
         </> : <>
           <strong>{t('Choose Intervals')}</strong>
           <label>{t('Number of intervals')} (1–{available})
@@ -658,7 +690,7 @@ export function DistributionPlot({ state,owner,send,view, record, kind, data, se
               defaultValue={intervals} onFocus={e=>e.target.select()}/>
           </label>
         </>}
-        <footer><button type="button" onClick={closePanel}>{t(picking?'Cancel':'Close')}</button><button type="submit">{t('OK')}</button></footer>
+        <footer><button type="button" onClick={closePanel}>{t(picking?'Cancel':'Close')}</button><button type="submit" disabled={picking&&!!draft&&draft.length<2}>{t('OK')}</button></footer>
       </form>
     </PlotDialog>}
   </WindowFrame>;

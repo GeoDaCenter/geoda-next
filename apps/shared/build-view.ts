@@ -449,6 +449,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch}:ViewInput,prior
       if(patch.markColor&&!('multicolor' in patch))o.multicolor=false;
       if(patch.binColumns&&!('showStats' in patch))o.showStats=true;
     }
+    if(kind==='box'&&names.length>1){
+      if(patch.count||patch.sync||patch.fixed!==undefined)throw Error('Time settings require a single grouped variable');
+      delete o.count;
+    }
     const g=groupOf(theme.time,names[0]);
     if((o.intervals??0)>rows||(o.count??0)>availablePeriods(g).length)throw Error('Invalid intervals or period count');
     o.manual=g?g.fields.indexOf(names[0]!):0;

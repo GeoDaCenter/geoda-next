@@ -80,6 +80,18 @@ const ctx={save(){},restore(){},translate(){},rotate(){},beginPath(){},lineTo(){
 const scene=(r,box)=>makeScene(ctx,880,472,{kind:box?'box':'HISTOGRAM',columns,names:[r.field],
   boxAxis:box&&plotScale(Math.min(r.summary.min,r[box].lower),Math.max(r.summary.max,r[box].upper)),
   distribution:r,box:box&&{...r.summary,...r[box]},axes:true,digits:2,axisDigits:1,unique:r===native.unique});
+// Equal values line up on the same scale. A missing value removes only that
+// mark and a brush spanning both boxes returns a given source slot once.
+const pair=makeScene(ctx,600,400,{kind:'multibox',names:['a','b'],labels:['a','b'],
+  columns:{a:[null,4,5,6],b:[4,null,5,9]},limits:[0,12],
+  boxes:[{lower:2,upper:8,q1:4,q3:6,median:5},{lower:0,upper:12,q1:4,q3:9,median:5}]});
+assert.equal(pair.boxes.length,2);
+assert.equal(pair.points.count,6);
+assert.equal(pair.points.y[1],pair.points.y[4]);
+assert.deepEqual(hits(pair,[0,0],[300,400]),[1,2,3]);
+assert.deepEqual(hits(pair,[300,0],[600,400]),[0,2,3]);
+assert.deepEqual(hits(pair,[0,0],[600,400]),[0,1,2,3]);
+
 const expected={seven:[13,20,34,53,94,144,212],twelve:[5,10,12,12,23,28,33,53,70,88,110,126],
   ordinal:[99,123,191,80,42,16,19],unique:[26,73,123,191,80,42,16,15,4]};
 for(const name of Object.keys(expected)){

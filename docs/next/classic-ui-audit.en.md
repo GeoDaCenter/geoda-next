@@ -41,7 +41,7 @@ Read the numbered sections below by the first part of their ID. For example, 4.1
 | 9 | Map Movie | Select a ranking variable. Existing maps should follow the controller. |
 | 10 | Category Editor | Save a named scheme. Check ties and reuse the breaks on a second map. |
 | 11 | Histogram | Compare bar membership with table selections. |
-| 12 | Box Plot | Change the hinge and inspect the outliers. |
+| 12 | Box Plot | In **Variable Settings**, choose **Compare variables** and select 2–32 numeric fields in display order. Check the shared scale, change the hinge and select outliers in one column. |
 | 13 | Scatter Plot | Change one axis and compare selected and full-sample regressions. |
 | 14 | Scatter Plot Matrix | Reorder four variables. Check 12 off-diagonal plots and four histograms. |
 | 15 | Bubble Chart | Restore size and color fields across hosts. |
@@ -145,7 +145,7 @@ The table follows the source log in order. Links in the last column open the cor
 | 10.1 | Group fields and automatic breaks | 237 | [Integration](../../tests/integration/scenarios/category-time.cjs) · [Web](../../tests/integration/scenarios/category-time.web.ts) |
 | 11.1 | Histogram bar selection and status | 238 | [Integration](../../tests/integration/scenarios/hist-click.cjs) · [Web](../../tests/integration/scenarios/hist-click.web.ts) |
 | 11.2 | Text categories in histograms | 239 | [Integration](../../tests/integration/scenarios/text-bars.cjs) · [Web](../../tests/integration/scenarios/text-bars.web.ts) |
-| 12.1 | Box Plot over Time | 240 | [Integration](../../tests/integration/scenarios/time-boxes.cjs) · [Web](../../tests/integration/scenarios/time-boxes.web.ts) |
+| 12.1 | Compare variables and time periods in a box plot | 240 | [Integration](../../tests/integration/scenarios/time-boxes.cjs) · [Web](../../tests/integration/scenarios/time-boxes.web.ts) |
 | 13.1 | Independent scatter scales across periods | 241 | [Integration](../../tests/integration/scenarios/lag-axes.cjs) · [Web](../../tests/integration/scenarios/lag-axes.web.ts) |
 | — | Cross-platform packaging | 241b | — |
 | — | Select and invert on the map | 242 | [Integration](../../tests/integration/scenarios/oaxaca-map-brush.cjs) · [Web](../../tests/integration/scenarios/oaxaca-map-brush.web.ts) |

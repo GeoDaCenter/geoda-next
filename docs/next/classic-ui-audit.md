@@ -706,6 +706,8 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 ### 12.1　Box Plot over Time · 阶段 240
 
+- 在箱线图的“变量设置”中勾选“比较多个变量”，按显示顺序选择 2–32 个数值字段。各列共用纵轴，分别排除缺失值。单击任一列的离群点数可联动选择对应记录。分组变量可指定具体时期，时间播放器不会切换这些列。MCP 和 WebMCP 的 `summary.variables` 按列返回统计量，行查询和类别选择使用第一列。
+
 - 对照[第一卷 §7.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot)和[§9.3.1](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html#box-plot-over-time)。旧版 Variable Settings 选 p_PJOB (2010)，默认 2000–2020。Number of Box Plots → 2 显示 2010–2020，1 仅 2010。另有 Scale Options、Time Variable Options、Hinge。
 - 更新分组变量起始期、右键菜单与时间范围标题。选非全局时期时默认独立，可重新同步。各期居中空心点、酒红箱体、橙色中位线和绿色均值使用同一套绘制。八项统计按列对齐，下附离群点选择按钮。两端与 MCP、WebMCP 使用同一批 Rust 结果。summary.periods 为可见时期，geoda_class_select 和 geoda_analysis_rows 使用当前期。
 - visit240 / runs/phase240 核对 3 × 8 项统计至四位小数。p_PJOB 三期中位数 43.1461、41.4742、46.8921。检验标题、英文与中文列宽、单期 Hinge=3、固定刻度设置和 p_P614NS 三期上侧离群数 16/13/22。保存项目再开保留 2020、三期及 22 行选区。

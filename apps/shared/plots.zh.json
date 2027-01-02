@@ -3474,6 +3474,8 @@
   "Synchronize with Time Player": "与时间播放器同步",
   "Synchronize X with Time Player": "横轴与时间播放器同步",
   "Synchronize Y with Time Player": "纵轴与时间播放器同步",
+  "Compare variables": "比较多个变量",
+  "Shared scale": "统一刻度",
   "Fixed scale over time": "跨期固定刻度",
   "OK": "确定",
   "Cancel": "取消",
