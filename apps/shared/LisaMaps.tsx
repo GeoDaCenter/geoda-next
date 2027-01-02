@@ -52,7 +52,7 @@ import {usePlotText,useLanguage} from './locale.tsx';
 // On a Geary map the sign describes spatial association, not the sign of the data.
 function useLisaText(){
   const t=usePlotText();
-  return useLanguage()==='zh'?(label: string)=>label==='Negative'?t('Negative association'):
+  return useLanguage()!=='en'?(label: string)=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
 import {MapColors,useLisaAppearance,useLisaPerimeter} from './LisaAppearance.tsx';

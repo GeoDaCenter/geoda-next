@@ -115,7 +115,7 @@ impl Tree {
         if self.head > 0. {
             rounded(pix, dpi, [x + 1., y, w - 3., HEAD], 0., bg);
             rounded(pix, dpi, [x + 1., y, w - 3., 1.], 0., edge);
-            let name = if base.chinese() { "图层" } else { "Layers" };
+            let name = if base.chinese() { "图层" } else { base.labels.as_ref().map_or("Layers", |l| &l.layers) };
             let mark = if self.collapsed { ">" } else { "−" };
             text(
                 pix,
@@ -181,7 +181,7 @@ impl Tree {
                 .and_then(|a| a.iter().find(|v| v["target"] == i))
                 .and_then(|v| v["related"].as_u64())
                 .unwrap_or(data.table.store.count() as u64);
-            let label = if base.chinese() { "已选" } else { "selected" };
+            let label = if base.chinese() { "已选" } else { base.labels.as_ref().map_or("selected", |l| &l.selected) };
             let count = format!("{selected}/{}", data.rows.len());
             let summary = if w >= 193. {
                 format!("{count} {label}")

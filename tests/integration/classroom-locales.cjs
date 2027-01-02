@@ -32,6 +32,24 @@ app.whenReady().then(async()=>{
   if(!await read(()=>document.documentElement.lang==='zh'&&location.hash==='#2.12'&&
       document.querySelector('#complete').getAttribute('aria-pressed')==='true'&&document.querySelector('h1').textContent==='外部一致性'))
     throw Error('Switch lost chapter or completion status');
-  console.log('PASS bilingual classroom',report);
+  for(const code of ['es','fr','ru','pt']){
+    const loaded=new Promise(resolve=>wc.once('did-finish-load',resolve));
+    await wc.executeJavaScript(`{
+      const el=document.querySelector('#language');
+      el.value=${JSON.stringify(code)};
+      el.dispatchEvent(new Event('change'));
+    }`);
+    await loaded;
+    // Reopen without a URL override to check that storage supplies the locale.
+    await w.loadFile(path.resolve('dist/classroom.html'));
+    const result=await read(()=>({
+      lang:document.documentElement.lang,options:document.querySelector('#language').options.length,
+      title:document.title,chapter:document.querySelector('h1').textContent,
+    }));
+    const title=require('../../apps/shared/'+code+'.json').Exercises;
+    if(result.lang!==code||result.options!==6||!result.title.endsWith(title)||!result.chapter||/\p{Script=Han}/u.test(result.chapter))
+      throw Error(JSON.stringify(result));
+  }
+  console.log('PASS six classroom interface languages',report);
   app.quit();
 }).catch(e=>{console.error(e);app.exit(1)});

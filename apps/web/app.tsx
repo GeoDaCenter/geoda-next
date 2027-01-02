@@ -31,6 +31,7 @@ import { BrushMenu } from './BrushMenu.tsx';
 import {recentFiles,browserSource} from '../shared/recent-files.ts';
 import {ClassicTools} from '../shared/ClassicTools.tsx';
 import menus from '../shared/toolbarMenus.json';
+import {Preferences} from '../shared/Preferences.tsx';
 import {readTableDigits} from '../shared/DataPreferences.tsx';
 import {menuText} from '../shared/translations.ts';
 import { Connect } from '../shared/Connect.tsx';
@@ -267,10 +268,26 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
   return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load,settingsEpoch,setSettingsEpoch};
 }
 
+function PreferencesDialog({close}:{close:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null);
+  const t=usePlotText();
+  useLayoutEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return <dialog ref={ref} className="preferences-dialog" aria-labelledby="preferences-title" onCancel={close}>
+    <h2 id="preferences-title">{t('Preferences')}</h2>
+    <Preferences onClose={close}/>
+  </dialog>;
+}
+
 function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: WebSnapshot, views?: ViewArchive, file?: string) => void }){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [menu,toggle]=useState<false | 'file' | 'tools'>(false);
   const t=usePlotText();
+  const [preferences,setPreferences]=useState(false);
+  const openPreferences=()=>{toggle(false);setPreferences(true)};
   const [grid,showGrid]=useState<LegacyRecord | null>(null);
   const generate=async({shape,epsg,name}: { shape?: LegacyRecord; epsg: number; name?: string })=>(await core.command({op:'study',spec:{model:'standalone_grid',shape,epsg,name}})).result;
   const gridClient={
@@ -312,6 +329,7 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
   const open=(entry: string)=>{toggle(false);openSource(entry)};
   return <>
     {dialogs}
+    {preferences&&<PreferencesDialog close={()=>setPreferences(false)}/>}
     {grid&&<StandaloneGrid preset={grid as ShapeToolsPreset} client={gridClient} close={()=>showGrid(null)}/>}
     <div className="bar" data-empty-project="" inert={!!csv}>
       <h1>GeoDa <span>Next</span></h1>
@@ -320,6 +338,7 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
         <button data-menu="File" disabled={loading} aria-expanded={menu==='file'} onClick={()=>toggle(menu==='file'?false:'file')}>{t('File')} ▾</button>
         {menu==='file'&&<div className="gda-dropdown">
           {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{menuText(t,id,label)}</button>)}
+          <button data-command="preferences" onClick={openPreferences}>{t('Preferences…')}</button>
           <OfflineDownload t={t} />
         </div>}
       </div><div className="gda-menu">
@@ -336,9 +355,10 @@ function EmptyWorkspace({core,activate}: { core: AppCore; activate: (initial: We
     </div>
     <main className="empty-project">
       {error&&<p role="alert">{error}</p>}
-      <h2>{loading?'Opening data…':'No project open'}</h2>
-      <button disabled={loading} onClick={()=>open('sample')}>Connect to Data Source…</button>
-      <button disabled={loading} onClick={()=>open('project')}>Open Project…</button>
+      <h2>{t(loading?'Opening data…':'No project open')}</h2>
+      <button disabled={loading} onClick={()=>open('sample')}>{t('Connect to Data Source')}…</button>
+      <button disabled={loading} onClick={()=>open('project')}>{t('Open Project')}…</button>
+      <button disabled={loading} onClick={openPreferences}>{t('Preferences…')}</button>
       <div className="offline-download"><OfflineDownload t={t} /></div>
     </main>
   </>;

@@ -87,13 +87,13 @@
       color: #687c8c;
       font: 12px system-ui;
     }
-    main > section {
+    body:not(.dialog-window) main > section {
       width: 163px;
     }
     aside {
       width: 110px;
     }
-    main > section div {
+    body:not(.dialog-window) main > section div {
       background: #dce5ee;
       height: 4px;
       border-radius: 4px;
@@ -169,6 +169,8 @@
     #theme-panel:has(.gda-layers){display:contents}
     #theme-panel > :is(.gda-layers,[data-online-map]){display:none!important}
     body.dialog-window{background:white;-webkit-app-region:no-drag}
+    body.dialog-window .pref128 *{box-sizing:border-box}
+    body.dialog-window .pref128 button{display:inline-block;width:auto}
     body.dialog-window #base36{width:100%;max-width:100%;max-height:100%;border:0;box-shadow:none}
     body.dialog-window .gda-layers .map-panel{width:100%;max-height:100vh;border:0;box-shadow:none}
     #theme-panel > div > .gda-controls {flex:1;max-width:640px}

@@ -23,7 +23,8 @@ import {layerViews} from '../shared/layer-views.ts';
 import type {ViewArchive,WindowRecipe} from '../shared/layer-views.ts';
 import {companions} from '../shared/legacy-files.ts';
 import {pairKinds} from '../shared/pairViews.ts';
-import labels from '../shared/plots.zh.json' with {type:'json'};
+import {isLanguage} from '../shared/languages.ts';
+import {plotText} from '../shared/translations.ts';
 import practiceFiles from '../shared/practice.json' with {type:'json'};
 import {projectFiles,details as projectDetails,projectName} from '../shared/project-files.ts';
 import type {calculatorSpec} from '../shared/rateCalculations.ts';
@@ -176,12 +177,19 @@ ipcMain.on('table-digits',(event,value:unknown)=>{
     (value===null||isInteger(value)&&value>=0&&value<=15))profileDigits=value;
 });
 let menuLanguage='en';
+const ui=(label:string)=>plotText(menuLanguage)(label);
+function nativeMapLabels(){
+  if(menuLanguage==='en'||menuLanguage==='zh')return null;
+  return {layers:ui('Layers'),selected:ui('Selected'),undo:ui('Undo'),invert:ui('Invert'),clear:ui('Clear'),
+    command:ui('Command + drag to pan'),ctrl:ui('Ctrl + drag to pan')};
+}
 ipcMain.on('map-language',(event,language:unknown)=>{
   if(fullToolbar&&event.sender===win?.webContents&&event.senderFrame===event.sender.mainFrame&&
-    oneOf(language,['en','zh'])&&menuLanguage!==language){
+    isLanguage(language)&&menuLanguage!==language){
     menuLanguage=language;
     studies.refreshLanguage();
-    send({op:'maplanguage',zh:language==='zh'});
+    for(const p of panels.values())if(!p.window.isDestroyed())p.window.setTitle(ui(p.title));
+    send({op:'maplanguage',zh:language==='zh',labels:nativeMapLabels()});
   }
 });
 ipcMain.on('appearance',(event,choice:unknown)=>{
@@ -336,7 +344,7 @@ async function saveExport(event:Sender,{bytes,name,extension,epoch,rev}:ExportRe
     // Paths come exclusively from the native dialog. Exclusive creation also
     // protects the source dataset, existing exports and symbolic links.
     const {canceled,filePath}=await dialog.showSaveDialog(shape?shape.win:image?win:table!,{
-      title:'Save a new file',defaultPath:name+'.'+extension,
+      title:ui('Save a new file'),defaultPath:name+'.'+extension,
       filters:[{name:extension.toUpperCase(),extensions:[extension]}],
     });
     if(canceled || !filePath) return 'Canceled';
@@ -483,7 +491,7 @@ function showTable() {
 const saved:Row[] = [],
   reports:Row[] = [];
 // Each dialog owns its renderer and is tied to the originating project.
-const panels=new Map<string,{window:BrowserWindow;epoch:string;args:PanelArgs}>();
+const panels=new Map<string,{window:BrowserWindow;epoch:string;args:PanelArgs;title:string}>();
 let currentAnalysis:Row|null;
 function showBaseMenu(epoch:string){
   const items=baseMenu(active().project,id=>{
@@ -492,7 +500,7 @@ function showBaseMenu(epoch:string){
     const edit=baseChoice(active().project,id);
     if(Object.hasOwn(baseStyles,id))win.webContents.send('enable-tiles',epoch);
     send({op:'layer',epoch,edit});
-  },label=>menuLanguage==='zh'?(labels as Record<string,string>)[label]||label:label);
+  },ui);
   Menu.buildFromTemplate(items).popup({window:win});
 }
 function mapPanel(id:string){
@@ -537,14 +545,15 @@ function panel(kind:string,args:PanelArgs={}){
   if(previous&&!retarget&&!['legend','image'].includes(kind)){previous.window.focus();return}
   if(previous)dismissPanel(kind);
   const layouts:Record<string,[string,number,number]>={
-    layerSettings:[menuLanguage==='zh'?'地图图层设置':'Map Layer Settings',884,560],
-    connect:connectEntry(args.entry)?.overlay?[menuLanguage==='zh'?'添加地图图层':'Add Map Layer',986,594]:connectEntry(args.entry)?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
-    grid:[menuLanguage==='zh'?'创建网格':'Creating Grid',654,768],
+    preferences:['Preferences',510,584],
+    layerSettings:['Map Layer Settings',884,560],
+    connect:connectEntry(args.entry)?.overlay?['Add Map Layer',986,594]:connectEntry(args.entry)?.database?['Layer names',532,425]:['Connect to Data Source',986,594],
+    grid:['Creating Grid',654,768],
     csv:['Import Table',1000,568],
-    basemap:args.live?[menuLanguage==='zh'?'透明度设置':'Transparency Setup Dialog',450,258]:
-      [menuLanguage==='zh'?'底图配置':'Basemap Configuration',470,560],
-    saveProject:[menuLanguage==='zh'?'保存项目':'Save Project',474,352],
-    information:[menuLanguage==='zh'?'项目信息':'Project Information',658,720],
+    basemap:args.live?['Transparency Setup Dialog',450,258]:
+      ['Basemap Configuration',470,560],
+    saveProject:['Save Project',474,352],
+    information:['Project Information',658,720],
     overview:['Overview variables',540,390],
     image:['Save Image As',900,670],
     layers:['Layers & style',670,540],
@@ -553,7 +562,8 @@ function panel(kind:string,args:PanelArgs={}){
   };
   const layout=layouts[kind];
   if(!layout)throw Error("Unknown panel");
-  const [title,w,h]=layout;
+  const [caption,w,h]=layout;
+  const title=ui(caption);
   const area=screen.getDisplayMatching(win.getBounds()).workArea;
   const width=Math.min(w,area.width),height=Math.min(h,area.height);
   const child=new BrowserWindow({
@@ -562,7 +572,7 @@ function panel(kind:string,args:PanelArgs={}){
     width,height,minWidth:Math.min(width,kind==='legend'?370:520),minHeight:Math.min(height,345),
     webPreferences:{preload:path.join(__dirname,'../../dist/desktop',kind==='grid'?'table-preload.cjs':'dialog-preload.cjs'),sandbox:true,contextIsolation:true}
   });
-  panels.set(kind,{window:child,epoch:latest.epoch,args});
+  panels.set(kind,{window:child,epoch:latest.epoch,args,title:caption});
   child.on('page-title-updated',e=>e.preventDefault());
   child.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   child.webContents.on('will-navigate',e=>e.preventDefault());
@@ -770,7 +780,7 @@ async function completeProject(message:Row){
   }catch(e){
     if(job)job.closeAfter=false;
     if(link)errors.push({op:'save',error:errorMessage(e)});
-    else if(!closing)dialog.showErrorBox(menuLanguage==='zh'?'无法保存项目':'Could not save project',projectTarget.explain(errorMessage(e),menuLanguage));
+    else if(!closing)dialog.showErrorBox(ui('Could not save project'),projectTarget.explain(errorMessage(e),menuLanguage));
   }finally{
     projectSave=null;
     if(!win.isDestroyed())win.webContents.send('saving',false);
@@ -864,7 +874,7 @@ ipcMain.on('csv-confirm', async (event,options:Row|null) => {
     openFile(converted.target,config,add,undefined,source);
   }catch(error){
     loading=false;finishImport();
-    if(!closing)dialog.showErrorBox('Table import failed',errorMessage(error));
+    if(!closing)dialog.showErrorBox(ui('Table import failed'),errorMessage(error));
   }
 });
 ipcMain.on('layer', (event,epoch:string,edit:Row) => {
@@ -935,7 +945,7 @@ ipcMain.on('open-drop', async (event,file:unknown,epoch:string)=>{
     if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
     const source=add?null:await localSource(file);
     if(current())await importFile(file,add,source,layer);
-  }catch(e){dialog.showErrorBox('File error',errorMessage(e))}
+  }catch(e){dialog.showErrorBox(ui('File error'),errorMessage(e))}
 });
 function promptProject(filename?:string){
   if(projectSave||loading||closing||latest?.empty||panels.has('saveProject'))throw Error('Finish the current dialog first.');
@@ -955,7 +965,7 @@ async function fileDialog(action:string,filter?:string,layer?:string,connect?:{e
       if(projectSave)return;
       const version=latest.epoch;
       const result=await dialog.showSaveDialog(win,{
-        title: menuLanguage==='zh'?'保存项目':'Save project',
+        title: ui('Save project'),
         filters: [{name:'GeoDa Next DuckDB project',extensions:['gda']}],
         defaultPath: projectTarget.suggested(filter,origins.describe(active().project,true).projectFile),
       });
@@ -970,7 +980,7 @@ async function fileDialog(action:string,filter?:string,layer?:string,connect?:{e
     const extensions = dataExtensions;
     const chosen = fileTypes.filter(filter);
     const result = await dialog.showOpenDialog(connect?panels.get('connect')!.window:win, {
-      title: add ? 'Add layer' : filter==='project'?'Open Project':'Open project or data',
+      title: ui(add ? 'Add layer' : filter==='project'?'Open Project':'Open project or data'),
       filters: filter==='project'?[project]:[
         ...(chosen?[{name:chosen[1],extensions:chosen[2]}]:[]),
         {
@@ -998,7 +1008,7 @@ async function fileDialog(action:string,filter?:string,layer?:string,connect?:{e
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source,layer);
   } catch (error) {
     if(connect&&fromPanel(connect.event,'connect'))throw error;
-    dialog.showErrorBox(menuLanguage==='zh'?'文件错误':'File error', projectTarget.explain(errorMessage(error),menuLanguage));
+    dialog.showErrorBox(ui('File error'), projectTarget.explain(errorMessage(error),menuLanguage));
   }
 }
 ipcMain.on('theme', (event,epoch:string,settings:Row) => {
@@ -1134,6 +1144,7 @@ function selectionMenu(context:Row) {
 }
 const studies = createStudies({
   language:()=>menuLanguage,
+  openEmptyPreferences:()=>panel('preferences'),
   layerTool(action){
     if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');
     if(action==='add')return addMapLayer();
@@ -1185,7 +1196,7 @@ ipcMain.on('open-practice',async(event,name:string,epoch:string)=>{
   if(!fromSource(event)||sourceMode(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
     !practiceFiles.some(([file])=>file===name))return;
   try{await importFile(path.join(__dirname,'../../dist/practice',name));}
-  catch(error){dialog.showErrorBox('Exercise data',errorMessage(error))}
+  catch(error){dialog.showErrorBox(ui('Exercise data'),errorMessage(error))}
 });
 ipcMain.on('open-sample', (event,name:string,epoch:string) => {
   if (!fromSource(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
@@ -1221,6 +1232,7 @@ function startNative(empty:boolean){
       env: {
         ...process.env,
         GEODA_ZH:menuLanguage==='zh'?'1':'0',
+        GEODA_MAP_LABELS:JSON.stringify(nativeMapLabels()),
         GEODA_DARK:fullToolbar&&nativeTheme.shouldUseDarkColors?'1':'0',
         GEODA_START_EMPTY:empty?'1':'0',
         GEODA_INITIAL_EPOCH:empty?String(emptyEpoch):'1',
@@ -1362,10 +1374,10 @@ function startNative(empty:boolean){
       if (sustained) return fail(message);
       if (link) errors.push(message);
       else if (message.op === 'analyze' || message.op === 'clear_analysis')
-        dialog.showErrorBox('Spatial analysis failed', message.error);
+        dialog.showErrorBox(ui('Spatial analysis failed'), message.error);
       else if (['open', 'save', 'layer'].includes(message.op))
         dialog.showErrorBox(
-          message.op === 'layer' ? 'Could not edit layer' : 'Could not ' + message.op + ' file',
+          ui(message.op === 'layer' ? 'Could not edit layer' : 'Could not ' + message.op + ' file'),
           message.error
         );
       else console.warn('Selection or page rejected', message.error);
@@ -1415,7 +1427,7 @@ function startNative(empty:boolean){
       const host=panels.get(kind);
       if(host){host.args.state=stats;host.window.webContents.send('stats',stats)}
     }
-    if(wasEmpty)dismissPanel('grid');
+    if(wasEmpty){dismissPanel('grid');dismissPanel('preferences')}
     if(wasEmpty||fullToolbar&&oldTitles!==profileTitles(stats))studies.menu(false,demoSession&&!emptyEpoch);
     if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
     if(sampleRequest&&!loading){sampleRequest.resolve(stats.epoch);sampleRequest=null}

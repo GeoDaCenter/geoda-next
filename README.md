@@ -10,6 +10,10 @@ The **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.en.md)** runs
 
 The toolbar keeps the 25 buttons and groupings from classic GeoDa. **Classic HD** is the default icon set. Choose **Original PNG** or **Modern** in Preferences to switch styles. Each analysis window has its own variable picker and shares the active layer’s selection. You can edit values and convert column types directly in the table.
 
+You can open **Preferences** before loading data. Press **⌘,** on macOS or **Ctrl+,** on Windows and Linux. On the web, use **File → Preferences** or the button on the welcome screen. Choose **System → Language** and click **Apply** to switch between English, 简体中文, Español, Français, Русский and Português. The desktop and web apps remember the choice in each local profile. The four new translations combine classic GeoDa terminology with edited offline machine translations. The textbook is available in English and Chinese.
+
+Run `node --test tests/integration/languages.test.mjs` after changing UI labels. The four new catalogs in `apps/shared` cover the union of the Chinese map and plot keys and the offline classroom controls. Keep parameter names and mathematical notation intact.
+
 ## Build from a clean checkout
 
 For the desktop build, use an Apple Silicon Mac with Xcode Command Line Tools, stable Rust and Cargo, Node.js 24, npm, and Python 3.10 or later.

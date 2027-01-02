@@ -198,6 +198,10 @@ canvas {
   user-select: none;
   z-index: 2;
 }
+.preferences-dialog{width:min(510px,94vw);height:min(584px,90dvh);padding:0;border:1px solid #c4d3e4;border-radius:10px;background:#f6f9fb;color:#18394a;box-shadow:0 10px 36px #18345133}
+.preferences-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.preferences-dialog::backdrop{background:#12273c40}
+.preferences-dialog h2{margin:0;padding:14px 16px 4px;font-size:16px}
 .empty-project{text-align:center;padding:clamp(60px,19vh,220px) 12px;color:#294761}
 .empty-project h2{font-size:19px;font-weight:550}
 .empty-project button{padding:9px 15px;margin:4px;border:1px solid #b8cadb;color:#134767;background:white;border-radius:6px;cursor:pointer}

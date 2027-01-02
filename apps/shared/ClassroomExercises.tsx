@@ -3,22 +3,22 @@ import samples from './samples.json';
 import textbook from './textbook.json';
 import practice from './practice.json';
 import english from './textbook.en.json';
-import {languages,setLanguage,useLanguage} from './locale.tsx';
+import {languages,setLanguage,useLanguage,usePlotText} from './locale.tsx';
 
 type Lesson = [string,string,string,string,string,string,string,string[],{batch:number; sections:string[]}];
 const inputs = practice as [string,number,string[],string,string][];
 const entries = textbook as Lesson[];
-const editions={en:english};
-const heading=(key: string,zh: boolean)=>{
+
+const heading=(key: string,t:(label:string)=>string)=>{
   const [v,ch]=key.split('/');
-  return zh?'第 '+v+' 卷 · 第 '+ch+' 章':'Vol. '+v+' · Chapter '+ch;
+  return t('Vol. {v} · Chapter {ch}').replace('{v}',v).replace('{ch}',ch);
 };
 
 const normalize=(v: string)=>v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const chapterSort=(a: string,b: string)=>+a.split('/')[0]-Number(b.split('/')[0])||+a.split('/')[1]-Number(b.split('/')[1]);
 const chapters=[...new Set(entries.map(([key])=>key))].sort(chapterSort);
 function catalog(language: string){
-  const edition=editions[language as keyof typeof editions];
+  const edition=(language==='zh'?undefined:english);
   return entries.map(([key,id,msg,route,zhSteps,zhAnswer,zhNote,files,ref],index)=>{
     const [title,steps,answer,caveat]=edition?.lessons[msg as keyof typeof english.lessons]??[msg,zhSteps,zhAnswer,zhNote];
     const menu=language==='zh'?route:route.replace(' 与 ',' and ');
@@ -53,7 +53,7 @@ const css=`
 // data filenames, search terms, active projects or inferred completion.
 let lastIndex:number|undefined;
 export function ClassroomExercises({onSample,onPractice,onClose}: { onSample: (name: string) => void; onPractice: (name: string) => Promise<void>; onClose: () => void }){
-  const language=useLanguage(),zh=language==='zh';
+  const language=useLanguage(),t=usePlotText();
   const exercises=useMemo(()=>catalog(language),[language]);
   const [opened,remember]=useState(lastIndex);
   const lastOpened=opened===undefined?undefined:exercises[opened];
@@ -97,13 +97,13 @@ export function ClassroomExercises({onSample,onPractice,onClose}: { onSample: (n
     <style>{css}</style>
     <div className="lessons74" lang={language}>
       <div className="co-find">
-        <input type="search" autoFocus placeholder={zh?'章节、菜单、样本或变量':'Section, menu, sample or variable'} aria-label="Find a textbook exercise"
+        <input type="search" autoFocus placeholder={t('Section, menu, sample or variable')} aria-label={t('Find a textbook exercise')}
           value={search} onChange={e=>{update(e.target.value);select(-1)}}/>
-        <select aria-label="Textbook chapter" value={chapter} onChange={e=>{filter(e.target.value);select(-1)}}>
-          <option value="">{zh?'全部章节':'Both volumes'}</option>
-          {[1,2].map(v=><optgroup key={v} label={zh?'第 '+v+' 卷':'Volume '+v}>
+        <select aria-label={t('Textbook chapter')} value={chapter} onChange={e=>{filter(e.target.value);select(-1)}}>
+          <option value="">{t('Both volumes')}</option>
+          {[1,2].map(v=><optgroup key={v} label={t('Volume {v}').replace('{v}',String(v))}>
             {chapters.filter(key=>key.startsWith(v+'/')).map(key=>
-              <option key={key} value={key}>{heading(key,zh)}</option>)}
+              <option key={key} value={key}>{heading(key,t)}</option>)}
           </optgroup>)}
         </select>
         <select aria-label="Language / 语言" value={language} onChange={e=>setLanguage(e.target.value)}>
@@ -111,31 +111,31 @@ export function ClassroomExercises({onSample,onPractice,onClose}: { onSample: (n
         </select>
       </div>
       <div className="co-grid">
-        <div className="co-items" aria-label="Matching exercises" key={chapter+':'+search}>
+        <div className="co-items" aria-label={t('Matching exercises')} key={chapter+':'+search}>
           {found.map(r=><button type="button" key={r.index} data-key74={r.key} data-file74={r.id}
             aria-pressed={r===active} onClick={()=>select(r.index)}>
             <small>{r.key} · {samples[r.id as keyof typeof samples]}</small>
             <span>{r.title}</span>
           </button>)}
-          {!active&&<p role="status">{zh?'没有匹配的练习，请换一个章节或缩短搜索词。':'No exercise found. Try another chapter or a shorter search.'}</p>}
+          {!active&&<p role="status">{t('No exercise found. Try another chapter or a shorter search.')}</p>}
         </div>
         {active&&<div className="co-detail" data-lesson74={active.key} key={active.index}>
-          <div className="heading74">{heading(active.key,zh)}</div>
+          <div className="heading74">{heading(active.key,t)}</div>
           <strong>{active.title}</strong>
           <p className="route74">{active.menu}</p>
           <div className="files74">
             {active.files.length?active.files.map(([name,,,menu,notes])=>
-              <button type="button" key={name} data-practice74={name} title={menu+' · '+(editions[language as keyof typeof editions]?.files[name as keyof typeof english.files]??notes)}
-                onClick={()=>open(onPractice,name,false)}>{zh?'打开':'Open'} {name}</button>):
+              <button type="button" key={name} data-practice74={name} title={menu+' · '+((language==='zh'?undefined:english)?.files[name as keyof typeof english.files]??notes)}
+                onClick={()=>open(onPractice,name,false)}>{t('Open')} {name}</button>):
               <button type="button" data-sample74={active.id} onClick={()=>open(onSample,active.id)}>
-                {zh?'打开':'Open'} {samples[active.id as keyof typeof samples]}
+                {t('Open')} {samples[active.id as keyof typeof samples]}
               </button>}
           </div>
           <p>{active.steps}</p>
           <small data-sections126="" style={{color:'#43677a',lineHeight:1.4}}>
-            {zh?'相关章节':'Related sections'} · {active.sections.map(s=>'§'+s).join(' · ')}
+            {t('Related sections')} · {active.sections.map(s=>'§'+s).join(' · ')}
           </small>
-          <details><summary>{zh?'核对结果':'Check your result'}</summary>
+          <details><summary>{t('Check your result')}</summary>
             <p>{active.answer}</p>
             {active.caveat&&<small>{active.caveat}</small>}
           </details>
@@ -143,11 +143,11 @@ export function ClassroomExercises({onSample,onPractice,onClose}: { onSample: (n
       </div>
     </div>
     <div className="co-bottom" style={{gap:6,display:'flex',flexWrap:'wrap'}}>
-      {lastOpened&&<button type="button" data-resume126 title={exercises[lastOpened.index].title} onClick={resume}>{zh?'继续':'Resume'} · {lastOpened.key}</button>}
-      {active&&<><button type="button" disabled={active.key===chapters[0]} data-prev126 onClick={()=>advance(-1)}>‹ {zh?'上一章':'Chapter'}</button>
-        <button type="button" disabled={active.key===chapters.at(-1)} data-next126 onClick={()=>advance(1)}>{zh?'下一章':'Chapter'} ›</button></>}
-      <div role="status">{zh?found.length+' / '+exercises.length+' 个练习 · 离线可用':found.length+' of '+exercises.length+' exercises · Available offline'}</div>
-      <button type="button" onClick={onClose}>{zh?'取消':'Cancel'}</button>
+      {lastOpened&&<button type="button" data-resume126 title={exercises[lastOpened.index].title} onClick={resume}>{t('Resume')} · {lastOpened.key}</button>}
+      {active&&<><button type="button" disabled={active.key===chapters[0]} data-prev126 onClick={()=>advance(-1)}>‹ {t('Previous chapter')}</button>
+        <button type="button" disabled={active.key===chapters.at(-1)} data-next126 onClick={()=>advance(1)}>{t('Next chapter')} ›</button></>}
+      <div role="status">{t('{count} of {total} exercises · Available offline').replace('{count}',String(found.length)).replace('{total}',String(exercises.length))}</div>
+      <button type="button" onClick={onClose}>{t('Cancel')}</button>
     </div>
   </>;
 }

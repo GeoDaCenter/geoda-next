@@ -5,6 +5,7 @@ import type {LegacyRecord} from '../shared/types.ts';
 import '../shared/displayPreference.ts';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.tsx';
 import {SaveProject} from '../shared/SaveProject.tsx';
+import {Preferences} from '../shared/Preferences.tsx';
 import {ProjectInfo} from '../shared/ProjectInfo.tsx';
 import { Connect } from '../shared/Connect.tsx';
 import { ClassicTools } from '../shared/ClassicTools.tsx';
@@ -217,6 +218,7 @@ function DialogWindow({kind,epoch,live,entry,preview,theme,index,layer,layerId,s
   if(kind==='basemap')return <BasemapSettings live={live} project={project} close={close}
     change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex((l: ToolbarLayerItem)=>l.active),value})}/>;
   if(kind==='saveProject')return <SaveProject filename={entry as string} close={close} save={name=>api.action('SAVE_PROJECT',epoch,name)}/>;
+  if(kind==='preferences')return <Preferences onClose={close}/>;
   if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
   if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;
   if(kind==='image')return <ImageDialog {...view} epoch={epoch} close={close}/>;

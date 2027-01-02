@@ -99,25 +99,38 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
             (true, "undo") => "撤销",
             (true, "invert") => "反选",
             (true, "clear") => "清除",
-            _ => label,
+            _ => base.labels.as_ref().map_or(label, |l| match id {
+                "undo" => &l.undo,
+                "invert" => &l.invert,
+                _ => &l.clear,
+            }),
         };
         let ink = if status_hit(left, w, data).is_some() {
             if base.dark { [142, 215, 235] } else { [33, 89, 121] }
         } else {
             [143, 163, 178]
         };
-        let x = left + (45. - base.measure(label, dpi, 11., false)) / 2.;
-        base.draw_label(pix, [x, y + 20.], label, dpi, 11., false, ink);
+        let size = if base.measure(label, dpi, 11., false) > 44. { 9. } else { 11. };
+        let label = base.fit_text(label, 45., dpi, size, false);
+        let x = left + (45. - base.measure(&label, dpi, size, false)) / 2.;
+        base.draw_label(pix, [x, y + 20.], &label, dpi, size, false, ink);
     }
     let selected = crate::map_legend::number(data.table.store.count() as u64);
     let total = crate::map_legend::number(data.rows.len() as u64);
-    let mut summary = if zh { format!("已选 {selected} / {total}") } else { format!("{selected} / {total} selected") };
+    let mut summary = if zh {
+        format!("已选 {selected} / {total}")
+    } else if let Some(labels) = &base.labels {
+        format!("{} {selected} / {total}", labels.selected)
+    } else {
+        format!("{selected} / {total} selected")
+    };
     let available = w - buttons[2].2 - 57.;
     if base.measure(&summary, dpi, 11., true) > available {
         summary = format!("{selected} / {total}");
     }
     let x = w - 10. - base.measure(&summary, dpi, 11., true);
-    let tip = pan_tip(cfg!(target_os = "macos"), zh);
+    let mac = cfg!(target_os = "macos");
+    let tip = base.labels.as_ref().map_or(pan_tip(mac, zh), |l| if mac { &l.command } else { &l.ctrl });
     let left = buttons[2].2 + 57.;
     let width = base.measure(tip, dpi, 11., false);
     if left + width + 12. <= x {

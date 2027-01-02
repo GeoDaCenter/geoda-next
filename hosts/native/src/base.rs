@@ -6,10 +6,23 @@ use geoda_plot_core::tiles::{Basemap, BaseStyle, Line, TileView};
 use std::cell::RefCell;
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
+// Electron supplies only static map controls, never dataset or layer names.
+#[derive(serde::Deserialize, PartialEq)]
+pub struct MapLabels {
+    pub layers: String,
+    pub selected: String,
+    pub undo: String,
+    pub invert: String,
+    pub clear: String,
+    pub command: String,
+    pub ctrl: String,
+}
+
 pub struct Base {
     pub dark: bool,
     pub map_alpha: [u8; 2],
     pub zh: bool,
+    pub labels: Option<MapLabels>,
     extent: [f64; 4],
     map: RefCell<(TileView, Basemap)>,
     style: Option<BaseStyle>,
@@ -34,7 +47,8 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { map_alpha: [255, 80], zh: crate::enabled("GEODA_ZH"), dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
+        let labels = std::env::var("GEODA_MAP_LABELS").ok().and_then(|s| serde_json::from_str(&s).ok());
+        Self { labels, map_alpha: [255, 80], zh: crate::enabled("GEODA_ZH"), dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
     }
 
     pub fn window_theme(&self) -> Option<winit::window::Theme> {
@@ -508,6 +522,29 @@ mod tests {
         crate::map_bar::paint_status(&mut image, 2., &d, &base);
         if let Some(path) = std::env::var_os("GEODA_STATUS_CAPTURE") {
             image.save_png(path).unwrap();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn translated_map_controls_fit_and_have_glyphs() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let data = crate::model::load(&dir.join("Points.geojson")).unwrap();
+        let base = Base::load(&data);
+        for code in ["es", "fr", "ru", "pt"] {
+            let file = dir.join(format!("../../apps/shared/{code}.json"));
+            let labels: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+            for key in ["Undo", "Invert", "Clear", "Layers", "Selected", "Ctrl + drag to pan", "Command + drag to pan"] {
+                let label = labels[key].as_str().unwrap();
+                for c in label.chars() {
+                    assert_ne!(base.glyph_face(c, false).lookup_glyph_index(c), 0, "{code}: {c}");
+                }
+                if matches!(key, "Undo" | "Invert" | "Clear") {
+                    for dpi in [1., 2.] {
+                        assert_eq!(base.fit_text(label, 45., dpi, 9., false), label);
+                    }
+                }
+            }
         }
     }
 

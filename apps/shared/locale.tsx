@@ -1,38 +1,45 @@
 import {useSyncExternalStore} from 'react';
+import {isLanguage,languageKey,resolveLanguage,type Language} from './languages.ts';
+import {mapText,plotText} from './translations.ts';
+export {languages} from './languages.ts';
 
-import zh from './maps.zh.json';
-import {plotZh} from './translations.ts';
-
-const identity=(label:string)=>label;
-export function usePlotText(): typeof identity {
-  return useLanguage()==='zh'?plotZh:identity;
+export function usePlotText(){
+  return plotText(useLanguage());
 }
 
 export function useMapText(){
-  const lang=useLanguage();
-  return (label:string)=>lang==='zh'&&Object.hasOwn(zh,label)?zh[label as keyof typeof zh]:label;
+  return mapText(useLanguage());
 }
 
-export const languages={en:'English',zh:'简体中文'};
-const key='geoda-next.language';
-let local: string;
+// Use the in-memory choice only when storage is unavailable or read-only.
+let local: Language|undefined;
 function language(){
-  let saved=local;
-  try{saved=localStorage.getItem(key)??saved}catch{}
-  const code=saved||navigator.language.split('-')[0].toLowerCase();
-  return Object.hasOwn(languages,code)?code:'en';
+  let saved:string|null=local??null;
+  if(!local)try{saved=localStorage.getItem(languageKey)}catch{}
+  return resolveLanguage(saved,navigator.language);
+}
+// One listener pair per renderer, even when many plots subscribe.
+const listeners=new Set<()=>void>();
+function refresh(){
+  document.documentElement.lang=language();
+  for(const notify of listeners)notify();
+}
+if(typeof window!=='undefined'&&typeof document!=='undefined'){
+  refresh();
+  window.addEventListener('storage',event=>{
+    if(event.key===languageKey||event.key===null){local=undefined;refresh()}
+  });
+  window.addEventListener(languageKey,refresh);
 }
 function subscribe(change: () => void){
-  window.addEventListener('storage',change);
-  window.addEventListener(key,change);
-  return ()=>{window.removeEventListener('storage',change);window.removeEventListener(key,change)};
+  listeners.add(change);
+  return ()=>{listeners.delete(change)};
 }
 export function setLanguage(code: string){
-  if(!Object.hasOwn(languages,code))return;
-  local=code;
-  try{localStorage.setItem(key,code)}catch{}
-  window.dispatchEvent(new Event(key));
+  if(!isLanguage(code))return;
+  try{localStorage.setItem(languageKey,code);local=undefined}catch{local=code}
+  window.dispatchEvent(new Event(languageKey));
 }
 export function useLanguage(){
-  return useSyncExternalStore(subscribe,language,()=> 'en');
+  return useSyncExternalStore(subscribe,language,():Language=>'en');
 }

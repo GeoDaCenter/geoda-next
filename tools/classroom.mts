@@ -1,3 +1,5 @@
+import {languages,languageKey} from '../apps/shared/languages.ts';
+import {plotText} from '../apps/shared/translations.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -183,12 +185,17 @@ function build(report?:{cases:Chapter[];passed:boolean;dualUI?:boolean}|null, me
     }
   }
   const files=report?{}:ClassroomFiles.practice(displayed);
+  // Ship only the controls needed by this standalone offline page.
+  const controls=Object.fromEntries(Object.keys(languages).map(code=>{
+    const t=plotText(code);
+    return [code,Object.fromEntries(Object.values(ClassroomData.strings).map(label=>[label,t(label)]))];
+  }));
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)![1]!;
   const hash = crypto.createHash('sha256').update(script).digest('base64');
   return page
     .replace('SCRIPT_HASH', hash)
-    .replace('COURSE_EN',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
+    .replace('COURSE_EN',()=>JSON.stringify({...english,languages,languageKey,controls}).replaceAll('<','\\u003c'))
     .replace('COURSE_FILES',()=>JSON.stringify(files))
     .replace('COURSE_DATA', () => JSON.stringify(displayed).replaceAll('<', '\\u003c'));
 }

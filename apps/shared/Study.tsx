@@ -96,7 +96,7 @@ export function Study({version,...props}: StudyWindowProps) {
   return <MapHost.Provider value={{...props.mapHost,layers:props.state.mapLayers}}><Content key={key} outputVersion={version} {...props} query={props.query as RunModel} reportLog={reportLog}/></MapHost.Provider>;
 }
 function Content(props: StudyProps) {
-  if(props.kind==='preferences')return <Preferences {...props as React.ComponentProps<typeof Preferences>}/>;
+  if(props.kind==='preferences')return <Preferences probe={props.state.probe} onClose={props.onClose}/>;
   if (Object.hasOwn(commands.Time,props.kind)) return <TimeGroups {...props as React.ComponentProps<typeof TimeGroups>}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props as React.ComponentProps<typeof StatMap>}/>;
   if(props.kind==='categories')return <Categories {...props as React.ComponentProps<typeof Categories>}/>;

@@ -14,12 +14,7 @@ import {defaultRandomization,readRandomization,saveRandomization,observeRandomiz
 
 import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.tsx';
 
-type PreferencesState = {
-  probe: boolean;
-};
-
-
-export function Preferences({state,onClose}: { state: PreferencesState; onClose: () => void }){
+export function Preferences({probe=false,onClose}: { probe?: boolean; onClose: () => void }){
   const [tab,setTab]=useState('System'),[digits,setDigits]=useState<number | null>();
   const plotProfile=usePlotAlpha();
   const [plotAlpha,setPlotAlpha]=useState<number | null>(null);
@@ -78,7 +73,7 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
       if(close)onClose();
     }catch(e){warn(errorMessage(e))}
   }
-  return <section className="pref128" data-study="preferences" data-probe={Boolean(state.probe)}>
+  return <section className="pref128" data-study="preferences" data-probe={probe}>
     <style>{css}</style>
     <form noValidate onSubmit={e=>{e.preventDefault();submit(true)}} onKeyDown={e=>{
       if(e.key==='Escape'){e.stopPropagation();onClose()}
@@ -168,11 +163,11 @@ const css=`
 .pref128 .pref-tabs{display:flex;justify-content:center;gap:4px;margin-bottom:12px}
 .pref128 .pref-tabs button{min-width:95px}
 .pref128 .pref-tabs [aria-selected=true]{background:#146b80;color:white}
-.pref128 footer{margin-top:14px}
-.pref128 fieldset{display:grid;gap:9px;border:1px solid #c6d5df;background:white;border-radius:8px;padding:10px 14px}
+.pref128 footer{margin-top:14px;flex-wrap:wrap}
+.pref128 fieldset{min-inline-size:0;display:grid;gap:9px;border:1px solid #c6d5df;background:white;border-radius:8px;padding:10px 14px}
 .pref128 legend{font-weight:600}
 .pref128 label,.pref128 fieldset div,.pref128 footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pref128 label{flex:1}
+.pref128 label{flex:1;min-width:0;overflow-wrap:anywhere}.pref128 legend{max-width:100%}
 .pref128 input,.pref128 button{font:inherit;accent-color:#166f83}
 .pref128 input:not([type=checkbox],[type=radio]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
 .pref128 :is(.plot-profile,.profile-transparency){margin:8px 0}

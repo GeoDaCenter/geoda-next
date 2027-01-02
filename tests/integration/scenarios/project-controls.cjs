@@ -68,10 +68,11 @@ async function controls({toolbar,information=toolbar,source=toolbar,table,call,i
     const el=document.querySelector('#project-information');
     const values=[...el.querySelectorAll('dd')].map(x=>x.textContent);
     el.querySelector('button').click();
-    document.querySelector('[data-tool=TABLE]').click();
     return values;
   });
   if(!labels.includes('570')||!labels.includes('EPSG:4326'))throw Error('Info '+labels);
+  // Electron hosts Project Information and the toolbar in separate windows.
+  await toolbar(()=>document.querySelector('[data-tool=TABLE]').click());
   const raw=await table(grid);
   const add=await call('geoda_table_add',{epoch,name:'AuditTemp',digits:2,initial:'1234.5'});
   if(add.index!==0||add.count!==data.fields+1)throw Error('Add variable order');

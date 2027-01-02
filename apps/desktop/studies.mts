@@ -16,7 +16,7 @@ import conditional from '../shared/conditional.json' with {type:'json'};
 import maps from '../shared/statistical-map-labels.json' with {type:'json'};
 import geometry from '../shared/geometry-actions.json' with {type:'json'};
 import * as classicMaps from '../shared/classicMaps.ts';
-import {plotZh,menuText,studyTitle} from '../shared/translations.ts';
+import {plotText,menuText,studyTitle} from '../shared/translations.ts';
 import {weightsRemoval,connectivityEdit,studySelectionEdit,weightsId} from '../shared/weightsCommand.ts';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.ts';
 import {nativeVisit} from '../shared/visit.ts';
@@ -44,7 +44,7 @@ type Study={
   connectivityView?:boolean;lisaRun?:Run|undefined;movieRevision?:string|undefined;moviePlay?:boolean|undefined;
 };
 type StudyHost={
-  language():string;layerTool(action:string):unknown;openProject():unknown;send(message:Row):void;
+  language():string;layerTool(action:string):unknown;openProject():unknown;openEmptyPreferences():void;send(message:Row):void;
   sample(name:string,views?:WindowRecipe[]):void;toolbar():BrowserWindow;state():Snapshot|{empty:true;epoch:string;theme?:never;project?:never}|undefined;
   click(id:string):void;newMap():void;tableTool(value:string|Row):unknown;
   saveConnectivity(epoch:string,variable:Row,resumeWeights?:Row):unknown;
@@ -68,7 +68,7 @@ function studyRequest(input:unknown):StudyRequest{
 }
 
 const labels:Record<string,string> = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-export function studies({ language, layerTool, openProject, send, sample, toolbar, state:readState, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }:StudyHost) {
+export function studies({ language, layerTool, openProject, openEmptyPreferences, send, sample, toolbar, state:readState, click, newMap, tableTool, saveConnectivity, savePca, saveMds, saveShape, saveCategories }:StudyHost) {
   function state(){
     const snapshot=readState();
     if(!snapshot||snapshot.empty)throw Error('Open a dataset first.');
@@ -476,8 +476,7 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
     v.active = ['start', 'preview'].includes(b.phase);
     send({ op: 'brush', epoch, brush: { ...b, owner: v.id } });
   });
-  const identity=(s:string)=>s;
-  const text=()=>language()==='zh'?plotZh:identity;
+  const text=()=>plotText(language());
   function localize(items:MenuEntry[]):MenuEntry[]{
     return items.map(item=>{
       const next={...item};
@@ -502,7 +501,8 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
   function menu(empty=false,demo=false) {
     menuState={empty,demo};
     const tool = (label:string, id:string) => ({label, id:'table-'+id, click:()=>tableTool(id)});
-    const preferences:MenuEntry={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
+    const preferences:MenuEntry={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',
+      click:()=>empty?openEmptyPreferences():open('preferences')};
     const sep=():MenuEntry=>({type:'separator'});
     const legacy=(section:keyof typeof menus.legacy)=>(menus.legacy[section] as LegacyItem[]).map(({id,label,entry,accelerator,kind,facet})=>({
       id,label,...(accelerator&&{accelerator}),click:()=>entry==='project'?openProject():entry?toolbar()?.webContents.send('connect-source',entry):open(kind!,facet)
@@ -588,7 +588,7 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
     if(empty){
       for(const item of template){
         if(item.label==='File'){
-          for(const entry of item.submenu!)if(!['New From Recent','New','Open Project','Open','Sample Data'].includes(entry.label??''))entry.enabled=false;
+          for(const entry of item.submenu!)if(entry!==preferences&&!['New From Recent','New','Open Project','Open','Sample Data'].includes(entry.label??''))entry.enabled=false;
         }else if(item.label==='Tools'){
           for(const entry of item.submenu!){
             if(entry.label==='Shape'){
@@ -596,7 +596,6 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
             }else entry.enabled=false;
           }
         }else if(!item.role&&item.label!=='Help')item.enabled=false;
-        if(item.role==='appMenu')preferences.enabled=false;
       }
     }
     // Resolve availability before translating labels. Toolbar popups use IDs.

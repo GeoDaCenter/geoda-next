@@ -4,16 +4,40 @@ import {derivedMethod,derivedTitle} from './classicMaps.ts';
 import maps from './maps.zh.json' with {type:'json'};
 import plots from './plots.zh.json' with {type:'json'};
 
+import es from './es.json' with {type:'json'};
+import fr from './fr.json' with {type:'json'};
+import pt from './pt.json' with {type:'json'};
+import ru from './ru.json' with {type:'json'};
+import {isLanguage,type Language} from './languages.ts';
+
 type Translate = (label: string)=>string;
 type CaptionView = {kind?: string; fields?: string[]; options?: Record<string,unknown>};
 type CaptionItem = {kind: string; output?: {title?: string}; settings?: CaptionView|undefined; savedView?: CaptionView|undefined; summary?: {axisLabels?: string[]}|undefined};
-function plotZh(label: string){
-  if(Object.hasOwn(plots,label))return plots[label as keyof typeof plots];
-  return Object.hasOwn(maps,label)?maps[label as keyof typeof maps]:label;
+const identity:Translate=label=>label;
+function translator(dictionary:Record<string,string>):Translate{
+  return label=>Object.hasOwn(dictionary,label)?dictionary[label]??label:label;
+}
+const translations:Record<Language,Translate>={
+  en:identity,zh:translator({...maps,...plots}),
+  es:translator(es),fr:translator(fr),pt:translator(pt),ru:translator(ru),
+};
+const plotZh=translations.zh;
+export function plotText(code:string):Translate{
+  return isLanguage(code)?translations[code]:identity;
+}
+// Map categories use "New" for creation. In a table it denotes the new value.
+const mapZh=translator(maps);
+export function mapText(code:string):Translate{
+  if(code==='zh')return mapZh;
+  const t=plotText(code);
+  return label=>label==='New'?menuText(t,'file-new',label):Object.hasOwn(maps,label)?t(label):label;
 }
 function menuText(t: Translate,id: string|undefined,label: string){
   if(id?.startsWith('map-profile-')||id?.startsWith('sample-'))return label;
-  if(id==='file-new'&&t===plotZh)return t('File New');
+  if(id==='file-new'){
+    const caption=t('File New');
+    if(caption!=='File New')return caption;
+  }
   return t(label);
 }
 // Output captions are composed by the originating analysis. Translate only

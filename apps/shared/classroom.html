@@ -92,7 +92,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
   #storage,#scope[data-scope=lab]{background:#503326;color:#ffbe89}
 }
 </style>
-<header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span><select id="language" aria-label="Language / 语言" style="width:auto;margin:0"><option value="en">English</option><option value="zh">简体中文</option></select></header>
+<header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span><select id="language" aria-label="Language / 语言" style="width:auto;margin:0"></select></header>
 <main>
 <aside><div id="progress"><small id="total" aria-live="polite"></small><progress aria-label="两卷自评进度"></progress></div>
 <nav aria-label="教材分卷"><button data-vol="1">第一卷</button><button data-vol="2">第二卷</button></nav>
@@ -113,14 +113,16 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 <script type="application/json" id="english">COURSE_EN</script>
 <script type="application/json" id="cases">COURSE_DATA</script>
 <script>
-const languageKey='geoda-next.language';
+const en=JSON.parse(document.querySelector('#english').textContent);
+const {languages,languageKey,controls}=en;
 let preferred;
 try{preferred=localStorage.getItem(languageKey)}catch{}
-const lang=['en','zh'].find(k=>k===new URLSearchParams(location.search).get('lang'))||preferred||(/^zh/i.test(navigator.language)?'zh':'en');
-const en=JSON.parse(document.querySelector('#english').textContent);
-const tr=s=>lang==='en'?(en.strings[s]??s):s;
+const requested=new URLSearchParams(location.search).get('lang');
+const code=(requested||preferred||navigator.language).split(/[-_]/)[0].toLowerCase();
+const lang=Object.hasOwn(languages,code)?code:'en';
+const tr=s=>lang==='zh'||!Object.hasOwn(en.strings,s)?s:controls[lang][en.strings[s]]??en.strings[s];
 const sourceCases=JSON.parse(document.querySelector('#cases').textContent);
-const cases=lang==='en'?sourceCases.map(c=>{
+const cases=lang!=='zh'?sourceCases.map(c=>{
   const ch=en.chapters[c.id];
   const exercises=c.book?.exercises.map(task=>{
     const [title,steps,answer,caveat]=en.lessons[task.title];
@@ -133,14 +135,15 @@ const cases=lang==='en'?sourceCases.map(c=>{
 }):sourceCases;
 const q=s=>document.querySelector(s);
 document.documentElement.lang=lang;
+for(const [code,name] of Object.entries(languages))q('#language').add(new Option(name,code));
 q('#language').value=lang;
 q('#language').onchange=e=>{
   try{localStorage.setItem(languageKey,e.target.value);}
   catch{}
   location.href=location.pathname+'?lang='+e.target.value+'#'+current.id;
 };
-if(lang==='en'){
-  document.title='GeoDa Next 0.1 Teaching Preview · Exercises';
+if(lang!=='zh'){
+  document.title='GeoDa Next 0.1 Teaching Preview · '+tr('课堂练习');
   for(const el of document.querySelectorAll('header,header span,aside *,article *,nav,footer *')){
     for(const node of el.childNodes)if(node.nodeType===3)node.data=tr(node.data);
     for(const key of ['placeholder','aria-label','title'])if(el.hasAttribute(key))el.setAttribute(key,tr(el.getAttribute(key)));

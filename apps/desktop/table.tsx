@@ -1,4 +1,5 @@
 import '../shared/displayPreference.ts';
+import {usePlotText} from '../shared/locale.tsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -54,11 +55,13 @@ function pageClient({ epoch, rev, pageFlags }: TableOptions) {
 
 function Table() {
   const [stats, setStats] = useState<TableSnapshot | null>(null);
+  const t=usePlotText();
+  useLayoutEffect(()=>{
+    if(stats)document.title=t('Table')+(stats.analysisId?' · LISA · ':' · ')+stats.name;
+  },[t,stats?.name,stats?.analysisId]);
   useLayoutEffect(
     () =>
       client.onStats((next: TableSnapshot) => {
-        const title = (next.analysisId ? 'Table · LISA · ' : 'Table · ') + next.name;
-        if (document.title !== title) document.title = title;
         setStats((prior) => {
           if (
             prior &&
@@ -80,7 +83,7 @@ function Table() {
       main.dataset.seq = stats.seq;
     }
   }, [stats]);
-  return stats ? <Grid client={pageClient(stats)} stats={stats} /> : <header>Loading table…</header>;
+  return stats ? <Grid client={pageClient(stats)} stats={stats} /> : <header>{t('Loading table…')}</header>;
 }
 
 // Subscribe before the main process sends the initial did-finish-load snapshot.

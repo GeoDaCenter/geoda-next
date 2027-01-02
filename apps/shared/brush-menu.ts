@@ -2,9 +2,7 @@
 // Picking a shape affects only the initiating plot, never all open maps.
 import {rateTools} from './rateCalculations.ts';
 import geometry from './geometry-actions.json' with {type:'json'};
-import mapsZh from './maps.zh.json' with {type:'json'};
-import plotsZh from './plots.zh.json' with {type:'json'};
-const maps:Record<string,string>=mapsZh,plots:Record<string,string>=plotsZh;
+import {plotText} from './translations.ts';
 export type MenuItem = {
   label?:string;id?:string;enabled?:boolean;type?:'radio'|'checkbox'|'separator';
   checked?:boolean;click?:()=>void;submenu?:MenuItem[];
@@ -64,11 +62,12 @@ function popupTemplate({shape,map,overview,canUndo,profiles=[],mapStyle,pointLay
       {label:'Save Image As…',click:()=>choose('saveImage')},
     ]:[]),
   ];
-  if(language==='zh'){
+  if(language!=='en'){
+    const t=plotText(language);
     const translate=(item:MenuItem)=>{
       // User-defined category names remain verbatim in every language.
       if(item.label&&!item.id?.startsWith('brush-custom-'))
-        item.label=Object.hasOwn(plots,item.label)?plots[item.label]!:Object.hasOwn(maps,item.label)?maps[item.label]!:item.label;
+        item.label=t(item.label);
       item.submenu?.forEach(translate);
     };
     items.forEach(translate);

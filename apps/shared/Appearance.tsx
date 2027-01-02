@@ -1,5 +1,5 @@
 import React,{useSyncExternalStore} from 'react';
-import {useLanguage} from './locale.tsx';
+import {useLanguage,usePlotText} from './locale.tsx';
 import {isDark,preference,observeAppearance,chooseAppearance,appearances} from './displayPreference.ts';
 
 export type AppearanceStyle = {
@@ -37,10 +37,10 @@ export function Appearance({value,change=chooseAppearance}: {
   change?: (v: string) => void;
 }){
   const choice=useAppearance();
-  const zh=useLanguage()==='zh';
-  const labels=zh?['跟随系统','浅色','深色']:['System','Light','Dark'];
+  const t=usePlotText();
+  const labels=useLanguage()==='en'?['System','Light','Dark']:[t('System appearance'),t('Light appearance'),t('Dark')];
   return <label className="appearance-choice">
-    {zh?'外观':'Appearance'}
+    {t('Appearance')}
     <select data-appearance-choice="" value={value??choice} onChange={e=>change(e.target.value)}>
       {appearances.map((name,i)=><option key={name} value={name}>{labels[i]}</option>)}
     </select>

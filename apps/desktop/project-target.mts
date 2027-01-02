@@ -1,4 +1,5 @@
 // Session-only revision of a local .gda. Do not send paths to renderers or tools.
+import {plotText} from '../shared/translations.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import {projectName} from '../shared/project-files.ts';
@@ -32,5 +33,5 @@ export function publish(tmp: string,target: string,expected: string|null){
   else fs.renameSync(tmp,target);
 }
 export function explain(message: string,lang: string){
-  return lang==='zh'&&message===conflict?'项目已更改、正在使用或不是常规 GeoDa Next 项目文件。请换一个文件名保存。':message;
+  return message===conflict?plotText(lang)(message):message;
 }
