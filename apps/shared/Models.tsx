@@ -13,6 +13,14 @@ import {usePlotText} from './locale.tsx';
 import {ReportTextArea} from './TextReport.tsx';
 import {partitionText} from './PartitionClustering.tsx';
 import {randomSeed} from './randomization.ts';
+import {RegressionSplitter} from './RegressionSplitter.tsx';
+import {RegressionPicker,RegIcon} from './RegressionPicker.tsx';
+import {RegressionOutputs,classicOutput,spregColumns,reportHistory} from './RegressionOutputs.tsx';
+import {classicSpec,defaults,type RegressionColumn} from './classicRegression.ts';
+import type {ClassicOptions,ClassicResult} from './modelResults.ts';
+import {modelGroups,modelNames,modelNote,type RegressionModel} from './regressionCatalog.ts';
+import {panelLayoutIssue} from './panelLayout.ts';
+import {regressionEditorStyles} from './regressionEditorStyles.ts';
 import {RegressionTools} from './RegressionTools.tsx';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import advancedModels from './advanced-regression.json';
@@ -45,7 +53,7 @@ type ClusterResult = PartitionClusteringResult & {
   options: HierarchyOptions;
   warnings?: string[];
 };
-type RegressionResult = {
+export type RegressionResult = {
   regionalization: LegacyRecord & {
     labels: number[];
     cuts: ModelsCutItem[];
@@ -266,7 +274,10 @@ type ModelsData = StudyData & {
 
 type ModelsReport = React.RefObject<HTMLDivElement | null>;
 
-type ModelsReportData = {config: ModelsConfig; result: DialogResult};
+type ModelsReportData = {
+  config: ModelsConfig; result: DialogResult;
+  history?:{reports:string[];items:RegressionColumn[];signature:string};
+};
 
 type ModelsView = LegacyRecord & {
   options: HierarchyOptions & PartitionSettingsData & {
@@ -556,7 +567,7 @@ function predictionRows(t: ClassificationCounts) {
   return [['Observed', t.actpos, t.actneg], ['Predicted', t.predpos, t.predneg],
     ['Correctly predicted', t.truepos, t.trueneg], ['Wrongly predicted', t.falseneg, t.falsepos]];
 }
-function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=false,labelFor=(v: string)=>v) {
+export function modelReport(name: string, config: ModelsConfig, r: DialogResult, labelFor=(v: string)=>v, weightLabel?:string) {
   const { model, y, x, weights } = config;
   const lines = [
     'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
@@ -585,7 +596,7 @@ function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=fa
     if(r.boundSums)lines.push(labelFor(config.options!.boundField!)+' totals  '+r.boundSums.join(', '));
     if(r.proportion?.length)lines.push('PCA variance shares  '+r.proportion.join(', '));
   } else {
-    lines.push('Dependent Variable  ' + y, 'Weights File  ' + choices[weights as keyof typeof choices]);
+    lines.push('Dependent Variable  ' + labelFor(y!), 'Weights File  ' + (weightLabel??choices[weights as keyof typeof choices]));
     if(config.options)lines.push('Model options  '+JSON.stringify(config.options));
     if (r.instruments) lines.push('Instruments  ' + r.instruments.join(', '),
       'Variance denominator  ' + (r.solver.sig2n_k ? 'n − k' : 'n'));
@@ -624,8 +635,7 @@ function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=fa
   if(r.report?.name_coords)lines.push('Coordinate labels  '+r.report.name_coords.join(', '));
   if(r.report)lines.push('Response  '+r.report.name_y,'Coefficient labels  '+r.report.name_x.join(', '));
   if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map(row=>row.join('\t')));
-  if(textOnly)return lines.join('\n')+'\n';
-  download(model + '-report.txt', lines.join('\n') + '\n');
+  return lines.join('\n')+'\n';
 }
 
 function summary(r: DialogResult) {
@@ -757,7 +767,7 @@ function RegressionTables({ result: r }: { result: RegressionResult }) {
           </thead>
           <tbody>
             {r.diagnostics.map((d: ModelsDiagnosticItem, i: number) => (
-              <tr key={i}>
+              <tr key={i} data-diagnostic={d.id}>
                 <td>{d.name}</td>
                 <td>{fmt(d.value)}</td>
                 <td>{d.df ?? '—'}</td>
@@ -1301,7 +1311,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
       <div className="md-line">
         <strong>{t('Summary of Output')}</strong>
         <div>
-          <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():report(data.name,config,r,false,labelFor)}>
+          <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():download(config.model+'-report.txt',modelReport(data.name,config,r,labelFor))}>
             {t('Save to File')}
           </button>{' '}
           {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download(config.model+'.tex',r.report.latex+'\n')}>LaTeX</button>}
@@ -1387,10 +1397,11 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
   );
 }
 
-export function Models({ time:periods,epoch, view, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
+export function Models({ time:periods,epoch, view, regression, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
   time: LegacyRecord;
   epoch: number|string;
   view?: ModelsView;
+  regression?: {fieldOrder:string[];reportLog:string[];activeWeights:string;classic?:ClassicOptions;fields?:string[]};
   record: RecordView;
   initialFit?: LegacyRecord;
   kind: string;
@@ -1403,9 +1414,17 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   onCancel: () => void;
 }) {
   const reg = kind === 'regression';
-  const times=reg?null:periods;
+  const times=periods;
+  const classic=regression?.classic;
+  const [picker,browse]=useState(false);
+  const settingsPane=useRef<HTMLDivElement>(null);
+  const [flags,reportFlags]=useState(()=>({
+    whiteTest:classic?.whiteTest??false,predictions:classic?.predictions??false,coefficientMatrix:classic?.coefficientMatrix??false
+  }));
+  const activeWeights=regression?.activeWeights;
+  const lastWeights=useRef(activeWeights);
   const labelFor=(v: string)=>periodLabel(times,v);
-  const names = expandedColumns(Object.keys(data.columns),times);
+  const names=expandedColumns(regression?.fieldOrder?.filter(f=>Object.hasOwn(data.columns,f))??Object.keys(data.columns),times);
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
   const saved=kind==='ward'||partitions.includes(kind)?view:null;
@@ -1436,20 +1455,33 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const initialPartition=()=>partitionDefaults(false,median);
   const [partition,setPartition]=useState<PartitionSettingsData|null>(()=>fitted?fitted.options??null:initialPartition());
   const startX = chapter ? communityFields : partitions.includes(kind) ? [] : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
-  const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
-  const [x, setX] = useState(restored?.x??saved?.fields??startX);
-  const [y, setY] = useState(restored?.y??startY);
+  const [model, setModel] = useState(restored?.model??classic?.estimator??(reg ? 'ols' : kind));
+  const [x, setX] = useState(restored?.x??saved?.fields??regression?.fields?.slice(1)??(regression?[]:startX));
+  const [y, setY] = useState(restored?.y??regression?.fields?.[0]??(regression?'':startY));
+  const [editingX,expandX]=useState(!x.length);
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
   const extraKeys=reportModels.has(model)?[...advancedKeys,'name_ds','name_y','name_x',
     model==='nslx'?'name_coords':'name_w','latex','vm']:advancedKeys;
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
     extraKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
-  const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
+  const [weights, setWeights] = useState(restored?.weights??classic?.weights??(!regression&&data.hasWeights?'active':'none'));
+  const [matrixVersion,bumpMatrix]=useState(0);
+  useEffect(()=>{
+    if(lastWeights.current===activeWeights)return;
+    lastWeights.current=activeWeights;
+    if(weights==='active'||weights==='none'){
+      setWeights(activeWeights?'active':'none');bumpMatrix(n=>n+1);
+    }
+  },[activeWeights]);
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
   const [slxOrder, setSlxOrder] = useState(opts.slx_lags??1);
-  const [unlagged, setUnlagged] = useState(()=>mask('slx_vars'));
+  // Once the user chooses a subset, new X fields remain unlagged.
+  const [lagged,setLagged]=useState<string[]|null>(()=>opts.slx_vars&&restored?
+    restored.x.filter((_,i)=>opts.slx_vars?.[i]!==false):null);
+  const unlagged=lagged?x.filter(f=>!lagged.includes(f)):[];
+  const masks=useRef(new Map<string,{fields:string[]|null;order:number}>());
   const [instrumentOrder, setInstrumentOrder] = useState(opts.w_lags??1);
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
@@ -1486,7 +1518,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [timeEffects,setTimeEffects]=useState(opts.time_effects??false);
   const [panelWX,setPanelWX]=useState(!!opts.slx_lags);
   const [hausman,setHausman]=useState(opts.hausman??false);
-  const defaultImpacts=(m: string)=>['lag','gm_lag','sdm','gm_sdm','gns','panel_lag_fe','panel_lag_re'].includes(m)?'simple':'none';
+  const defaultImpacts=(m: string)=>['gm_lag','sdm','gm_sdm','gns','panel_lag_fe','panel_lag_re'].includes(m)?'simple':'none';
   const [impacts,setImpacts] = useState(opts.spat_impacts??defaultImpacts(model));
   const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
   const regionalLag=model==='gm_lag_endog_regimes';
@@ -1543,15 +1575,23 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const [coords, setCoords] = useState<string[]>(opts.coords??['', '']);
   const [neighbors, setNeighbors] = useState<number|string>(opts.neighbors??10);
   const [transform, setTransform] = useState(opts.transform??'exponential');
+  const [moran,setMoran]=useState(opts.moran===true);
+  const [general,setGeneral]=useState(opts.nonspat_diag!==false);
   const [spatialTests,setSpatialTests]=useState(opts.spat_diag??opts.lm_tests??false);
   const [predflag,setPredflag]=useState(!!opts.predflag);
   const [scalem,setScalem]=useState(opts.scalem??'phimean');
-  const [inferenceOpen,setInferenceOpen]=useState(!!(opts.robust||opts.spat_diag||opts.vif||opts.spat_impacts));
+  const [inferenceOpen,setInferenceOpen]=useState(!!(opts.robust||opts.spat_diag||opts.vif||opts.spat_impacts||opts.moran));
   const offerDwh=iv && !regimes && (!robust || (model==='tsls' && ['white','hac','spreg_ogmm'].includes(robust)));
   const [dwh,setDwh]=useState(opts.dwh??opts.nonspat_diag??(model==='tsls'));
   const [vif,setVif]=useState(opts.vif??false);
   const [wideRows,setWideRows]=useState(restoredPeriods);
-  const wide = panel && wideRows.length>0;
+  const [wideMode,setWideMode]=useState(!!opts.wide);
+  const wide=panel&&wideMode;
+  const [previewPeriod,viewPeriod]=useState(0);
+  function switchLayout(next:boolean){
+    if(next&&!wideRows.length)setWideRows([{outcome:'',inputs:{}}]);
+    setWideMode(next);
+  }
   const layout=wide ? {wide:{
     periods:Array.from({length:wideRows.length+1},(_,i)=>i+1),
     y:[y,...wideRows.map((r: ModelsWideRowItem)=>r.outcome)],
@@ -1564,7 +1604,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const offerML= ['lag','error','sdm','sdem','panel_error_pool'].includes(model);
   const offerTolerance=offerML||['panel_lag_fe','panel_error_fe','panel_lag_re','panel_error_re'].includes(model);
   const scaleAllowed=['slx','ols'].includes(model) || (!regimes && ['lag','error','sdm','sdem','tsls','gm_lag','gm_sdm','gm_error'].includes(model));
-  const classicExtras = ['ols','lag'].includes(model) && !regimes;
+  const classicExtras = ['ols','lag','slx'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && (!regimes||mixed);
   const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak || panelWX);
   const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights,...(regimes && !wide && {regimes})}), ...(pooledGmm && {max_iter:Number(updates)})}
@@ -1603,6 +1643,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     ...(['sur_error_ml','sur_error_gm'].includes(model) && systemVM && {vm:true}),
     ...(het && step1c && {step1c:true,...(ivHet && exactIV && {inv_method:'true_inv'})}),
     ...(hom && !regimes && momentMatrix!=='default' && {A1:momentMatrix}),
+    ...(gmmRegimes&&!regimes&&gmmWX>0&&{slx_lags:gmmWX}),
     ...(gmmRegimes && !regimes && allowBoundary!==null && {hard_bound:!softBound}),
     ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
     ...(skater && {
@@ -1620,11 +1661,13 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,...regimeOptions,
     ...(offerML && mlMethod && {method:mlMethod}),
-    ...(offerTolerance && epsilon!=='' && {epsilon:Number(epsilon)}),
+    ...((offerTolerance||iterative&&!pooledGmm&&Number(updates)>1)&&epsilon!==''&&{epsilon:Number(epsilon)}),
     ...(panel && bsk && {BSK_list:'all'}),
     ...(pooledGmm && step1c && {step1c:true}),
     ...(model==='nslx' && numericVM && {var_flag:0}),
     ...(linearCov && vif && {vif:true}),
+    ...((linearCov||model==='tsls')&&!general&&{nonspat_diag:false}),
+    ...(linearCov&&adjustVariance&&{sig2n_k:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem,...(predflag&&{predflag}),...(optim!=='newton'&&{optim})}),
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
@@ -1691,12 +1734,43 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       }
     }catch{optionError='Check the advanced settings JSON and allowed keys.'}
   }
+  function extraSetting(key:string,value:string|number){
+    const next=JSON.parse(advancedText);
+    if(value==='')delete next[key];else next[key]=value;
+    setAdvancedText(JSON.stringify(next));
+  }
+  const savedKernel=robust==='hac'&&'gwk' in kernel;
+  const coordinateKernel=robust==='hac'&&!savedKernel;
+  const lagMask=model==='slx'||model==='nslx'||durbin||panelWX;
+  const incomplete=reg&&(!y?'Choose the dependent variable (Y).':!x.length?'Add at least one predictor (X).':
+    (panel&&panelLayoutIssue(layout))||
+    (lagMask&&unlagged.length===x.length?'Select at least one variable to lag.':
+    needsGraph&&((weights==='none'&&(model!=='ols'||spatialTests))||(weights==='active'&&!data.hasWeights))?'Select spatial weights for this model.':
+    (requiredIV&&!yend.length)||((requiredIV||spatialIV)&&(q.length<yend.length||(!yend.length&&q.length)))?'Choose endogenous variables and at least as many instruments.':
+    model==='nslx'&&(!coords[0]||!coords[1]||coords[0]===coords[1])?'Choose two distinct coordinate variables.':
+    coordinateKernel&&(!kernel.x||!kernel.y||kernel.x===kernel.y)?'Choose two distinct coordinate variables.':
+    coordinateKernel&&!(Number(kernel.bandwidth)>0)?'Enter a positive kernel bandwidth.':optionError));
+  // Keep classic row APIs for plain GeoDa fits. Explicit estimator options
+  // and restored spreg recipes always use their full specification.
+  const plain=regression&&!replay&&!weightScale&&!Object.keys(activeOptions).length&&
+    (model==='ols'||model==='lag'||model==='error');
+  const classicOptions:ClassicOptions|null=plain?{...defaults,...flags,estimator:model as ClassicOptions['estimator'],
+    weights,whiteTest:model==='ols'&&flags.whiteTest}:null;
+  if(linearCov&&!plain){
+    if(moran&&spatialTests)activeOptions.moran=true;
+    if(model==='ols'&&flags.whiteTest&&general&&!robust)activeOptions.white_test=true;
+  }
   const graphChoice=needsGraph || (replay && restored!.weights===weights)?weights:'none';
   const config: ModelsConfig = reg ? { model, y, x, weights:graphChoice,
     ...(graphChoice==='csr'&&{csr:restored?.csr}),
     ...(scaleAllowed&&graphChoice!=='none'&&weightScale&&{weights_transform:weightScale}),
     ...(Object.keys(activeOptions).length||replay&&restored!.options?{options:activeOptions}:{}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
+  const signature=JSON.stringify([config,classicOptions,graphChoice==='active'?matrixVersion:0]);
   useEffect(()=>{
+    if(classic){
+      if(initialFit||data.keys.length<=5000)execute();
+      return;
+    }
     if(restored){
       if(!sameRecipe(config,restored))setError('Review the restored model and options before running.');
       else if(restored.weights==='active')setError('Verify the active weights and press Run to refit.');
@@ -1725,22 +1799,32 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
     setK(value);
     if(canCut)setLatest(prev=>prev?.result.labels?recut({config:prev.config,result:prev.result},Number(value)):prev);
   }
-  const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
+  const changed=latest&&(latest.history?latest.history.signature!==signature:JSON.stringify(latest.config)!==JSON.stringify(config));
+  useEffect(()=>{
+    if(regression&&changed&&latest?.history?.signature){
+      record?.(null,null);
+      setLatest({...latest,history:{...latest.history,signature:''}});
+    }
+  },[changed]);
   const [pickerKey,resetPicker]=useState(0);
+  useEffect(()=>{if(reg&&!x.length)expandX(true)},[reg,x.length]);
   function resetInference(next: string) {
     setScorer('ols');setCenter('mean');setReduction('sum');setRegionalCov('default');setRegionalDf('default');setRegionalTests('default');
-    setReplay(false);setWeightScale('');setObservation('');setAdvancedText('{}');
+    setReplay(false);setKernel({x:'',y:'',bandwidth:''});setWeightScale('');setObservation('');setAdvancedText('{}');
     if(weights==='csr')setWeights('queen');
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
     setSystemVM(false);setSystemTests(true);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
     setRobust(''); setAk(['gm_lag','gm_sdm'].includes(next)); setStrictRho(false); setUpdates(1); setFullWeights(false);
-    setSpatialTests(false); setPredflag(false); setScalem('phimean'); setTimeEffects(false);
+    setSpatialTests(false);setMoran(false);setGeneral(true); setPredflag(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
     setGroupVariance(undefined); setGmmWX(0); setMomentMatrix('default'); setSoftBound(null); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
     setRegions('3'); setQuorum('10'); setDwh(next==='tsls'); setVif(false);
-    setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
+    setInferenceOpen(false); setSlxOrder(1);
+    if(!next.startsWith('panel_')){
+      setWideRows([]);setWideMode(false);viewPeriod(0);
+    }
     setImpacts(defaultImpacts(next));
   }
   function choose(next: string) {
@@ -1751,33 +1835,41 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       setInstrumentOrder(next.startsWith('stge_')||next.startsWith('gets_')?2:1);
       setQ([]);
       setRegimes('');
-      setUnlagged([]);
+      masks.current.set(model,{fields:lagged,order:slxOrder});
+      const previous=masks.current.get(next);
+      setLagged(previous?.fields?.filter(f=>x.includes(f))??null);
       setAdjustVariance(false);
       resetInference(next);
+      if(previous)setSlxOrder(previous.order);
+      setError('');
+      settingsPane.current?.scrollTo(0,0);
+      if(x.length)expandX(false);
       setLagQ(true);
     }
-    if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
+
   }
   function reset() {
+    if(regression&&latest)record?.(null,null);
     setModel(reg ? 'ols' : kind);
     setHierarchy(hierarchyDefaults(chapter));setPage('tree');orient('right');
-    setX(startX);
+    setX(regression?[]:startX);
     setQ([]);
     setYend([]);
     setRegimes(''); setUnit(''); setTime(''); setSuffix(false);
     setCoords(['', '']); setNeighbors(10); setTransform('exponential');
     setSlxOrder(1);
-    setUnlagged([]);
+    setLagged(null);masks.current.clear();
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    resetInference('ols'); setKernel({x:'',y:'',bandwidth:''});
-    resetPicker(n=>n+1);
-    setY(startY);
+    resetInference('ols');
+    resetPicker(n=>n+1);expandX(!!regression||!startX.length);
+    setY(regression?'':startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
     setSeed(1);setFixed(true);output[1]('CL');updateStyle({});
     setPartition(initialPartition());
-    setWeights(data.hasWeights ? 'active' : 'none');
+    setWeights(!regression&&data.hasWeights?'active':'none');
+    reportFlags({...flags,whiteTest:false});
     setError('');
     setLatest(null);
   }
@@ -1799,20 +1891,31 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   }
   async function execute(e?: React.SubmitEvent<HTMLFormElement>,order?: number[]) {
     e?.preventDefault();
-    if(busy||!x.length)return;
+    if(busy||!x.length||incomplete)return;
     // Only a deliberate submit can publish. Refits on project restore are read-only.
     const publish=isPartition&&e?.nativeEvent?.submitter?.id==='model-publish';
     setBusy(true);
     setError('');
     try {
       if(optionError)throw new Error(optionError);
-      let snapshot=reg?saveRegression(config):null;
+      let snapshot=reg&&!classicOptions?saveRegression(config):null;
       const current=e&&partitions.includes(model)&&!fixed?{...config,seed:1+randomSeed()%2147480000}:config;
       if(current!==config && 'seed' in current&&current.seed!==undefined)setSeed(current.seed);
-      const result: DialogResult = partitionRequest(current)
+      const fields=[y!,...x];
+      const legacy=classicOptions?(!e&&initialFit?initialFit as ClassicResult:
+        await runModel(run,classicSpec({fields,options:classicOptions}))):null;
+      const result:DialogResult=legacy?legacy as unknown as RegressionResult:partitionRequest(current)
         ? orderClusters(await runModel(run,current) as ClusterResult,order)
         : await run(current) as RegressionResult;
-      const fit={result,config:current};
+      const fit:ModelsLatest={result,config:current};
+      if(regression){
+        if(graphChoice==='active'&&lastWeights.current!==activeWeights)throw Error(t('Weights changed. Run again.'));
+        const label=graphChoice==='active'?activeWeights||t('Active weights'):t(graphChoice==='none'?'None':graphChoice);
+        const output=legacy&&classicOptions?classicOutput(legacy,fields,classicOptions,data,labelFor,label,t,!!times):null;
+        const reports=reportHistory(output?.text??modelReport(data.name,current,result,labelFor,label),regression.reportLog);
+        fit.history={reports,items:output?.items??spregColumns(result as RegressionResult,data.keys.length),signature};
+        if(output&&classicOptions)record?.(fields,classicOptions,output.summary(reports));
+      }
       setLatest(fit);
       if(publish&&result.labels){
         recordClusters(fit);
@@ -1823,7 +1926,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
         if(model==='panel_error_re_legacy' && result.legacy_spectrum){
           snapshot=saveRegression({...config,options:{...config.options,legacy_spectrum:result.legacy_spectrum}});
         }
-        record(snapshot.fields,snapshot.options,{model:config.model,n:result.n});
+        record(snapshot.fields,snapshot.options,{spreg:true,model:config.model,n:result.n??result.regionalization?.labels.length,
+          names:result.names,beta:result.beta,r2:result.r2});
       }
       if (rhs.current) rhs.current.scrollTop = 0;
     } catch (e) {
@@ -1832,17 +1936,44 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
       setBusy(false);
     }
   }
-  const a = x[0],
-    b = reg ? y : x[1];
-  const preview = a && b;
+  function outcome(field:string){
+    setY(field);
+    setYend(yend.filter(v=>v!==field));
+    setQ(q.filter(v=>v!==field));
+    setX(x.filter(v=>v!==field));
+  }
+  const periodReady=(row:ModelsWideRowItem)=>!!row.outcome&&x.every(v=>row.inputs[v]);
+  const previewRow=wide&&previewPeriod>0?wideRows[previewPeriod-1]:undefined;
+  const period=previewRow&&periodReady(previewRow)?previewRow:null;
+  const previewX=period?x.map(v=>period.inputs[v]):x;
+  const previewY=period?period.outcome:y;
+  const a=previewX[0],b=reg?previewY:x[1];
+  const preview=a&&b;
+  const terms=previewX.map(labelFor);
+  if(reg){
+    if(iv||gmm||model==='gmm_error')terms.push(...yend.map(labelFor));
+    if(['lag','gm_lag','gm_sdm','sdm','gns','panel_lag_fe','panel_lag_re'].includes(model)||combo)
+      terms.push('W('+labelFor(previewY||'Y')+')');
+    const spatialOrder=gmmRegimes?gmmWX:lagMask?(model==='nslx'?1:slxOrder):0;
+    for(let order=1;order<=spatialOrder;order++){
+      previewX.forEach((v,i)=>{
+        if(!unlagged.includes(x[i]))terms.push((model==='nslx'?'W(α)':order===1?'W':'W'+order)+'('+labelFor(v)+')');
+      });
+    }
+  }
   const isPartition=partitions.includes(model);
   const tree=latest?.config.model==='ward'?{page:hierarchyPage,change:changePage,orientation:treeOrientation,orient}:null;
+  const check=(key:keyof typeof flags,label:string)=><label className="md-flag">
+    <input data-reg-flag={key} type="checkbox" checked={flags[key]} disabled={key==='whiteTest'&&(!!robust||!general)}
+      onChange={e=>reportFlags({...flags,[key]:e.target.checked})}/>{t(label)}</label>;
   const canStyle=(isPartition||tree&&tree.page==='map')&&latest?.result.labels&&data.geometry?.length&&data.keys.length<=3000;
   const pages=canStyle?clusterPages({t,report:rhs,style:mapStyle,update:updateStyle,epoch,fail:setError,
     title:heading(latest.config.model),fit:latest.result.labels?latest.result:undefined,colors:dot}):{};
+
   return (
     <div className="gdn-models">
-      <style>{styles}</style>
+      <style>{styles}{reg&&regressionEditorStyles}</style>
+      {reg&&picker&&<RegressionPicker current={model} close={()=>browse(false)} choose={id=>{browse(false);choose(id)}}/>}
       <header>
         <div>
           <strong>
@@ -1861,7 +1992,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
           {t('Close')}
         </button>
       </header>
-      <AnalysisFrame keepSettings={model==='ward'} className="md-body" result={latest} rows={data.keys.length}
+      <AnalysisFrame keepSettings={reg||model==='ward'} className={reg?'md-body md-regression':'md-body'} result={latest} rows={data.keys.length}
         pageLabel={t} heading={reg?'Regression':heading(model,hierarchy,t)} {...{busy,error,selected,onSelect,onClose}}
         actions={<>
           {latest?.result.labels&&!changed&&<button onClick={()=>rhs.current?.querySelector<HTMLElement>('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
@@ -1882,8 +2013,11 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
           rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
         pages={{...pages,View:latest&&<ReportSections tree={tree} result={latest.result} report={rhs}/>}}>
         <form onSubmit={execute}>
+          {reg&&<div className="md-config-heading"><strong>{t('Model settings')}</strong>
+            <button type="button" id="reg-model" disabled={busy} aria-haspopup="dialog" onClick={()=>browse(true)}>
+              <RegIcon name="grid"/>{t('All models')}</button></div>}
           <fieldset disabled={busy}>
-            <div className="md-options">
+            <div className="md-options" ref={settingsPane}>
               {!reg && data.geometry?.some(Boolean) && <button type="button" data-spatial21="" onClick={async()=>{
                 const {transform,starts,iterations,linkage,distance}=config.options??{};
                 try{
@@ -1894,42 +2028,54 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                 {t('Use geometric centroids')}…
               </button>}
               <label>
-                {reg ? 'Models' : t('Method')}
+                {reg ? t('Model') : t('Method')}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
-                  {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), ...Object.keys(advancedModels)] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
+                  {reg?modelGroups.map(group=><optgroup key={group.title} label={t(group.title)}>
+                    {group.models.map(id=><option key={id} value={id}>{t(modelNames[id])}</option>)}
+                  </optgroup>):(median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
-                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? t('Hierarchical')+' · '+(hierarchy.linkage==='ward'?'Ward':t(describe(hierarchy)[0])) : models[v as keyof typeof models]}
+                      {v === 'ward' ? t('Hierarchical')+' · '+(hierarchy.linkage==='ward'?'Ward':t(describe(hierarchy)[0])) : models[v as keyof typeof models]}
                     </option>
                   ))}
                 </select>
               </label>
+              {reg&&<>
+                <div className="md-layout md-quick" role="group" aria-label={t('Models')}>
+                  {(['ols','slx','lag','error'] as const).map(id=>
+                    <button key={id} type="button" data-quick-model={id} aria-pressed={model===id}
+                      title={t(modelNote(id))} onClick={()=>choose(id)}>
+                      {id==='ols'||id==='slx'?id.toUpperCase():t(id==='lag'?'Spatial Lag':'Spatial Error')}</button>)}
+                </div>
+                {modelNote(model as RegressionModel)&&<p>{t(modelNote(model as RegressionModel))}</p>}
+                <h3>{t('Variables')}</h3>
+              </>}
               {reg && (
                 <label>
-                  Dependent Variable
+                  {t('Dependent Variable')} · Y
                   <select
                     id="model-y"
                     value={y}
-                    onChange={(e) => {
-                      setY(e.target.value);
-                      setYend(yend.filter((v: string | number) => v !== e.target.value));
-                      setQ(q.filter((v: string | number) => v !== e.target.value));
-                      setX(x.filter((v: string | number) => v !== e.target.value));
-                    }}
+                    onChange={e=>outcome(e.target.value)}
                   >
-                    {names.map((v: string) => (
-                      <option key={v}>{v}</option>
-                    ))}
+                    <option value="" disabled>{t('Select field')}</option>
+                    {names.map((v:string)=><option key={v} value={v}>{labelFor(v)}</option>)}
                   </select>
                 </label>
               )}
               {sdoh&&isPartition&&<button data-partition-example="" type="button" onClick={()=>{
                 setX(sdohFields);resetPicker(n=>n+1);setPartition(partitionDefaults(true,median));setK(8);setSeed(1);setFixed(true);
               }}>{t('Use textbook variables')} · 4 PC · k = 8</button>}
-              <VariablePicker key={pickerKey} id="model-x" labelFor={labelFor} title={reg?'Covariates':t('Select Cluster Variables')}
-                columns={reg?names.filter((v: string)=>v!==y && !q.includes(v) && !yend.includes(v)):names} fields={x} onChange={setX} max={reg?16:32}/>
+              {reg&&<details className="md-predictors" key={pickerKey} open={editingX} onToggle={e=>expandX(e.currentTarget.open)}>
+                <summary>{y?<>{t('Predictors')} · X <span>{x.length} / 16</span></>:t('Filter variables')}</summary>
+                <VariablePicker id="model-x" hint={t('Choose Y first, then click variables to add or remove X.')} labelFor={labelFor} title={y?t('Add covariate'):t('Choose the dependent variable (Y).')}
+                  columns={names.filter(v=>v!==y&&!q.includes(v)&&!yend.includes(v))} fields={x}
+                  onDependent={outcome} onChange={next=>!y&&next.length?outcome(next[0]):setX(next)} max={16}/>
+              </details>}
+              {!reg&&<VariablePicker key={pickerKey} id="model-x" labelFor={labelFor} title={t('Select Cluster Variables')}
+                columns={names} fields={x} onChange={setX} max={32}/>}
               <div className="md-tags">
                 {x.map((v: string, i: number) => (
-                  <span key={v}>
+                  <span key={v} data-term={reg?v:undefined}>
                     {i > 0 && (
                       <button
                         type="button"
@@ -1945,16 +2091,36 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     )}
                     <button
                       type="button"
-                      title={t('Remove')+' '+labelFor(v)}
+                      data-remove={reg?v:undefined} title={t('Remove')+' '+labelFor(v)}
                       onClick={() => setX(x.filter((c: string) => c !== v))}
                     >
-                      {labelFor(v)} ×
+                      <span>{labelFor(v)}</span> ×
                     </button>
                   </span>
                 ))}
               </div>
               {reg ? (
                 <>
+                  {needsGraph&&<div className="md-weight-row">
+                    <label className="md-graph">
+                    {t('Spatial weights')}
+                    <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
+                      {restored?.csr&&<option value="csr">Saved matrix (CSR)</option>}
+                      {Object.entries(choices)
+                        .filter(
+                          ([w]) => w!=='active'||data.hasWeights
+                        )
+                        .map(([w, label]) => (
+                          <option key={w} value={w}>
+                            {w==='active'&&activeWeights?activeWeights:label}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {regression&&<button type="button" id="reg-manager"
+                    onClick={()=>run({model:'open_weights'}).catch(e=>setError(errorMessage(e)))}>{t('Weights Manager')}</button>}
+                  </div>}
+                  {!panel&&<h3>{t('Model options')}</h3>}
                   {(!advanced || model==='gmm_error' || system || jointDurbin) && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
                     {fieldSelect('regimes', 'Regime field', regimes, (value)=>{
@@ -1990,32 +2156,38 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     <p>Choose a group identifier outside the model variables.</p>
                   </details>}
                   {panel && <>
-                    <label className="md-flag"><input type="checkbox" id="model-wide" checked={wide}
-                      onChange={e=>setWideRows(e.target.checked?[{outcome:'',inputs:{}}]:[])}/>Wide table · one row per unit</label>
+                    <h3>{t('Panel layout')}</h3>
+                    <div className="md-layout" role="group" aria-label={t('Panel layout')}>
+                      <button type="button" id="model-long" aria-pressed={!wide} onClick={()=>switchLayout(false)}>{t('Long')}</button>
+                      <button type="button" id="model-wide" aria-pressed={wide} onClick={()=>switchLayout(true)}>{t('Wide')}</button>
+                    </div>
                     {wide ? <>
-                      <p>Use the selected outcome and covariates for period 1. Choose matching fields for each later period in chronological order.</p>
+                      <p>{t('One row per unit. Use Y and X above for the first period, then match their columns in time order.')}</p>
                       {wideRows.map((row: ModelsWideRowItem,i: number)=>{
                         const update=(patch: LegacyRecord)=>setWideRows(rows=>rows.map((r,j)=>j===i?{...r,...patch}:r));
-                        return <fieldset key={i}><legend>Period {i+2}</legend>
-                          <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
+                        return <fieldset className="md-period" key={i}><legend>{t('Period')} {i+2}</legend>
+                          <label>{t('Dependent Variable')} · Y{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,(outcome)=>update({outcome}),names)}</label>
                           {x.map((v: string,j: number)=><label key={v}>{v}{fieldSelect('wide-x-'+i+'-'+j,v+' '+(i+2),row.inputs[v]||'',
                             c=>update({inputs:{...row.inputs,[v]:c}}),names)}</label>)}
-                          {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_: unknown,j: number)=>i!==j))}>Remove period</button>}
+                          {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_: unknown,j: number)=>i!==j))}>{t('Remove period')}</button>}
                         </fieldset>;
                       })}
-                      <button type="button" onClick={()=>setWideRows([...wideRows,{outcome:'',inputs:{}}])}>Add period</button>
+                      <button type="button" onClick={()=>setWideRows([...wideRows,{outcome:'',inputs:{}}])}>{t('Add period')}</button>
                     </> : <>
-                    <label>Time field{fieldSelect('time', 'Time field', time, setTime, names)}</label>
-                    <label className="md-flag">
-                      <input id="model-suffix" type="checkbox" checked={suffix} onChange={e => setSuffix(e.target.checked)}/>
-                      Use row keys ending in -&lt;time&gt;
-                    </label>
+                      <p>{t('One row per unit and period. Each unit must appear once in every period.')}</p>
+                      <div className="md-identifiers">
+                        {!suffix&&<label>{t('Unit identifier')}{fieldSelect('unit',t('Unit identifier'),unit,setUnit,data.fields??names,t('Select field'))}</label>}
+                        <label>{t('Time field')}{fieldSelect('time',t('Time field'),time,setTime,names,t('Select field'))}</label>
+                      </div>
+                      <label className="md-flag">
+                        <input id="model-suffix" type="checkbox" checked={suffix} onChange={e=>setSuffix(e.target.checked)}/>
+                        {t('Read unit IDs from row keys')}
+                      </label>
+                      {suffix&&<p>{t('For example, Oaxaca-2020 gives unit Oaxaca for period 2020.')}</p>}
                     </>}
-                    <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>Time fixed effects</label>
-                    <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>Lag covariates within each period</label>
-                    <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>Panel LM tests</label>
-                    {['panel_re','panel_lag_re','panel_error_re'].includes(model) && <label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>Hausman test</label>}
-                    {!wide && !suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
+                    <h3>{t('Model options')}</h3>
+                    <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>{t('Time fixed effects')}</label>
+                    <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>{t('Lag predictors within each period')}</label>
                   </>}
                   {model === 'nslx' && <>
                     <label className="md-flag"><input type="checkbox" checked={arc} onChange={e=>setArc(e.target.checked)}/>Great-circle distances</label>
@@ -2034,11 +2206,15 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                   {(model === 'slx' || model === 'nslx' || durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && x.length > 0 && <>
                     <strong>Spatially lagged covariates</strong>
                     {x.map((name: string) => <label key={name} className="md-flag">
-                      <input type="checkbox" checked={!unlagged.includes(name)}
-                        onChange={e => setUnlagged(e.target.checked ? unlagged.filter((v: string | number) => v !== name) : [...unlagged, name])}/>
-                      {name}
+                      <input type="checkbox" data-lag={name} checked={!unlagged.includes(name)}
+                        onChange={e=>setLagged(x.filter(f=>f===name?e.target.checked:!unlagged.includes(f)))}/>
+                      {labelFor(name)}
                     </label>)}
                   </>}
+                  {!regimes&&(model==='gmm_error'||model.startsWith('gm_endog_error')||model.startsWith('gm_combo'))&&
+                    <label>{t('SLX lags of X')}<select id="model-gmm-wx" value={gmmWX} onChange={e=>setGmmWX(Number(e.target.value))}>
+                      {[0,1,2,3].map(i=><option key={i} value={i}>{i||t('None')}</option>)}
+                    </select></label>}
                   {model==='gmm_error' && <>
                     <label>GMM estimator<select id="model-gmm-estimator" value={estimator} onChange={e=>setEstimator(e.target.value)}>
                       <option value="het">Heteroskedastic</option><option value="hom">Homoskedastic</option><option value="kp98">Classic</option>
@@ -2053,19 +2229,33 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                       columns={available.filter((v: string) => !yend.includes(v))} fields={q} onChange={setQ}
                       min={requiredIV ? 1 : 0} max={16}/>
                   </>}
+                  {regression&&(plain||model==='ols')&&<details className="md-diagnostics md-report-options">
+                    <summary>{t('Diagnostics and report')}</summary>
+                    {model==='ols'&&check('whiteTest','White Test')}
+                    {plain&&<>{check('predictions','Pred. Val. and Res.')}{check('coefficientMatrix','Coeff. Var. Mat.')}</>}
+                  </details>}
                   {classicExtras && <button type="button" id="model-inference" aria-expanded={inferenceOpen}
                     onClick={()=>setInferenceOpen(!inferenceOpen)}>
-                    {inferenceOpen?'Hide':'Show'} {model==='ols'?'inference options':'spatial impacts'}
+                    {inferenceOpen?'Hide':'Show'} {model==='lag'?'spatial impacts':'inference options'}
                   </button>}
                   {linearCov && !regimes && (!classicExtras || inferenceOpen) && <label className="md-flag">
                     <input type="checkbox" checked={vif} onChange={e=>setVif(e.target.checked)}/>Variance inflation factors
                   </label>}
+                  {(linearCov||model==='tsls')&&(!classicExtras||inferenceOpen)&&<>
+                    {linearCov&&<label className="md-flag"><input type="checkbox" id="model-adjust" checked={adjustVariance}
+                      onChange={e=>setAdjustVariance(e.target.checked)}/>{t("σ² = u′u / (n − k)")}</label>}
+                    <label className="md-flag"><input type="checkbox" checked={general} onChange={e=>{
+                      setGeneral(e.target.checked);if(!e.target.checked)reportFlags({...flags,whiteTest:false});
+                    }}/>{t('Non-spatial diagnostics')}</label>
+                    {linearCov&&!regimes&&<label className="md-flag"><input type="checkbox" id="model-moran" checked={moran}
+                      disabled={robust==='hac'} onChange={e=>{setMoran(e.target.checked);if(e.target.checked)setSpatialTests(true)}}/>{t("Moran's I")}</label>}
+                  </>}
                   {offerDwh && <label className="md-flag">
                     <input type="checkbox" checked={dwh} onChange={e=>setDwh(e.target.checked)}/>Durbin–Wu–Hausman test{robust?' (classical F, assumes homoskedastic errors)':''}
                   </label>}
                   {['ols','slx','probit'].includes(model) && !regimes && (!classicExtras||inferenceOpen) && <label className="md-flag">
-                    <input type="checkbox" id="model-spatial-tests" checked={spatialTests} onChange={e=>{
-                      setSpatialTests(e.target.checked);
+                    <input type="checkbox" id="model-spatial-tests" disabled={robust==='hac'} checked={spatialTests} onChange={e=>{
+                      setSpatialTests(e.target.checked);if(!e.target.checked)setMoran(false);
                       if (e.target.checked && weights==='none') setWeights(data.hasWeights?'active':'queen');
                     }}/>{model==='ols'?'WX and Durbin diagnostics':model==='slx'?'Spatial LM diagnostics':'Spatial Probit diagnostics'}
                   </label>}
@@ -2092,6 +2282,16 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}>{['euclidean','manhattan','chebyshev','sqeuclidean'].map(k=><option key={k}>{k}</option>)}</select></label>
                     <label>Disconnected components<select value={islands} onChange={e=>setIslands(e.target.value)}><option value="reject">Reject</option><option value="ignore">Count toward target</option><option value="increase">Add to target</option></select></label>
                   </>}
+                  {model==='nslx'&&<label>{t('Leaf size')}
+                    <input type="number" min={1} placeholder="30" disabled={!!optionError} value={String(activeOptions.leafsize??'')}
+                      onChange={e=>extraSetting('leafsize',e.target.value===''?'':Number(e.target.value))}/></label>}
+                  {model==='probit'&&<label>{t('Optimizer iterations')}
+                    <input type="number" min={1} max={10000} placeholder="100" disabled={!!optionError} value={String(activeOptions.maxiter??'')}
+                      onChange={e=>extraSetting('maxiter',e.target.value===''?'':Number(e.target.value))}/></label>}
+                  {model==='skater_reg'&&scorer!=='attributes'&&<label>{t('Scoring regression')}
+                    <select disabled={!!optionError} value={String(activeOptions.model_family??'')} onChange={e=>extraSetting('model_family',e.target.value)}>
+                      <option value="">{t('Default')}</option><option>spreg</option><option>statsmodels</option>
+                    </select></label>}
                   {model==='probit' && <label>Marginal effects
                     <select id="model-scalem" value={scalem} onChange={e=>setScalem(e.target.value)}>
                       <option value="phimean">Average across observations</option><option value="xmean">At mean covariates</option>
@@ -2101,7 +2301,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     <label>Standard errors
                       <select id="model-robust" value={robust} onChange={e => {
                         setRobust(e.target.value);
-                        if (e.target.value === 'hac') setAk(false);
+                        if(e.target.value)reportFlags({...flags,whiteTest:false});
+                        if(e.target.value==='hac'){setAk(false);setMoran(false);setSpatialTests(false)}
                       }}>
                         <option value="">Classical</option>
                         <option value="white">White</option>
@@ -2110,7 +2311,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                         {iv && !regimes && <option value="spreg_ogmm">spreg OGMM · White covariance</option>}
                       </select>
                     </label>
-                    {robust === 'hac' ? <>
+                    {savedKernel?<p>HAC · {t('Saved matrix (CSR)')}</p>:coordinateKernel ? <>
                       <label>Kernel<select value={kernel.function??'triangular'} onChange={e=>setKernel({...kernel,function:e.target.value})}>
                         {['triangular','quadratic','quartic','gaussian','uniform'].map(k=><option key={k}>{k}</option>)}
                       </select></label>
@@ -2159,6 +2360,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}
+                  {iterative&&!pooledGmm&&Number(updates)>1&&<label>{t('Convergence tolerance')}
+                    <input type="number" min="0" max="1" step="any" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>}
                   {(iterative || regimeUpdates) && Number(updates)>1 && <p>At the iteration limit, GMM reports the last update with a warning. Set return_last to false in JSON options to require convergence.</p>}
                   {(durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && <label>Covariate lag order
                     <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
@@ -2238,23 +2441,16 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     <label>Absolute tolerance<input id="model-epsilon" type="number" step="any" min="0" max="1" placeholder="Automatic" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>
                   </details>}
                   {model==='nslx' && <label className="md-flag"><input type="checkbox" checked={numericVM} onChange={e=>setNumericVM(e.target.checked)}/>BFGS inverse Hessian</label>}
-                  {panel && <label className="md-flag"><input type="checkbox" checked={bsk} onChange={e=>setBSK(e.target.checked)}/>All five BSK tests</label>}
+                  {panel&&<details className="md-diagnostics">
+                    <summary>{t('Diagnostics')} <span>{[spatialTests,bsk,hausman].filter(Boolean).length||null}</span></summary>
+                    <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>
+                      <span>{t('Panel LM tests')}<small>{t('Check for spatial lag and spatial error dependence.')}</small></span></label>
+                    {['panel_re','panel_lag_re','panel_error_re'].includes(model)&&<label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>
+                      <span>{t('Hausman test')}<small>{t('Compare fixed and random effects estimates.')}</small></span></label>}
+                    <label className="md-flag"><input type="checkbox" checked={bsk} onChange={e=>setBSK(e.target.checked)}/>
+                      <span>{t('All five BSK tests')}<small>{t('Test for random effects and spatial dependence.')}</small></span></label>
+                  </details>}
                   {pooledGmm && <label className="md-flag"><input type="checkbox" checked={step1c} onChange={e=>setStep1c(e.target.checked)}/>GMM step 1c</label>}
-                  {needsGraph && <label>
-                    Weights File
-                    <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
-                      {restored?.csr&&<option value="csr">Saved matrix (CSR)</option>}
-                      {Object.entries(choices)
-                        .filter(
-                          ([w]) => (w !== 'active' || data.hasWeights) && (w !== 'none' || model === 'ols')
-                        )
-                        .map(([w, label]) => (
-                          <option key={w} value={w}>
-                            {label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>}
                   {model==='wls' && (Array.isArray(observation)?<p>Saved observation weights ({observation.length})</p>:
                     <label>Observation weights{fieldSelect('observation-weights','Observation weights',observation,setObservation,names)}</label>)}
                   {['panel_pool','wls'].includes(model)&&<label className="md-flag"><input type="checkbox" checked={robust==='white'} onChange={e=>setRobust(e.target.checked?'white':'')}/>White standard errors</label>}
@@ -2265,26 +2461,26 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                       <option value="original">Original values</option>
                       <option value="binary">Binary</option>
                     </select></label>}
-                  <details><summary>Advanced settings</summary>
-                    <label>JSON options including {extraKeys.join(', ')}
-                      <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
+                  <details className="md-advanced">
+                    <summary>{t('Advanced settings')}</summary>
+                    <label>JSON
+                      <textarea aria-label="Advanced settings JSON" rows={4} spellCheck={false} value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
+                    <details><summary>{t('Available JSON keys')}</summary><code>{extraKeys.join(', ')}</code></details>
                   </details>
                   {model==='panel_error_re_legacy'&&<p>{activeOptions.legacy_state?'Using the archived optimizer and eigenbasis.':activeOptions.legacy_spectrum?'Refitting with the saved graph spectrum.':'Legacy spectral fit. Optimizer and eigenbasis may differ from older software.'}</p>}
                   <RegressionTools config={config} run={run} hasWeights={data.hasWeights}/>
-                  <p>
-                    {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +
-                        (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +
-                        (spatialPanel && !pooledGmm && !randomGmm ? ' Sparse ML is subject to graph fill and work limits.' : '')
-                      : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
+                  {spatialPanel&&<p>{t('Each period must have the same neighbors for each unit.')}</p>}
+                  {!panel&&<p>
+                    {model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
                       : model === 'nslx' ? 'Use distinct coordinates. Checked covariates get a positive distance decay parameter.'
                       : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'
                       : model === 'slx' ? 'All covariates enter the model. Checked covariates also enter as row-standardized spatial lags.'
                       : requiredIV ? 'Choose at least one endogenous variable and at least as many excluded instruments.'
                       : spatialIV ? 'The spatial lag of the outcome and instruments from lagged covariates are added automatically. Additional variables are optional.'
                       : gmm ? 'Estimate spatially correlated errors with GMM. Row-standardized weights are required.'
-                      : 'Maximum likelihood · Use FULL for directed weights with no isolates.'}
-                  </p>
+                      : offerML?'Maximum likelihood · Use FULL for directed weights with no isolates.':''}
+                  </p>}
                 </>
               ) : (
                 <>
@@ -2336,10 +2532,12 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
               )}
             </div>
             <div className="md-submit">
+              {reg&&<div role="status" className="md-required">{incomplete?t(incomplete):
+                <span className="reg-preview">{labelFor(previewY!)} ~ 1{terms.map(v=>' + '+v).join('')}</span>}</div>}
               <button type="button" id="model-reset" onClick={reset}>
                 {t('Reset')}
               </button>
-              <button type="submit" id="model-run" disabled={!x.length}>
+              <button type="submit" id="model-run" disabled={!x.length||!!incomplete}>
                 {t(busy ? 'Calculating…' : 'Run')}
               </button>
               {isPartition&&!!data.geometry?.length&&<button type="submit" id="model-publish" disabled={!x.length||!output[0].trim()}>
@@ -2348,8 +2546,11 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
             </div>
           </fieldset>
         </form>
+        {reg&&<RegressionSplitter key={String(!!latest)}/>}
         <div className="md-report" ref={rhs}>
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{t(error)}</p>}
+          {latest?.history&&<RegressionOutputs reports={latest.history.reports} items={latest.history.items}
+            changed={!!changed} run={run} data={data} epoch={epoch}/>}
           {latest ? (
             <Output
               {...{ epoch,labelFor,onPreview, onCancel }}
@@ -2367,9 +2568,21 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
             <>
               <div className="md-line">
                 <strong>{t('Input preview')}</strong>
+                {wide&&<select id="model-preview-period" aria-label={t('Period')} value={period?previewPeriod:0}
+                  onChange={e=>viewPeriod(+e.target.value)}>
+                  <option value={0}>{t('Period')} 1 · {y}</option>
+                  {wideRows.map((row,i)=><option value={i+1} key={i} disabled={!periodReady(row)}>
+                    {t('Period')} {i+2} · {row.outcome||'…'}
+                  </option>)}
+                </select>}
               </div>
               <h2>{heading(model,hierarchy,t)}</h2>
-              <p>{reg ? y + ' ~ 1' + x.map((v: string) => ' + ' + v).join('') : x.join(' · ')}</p>
+              {reg&&!preview?<div className="md-input-guide">
+                <p><b>Y</b>{previewY?labelFor(previewY):t('Choose the dependent variable (Y).')}</p>
+                <p><b>X</b>{t('Add at least one predictor (X).')}</p>
+                {needsGraph&&<p><b>W</b>{weights!=='none'?t(choices[weights as keyof typeof choices]??weights):
+                  t(model==='ols'?'Choose weights to include spatial diagnostics.':'Select spatial weights for this model.')}</p>}
+              </div>:<p>{reg?labelFor(previewY!)+' ~ 1'+terms.map(v=>' + '+v).join(''):x.join(' · ')}</p>}
               {preview && (
                 <Marks
                   {...{ onPreview, onCancel }}
@@ -2383,7 +2596,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                   chartId="model-preview"
                 />
               )}
-              <h3>Variables</h3>
+              {(!reg||previewY)&&<>
+              <h3>{t('Variables')}</h3>
               <section className="md-scroll">
                 <table>
                   <thead>
@@ -2395,13 +2609,13 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
                     </tr>
                   </thead>
                   <tbody>
-                    {(reg && y ? [y, ...x] : x).map(v => {
+                    {(reg && previewY ? [previewY,...previewX] : x).map(v => {
                       const col = data.columns[v],
                         bounds = box(col),
                         n = col.filter(Number.isFinite).length;
                       return (
                         <tr key={v}>
-                          <td>{v}</td>
+                          <td>{labelFor(v)}</td>
                           <td>{n ? fmt(bounds[0]) : '—'}</td>
                           <td>{n ? fmt(bounds[1]) : '—'}</td>
                           <td>{col.length - n}</td>
@@ -2414,8 +2628,9 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
               <p>
                 {x.length
                   ? 'Run uses all observations. Brush the plot to locate rows in linked views.'
-                  : 'Choose at least one variable to run.'}
+                  : reg?'':'Choose at least one variable to run.'}
               </p>
+              </>}
             </>
           )}
         </div>

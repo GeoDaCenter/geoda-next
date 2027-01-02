@@ -31,8 +31,7 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
   const reg = kind === 'regression',
     cluster = kind === 'kmeans' || kind === 'ward';
   if(reg){
-    await wait(()=>q('[data-reg-advanced],#model-method'),'regression controls');
-    q('[data-reg-advanced]')?.click();
+    await wait(()=>q('#model-method'),'regression controls');
   }
   if (action === 'translate') {
     const node = q(reg || cluster ? '#model-chart' : 'canvas[data-layer=fallback]');

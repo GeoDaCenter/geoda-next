@@ -7,6 +7,59 @@ WebAssembly in Web. Python builds reference inputs and evaluates spreg
 in the development tests. No Python interpreter is needed to fit a model,
 restore a saved regression or export its results.
 
+## Choose and compare models
+
+Open **Oaxaca Development** and choose **Regression → Regression**.
+
+1. Type `ppov_20` in the variable filter and press Enter to assign it as Y.
+   Add `ALTID` and `peduc_20` as X in that order. The **Y** button beside any
+   variable replaces the outcome. Click a predictor again to remove it.
+2. Select **Queen** spatial weights and run **OLS**. Review the lag and error
+   tests in the diagnostic table beside the settings.
+   Without weights you can still fit OLS.
+3. Switch to **SLX**. Leave the order at 1 and uncheck `ALTID` under **Spatially lagged covariates**.
+   Check the preview for `ppov_20 ~ 1 + ALTID + peduc_20 + W(peduc_20)`.
+   Both predictors enter directly. The coefficient of the single lagged term
+   should be about 0.357704. Keep at least one lag or choose **OLS**.
+4. Compare **Spatial Lag** (neighboring outcomes) and **Spatial Error**
+   (correlated errors). Y, X and weights stay in place. Each run adds to the
+   report history. Use the diagnostics together with the research question
+   to decide which specification is appropriate.
+
+For the statistical background, see PySAL’s [specification tests](https://pysal.org/spreg/notebooks/9_specification_tests.html)
+and [SLX tutorial](https://pysal.org/spreg/notebooks/12_estimating_slx.html).
+
+Use **All models** to browse by family or search by name or identifier, such
+as `gm_lag`. **Regimes** adds a grouping variable to compatible models.
+**Show inference options** exposes robust standard errors and diagnostic settings
+for OLS. HAC requires two coordinate fields and a positive bandwidth.
+All 48 models open in **Model settings**. Changing the model keeps Y, X
+and the chosen weights. Model-specific controls appear below the variables.
+Use **Hide Parameters** to give results more space and **Parameters** to edit the fit.
+
+### Configure a panel regression
+
+Drag the divider between **Model settings** and **Input preview**. The editor
+remembers the size. Double-click the divider to reset it. With keyboard focus
+on the divider, use the arrow keys to resize or Enter to reset.
+
+For **Panel · Random effects** on Oaxaca, use **Wide** because each row is a
+municipality. Choose `ppov_10` as Y and `peduc_10` as X for period 1. Match
+`ppov_20` and `peduc_20` in period 2. Use the period selector above the chart
+to check both pairs. Run fits all 570 municipalities across both periods.
+
+For **Long** data, select the unit identifier and time field. Each combination
+of unit and period must appear once. Expand **Diagnostics** to choose tests.
+
+### Save results
+
+**Save to Table** offers predicted values and residuals, or region membership
+for SKATER. For spatial lag and combo fits the predicted value is the
+structural prediction (`predy`). The optional prediction error uses the
+reduced form (`e_pred`). **Regression Report** opens the last ten reports.
+**Save report history** exports them together. **Save to File** exports the
+current result. Saved classic and spreg fits reopen in the same panel.
+
 ## Saving and reopening a regression
 
 Run the model and leave the regression window open when saving the project.

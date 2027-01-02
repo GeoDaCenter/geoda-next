@@ -71,8 +71,7 @@ async function inspectSpaceTimeRegression(y,x,link){
     el.dispatchEvent(new Event('change',{bubbles:true}));await pause();
     if(Array.from(el.selectedOptions).length!==values.length)throw Error('OLS inputs '+s);
   }
-  await wait(()=>q('[data-reg-advanced]')||q('#model-method'));
-  q('[data-reg-advanced]')?.click();
+  await wait(()=>q('#model-method'));
   await set('#model-method',['ols']);
   await set('#model-weights',['none']);
   await set('#model-y',[y]);

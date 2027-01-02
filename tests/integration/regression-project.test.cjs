@@ -315,3 +315,61 @@ test('version 10 preserves previous explicit eps refits and separates labels fro
     assert.throws(()=>saveRegression(JSON.parse(JSON.stringify(s))),key);
   }
 });
+
+const {spregDefaults,spregFields,spregRequest}=require('../../apps/shared/spreg.ts');
+test('Spreg follows physical columns and distinguishes all, selected and empty SLX masks',()=>{
+  const fields=['outcome','rate,2020','rate,2021'];
+  const defaults={...spregDefaults(),order:1};
+  const spec=(s,names=fields,weights='rook')=>spregRequest(spregFields(s,names),names,weights,72);
+  assert.deepEqual(spec(defaults).spec.options.slx_vars,[true,true]);
+  const edited={...defaults,lagged:['rate,2021']};
+  const first=spec(edited).spec;
+  assert.deepEqual(first.options.slx_vars,[false,true]);
+  assert.deepEqual(restoreRegression(saveRegression(first)),first);
+  assert.deepEqual(spec(edited,['outcome','rate,2021','new','rate,2020']).spec.options.slx_vars,[true,false,false]);
+  const none=spec(edited,['outcome','rate,2020'],'none');
+  assert.ok(none.warning);
+  assert.equal(none.spec.model,'ols');
+  assert.equal(none.spec.options.slx_vars,undefined);
+  assert.equal(none.spec.options.slx_lags,undefined);
+  assert.ok(spec(edited,fields,'none').error);
+});
+
+test('Spreg gates model-specific inputs and removes fields reassigned to X',()=>{
+  const fields=['y','a','b'];
+  const request=s=>spregRequest(s,fields,'none',72);
+  assert.equal(request(spregDefaults()).spec.weights,'none');
+  assert.ok(request({...spregDefaults(),spatial:true}).error);
+  assert.ok(request(spregDefaults('gm_lag')).error);
+  assert.ok(request(spregDefaults('ols_regimes')).error);
+  assert.ok(request(spregDefaults('nslx')).error);
+  const tsls={...spregDefaults('tsls_regimes'),regime:'g',yend:['end'],q:['z']};
+  assert.deepEqual(restoreRegression(saveRegression(request(tsls).spec)),request(tsls).spec);
+  for(const f of ['g','end','z'])assert.ok(request(spregFields(tsls,[...fields,f])).error);
+  const hac={...spregDefaults(),robust:'hac',east:'east',north:'north',bandwidth:'2'};
+  assert.deepEqual(request(hac).spec.options.kernel,{x:'east',y:'north',bandwidth:2});
+  assert.ok(request({...hac,bandwidth:''}).error);
+});
+
+test('the searchable regression catalog lists every supported model exactly once',()=>{
+  const {modelGroups,modelNames,matchingModels}=require('../../apps/shared/regressionCatalog.ts');
+  const ids=modelGroups.flatMap(g=>g.models);
+  assert.deepEqual(ids.sort(),[...models].sort());
+  for(const id of ids){
+    assert.ok(modelNames[id]);
+    assert.ok(matchingModels(id,'',s=>s).some(g=>g.models.includes(id)));
+  }
+  assert.deepEqual(matchingModels('fixed effects','Panel data',s=>s).flatMap(g=>g.models),
+    ['panel_fe','panel_lag_fe','panel_error_fe']);
+  assert.deepEqual(matchingModels('OLS','Spatial regression',s=>s),[]);
+});
+
+test('panel layout requires distinct identifiers or a complete set of unique wide columns',()=>{
+  const {panelLayoutIssue}=require('../../apps/shared/panelLayout.ts');
+  for(const layout of [{},{time:'year'},{unit:'unit'},{unit:'id',time:'id'},
+    {wide:{y:['y1',''],x:[['x1','x2']]}},{wide:{y:['y1','y2'],x:[['x1','y1']]}}])
+    assert.ok(panelLayoutIssue(layout));
+  for(const layout of [{unit:'unit',time:'year'},{time:'year',key_time_suffix:true},
+    {wide:{y:['y1','y2'],x:[['x1','x2']]}}])
+    assert.equal(panelLayoutIssue(layout),'');
+});

@@ -4,12 +4,14 @@ import React,{useState} from 'react';
 // Keep the candidate order stable. The numbers show the order passed to the
 // analysis, including presets and any explicit coefficient reordering.
 import {usePlotText} from "./locale.tsx";
-export function VariablePicker({id,title='Select Variables',columns,fields,onChange,labelFor=(name: string)=>name,min=1,max=32}: {
+export function VariablePicker({id,title='Select Variables',columns,fields,onChange,onDependent,hint,labelFor=(name: string)=>name,min=1,max=32}: {
   id?: string;
   title?: string;
   columns: string[];
   fields: string[];
   onChange: (v: string[]) => void;
+  onDependent?: (name:string)=>void;
+  hint?:string;
   labelFor?: (v: string) => string;
   min?: number;
   max?: number;
@@ -43,6 +45,7 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
   }
   function change(next: string[]){
     setOverflow(false);if(!next.length)focus(false);
+    if(onDependent&&filter)search('');
     onChange(next);
   }
   return <div id={id} className="variable-picker" role="group" aria-label={t(title)}>
@@ -55,7 +58,12 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
     <div className="vp-box">
       {columns.length>8&&<input type="search" aria-label={t('Filter variables')} placeholder={t('Filter variables')}
         value={filter} onChange={e=>{anchor.current=null;search(e.target.value)}}
-        onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}/>}
+        onKeyDown={e=>{
+          if(e.key!=='Enter')return;
+          e.preventDefault();
+          const match=visible[0];
+          if(onDependent&&visible.length===1&&match&&(!full||index.has(match)))toggle(match,false);
+        }}/>}
       <div className="vp-switch">
         <button type="button" aria-pressed={!selected} onClick={()=>focus(false)}>{t('All')} ({columns.length})</button>
         <button type="button" aria-pressed={selected} disabled={!fields.length}
@@ -64,7 +72,7 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
       <div className="vp-list" key={selected?'chosen':'all'}>
         {visible.map((name: string)=>{
           const chosen=index.has(name),label=labelFor(name);
-          return <label key={name} className="vp-row" data-chosen={chosen} title={label}>
+          const field=<label key={name} className="vp-row" data-chosen={chosen} title={label}>
             <input type="checkbox" value={name} data-candidate="" data-variable={index.get(name)}
               aria-label={label} checked={chosen} disabled={!chosen&&full}
               onChange={e=>toggle(name,(e.nativeEvent as MouseEvent).shiftKey)}
@@ -75,20 +83,24 @@ export function VariablePicker({id,title='Select Variables',columns,fields,onCha
                 const target=visible[visible.indexOf(name)+step];
                 if(target===undefined||!range(name,target))return;
                 anchor.current??=name;
-                const row=e.currentTarget.closest('.vp-row')!;
+                const row=e.currentTarget.closest(onDependent?'.vp-assignment':'.vp-row')!;
                 (step<0?row.previousElementSibling:row.nextElementSibling)?.querySelector('input')?.focus();
               }}/>
-            <span>{label}</span>
+            <span data-field={onDependent?name:undefined}>{label}</span>
             {chosen&&<b aria-hidden="true">{index.get(name)!+1}</b>}
-          </label>
+          </label>;
+          return onDependent?<div className="vp-assignment" key={name}>{field}
+            <button type="button" title={t('Dependent Variable')+' · '+label} data-y={name}
+              onClick={()=>{search('');onDependent(name)}}>Y</button>
+          </div>:field;
         })}
         {!visible.length&&<div className="vp-empty">{t(columns.length?'No matching variables':'No eligible variables')}</div>}
       </div>
     </div>
     <div className="vp-hint" aria-live="polite">
-      {overflow?t('Select at most {max} variables.').replace('{max}',String(max)):fields.length<min?t('Select at least {min} variables.').replace('{min}',String(min)):
+      {overflow?t('Select at most {max} variables.').replace('{max}',String(max)):hint&&!full?hint:fields.length<min?t('Select at least {min} variables.').replace('{min}',String(min)):
        t(full?'Limit reached. Uncheck a variable to add another.':'Click again to deselect.')}
-      {!selected&&!full&&max>1&&<> {t('Shift-click or use Shift + ↑/↓ to select a range.')}</>}
+      {!hint&&!selected&&!full&&max>1&&<> {t('Shift-click or use Shift + ↑/↓ to select a range.')}</>}
     </div>
   </div>;
 }

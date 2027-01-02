@@ -16,8 +16,8 @@ async function controls(kind){
   const check=(ok,step)=>{if(!ok)throw Error(kind+' '+step)};
   const click=async el=>{check(el&&!el.disabled,'missing or disabled control');el.click();await tick()};
   if(kind==='regression'){
-    await wait(()=>document.querySelector('[data-reg-advanced]'));
-    await click(document.querySelector('[data-reg-advanced]'));
+    await wait(()=>document.querySelector('#model-method'));
+    await click(q('[data-y]'));
   }
   if(kind==='pam'){
     const input=()=>document.querySelector('[aria-label="Input Variables"]');
@@ -30,7 +30,7 @@ async function controls(kind){
   const row=name=>candidates().find(c=>c.value===name).closest('label');
   check(new Set(candidates().map(c=>c.value)).size===n,'duplicate candidate');
   if(kind==='regression')check(!candidates().some(c=>c.value===document.querySelector('#model-y').value),'dependent variable');
-  if(['colocation','pca','mds','tsne','kmeans','kmedians','pam','spectral','azp','maxp'].includes(kind))check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
+  if(['regression','colocation','pca','mds','tsne','kmeans','kmedians','pam','spectral','azp','maxp'].includes(kind))check(!chosen().length&&q('[data-clear-variables]').disabled,'choose comparable codes before mapping');
   else await click(q('[data-clear-variables]'));
   check(!chosen().length&&submit().disabled,'empty selection');
   const cap={pca:32,regression:16,scmeans:30}[kind];

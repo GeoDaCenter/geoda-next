@@ -12,7 +12,7 @@
 | Import data, add layers or exchange a project | [Projects and formats](projects.en.md) · [SQL and spatial files](m13-spatial-sql.en.md) · [Calculator and joins](m14-data-management.en.md) |
 | Style a map or automate the workspace | [Maps, MCP and WebMCP](map-tools.en.md) |
 | Construct weights and interpret a cluster map | [Moran’s I and LISA](spatial.en.md) |
-| Fit models and compare groups | [Chicago walkthrough](models.en.md) · [Regression acceptance](regression-acceptance.md) |
+| Fit models and compare groups | [Chicago walkthrough](models.en.md) · [Compare OLS and spatial models](regression-acceptance.md#choose-and-compare-models) · [Regression acceptance](regression-acceptance.md) |
 
 ## Teach or reproduce an example
 
@@ -26,7 +26,7 @@ The [textbook index](textbook.en.md) connects 161 exercises in 33 chapters to th
 
 ## Develop and verify
 
-Read the [architecture](architecture.en.md), [selection contracts](interfaces.en.md) and [TypeScript guide](typescript.md) before modifying shared behavior. Use the [feature inventory](coverage.en.md) and [classic comparison procedure](classic-development.en.md) to identify a reproducible test.
+Read the [architecture](architecture.en.md), [selection contracts](interfaces.en.md) and [TypeScript guide](typescript.md) before modifying shared behavior. Use the [feature inventory](coverage.en.md) and [classic comparison procedure](classic-development.en.md) to identify a reproducible test. See [Publishing the web app](web-release.md) for release checks.
 
 | Regression topic | Reference |
 |---|---|

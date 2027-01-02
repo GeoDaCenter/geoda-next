@@ -14,7 +14,9 @@ async function runRegressionReport({menu,toolbar,call,drive,capture,exportFormat
   await drive('study',async()=>{
     document.querySelector('[data-reg-flag=whiteTest]').click();
     await new Promise(r=>setTimeout(r,30));
-    document.querySelector('#reg-run').click();
+    document.querySelector('#model-run').click();
+    for(let i=0;i<400&&!document.querySelector('#reg-table:enabled');i++)await new Promise(r=>setTimeout(r,25));
+    document.querySelector('[data-report]').click();
   },'reg331');
   await wait(async()=>(await state()).windows.some(w=>w.role==='regressionReport'&&w.ready));
   const {reportText,reportCount}=await rows({report:true});
