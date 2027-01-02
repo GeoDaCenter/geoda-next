@@ -45,15 +45,28 @@ for(const k of Object.keys(areas)){
   same(web,areas[k]);
   assert.equal(mapLayout(web).areas.length,77);
 }
+const mapped=method=>send({op:'study',epoch,spec:{model:'geometry',method,options:{
+  epsg:32616,mapOverlay:true
+}}}).result;
+const meanMap=mapped('mean');
+same(meanMap.points,areas.mean.points);
+same(meanMap.outlines,areas.mean.outlines);
 const slots=[0,5,32];
 send({op:'recover',epoch,slots});
 const edit=(method,name)=>send({op:'applydata',epoch,edit:{name,shape:{kind:'derived',method,epsg:32616}}});
+const overlay=send({op:'study',epoch,spec:{model:'geometry',method:'tree',options:{
+  epsg:32616,center:'mean',trace:true,mapOverlay:true
+}}}).result;
+same(overlay.points,areas.mean.points);
+same(overlay.mapPoints,meanMap.mapPoints);
+assert.equal(overlay.outlines,undefined);
 const pins=edit('mean','ChicagoCCA Mean Centers');
 epoch=pins.epoch;
 assert.deepEqual(pins.scene.keys,keys);
 const selected=()=>Array.from(new Uint32Array(w.memory.buffer,w.selected_slots_ptr(),w.selected_slots_len()));
 assert.deepEqual(selected(),slots);
 const fields=send({op:'study',epoch,spec:{model:'data',geometry:true}}).result;
+same(overlay.mapPoints,fields.geometry.map(f=>f.coordinates),1e-8);
 const pointFile=join(root,'geometry-points.geojson');
 const input=JSON.parse(geo);
 input.features.forEach((f,i)=>{f.geometry=fields.geometry[i];});
@@ -76,7 +89,13 @@ for(let i=1;i<rows.length;i+=2){
 assert.throws(()=>gwt(tree,'test','missing'));
 assert.throws(()=>gwt({...tree,edges:tree.edges.slice(1)},'test',id));
 assert.equal(mapLayout(cells).cells.length,77);
+const cellMap=mapped('thiessen');
+same(cellMap.rings,cells.rings);
+same(cellMap.mapPoints,fields.geometry.map(f=>f.coordinates),1e-8);
 const tiles=edit('thiessen','Thiessen');
+epoch=tiles.epoch;
+const savedCells=send({op:'study',epoch,spec:{model:'data',geometry:true}}).result;
+same(cellMap.mapRings,savedCells.geometry.map(f=>f.type==='MultiPolygon'?f.coordinates[0][0]:f.coordinates[0]),1e-8);
 assert.deepEqual(tiles.scene.keys,keys);
 assert.deepEqual(selected(),slots);
 const values={keys,mean:areas.mean.points,centroid:areas.centroid.points,sites:tree.points,

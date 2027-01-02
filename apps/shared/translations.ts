@@ -1,5 +1,6 @@
 // Only static UI strings belong here. Project fields, custom profiles and
 // sample names pass through untouched, even if they match a dictionary key.
+import {derivedMethod,derivedTitle} from './classicMaps.ts';
 import maps from './maps.zh.json' with {type:'json'};
 import plots from './plots.zh.json' with {type:'json'};
 
@@ -22,6 +23,11 @@ function studyTitle(item: CaptionItem,labels: Record<string,string>,t: Translate
   const view=item.settings??item.savedView;
   const kind=view?.kind??item.kind;
   const fields=view?.fields;
+  const method=derivedMethod({kind,savedView:{options:view?.options??{}}});
+  if(kind==='mapView'&&(view?.options?.prim||method)){
+    const title=t(method?derivedTitle(method):labels.tree??'Minimum Spanning Tree');
+    return view?.options?.style==='themeless'||!fields?.length?title:title+' · '+fields[0];
+  }
   const name=kind==='mapView'?'Map':kind==='movie'&&fields?.length!==2?'Animation':labels[kind]??kind;
   if(kind==='weights22'){
     const {weightsName,connectivity}=view?.options??{};

@@ -64,6 +64,8 @@ function FloatingView({ item, focus, close, z, ...props }: {
   const [caption,describe]=useState<string|undefined>(item.savedView?.fields.join(' × '));
   const version=item.version??0;
   const map=item.kind==='mapView';
+  const options=(item.settings??item.savedView)?.options;
+  const geometryMap=map&&!!(options?.prim||options?.derived);
   const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
   const player=item.kind==='timePlayer';
   const minWidth=player?412:animation?385:item.output?350:(item.restoredRect??item.savedView?.rect)?studyWidth(item.kind,660):map?360:660;
@@ -145,9 +147,9 @@ function FloatingView({ item, focus, close, z, ...props }: {
       }}
     >
       <div className="handle" data-window-header="">
-        <strong>{animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
+        <strong>{geometryMap?studyTitle(item,labels,t):animation?t('Animation'):map?t('Map'):item.output?.renderer==='lisa'?t('Linked Map'):item.output?.title??t(labels[item.kind])}</strong>{' '}
         <span>
-          {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
+          {!geometryMap&&caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} {t('selected')}
         </span>
         <button type="button" title={t(hidden?'Restore':'Minimize')} aria-label={t(hidden?'Restore':'Minimize')} onClick={()=>hidden?item.reveal!():item.minimize!()}>
           {hidden ? '□' : '−'}
@@ -442,7 +444,9 @@ export function Studies({ files,snapshot,automation,restored=[],state, query, se
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
   },[disabled]);
-  function open(kind: string, facet?: unknown, savedView?: SavedStudy) {
+  function open(kind: string, facet?: unknown, savedView?: SavedStudy):void {
+    const map=classicMaps.geometryMap(kind,facet);
+    if(map)return open('mapView',map);
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
     if(kind==='table-encode')return onEncode();

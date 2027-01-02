@@ -71,8 +71,8 @@ const Offline=React.memo(function Offline({tiles}: {tiles:WindowBaseTiles}){
   </g>;
 });
 
-export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}: {
-  single:boolean; outline?:LegacyRecord; opts?:WindowBaseOpts; state:WindowBaseState; queue:React.RefObject<Promise<void>>;
+export function useWindowBase({single,outline,workingOutline,opts,state,queue,live,viewportExtent,refresh,camera,ratio,overlays}: {
+  single:boolean; outline?:LegacyRecord; workingOutline?:LegacyRecord; opts?:WindowBaseOpts; state:WindowBaseState; queue:React.RefObject<Promise<void>>;
   live:React.RefObject<WindowBaseLive | null | undefined>; viewportExtent?:number[]; refresh:number; camera?:number[]|null; ratio?:number|null; overlays?:boolean;
 }){
   const t=usePlotText();
@@ -88,7 +88,8 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
   const enabled=single&&source!=='none';
   const online=Object.hasOwn(onlineThemes,source);
   const projected=enabled||overlays;
-  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(outline as Parameters<typeof mapLayout>[0],projected),[outline,projected,viewportExtent]);
+  const scene=projected?outline:workingOutline??outline;
+  const layout=useMemo(()=>viewportExtent?{extent:viewportExtent}:mapLayout(scene as Parameters<typeof mapLayout>[0],projected),[scene,projected,viewportExtent]);
   // In an independent map keep geometry in its original layout, but fetch
   // the basemap for the whole displayed rectangle, including wide margins.
   const frameBox=useMemo(()=>{

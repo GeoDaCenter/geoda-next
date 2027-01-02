@@ -1,13 +1,17 @@
-import {isStringList,isList} from './guards.ts';
+import {isStringList,isList,isInteger} from './guards.ts';
 // One contract for geometry exports from the owning map and both tool transports.
 const outputFormats=['geojson','gpkg','shp','gml','csv','dbf','arrow','parquet','kml','ods','sqlite','tab','mif','gdb','postgis'];
 const tableFormats=['gpkg','parquet','arrow','gdb','sqlite','dbf','csv','ods','postgis'];
-function shapePreset(epoch:string|number,{method,filename,format='shp',createProject=false}:Record<string,unknown>){
+export function geometryProjection(epsg:unknown):epsg is number{
+  return isInteger(epsg)&&([4326,3857,3435].includes(epsg)||epsg>=32601&&epsg<=32660||epsg>=32701&&epsg<=32760);
+}
+function shapePreset(epoch:string|number,{method,filename,format='shp',createProject=false,epsg=4326}:Record<string,unknown>){
+  if(!geometryProjection(epsg))throw Error('Choose a valid working projection.');
   if(typeof method!=='string'||typeof format!=='string'||!['mean','centroid','thiessen'].includes(method)||!outputFormats.includes(format)||
      typeof createProject!=='boolean'||typeof filename!=='string'||!filename.trim()||
      filename.trim().startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(filename)||new TextEncoder().encode(filename.trim()).length>200)
     throw Error('Choose a valid shape and file name without a path.');
-  return {type:'save-as',epoch,filename:filename.trim(),shape:{kind:'derived',method,epsg:4326},format,createProject};
+  return {type:'save-as',epoch,filename:filename.trim(),shape:{kind:'derived',method,epsg},format,createProject};
 }
 
 function shapeFields(data: Record<string,unknown>,{xField,yField,duplicateField}: Record<string,unknown>){

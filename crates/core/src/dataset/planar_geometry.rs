@@ -396,10 +396,33 @@ pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Val
         ids.sort_by_key(|(_, v)| v != &ds.keys);
         result["identifiers"] = json!(ids);
     }
+    let overlay = options["mapOverlay"] == true;
+    let geographic = |points: &[Point]| {
+        points
+            .iter()
+            .map(|&xy| longitude_latitude(epsg, xy))
+            .collect::<Result<Vec<_>, _>>()
+    };
     if method == "thiessen" {
         let t = voronoi(&p)?;
+        if overlay && epsg != 4326 {
+            let rings = t
+                .rings
+                .iter()
+                .map(|ring| geographic(ring))
+                .collect::<Result<Vec<_>, _>>()?;
+            result["mapRings"] = json!(rings);
+        }
         result["rings"] = json!(t.rings);
         result["duplicates"] = json!(t.duplicates);
+    }
+    // The regular map owns geographic outlines. Keep working coordinates for
+    // measurements and exports, projecting only the display copy back to WGS84.
+    if overlay && epsg != 4326 {
+        result["mapPoints"] = json!(geographic(&p)?);
+    }
+    if overlay && method == "tree" {
+        return Ok(result);
     }
     if ds
         .geometries

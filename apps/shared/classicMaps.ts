@@ -1,3 +1,4 @@
+import {isRecord,oneOf} from './guards.ts';
 import labels from './category-labels.json' with {type:'json'};
 import maps from './statistical-map-labels.json' with {type:'json'};
 import commands from './commands.json' with {type:'json'};
@@ -17,6 +18,31 @@ function classification(method: keyof typeof labels){
   return {id,label,kind:'mapView',facet:{method}};
 }
 const plain={id:'map-themeless',label:'Themeless Map',kind:'mapView',facet:{method:'themeless'}};
+export type DerivedMap = {method:'mean'|'centroid'|'thiessen';action:'layer'|'fields'|'duplicates'};
+export type DerivedSettings = DerivedMap & {epsg:number;showLayers:boolean};
+
+// The application menu and map context menu share these entry points.
+export function geometryMap(kind:string,action:unknown){
+  if(kind==='tree')return {...plain.facet,prim:true};
+  let derived:DerivedMap;
+  if(kind==='centers'){
+    const command=typeof action==='string'?action:'mean';
+    derived={method:command.startsWith('centroid')?'centroid':'mean',action:command.endsWith('Fields')?'fields':'layer'};
+  }else if(kind==='thiessen'){
+    derived={method:'thiessen',action:action==='duplicates'?'duplicates':'layer'};
+  }else return null;
+  return {...plain.facet,derived};
+}
+
+export function derivedMethod(view:{kind:string;facet?:unknown;savedView?:{options:Record<string,unknown>}|undefined}){
+  if(view.kind!=='mapView')return;
+  const config=view.savedView?.options.derived??(isRecord(view.facet)?view.facet.derived:null);
+  return isRecord(config)&&oneOf(config.method,['mean','centroid','thiessen'])?config.method:undefined;
+}
+
+export function derivedTitle(method:DerivedMap['method']){
+  return method==='mean'?'Mean Centers':method==='centroid'?'Centroids':'Thiessen Polygons';
+}
 const first=(['geoquantile','percentile','box15','box30','stddev','unique'] as const).map(classification);
 const last=(['geojenks','geoequal'] as const).map(classification);
 const types=[plain,...first,...last];

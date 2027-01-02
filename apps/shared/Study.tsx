@@ -28,7 +28,6 @@ import commands from './commands.json';
 import maps from './statistical-map-labels.json';
 import { StatMap } from './StatisticalMap.tsx';
 import geometry from './geometry-actions.json';
-import { GeometryView } from './GeometryView.tsx';
 import { Categories } from './CategoryEditor.tsx';
 export const labels:Record<string,string> = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
@@ -101,7 +100,7 @@ function Content(props: StudyProps) {
   if (Object.hasOwn(commands.Time,props.kind)) return <TimeGroups {...props as React.ComponentProps<typeof TimeGroups>}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props as React.ComponentProps<typeof StatMap>}/>;
   if(props.kind==='categories')return <Categories {...props as React.ComponentProps<typeof Categories>}/>;
-  return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props as React.ComponentProps<typeof GeometryView>} /> : <StatisticalStudy {...props} />;
+  return <StatisticalStudy {...props} />;
 }
 
 function StatisticalStudy({ reportLog, mapReady, outputVersion, record, kind, state, query, send, onClose, owner }: {

@@ -15,7 +15,8 @@ import {plotDimensions} from './ImageDimensions.tsx';
 import {freezeMap,layoutImage} from './lisa-layout.ts';
 import {legendBox} from './map-image.ts';
 import {LegendOptions,legendLabel,ink,legendPng} from './MapLegend.tsx';
-import {counts,variableClasses,types} from './classicMaps.ts';
+import {useDerivedGeometry,GeometryMarkers,geometryCoordinates,GeometrySettings} from './GeometryView.tsx';
+import {counts,variableClasses,types,derivedTitle,type DerivedSettings,type DerivedMap} from './classicMaps.ts';
 import {useMapGraph,graphMark} from './LisaConnectivity.tsx';
 import {WindowFrame} from './WindowFrame.tsx';
 import {CoFields,CoDialog} from './CoFields.tsx';
@@ -31,6 +32,8 @@ import {usePlotAlpha} from './PlotTransparency.tsx';
 import {MapColors,useLisaPerimeter} from './LisaAppearance.tsx';
 import {useMatchHeat} from './MatchHeat.tsx';
 import {mapHeatStyle,mapShapeStyle} from './view-state.ts';
+import {workingProjection} from './Projection.tsx';
+import {PrimSettingsPanel,usePrimMap,type PrimSettings} from './PrimTree.tsx';
 import {useShapeLayers} from './ShapeLayers.tsx';
 import {ShapeOptions} from './LisaOptions.tsx';
 import {useWindowBase} from './WindowBase.tsx';
@@ -46,6 +49,7 @@ import {coLegend,coLimit,coField} from './colocation.ts';
 import {moveCategory,transpose} from './legend-order.ts';
 import {compactLegend} from './Theme.tsx';
 import maps from './statistical-map-labels.json';
+import geometry from './geometry-actions.json';
 import {ClassBars} from './ClassFrequencyBars.tsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.tsx';
 import {palette,selectionAlpha,observeMapAlpha,mapAlphaProfile} from './map-palette.ts';
@@ -76,6 +80,9 @@ type StatisticalMapTools = LegacyRecord & {
   network?: ReturnType<typeof useMapGraph>;
   heat?: ReturnType<typeof useMatchHeat>;
   shapes?: ReturnType<typeof useShapeLayers>;
+  tree?: ReturnType<typeof usePrimMap>;
+  derived?: ReturnType<typeof useDerivedGeometry>['data'];
+  centerStroke?: string;
   t: (value: string) => string;
   single?: boolean;
   status?: boolean;
@@ -133,6 +140,8 @@ type StatisticalMapState = CategoryEditorState &
       options: StatisticalMapOpts &
         CoSettings &
         Parameters<typeof useWindowBase>[0]['opts'] & {
+          prim?: PrimSettings;
+          derived?: DerivedSettings;
           camera: number[];
           colors: string[];
           style: string;
@@ -159,7 +168,8 @@ type StatisticalMapState = CategoryEditorState &
         };
     };
 
-    facet: LegacyRecord & {method: string; k: number};
+    activeEpsg?:number;
+    facet: LegacyRecord & {method: string; k: number; prim?:boolean; derived?:DerivedMap};
     mapLayers: StatisticalMapMapLayerItem[];
     selectedSlots: number[];
     rev: number | string;
@@ -302,6 +312,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState<number | string | null>(null);
   const [hovering,showHits]=useState<number[]>([]);
+  const coordinateIndex=selected.size===1?selected.values().next().value??0:0;
   const points=useMemo(()=>tools?.single&&!areas?pointPicker(locations):null,[tools?.single,locations,areas]);
   function mapHits(point: number[]){
     const svg=navigation!.ref.current as SVGSVGElement;
@@ -316,7 +327,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     const svg=e.currentTarget,m=(svg as SVGGraphicsElement).getScreenCTM();
     if(!m)return;
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
-    const hits=points?points([p.x,p.y],m.a,true):document.elementsFromPoint(e.clientX,e.clientY)
+    const node=e.target instanceof SVGElement&&e.target.hasAttribute('data-center-marker')?e.target.dataset.slot:undefined;
+    const hits=node!=null?[+node]:points?points([p.x,p.y],m.a,true):document.elementsFromPoint(e.clientX,e.clientY)
       .filter((el): el is SVGElement=>el instanceof SVGElement && el.ownerSVGElement===svg&&el.hasAttribute('data-slot')).map(el=>Number(el.dataset.slot)).sort((a,b)=>a-b);
     if(hits.length===hovering.length&&hits.every((s,i)=>s===hovering[i]))return;
     showHits(hits);
@@ -324,7 +336,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     network?.inspect?.(hits.length===1?hits[0]:null);
   }
   function clickMap(point: number[],slot: unknown,mode: string){
-    const hits=mapHits(point);
+    // A mean center can fall outside its polygon. Give the marker priority.
+    const hits=(tools?.tree||tools?.derived)&&slot!=null?[Number(slot)]:mapHits(point);
     return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
   }
   React.useLayoutEffect(()=>{
@@ -337,7 +350,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   });
   const hitTest=tools?.single?containsCenter:inside;
   const {bind,overlay}=useBrush(layout,
-    (box: number[])=>radius?cartogramHits(layout as {locations: [number,number][]; radius: number[]},box,links.shape):locations.flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
+    (box: number[])=>radius?cartogramHits(layout as {locations: [number,number][]; radius: number[]},box,links.shape):(tools?.tree?.locations??locations).flatMap((p: [number,number],i: number)=>hitTest(box,p,links.shape)?[i]:[]),
     radius||tools?.single?{...links,circleSelection:true}:links,
     radius?([x,y]: number[],slot: unknown,mode: string)=>{
       const hits=cartogramHits(layout as {locations: [number,number][]; radius: number[]},[x,y,x,y],'circle');
@@ -458,19 +471,23 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
       }} close={()=>setEditing(null)}/>}
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} onPointerMoveCapture={tools?.single?mapHover:undefined}
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg ref={surface} className={tools?.tree||tools?.derived?'shape-map':undefined} onPointerMoveCapture={tools?.single?mapHover:undefined}
       onPointerLeave={tools?.single?()=>{showHits([]);inspect(null);network?.inspect?.(null)}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {stack?.below.map((item: StatisticalMapBelowItem)=>item.artwork)}
       {!tools?.heat?.top&&tools?.heat?.circles}
+      {!areas&&tools?.tree?.overlay}
       {stack?.visible!==false&&locations.map(([cx,cy]: number[],i: number)=>{
         const hit=selected.has(i),props=graphMark(network?.graph,i,selected,{'data-slot':i,fillOpacity:stack?(backdrop!.opacity??1)*stack.opacity:backdrop?.opacity,opacity:selected.size?(hit?chosenAlpha:otherAlpha)/255:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>{inspect(i);network?.inspect?.(i)},onPointerLeave:()=>{inspect(null);network?.inspect?.(null)},
           stroke:visual?(visual.outlines?stroke(classes[i]):'none'):areas?'#657e8a':radius?'#475d7180':'#fff',vectorEffect:tools?.single?'non-scaling-stroke':undefined,strokeWidth:(areas||radius) ? .55 : .95});
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
-          <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
+          <circle key={i} data-id={tools?.tree||tools?.derived?keys[i]:undefined} cx={cx} cy={cy} r={radius?radius[i]:3/(tools?.zoom??1)} {...props}/>;
       })}
       {stack?.visible!==false&&!network?.graph?.hidden&&border?.artwork}
+      {areas&&tools?.tree?.overlay}
+      {areas&&tools?.derived&&stack?.visible!==false&&!network?.graph?.hidden&&<GeometryMarkers data={tools.derived} {...{locations,selected}}
+        stroke={tools.centerStroke} zoom={tools.zoom??1}/>}
       {tools?.heat?.top&&tools.heat.circles}{tools?.shapes?.overlay}{network?.graph?.artwork}{stack?.above.map((item: StatisticalMapAboveItem)=>item.artwork)}{overlay}{navigationOverlay}
     </svg>}
     <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
@@ -498,7 +515,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     </Dock>
     {tools?.single&&tools.status&&typeof hover!=='string'&&<MapStatus {...{keys,selected,hover,hovering,t}}
       neighbors={network?.graph?.adjacency}
-      value={hover==null||method==='themeless'?'':values?t(format(values[hover])):labelFor(classes[hover])}/>}
+      idleDetail={tools.derived&&'ID '+keys[coordinateIndex]+' · '+geometryCoordinates(tools.derived,coordinateIndex)}
+      value={hover==null?'':[method==='themeless'?'':values?t(format(values[hover])):labelFor(classes[hover]),tools.tree?.coordinates(hover),tools.derived&&geometryCoordinates(tools.derived,hover)].filter(Boolean).join(' · ')}/>}
     {style.cartogram&&tools?.status&&<footer className="cart-status">
       {selected.size.toLocaleString()} / {keys.length.toLocaleString()} {t('selected')}
       {typeof hover==='number'&&Number.isInteger(hover)&&<> · #{hover+1} ({format(values[hover])}, {format(style.values[hover])})</>}
@@ -744,7 +762,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every((f: string)=>columns.includes(f)));
   const [colors,paint]=useState<Record<number,string>>(opts?.colors||{});
   const [setup,setupCo]=useState(match&&!state.savedView);
-  const [showSettings,toggleSettings]=useState(opts?.showSettings??movie);
+  const [prim,configurePrim]=useState<PrimSettings|undefined>(()=>opts?.prim??(single&&state.facet?.prim?
+    {epsg:workingProjection(state.name,state.activeEpsg),root:0,center:'centroid'}:undefined));
+  const [derived,configureDerived]=useState<DerivedSettings|undefined>(()=>opts?.derived??(single&&state.facet?.derived?
+    {...state.facet.derived,epsg:workingProjection(state.name,state.activeEpsg),showLayers:true}:undefined));
+  const preview=useDerivedGeometry(derived,meta.keys,state.epoch,query);
+  const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||!!prim||!!derived));
   const [co,configureCo]=useState<CoSettings|null>(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
@@ -799,19 +822,28 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef<StatisticalMapLive | null>(undefined),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const [shape,setShape]=useState(opts?.shape??'rectangle');
-  const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(opts) as Parameters<typeof useShapeLayers>[0]['display']);
+  const [shapeStyle,setShapeStyle]=useState(()=>mapShapeStyle(
+    opts??(prim?{spanningTree:true,treeColor:'#354c89'}:undefined)
+  ) as Parameters<typeof useShapeLayers>[0]['display']);
   const [status,showStatus]=useState(opts?.status??true);
   const [saveSelection,promptSelection]=useState(false);
   const [camera,moveCamera]=useState(opts?.camera??[.5,.5,1]);
   const [ratio,resizeMap]=useState<number | null>(null);
   const [refresh,redraw]=useState(0);
-  const backdrop=useWindowBase({single,outline,opts,state,queue,live,refresh,
-    camera:single?camera:null,ratio,overlays:single&&state.mapLayers?.length>1});
-  const stack=useLisaLayers({geo:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
+  const [heatStyle,setHeatStyle]=useState(()=>(mapHeatStyle(single?opts:undefined)??mapHeatStyle()) as Parameters<typeof useMatchHeat>[0]['display']);
+  const hasLayers=!!state.mapLayers?.some(l=>!l.active&&l.epsg);
+  const mapOutline=useMemo(()=>preview.outlines?{...preview.outlines.geographic,
+    outlines:preview.outlines.geographic.outlines??outline.outlines}:outline,[preview.outlines,outline]);
+  const geographicOverlays=shapeStyle.spanningTree||shapeStyle.meanCenters||shapeStyle.centroids||shapeStyle.thiessen||heatStyle.heatMap;
+  const backdrop=useWindowBase({single,outline:mapOutline,workingOutline:preview.outlines?.working,opts,state,queue,live,refresh,
+    camera:single?camera:null,ratio,overlays:single&&(derived?hasLayers&&derived.showLayers||geographicOverlays:state.mapLayers?.length>1)});
+  const stack=useLisaLayers({geo:derived&&!derived.showLayers?{}:backdrop.layout,split:!single},{epoch:state.epoch,run:query,warn:fail},camera[2],620,500);
   const shapes=useShapeLayers({epoch:state.epoch,geo:backdrop.layout,enabled:single,zoom:camera[2],
     data:{keys:meta.keys,pointsOnly:!outline.outlines,name:state.mapLayers?.find((l: StatisticalMapMapLayerItem)=>l.active)?.name??'Map'},
-    run:query,display:shapeStyle!,setDisplay:setShapeStyle});
-  const [heatStyle,setHeatStyle]=useState(()=>(mapHeatStyle(single?opts:undefined)??mapHeatStyle()) as Parameters<typeof useMatchHeat>[0]['display']);
+    run:derived?preview.run:query,display:shapeStyle!,setDisplay:setShapeStyle,prim,derived:preview.data});
+  const selected=new Set<number>(state.selectedSlots||[]);
+  const tree=usePrimMap(shapes.primData,'projection' in backdrop.layout?backdrop.layout.projection:undefined,
+    camera[2],selected,shapeStyle.treeColor,shapeStyle.treeWidth);
   function readField(field: string){
     const read=queue.current.then(()=>live.current!.query({model:'statmap',method:'mapView',x:[field],options:{style:'geoequal',k:2}}));
     queue.current=read.then(()=>{},()=>{});
@@ -827,13 +859,13 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c: number,i: number)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data && data.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{...shapeStyle,...heatStyle,camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{...shapeStyle,...heatStyle,prim,derived,camera,shape,status,mapGraph:network.settings,naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {...(single?{shapesReady:shapes.ready&&!heat.pending&&!heat.error,shapeError:shapes.error||heat.error,
+      {...(single?{shapesReady:(!derived||!!preview.data)&&shapes.ready&&!heat.pending&&!heat.error,shapeError:preview.error||shapes.error||heat.error,
         ...(heatStyle!.heatMap?{heatBandwidth:heat.bandwidth,heatUnit:heatStyle!.heatUnit}:{})}:{}),mapGraph:network.summary,background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map((l: StatisticalMapLegendItem)=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map((l: StatisticalMapLegendItem)=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,shapeStyle,shapes.ready,heatStyle,heat.bandwidth,heat.pending,heat.error]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary,network.settings,graphKey,camera,shape,status,prim,derived,preview.data,preview.error,shapeStyle,shapes.ready,shapes.error,heatStyle,heat.bandwidth,heat.pending,heat.error]);
   const coloc=useMemo(()=>match&&data && data.settings===settings?coLegend(data,co!):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -867,7 +899,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     queue.current=queue.current.then(async()=>{
       if(stale)return;
       if(choosing||match&&x.length<2)return;
-      if(x.some((v: string)=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
+      if((!(single&&style==='themeless')&&x.some((v: string)=>!v))||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current!.query(settings) as StatisticalMapData;
         if(settings.options.naturalSeed!=null&&next.breaks.length){
@@ -881,7 +913,6 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     return ()=>{stale=true;links.onCancel();};
   },[settings,choosing]);
   const layout=backdrop.layout as StatisticalMapLayout;
-  const selected=new Set<number>(state.selectedSlots||[]);
   const nav=useSvgNavigation(camera,moveCamera,layout,
     ()=>links.onSelect(meta.keys.flatMap((_: unknown,i: number)=>selected.has(i)?[]:[i]),'replace'),
     ()=>redraw(n=>n+1),620,500,'Map tools',true,{layers:stack.buttons,
@@ -907,7 +938,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison' :t('Map settings')):t('Hide settings')}</button>;
-  const tools={t,single,...(single?{stack,shapes,heat,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
+  const tools={t,single,...(single?{stack,shapes,derived:preview.data,centerStroke:derived?.method==='mean'?shapeStyle.meanBorder:undefined,tree:shapes.primData?tree:undefined,heat,status,mode:nav.mode,revision:state.rev,resizeMap,zoom:camera[2]}:{}),...(single||match?{network,pages:{Connectivity:network.page,
     ...(single?{...shapes.pages,'Heat Map':heat.menu,'Selection Shape':<ShapeOptions {...{shape,setShape}}/>}:{})}}:{}),epoch:state.epoch,owner,clusterSource,star,busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':t('Variables')}…</button>
     {single&&<details><summary>{t('Change Current Map Type')}</summary>
@@ -942,7 +973,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     <CoDialog run={query} integer={columns} close={applied=>applied?setupCo(false):onClose()}
       open={(fields: string[],options: LegacyRecord)=>{configureCo(options as CoSettings);choose(fields)}}/>
   </div>;
-  return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
+  return <div className={derived?'stat-view geometry-view':'stat-view'} data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
     {creating&&data&&<MapCategoryDialog {...{state,query,owner,send,data}} field={x[0]} method={style} target="Map"
       close={()=>create(false)} onStore={(definition: StatisticalMapDefinition,field: string)=>{
@@ -968,10 +999,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         onDoubleClick={()=>setChoosing(false)}>{columns.map((field: string)=><option key={field}>{field}</option>)}</select>
       <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
-    </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
+    </form>:derived&&!preview.data?<span role={preview.error?'alert':'status'}>{preview.error||'Calculating geometry…'}</span>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
       <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout as StatisticalMapLayout}
         style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars+refresh}
-      navigation={single?nav.bind:undefined} navigationOverlay={single?nav.overlay:undefined} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
+      navigation={single?nav.bind:undefined} navigationOverlay={single?nav.overlay:undefined} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?(derived?t(derivedTitle(derived.method)):prim&&shapeStyle.spanningTree?t(geometry.tree.label):'Themeless Map'):mapsAtTime[i].label}
       legendOrder={single&&legendOrder?.length===p.legend.length?legendOrder:undefined}
       changeOrder={single?setLegendOrder:undefined}
       backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
@@ -1001,6 +1032,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         {ramp.length>=2&&<div data-edit-palette="">Palette
           <PalettePicker embedded colors={ramp} onChange={next=>paint({...next})}/>
         </div>}
+        {derived&&<GeometrySettings settings={derived} configure={configureDerived} preview={preview} name={state.name}
+          epoch={state.epoch} hasLayers={hasLayers} select={slots=>links.onSelect(slots,'replace')}/>}
+        {prim&&<PrimSettingsPanel settings={prim} configure={configurePrim} tree={tree} selected={state.selectedSlots||[]}
+          select={slots=>links.onSelect(slots,'replace')} layer={state.name} visible={shapeStyle.spanningTree}
+          style={patch=>setShapeStyle(prev=>({...prev,...patch}))}/>}
         {compare&&data&&<MapComparison result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
           <CoFields {...{columns,x,co:co!,configureCo,data,coloc,editCo}} choose={next=>{display(null);choose(next)}}/>
@@ -1086,6 +1122,13 @@ export function StatMap(props: StatisticalMapProps){
 
 export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
+.stat-view .derived-settings fieldset{margin:0;border-top:1px solid #889aaa55;padding-top:12px;gap:10px}
+.stat-view .derived-settings legend{font-weight:650;padding-right:8px}
+.stat-view .derived-settings .projection-picker{min-width:0}
+.stat-view .prim-settings{display:grid;gap:10px;border-top:1px solid #889aaa55;padding-top:12px;min-width:0}
+.stat-view .prim-settings .projection-picker{min-width:0}
+.stat-view .prim-settings input[type=color]{height:31px;padding:2px}
+.stat-view .prim-settings button{flex:1}
 .stat-view .map-period{margin-top:-4px;display:grid;gap:8px;padding:10px;background:#e7f0f5;border-radius:6px}
 .stat-view .map-period label{min-width:0;overflow-wrap:anywhere}
 .stat-view .map-fields{margin:auto;background:white;border-radius:10px;padding:18px;width:min(340px,90%)}

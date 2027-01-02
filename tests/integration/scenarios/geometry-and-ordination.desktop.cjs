@@ -17,7 +17,7 @@ module.exports=async function({getState,getTable,studies,until,evidence,errors})
     },
     variables:()=>js(getTable(),exerciseVariableEditor),
     async open(command){
-      const kind=command.split('-')[0];
+      const kind=command==='mds'?'mds':'mapView';
       menu.getMenuItemById(kind==='mds'?kind:'map-'+command).click();
       study=(await until(()=>[...studies.views.values()].find(v=>v.kind===kind),'study '+kind)).win;
       await until(()=>study.isVisible()&&!study.webContents.isLoading()&&

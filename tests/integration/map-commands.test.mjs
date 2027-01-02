@@ -150,6 +150,49 @@ test('Project stores linked map placements without result data or unsupported wi
   assert.ok(source.x+source.width<map.x&&map.x+map.width<=1470);
 });
 
+import {shapePreset} from '../../apps/shared/geometry-outputs.ts';
+test('Save As retains the derived map working projection and checks it before export',()=>{
+  const preset={method:'thiessen',filename:'Cells'};
+  assert.equal(shapePreset(1,preset).shape.epsg,4326);
+  for(const epsg of [32616,3435,4326])assert.equal(shapePreset(1,{...preset,epsg}).shape.epsg,epsg);
+  for(const epsg of [0,32661,'4326'])assert.throws(()=>shapePreset(1,{...preset,epsg}));
+});
+import {geometryMap,derivedMethod} from '../../apps/shared/classicMaps.ts';
+import geometryActions from '../../apps/shared/geometry-actions.json' with {type:'json'};
+test('all geometry commands open a regular map and retain their own projection and output options',()=>{
+  const expected={
+    meanFields:['mean','fields'],centroidFields:['centroid','fields'],mean:['mean','layer'],centroid:['centroid','layer'],
+    meanSave:['mean','layer'],centroidSave:['centroid','layer'],display:['thiessen','layer'],save:['thiessen','layer'],duplicates:['thiessen','duplicates']
+  };
+  for(const [kind,menu] of Object.entries(geometryActions))for(const action of Object.keys(menu.actions)){
+    const facet=geometryMap(kind,action);
+    assert.equal(facet.method,'themeless');
+    if(kind==='tree'){assert.equal(facet.prim,true);continue}
+    const [method,output]=expected[action];
+    assert.deepEqual(facet.derived,{method,action:output});
+    const derived={...facet.derived,epsg:3435,showLayers:false};
+    const options={derived,basemap:'atlas',style:'geoquantile',k:5};
+    const map={kind:'mapView',fields:['TOT_POP'],options};
+    const [saved]=detachViews(attachViews('{}',[map])).views;
+    assert.deepEqual(saved.options.derived,derived);
+    assert.equal(derivedMethod({kind:'mapView',savedView:saved}),method);
+    for(const patch of [{method:'tree'},{epsg:0},{action:kind==='centers'?'duplicates':'fields'},{showLayers:1}])
+      assert.throws(()=>checkedViews([{...map,options:{...options,derived:{...derived,...patch}}}]));
+    assert.throws(()=>checkedViews([{...map,options:{...options,prim:{epsg:4326,root:0,center:'mean'}}}]));
+  }
+  assert.equal(geometryMap('mapView'),null);
+});
+
+test('MST maps retain the working projection, center and root alongside their map style',()=>{
+  const prim={epsg:32616,root:6,center:'mean'};
+  const options={spanningTree:true,treeWidth:'strong',treeColor:'#123456',prim,basemap:'atlas',style:'geoquantile',k:5};
+  const map={kind:'mapView',fields:['TOT_POP'],options};
+  const [saved]=detachViews(attachViews('{}',[map])).views;
+  for(const key of Object.keys(options))assert.deepEqual(saved.options[key],options[key]);
+  for(const patch of [{epsg:32661},{root:-1},{root:1.5},{center:'invalid'}])
+    assert.throws(()=>checkedViews([{...map,options:{...options,prim:{...prim,...patch}}}]));
+});
+
 test('Map windows share Web Mercator geometry and never save permission to connect',()=>{
   const points=[[-74.25,40.5],[-73.89,40.79],[-73.8,40.87]];
   const {extent:[x,y,w,h],locations}=mapLayout({points},true);

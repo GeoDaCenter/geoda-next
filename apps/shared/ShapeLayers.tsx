@@ -1,6 +1,7 @@
 import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord, RunModel} from './types.ts';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import type {PrimSettings,PrimTreeData} from './PrimTree.tsx';
 import {gwt,layoutPoint} from './geometry-layout.ts';
 import {shapeFields} from './geometry-outputs.ts';
 import menu from './geometry-actions.json';
@@ -57,6 +58,13 @@ function artwork(result: ShapeLayersResult,{projection,extent}: ShapeLayersOptio
   return points.map(([cx,cy]: number[],i: number)=><circle key={i} {...{cx,cy}} r={2.1/zoom} vectorEffect="non-scaling-stroke"/>);
 }
 
+export function downloadTree(tree:ShapeLayersTree,layer:string,field:string){
+  const file=new Blob([gwt(tree,layer,field)],{type:'text/plain'});
+  const a=document.createElement('a'),url=URL.createObjectURL(file);
+  a.download=layer+' MST.gwt';a.href=url;
+  try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
+}
+
 function TreeFile({request,run,close,layer}: {
   request: (name: string) => Promise<LegacyRecord>;
   run: RunModel;
@@ -83,10 +91,7 @@ function TreeFile({request,run,close,layer}: {
         if(!field||tree.columns.some((k: string)=>k.toLowerCase()===field.toLowerCase()))throw Error(t('Choose distinct new field names.'));
         await run({model:'shape_fields',keys:tree.keys,fields:[{field,values:tree.keys.map((_: unknown,i: number)=>i+1)}]});
       }else{
-        const file=new Blob([gwt(tree,layer,field)],{type:'text/plain'});
-        const a=document.createElement('a'),url=URL.createObjectURL(file);
-        a.download=layer+' MST.gwt';a.href=url;
-        try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
+        downloadTree(tree,layer,field);
       }
       close();
     }catch(e){warn(t(errorMessage(e)));wait(false)}
@@ -163,14 +168,15 @@ function ShapeFields({method,request,close,run}: {
   </dialog>;
 }
 
-export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run,display,setDisplay,enabled,treeResult,zoom=1}: {
+export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run,display,setDisplay,enabled,treeResult,prim,derived,zoom=1}: {
   epoch: string | number;
   data: {keys: string[]; name: string; pointsOnly?: boolean; geometry?: {type:string}[]};
   geo: ShapeLayersGeo;
   run: RunModel;
   display: D;
   setDisplay: React.Dispatch<React.SetStateAction<D>>;
-  enabled:boolean; treeResult?:LegacyRecord; zoom?:number;
+  derived?:{method:string;epsg:number};
+  prim?:PrimSettings; enabled:boolean; treeResult?:LegacyRecord; zoom?:number;
 }){
   const t=usePlotText();
   const points=useMemo(()=>data.pointsOnly??data.geometry!.every((g)=>g?.type==='Point'),[data.geometry,data.pointsOnly]);
@@ -179,12 +185,19 @@ export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run
   const pending=useRef(new Map()),queue=useRef(Promise.resolve()),query=useRef(run);
   query.current=run;
   const supported=!!(geo.extent||geo.projection)&&data.keys.length<=50000;
-  function request(method: string){
+  const treeKey=epoch+'/prim/'+JSON.stringify(prim);
+  function request(method: string,custom?:PrimSettings){
+    if(method===derived?.method)return Promise.resolve(derived);
     if(method==='tree'&&treeResult)return Promise.resolve(treeResult);
-    const key=epoch+'/'+method;
+    const key=custom?treeKey:epoch+'/'+method;
     if(!pending.current.has(key)){
-      const job=queue.current.then(()=>query.current({model:'geometry',method,options:{epsg:4326,precise:true,trace:method==='tree'}})).then(result=>{
+      const options=custom?{...custom,trace:true,mapOverlay:true}:{epsg:4326,precise:true,trace:method==='tree'};
+      // Retain only the current tree when changing projections or starting rows.
+      if(custom)for(const old of pending.current.keys())if(old.startsWith(epoch+'/prim/'))pending.current.delete(old);
+      const job=queue.current.then(()=>query.current({model:'geometry',method,options})).then(result=>{
         if(!Array.isArray(result.keys)||result.keys.length!==data.keys.length||result.keys.some((key: string,i: number)=>key!==data.keys[i]))throw Error(t('Refresh the map before continuing.'));
+        if(custom&&custom.epsg!==4326&&(!Array.isArray(result.mapPoints)||result.mapPoints.length!==data.keys.length))
+          throw Error(t('Refresh the map before continuing.'));
         return result;
       });
       pending.current.set(key,job);
@@ -192,7 +205,8 @@ export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run
     }
     return pending.current.get(key);
   }
-  const active=Object.keys(layers).filter(k=>enabled&&display[layers[k as keyof typeof layers]]).join(',');
+  const [tree,setTree]=useState<{key:string;data:PrimTreeData}>();
+  const active=Object.keys(layers).filter(k=>enabled&&k!==derived?.method&&display[layers[k as keyof typeof layers]]).join(',');
   useEffect(()=>{
     let stale=false;
     report('');
@@ -200,20 +214,22 @@ export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run
     for(const method of active.split(',')){
       const load=async()=>{
         if(!supported||method==='thiessen'&&!points)throw Error(t('This overlay is unavailable for the current geometry.'));
-        const result=await request(method);
-        if(!stale)setReady(last=>last[method]===result?last:{...last,[method]:result});
+        const result=await request(method,method==='tree'?prim:undefined);
+        if(stale)return;
+        if(method==='tree'&&prim)setTree({key:treeKey,data:result});
+        else setReady(last=>last[method]===result?last:{...last,[method]:result});
       };
       load().catch(e=>{if(!stale)report(e.message)});
     }
     return ()=>{stale=true};
-  },[active,epoch,supported,points]);
+  },[active,epoch,supported,points,treeKey]);
   const shapes=useMemo(()=>geo.extent||geo.projection?Object.fromEntries(Object.entries(ready).map(([method,result])=>
     [method,artwork(result as ShapeLayersResult,geo,zoom)])):{},[ready,geo,zoom]);
   const update=(patch: LegacyRecord)=>setDisplay(prev=>({...prev,...patch}));
   function toggle(method: string,label: string){
     const key=layers[method as keyof typeof layers];
-    return <label><input type="checkbox" data-shape-layer={method} checked={display[key]}
-      disabled={!display[key]&&(!supported||method==='thiessen'&&(!points||data.keys.length>4096))}
+    return <label><input type="checkbox" data-shape-layer={method} checked={method===derived?.method||display[key]}
+      disabled={method===derived?.method||!display[key]&&(!supported||method==='thiessen'&&(!points||data.keys.length>4096))}
       onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   }
   const [fields,open]=useState('');
@@ -222,14 +238,14 @@ export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run
     const label=cells?menu.thiessen.actions[write?'duplicates':'save']:menu.centers.actions[method+(write?'Fields':'Save') as keyof typeof menu.centers.actions];
     const filename=data.name+' '+({mean:'Mean Centers',centroid:'Centroids',thiessen:'Thiessen'})[method];
     return <button data-shape-action={method+(write?'Fields':'Save')} disabled={!supported||cells&&(!points||data.keys.length>4096)}
-      onClick={()=>write?open(method):run({model:'shape_dialog',method,filename}).catch(e=>report(e.message))}>{t(label)}</button>;
+      onClick={()=>write?open(method):run({model:'shape_dialog',method,filename,epsg:method===derived?.method?derived.epsg:4326}).catch(e=>report(e.message))}>{t(label)}</button>;
   }
   const pages={
     [menu.centers.label]:<>
       {action('mean',true)}
       {action('centroid',true)}
       {toggle('mean',menu.centers.actions.mean)}
-      {display.meanCenters&&<label><input data-mean-border="" type="color" value={display.meanBorder}
+      {(display.meanCenters||derived?.method==='mean')&&<label><input data-mean-border="" type="color" value={display.meanBorder}
         onChange={e=>update({meanBorder:e.target.value})}/>{t('Mean Centers border')}</label>}
       {toggle('centroid',menu.centers.actions.centroid)}
       {action('mean',false)}
@@ -250,12 +266,14 @@ export function useShapeLayers<D extends ShapeLayersDisplay>({epoch,data,geo,run
     </>
   };
   const overlay=<g pointerEvents="none" fill="none" stroke="#172a34">
-    {['thiessen','tree','mean','centroid'].map(method=>display[layers[method as keyof typeof layers]]&&shapes[method]&&
+    {['thiessen','tree','mean','centroid'].map(method=>method!==derived?.method&&display[layers[method as keyof typeof layers]]&&shapes[method]&&
       <g key={method} data-geometry={method} fill={method==='mean'?'#172a34':undefined}
         stroke={method==='tree'?display.treeColor:method==='mean'?display.meanBorder:undefined}
         strokeWidth={method==='tree'?widths[display.treeWidth as keyof typeof widths]:.9}>{shapes[method]}</g>)}
   </g>;
-  const dialog=fields==='tree'?<TreeFile request={request} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
-  const complete=!active||active.split(',').every(k=>!!shapes[k]);
-  return {pages,overlay,error,dialog,points,request,ready:complete&&!error};
+  const dialog=fields==='tree'?<TreeFile request={()=>request('tree',prim)} run={run} layer={data.name} close={()=>open('')}/>:fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
+  const primData=prim&&display.spanningTree&&tree?.key===treeKey?tree.data:undefined;
+  const complete=!active||active.split(',').every(k=>k==='tree'&&prim?!!primData:!!shapes[k]);
+  // Heat-map bandwidth always needs the geographic threshold, in degrees.
+  return {primData,pages,overlay,error,dialog,points,request,ready:complete&&!error};
 }

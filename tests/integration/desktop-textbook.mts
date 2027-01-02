@@ -102,7 +102,7 @@ export default (number:number,visit:(actions:object)=>Promise<unknown>)=>async f
       if(kind)await attached(kind);
     },
     async open(command:string){
-      const kind=/^map-(tree|centers|thiessen)-/.test(command)?command.split('-')[1]!:command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
+      const kind=/^map-(tree|centers|thiessen)-/.test(command)?'mapView':command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command==='mapView'?'new-map':command)!.click();
       await attached(kind);
       if(kind==='SCATTER')await js(study,require('./scatter-settings.cjs'));

@@ -1,6 +1,7 @@
 import {oneOf,finite,safeInteger,isInteger,isRecord,isList,isStringList} from './guards.ts';
 import type {WindowRecipe} from './layer-views.ts';
 import type {Placement} from './screen-rect.ts';
+import {geometryProjection} from './geometry-outputs.ts';
 import * as classicMaps from './classicMaps.ts';
 type Options = Record<string,unknown>;
 const pixel=(v: unknown): v is number=>finite(v)&&Math.abs(v)<=32768;
@@ -267,6 +268,21 @@ function viewState(kind: unknown,fields: unknown,options: unknown={},rect?: unkn
     const heat=mapHeatStyle(options);
     if(!shapes||!heat)return null;
     Object.assign(view.options,shapes,heat);
+    const geometry=options.derived??options.prim;
+    if(geometry!=null&&(!isRecord(geometry)||!geometryProjection(geometry.epsg)))return null;
+    if(options.derived!=null){
+      if(options.prim!=null||!isRecord(options.derived))return null;
+      const {method,action,epsg,showLayers}=options.derived;
+      if(!oneOf(method,['mean','centroid','thiessen'])||typeof showLayers!=='boolean'||
+          !(action==='layer'||action===(method==='thiessen'?'duplicates':'fields')))return null;
+      view.options.derived={method,action,epsg,showLayers};
+    }
+    if(options.prim!=null){
+      if(!isRecord(options.prim))return null;
+      const {epsg,root,center}=options.prim;
+      if(!isInteger(root)||root<0||root>=50000||!oneOf(center,['mean','centroid']))return null;
+      view.options.prim={epsg,root,center};
+    }
     if(options.shape!=null&&!oneOf(options.shape,['rectangle','circle','line']))return null;
     view.options.shape=options.shape??'rectangle';
     if(options.status!=null&&typeof options.status!=='boolean')return null;

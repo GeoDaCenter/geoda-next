@@ -42,6 +42,7 @@ import * as projectTarget from './project-target.mts';
 import {localSource,checkSource} from './recent-sources.mts';
 import {rendererQuery} from './renderer-query.mts';
 import {smokeSteps} from './smoke-steps.mts';
+import {derivedMethod} from '../shared/classicMaps.ts';
 import {studies as createStudies} from './studies.mts';
 import { createTable } from './table-window.mts';
 
@@ -313,7 +314,7 @@ ipcMain.handle('lisa-export',(event,options:ExportRequest)=>{
 });
 ipcMain.handle('shape-export',(event,options:ExportRequest)=>{
   const view=studies.views.get(event.sender.id);
-  if(!view||!['centers','thiessen'].includes(view.kind)||options?.extension!=='zip')
+  if(!view||!derivedMethod(view)||options?.extension!=='zip')
     throw Error('Save a Shapefile from Shape Centers or Thiessen Polygons.');
   return saveExport(event,options,false,view);
 });

@@ -47,6 +47,17 @@ async function driveShapeCenters(step,arg){
       await wait(()=>q('.geometry-view').dataset.count==='32');
       return q('#geometry-duplicate').value;
     }
+    const map='.geometry-view[data-study=mapView] ';
+    await click(map+'[data-map-basemap]');
+    await set('#base36-source','atlas');
+    await click('#base36-apply');
+    await wait(()=>q(map+'[data-local-base]'));
+    await set(map+'[data-stat-field="0"]','TOT_POP');
+    await set(map+'[aria-label="Map type"]','geoquantile');
+    await click(map+'[data-edit-palette] button');
+    await click(map+'[data-ramp="ember"]');
+    await wait(()=>q(map+'path[data-class="0"]')?.getAttribute('fill')==='#fff3d3');
+    if(!q(map+'[data-local-base]')||q('#geometry-crs').value!=='3435')throw Error('Lost basemap or working projection');
     const slot={mean:0,centroid:1,layer:2,thiessen:3}[arg];
     const item=q('.shape-map circle[data-slot="'+slot+'"]');
     item.scrollIntoView({block:'center'});
@@ -55,8 +66,8 @@ async function driveShapeCenters(step,arg){
       pointerId:93,button:0,bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
     await wait(()=>item.dataset.selected==='true');
     await set('#geometry-layer',arg);
-    return {epsg:+q('#geometry-crs').value,key:item.dataset.id,points:all('.shape-map circle').length,
-      polygons:all('.shape-map path').length};
+    return {epsg:+q('#geometry-crs').value,key:item.dataset.id,points:all('.shape-map circle[data-slot]').length,
+      polygons:all('.shape-map path[data-slot]').length};
   }
   if(step==='file'){
     const create=URL.createObjectURL,trigger=HTMLAnchorElement.prototype.click;

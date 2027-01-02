@@ -74,7 +74,7 @@ async function driveGeometry(step,arg){
     report.field=q('#geometry-id').value;
     if(!report.field)throw Error('Missing GWT ID');
   } else if(step==='thiessen'){
-    report.cells=all('.shape-map path').length;
+    report.cells=all('.shape-map path[data-slot]').length;
     if(report.cells!==77)throw Error('Thiessen count');
   } else if(step==='centroid'||step==='mean'){
     if(q('#geometry-method').value!==step||q('#geometry-action').value!==(step==='mean'?'layer':'fields'))

@@ -157,6 +157,8 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
     });
   }
   function open(kind:string, facet?:unknown, savedView?:Saved, allowTiles=false, initialBounds?:Bounds):Study|undefined {
+    const map=classicMaps.geometryMap(kind,facet);
+    if(map)return open('mapView',map);
     if(kind==='conditional'&&savedView)facet=savedView.options.facet;
     if (kind === 'conditional' && (typeof facet!=='string'||!Object.hasOwn(conditional,facet))) return;
     if(kind==='timePlayer'&&!readState()?.theme?.time?.groups?.length)return;
@@ -393,10 +395,10 @@ export function studies({ language, layerTool, openProject, send, sample, toolba
       if(spec?.model==='shape_dialog')return tableTool(shapePreset(epoch,spec));
       if(spec?.model==='shape_fields')return saveMds(epoch,spec);
     }
-    if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && readState()?.epoch===epoch) {
-      if(spec?.model==='save_shape' && (v.kind==='centers' ? ['mean','centroid'].includes(spec.method??'') :
-          v.kind==='thiessen' && spec.method==='thiessen')) return saveShape(epoch,spec);
-      if(spec?.model==='shape_fields' && v.kind!=='tree') return saveMds(epoch,spec);
+    if(spec.model==='save_shape'&&v&&!v.busy&&v.epoch===epoch&&readState()?.epoch===epoch){
+      const method=classicMaps.derivedMethod(v);
+      if(method&&(method==='thiessen'?spec.method==='thiessen':['mean','centroid'].includes(spec.method??'')))
+        return saveShape(epoch,spec);
     }
     if (spec?.model==='save_multivariate' && ['bubble','pcp','conditional'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && readState()?.epoch===epoch) return saveMds(epoch,spec);

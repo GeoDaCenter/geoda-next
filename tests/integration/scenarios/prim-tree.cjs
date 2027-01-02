@@ -4,7 +4,7 @@ async function drivePrimTree(step){
   const tick=()=>new Promise(r=>setTimeout(r,24));
   async function wait(test){
     for(let i=0;i<600;i++){
-      const error=q('.geometry-view [role=alert]')?.textContent;
+      const error=q('.stat-view [role=alert]')?.textContent;
       if(error)throw Error(error);
       if(test())return;
       await tick();
@@ -28,7 +28,33 @@ async function drivePrimTree(step){
     edges:edges().map(el=>[el.dataset.from,el.dataset.to,round(el.dataset.length)]),
     band:all('[data-band49]').length,
   });
-  const selected=n=>wait(()=>all('.shape-map [data-selected=true]').length===n);
+  const selected=n=>wait(()=>all('.shape-map circle[data-selected=true]').length===n);
+  if(step==='styled'){
+    await wait(()=>stats()?.size==='77'&&edges().length===76);
+    const map='.stat-view[data-study=mapView] ';
+    const original=JSON.stringify(current());
+    const first=()=>q(map+'circle[data-center-marker]');
+    const start=first().getAttribute('cy');
+    await click(map+'[data-map-basemap]');
+    await set('#base36-source','atlas');
+    await click('#base36-apply');
+    await wait(()=>q(map+'[data-local-base]')&&first().getAttribute('cy')!==start);
+    await set(map+'[data-stat-field="0"]','TOT_POP');
+    await set(map+'[aria-label="Map type"]','geoquantile');
+    await wait(()=>q(map+'[data-edit-palette] button'));
+    await click(map+'[data-edit-palette] button');
+    await click(map+'[data-ramp="ember"]');
+    await wait(()=>q(map+'path[data-class="0"]')?.getAttribute('fill')==='#fff3d3');
+    if(JSON.stringify(current())!==original||!q(map+'[data-local-base]'))throw Error('Restyling changed the tree or lost the basemap');
+    const nodes=all(map+'circle[data-center-marker]');
+    if(nodes.length!==77)throw Error('Missing centers');
+    for(const edge of edges()){
+      const node=nodes[+edge.dataset.edge];
+      if(edge.dataset.to!==node.dataset.id||edge.getAttribute('x2')!==node.getAttribute('cx')||edge.getAttribute('y2')!==node.getAttribute('cy'))
+        throw Error('Tree detached from node '+node.dataset.id);
+    }
+    return;
+  }
   if(step==='initial'||step==='mean'){
     const n=step==='initial'?9:77;
     await wait(()=>+stats()?.size===n&&edges().length===n-1);
@@ -51,6 +77,17 @@ async function drivePrimTree(step){
       await set('#prim49-step',5);
       await wait(()=>edges().length===5);
       await click('#prim49-reached');await selected(6);
+      // Inspect the actual download without writing to the user's Downloads folder.
+      const clickAnchor=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;
+      let file;
+      try{
+        URL.createObjectURL=blob=>{file=blob;return create.call(URL,blob)};
+        HTMLAnchorElement.prototype.click=function(){};
+        q('#geometry-save').click();
+      }finally{HTMLAnchorElement.prototype.click=clickAnchor;URL.createObjectURL=create}
+      const rows=(await file.text()).trim().split('\n');
+      const length=rows.slice(1).reduce((sum,line)=>sum+Number(line.split(' ')[2]),0)/2;
+      if(rows.length!==153||round(length)!==full.total)throw Error('GWT did not preserve the full projected tree');
     }
     return {full,part:current()};
   }
@@ -92,6 +129,8 @@ async function visitPrimTree(h){
   await h.close();
   await h.load('ChicagoCCA',77);
   await h.open('map-tree-display','Map');
+  await h.study(drivePrimTree,'styled');
+  await h.capture('styled');
   const city=await h.study(drivePrimTree,'mean');
   city.keys=await h.selected(6);
   await h.capture('chicago');

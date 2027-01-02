@@ -82,7 +82,10 @@ async function drivePointCoordinates(step,arg){
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=trigger;}
   }
   if(step==='centers'){
-    const marks=()=>all('.shape-map circle');
+    const marks=()=>all('.shape-map circle[data-slot]');
+    // Measure the original plane independently of projected project backdrops.
+    await wait(()=>marks().length===1412);
+    if(q('[data-project-layers]')?.checked)await click('[data-project-layers]');
     await wait(()=>marks().length===1412&&marks()[0].dataset.selected==='true');
     const item=marks()[1];
     item.scrollIntoView({block:'center'});
