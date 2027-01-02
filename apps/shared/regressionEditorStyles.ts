@@ -25,8 +25,54 @@ export const regressionEditorStyles=`
 .gdn-models .md-regression>form{border:0;background:var(--strip);container-type:inline-size}
 .md-regression .md-config-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;
   border-bottom:1px solid var(--line);font-size:15px;flex-wrap:wrap;padding:10px 16px;background:var(--paper)}
-.md-regression .md-config-heading [data-reg-back]{color:var(--accent);border:0;padding:4px 0;background:none}
+.md-regression .md-config-heading #reg-model{display:flex;align-items:center;gap:6px;color:var(--accent)}
+.md-regression .md-config-heading #reg-model svg{flex:none}
+.md-regression .md-options .md-quick button{font-size:12px;padding:6px 2px}
+.md-regression .md-quick button:nth-child(n+3){flex:1.6}
+.md-regression .vp-assignment{display:flex;align-items:center;padding-right:4px}
+.md-regression .vp-assignment .vp-row{flex:1;min-width:0}
+.md-regression .vp-assignment button{padding:2px 8px;font-size:11px;color:var(--accent);border:0;background:transparent}
+.md-regression .vp-assignment button:hover{background:var(--wash)}
+.md-regression .md-tags [data-remove] span{display:inline}
+.md-regression .md-required .reg-preview{display:block;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;max-height:54px;overflow:auto}
+.md-regression .md-history{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.md-regression .md-weight-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:7px;margin-top:12px}
+.md-regression .md-weight-row label{flex:1;min-width:125px}
+.md-regression .md-weight-row .md-graph select{margin-bottom:0}
+.md-regression .md-options #reg-manager{font-size:12px;min-height:32px}
+.md-regression .md-input-guide{margin-top:16px;padding:6px 16px;border:1px solid var(--line);background:var(--strip);border-radius:8px}
+.md-regression .md-input-guide p{display:flex;align-items:center;gap:12px;padding:11px 0;margin:0;font-size:13px}
+.md-regression .md-input-guide p+p{border-top:1px solid var(--line)}
+.md-regression .md-input-guide b{display:grid;place-items:center;width:25px;height:25px;flex:none;border-radius:5px;color:var(--accent);background:var(--wash)}
+.md-regression .md-report-options{margin:8px 0}
+.gdn-models dialog{background:Canvas;color:CanvasText;border:1px solid #8298ad87;border-radius:12px;padding:18px;box-shadow:0 16px 50px #12243633}
+.gdn-models dialog::backdrop{background:#12243655}
+.gdn-models [data-reg-save] :is(div,footer){display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.gdn-models [data-reg-save] input{width:auto;margin:0}
+.gdn-models [data-reg-save] label{display:flex;align-items:center;gap:6px}
+.gdn-models [data-reg-save] footer{justify-content:flex-end}
+.gdn-models .reg-picker{
+  --line:light-dark(#cfdee7,#405364);--soft:light-dark(#f5f8fb,#1f2b35);--muted:light-dark(#536b7d,#adbed1);
+  --brand:light-dark(#006e67,#72dbcd);--tint:light-dark(#e2f4f0,#193e40);
+  width:min(680px,94vw);height:min(570px,89vh);padding:0
+}
+.gdn-models .reg-picker .reg-line,.gdn-models .reg-picker .reg-search,.gdn-models .reg-picker button{display:flex;align-items:center;gap:8px}
+.reg-picker .reg-line{justify-content:space-between;font-size:16px}
+.reg-picker .reg-search input{margin:0;cursor:text}
+.gdn-models .reg-picker .reg-icon{border:0;background:none}
+.gdn-models .reg-picker button:hover{background:var(--soft)}
+.gdn-models .reg-picker svg{flex:none}
+
 .gdn-models .md-regression form>fieldset{height:auto;flex:1}
+.reg-picker-content{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:14px;padding:18px 0 0;height:100%}
+.reg-picker-content>:is(.reg-line,.reg-search){margin:0 20px}
+.reg-library{display:grid;grid-template-columns:31% 1fr;border-top:1px solid var(--line);min-height:0}
+.reg-library nav,.reg-matches{overflow:auto;padding:10px}
+.reg-library nav{background:var(--soft);border-right:1px solid var(--line)}
+.gdn-models .reg-picker .reg-library button{width:100%;text-align:left;justify-content:space-between;padding:9px 10px;border:none;background:transparent}
+.gdn-models .reg-picker .reg-library [aria-pressed=true]{background:var(--tint);color:var(--brand);font-weight:650}
+.reg-library small{display:block;font-weight:400;margin-top:2px}
+.reg-library h3{margin:8px 10px 4px;font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
 .md-regression .md-options{scrollbar-gutter:stable}
 .md-regression #model-preview-period{width:auto;max-width:62%;margin:0}
 .md-regression .md-report>.md-line{flex-wrap:wrap}

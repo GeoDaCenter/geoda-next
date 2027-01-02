@@ -15,19 +15,20 @@ async function regressionPeriods({call,toolbar,menu,drive,capture,save,reopen}){
       for(let i=0;i<260;i++){if(f())return;await new Promise(r=>setTimeout(r,20))}
       throw Error(String(f)+' '+q('[role=alert]')?.textContent);
     };
-    await wait(()=>q('#reg-vars'));
-    const names=()=>Array.from(q('#reg-vars').querySelectorAll('[data-field]')).filter(o=>o.textContent.startsWith('p_PHA (')).map(o=>o.textContent);
+    await wait(()=>q('#model-x'));
+    const names=()=>Array.from(q('#model-x').querySelectorAll('[data-field]')).filter(o=>o.textContent.startsWith('p_PHA (')).map(o=>o.textContent);
     if(names().join()!=='p_PHA (2000),p_PHA (2010),p_PHA (2020)')throw Error('Order '+names());
     const add=field=>q('[data-field='+field+']').click();
-    add('p_PHA20');await wait(()=>q('#reg-dependent').selectedOptions[0]?.textContent==='p_PHA (2020)');
+    add('p_PHA20');await wait(()=>q('#model-y').selectedOptions[0]?.textContent==='p_PHA (2020)');
     add('p_PHA10');await wait(()=>q('[data-term] span')?.textContent==='p_PHA (2010)');
     q('[data-remove=p_PHA10]').click();await wait(()=>!q('[data-term]'));
-    if(names().length!==3)throw Error('Period list changed');
-    q('[data-x=p_PHA10]').click();
+    if(names().length!==2)throw Error('Period list changed');
+    q('[data-field=p_PHA10]').click();
     await wait(()=>q('[data-term=p_PHA10]'));
     q('[data-reg-flag=coefficientMatrix]').click();
-    q('#reg-run').click();
+    q('#model-run').click();
     await wait(()=>q('#reg-table:enabled'));
+    q('[data-report]').click();
   },'regressionPeriods431');
   const current=async()=> (await state()).windows.find(w=>w.kind===kind&&w.ready);
   const fit=await wait(current);

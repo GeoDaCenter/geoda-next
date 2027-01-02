@@ -15,10 +15,10 @@ Open **Oaxaca Development** and choose **Regression → Regression**.
    Add `ALTID` and `peduc_20` as X in that order. The **Y** button beside any
    variable replaces the outcome. Click a predictor again to remove it.
 2. Select **Queen** spatial weights and run **OLS**. Review the lag and error
-   tests below the setup and the full diagnostic table in the report.
+   tests in the diagnostic table beside the settings.
    Without weights you can still fit OLS.
-3. Switch to **SLX**. Leave the order at 1 and uncheck **Lag X** for `ALTID`.
-   Check the preview for `ppov_20 ~ ALTID + peduc_20 + W(peduc_20)`.
+3. Switch to **SLX**. Leave the order at 1 and uncheck `ALTID` under **Spatially lagged covariates**.
+   Check the preview for `ppov_20 ~ 1 + ALTID + peduc_20 + W(peduc_20)`.
    Both predictors enter directly. The coefficient of the single lagged term
    should be about 0.357704. Keep at least one lag or choose **OLS**.
 4. Compare **Spatial Lag** (neighboring outcomes) and **Spatial Error**
@@ -30,12 +30,12 @@ For the statistical background, see PySAL’s [specification tests](https://pysa
 and [SLX tutorial](https://pysal.org/spreg/notebooks/12_estimating_slx.html).
 
 Use **All models** to browse by family or search by name or identifier, such
-as `gm_lag`. **By regime** adds a grouping variable to compatible models.
-**Customize inference** exposes robust standard errors and diagnostic settings
+as `gm_lag`. **Regimes** adds a grouping variable to compatible models.
+**Show inference options** exposes robust standard errors and diagnostic settings
 for OLS. HAC requires two coordinate fields and a positive bandwidth.
-Panel, system and model search choices open in the **Full editor**. **Back to
-setup** carries the current Y and X back to the main form. Specialized options
-stay in the full editor.
+All 48 models open in **Model settings**. Changing the model keeps Y, X
+and the chosen weights. Model-specific controls appear below the variables.
+Use **Hide Parameters** to give results more space and **Parameters** to edit the fit.
 
 ### Configure a panel regression
 
@@ -56,8 +56,9 @@ of unit and period must appear once. Expand **Diagnostics** to choose tests.
 **Save to Table** offers predicted values and residuals, or region membership
 for SKATER. For spatial lag and combo fits the predicted value is the
 structural prediction (`predy`). The optional prediction error uses the
-reduced form (`e_pred`). **Save to File** exports the report history.
-Saved spreg fits reopen in the full editor using the existing project format.
+reduced form (`e_pred`). **Regression Report** opens the last ten reports.
+**Save report history** exports them together. **Save to File** exports the
+current result. Saved classic and spreg fits reopen in the same panel.
 
 ## Saving and reopening a regression
 
