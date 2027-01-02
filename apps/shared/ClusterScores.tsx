@@ -66,7 +66,7 @@ export function ScoreLegend({score,selected,onSelect,mode}: {
 
 // Preserve the point under the pointer, even when the SVG is letterboxed.
 // Register a non-passive listener so scrolling magnifies only this view.
-export function ZoomTree({width,children}: { width: number; children: React.ReactNode }){
+export function ZoomTree({width,children,hasSelection,onClear}: { width: number; children: React.ReactNode; hasSelection: boolean; onClear: () => void }){
   const t=usePlotText();
   const ref=useRef<SVGSVGElement>(null);
   const [view,set]=useState({z:1,x:0,y:0});
@@ -96,9 +96,12 @@ export function ZoomTree({width,children}: { width: number; children: React.Reac
       <button aria-label="Zoom out" disabled={view.z===1} onClick={()=>zoom(.8)}>−</button>
       <button aria-label="Reset zoom" onClick={reset}>{Math.round(view.z*100)}% · {t('Reset')}</button>
       <button aria-label="Zoom in" disabled={view.z===16} onClick={()=>zoom(1.25)}>+</button>
+      <button data-clear-tree="" disabled={!hasSelection} onClick={onClear}>{t('Clear Selection')}</button>
       <small>{t('Scroll over a branch to zoom in or out around the pointer.')}</small>
     </div>
-    <svg data-condensed="" ref={ref} aria-label="Condensed Tree" style={{aspectRatio:width+'/240'}}
+    <svg data-condensed="" ref={ref} aria-label={t('Condensed Tree')}
+      onClick={e=>{if(hasSelection&&e.target===e.currentTarget)onClear()}}
+      style={{aspectRatio:width+'/240'}}
       viewBox={[view.x,view.y,width/view.z,240/view.z].join(' ')} onDoubleClick={reset}>{children}</svg>
   </>;
 }

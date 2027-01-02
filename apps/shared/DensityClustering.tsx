@@ -16,6 +16,7 @@ import {clusterSummary} from './clusterViews.ts';
 import {AnalysisFrame} from './WindowFrame.tsx';
 import React,{useState,useMemo,useEffect,useRef} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './ClusterScores.tsx';
+import {condensedTreeLayout} from './condensedTree.ts';
 import {DensityHierarchy} from './DensityHierarchy.tsx';
 import {BorderAssignment} from './BorderAssignment.tsx';
 import {ReachabilityPlot,role as densityRole,colors as roleColor} from './ReachabilityPlot.tsx';
@@ -115,6 +116,11 @@ const style=regionStyle+`
 .region21 .d30-legend select{min-width:0;width:100%;font-size:11px;margin:6px 0}
 .region21 .d30-maps section{min-width:0}.region21 .d30-maps svg{display:block;background:#fff;width:100%;max-height:440px}
 .region21 .d30-maps [data-slot],.region21 [data-branch],.region21 .md-tree path{cursor:pointer}
+.region21 [data-condensed] [data-branch]:focus{outline:none}
+.region21 [data-branch]:hover .branch-edge,.region21 [data-branch] circle.branch-edge{stroke:currentColor}
+.region21 [data-branch][aria-pressed=true] .branch-edge{stroke:${hi};stroke-width:2}
+.region21 [data-branch]:focus-visible .branch-edge{stroke:currentColor;stroke-width:2;stroke-dasharray:4 3}
+.region21 [data-branch][aria-pressed=true]:focus-visible .branch-edge{stroke:${hi}}
 .region21 .d30-maps h3{font-size:13px;color:#375470;margin:4px 0}
 .region21 .d30-panel{background:white;border-radius:6px;padding:10px;margin-top:10px}
 .region21 .d30-panel svg{width:100%;display:block}.region21 .d30-save label{display:grid;grid-template-columns:1fr 120px;align-items:center}
@@ -287,70 +293,66 @@ function Parallel({data,fields,result:r,selected,onSelect}: {
     </svg>
   </details>;
 }
-// Rust emits a breadth-first tree with per-point exit densities. Keep child
-// spans disjoint and shrink each branch only when a point actually leaves it.
-function Condensed({result:r,selected,onSelect}: { result: DensityResult; selected: Set<unknown>; onSelect: SelectSlots }){
+function Condensed({result:r,selected,onSelect}: { result: DensityResult; selected: Set<number>; onSelect: SelectSlots }){
   const t=usePlotText();
-  const {branches,parent,exit}=r.hierarchy;
-  const n=parent.length,depth=Math.max(...branches.map((b: DensityBranch)=>b.death))||1;
-  const width=Math.max(370,Math.min(900,branches.length*17+85));
-  const span=width-114;
-  const y=(v: number)=>12+213*(v/depth);
-  const hits:number[][]=Array.from(branches,()=>[]),events=branches.map(()=>new Map());
-  parent.forEach((p: number,i: number)=>{
-    events[p].set(exit[i],(events[p].get(exit[i])??0)+1);
-    for(;;){hits[p].push(i);if(!p)break;p=branches[p].parent;}
-  });
-  const x=[48+span/2],room=[span];
-  for(const [i,b] of branches.entries()){
-    const size=b.children.reduce((a: number,j: number)=>a+branches[j].size,0);
-    let start=x[i]-room[i]/2;
-    for(const j of b.children){
-      room[j]=room[i]*branches[j].size/size;
-      x[j]=start+room[j]/2;
-      start+=room[j];
-    }
-  }
-  const colors=['#102452','#184b87','#167691','#169c83','#5eb369','#a9d946','#f9dd48'];
+  const {branches,parent}=r.hierarchy;
+  const {width,ticks,gaps,nodes}=useMemo(()=>condensedTreeLayout(r.hierarchy),[r.hierarchy]);
+  const n=parent.length;
+  const colors=['#25518b','#266ba3','#167691','#169c83','#5eb369','#a9d946','#f9dd48'];
   const paint=(size: number)=>colors[Math.round((colors.length-1)*size/n)];
-  return <details open className="d30-panel"><summary>{t('Condensed Tree')} · λ</summary>
-    <small>{t('Color and width show the number of points. Select a branch to brush its members. Ovals mark the retained clusters.')}</small>
-    <ZoomTree width={width}>
+  const clear=()=>onSelect([],'replace');
+  return <details open className="d30-panel" onKeyDown={e=>{
+    if(e.key==='Escape'&&selected.size){e.stopPropagation();e.preventDefault();clear()}
+  }}><summary>{t('Condensed Tree')} · λ</summary>
+    <small>{t('Color and width show the number of points. Select a branch to brush its members. Ovals mark the retained clusters.')} {t('Click again to deselect.')}</small>
+    <ZoomTree width={width} hasSelection={selected.size>0} onClear={clear}>
       <g fontSize="8" fill="currentColor" pointerEvents="none">
-        <path d="M44 12V225" stroke="currentColor"/>
+        <path d={'M44 12'+gaps.map(({from,to})=>'V'+from+'M44 '+to).join('')+'V225'} stroke="currentColor"/>
+        {gaps.map(({from,to},i)=><path key={i} d={'M44 '+from+'V'+to} stroke="currentColor" strokeOpacity=".3" strokeDasharray="1 1"/>)}
         <text x={38} y={8} textAnchor="end">λ</text>
-        {Array.from({length:6},(_,j)=><text key={j} x={40} y={y(j*depth/5)+3} textAnchor="end">{Number((j*depth/5).toPrecision(3))}</text>)}
+        {ticks.map(({value,y})=><text key={value} x={40} y={y+3} textAnchor="end">{Number(value.toPrecision(3))}</text>)}
         <text x={width-54} y={9}>{t('Points')}</text>
         {colors.map((c,j)=><g key={c} transform={'translate('+(width-54)+' '+(12+(colors.length-1-j)*30)+')'}>
           <rect width={9} height={30} fill={c}/><text x={12} y={17}>{Math.round(j*n/(colors.length-1))}</text>
         </g>)}
       </g>
-      {branches.map((b: DensityBranch,i: number)=>i?<path key={i} d={'M'+x[b.parent]+' '+y(b.birth)+'H'+x[i]}
-        stroke="currentColor" fill="none" strokeWidth=".7"/>:null)}
-      {branches.map((b: DensityBranch,i: number)=>{
-        const count=hits[i].reduce((sum,id)=>sum+Number(selected.has(id)),0);
-        const active=count>0&&count===hits[i].length;
-        const scale=Math.min(36/b.size,room[i]*.76/b.size);
-        const bands: React.ReactNode[]=[],w=scale*b.size;
-        let size=b.size,start=b.birth;
-        function band(end: number){
-          const width=Math.max(.85,scale*size);
-          if(end>start||!bands.length)bands.push(<rect key={bands.length} x={x[i]-width/2} y={y(start)}
-            width={width} height={Math.max(.5,y(end)-y(start)+.1)} fill={paint(size)} data-size={size}/>);
-          start=end;
-        }
-        for(const [end,count] of [...events[i]].sort(([a],[b])=>a-b)){band(end);size-=count}
-        if(size)band(b.death);
-        const pick=(e: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>)=>onSelect(hits[i],mode(e));
-        const label=b.size+' '+t('observations')+' · '+t('Stability')+' '+fmt(b.stability)+' · λ '+fmt(b.birth)+'–'+fmt(b.death);
+      {nodes.map(({x,bottom,fork,junction},i)=>{
+        const [a,b]=branches[i].children;
+        if(b==null)return null;
+        const left=nodes[a],right=nodes[b];
+        const stem=junction?'':'M'+x+' '+bottom+'V'+fork;
+        return <path key={i} d={stem+'M'+left.x+' '+left.top+'V'+fork+'H'+right.x+'V'+right.top}
+          stroke="currentColor" pointerEvents="none" vectorEffect="non-scaling-stroke" fill="none"/>;
+      })}
+      {nodes.map(({x,top,bottom,bands,contour,junction,slots},i)=>{
+        const b=branches[i];
+        const count=slots.reduce((sum,id)=>sum+Number(selected.has(id)),0);
+        const active=count>0&&count===slots.length;
+        const pick=(e: Parameters<typeof mode>[0])=>{
+          const action=mode(e);
+          if(action==='replace'&&active&&count===selected.size)clear();
+          else onSelect(slots,action);
+        };
+        const label=b.size+' '+t('observations')+' · C'+(i+1)+' · '+t('Stability')+' '+fmt(b.stability)+' · λ '+fmt(b.birth)+'–'+fmt(b.death);
+        const w=junction?4:bands[0].width;
         return <g key={i} data-branch={i} data-retained={b.selected} role="button" tabIndex={0} aria-label={label}
-          aria-pressed={count&&!active?'mixed':active} onClick={pick} onKeyDown={e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pick(e)}}}>
+          aria-pressed={count&&!active?'mixed':active} onClick={pick} onKeyDown={e=>{
+            if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)pick(e)}
+          }}>
           <title>{label}</title>
-          {bands}
-          {count>0&&!active&&<rect x={x[i]-w/2} y={y(b.birth)} height={1.4} width={w*count/hits[i].length} fill={hi}/>}
-          {(active||b.selected)&&<ellipse cx={x[i]} cy={(y(b.death)+y(b.birth))/2} rx={Math.max(2,w/2+1.5)}
-            ry={Math.max(3,(y(b.death)-y(b.birth))/2+2)} fill="transparent" strokeWidth={active?1.9:1.3}
-            stroke={active?hi:clusterPalette(r)(r.values[hits[i][0]])}/>}
+          {junction||w<6?<line x1={x} y1={top} x2={x} y2={bottom} stroke="transparent"
+            strokeWidth={12} strokeLinecap="round" vectorEffect="non-scaling-stroke"/>:null}
+          {junction?<circle cx={x} cy={top} r={2} fill={paint(b.size)} className="branch-edge" vectorEffect="non-scaling-stroke"/>:<>
+            {bands.map(({from,to,size,width},j)=><rect key={j} x={x-width/2} y={from} width={width}
+              height={to-from} fill={paint(size)} shapeRendering={width>1?'crispEdges':undefined} data-size={size}/>)}
+            <polygon points={contour} className="branch-edge"
+              fill="transparent" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+          </>}
+          {count>0&&!active&&!junction&&<line x1={x-w/2} x2={x-w/2+w*count/slots.length} y1={top} y2={top}
+            stroke={hi} strokeWidth={2} vectorEffect="non-scaling-stroke"/>}
+          {b.selected&&<ellipse cx={x} cy={(bottom+top)/2} rx={w/2+2.5}
+            ry={Math.max(4,(bottom-top)/2+2)} fill="transparent" strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke" stroke={clusterPalette(r)(r.values[slots[0]])}/>}
         </g>;
       })}
     </ZoomTree>
