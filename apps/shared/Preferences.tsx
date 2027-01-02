@@ -94,7 +94,7 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
               setTab(next);document.getElementById('pref-tab-'+next)!.focus()!;
             }} onClick={()=>setTab(name)}>{t(name)}</button>)}
       </div>
-      <section id="pref-panel" role="tabpanel" aria-labelledby={'pref-tab-'+tab}>
+      <section key={tab} id="pref-panel" role="tabpanel" aria-labelledby={'pref-tab-'+tab}>
       {tab==='System'?<>
       <label className="appearance-choice">
         {t('Language')}
@@ -159,10 +159,12 @@ export function Preferences({state,onClose}: { state: PreferencesState; onClose:
   </section>
 }
 const css=`
-.pref128{max-height:100%;height:100%;overflow:auto;color:#18394a;background:#f6f9fb;font:13px/1.4 system-ui}
+.pref128{height:100%;color:#18394a;background:#f6f9fb;font:13px/1.4 system-ui}
 .pref128 .appearance-choice{margin-bottom:10px;font-weight:600}
 .pref128 .appearance-choice select{font:inherit;padding:5px 12px;min-width:135px;border:1px solid #bdcedb;border-radius:5px}
-.pref128 form{padding:14px 16px;max-width:530px;margin:auto}
+.pref128 form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100%;padding:14px 16px;max-width:530px;margin:auto}
+.pref128 #pref-panel{overflow:auto;margin-inline:-16px;padding:2px 16px}
+.pref128 form>p{margin:10px 0 0}
 .pref128 .pref-tabs{display:flex;justify-content:center;gap:4px;margin-bottom:12px}
 .pref128 .pref-tabs button{min-width:95px}
 .pref128 .pref-tabs [aria-selected=true]{background:#146b80;color:white}

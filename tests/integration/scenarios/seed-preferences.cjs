@@ -72,8 +72,30 @@ async function exerciseSeedPreferences(step){
   const controls=()=>[q('#pref-fixed').checked,+q('#pref-seed').value,q('#pref-manual').checked,+q('#pref-ranges').value];
   const before=controls();
   if(step==='first'){
+    const checkActions=()=>{
+      const bounds=q('.pref128').getBoundingClientRect();
+      const buttons=document.querySelectorAll('.pref128 footer button');
+      if(buttons.length!==4)throw Error('Expected four Preferences actions.');
+      for(const button of buttons){
+        const r=button.getBoundingClientRect();
+        if(!r.width||!r.height||r.top<Math.max(0,bounds.top)||r.bottom>Math.min(innerHeight,bounds.bottom)||
+          r.left<Math.max(0,bounds.left)||r.right>Math.min(innerWidth,bounds.right))
+          throw Error('Preferences action out of view: '+button.textContent);
+      }
+    };
+    for(const tab of ['System','Data']){
+      await click('#pref-tab-'+tab);
+      checkActions();
+      const panel=q('#pref-panel');
+      panel.scrollTop=panel.scrollHeight;
+      if(panel.scrollHeight>panel.clientHeight&&!panel.scrollTop)throw Error(tab+' settings cannot scroll.');
+      checkActions();
+      panel.scrollTop=0;
+    }
+    await click('#pref-tab-System');
     if(localStorage.getItem(key)!==null)throw Error('A fresh profile is required.');
     await set('#pref-seed',4294967296);await click('#pref-apply');
+    checkActions();
     const seed=q('.pref128 [role=alert]')?.textContent;
     await set('#pref-seed',12345);await click('#pref-manual');
     await set('#pref-ranges',0);await click('#pref-apply');
@@ -81,6 +103,7 @@ async function exerciseSeedPreferences(step){
     if(!seed||!ranges||localStorage.getItem(key)!==null)throw Error('Rejected preferences were written.');
     await set('#pref-ranges',2);await click('#pref-apply');
     await wait(()=>q('.pref128 [role=status]'));
+    checkActions();
     return {before,after:controls(),rejected:[seed,ranges],stored:JSON.parse(localStorage.getItem(key))};
   }
   if(step==='disable')await click('#pref-fixed');
