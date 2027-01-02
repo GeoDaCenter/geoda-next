@@ -660,6 +660,19 @@ test('Both transports expose the same guarded workspace schema',async()=>{
     assert.throws(()=>checkInput(workspaceTools,'geoda_workspace_state',value));
   assert.equal(writes,0);
 });
+test('Box comparisons preserve ordered physical fields independently of the clock',()=>{
+  const fields=['b','c','a'];
+  const timed=buildView({kind:'box',fields:['a'],count:2,sync:true},null,workspace);
+  const view=buildView({fields,hinge:3,showStats:true},timed,workspace);
+  assert.deepEqual(view,{kind:'box',fields,options:{hinge:3,showStats:true}});
+  assert.deepEqual(detachViews(attachViews('{}',[view])).views,[view]);
+  assert.deepEqual(buildView({fields:['b']},view,workspace).options.manual,1);
+  for(const bad of [[],['a','a'],Array.from({length:33},(_,i)=>String(i))])
+    assert.throws(()=>checkedViews([{...view,fields:bad}]));
+  for(const patch of [{fields:['a','missing']},{count:1},{sync:true},{fixed:false}])
+    assert.throws(()=>buildView(patch,view,workspace));
+  assert.throws(()=>buildView({kind:'HISTOGRAM',fields},null,workspace));
+});
 test('Only current configuration reports can acknowledge a target',()=>{
   const item={kind:'mapView',id:4,version:3};
   assert.equal(recordWindow(item,2,['a'],{}),false);

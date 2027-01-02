@@ -205,6 +205,7 @@ const titles = {
   box: 'Box Plot',
   HISTOGRAM: 'Histogram',
   timebox: 'Box Plot over Time',
+  multibox: 'Box Plot',
   SCATTER: 'Scatter Plot',
   pcp: 'Parallel Coordinate Plot',
   bubble: 'Bubble Chart',
@@ -254,8 +255,9 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
   const ranges = vars.map(domain);
   // A four-variable matrix draws twelve point marks per row. Keep dense
   // geometry in typed arrays, with one exact source slot per mark.
+  const boxSeries = kind === 'timebox' || kind === 'multibox';
   const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) :
-    kind === 'timebox' ? vars.length : ['pcp','HISTOGRAM'].includes(kind) ? 0 : 1;
+    boxSeries ? vars.length : ['pcp','HISTOGRAM'].includes(kind) ? 0 : 1;
   const capacity = a.length * multiplier;
   const points = {
     count: 0,
@@ -348,7 +350,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
   function box(rows: number[], v: number[], dy: number[], x: number, y: number, w: number, h: number, stats: ExploreStats) {
     if (!stats) return;
     const center = x + w * 0.5,
-      bw = kind==='box'||kind==='timebox'&&vars.length===1?w*.78:Math.min(95, w * 0.4);
+      bw = kind==='box'||boxSeries&&vars.length===1?w*.78:Math.min(95, w * 0.4);
     const Y = (val: number) => y + h * (1 - unit(val, dy));
     const { lower, upper, q1, q3, median } = stats;
     boxes.push({
@@ -368,7 +370,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
   const valid =
-    ['matrix','conditional','HISTOGRAM','timebox'].includes(kind) ? [] : ids.filter((i) => vars.every((v: number[]) => finite(v[i])));
+    boxSeries || ['matrix','conditional','HISTOGRAM'].includes(kind) ? [] : ids.filter((i) => vars.every((v: number[]) => finite(v[i])));
   let caption = '';
   if (kind === 'HISTOGRAM') {
     const { bins, summary } = opts.distribution;
@@ -439,7 +441,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     }
     return dy;
   }
-  if (kind === 'timebox') {
+  if (boxSeries) {
     const x=opts.axes||opts.showStats?timeBoxInset:15, y=24, w=W-x-15, h=H-60, step=w/vars.length;
     const dy=verticalScale(x,y,h,opts.limits);
     vars.forEach((v: number[],i: number)=>{
@@ -447,7 +449,7 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
       box(rows,v,dy,x+step*i,y,step,h,opts.boxes[i]);
       label(opts.labels[i],x+(i+.5)*step,H-16,'center',ink,12,true,step-4);
     });
-    caption=t(opts.fixed?'Fixed scale over time':'Scale for visible periods');
+    caption=t(kind==='multibox'?'Shared scale':opts.fixed?'Fixed scale over time':'Scale for visible periods');
   }
   if (kind === 'box') {
     const stat = opts.box;
@@ -631,8 +633,8 @@ export function makeScene(ctx: CanvasRenderingContext2D, W: number, H: number, o
     axes,
     lineAlpha,pcp:kind==='pcp',
     scatter:kind==='SCATTER',fade:(opts.unselectedAlpha??defaultPlotAlpha)/255,
-    classicBox:kind==='box'||kind==='timebox'||kind==='conditional'&&facet==='box',
-    hollow:kind==='conditional'||kind==='timebox'||kind==='box'||kind==='SCATTER'||kind==='matrix',
+    classicBox:kind==='box'||boxSeries||kind==='conditional'&&facet==='box',
+    hollow:kind==='conditional'||boxSeries||kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
     sphere:kind==='3d',highlight:opts.highlight??'#ffec21',
     opacity:kind==='bubble'?opts.opacity:kind==='3d'?1:undefined,

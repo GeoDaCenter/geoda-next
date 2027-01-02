@@ -26,7 +26,7 @@ import {coOptions,coLimit} from './colocation.ts';
 import {regionKinds,regionAuto} from './regionalViews.ts';
 import {moranKinds,moranOptions} from './moranViews.ts';
 import {pairKinds,pairOptions} from './pairViews.ts';
-const counts: Record<string,number|null>={...Object.fromEntries(pairKinds.map(k=>[k,-1])),...Object.fromEntries(moranKinds.map(k=>[k,-1])),...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts: Record<string,number|null>={...Object.fromEntries(pairKinds.map(k=>[k,-1])),...Object.fromEntries(moranKinds.map(k=>[k,-1])),...Object.fromEntries(regionKinds.map(k=>[k,null])),...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:-1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 import {indicatorFields,mapIndicator} from './indicatorViews.ts';
 const relatedFields=['initialField','upperField','indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
@@ -189,7 +189,8 @@ function viewState(kind: unknown,fields: unknown,options: unknown={},rect?: unkn
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
   if(kind==='joinCo'&&(fields.length<2||fields.length>32))return null;
-  if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
+  if(oneOf(kind,['matrix','gearyMulti','box'])&&
+     (fields.length<(kind==='box'?1:2)||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
     if(kind!=='quantileMulti'&&new Set(fields).size!==fields.length)return null;
     view.options=lisaOptions(options,kind,fields[0]);
@@ -222,6 +223,10 @@ function viewState(kind: unknown,fields: unknown,options: unknown={},rect?: unkn
     for(const key of ['manual','count'])if(isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
   }
   for(const k of flags)if(typeof options[k]==='boolean')view.options[k]=options[k];
+  // Comparisons pin physical columns, even when two belong to the same time group.
+  if(kind==='box'&&fields.length>1){
+    for(const key of ['manual','count','sync','fixed'])delete view.options[key];
+  }
   if(kind==='SCATTER'&&options.unselectedAlpha!=null){
     if(!isInteger(options.unselectedAlpha)||options.unselectedAlpha<0||options.unselectedAlpha>255)return null;
     view.options.unselectedAlpha=options.unselectedAlpha;
