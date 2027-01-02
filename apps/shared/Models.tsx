@@ -45,7 +45,7 @@ type ClusterResult = PartitionClusteringResult & {
   options: HierarchyOptions;
   warnings?: string[];
 };
-type RegressionResult = {
+export type RegressionResult = {
   regionalization: LegacyRecord & {
     labels: number[];
     cuts: ModelsCutItem[];
@@ -556,7 +556,7 @@ function predictionRows(t: ClassificationCounts) {
   return [['Observed', t.actpos, t.actneg], ['Predicted', t.predpos, t.predneg],
     ['Correctly predicted', t.truepos, t.trueneg], ['Wrongly predicted', t.falseneg, t.falsepos]];
 }
-function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=false,labelFor=(v: string)=>v) {
+export function modelReport(name: string, config: ModelsConfig, r: DialogResult, labelFor=(v: string)=>v, weightLabel?:string) {
   const { model, y, x, weights } = config;
   const lines = [
     'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
@@ -585,7 +585,7 @@ function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=fa
     if(r.boundSums)lines.push(labelFor(config.options!.boundField!)+' totals  '+r.boundSums.join(', '));
     if(r.proportion?.length)lines.push('PCA variance shares  '+r.proportion.join(', '));
   } else {
-    lines.push('Dependent Variable  ' + y, 'Weights File  ' + choices[weights as keyof typeof choices]);
+    lines.push('Dependent Variable  ' + labelFor(y!), 'Weights File  ' + (weightLabel??choices[weights as keyof typeof choices]));
     if(config.options)lines.push('Model options  '+JSON.stringify(config.options));
     if (r.instruments) lines.push('Instruments  ' + r.instruments.join(', '),
       'Variance denominator  ' + (r.solver.sig2n_k ? 'n − k' : 'n'));
@@ -624,8 +624,7 @@ function report(name: string, config: ModelsConfig, r: DialogResult, textOnly=fa
   if(r.report?.name_coords)lines.push('Coordinate labels  '+r.report.name_coords.join(', '));
   if(r.report)lines.push('Response  '+r.report.name_y,'Coefficient labels  '+r.report.name_x.join(', '));
   if(r.report?.vm)lines.push('Variance-covariance matrix',...r.report.vm.map(row=>row.join('\t')));
-  if(textOnly)return lines.join('\n')+'\n';
-  download(model + '-report.txt', lines.join('\n') + '\n');
+  return lines.join('\n')+'\n';
 }
 
 function summary(r: DialogResult) {
@@ -1301,7 +1300,7 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
       <div className="md-line">
         <strong>{t('Summary of Output')}</strong>
         <div>
-          <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():report(data.name,config,r,false,labelFor)}>
+          <button type="button" id="model-export" onClick={()=>partition?downloadReport.current?.click():download(config.model+'-report.txt',modelReport(data.name,config,r,labelFor))}>
             {t('Save to File')}
           </button>{' '}
           {r.report?.latex&&<button type="button" id="model-tex" onClick={()=>download(config.model+'.tex',r.report.latex+'\n')}>LaTeX</button>}

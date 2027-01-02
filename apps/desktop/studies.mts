@@ -381,7 +381,8 @@ export function studies({ language, layerTool, openProject, openEmptyPreferences
     const category=v?.kind==='categories' && v.epoch===epoch && readState()?.epoch===epoch;
     if (spec?.model==='open_weights' && ['regression','quantileLocal','quantileMulti','azp','maxp','validity22',...regionKinds].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && readState()?.epoch===epoch) return !!open('weights22');
-    if (spec?.model==='save_regression' && v?.kind==='regression' && v.settings?.options?.classic &&
+    if (spec?.model==='save_regression' && v?.kind==='regression' && v.settings &&
+        (v.settings.options.classic || (isRecord(v.settings.options.spec) && v.summary?.spreg===true)) &&
         !v.busy && v.epoch===epoch && readState()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_lisa' && lisaKinds.includes(v?.kind) &&
         (!spec.resultView||spec.resultView.kind===v.kind)&&

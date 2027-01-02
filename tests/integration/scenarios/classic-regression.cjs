@@ -114,6 +114,136 @@ async function classicFit({menu,toolbar,call,drive,capture,save,reopen}){
   near(page.rows[0].values[1],84.83662,.001);near(page.rows[0].values[2],7.26344,.001);
   for(const {values:[y,pred,res,e]} of page.rows)near(y,pred+e);
   if(!page.rows.some(({values:[,,res,e]})=>Math.abs(res-e)>.01))throw Error('Prediction errors and residuals conflated');
+  await spregFit({toolbar,call,drive,capture,wait,state,epoch:saved.epoch,near});
   return {n:r.n,r2:r.r2,white:r.diagnostics.find(d=>d.id==='white').stat,rho:lag.summary.beta.at(-1),lambda:err.summary.beta.at(-1),saved:saved.fields};
 }
 module.exports={classicFit};
+
+// Use the same sample after the classic save, including the newly written fields.
+async function spregFit({toolbar,call,drive,capture,wait,state,epoch,near}){
+  for(const w of (await state()).windows.filter(w=>w.kind==='regression'||w.role==='regressionReport'))
+    await call('geoda_view_close',{epoch,id:w.id});
+  await toolbar(()=>document.querySelector('[data-tool=regression]').click());
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    const tick=()=>new Promise(r=>setTimeout(r,25));
+    const click=async s=>{if(!q(s)||q(s).disabled)throw Error(s);q(s).click();await tick()};
+    const select=async(s,value)=>{
+      const el=q(s);
+      el.value=value;
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      await tick();
+      if(el.value!==value)throw Error(s+' '+value);
+    };
+    const pick=async name=>{
+      await select('#reg-vars',name);
+      q('#reg-vars').selectedOptions[0].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await tick();
+    };
+    for(let i=0;i<220&&!q('#reg-vars');i++)await tick();
+    await pick('ppov_20');
+    await pick('ALTID');
+    await click('#reg-spreg');
+    if(q('#reg-run').disabled||q('#spreg-model').options.length!==29)throw Error('Spreg OLS defaults');
+    await click('#spreg-moran');
+    if(!q('#spreg-spatial').checked||!q('#reg-run').disabled)throw Error('Moran requires weights');
+    await click('#spreg-spatial');
+    if(q('#spreg-moran').checked)throw Error('Moran retained');
+    await click('#spreg-white');
+    await select('#spreg-robust','white');
+    if(q('#spreg-white').checked||!q('#spreg-white').disabled)throw Error('Incompatible White test');
+    await select('#spreg-robust','');
+    await select('#spreg-order','1');
+    await pick('peduc_20');
+    if(q('#spreg-lagged').selectedOptions.length!==2)throw Error('Lag all by default');
+    await select('#spreg-lagged','peduc_20');
+    await pick('ppov_10');
+    if(q('#spreg-lagged').selectedOptions.length!==1)throw Error('Changed explicit lag selection');
+    await select('#reg-x','ppov_10');
+    await click('#reg-drop');
+    await click('#reg-weighted');
+    await select('#reg-weights','queen');
+    await click('#reg-default');
+    if(!q('input[value=ols]').checked||q('#reg-x').options.length!==2)throw Error('Default tab');
+    await click('#reg-spreg');
+    await click('#reg-run');
+    for(let i=0;i<400&&!q('#reg-table:enabled');i++)await tick();
+    if(!q('#reg-table:enabled'))throw Error(q('[role=alert]')?.textContent||'SLX fit failed');
+  },'classicFit203');
+  await wait(async()=>(await state()).windows.some(w=>w.role==='regressionReport'&&w.ready),'SLX report');
+  const windows=(await state()).windows;
+  const {summary,options}=windows.find(w=>w.kind==='regression'&&w.ready);
+  if(summary.model!=='slx'||summary.names.join()!=='CONSTANT,ALTID,peduc_20,W_peduc_20'||
+    options.spec.options.slx_vars.join()!=='false,true')throw Error('Wrong SLX terms');
+  // Independent spreg 1.9.1, row-standardized Queen, slx_vars=[False,True].
+  [24.915880507123347,.008812318890795923,.9390147613514799,.3577040178737576]
+    .forEach((v,i)=>near(summary.beta[i],v,1e-8));
+  if(capture)await capture('spreg','#spreg-model');
+  await call('geoda_view_close',{epoch,id:windows.find(w=>w.role==='regressionReport').id});
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    const click=async s=>{q(s).click();await new Promise(r=>setTimeout(r,35))};
+    await click('#reg-table');
+    if(q('[data-output=fitted]').value!=='SPR_PREDIC'||q('[data-output=residuals]').value!=='SPR_RESIDU'||q('[data-output=pred_error]'))
+      throw Error('Wrong SLX output columns');
+    q('[data-commit]').click();
+  },'classicFit203');
+  await wait(async()=>{
+    const next=await state().catch(e=>{if(!/busy|StaleEpoch/i.test(e.message))throw e});
+    return next&&next.epoch!==epoch&&next.columns.includes('SPR_RESIDU');
+  },'Save SLX results');
+  const saved=await call('geoda_table_read',{epoch:(await state()).epoch,fields:['ppov_20','SPR_PREDIC','SPR_RESIDU'],limit:2});
+  near(saved.rows[0].values[1],84.14241999,1e-7);
+  for(const {values:[y,p,e]} of saved.rows)near(p+e,y);
+
+  const current=(await state()).epoch;
+  await toolbar(()=>document.querySelector('[data-tool=regression]').click());
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    const tick=()=>new Promise(r=>setTimeout(r,25));
+    const select=async(s,value)=>{
+      const el=q(s);el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    };
+    for(let i=0;i<220&&!q('#reg-vars');i++)await tick();
+    for(const name of ['ppov_20','ALTID','peduc_20']){
+      await select('#reg-vars',name);
+      q('#reg-vars').selectedOptions[0].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await tick();
+    }
+    q('#reg-spreg').click();await tick();
+    await select('#spreg-model','gm_lag');
+    if(!q('#spreg-spatial').checked||!q('#reg-run').disabled)throw Error('GM_Lag defaults');
+    q('#reg-weighted').click();await tick();
+    await select('#reg-weights','queen');
+    q('#reg-run').click();await tick();
+    for(let i=0;i<400&&!q('#reg-table:enabled');i++)await tick();
+    if(!q('#reg-table:enabled'))throw Error(q('[role=alert]')?.textContent||'GM_Lag fit failed');
+  },'classicFit203');
+  await wait(async()=>(await state()).windows.some(w=>w.role==='regressionReport'&&w.ready),'GM_Lag report');
+  const lagWindows=(await state()).windows;
+  const fit=lagWindows.find(w=>w.summary?.model==='gm_lag');
+  near(fit.summary.beta[3],.23161426298057108,1e-8);
+  await call('geoda_view_close',{epoch:current,id:lagWindows.find(w=>w.role==='regressionReport').id});
+  await drive('study',async()=>{
+    const q=s=>document.querySelector('[data-study=regression] '+s);
+    q('#reg-table').click();await new Promise(r=>setTimeout(r,35));
+    if(q('[data-output=pred_error]').value!=='SPR_PRDERR')throw Error('Missing prediction error');
+    for(const name of ['fitted','residuals']){
+      const el=q('[data-output='+name+']');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'GM_'+name);
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    await new Promise(r=>setTimeout(r,35));
+    q('[data-commit]').click();
+  },'classicFit203');
+  await wait(async()=>{
+    const next=await state().catch(e=>{if(!/busy|StaleEpoch/i.test(e.message))throw e});
+    return next&&next.epoch!==current&&next.columns.includes('SPR_PRDERR');
+  },'Save GM_Lag results');
+  const lagRows=await call('geoda_table_read',{epoch:(await state()).epoch,fields:['ppov_20','GM_fitted','GM_residuals','SPR_PRDERR'],limit:2});
+  near(lagRows.rows[0].values[1],84.37550442,1e-7);
+  for(const {values:[y,p,u,e]} of lagRows.rows){
+    near(p+u,y);
+    if(Math.abs(u-e)<1e-6)throw Error('Structural residual mistaken for reduced-form prediction error');
+  }
+}

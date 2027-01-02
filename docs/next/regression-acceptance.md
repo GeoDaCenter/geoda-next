@@ -7,6 +7,29 @@ WebAssembly in Web. Python builds reference inputs and evaluates spreg
 in the development tests. No Python interpreter is needed to fit a model,
 restore a saved regression or export its results.
 
+## Use the Spreg tab
+
+Open **Regression → Regression**. The **Default** tab has classic OLS and
+maximum-likelihood lag and error models. Switch to **Spreg** to use the same
+dependent variable, covariates and weights with the cross-sectional estimators.
+Choose a model to see its inputs. For example, **Spatial lag (GS2SLS)** uses
+spatial weights and can take additional endogenous variables and instruments.
+HAC uses coordinate fields and a positive bandwidth to build its kernel.
+
+To reproduce the selective SLX test, open **Oaxaca Development**, choose
+`ppov_20` as the dependent variable and add `ALTID` and `peduc_20` in that order.
+Choose Queen weights. Under **Spreg → Classical (OLS)**, set **SLX lags of X**
+to 1 and select only `peduc_20` in **SLX variables**. Run the model. Both
+covariates enter directly and only `W_peduc_20` enters as a spatial lag
+(coefficient about 0.357704). An empty selection fits OLS without lagged X.
+
+**Save to Table** offers predicted values and residuals, or region membership
+for SKATER. For spatial lag and combo fits the predicted value is the
+structural prediction (`predy`). The optional prediction error uses the
+reduced form (`e_pred`). **Save to File** exports the report history.
+Saved Spreg models reopen in **Advanced Models** using the existing project
+format. That editor also provides panel, system and model search options.
+
 ## Saving and reopening a regression
 
 Run the model and leave the regression window open when saving the project.

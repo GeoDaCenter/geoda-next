@@ -25,14 +25,18 @@ function outputs(model: Estimator): Output[]{
     ...(model==='ols'?[]:[['pred_error','Prediction Error',prefix+'PRDERR'] as Output])];
 }
 function saveColumns(fit: Pick<ClassicResult,'model'|Output[0]>,names: Record<string,string>,columns: string[]){
+  return selectedColumns(outputs(fit.model).map(([key,label,name])=>({key,label,name,values:fit[key]})),names,columns);
+}
+export type RegressionColumn={key:string;label:string;name:string;values:number[]};
+export function selectedColumns(items:RegressionColumn[],names: Record<string,string>,columns: string[]){
   const used=new Set(columns.map(n=>n.toLowerCase()));
   const fields=[];
-  for(const [key] of outputs(fit.model)){
+  for(const {key,values} of items){
     if(names[key]===undefined)continue;
     const field=names[key].trim();
     if(!field||used.has(field.toLowerCase()))throw Error('Choose distinct new column names.');
     used.add(field.toLowerCase());
-    fields.push({field,values:fit[key]});
+    fields.push({field,values});
   }
   if(!fields.length||fields.length!==Object.keys(names).length)throw Error('Choose available results to save.');
   return fields;
