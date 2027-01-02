@@ -102,7 +102,7 @@ export function spregRequest(s:SpregSettings,[y,...x]:string[],weights:string,ro
       var_flag:s.variance==='analytic'?1:0,neighbors:+s.neighbors,transform:s.decay}),
     ...(skater&&{n_clusters:+s.regions,quorum,model_family:s.family})
   };
-  const estimator=order>0&&ols?'slx':order>0&&lag?'gm_sdm':model;
+  const estimator:Model|'slx'|'gm_sdm'=order>0&&ols?'slx':order>0&&lag?'gm_sdm':model;
   const warning=noLags?'No SLX variables selected. The model will run without lagged covariates.':'';
   return {spec:{model:estimator,y,x,weights:needsGraph?weights:'none',options},warning};
 }

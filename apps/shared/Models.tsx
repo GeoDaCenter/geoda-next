@@ -1386,10 +1386,12 @@ function Output({ epoch,labelFor,tree,mapStyle,output, data, reportData, onRefit
   );
 }
 
-export function Models({ time:periods,epoch, view, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
+export function Models({ time:periods,epoch, view, draft, onBack, record, initialFit, kind, data, selected, onSelect, onClose, run, onPreview, onCancel }: {
   time: LegacyRecord;
   epoch: number|string;
   view?: ModelsView;
+  draft?: {model:string;fields:string[];weights:string;options?:LegacyRecord};
+  onBack?: (fields:string[],weights:string) => void;
   record: RecordView;
   initialFit?: LegacyRecord;
   kind: string;
@@ -1410,8 +1412,8 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const saved=kind==='ward'||partitions.includes(kind)?view:null;
   const fitted=saved&&partitions.includes(saved.kind)?partitionSpec(saved):null;
   const restored=useMemo<ModelsRestored | null>(()=>reg && view?.kind==='regression'?restoreRegression(view) as ModelsRestored:null,[reg,view]);
-  const opts: Partial<ModelsRestored['options']>=restored?.options??{};
-  const mask=(key: 'slx_vars' | 'cols2regi')=>restored?.x.filter((_: unknown,i: number)=>opts[key]?.[i]===false)??[];
+  const opts: Partial<ModelsRestored['options']>=restored?.options??draft?.options??{};
+  const mask=(key: 'slx_vars' | 'cols2regi')=>(restored?.x??draft?.fields.slice(1))?.filter((_: unknown,i: number)=>opts[key]?.[i]===false)??[];
   const restoredPeriods=()=>opts.wide?.y.slice(1).map((outcome: string,t: number)=>({
     outcome,inputs:Object.fromEntries(restored!.x.map((field: string,i: number)=>[field,opts.wide!.x[i][t+1]]))
   }))??[];
@@ -1435,16 +1437,16 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const initialPartition=()=>partitionDefaults(false,median);
   const [partition,setPartition]=useState<PartitionSettingsData|null>(()=>fitted?fitted.options??null:initialPartition());
   const startX = chapter ? communityFields : partitions.includes(kind) ? [] : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
-  const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
-  const [x, setX] = useState(restored?.x??saved?.fields??startX);
-  const [y, setY] = useState(restored?.y??startY);
+  const [model, setModel] = useState(restored?.model??draft?.model??(reg ? 'ols' : kind));
+  const [x, setX] = useState(restored?.x??saved?.fields??(draft?.fields.length?draft.fields.slice(1):startX));
+  const [y, setY] = useState(restored?.y??draft?.fields[0]??startY);
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
   const extraKeys=reportModels.has(model)?[...advancedKeys,'name_ds','name_y','name_x',
     model==='nslx'?'name_coords':'name_w','latex','vm']:advancedKeys;
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
     extraKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
-  const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
+  const [weights, setWeights] = useState(restored?.weights??draft?.weights??(data.hasWeights ? 'active' : 'none'));
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
   const [slxOrder, setSlxOrder] = useState(opts.slx_lags??1);
@@ -1839,6 +1841,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
   const canStyle=(isPartition||tree&&tree.page==='map')&&latest?.result.labels&&data.geometry?.length&&data.keys.length<=3000;
   const pages=canStyle?clusterPages({t,report:rhs,style:mapStyle,update:updateStyle,epoch,fail:setError,
     title:heading(latest.config.model),fit:latest.result.labels?latest.result:undefined,colors:dot}):{};
+  const back=onBack&&<button type="button" data-reg-back="" disabled={busy} onClick={()=>onBack(y?[y,...x]:[],weights)}>← {t('Back to setup')}</button>;
   return (
     <div className="gdn-models">
       <style>{styles}</style>
@@ -1855,6 +1858,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
             {data.name} · {data.keys.length} {t('observations')}
           </span>
         </div>
+        {!latest&&back}
         <output aria-live="polite">{selection.size} {t('selected')}</output>
         <button type="button" onClick={onClose} id="model-close">
           {t('Close')}
@@ -1875,7 +1879,7 @@ export function Models({ time:periods,epoch, view, record, initialFit, kind, dat
             <button data-tree-all="" onClick={()=>window.getSelection()?.selectAllChildren(rhs.current!.querySelector('#model-output')!)}>{t('Select All')}</button>
           </>}
         </>}
-        shortcuts={tree?Object.entries({tree:'Dendrogram',summary:'Summary',map:'Cluster Map'}).map(([page,label])=>
+        shortcuts={reg?back:tree?Object.entries({tree:'Dendrogram',summary:'Summary',map:'Cluster Map'}).map(([page,label])=>
           <button key={page} data-hierarchy-tab={page} aria-pressed={hierarchyPage===page} onClick={()=>changePage(page)}>{t(label)}</button>):
           isPartition&&latest?.result.labels&&<button data-show-clusters="" onClick={()=>
           rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}

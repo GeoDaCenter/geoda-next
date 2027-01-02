@@ -8,36 +8,23 @@ async function regressionLists({menu,toolbar,call,drive,capture}){
     const q=s=>document.querySelector('[data-study=regression] '+s);
     const tick=()=>new Promise(r=>setTimeout(r,26));
     const click=async s=>{if(!q(s)||q(s).disabled)throw Error(s);q(s).click();await tick()};
-    const pick=async field=>{
-      const list=q('#reg-vars');list.value=field;list.dispatchEvent(new Event('change',{bubbles:true}));
-      await tick();
-      list.selectedOptions[0].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));await tick();
-    };
     for(let i=0;i<220&&!q('#reg-vars');i++)await tick();
-    const after=field=>{
-      const list=Array.from(q('#reg-vars').options,o=>o.value);
-      const i=list.indexOf(field);
-      if(i<0)throw Error(field);
-      return list[i+1]??list[i-1];
-    };
-    if(!q('#reg-weights').disabled||!q('#reg-manager').disabled)throw Error('Initial weights');
-    await pick('ppov_20');
-    const next=after('ALTID');
-    await pick('ALTID');
-    if(q('#reg-vars').value!==next)throw Error('Candidate '+q('#reg-vars').value);
-    await click('#reg-weighted');
-    await click('input[value=lag]');
+    const order=()=>[...q('#reg-vars').querySelectorAll('[data-field]')].map(b=>b.dataset.field).join();
+    const original=order();
+    await click('[data-y=ppov_20]');
+    await click('[data-x=ALTID]');
+    const weights=q('#reg-weights');
+    weights.value='active';weights.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    await click('[data-quick-model=lag]');
     await click('#reg-none');
-    if(!q('#reg-weighted').checked||!q('#reg-weighted').disabled||!q('input[value=lag]').checked||
-      !q('#reg-weights').disabled||!q('#reg-manager').disabled||!q('#reg-run').disabled||
-      Array.from(q('#reg-vars').options).at(-1).value!=='ALTID')throw Error('Lost draft');
-    if(q('#reg-vars').value!==next)throw Error('Lost candidate focus');
-    const list=q('#reg-vars'),following=after('ppov_10');
-    list.value='ppov_10';list.dispatchEvent(new Event('change',{bubbles:true}));await tick();
-    await click('#reg-add');
-    if(q('#reg-x').value!=='ppov_10'||q('#reg-vars').value!==following||!q('input[value=lag]').checked||
-      q('#reg-weights').value!=='active'||q('#reg-weights').disabled||!q('[data-reg-flag=whiteTest]').disabled)
-      throw Error('Restoring lag '+q('#reg-weights').value);
+    if(!q('#reg-run').disabled||order()!==original)throw Error('Source order or run state');
+    const search=q('#reg-filter');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'PPOV_10');
+    search.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+    if(order()!=='ppov_10')throw Error('Filter');
+    search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await tick();
+    if(!q('[data-term=ppov_10]')||!q('[data-quick-model=lag][aria-pressed=true]')||
+      weights.value!=='active'||!q('.reg-preview').textContent.includes('W(ppov_20)'))throw Error('Lost draft');
     await click('#reg-run');
     for(let i=0;i<350&&!q('#reg-table:enabled');i++)await tick();
     if(!q('#reg-table:enabled'))throw Error(q('[role=alert]')?.textContent||'Run failed');

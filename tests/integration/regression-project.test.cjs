@@ -350,3 +350,16 @@ test('Spreg gates model-specific inputs and removes fields reassigned to X',()=>
   assert.deepEqual(request(hac).spec.options.kernel,{x:'east',y:'north',bandwidth:2});
   assert.ok(request({...hac,bandwidth:''}).error);
 });
+
+test('the searchable regression catalog lists every supported model exactly once',()=>{
+  const {modelGroups,modelNames,matchingModels}=require('../../apps/shared/regressionCatalog.ts');
+  const ids=modelGroups.flatMap(g=>g.models);
+  assert.deepEqual(ids.sort(),[...models].sort());
+  for(const id of ids){
+    assert.ok(modelNames[id]);
+    assert.ok(matchingModels(id,'',s=>s).some(g=>g.models.includes(id)));
+  }
+  assert.deepEqual(matchingModels('fixed effects','Panel data',s=>s).flatMap(g=>g.models),
+    ['panel_fe','panel_lag_fe','panel_error_fe']);
+  assert.deepEqual(matchingModels('OLS','Spatial regression',s=>s),[]);
+});

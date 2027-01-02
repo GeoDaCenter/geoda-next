@@ -7,28 +7,41 @@ WebAssembly in Web. Python builds reference inputs and evaluates spreg
 in the development tests. No Python interpreter is needed to fit a model,
 restore a saved regression or export its results.
 
-## Use the Spreg tab
+## Choose and compare models
 
-Open **Regression → Regression**. The **Default** tab has classic OLS and
-maximum-likelihood lag and error models. Switch to **Spreg** to use the same
-dependent variable, covariates and weights with the cross-sectional estimators.
-Choose a model to see its inputs. For example, **Spatial lag (GS2SLS)** uses
-spatial weights and can take additional endogenous variables and instruments.
-HAC uses coordinate fields and a positive bandwidth to build its kernel.
+Open **Oaxaca Development** and choose **Regression → Regression**.
 
-To reproduce the selective SLX test, open **Oaxaca Development**, choose
-`ppov_20` as the dependent variable and add `ALTID` and `peduc_20` in that order.
-Choose Queen weights. Under **Spreg → Classical (OLS)**, set **SLX lags of X**
-to 1 and select only `peduc_20` in **SLX variables**. Run the model. Both
-covariates enter directly and only `W_peduc_20` enters as a spatial lag
-(coefficient about 0.357704). An empty selection fits OLS without lagged X.
+1. Type `ppov_20` in the variable filter and press Enter to assign it as Y.
+   Add `ALTID` and `peduc_20` as X in that order. The **Y** button beside any
+   variable replaces the outcome. Click a predictor again to remove it.
+2. Select **Queen** spatial weights and run **OLS**. Review the lag and error
+   tests below the setup and the full diagnostic table in the report.
+   Without weights you can still fit OLS.
+3. Switch to **SLX**. Leave the order at 1 and uncheck **Lag X** for `ALTID`.
+   Check the preview for `ppov_20 ~ ALTID + peduc_20 + W(peduc_20)`.
+   Both predictors enter directly. The coefficient of the single lagged term
+   should be about 0.357704. Keep at least one lag or choose **OLS**.
+4. Compare **Spatial Lag** (neighboring outcomes) and **Spatial Error**
+   (correlated errors). Y, X and weights stay in place. Each run adds to the
+   report history. Use the diagnostics together with the research question
+   to decide which specification is appropriate.
+
+For the statistical background, see PySAL’s [specification tests](https://pysal.org/spreg/notebooks/9_specification_tests.html)
+and [SLX tutorial](https://pysal.org/spreg/notebooks/12_estimating_slx.html).
+
+Use **All models** to browse by family or search by name or identifier, such
+as `gm_lag`. **By regime** adds a grouping variable to compatible models.
+**Customize inference** exposes robust standard errors and diagnostic settings
+for OLS. HAC requires two coordinate fields and a positive bandwidth.
+Panel, system and model search choices open in the **Full editor**. **Back to
+setup** carries the current Y and X back to the main form. Specialized options
+stay in the full editor.
 
 **Save to Table** offers predicted values and residuals, or region membership
 for SKATER. For spatial lag and combo fits the predicted value is the
 structural prediction (`predy`). The optional prediction error uses the
 reduced form (`e_pred`). **Save to File** exports the report history.
-Saved Spreg models reopen in **Advanced Models** using the existing project
-format. That editor also provides panel, system and model search options.
+Saved spreg fits reopen in the full editor using the existing project format.
 
 ## Saving and reopening a regression
 

@@ -12,7 +12,7 @@
 | Import data, add layers or exchange a project | [Projects and formats](projects.en.md) · [SQL and spatial files](m13-spatial-sql.en.md) · [Calculator and joins](m14-data-management.en.md) |
 | Style a map or automate the workspace | [Maps, MCP and WebMCP](map-tools.en.md) |
 | Construct weights and interpret a cluster map | [Moran’s I and LISA](spatial.en.md) |
-| Fit models and compare groups | [Chicago walkthrough](models.en.md) · [Spreg tab and SLX example](regression-acceptance.md#use-the-spreg-tab) · [Regression acceptance](regression-acceptance.md) |
+| Fit models and compare groups | [Chicago walkthrough](models.en.md) · [Compare OLS and spatial models](regression-acceptance.md#choose-and-compare-models) · [Regression acceptance](regression-acceptance.md) |
 
 ## Teach or reproduce an example
 

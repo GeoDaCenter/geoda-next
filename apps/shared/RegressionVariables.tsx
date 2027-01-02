@@ -1,4 +1,5 @@
-import React, {useState} from 'react';
+import React,{useState} from 'react';
+import {RegIcon} from './RegressionPicker.tsx';
 
 type Props = {
   columns: string[];
@@ -8,68 +9,43 @@ type Props = {
   t: (label: string) => string;
 };
 
-// A released variable goes to the end of the list. Keep this ordering local
-// to the dialog. Only the ordered model inputs belong in the saved recipe.
-export function RegressionVariables({columns, fields, fieldLabel, move, t}: Props) {
-  const [tail, reorder] = useState<string[]>([]);
-  const [left, pick] = useState('');
-  const [right, choose] = useState('');
-  const [y, ...x] = fields;
-  const appended = new Set(tail);
-  const available = new Set(columns);
-  const candidates = [...columns.filter(f => !appended.has(f)), ...tail.filter(f => available.has(f))]
-    .filter(f => !fields.includes(f));
-  const candidate = candidates.includes(left) ? left : candidates[0];
-  const covariate = x.includes(right) ? right : x[0];
-
-  function append(released: string[]) {
-    const moved = new Set(released);
-    reorder([...tail.filter(f => !moved.has(f)), ...released]);
+// Keep source order stable during assignment. An explicit Y action replaces
+// the outcome, while clicking a field name fills the next available role.
+export function RegressionVariables({columns,fields,fieldLabel,move,t}:Props){
+  const [filter,search]=useState('');
+  const [y,...x]=fields;
+  const term=filter.trim().toLowerCase();
+  const rows=columns.filter(f=>!term||f.toLowerCase().includes(term)||fieldLabel(f).toLowerCase().includes(term));
+  const full=x.length>=16;
+  function assign(f:string){
+    if(f===y)return;
+    if(x.includes(f))move(fields.filter(v=>v!==f));
+    else if(!full)move([...fields,f]);
   }
-  function dependent(f: string) {
-    if (y) append([y]);
-    pick('');
-    move([f, ...x]);
-  }
-  function add(f: string) {
-    if (!y) return dependent(f);
-    const i = candidates.indexOf(f);
-    pick(candidates[i + 1] ?? candidates[i - 1] ?? '');
-    move([...fields, f]);
-  }
-  function drop(f: string) {
-    const i = x.indexOf(f);
-    append([f]);
-    choose(x[i + 1] ?? x[i - 1] ?? '');
-    move(fields.filter(v => v !== f));
-  }
-  function list(items: string[], value: string | undefined, change: (v: string) => void,
-                accept: (v: string) => void, label: string, id: string) {
-    return <select id={id} aria-label={t(label)} size={10} value={value ?? ''}
-      onChange={e => change(e.target.value)}
-      onDoubleClick={e => {if (e.target instanceof HTMLOptionElement) accept(e.target.value)}}
-      onKeyDown={e => {if (e.key === 'Enter' && value) {e.preventDefault(); accept(value)}}}>
-      {items.map(f => <option key={f} value={f}>{fieldLabel(f)}</option>)}
-    </select>;
-  }
-  return <div className="reg-vars">
-    <section><label htmlFor="reg-vars">{t('Variables')}</label>
-      {list(candidates, candidate, pick, add, 'Variables', 'reg-vars')}</section>
-    <div className="reg-arrows">
-      <button id="reg-y" title={t('Dependent Variable')} disabled={!candidate}
-        onClick={() => candidate && dependent(candidate)}>›</button>
-      <button id="reg-add" title={t('Add covariate')} disabled={!y || !candidate}
-        onClick={() => candidate && add(candidate)}>›</button>
-      <button id="reg-drop" title={t('Remove covariate')} disabled={!covariate}
-        onClick={() => covariate && drop(covariate)}>‹</button>
-      <button id="reg-all" title={t('Add all')} disabled={!y || !candidate}
-        onClick={() => {pick(''); move([...fields, ...candidates])}}>»</button>
-      <button id="reg-none" title={t('Remove all')} disabled={!x.length}
-        onClick={() => {if (y) {append(x); choose(''); move([y])}}}>«</button>
+  return <aside className="reg-source">
+    <div className="reg-line"><strong>{t('Variables')}</strong><small>{rows.length} / {columns.length}</small></div>
+    <label className="reg-search"><RegIcon name="search"/>
+      <input id="reg-filter" type="search" value={filter} placeholder={t('Filter variables')} aria-label={t('Filter variables')}
+        onChange={e=>search(e.target.value)} onKeyDown={e=>{
+          if(e.key==='Enter'&&rows.length===1)assign(rows[0]!);
+        }}/>
+    </label>
+    <div id="reg-vars" key={term}>
+      {!rows.length&&<p>{t('No matching variables')}</p>}
+      {rows.map(f=>{
+        const label=fieldLabel(f);
+        const chosen=x.includes(f);
+        const isY=y===f;
+        const action=t(!y?'Dependent Variable':chosen?'Remove covariate':'Add covariate')+' · '+label;
+        return <div key={f} className="reg-field" data-assigned={isY?'y':chosen?'x':undefined}>
+          <button data-field={f} disabled={isY||(!chosen&&full)} title={label} aria-label={action} onClick={()=>assign(f)}>{label}</button>
+          <button data-y={f} aria-pressed={isY} title={t('Dependent Variable')+' · '+label} disabled={isY}
+            onClick={()=>move([f,...x.filter(v=>v!==f)])}>Y</button>
+          <button data-x={f} aria-pressed={chosen} title={action} disabled={!y||isY||(!chosen&&full)}
+            onClick={()=>assign(f)}>{chosen?'✓':'+'} X</button>
+        </div>;
+      })}
     </div>
-    <section><label htmlFor="reg-dependent">{t('Dependent Variable')}</label>
-      <input id="reg-dependent" readOnly value={y ? fieldLabel(y) : ''}/>
-      <label htmlFor="reg-x">{t('Covariates')} ({x.length})</label>
-      {list(x, covariate, choose, drop, 'Covariates', 'reg-x')}</section>
-  </div>;
+    <small>{t('Choose Y first, then click variables to add or remove X.')}</small>
+  </aside>;
 }

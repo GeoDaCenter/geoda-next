@@ -3,14 +3,17 @@ import {errorMessage} from './errorMessage.ts';
 import type {LegacyRecord} from './types.ts';
 import React,{useContext,useEffect,useRef,useState} from 'react';
 import {expandedColumns,periodLabel} from './periods.ts';
+import {RegressionPicker,RegIcon} from './RegressionPicker.tsx';
+import {modelNames,modelNote,type RegressionModel} from './regressionCatalog.ts';
+import {regressionStyles} from './regressionStyles.ts';
 import {RegressionVariables} from './RegressionVariables.tsx';
 import {Models,modelReport,type RegressionResult} from './Models.tsx';
 import {SpregOptions} from './SpregOptions.tsx';
-import {spregDefaults,spregFields,spregRequest,type SpregSettings} from './spreg.ts';
+import {spregControls,spregDefaults,spregModels,spregFields,spregRequest,type SpregSettings} from './spreg.ts';
 import {saveRegression} from './regression-view.ts';
 import {MapHost} from './MapWindow.tsx';
 import {usePlotText} from './locale.tsx';
-import {classicOptions,classicSpec,defaults,estimators,outputs,selectedColumns,type RegressionColumn} from './classicRegression.ts';
+import {classicOptions,classicSpec,defaults,outputs,selectedColumns,type RegressionColumn} from './classicRegression.ts';
 import {saveReport} from './TextReport.tsx';
 import {regressionText} from './RegressionReport.tsx';
 
@@ -72,45 +75,83 @@ function SaveResults({items,columns,submit,cancel,t}: {
 export function RegressionDialog(props: RegressionDialogProps){
   const {view,initialFit,data,run,record,onClose,activeWeights}=props;
   const classic=view&&'classic' in view.options&&view.options.classic?view.options:null;
-  const [advanced,expand]=useState(!!view&&!classic);
+  const [editor,edit]=useState<React.ComponentProps<typeof Models>['draft']>();
+  const [restore,restoring]=useState(!!view&&!classic);
+  const [picker,browse]=useState(false);
   const t=usePlotText(),host=useContext(MapHost) as {publish:(role:string,model:LegacyRecord,reopen:boolean)=>void}|null;
   const [fields,select]=useState<string[]>(()=>classic&&view?view.fields:[]);
   const [o,set]=useState<ClassicOptions>(()=>classic??defaults);
-  const [spreg,chooseSpreg]=useState(false);
+  const [custom,customize]=useState(false);
+  const [model,setModel]=useState<RegressionModel>(o.estimator);
   const [settingsSpreg,setSpreg]=useState(()=>spregDefaults());
+  const controls=spregControls(settingsSpreg);
+  const spreg=model==='ols'?custom||controls.grouped:model!=='lag'&&model!=='error';
+  const byRegime=model!=='lag'&&model!=='error'&&spregModels.find(m=>m.grouped&&m.model===controls.model);
+  const lagMask=spreg&&controls.mask;
+  const requiresWeights=spreg?controls.needsGraph:model!=='ols';
   const request=spreg?spregRequest(settingsSpreg,fields,o.weights,data.keys.length):null;
-  const [, ...x]=fields;
+  const [y,...x]=fields;
   const fieldLabel=(f: string)=>periodLabel(props.time,f);
   const numeric=(props.fieldOrder??Object.keys(data.columns)).filter((f: string)=>Object.hasOwn(data.columns,f));
+  const columns=expandedColumns(numeric,props.time);
   const [resetId,resetLists]=useState(0);
   const [latest,store]=useState<{
     fields:string[]; options:ClassicOptions; spreg:SpregSettings|null; items:RegressionColumn[];
-    label:string; n:number; r2?:number; reports:string[]; text:string;
+    stale?:boolean; diagnostics?:ClassicResult['diagnostics']; label:string; n:number; r2?:number; reports:string[]; text:string;
   } | null>(null),[save,ask]=useState(false);
   const [busy,working]=useState(false),[error,warn]=useState('');
   const [notice,message]=useState('');
   const valid=request?request.spec:classicOptions(fields,o);
-  const current=latest&&latest.fields===fields&&latest.options===o&&latest.spreg===(spreg?settingsSpreg:null);
+  const current=latest&&!latest.stale&&latest.fields===fields&&latest.options===o&&latest.spreg===(spreg?settingsSpreg:null);
   const pending=useRef(false);
   const lastWeights=useRef(activeWeights);
   // The manager changes the workspace matrix without replacing this dialog.
   useEffect(()=>{
     if(activeWeights===lastWeights.current)return;
     lastWeights.current=activeWeights;
-    if(o.weights===''||o.weights==='active')settings({weights:activeWeights?'active':''});
+    if(o.weights==='none'||o.weights==='active')settings({weights:activeWeights?'active':'none'});
   },[activeWeights]);
-  const graph=o.weights!=='none';
   const available=(request?request.spec?.weights:o.weights)!=='active'||data.hasWeights;
+  const selected=settingsSpreg.lagged??x;
+  const missing=!y?'Choose the dependent variable (Y).':!x.length?'Add at least one predictor (X).':
+    x.length>16?'Choose up to 16 covariates.':lagMask&&!selected.length?'Select at least one variable to lag.':
+    !available||requiresWeights&&o.weights==='none'?'Select spatial weights for this model.':request?.error;
+  const effective=spreg&&controls.lag&&controls.order>0?'gm_sdm':model;
   const weights={none:t('None'),queen:t('queen'),rook:t('rook'),active:activeWeights||t('Active weights')};
   function clear(){
     warn('');message('');
+    if(current)store({...latest,items:[],stale:true});
     if(current)record?.(null,null);
   }
   function settings(patch: Partial<ClassicOptions>){clear();set({...o,...patch})}
   function move(next: string[]){
     clear();select(next);setSpreg(spregFields(settingsSpreg,next));
   }
+  function change(next:SpregSettings){clear();setSpreg(next)}
+  function full(id:RegressionModel){
+    clear();
+    // Match the editor's model-change default when its selector excludes None.
+    const weights=o.weights==='none'&&id!=='ols'?(data.hasWeights?'active':'queen'):o.weights;
+    edit({model:id,fields,weights,options:id===effective?request?.spec?.options:undefined});
+  }
+  // Keep each model's choices while comparing specifications. Prune masks
+  // by physical column when returning to a draft with a different X list.
+  const white=useRef(o.whiteTest);
+  const drafts=useRef<Partial<Record<RegressionModel,SpregSettings>>>({});
+  function choose(id:RegressionModel){
+    browse(false);
+    if(id===model)return;
+    const classicId=id==='ols'||id==='lag'||id==='error';
+    if(!classicId&&id!=='slx'&&!spregModels.some(m=>m.model===id))return full(id);
+    drafts.current[model]=settingsSpreg;
+    const next=drafts.current[id]??(id==='slx'?{...spregDefaults(),order:1}:spregDefaults(classicId?'ols':id));
+    setSpreg(spregFields(next,fields));
+    setModel(id);
+    if(model==='ols')white.current=o.whiteTest;
+    settings({estimator:classicId?id:'ols',whiteTest:id==='ols'&&white.current});
+  }
   function reset(){
+    drafts.current={};white.current=false;setModel('ols');customize(false);
     move([]);setSpreg(spregDefaults());store(null);resetLists(id=>id+1);
     set({...defaults,predictions:o.predictions,coefficientMatrix:o.coefficientMatrix});
   }
@@ -125,7 +166,7 @@ export function RegressionDialog(props: RegressionDialogProps){
     return {reports,text:reports.join('\n')};
   }
   async function execute(fit?: ClassicResult | null,open=true){
-    if(!valid||pending.current)return;
+    if(!valid||pending.current||missing)return;
     pending.current=true;working(true);warn('');
     try{
       if(request?.spec){
@@ -137,7 +178,7 @@ export function RegressionDialog(props: RegressionDialogProps){
         const report=appendReport(modelReport(data.name,spec,result,fieldLabel,weights[spec.weights as keyof typeof weights]));
         const n=result.n??result.regionalization?.labels.length;
         const items=spregColumns(result,data.keys.length);
-        store({fields,options:o,spreg:settingsSpreg,items,label:t(settingsSpreg.choice.label),n,r2:result.r2,...report});
+        store({fields,options:o,spreg:settingsSpreg,items,label:t(modelNames[spec.model]),n,r2:result.r2,...report});
         record?.(snapshot.fields,snapshot.options,{spreg:true,model:spec.model,n,names:result.names,beta:result.beta,r2:result.r2});
         if(open)show(report.text);
         return;
@@ -155,7 +196,7 @@ export function RegressionDialog(props: RegressionDialogProps){
       const {text,reports}=appendReport(regressionText(data.name,
         {fields:inputLabels,options:o,weightLabel:weights[o.weights as keyof typeof weights]},{...result,names:coefficientLabels},t));
       const items=outputs(result.model).map(([key,label,name])=>({key,label,name,values:result[key]}));
-      store({fields,options:o,spreg:null,items,label:t(estimators[result.model]),n:result.n,r2:result.r2,reports,text});
+      store({fields,options:o,spreg:null,items,diagnostics:result.diagnostics,label:t(modelNames[result.model]),n:result.n,r2:result.r2,reports,text});
       const {fitted,residuals,pred_error,solver,...stats}=result;
       record?.(fields,o,{...stats,...(props.time?{inputLabels,coefficientLabels}:{}),outputs:{reports,keys:data.keys,model:result.model,fitted,residuals,pred_error}});
       if(open)show(text);
@@ -181,96 +222,116 @@ export function RegressionDialog(props: RegressionDialogProps){
     catch(e){warn(errorMessage(e))}
     finally{working(false)}
   }
-  if(advanced)return <Models {...props as React.ComponentProps<typeof Models>} view={classic?undefined:view as React.ComponentProps<typeof Models>['view']} initialFit={classic?undefined:initialFit}/>;
-  const check=(k: 'predictions' | 'coefficientMatrix' | 'whiteTest',label: string,disabled=false)=><label><input data-reg-flag={k} type="checkbox" disabled={disabled} checked={o[k]}
-    onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
-  return <main className="reg-classic" data-spreg={spreg||undefined} aria-busy={busy}>
-    <style>{css}</style>
-    <header data-window-header=""><strong>{t('Regression')}</strong>
-      <button data-reg-advanced="" disabled={busy} onClick={()=>{clear();expand(true)}}>{t('Advanced Models…')}</button></header>
+  if(editor||restore)return <Models {...props as React.ComponentProps<typeof Models>} draft={editor}
+    view={restore?view as React.ComponentProps<typeof Models>['view']:undefined}
+    initialFit={restore?initialFit:undefined} onBack={(next,weights)=>{
+      record?.(null,null);
+      // The full editor can also have a saved CSR matrix. It is local to
+      // that recipe and cannot be reused as the workspace's active graph.
+      if(restore||next.length!==fields.length||next.some((f,i)=>f!==fields[i]))move(next);
+      if(restore||weights!==editor?.weights)set({...o,weights:weights==='csr'?'none':weights});
+      edit(undefined);restoring(false);store(null);
+    }}/>;
+  const check=(k:'predictions'|'coefficientMatrix'|'whiteTest',label:string)=>
+    <label><input data-reg-flag={k} type="checkbox" checked={o[k]} onChange={e=>settings({[k]:e.target.checked})}/>{t(label)}</label>;
+  const showWeights=!spreg||controls.needsGraph||controls.inference&&!controls.hac||controls.wx;
+  const preview=[...x.map(fieldLabel),...(spreg?settingsSpreg.yend.map(fieldLabel):[])];
+  if(model==='lag'||spreg&&(controls.lag||controls.combo))preview.push('W('+fieldLabel(y??'Y')+')');
+  if(model==='nslx')for(const f of x)if(selected.includes(f))preview.push('W(α)·'+fieldLabel(f));
+  if(spreg)for(let i=1;i<=controls.order;i++){
+    for(const f of x)if(!lagMask||selected.includes(f))preview.push(['','W','W²','W³'][i]+'('+fieldLabel(f)+')');
+  }
+  const tests=current&&latest.diagnostics?.filter(d=>['lmlag','lmerr','rlmlag','rlmerr'].includes(d.id)&&d.p!=null);
+  return <main className="reg-classic" aria-busy={busy}>
+    <style>{regressionStyles}</style>
+    <header data-window-header="">
+      <RegIcon name="chart" size={21}/><strong>{t('Regression')}</strong>
+      <small>{data.name} · {data.keys.length} {t('observations')}</small>
+      <button data-reg-advanced="" disabled={busy} onClick={()=>full(effective)}><RegIcon name="sliders"/>{t('Full editor')}</button>
+      <button className="reg-icon" aria-label={t('Close')} disabled={busy} onClick={onClose}><RegIcon name="close"/></button>
+    </header>
     <fieldset disabled={busy}>
-      <RegressionVariables key={resetId} columns={expandedColumns(numeric,props.time)} fields={fields}
-        fieldLabel={fieldLabel} move={move} t={t}/>
-      {x.length>16&&<p role="alert">{t('Choose up to 16 covariates.')}</p>}
-      <div className="reg-weights"><label><input type="checkbox" disabled={!x.length} id="reg-weighted" checked={graph}
-        onChange={e=>settings(e.target.checked?{weights:data.hasWeights?'active':''}:{weights:'none',estimator:'ols'})}/>{t('Weights File')}</label>
-        <select id="reg-weights" disabled={!graph||!x.length} value={graph?o.weights:data.hasWeights?'active':''} aria-label={t('Weights File')} onChange={e=>settings({weights:e.target.value})}>
-          <option value="" disabled>{t('Choose weights…')}</option>
-          {['active','queen','rook'].map(key=><option key={key} value={key} disabled={key==='active'&&!data.hasWeights}>{weights[key as keyof typeof weights]}</option>)}
-        </select>
-        <button id="reg-manager" disabled={!graph||!x.length} onClick={()=>run({model:'open_weights'}).catch((e: Error)=>warn(e.message))}>{t('Weights Manager')}</button>
-      </div>
-      <fieldset><legend>{t('Models')}</legend>
-        <div className="reg-tabs" role="group" aria-label={t('Models')}>
-          {[false,true].map(value=><button key={String(value)} id={value?'reg-spreg':'reg-default'}
-            aria-pressed={spreg===value} onClick={()=>{
-              if(value===spreg)return;
-              clear();store(null);chooseSpreg(value);
-            }}>{value?'Spreg':t('Default')}</button>)}
+      <RegressionVariables key={resetId} columns={columns} fields={fields} fieldLabel={fieldLabel} move={move} t={t}/>
+      <div className="reg-setup">
+        <div className="reg-line">
+          <strong className="reg-title">{t(modelNames[effective])}</strong>
+          <button id="reg-model" aria-haspopup="dialog" onClick={()=>browse(true)}><RegIcon name="grid"/>{t('All models')}<RegIcon name="down" size={13}/></button>
         </div>
-        {spreg?<SpregOptions settings={settingsSpreg} change={next=>{clear();setSpreg(next)}}
-          fields={fields} columns={expandedColumns(numeric,props.time)} regimeFields={data.fields??numeric}
-          label={fieldLabel} t={t}/>:<div className="reg-models">
-          {Object.entries<string>(estimators).map(([k,v])=><label key={k}><input type="radio" name="estimator" value={k}
-            disabled={!x.length||(!graph&&k!=='ols')} checked={o.estimator===k} onChange={()=>settings({estimator:k as keyof typeof estimators})}/>{t(v)}</label>)}
-          {check('predictions','Pred. Val. and Res.')}{check('coefficientMatrix','Coeff. Var. Mat.')}{check('whiteTest','White Test',o.estimator!=='ols')}
+        <p className="reg-note">{t(modelNote(effective))}</p>
+        <div className="reg-quick" role="group" aria-label={t('Models')}>
+          {(['ols','slx','lag','error'] as const).map(id=>
+            <button key={id} data-quick-model={id} aria-pressed={model===id} title={t(modelNote(id))}
+              onClick={()=>choose(id)}>{id==='ols'||id==='slx'?id.toUpperCase():t(id==='lag'?'Spatial Lag':'Spatial Error')}</button>)}
+        </div>
+        <section>
+          <label className="reg-y"><b>Y</b>{t('Dependent Variable')}
+            <select id="reg-dependent" value={y??''} onChange={e=>move([e.target.value,...x])}>
+              <option value="" disabled>{t('Select field')}</option>
+              {columns.filter(f=>!x.includes(f)).map(f=><option key={f} value={f}>{fieldLabel(f)}</option>)}
+            </select>
+          </label>
+          <div className="reg-line reg-xhead"><b>X</b><strong>{t('Predictors')}</strong><small>{x.length} / 16</small>
+            {x.length>0&&<button id="reg-none" onClick={()=>move(fields.slice(0,1))}>{t('Clear all')}</button>}</div>
+          <div id="reg-x">
+            {!x.length&&<small>{t('Click variables to add predictors.')}</small>}
+            {x.map(f=><div key={f} data-term={f}>
+              <span>{fieldLabel(f)}</span>
+              {lagMask&&<label><input type="checkbox" data-lag={f} checked={selected.includes(f)}
+                onChange={e=>change({...settingsSpreg,lagged:e.target.checked?[...selected,f]:selected.filter(v=>v!==f)})}/>
+                {t('Lag X')}</label>}
+              <button className="reg-icon" data-remove={f} aria-label={t('Remove covariate')+' · '+fieldLabel(f)}
+                onClick={()=>move(fields.filter(v=>v!==f))}><RegIcon name="close" size={14}/></button>
+            </div>)}
+          </div>
+          {model==='slx'&&<label className="reg-order">{t('SLX lags of X')}
+            <select id="spreg-order" value={settingsSpreg.order} onChange={e=>change({...settingsSpreg,order:+e.target.value})}>
+              {[1,2,3].map(v=><option key={v}>{v}</option>)}
+            </select></label>}
+        </section>
+        {showWeights&&<section>
+          <div className="reg-line reg-weightline"><strong>{t('Spatial weights')}</strong>
+            <small>{t(requiresWeights?'Required':'Optional')}</small>
+            <select id="reg-weights" value={o.weights} aria-label={t('Spatial weights')} onChange={e=>settings({weights:e.target.value})}>
+              {(['none','active','queen','rook'] as const).map(key=><option key={key} value={key}
+                disabled={key==='active'&&!data.hasWeights}>{weights[key]}</option>)}
+            </select>
+            <button id="reg-manager" onClick={()=>run({model:'open_weights'}).catch((e:Error)=>warn(e.message))}>{t('Weights Manager')}</button>
+          </div>
+          {!requiresWeights&&<small>{t(spreg?'Weights apply when spatial terms or tests are enabled.':'Choose weights to include spatial diagnostics.')}</small>}
+        </section>}
+        {byRegime&&<div className="reg-switches">
+          <label><input id="reg-grouped" type="checkbox" checked={controls.grouped} onChange={e=>change({...settingsSpreg,
+            choice:e.target.checked?byRegime:spregDefaults(controls.model).choice,regime:''})}/>{t('By regime')}</label>
+          {model==='ols'&&!controls.grouped&&<label><input id="reg-custom" type="checkbox" checked={custom}
+            onChange={e=>{clear();customize(e.target.checked)}}/>{t('Customize inference')}</label>}
         </div>}
-        {(request?.error||request?.warning)&&<p className="reg-hint">{t(request.error||request.warning!)}</p>}
-      </fieldset>
-      {notice&&<p role="status">{notice}</p>}
-      {error&&<p role="alert">{error}</p>}
-      {latest&&<div role="status"><button data-report="" onClick={()=>show(latest.text)}>{t('Regression Report')}</button>
-        {latest.label} · {fieldLabel(latest.fields[0])} · n = {latest.n}
-        {Number.isFinite(latest.r2)&&' · R² = '+latest.r2!.toFixed(6)}
-        {latest.reports.length===10&&' · '+t('Latest 10 reports')}</div>}
-      <footer>
-        <button id="reg-run" disabled={!valid||!available} onClick={()=>execute()}>{t('Run')}</button>
-        <button id="reg-table" disabled={!current||!latest.items.length} onClick={()=>ask(true)}>{t('Save to Table')}</button>
-        <button id="reg-file" disabled={!latest} onClick={saveFile}>{t('Save to File')}</button>
-        <button id="reg-reset" onClick={reset}>{t('Reset')}</button><button onClick={onClose}>{t('Close')}</button>
+        {spreg?<SpregOptions settings={settingsSpreg} change={change} fields={fields} columns={columns}
+          regimeFields={data.fields??numeric} label={fieldLabel} t={t}/>:
+          <details className="reg-options">
+            <summary>{t('Diagnostics and report')}</summary>
+            <div>{model==='ols'&&check('whiteTest','White Test')}{check('predictions','Pred. Val. and Res.')}{check('coefficientMatrix','Coeff. Var. Mat.')}</div>
+          </details>}
+      </div>
+      <footer className="reg-actions">
+        {latest&&<div className="reg-result">
+          <div className="reg-line"><strong>{current?'':t('Previous run')+' · '}{latest.label} · {fieldLabel(latest.fields[0])} · n = {latest.n}{Number.isFinite(latest.r2)&&' · R² = '+latest.r2!.toFixed(4)}</strong>
+            <button data-report="" title={latest.reports.length===10?t('Latest 10 reports'):undefined} onClick={()=>show(latest.text)}>{t('Regression Report')}</button>
+            <button id="reg-file" onClick={saveFile}>{t('Save to File')}</button>
+            <button id="reg-table" disabled={!current||!latest.items.length} onClick={()=>ask(true)}>{t('Save to Table')}</button>
+          </div>
+          {tests&&tests.length>0&&<div className="reg-tests">{tests.map(d=><small key={d.id}>{t(d.name)} · p {d.p!<.001?'< 0.001':'= '+d.p!.toFixed(3)}</small>)}</div>}
+        </div>}
+        {notice&&<p role="status">{notice}</p>}
+        {error&&<p role="alert">{error}</p>}
+        <div className="reg-line">
+          <div role="status" className="reg-preview">{missing?t(missing):<>
+            <RegIcon name="check"/><span>{fieldLabel(y!)} ~ {preview.join(' + ')}</span></>}</div>
+          <button id="reg-reset" onClick={reset}>{t('Reset')}</button>
+          <button id="reg-run" disabled={!valid||!!missing} onClick={()=>execute()}><RegIcon name="run"/>{t('Run')}</button>
+        </div>
       </footer>
     </fieldset>
+    {picker&&<RegressionPicker current={effective} choose={choose} close={()=>browse(false)}/>}
     {save&&current&&<SaveResults items={latest.items} columns={data.fields??Object.keys(data.columns)} submit={saveTable} cancel={()=>ask(false)} t={t}/>}
   </main>;
 }
-
-const css=`
-.reg-classic{font:13px system-ui;overflow:auto;height:100%;padding:14px;box-sizing:border-box;background:Canvas;color:CanvasText}
-.reg-classic header,.reg-classic footer,.reg-classic .reg-weights,.reg-classic [role=status],.reg-classic dialog>div{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
-.reg-classic header,.reg-classic dialog>div{justify-content:space-between}
-.reg-classic header strong{font-size:17px}
-.reg-classic fieldset{border:1px solid #8194a86b;border-radius:6px;min-width:0;padding:10px;margin:0}
-.reg-classic>fieldset{max-width:740px;margin:auto;border:none;padding:0}
-.reg-classic label{display:flex;gap:5px;align-items:center}
-.reg-classic :is(input,select,button){font:inherit;min-width:0;accent-color:#07837d}
-.reg-classic :is(input[readonly],select,button){border:1px solid #8298ad87;background:Field;color:FieldText;padding:5px 9px;border-radius:5px}
-.reg-classic button:disabled{opacity:.45}
-.reg-classic button:not(:disabled){cursor:pointer}
-.reg-classic button:enabled:hover{border-color:#008578}
-.reg-classic #reg-run{background:#00756e;color:white;min-width:80px}
-.reg-classic #reg-reset{margin-left:auto}
-.reg-classic .reg-vars{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:10px}
-.reg-classic .reg-vars section,.reg-classic .reg-arrows{display:flex;flex-direction:column;gap:5px}
-.reg-classic .reg-vars select{flex:1;height:0;min-height:138px;padding:3px}
-.reg-classic .reg-vars option{padding:3px 7px}
-.reg-classic .reg-arrows{padding-top:21px}
-.reg-classic .reg-arrows button{font-size:20px;line-height:20px}
-.reg-classic #reg-add{margin-top:26px}
-.reg-classic .reg-tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid #8298ad87}
-.reg-classic .reg-tabs button{border:none;background:none;padding:6px 16px;border-radius:4px 4px 0 0}
-.reg-classic .reg-tabs [aria-pressed=true]{background:#00756e;color:white}
-.spreg-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px 16px;align-items:center}
-.reg-classic[data-spreg] header{margin:0 0 5px}
-.reg-classic[data-spreg] .reg-vars select{min-height:90px}
-.reg-classic[data-spreg]>fieldset>footer{position:sticky;bottom:-14px;background:Canvas;padding:9px 0;margin:0;border-top:1px solid #8298ad87}
-.spreg-options .spreg-model{grid-column:1/-1;display:flex}
-.spreg-options .spreg-model select{flex:1}
-.spreg-options label:not(.spreg-flag,.spreg-model){display:grid;grid-template-columns:minmax(0,1fr)}
-.spreg-options input[type=number]{border:1px solid #8298ad87;border-radius:5px;padding:5px 9px}
-.reg-classic .reg-hint{margin:10px 0 0}
-.reg-classic .reg-models{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.reg-classic [role=alert]{color:#d26042}
-.reg-classic dialog{border:1px solid #8298ad87;border-radius:8px;min-width:310px;padding:18px}
-.reg-classic dialog::backdrop{background:#13233555}
-.reg-classic dialog footer{justify-content:flex-end}
-`;
